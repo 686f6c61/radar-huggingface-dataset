@@ -5,7 +5,7 @@
   "author": "neroued",
   "url": "https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer",
   "created_at": "2026-12-04T07:34:06.000Z",
-  "updated_at": "2026-12-05T16:28:41.000Z",
+  "updated_at": "2026-12-07T09:47:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -20,6 +20,7 @@
     "mtp",
     "blackwell",
     "rtx-5090",
+    "dgx-spark",
     "multimodal",
     "conversational",
     "cuda",
@@ -30,9 +31,9 @@
     "model-index",
     "region:us"
   ],
-  "likes": 32,
+  "likes": 34,
   "downloads_30d": 25907,
-  "trending_score": 31,
+  "trending_score": 33,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 67981061892,
@@ -48,6 +49,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "GPQA-Diamond",
+      "metric": "Mean sample accuracy (4 repeats, 0-shot, rule)",
+      "value": 87.12
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "AIME 2026",
+      "metric": "Mean sample accuracy (3 repeats, 0-shot, rule)",
+      "value": 94.44
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "AIME 2025",
+      "metric": "Mean sample accuracy (3 repeats, 0-shot, rule)",
+      "value": 96.67
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFBench",
+      "metric": "Prompt-level strict accuracy (0-shot, rule)",
+      "value": 45.67
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFBench",
+      "metric": "Prompt-level loose accuracy (0-shot, rule)",
+      "value": 54.33
+    },
+    {
+      "task": "Image Text to Text",
+      "dataset": "MMMU-Pro (standard, 10 options)",
+      "metric": "Accuracy (0-shot, rule)",
+      "value": 76.3
+    }
+  ],
   "sources": []
 }

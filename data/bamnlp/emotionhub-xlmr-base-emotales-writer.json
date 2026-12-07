@@ -5,7 +5,7 @@
   "author": "bamnlp",
   "url": "https://huggingface.co/bamnlp/emotionhub-xlmr-base-emotales-writer",
   "created_at": "2026-11-23T22:32:44.000Z",
-  "updated_at": "2026-11-23T22:37:24.000Z",
+  "updated_at": "2026-12-06T08:30:07.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Hibana-v0-0.5B-Instruct-i1-GGUF es un repositorio de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base Hibana-v0-0.5B-Instruct, publicado por el usuario KEMO16858 en Hugging Face. No se trata de un modelo original, sino de una redistribucion optimizada para inferencia local mediante llama.cpp y herramientas compatibles, con el objetivo de reducir el peso en disco y los requisitos de memoria del modelo original.
+Hibana-v0-0.5B-Instruct-i1-GGUF es la version cuantizada en formato GGUF del modelo Hibana-v0-0.5B-Instruct, desarrollado originalmente por el usuario KEMO16858 y publicado por mradermacher como parte de su catalogo de cuantizaciones. Se trata de un modelo de lenguaje de tipo transformer decoder-only con aproximadamente 529 millones de parametros, orientado a generacion de texto conversacional y ajustado para instrucciones. Su tamano reducido lo situa en la categoria de modelos "tiny", pensados para despliegue en hardware modesto o incluso en CPU.
 
-El modelo base, segun su nombre, es un modelo instruct de aproximadamente 500 millones de parametros (0,5B). El repositorio de cuantizaciones incluye un conjunto amplio de variantes que abarcan desde cuantizaciones de muy baja precision (IQ1_S, IQ2_XXS) hasta cuantizaciones de mayor calidad (Q6_K), lo que permite ajustar el equilibrio entre tamano y fidelidad segun el hardware disponible.
+El modelo base declara soporte para japones (ja) e ingles (en), y esta etiquetado como conversacional y compatible con endpoints. La cuantizacion i1 (imatrix) aplica calibracion mediante matriz de importancia, lo que permite generar versiones de baja precision (desde IQ1_S hasta Q6_K) con una perdida de calidad mas controlada que las cuantizaciones estaticas tradicionales. El repositorio incluye tanto el fichero imatrix como un amplio conjunto de variantes cuantizadas.
 
-La relevancia de este repositorio radica en que facilita el despliegue del modelo Hibana en entornos con recursos limitados, como portatiles, Raspberry Pi o contenedores sin GPU. Sin embargo, la informacion publica disponible es muy escasa: no se detalla la arquitectura del modelo base, ni los datos de entrenamiento, ni los benchmarks, ni la licencia.
+La relevancia de esta ficha reside en su utilidad practica: es un modelo extremadamente ligero (0,2-0,5 GB por cuantizacion) que puede ejecutarse en entornos con recursos muy limitados, como Raspberry Pi, moviles o contenedores sin GPU. No obstante, su tamano implica capacidades limitadas en razonamiento complejo, codigo y matematicas, por lo que debe evaluarse con expectativas realistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 684.418 (segun safetensors del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (presumiblemente, no confirmado en la model card) |
+| Parametros totales | 529.090.304 (aprox. 0,53 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | japones (ja), ingles (en) |
+| Licencia | other (no especificada en detalle) |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
+| Tamano del repositorio | 6,3 GB (incluye todas las variantes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Hibana-v0-0.5B-Instruct. Por el nombre y el tamano (0,5B), se trata presumiblemente de un transformer decoder-only de pequeno tamano, pero no hay datos publicos que confirmen la arquitectura, el numero de capas, la dimension oculta ni el mecanismo de atencion.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Por el numero de parametros (529 millones) y la nomenclatura habitual en modelos de este tamano, se trata presumiblemente de un transformer decoder-only con atencion multi-cabeza estandar, aunque no se confirma en la model card. Tampoco se detallan el numero de capas, dimensiones ocultas, numero de cabezas de atencion ni la longitud de contexto nativa.
 
-Tampoco se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens procesados, la composicion de los datos, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. El repositorio de cuantizaciones unicamente documenta el proceso de conversion: cuantizaciones ponderadas con matriz de importancia (imatrix) generadas con llama.cpp a partir del modelo base en formato Hugging Face. La etiqueta "nicoboss" en los metadatos sugiere el uso de una herramienta o pipeline de cuantizacion de ese autor, pero no se detalla.
+En cuanto al entrenamiento, la model card no aporta informacion sobre el volumen de tokens, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT. El sufijo "Instruct" indica que el modelo fue ajustado para seguir instrucciones, pero se desconoce el metodo concreto. La cuantizacion i1 aplicada por mradermacher utiliza una matriz de importancia (imatrix) generada a partir de datos de calibracion, lo que mejora la fidelidad de las cuantizaciones de baja precision respecto a las estaticas. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones: el sufijo "Instruct" indica que el modelo base fue ajustado para seguir instrucciones, aunque no se detalla el formato de prompt ni las capacidades exactas.
-- Cuantizaciones para inferencia local: el repositorio ofrece 24 variantes de cuantizacion que permiten ejecutar el modelo en CPU y GPU con distintos niveles de memoria.
-- Compatibilidad con llama.cpp y derivados: los ficheros GGUF son compatibles con llama.cpp, Ollama, LM Studio, text-generation-webui y otras herramientas que soportan el formato.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto conversacional en japones e ingles, con ajuste para instrucciones.
+- Soporte de conversaciones multi-turno (etiquetado como "conversational").
+- Capacidades multilingues limitadas a japones e ingles.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que facilita su despliegue en infraestructuras de inferencia estandar.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (thinking mode).
+- No se documentan capacidades especiales de codigo o matematicas; por su tamano, se espera un rendimiento limitado en estas areas.
 
 ## Casos de uso
 
-- Prototipado rapido en local: gracias a las cuantizaciones de baja precision (IQ1_S, IQ2_XXS), el modelo puede ejecutarse en portatiles sin GPU para experimentar con generacion de texto antes de invertir en infraestructura mayor.
-- Despliegue en dispositivos de borde: las variantes Q4_K_M o Q4_0 permiten ejecutar el modelo en Raspberry Pi o mini-PC con poca RAM, util para asistentes locales sin conexion.
-- Pruebas de integracion en pipelines de llama.cpp: el repositorio sirve para validar flujos de inferencia GGUF antes de escalar a modelos mayores con la misma herramienta.
-- Educacion y experimentacion: un modelo de 0,5B cuantizado es adecuado para ensenar conceptos de cuantizacion, perplexity y trade-offs de precision en cursos de IA.
-- Generacion de texto auxiliar en aplicaciones de escritorio: para tareas de autocompletado o resumen breve en herramientas ofimaticas sin dependencia de la nube.
-- Benchmarking de cuantizaciones: las 24 variantes permiten medir el impacto de cada nivel de cuantizacion en la calidad de salida y la velocidad de inferencia sobre el mismo modelo base.
+- Prototipado rapido en local: gracias a su tamano de 0,2-0,5 GB por cuantizacion, permite probar pipelines de generacion de texto en un portatil sin GPU, ideal para validar ideas antes de escalar a modelos mayores.
+- Despliegue en dispositivos de borde: puede ejecutarse en Raspberry Pi, moviles o sistemas embebidos con llama.cpp, ofreciendo generacion de texto basica en japones e ingles sin conexion a la nube.
+- Chatbot ligero para atencion al cliente en japones: util para respuestas simples y FAQ en entornos con recursos limitados, aunque con expectativas acotadas de calidad.
+- Generacion de texto asistida en aplicaciones de escritorio: integrable como complemento de autocompletado o redaccion basica en herramientas ofimaticas sin requerir GPU dedicada.
+- Filtrado y clasificacion de texto: puede emplearse para tareas de etiquetado simple o generacion de resumenes cortos en ingles y japones en pipelines de bajo coste.
+- Educacion y experimentacion: adecuado para ensenar conceptos de cuantizacion, inferencia local y despliegue de LLM en cursos o talleres, dado su reducido peso y su amplia variedad de cuantizaciones disponibles.
+- Pruebas de integracion con llama.cpp y Ollama: sirve como modelo de referencia para validar configuraciones de inferencia y comparar el impacto de distintas cuantizaciones en la calidad de salida.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~0,5B de parametros, las cuantizaciones Q4 rondarian los 300-400 MB en disco y las Q6_K alrededor de 500-600 MB. Las variantes IQ1_S e IQ2_XXS podrian situarse por debajo de los 200-250 MB.
-- GPU recomendadas: cualquier GPU consumer con al menos 1-2 GB de VRAM libre es suficiente (GTX 1050 Ti, RTX 3050, RTX 4060, etc.). Tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles. Al ser un modelo pequeno, se espera una latencia baja en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: entre 0,3 y 1,0 GB segun cuantizacion (IQ1_S ~0,2 GB, Q6_K ~0,5 GB, mas overhead de contexto y runtime).
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050, RTX 3050, etc.); tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en iGPU.
+- Opciones de despliegue: llama.cpp, Ollama, y potencialmente vLLM o TGI si se convierte el modelo base (aunque el formato GGUF esta pensado para llama.cpp y derivados).
+- Latencia y throughput estimados: no disponibles; en CPU se espera una velocidad de decodificacion de decenas de tokens por segundo para un modelo de este tamano, aunque no hay datos confirmados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Hibana-v0-0.5B-Instruct (este repo, GGUF) | ~0,5B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| SmolLM2-360M-Instruct | 360M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B-Chat | 1,1B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Hibana-v0-0.5B-Instruct-i1-GGUF | 0,53 B | no disponible | other | GGUF | Modelo tiny japones/ingles |
+| Qwen2.5-0.5B-Instruct | 0,49 B | 32K | Apache 2.0 | safetensors, GGUF | Mayor contexto y licencia permisiva |
+| SmolLM2-360M-Instruct | 0,36 B | 8K | Apache 2.0 | safetensors, GGUF | Alternativa inglesa de Hugging Face |
+| TinyLlama-1.1B-Chat | 1,1 B | 2K | Apache 2.0 | safetensors, GGUF | Mayor tamano, solo ingles |
 
-La comparativa se ofrece como referencia de categoria (modelos instruct de menos de 1B), pero no se dispone de datos de rendimiento de Hibana que permitan una comparacion cuantitativa.
+La comparativa se basa en caracteristicas generales de modelos de tamano similar; no se dispone de datos de rendimiento comparativo para Hibana en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: no se documenta arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; se recomienda contactar con el autor del modelo base antes de cualquier despliegue comercial.
-- Riesgo de alucinacion: al ser un modelo de 0,5B, la coherencia y la fidelidad factual seran limitadas en comparacion con modelos mayores.
-- Capacidad multilingue desconocida: no hay evidencia de soporte para castellano u otros idiomas distintos del ingles.
-- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas sin conocer la longitud de contexto real.
-- Repositorio con 0 descargas y 0 likes: no hay validacion comunitaria ni evidencia de uso en produccion.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ2_XXS) degradaran notablemente la calidad de salida; se recomienda Q4_K_M o superior para uso real.
-- El repositorio solo contiene pesos cuantizados; para reproducir o modificar el modelo hay que acudir al repositorio base.
+- Sesgos conocidos: no documentados, pero al ser un modelo entrenado presumiblemente con datos web, es probable que herede sesgos de genero, culturales y linguisticos.
+- Riesgo de alucinacion: elevado, como en todos los modelos de este tamano; la coherencia y factualidad son limitadas.
+- Limitaciones de contexto o idioma: solo japones e ingles; no se recomienda su uso en castellano ni en otros idiomas. La longitud de contexto no esta documentada, lo que dificulta planificar su uso en tareas de contexto largo.
+- Restricciones de licencia: la licencia "other" no especifica condiciones de uso comercial; es imprescindible consultar la model card del modelo base (KEMO16858/Hibana-v0-0.5B-Instruct) antes de usarlo en produccion.
+- Caveats para produccion: la falta de documentacion sobre entrenamiento, contexto y benchmarks hace arriesgado su uso en entornos productivos sin una evaluacion previa exhaustiva. Las cuantizaciones mas agresivas (IQ1, IQ2) degradan notablemente la calidad.
+- El modelo base no ha sido validado de forma independiente segun la informacion disponible.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Hibana-v0-0.5B-Instruct-i1-GGUF
+- Repositorio Hugging Face (cuantizado): https://huggingface.co/mradermacher/Hibana-v0-0.5B-Instruct-i1-GGUF
 - Modelo base: https://huggingface.co/KEMO16858/Hibana-v0-0.5B-Instruct
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- llama.cpp (runtime compatible): https://github.com/ggerganov/llama.cpp
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Hibana-v0-0.5B-Instruct-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Hibana-v0-0.5B-Instruct-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -54,32 +54,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Filme - ZDFmediathek",
-      "url": "https://www.zdf.de/filme",
-      "snippet": "Das volle Programm, ganz nach deinem Geschmack: Entdecke spannende Kino-Highlights, skurrile Komödien, herzzerreißende …"
+      "task": "Text Line Recognition",
+      "dataset": "Held-out multi-font synthetic lines (40 unseen typefaces)",
+      "metric": "Character Error Rate",
+      "value": 0.005
     },
     {
-      "title": "ZDF Streaming-Portal: Filme, Serien und Dokus online anschauen",
-      "url": "https://www.zdf.de/",
-      "snippet": "Alle Videos und Livestreams im ZDF anschauen - ständig verfügbar und interaktiv! Entdecke Filme, Serien, Sportevents, …"
+      "task": "Text Line Recognition",
+      "dataset": "Held-out multi-font synthetic lines (40 unseen typefaces)",
+      "metric": "Word Error Rate",
+      "value": 0.0203
     },
     {
-      "title": "Spielfilm-Highlights - ZDFmediathek",
-      "url": "https://www.zdf.de/spielfilm-highlights-104",
-      "snippet": "Mar 7, 2026 · Ein hörgeschädigter Polizist wird zur letzten Hoffnung einer gehörlosen Mordzeugin, als diese ins Visier der Killer gerät. …"
+      "task": "Text Line Recognition",
+      "dataset": "Held-out multi-font synthetic lines (40 unseen typefaces)",
+      "metric": "Exact Line Match",
+      "value": 0.937
     },
     {
-      "title": "Von A-Z: Alle Videos zum Streamen - ZDFmediathek",
-      "url": "https://www.zdf.de/sendungen-a-z",
-      "snippet": "Hier findest du alle Nachrichten, Sport und Magazine, Shows, Dokus, Filme & ZDF-Serien von A bis Z online!"
+      "task": "Text Line Recognition",
+      "dataset": "Held-out PDF lines (3000 lines, 8 unseen documents, text-layer ground truth)",
+      "metric": "Character Error Rate",
+      "value": 0.0228
     },
     {
-      "title": "Herzkino - ZDFmediathek",
-      "url": "https://www.zdf.de/herzkino-196",
-      "snippet": "90 Minuten mehr Wochenende! Geschichten über Familie, Freundschaft und die große Liebe. Hier findet ihr alle Filme auf einen Blick!"
+      "task": "Text Line Recognition",
+      "dataset": "Held-out PDF lines (3000 lines, 8 unseen documents, text-layer ground truth)",
+      "metric": "Word Error Rate",
+      "value": 0.0658
+    },
+    {
+      "task": "Text Line Recognition",
+      "dataset": "Held-out PDF lines (3000 lines, 8 unseen documents, text-layer ground truth)",
+      "metric": "Exact Line Match",
+      "value": 0.789
     }
-  ]
+  ],
+  "sources": []
 }

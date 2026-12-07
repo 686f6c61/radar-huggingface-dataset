@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 51566152,
   "parameters_human": "51.6M",
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "iwin_small_patch4_window7_224.pth · cominder/Iwin-Transformer at main",
-      "url": "https://huggingface.co/cominder/Iwin-Transformer/blob/main/iwin_small_patch4_window7_224.pth",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "iwin_tiny_patch4_window7_224.pth · cominder/Iwin-Transformer at main",
-      "url": "https://huggingface.co/cominder/Iwin-Transformer/blob/main/iwin_tiny_patch4_window7_224.pth",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "upernet_iwin_small_patch4_window7_512x512_160k_ade20k.py",
-      "url": "https://github.com/Cominder/Iwin-Transformer/blob/master/segmentation/configs/iwin/upernet_iwin_small_patch4_window7_512x512_160k_ade20k.py",
-      "snippet": "Iwin Transformer: Hierarchical Vision Transformer using Interleaved Windows - Cominder/Iwin-Transformer"
-    },
-    {
-      "title": "Iwin-Transformer/detection/configs/iwin at master · Cominder/Iwin ...",
-      "url": "https://github.com/Cominder/Iwin-Transformer/tree/master/detection/configs/iwin",
-      "snippet": "Iwin Transformer: Hierarchical Vision Transformer using Interleaved Windows - Cominder/Iwin-Transformer"
-    },
-    {
-      "title": "Iwin Transformer: Hierarchical Vision Transformer using Interleaved Windows",
-      "url": "https://arxiv.org/html/2507.18405v3",
-      "snippet": "Second, it supplies implicit positional information, eliminating the reliance on explicit positional encodings and thereby strengthening Iwin&#x27;s scalability, directly addressing a key limitation of the Swin Transformer and making Iwin particularly well-suited for high-resolution and cross-resolution vision applications."
-    }
-  ]
+  "sources": []
 }

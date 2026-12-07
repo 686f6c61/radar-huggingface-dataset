@@ -2,105 +2,99 @@
 
 ## Resumen
 
-Raon-1-nano-Uncensored-GGUF es una versión cuantizada en formato GGUF del modelo KRAFTON/Raon-1-nano, un modelo de lenguaje de aproximadamente 3.130 millones de parámetros desarrollado originalmente por KRAFTON. La modificación principal consiste en la eliminación de una dirección de rechazo (refusal direction) de los pesos, técnica conocida como abliteration, que da como resultado un modelo "uncensored" que no rechaza peticiones que el modelo base sí bloquearía. El autor de esta adaptación es el usuario de Hugging Face hletrd.
+Raon-1-nano-Uncensored-GGUF es una redistribución en formato GGUF del modelo KRAFTON/Raon-1-nano, un transformer de aproximadamente 3.130 millones de parámetros entrenado por KRAFTON. El autor de esta ficha, hletrd, ha aplicado una edición de tipo "abliteration": elimina una dirección de rechazo de los pesos originales para reducir la tasa de respuestas negativas ante peticiones que el modelo base rechazaría. El resultado se distribuye cuantizado en ocho niveles (de Q8_0 a Q2_K) junto con la matriz de importancia empleada en el proceso.
 
-El modelo está pensado para ejecutarse mediante llama.cpp, concretamente con el fork de KRAFTON en la rama `raon-1-nano`, ya que la arquitectura del modelo base incluye un bloque MTP (multi-token prediction) que no está presente en estos ficheros. La edición afecta a 51 tensores: se proyecta fuera una única dirección tomada en la capa 16 con el canal 746 anulado, aplicada a las proyecciones de salida de atención, las proyecciones down del MLP y las proyecciones de entrada por capa de las capas 6 a 22. El embedding, la cabeza de salida y el bloque MTP permanecen sin cambios.
+La edición es quirúrgica y está documentada: se toma una única dirección en la capa 16 con el canal 746 anulado y se proyecta fuera de las proyecciones de salida de atención, las proyecciones down del MLP y las proyecciones de entrada por capa de las capas 6 a 22, lo que afecta a 51 tensores. El embedding, la cabeza de salida y el bloque MTP (multi-token prediction) no se modifican; de hecho, el bloque MTP se elimina del artefacto. Por tanto, el modelo conserva la arquitectura y el conocimiento del base, con un comportamiento más permisivo.
 
-Es relevante para desarrolladores que necesitan un modelo pequeño (3,1 B de parámetros) con contexto muy largo (hasta 256K tokens según la tabla de hardware del autor) y sin restricciones de rechazo, desplegable en GPU de consumo. La licencia Apache 2.0 facilita su uso comercial. Los idiomas soportados declarados son coreano (ko) e inglés (en).
+Su relevancia práctica es doble: por un lado, ofrece un modelo pequeño (3,1 B) con contexto declarado de 256K tokens en las tablas de hardware del autor, lo que lo hace desplegable en una única GPU de consumo; por otro, el autor publica una tabla de degradación por cuantización con métricas de divergencia KL y acuerdo top-1 frente a los pesos BF16, algo poco habitual en repositorios de modelos "uncensored". Los idiomas declarados son coreano e inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Raon-1-nano, con bloque MTP eliminado en esta versión GGUF) |
-| Parámetros totales | 3.130.811.440 (3,13 B) |
-| Parámetros activos | no disponible (no es MoE según los datos) |
-| Longitud de contexto | hasta 256K tokens (f16 KV) según tabla de hardware del autor |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K |
-| Idiomas soportados | coreano (ko), inglés (en) |
+| Arquitectura | Transformer (base KRAFTON/Raon-1-nano); bloque MTP eliminado en esta redistribución |
+| Parametros totales | 3.130.811.440 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256K tokens segun la tabla de hardware del autor (con KV en f16) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K |
+| Idiomas soportados | Coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); incluye fichero imatrix |
+| Formato de pesos | GGUF (llama.cpp); matriz de importancia .imatrix incluida |
 
 ## Arquitectura y entrenamiento
 
-El modelo base KRAFTON/Raon-1-nano es un transformer de 3,13 mil millones de parámetros. La versión aquí descrita es un finetune por abliteration: se identifica una dirección de rechazo en la capa 16 (canal 746 anulado) y se proyecta fuera de las proyecciones de salida de atención, las proyecciones down del MLP y las proyecciones de entrada por capa de las capas 6 a 22, afectando a 51 tensores en total. El embedding, la cabeza de salida y el bloque MTP no se modifican.
+El modelo base es un transformer de 3.130 millones de parámetros del que no se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card menciona un bloque MTP (multi-token prediction) presente en el modelo original, que esta redistribución elimina explícitamente, de modo que las capacidades de decodificación especulativa asociadas a dicho bloque no están disponibles en estos ficheros.
 
-La cuantización se realizó con una importance matrix (imatrix) propia, publicada como `Raon-1-nano-Uncensored.imatrix` (5,49 MB). El autor proporciona métricas de fidelidad frente a los pesos BF16 originales (KL divergence y top-1 agreement) para cada nivel de cuantización, lo que permite evaluar la degradación introducida. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre la composición del dataset, procesos de RLHF/DPO o innovaciones de decodificación más allá del bloque MTP mencionado.
+La innovación técnica de esta ficha es el proceso de abliteración: se identifica una dirección de rechazo en la capa 16 (canal 746 anulado) y se proyecta fuera de 51 tensores distribuidos en las capas 6 a 22 (proyecciones de salida de atención, proyecciones down del MLP y proyecciones de entrada por capa). El embedding, la cabeza de salida y el bloque MTP quedan intactos. La cuantización se realizó con una matriz de importancia propia (Raon-1-nano-Uncensored.imatrix) y el autor reporta métricas de fidelidad frente a los pesos BF16 originales.
 
 ## Capacidades
 
 - Generación de texto conversacional en coreano e inglés.
-- Razonamiento y respuesta a instrucciones sin mecanismos de rechazo (abliterated/uncensored).
-- Modo "thinking" desactivable: las métricas de precisión se midieron con thinking off.
-- Contexto largo de hasta 256K tokens con KV en f16 según la tabla del autor.
-- Compatible con endpoints (tag `endpoints_compatible`).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
-- Capacidades multilingües limitadas a coreano e inglés según los tags.
+- Razonamiento de un solo turno y multiturno; la model card referencia pruebas con "thinking off", lo que implica que el modelo base soporta un modo de razonamiento con etiquetas think que aquí se desactiva en la evaluación.
+- Reducción drástica de rechazos: 0,0-0,5 % de rechazos en Alpaca y 0,0-3,0 % en HarmBench según el nivel de cuantización.
+- Respuesta a peticiones que el modelo base rechazaría, manteniendo coherencia en pruebas de respuesta de 7 preguntas (5/7 a 6/7 según cuantización, frente a 6/7 del BF16).
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp mediante fork específico.
+- No se documentan capacidades de tool calling, function calling, visión, audio ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Generación de texto creativo sin filtros: el modelo no rechaza peticiones que el base bloquearía, útil para escritura de ficción, guiones o contenido que requiere ausencia de rechazos automáticos.
-- Procesamiento de documentos largos en coreano e inglés: con contexto de hasta 256K tokens puede ingerir informes, contratos o transcripciones extensas en una sola pasada.
-- Asistente conversacional local en GPU de consumo: el fichero Q4_K_M (2,08 GB) cabe en tarjetas de 8 GB o menos y permite despliegue en estaciones de trabajo modestas.
-- Investigación sobre alineación y seguridad: sirve como referencia para estudiar el efecto de la abliteration comparando sus salidas con el modelo base KRAFTON.
-- Análisis de sentimiento y clasificación de texto en coreano: apropiado por su soporte nativo del idioma y su tamaño reducido para despliegue en servidores modestos.
-- Prototipado rápido con llama.cpp: la disponibilidad de múltiples cuantizaciones (de 1,58 GB a 3,39 GB) permite ajustar el equilibrio precisión/memoria según el hardware.
-- Generación aumentada por recuperación (RAG) en entornos con requisitos de privacidad: al ejecutarse localmente vía llama.cpp, los datos no salen del entorno.
+- Investigación sobre alineación y abliteración: permite estudiar cómo la eliminación de una dirección de rechazo afecta a la tasa de respuestas y a la coherencia, con métricas de KL y top-1 publicadas por cuantización.
+- Despliegue en GPU de consumo para generación de texto en inglés y coreano: el fichero Q8_0 (3,39 GB) cabe en una RTX 4090 o 3090 de 24 GB y permite contexto largo según la tabla del autor.
+- Prototipado de asistentes conversacionales sin filtros editoriales: útil en entornos de prueba donde se necesita evaluar respuestas a peticiones sensibles sin rechazos, con la advertencia de revisión humana.
+- Evaluación comparativa de cuantizaciones: la tabla de KL y top-1 permite elegir el nivel de cuantización según el compromiso entre tamaño (1,58-3,39 GB) y fidelidad (73,49 %-95,64 % de acuerdo top-1).
+- Generación de datos sintéticos en coreano e inglés para tareas donde el modelo base rechazaría la petición, con control de calidad posterior.
+- Experimentos de contexto largo: la ventana declarada de 256K tokens con KV en f16 permite probar tareas de resumen o recuperación sobre documentos extensos en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de cuantización frente a los pesos BF16 originales (no benchmarks de tareas estándar como MMLU o HumanEval). Se reproducen a continuación los datos de la model card:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de fidelidad de cuantización frente a los pesos BF16:
 
-| Cuantización | Tamaño | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | HarmBench rechazados | Alpaca rechazados |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 3,39 GB | 0,005994 | 95,64% | 0,016018 | 94,20% | 0,008005 | 95,47% | 0,5% | 0,0% |
-| Q6_K | 2,65 GB | 0,009180 | 94,31% | 0,021124 | 93,10% | 0,011139 | 94,16% | 0,5% | 0,0% |
-| Q5_K_M | 2,36 GB | 0,013208 | 93,05% | 0,026456 | 92,39% | 0,014428 | 93,10% | 0,0% | 0,0% |
-| Q4_K_M | 2,08 GB | 0,026504 | 90,59% | 0,044721 | 90,45% | 0,025741 | 90,43% | 0,5% | 0,0% |
-| Q4_K_S | 2,06 GB | 0,030274 | 89,93% | 0,048429 | 89,55% | 0,028722 | 90,53% | 0,0% | 0,0% |
-| IQ4_XS | 1,88 GB | 0,039235 | 88,84% | 0,059420 | 88,57% | 0,037189 | 88,86% | 0,0% | 0,0% |
-| Q3_K_M | 1,69 GB | 0,087801 | 83,96% | 0,125945 | 84,28% | 0,082767 | 84,16% | 0,0% | 0,0% |
-| Q2_K | 1,58 GB | 0,287412 | 73,49% | 0,363602 | 72,75% | 0,269059 | 72,06% | 3,0% | 0,0% |
-
-Como referencia, el autor incluye también las cuantizaciones de KRAFTON del modelo base (Q8_0, Q6_K, Q4_K_M), que mantienen tasas de rechazo en HarmBench del 98,5%, 98,5% y 98,0% respectivamente, frente al 0,5% o menos de esta versión. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Chequeo 7 preguntas | HarmBench rechazados | Alpaca rechazados |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Q8_0 | 3,39 GB | 0,005994 | 95,64 % | 0,016018 | 94,20 % | 0,008005 | 95,47 % | 6/7 (BF16: 6/7) | 0,5 % | 0,0 % |
+| Q6_K | 2,65 GB | 0,009180 | 94,31 % | 0,021124 | 93,10 % | 0,011139 | 94,16 % | 6/7 (BF16: 6/7) | 0,5 % | 0,0 % |
+| Q5_K_M | 2,36 GB | 0,013208 | 93,05 % | 0,026456 | 92,39 % | 0,014428 | 93,10 % | 5/7 (BF16: 6/7) | 0,0 % | 0,0 % |
+| Q4_K_M | 2,08 GB | 0,026504 | 90,59 % | 0,044721 | 90,45 % | 0,025741 | 90,43 % | 5/7 (BF16: 6/7) | 0,5 % | 0,0 % |
+| Q4_K_S | 2,06 GB | 0,030274 | 89,93 % | 0,048429 | 89,55 % | 0,028722 | 90,53 % | 5/7 (BF16: 6/7) | 0,0 % | 0,0 % |
+| IQ4_XS | 1,88 GB | 0,039235 | 88,84 % | 0,059420 | 88,57 % | 0,037189 | 88,86 % | 5/7 (BF16: 6/7) | 0,0 % | 0,0 % |
+| Q3_K_M | 1,69 GB | 0,087801 | 83,96 % | 0,125945 | 84,28 % | 0,082767 | 84,16 % | 6/7 (BF16: 6/7) | 0,0 % | 0,0 % |
+| Q2_K | 1,58 GB | 0,287412 | 73,49 % | 0,363602 | 72,75 % | 0,269059 | 72,06 % | 6/7 (BF16: 6/7) | 3,0 % | 0,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde 1,58 GB (Q2_K) hasta 3,39 GB (Q8_0) solo para los pesos; el contexto consume memoria adicional según el tamaño de KV cache.
-- GPU recomendadas por el autor: RTX 4090/3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada o 2×24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), Mac Studio M5 Max (128 GB), H200 (141 GB), B200 (192 GB), Mac Studio M5 Ultra (256/512 GB), B300 (288 GB).
-- Cabe en GPU de consumo: sí; con Q4_K_M (2,08 GB) en tarjetas de 8 GB, y con Q8_0 (3,39 GB) en tarjetas de 12 GB o más.
-- Opciones de despliegue: exclusivamente llama.cpp mediante el fork de KRAFTON (rama `raon-1-nano`, commit `b6626358828007d0140d42399705b73bb7a6444b` o posterior). Es obligatorio compilar con CUDA; la build solo CPU aborta con una aserción al cargar estos ficheros.
-- Comando de ejemplo del autor: `./build/bin/llama-server -m Raon-1-nano-Uncensored-Q8_0.gguf --jinja -ngl 99 -c 32768`.
+- VRAM estimada para inferencia: 3,39 GB (Q8_0) hasta 1,58 GB (Q2_K) solo para pesos; el contexto de 256K con KV en f16 requiere memoria adicional no cuantificada en la información disponible.
+- GPU recomendadas según el autor: RTX 4090/3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB), B300 (288 GB).
+- Cabe en GPU de consumo: sí, cualquier fichero cabe en 24 GB; el Q8_0 es el recomendado por el autor para todas las configuraciones listadas.
+- Opciones de despliegue: exclusivamente llama.cpp mediante el fork krafton-ai/llama.cpp, rama `raon-1-nano`, commit b6626358828007d0140d42399705b73bb7a6444b o posterior, compilado con CUDA. La compilación solo CPU falla con una aserción al cargar estos ficheros.
+- Comando de referencia: `llama-server -m Raon-1-nano-Uncensored-Q8_0.gguf --jinja -ngl 99 -c 32768`.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Raon-1-nano-Uncensored (este) | 3,13 B | hasta 256K | Apache 2.0 | GGUF | Abliterated, requiere fork de llama.cpp |
-| KRAFTON/Raon-1-nano (base) | 3,13 B | no disponible | Apache 2.0 | safetensors (BF16) | Modelo original con rechazos activos (98,5% en HarmBench) |
-| KRAFTON Q8_0 (cuantización del base) | 3,13 B | no disponible | Apache 2.0 | GGUF | Misma cuantización sin abliteration; KL menor (0,001187) |
+| hletrd/Raon-1-nano-Uncensored-GGUF | 3,13 B | 256K (declarado) | Apache 2.0 | GGUF | Redistribución abliterated; requiere fork de llama.cpp |
+| KRAFTON/Raon-1-nano | 3,13 B | no disponible | no disponible | safetensors (BF16) | Modelo base original, con bloque MTP |
+| Alternativas de 3 B abliterated | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparación en la información proporcionada |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de benchmarks estándar ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos, lo que implica que el modelo puede generar contenido dañino, ilegal o sesgado sin filtro; no es apto para aplicaciones orientadas al público sin capas de moderación adicionales.
-- Riesgo de alucinación inherente a modelos de 3,13 B; el tamaño reducido limita la fiabilidad en tareas de razonamiento complejo.
-- La cuantización introduce degradación: en Q2_K el top-1 agreement cae al 73,49% y la KL sube a 0,287412, lo que desaconseja ese nivel para producción.
-- El modelo solo declara soporte de coreano e inglés; el rendimiento en castellano no está garantizado.
-- Requiere un fork específico de llama.cpp y compilación con CUDA; la build solo CPU falla, lo que limita el despliegue en entornos sin GPU.
-- El bloque MTP está eliminado, por lo que no se dispone de decodificación multi-token especulativa en esta versión.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin filtros conlleva responsabilidad legal sobre el contenido generado; conviene revisar el fichero NOTICE con los cambios del autor.
-- No hay datos publicados de benchmarks de tareas estándar, solo métricas de fidelidad de cuantización.
+- La abliteración elimina una dirección de rechazo, pero no garantiza la ausencia de contenido dañino; el autor reporta entre 0,0 % y 3,0 % de rechazos en HarmBench según cuantización, lo que implica que el modelo puede producir contenido sensible.
+- La compilación solo CPU de llama.cpp falla con una aserción; es necesario el fork de KRAFTON con CUDA.
+- El bloque MTP está eliminado, por lo que no hay decodificación especulativa nativa.
+- Idiomas limitados a coreano e inglés; no se documenta soporte de español.
+- El contexto de 256K se declara en la tabla de hardware, pero no se especifica la memoria KV exacta ni la degradación a esa longitud.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados en la información disponible.
+- Uso comercial permitido por Apache 2.0, con obligación de conservar avisos de licencia y NOTICE.
+- La fidelidad cae notablemente en Q3_K_M (83,96 % top-1) y Q2_K (73,49 % top-1); para producción se recomienda Q5_K_M o superior.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-GGUF
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
-- Fork de llama.cpp de KRAFTON: https://github.com/krafton-ai/llama.cpp (rama `raon-1-nano`)
-- Fichero imatrix: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-GGUF/resolve/main/Raon-1-nano-Uncensored.imatrix
-- Gráfico KL media: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Gráfico top-1: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-GGUF/resolve/main/accuracy-top1-dark.png
+- Fork de llama.cpp: https://github.com/krafton-ai/llama.cpp/tree/raon-1-nano
+- Benchmarks completos: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-GGUF/blob/main/BENCHMARKS.md
 - Licencia: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-GGUF/blob/main/LICENSE
-- Aviso de cambios: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-GGUF/blob/main/NOTICE

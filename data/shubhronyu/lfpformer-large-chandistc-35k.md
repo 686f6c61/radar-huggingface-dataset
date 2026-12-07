@@ -2,91 +2,104 @@
 
 ## Resumen
 
-LFPformer-large-ChanDistc-35k es un modelo de representación auto-supervisada para señales de potencial de campo local (LFP, *local field potential*) cerebral, desarrollado por Shubhronyu (Subhrajit Dey) en el marco del proyecto de investigación LFPformer. No es un modelo de lenguaje: se trata de un encoder tipo wav2vec2 adaptado al dominio de neurofisiología para extraer embeddings de ventanas LFP monocanal de 3 segundos muestreadas a 1.250 Hz. Parte de la inicialización de `facebook/wav2vec2-large` y se ha preentrenado sobre ventanas de grabaciones completas del International Brain Laboratory (IBL).
+LFPformer-large-ChanDistc-35k es un modelo de representación auto-supervisado para señales de potencial de campo local (LFP, local field potential) cerebral, desarrollado por Shubhronyu en el contexto de un estudio comparativo de decodificadores presentado en NeurIPS 2026. Se inicializa a partir de facebook/wav2vec2-large y se entrena sobre ventanas de LFP de registros completos del International Brain Laboratory (IBL). El modelo no es un reconocedor de voz: es un extractor de embeddings de 1.024 dimensiones pensado para neurociencia de sistemas.
 
-El checkpoint corresponde al paso 35.000 de un experimento de comparación de capacidad de decodificador equiparada presentado en NeurIPS 2026, combinando predicción latente enmascarada (MaskPred) con un objetivo de contraste de distancia de geometría de canal dentro de la sonda (ChanDistc). Cuenta con 24 capas Transformer, anchura oculta de 1.024, 16 cabezas de atención y unos 317,4 millones de parámetros en el backbone, incluyendo los componentes de preentrenamiento.
+La arquitectura es un transformer wav2vec2 estándar de 24 capas, anchura oculta de 1.024 y 16 cabezas de atención, con aproximadamente 317,5 millones de parámetros en el backbone (incluyendo los componentes de preentrenamiento). El checkpoint corresponde al paso 35.000 de un presupuesto fijo de entrenamiento, con un lote global efectivo de 512, lo que equivale a 17.920.000 presentaciones de ventana (no a ese número de registros únicos).
 
-Su relevancia es acotada pero específica: ofrece pesos exportados de forma verificable (417 tensores originales preservados, comprobación de humo de embeddings finitos) para investigación en decodificación neural, sin necesidad de código remoto personalizado, cargables mediante `Wav2Vec2ForPreTraining` estándar. No es un endpoint final de entrenamiento ni una reivindicación de rendimiento óptimo universal, sino un punto de comparación de presupuesto fijo.
+Su relevancia radica en que ofrece una alternativa reproducible y de código abierto para extraer representaciones latentes de LFP multicanal, con scripts de inferencia que cubren CPU multinúcleo, GPU, precisión reducida y cuantización int8/int4, además de conservar la procedencia y las sumas de verificación del checkpoint. Es un modelo de investigación, no un producto final: no incluye decodificador de localización ni de región entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo wav2vec2 (24 capas, anchura oculta 1.024, 16 cabezas de atencion) |
-| Parametros totales | 317.380.864 (backbone con componentes de preentrenamiento) |
+| Arquitectura | Transformer wav2vec2 (24 capas, hidden 1.024, 16 cabezas) |
+| Parametros totales | 317.380.864 (~317,5 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada fija de ventanas de 3 s a 1.250 Hz, 3.750 muestras; remuestreo interno a 16 kHz) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de senal neural, no linguistico) |
-| Licencia | no disponible (los pesos derivados no tienen licencia especificada; la inicializacion upstream conserva sus terminos) |
-| Formato de pesos | safetensors (`model.safetensors`, `auxiliary.safetensors`) |
+| Longitud de contexto | ventanas de 3 s a 1.250 Hz (3.750 muestras); remuestreo interno a 16 kHz |
+| Tipos de cuantizacion | fp32, fp16, bf16, int8 (torchao, bitsandbytes, PyTorch dynamic), int4 (torchao grupo 128), nf4, fp4 |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; entrada de señales LFP) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (model.safetensors, auxiliary.safetensors), config.json, YAML y JSON de procedencia |
+| Modelo base | facebook/wav2vec2-large |
+| Dimension de embedding | 1.024 |
+| Pasos de entrenamiento | 35.000 (lote global efectivo 512; 17.920.000 presentaciones de ventana) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura wav2vec2 en su variante *large*: un extractor convolucional de características seguido de 24 bloques Transformer con anchura oculta de 1.024 y 16 cabezas de atención. Se inicializa desde `facebook/wav2vec2-large` y se preentrena sobre ventanas LFP del dataset IBL, con una entrada de 3.750 muestras (3 s a 1.250 Hz) que el helper de extracción remuestrea a 16 kHz sin normalización por ventana, preservando las unidades y el preprocesado específico del dataset. Los embeddings se obtienen promediando los estados ocultos finales, dando vectores de 1.024 dimensiones.
+El modelo reutiliza el backbone de facebook/wav2vec2-large: un transformer de 24 capas con anchura 1.024 y 16 cabezas de atención, adaptado a señales LFP en lugar de audio. La entrada son ventanas de 3 segundos a 1.250 Hz (3.750 muestras), que el helper remuestrea a 16 kHz sin normalización por ventana; los embeddings finales se obtienen promediando los estados ocultos finales, dando vectores de 1.024 dimensiones. Los pesos cargan mediante `Wav2Vec2ForPreTraining.from_pretrained`, sin código remoto personalizado.
 
-El preentrenamiento combina dos objetivos: predicción latente enmascarada (MaskPred) y un contraste de distancia de geometría de canal dentro de la sonda (ChanDistc), implementados en el código de investigación de LFPformer y no en la pérdida estándar de Transformers. Con batch global efectivo de 512, el checkpoint representa 17.920.000 presentaciones de ventana (no grabaciones únicas). La cabeza auxiliar XYZ tenía `xyz_lambda=0` y no constituye un decodificador de localización entrenado. La validación reportada cubre la mecánica de exportación (carga estricta y smoke check de embedding `(1, 1024)`), no el rendimiento científico.
+El preentrenamiento combina dos objetivos: predicción latente enmascarada (MaskPred) y un contraste de distancia de geometría entre canales dentro de la sonda (ChanDistc). Se entrenó sobre ventanas de LFP de registros completos del IBL con un presupuesto fijo de 35.000 pasos y lote global efectivo de 512. El checkpoint es un punto de comparación de capacidad de decodificador igualada, no el punto final de entrenamiento ni una reivindicación de mejor rendimiento universal. El repositorio conserva `auxiliary.safetensors` con la cabeza auxiliar original (con `xyz_lambda=0`, es decir, no entrenada para localización) y `training_config.yaml` con la configuración de origen.
 
 ## Capacidades
 
-- Extracción de embeddings de representación de ventanas LFP monocanal de 3 s a 1.250 Hz (salida de 1.024 dimensiones).
-- Aprendizaje auto-supervisado de representaciones neuronales sin etiquetas anatómicas para la extracción de embeddings.
-- Carga mediante `Wav2Vec2ForPreTraining.from_pretrained(...)` estándar, sin código remoto personalizado.
-- Compatibilidad con el backbone de preentrenamiento de LFPformer mediante configuración suministrada y carga estricta.
-- Reconstrucción del diccionario de tensores original del wrapper mediante `restore_lfpformer_checkpoint.py`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No es un reconocedor automático de voz ni un decodificador de localización listo para usar (requiere un readout entrenado compatible).
+- Extracción de embeddings de LFP: genera representaciones de 1.024 dimensiones a partir de ventanas de 3 s o de grabaciones continuas multicanal.
+- Procesamiento de grabaciones continuas: `run_inference.py` acepta arrays `(C, T)` (una fila por canal) y los segmenta en ventanas de 3 s, devolviendo `emb`, `row_index` y `window_start`.
+- Inferencia en precisión reducida y cuantizada: fp16, bf16, int8 (torchao, bitsandbytes, PyTorch dynamic), int4 (torchao grupo 128), nf4 y fp4.
+- Ejecución multinúcleo en CPU y multi-GPU: reparto de hilos (`--threads`, `--cpu-workers`) y una copia del encoder por GPU (`--gpus all|N|0,2`).
+- Benchmark de velocidad integrado (`--benchmark 384 --precision fp16`).
+- Reconstrucción exacta del diccionario de tensores original del wrapper (`restore_lfpformer_checkpoint.py`).
+- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un encoder de representaciones.
 
 ## Casos de uso
 
-- Investigación en decodificación neural: extraer embeddings de ventanas LFP del IBL para alimentar clasificadores o decodificadores posteriores de variables conductuales o anatómicas, aprovechando que el modelo ya ha aprendido estructura temporal y geométrica de la señal.
-- Análisis de geometría de sondas de electrodos: el objetivo ChanDistc modela distancias entre canales dentro de la sonda, útil para estudiar la relación entre la posición física de los electrodos y las representaciones latentes extraídas.
-- Comparación de métodos de preentrenamiento auto-supervisado en neurofisiología: sirve como punto de referencia de presupuesto fijo (35.000 pasos, batch 512) frente a otras variantes del proyecto LFPformer con decodificador de capacidad equiparada.
-- Construcción de pipelines de representación para neurodatos: el helper `extract_embeddings.py` permite procesar lotes `windows.npz` en CPU o CUDA y generar `embeddings.npz` para su uso en análisis downstream.
-- Reproducibilidad de experimentos: los ficheros `provenance.json`, `SHA256SUMS` y `training_config.yaml` permiten verificar identidad del checkpoint, integridad de ficheros y configuración de origen con rutas de máquina eliminadas.
-- Estudio de alineación de geometría anatómica: combinado con el refinamiento IBL (pooling de canales por varianza inversa y ajuste Kabsch no ponderado de la geometría conocida de electrodos a las predicciones) para evaluar la coherencia espacial de las representaciones.
-- Base para fine-tuning supervisado en tareas de localización o clasificación, siempre que se entrene un readout compatible con su normalización de entrenamiento.
+- Análisis de neuropoblaciones en registros IBL: extraer embeddings de 1.024 dimensiones por ventana de 3 s para estudiar la estructura latente de la actividad LFP a lo largo de una sesión, aprovechando que el modelo se entrenó sobre ese mismo corpus.
+- Construcción de pipelines de decodificación descendente: usar los embeddings como entrada a un decodificador de localización o de región entrenado aparte (no incluido), con la ventaja de que el encoder ya captura geometría entre canales.
+- Búsqueda de similitud entre segmentos de señal: comparar ventanas de distintos momentos o sujetos mediante distancia coseno en el espacio de embeddings para detectar estados cerebrales recurrentes.
+- Extracción a gran escala en clúster de CPU: con `--threads` y `--cpu-workers` se puede procesar un dataset completo de registros sin GPU, usando fp32 como referencia de precisión.
+- Despliegue en GPU de consumo con cuantización: fp16 o int8 (torchao) en una GPU NVIDIA o Apple MPS reduce el coste de memoria con una degradación de localización de 1,2–1,6 µm según la tabla del autor.
+- Reproducibilidad de experimentos: `provenance.json`, `SHA256SUMS` y `lfp_preprocessing.json` permiten verificar la identidad del checkpoint y replicar el preprocesamiento en estudios comparativos.
+- Prototipado de interfaces cerebro-máquina en investigación: usar los embeddings como características de entrada a clasificadores ligeros para tareas de decodificación conductual, sin reentrenar el backbone.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados del paper dependen del decodificador, la cohorte, la agregación y el postprocesado, y que los pesos del encoder por sí solos no reproducen una métrica de sistema completo. La validación reportada se limita a la mecánica de exportación (carga estricta y smoke check de embedding finito), no al rendimiento científico.
+El autor no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) porque el modelo no es de texto. La única tabla de rendimiento disponible es la degradación de localización según precisión, medida con el encoder ManipDistc y un decodificador Transformer ajustado (no incluido) sobre una sonda IBL completa de 10 minutos y 384 canales, con 8 semillas de decodificador:
+
+| Precision | Dispositivos | Cambio en localizacion final vs fp32 |
+|---|---|---|
+| fp32 (por defecto) | CPU, CUDA, Apple MPS | referencia |
+| fp16 | CUDA, Apple MPS | 1,6 µm |
+| int8 (torchao, computo fp32) | CUDA | 1,2 µm |
+| bf16 | CPU, CUDA | 14 µm |
+| int8-bnb, int8-ao-dynamic | CUDA; CPU para int8-ao-dynamic | 12–16 µm |
+| nf4, fp4 (bitsandbytes) | CUDA | 26–29 µm |
+| int4 (torchao, grupo 128) | CPU, CUDA | 24–26 µm |
+| int8-dynamic (PyTorch) | CPU | 110–130 µm |
+
+No se han publicado resultados de benchmarks en la informacion disponible más allá de esta tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 317,4 millones de parámetros y pesos en safetensors (repo de 1,3 GB), la inferencia en fp32 requiere del orden de 1,3 GB para los pesos más overhead de activaciones; no se especifican requisitos oficiales.
-- GPU recomendadas: no disponible. El helper soporta `--device cpu` y `--device cuda`; se recomienda instalar builds de PyTorch y torchaudio compatibles con el entorno CPU/CUDA.
-- Cabe en GPU de consumo: probablemente sí por tamaño de pesos, pero no hay confirmación oficial ni cifras de latencia o throughput.
-- Opciones de despliegue: carga nativa mediante Transformers (`Wav2Vec2ForPreTraining`); el helper `extract_embeddings.py` para extracción por lotes. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: ~1,3 GB en fp32 para los pesos (317,5 M de parámetros); ~0,65 GB en fp16; ~0,32 GB en int8; ~0,16 GB en int4. El consumo real de inferencia es mayor por activaciones y ventanas por lote.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA para fp16/int8/int4; Apple Silicon con MPS para fp16. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- GPU de consumo: sí cabe en GPUs de consumo por tamaño de pesos; el autor no detalla modelos mínimos.
+- Despliegue: scripts propios del repositorio (`extract_embeddings.py`, `run_inference.py`, `lfpformer_inference.py`) sobre PyTorch y torchaudio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: el autor incluye un benchmark (`--benchmark 384 --precision fp16`) para medir en cada máquina, pero no publica cifras absolutas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFPformer-large-ChanDistc-35k | 317,4 M | Ventanas de 3 s (3.750 muestras) | LFP cerebral (IBL) | no disponible | Hugging Face (0 descargas, 0 likes) |
-| facebook/wav2vec2-large | ~317 M | Audio (waveform) | Voz | no disponible en la informacion | Hugging Face (ampliamente usado) |
-| Otras variantes LFPformer (mismo paper) | no disponible | Ventanas LFP | LFP cerebral | no disponible | Código en GitHub (acceso posiblemente restringido) |
+| LFPformer-large-ChanDistc-35k | 317,5 M | ventanas de 3 s a 1.250 Hz | embeddings de LFP | no disponible | Hugging Face |
+| facebook/wav2vec2-large (base) | ~317 M | audio, 16 kHz | representaciones de voz | no disponible en la informacion | Hugging Face |
+| LFPformer-large (variantes del mismo estudio, p. ej. ManipDistc) | ~317 M | ventanas de 3 s | embeddings de LFP | no disponible | Hugging Face (mismo autor) |
 
-La comparación con wav2vec2-large es pertinente por compartir arquitectura e inicialización, pero el dominio y los objetivos de preentrenamiento difieren por completo. No se dispone de datos de rendimiento comparativo entre variantes LFPformer en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada; el autor las presenta como puntos de un estudio de capacidad de decodificador igualada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
-- No es un reconocedor automático de voz; no debe aplicarse el procesador de audio por defecto con normalización de waveform a señales LFP.
-- El cargador de embeddings del benchmark LFPformer existente fija proyecciones de codebook de 256 dimensiones, mientras que estos checkpoints Large usan 768; es necesario usar el helper nativo o el backbone de preentrenamiento compatible con carga estricta.
-- Los ficheros no contienen decodificador downstream de localización/clasificación entrenado, blanqueado de decodificador, optimizador, scheduler ni datos de entrenamiento; no es un paquete completo de reanudación de optimizador.
-- El `max_global_step` embebido puede retener un límite de gate anterior y el batch size puede ser por rango; debe consultarse `provenance.json` para el paso y batch efectivos reales.
-- El checkpoint es un punto de comparación de presupuesto fijo, no el endpoint más reciente ni una reivindicación de mejor rendimiento universal.
-- La cabeza auxiliar XYZ tenía `xyz_lambda=0` y no es un decodificador de localización entrenado.
-- Licencia no especificada para los pesos fine-tuned; la inicialización upstream conserva sus términos aplicables. Riesgo legal para uso comercial no evaluado.
-- La validación reportada comprueba mecánica de exportación, no rendimiento científico; los resultados del paper dependen de decodificador, cohorte, agregación y postprocesado.
-- Riesgo de alucinación y sesgos: no aplica en el sentido lingüístico, pero las representaciones pueden heredar sesgos del dataset IBL (cohorte, cepas, tareas y condiciones experimentales concretas) y no generalizar a otras especies, regiones cerebrales o protocolos de registro.
-- El código de investigación está en GitHub con acceso posiblemente restringido, lo que limita la reproducibilidad independiente.
+- No es un reconocedor de voz ni un modelo de lenguaje: no genera texto, no hace tool calling y no procesa audio convencional.
+- No incluye decodificador de localización ni de región entrenado; `auxiliary.safetensors` contiene una cabeza XYZ con `xyz_lambda=0`, no utilizable para localización.
+- El cargador de embeddings del benchmark LFPformer existente fija proyecciones de codebook de 256 dimensiones; estos checkpoints usan 768, por lo que hay que usar el helper nativo o el backbone de preentrenamiento con carga estricta.
+- No aplicar la normalización de forma de onda del procesador de audio por defecto a las señales LFP.
+- Es un checkpoint de presupuesto fijo (35.000 pasos), no el punto final de entrenamiento ni una garantía de mejor rendimiento universal.
+- Los resultados del paper dependen del decodificador, la cohorte, la agregación y el posprocesamiento; los pesos del encoder por sí solos no reproducen una conclusión completa.
+- Licencia no declarada: verificar términos antes de cualquier uso comercial.
+- Riesgo de sesgo por el corpus IBL (condiciones experimentales y de registro específicas) y por el preprocesamiento de origen; la generalización a otros laboratorios o especies no está documentada.
+- La cuantización int8-dynamic en CPU degrada la localización 110–130 µm, muy por encima de fp16 o int8 con torchao.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Shubhronyu/LFPformer-large-ChanDistc-35k
-- Perfil del autor: https://huggingface.co/Shubhronyu
+- Modelo en Hugging Face: https://huggingface.co/Shubhronyu/LFPformer-large-ChanDistc-35k
 - Modelo base: https://huggingface.co/facebook/wav2vec2-large
-- Código de investigación LFPformer: https://github.com/neuroinfolab/LFPformer (acceso posiblemente restringido; commit `139b8d90054aa99608d77ba89832050b6eb3cf3b`)
-- Paper NeurIPS 2026: no disponible en la informacion proporcionada.
+- Guía de Hugging Face del proyecto LFPformer: https://github.com/neuroinfolab/LFPformer/blob/main/docs/huggingface.md
+- Repositorio LFPformer: https://github.com/neuroinfolab/LFPformer

@@ -2,102 +2,91 @@
 
 ## Resumen
 
-SmolVLA fine-tuned sobre el brazo robótico SO-101 para la tarea concreta de coger un bloque rojo y colocarlo sobre una diana marcada con una X. Lo desarrolla el usuario jiajinda partiendo de `lerobot/smolvla_base`, el modelo visión-lenguaje-acción (VLA) compacto de Hugging Face, y se distribuye como política de control entrenada con LeRobot. No es un modelo de lenguaje general: es una política de imitación (behavior cloning) que mapea observaciones visuales y el estado del robot a secuencias de acciones motoras.
+SmolVLA fine-tuneado sobre el brazo robótico SO-101 para la tarea de recoger un bloque rojo y depositarlo sobre una diana marcada con una X. Lo desarrolla el usuario jiajinda partiendo de `lerobot/smolvla_base`, la política vision-language-action (VLA) de LeRobot, y se entrena mediante clonación de comportamiento sobre 50 demostraciones teleoperadas repartidas en tres datasets propios (v2, v3 y v4).
 
-El modelo tiene 450.046.176 parámetros totales, de los cuales solo 99,9 millones son entrenables (el experto de acción y las proyecciones); el resto, el codificador visual SigLIP y el modelo de texto SmolVLM2-500M, permanece congelado durante el ajuste. Se entrenó sobre 50 demostraciones (26.508 fotogramas) procedentes de tres datasets propios, con 10.000 actualizaciones del optimizador a batch 16, lo que equivale a 6,04 épocas.
+El modelo combina un backbone de visión-lenguaje SmolVLM2-500M-Video-Instruct (encoder SigLIP más un transformer de texto de 16 capas, congelados) con un experto de acciones entrenable de 98,2 M de parámetros que genera chunks de 50 acciones. Del total de 450 M de parámetros solo se entrenan 99,9 M, lo que permite fine-tunear en una única A100 en poco más de media hora.
 
-Su relevancia es acotada y práctica: demuestra el flujo completo de fine-tuning de SmolVLA sobre hardware asequible (un solo A100 de 40 GB, 32,6 minutos de entrenamiento) y sirve como referencia reproducible de una política robótica de bajo coste. El autor advierte explícitamente de que el modelo no se ha evaluado en hardware real y de que no existe partición de validación, por lo que no debe interpretarse como un sistema validado para producción.
+Su relevancia es doble: por un lado documenta con un detalle inusual (configuración exacta, métricas por intervalo, curvas de pérdida) el proceso de fine-tuning de SmolVLA sobre hardware asequible; por otro, la propia model card reporta que los checkpoints del directorio raíz y de `checkpoints/` **fallan en el robot real**, y que la receta alternativa (recipe C) aún no se ha probado en hardware. Es, por tanto, más un registro de experimento reproducible que una política lista para producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (VLA con flow matching; VLM SmolVLM2-500M-Video-Instruct + experto de acción) |
+| Arquitectura | SmolVLA (VLA): VLM SmolVLM2-500M-Video-Instruct congelado + experto de acciones transformer entrenable |
 | Parámetros totales | 450.046.176 |
-| Parámetros activos | no disponible (no es MoE); 99,9 M entrenables en el fine-tune |
-| Longitud de contexto | no disponible (ventana de observación por chunk de 50 acciones) |
-| Tipos de cuantización | no disponible (pesos en bfloat16 para backbone y experto, float32 para proyecciones y time MLPs) |
-| Idiomas soportados | no disponible (modelo robótico; instrucción de tarea en inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería lerobot) |
+| Parámetros activos | no disponible (no es MoE); entrenables: 99,9 M |
+| Longitud de contexto | no disponible (chunk de acciones de 50 pasos, 2 cámaras de 480×640) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (instrucción en inglés: "Pick up the red block and place it on the X-marked target.") |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería LeRobot) |
+| Modelo base | lerobot/smolvla_base @ 5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6 |
+| Hardware de entrenamiento | 1× A100-SXM4-40GB |
+| Tamaño del repositorio | 7,3 GB |
 
 ## Arquitectura y entrenamiento
 
-SmolVLA combina un modelo visión-lenguaje (SmolVLM2-500M-Video-Instruct, con codificador SigLIP y un transformer de texto de 16 capas) con un experto de acción de 98,2 M de parámetros que genera trayectorias mediante flow matching. En este fine-tune se congelan el codificador visual, el conector, el modelo de texto y la cabeza LM; solo se entrenan el experto de acción y las proyecciones de estado y acción (`state_proj`, `action_in_proj`, `action_out_proj`, `action_time_mlp_in/out`). La política usa `chunk_size=50`, `n_action_steps=50` y 10 pasos de denoising en inferencia, con imágenes redimensionadas con padding a 512×512.
+La política sigue la arquitectura SmolVLA de LeRobot: un backbone visión-lenguaje SmolVLM2-500M-Video-Instruct procesa las dos cámaras del robot (frontal cenital y muñeca) junto con la instrucción textual, y un experto de acciones independiente genera un chunk de 50 acciones condicionado por el estado del robot proyectado (`state_proj`). Durante el fine-tuning se congelan el encoder SigLIP, el connector, el modelo de texto (16 capas) y la LM head (`freeze_vision_encoder=true`, `train_expert_only=true`), y solo se actualizan el experto de acciones (98,2 M) y las proyecciones de estado/acción y los MLP temporales, con `train_state_proj=true`.
 
-Los datos de entrenamiento son 50 episodios de tres datasets de LeRobot v3.0 (v2: 10 episodios, 5.991 fotogramas; v3: 20 episodios, 9.824 fotogramas; v4: 20 episodios, 10.693 fotogramas), grabados a 30 fps con el brazo `so_follower` y dos cámaras RGB de 480×640 (frontal cenital y de pinza). Se fusionaron con `merge_datasets` y se unificó la cadena de tarea a "Pick up the red block and place it on the X-marked target.". El entrenamiento usó AdamW con lr 1e-4, betas (0,9; 0,95), weight decay 1e-10, recorte de norma de gradiente 10, warmup lineal de 333 actualizaciones y decaimiento coseno hasta 2,5e-6 en la actualización 10.000, sin aumento de datos, precisión float32 y semilla 0. La pérdida de flow matching bajó de 0,32 (actualizaciones 1-500) a 0,050 (8.000-10.000).
+Los datos son 50 episodios teleoperados (26.508 frames a 30 fps, cámaras `front` y `gripper` en 480×640 RGB) de tres datasets LeRobot fusionados con `merge_datasets`; todos los episodios se reetiquetaron con la instrucción "Pick up the red block and place it on the X-marked target.". El entrenamiento usó LeRobot 0.7.0 sin modificar, AdamW con lr 1e-4 y schedule coseno autoescalado a 10.000 updates, batch 16 en una GPU (6,04 épocas efectivas), precisión float32, sin aumentación de datos y semilla 0. Los objetivos son las acciones t…t+49 del mismo episodio, con relleno enmascarado fuera del final del episodio (4,6 % de los pasos de acción). No se reporta RLHF ni DPO: es clonación de comportamiento pura supervisada. Una receta posterior (recipe C) añade variación de instrucción, dropout de estado, aumentación de color y un split 45/5 episodios.
 
 ## Capacidades
 
-- Control motor por imitación: genera chunks de 50 acciones a partir de observaciones visuales (cámara frontal y de pinza) y del estado del brazo.
-- Ejecución de una tarea concreta de manipulación: coger un bloque rojo y depositarlo sobre una diana marcada con una X.
-- Condicionamiento por instrucción de tarea en lenguaje natural (cadena de tarea fija en inglés).
-- Percepción visual multi-cámara: procesa dos flujos RGB de 480×640 redimensionados a 512×512.
-- Inferencia con flow matching en 10 pasos de denoising por chunk.
-- No soporta tool calling, function calling, agentes multi-paso ni generación de texto libre: es una política robótica, no un LLM de propósito general.
-- Capacidades multilingües: no disponibles.
+- Generación de acciones motoras para el brazo SO-101: chunks de 50 acciones con 10 pasos de denoising por inferencia.
+- Percepción visual multimodal: dos cámaras simultáneas (cenital y de muñeca) a 480×640, redimensionadas con padding a 512×512.
+- Condicionamiento por instrucción en lenguaje natural (en inglés), aunque el autor reporta que los checkpoints principales apenas responden a la instrucción de entrenamiento.
+- Clonación de comportamiento mono-tarea: no hay evidencia de generalización a otras tareas u objetos.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
+- No se documentan capacidades multilingües ni modos de pensamiento (thinking).
 
 ## Casos de uso
 
-- Reproducción de experimentos de behavior cloning: sirve como punto de partida documentado (configuración exacta, métricas y checkpoints cada 2.000 actualizaciones) para replicar un pipeline de fine-tuning de SmolVLA con LeRobot 0.7.0.
-- Manipulación pick-and-place en laboratorio: el modelo ejecuta la secuencia de coger el bloque rojo y soltarlo sobre la diana, adecuado para pruebas controladas con el brazo SO-101 en un entorno fijo.
-- Base para fine-tuning con datos propios: al estar entrenado sobre 50 demostraciones y liberarse bajo Apache 2.0, puede reajustarse con nuevas demostraciones para variantes de la misma tarea (otras posiciones, colores u objetos).
-- Evaluación comparativa de políticas VLA: el autor publica un modelo compañero con π0.5 (OpenPI) sobre datos parcialmente solapados, lo que permite comparar arquitecturas en condiciones similares (aunque no idénticas).
-- Docencia y prototipado en robótica de bajo coste: el entrenamiento completo cabe en una sola A100 de 40 GB en 32,6 minutos, lo que lo hace viable en cursos y talleres.
-- Referencia de despliegue con LeRobot: los checkpoints incluyen los ficheros de procesador con las estadísticas de normalización (MEAN_STD), lo que facilita cargar la política en el stack de LeRobot para pruebas en simulación o hardware.
+- Investigación en clonación de comportamiento: sirve como referencia reproducible de fine-tuning de SmolVLA con configuración, métricas y curvas publicadas, útil para comparar recetas de entrenamiento.
+- Manipulación pick-and-place en laboratorio: el escenario objetivo (bloque rojo sobre diana X) permite evaluar políticas VLA en un setup SO-101 de bajo coste antes de escalar a tareas más complejas.
+- Estudio de fallos en políticas VLA: la documentación explícita del fallo en robot real y de la receta correctiva (recipe C) lo convierte en material didáctico sobre brechas entre pérdida de entrenamiento y comportamiento físico.
+- Base para fine-tuning posterior: al estar bajo Apache 2.0 y con pesos safetensors en formato LeRobot, puede reentrenarse con nuevos datasets propios.
+- Benchmarking de frameworks: comparación directa con la política π0.5 del modelo companion `so101-03-pi05-red-block-to-target-v234` sobre los mismos datos (aunque con distinto reparto de episodios).
+- Docencia y divulgación en robótica: ejemplo completo de pipeline LeRobot (grabación, merge de datasets, entrenamiento, despliegue) con coste de cómputo de una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el modelo no se ha evaluado en hardware y que, al usar los 50 episodios para entrenamiento, no existe partición de validación; la única comprobación offline realizada verifica que los checkpoints cargan y producen acciones bien formadas. Los datos de entrenamiento disponibles son:
-
-| Métrica | Valor |
-|---|---|
-| Pérdida de flow matching (actualizaciones 1-500) | 0,32 |
-| Pérdida (500-2.000) | 0,19 |
-| Pérdida (2.000-4.000) | 0,11 |
-| Pérdida (4.000-6.000) | 0,075 |
-| Pérdida (6.000-8.000) | 0,056 |
-| Pérdida (8.000-10.000) | 0,050 |
-| Tiempo por actualización (A100-SXM4-40GB) | 0,186 s (86 muestras/s) |
-| Memoria pico durante entrenamiento | 4,6 GB |
-| Tiempo total de entrenamiento | 32,6 min (36,1 min con arranque y guardado) |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento: 0,186 s/update de mediana (86 muestras/s), 4,6 GB de memoria pico y 32,6 minutos para 10.000 updates en una A100-SXM4-40GB. El resultado en robot real de los checkpoints principales (10k y 20k) es de fallo: el brazo apenas se mueve con la instrucción de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el entrenamiento ocupó 4,6 GB pico en una A100 de 40 GB, por lo que la inferencia debería caber holgadamente en GPU consumer de 8-12 GB, aunque no hay medición publicada.
-- GPU recomendadas: A100-SXM4-40GB validada para entrenamiento; para inferencia se espera que baste una RTX 3090, RTX 4090 o similar, sin datos confirmados.
-- Cabe en GPU consumer: probablemente sí (el modelo base SmolVLA se describe como desplegable en hardware de consumo), pero no hay verificación específica para este checkpoint.
-- Opciones de despliegue: LeRobot (librería oficial, versión 0.7.0 usada en el entrenamiento); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a una política robótica.
-- Latencia y throughput: no disponibles para inferencia; en entrenamiento, 0,186 s por actualización con batch 16 en A100.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento ocupó 4,6 GB pico en una A100, por lo que la inferencia debería caber holgadamente en GPUs de consumo con 8 GB o más.
+- GPU recomendadas: A100-SXM4-40GB para entrenamiento (configuración validada); para inferencia, cualquier GPU con suficiente VRAM para los 450 M de parámetros.
+- GPU de consumo: probablemente compatible con RTX 3060/4060 (8 GB) y superiores, aunque no se ha validado en la información disponible.
+- Opciones de despliegue: LeRobot (`lerobot-train` para entrenamiento); el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas para esta política.
+- Latencia y throughput: entrenamiento a 86 muestras/s y 0,186 s/update; latencia de inferencia en robot no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / chunk | Datos de entrenamiento | Licencia | Estado en robot |
 |---|---|---|---|---|---|
-| so101-04-smolvla-red-block-to-target-v234 (este) | 450,0 M (99,9 M entrenables) | no disponible | sin evaluación en hardware; pérdida final 0,050 | apache-2.0 | Hugging Face (0 descargas) |
-| jiajinda/so101-03-pi05-red-block-to-target-v234 (π0.5, OpenPI) | no disponible | no disponible | no disponible; entrenado con 40 de los 50 episodios y inicializado desde un fine-tune previo | no disponible | Hugging Face |
-| JulianRHuggingFace/so101_smolvla_model | no disponible (SmolVLA) | no disponible | no disponible | no disponible | Hugging Face |
+| so101-04-smolvla-red-block-to-target-v234 (este) | 450 M (99,9 M entrenables) | chunk de 50 acciones | 50 episodios, 26.508 frames | Apache 2.0 | Falla en robot real; recipe C sin probar |
+| jiajinda/so101-03-pi05-red-block-to-target-v234 | no disponible | no disponible | 40 de los 50 episodios (10 held-out), inicializado de un fine-tune previo en v2 | no disponible | no disponible |
+| lerobot/smolvla_base | 450 M | chunk de 50 acciones | preentrenamiento general de SmolVLA | Apache 2.0 | no aplica (modelo base) |
 
-La comparación con el modelo compañero de π0.5 no es equitativa: usa 40 episodios (10 reservados) y parte de un fine-tune anterior sobre v2, según advierte el propio autor.
+La comparación con π0.5 no es de igualdad de datos: ese modelo usó 40 episodios y partía de un fine-tune anterior, por lo que no permite atribuir diferencias de rendimiento solo a la arquitectura.
 
 ## Limitaciones y advertencias
 
-- No evaluado en hardware real: no hay evidencia de éxito de la tarea fuera de la comprobación offline de carga y formato de acciones.
-- Sin partición de validación: los 50 episodios se usaron para entrenamiento, por lo que no puede medirse generalización ni sobreajuste.
-- Tarea única y altamente específica: solo se entrenó para coger un bloque rojo y colocarlo en una diana marcada; no generaliza a otras tareas sin reajuste.
-- Dependencia del entorno: sensible a la configuración de cámaras, iluminación y posiciones vistas en los datos; no hay datos sobre robustez ante cambios.
-- Riesgo de sobreajuste a las demostraciones y de fallos silenciosos en producción; requiere validación propia antes de cualquier uso real.
-- Idiomas: no disponible; la instrucción de tarea está en inglés y no se documenta soporte multilingüe.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datasets de origen deben verificarse por separado.
-- Sin cuantizaciones publicadas ni datos de latencia en inferencia, lo que dificulta planificar despliegues en tiempo real.
+- Los checkpoints del directorio raíz y de `checkpoints/` fallan en el robot real: apenas se mueven con la instrucción de entrenamiento y, con otra instrucción, el checkpoint de 2k se mueve en dirección inconsistente.
+- La receta correctiva (recipe C, checkpoints 003000 y 005000) no se ha probado en el robot, por lo que su eficacia es desconocida.
+- Entrenamiento mono-tarea y mono-objeto: no hay evidencia de generalización a otros bloques, posiciones o instrucciones.
+- Riesgo de sobreajuste a las 50 demostraciones y a las condiciones de iluminación y cámara del setup original; sin aumentación en el run principal.
+- Solo se documenta instrucción en inglés; no se reportan capacidades multilingües.
+- Sin datos publicados de benchmarks ni de latencia de inferencia en robot.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de validación del modelo desaconseja su despliegue en producción sin reentrenamiento y validación física.
+- El repositorio incluye múltiples checkpoints y recetas mezcladas (raíz, `checkpoints/`, `recipe_c/`), lo que exige seleccionar cuidadosamente el artefacto a desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jiajinda/so101-04-smolvla-red-block-to-target-v234
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Modelo compañero (π0.5, OpenPI): https://huggingface.co/jiajinda/so101-03-pi05-red-block-to-target-v234
+- Modelo companion (π0.5): https://huggingface.co/jiajinda/so101-03-pi05-red-block-to-target-v234
 - Dataset v2: https://huggingface.co/datasets/jiajinda/red-block-to-target-v2
 - Dataset v3: https://huggingface.co/datasets/jiajinda/red-block-to-target-v3
 - Dataset v4: https://huggingface.co/datasets/jiajinda/red-block-to-target-v4
-- Modelo SmolVLA comparable de otro autor: https://huggingface.co/JulianRHuggingFace/so101_smolvla_model
-- Documentación de LeRobot: https://huggingface.co/docs/lerobot
+- VLM base: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct

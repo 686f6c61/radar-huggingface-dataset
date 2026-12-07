@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Streaming turn detection for ONNX Runtime es una exportación a ONNX del modelo `p99lab/turn-1-mini`, publicada por strangelab, que detecta el final de turno, las interrupciones y la actividad de voz a partir de canales de audio sincronizados a 16 kHz. El modelo original es una red neuronal orientada a agentes de voz conversacionales: consume dos flujos simultáneos (habitualmente el micrófono del usuario y la reproducción del agente) y emite puntuaciones de 20 ms por canal que, combinadas con reglas de decisión, determinan cuándo el agente debe responder o cuándo ha sido interrumpido.
+Streaming-turn-detection-onnx es una exportación a ONNX Runtime del modelo p99lab/turn-1-mini, desarrollada por strangelab, orientada a la detección de fin de turno (end-of-turn), interrupciones del hablante y actividad de voz en agentes de voz en tiempo real. El modelo consume audio sincronizado a 16 kHz mono por canal y emite puntuaciones por hablante que la aplicación debe traducir en políticas de respuesta. No es un modelo generativo: es un componente de señalización para pipelines de voz conversacional.
 
-La relevancia de esta versión concreta es la ingeniería de despliegue: elimina la dependencia de PyTorch y ejecuta los grafos en CPU mediante ONNX Runtime. Los grafos FP32 ocupan 21,55 MB en total, lo que permite integrar la detección de turno en entornos ligeros, contenedores pequeños y despliegues de borde donde instalar PyTorch resulta costoso o inviable.
+La relevancia práctica del artefacto reside en su empaquetado: dos grafos ONNX en FP32 que suman 21,55 MB, ejecutables en CPU sin dependencia de PyTorch, lo que reduce el espacio en disco de una instalación limpia en un 73 % según las pruebas del autor en un Mac con Apple silicon. El autor reporta paridad exacta con el runtime original de PyTorch en 46.752 decisiones de umbral sobre audio grabado, con una diferencia máxima absoluta de puntuación de 0,0001171.
 
-El autor declara una comparación de paridad sobre 46.752 decisiones de salida en diálogos reales y reuniones con habla solapada: todas las decisiones de umbral probadas coincidieron con el runtime PyTorch original, con una diferencia máxima de probabilidad absoluta de 0,0001171. La precisión en dominios nuevos queda explícitamente sin medir. El modelo solo declara soporte de inglés.
+No se dispone de información sobre el número de parámetros del modelo original ni sobre su arquitectura interna más allá de lo que describe la model card (dos grafos ONNX denominados encode y decide, con estado recurrente y frontend mel). El modelo está pensado exclusivamente para inglés y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal en streaming exportada a ONNX (dos grafos: `encode` y `decide`); arquitectura interna del modelo base no detallada |
-| Parametros totales | No disponible (los grafos FP32 suman 21,55 MB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica; ventana de historial configurable (`history_samples`) y `rest_lags` definidos en `config.json` |
-| Tipos de cuantizacion | Solo FP32 en esta publicacion (el modelo base aparece etiquetado como quantized) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | No disponible (dos grafos ONNX: encode y decide, con estado recurrente y frontend mel) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de historial configurable vía history_samples; paso de 160 ms) |
+| Tipos de cuantizacion | FP32 (exportación oficial); no se documentan otras variantes |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`.onnx`), mas `config.json`, `frontend.npz` (ventana y banco de filtros) |
-| Entrada de audio | 16 kHz, mono por canal, pasos de 160 ms que generan ocho puntuaciones de 20 ms por canal |
-| Canales | 1 (mono) o 2 (multicanal sincronizado) |
-| Readouts soportados | 0, 2 y 3 |
-| Runtime | ONNX Runtime, CPUExecutionProvider, sin PyTorch |
+| Formato de pesos | ONNX (encode.onnx, decide.onnx) + frontend.npz + config.json |
 
 ## Arquitectura y entrenamiento
 
-El paquete no documenta la arquitectura interna del modelo base `p99lab/turn-1-mini`; la model card se centra en el proceso de exportación y en el contrato de inferencia. Lo que sí se detalla es la estructura del pipeline: dos sesiones de ONNX Runtime, `encode.onnx` (que mantiene estado recurrente entre pasos, con tensores de estado inicializados a ceros según `state_shapes`) y `decide.onnx` (que produce las decisiones a partir de las representaciones codificadas). El frontend es explícito y reproducible: ventana y banco de filtros en `frontend.npz`, hop de 160 muestras, FFT real sobre ventanas solapadas, energía por banda, compresión logarítmica `(log(energy)+10)/5` y un filtro paso bajo opcional mediante remuestreo polifásico.
+La model card no describe la arquitectura interna del modelo base p99lab/turn-1-mini. La exportación se organiza en dos grafos ONNX: un grafo `encode` que recibe como entradas el audio y una lista de estados recurrentes (cuyos nombres se obtienen desde `encode.get_inputs()[1:]`), y un grafo `decide` que produce las puntuaciones finales. El frontend es un banco de filtros mel empaquetado en `frontend.npz` junto con la ventana de análisis, con hop de 160 muestras y FFT de tamaño `nfft = len(window)`.
 
-El flujo de streaming procesa bloques de 160 ms y emite ocho puntuaciones de 20 ms por canal. El estado recurrente del codificador y el historial del canal par (peer-channel history) se mantienen entre llamadas, de modo que el modelo puede operar en tiempo real sobre audio continuo. Un paso parcial final queda en búfer hasta completarse. No se proporcionan datos sobre el corpus de entrenamiento, el número de tokens o muestras, ni si hubo ajuste por RLHF o DPO.
-
-La innovación destacable es la verificación de paridad numérica entre la exportación ONNX y el runtime PyTorch original sobre 46.752 decisiones, con coincidencia total en los umbrales probados y una desviación máxima de 1,171e-4 en probabilidad. El autor también reporta que el entorno Python limpio ocupa un 73 % menos de disco que el entorno PyTorch equivalente en un Mac con Apple Silicon, con Python 3.12 y dependencias fijadas (`onnxruntime==1.32.0`, `numpy==2.5.5`, `scipy==1.18.1`, `soundfile==0.14.0`, `huggingface-hub==2.4.0`).
+El procesamiento es por pasos de 160 ms: cada paso genera ocho puntuaciones de 20 ms por canal. El modelo mantiene un historial de `history_samples` y aplica retardos (`rest_lags`) para alinear las decisiones con el contexto pasado. Soporta uno, dos y cuatro canales de habla, además de una señal de actividad de reproducción, y expone un método `stream(channels=N)` con readouts configurables (0, 2 y 3). No se documentan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. La validación reportada se limita a paridad de conversión sobre dos diálogos Map Task y una reunión AMI, no a precisión en dominios nuevos.
 
 ## Capacidades
 
-- Deteccion de final de turno (end-of-turn) a partir de audio sincronizado de dos canales.
-- Deteccion de interrupciones del usuario sobre la reproduccion del agente.
-- Deteccion de actividad de voz (VAD) con resolucion de 20 ms por canal.
-- Modo mono para un unico hablante y modo multical para hablante mas senal de reproduccion.
-- Streaming con estado: llamada unica a `model.stream(channels=N)` y empuje de bloques sincronizados con `stream.push([canal_0, canal_1])`.
-- Inferencia en CPU sin PyTorch, apta para entornos con dependencias minimas.
-- Soporte de tres readouts (0, 2 y 3) seleccionables segun el escenario.
-- Capacidades multilingues: no disponibles; solo ingles declarado.
-- Tool calling, function calling, agentes multi-paso, vision, audio generativo o modo thinking: no disponibles, fuera del alcance del modelo.
+- Detección de fin de turno (end-of-turn) por hablante en audio en streaming.
+- Detección de interrupciones del hablante (speaker interruption).
+- Detección de actividad de voz (voice activity detection) por canal.
+- Procesamiento multi-canal: uno, dos y cuatro canales de habla sincronizados.
+- Soporte de señal de actividad de reproducción para distinguir habla del agente y del usuario.
+- Ejecución en CPU sin PyTorch mediante ONNX Runtime, con hilos configurables (`intra_op_num_threads`).
+- API de streaming con estado (`model.stream(channels=N)` y `stream.push([ch0, ch1])`), con buffering del paso parcial final.
+- Salida de puntuaciones cada 20 ms (ocho por paso de 160 ms), lista para aplicar una política de respuesta en la aplicación.
+- No soporta tool calling, function calling, generación de texto, visión, audio generativo ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Agentes de voz conversacionales en produccion: el modelo decide cuando el usuario ha terminado de hablar, permitiendo al agente responder sin esperas artificiales ni cortes prematuros. La resolucion de 20 ms y el procesamiento por bloques de 160 ms encajan con bucles de dialogo en tiempo real.
-- Deteccion de interrupciones (barge-in): con el canal de reproduccion del agente como segunda entrada, el sistema detecta cuando el usuario empieza a hablar por encima de la respuesta y puede pausar la sintesis de voz de inmediato.
-- Centros de atencion telefonicos automatizados: integrado en un pipeline de telefonia sobre CPU, el modelo aporta deteccion de turno sin necesidad de GPU ni de PyTorch, reduciendo el coste por sesion concurrente.
-- Transcripcion de reuniones con habla solapada: el ejemplo de la model card usa pistas de auricular del AMI Meeting Corpus para segmentar turnos en grabaciones multihablante; el historial de canal par ayuda a desambiguar solapamientos.
-- Despliegue en el borde y dispositivos embebidos: los 21,55 MB de grafos FP32 y la ausencia de PyTorch permiten ejecutar la deteccion de turno en contenedores pequenos, Raspberry Pi o portatiles modestos con ONNX Runtime.
-- Preprocesado para sistemas ASR y diarizacion: las puntuaciones de actividad de voz por canal pueden alimentar un segmentador previo que recorte silencios antes de enviar audio a un modelo de reconocimiento de voz, reduciendo coste de inferencia.
-- Evaluacion y regresion de agentes de voz: al ser determinista en CPU y reproducible con dependencias fijadas, sirve como componente estable en pruebas automatizadas de sistemas conversacionales.
+- Agentes de voz conversacionales en producción: el modelo permite decidir cuándo el usuario ha terminado de hablar antes de que el agente responda, reduciendo respuestas prematuras y silencios incómodos en llamadas de soporte o asistentes telefónicos.
+- Detección de interrupciones en asistentes de voz: al puntuar interrupciones por hablante, la aplicación puede pausar la reproducción del agente cuando el usuario empieza a hablar, con resolución de 20 ms por puntuación.
+- Endpointing en pipelines de ASR: integrado antes del reconocedor de voz, el modelo sustituye o complementa la detección de silencio por energía, mejorando el corte de turno en entornos con ruido o pausas naturales del habla.
+- Reuniones y transcripción diarizada: con soporte de hasta cuatro canales, se puede alimentar con pistas de micrófono individuales de una sala (por ejemplo, corpus AMI) para segmentar turnos por participante en tiempo real.
+- Atención al cliente con role-play grabado: el ejemplo de la model card usa el dataset Perit Duplex Support English para validar la detección sobre conversaciones de soporte reales, un escenario directamente trasladable a QA de agentes desplegados.
+- Despliegue en dispositivos de borde o CPU-only: al ocupar 21,55 MB en FP32 y no requerir PyTorch, encaja en contenedores ligeros, Raspberry Pi o instancias sin GPU donde un modelo de voz completo no cabría.
+- Telefonía y VoIP de bajo consumo: el procesamiento por pasos de 160 ms y la salida cada 20 ms permiten integrarlo en flujos de audio en tiempo real con latencia controlada, siempre que se aplique una política de respuesta adecuada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la paridad de conversion: 46.752 decisiones de salida comparadas con el runtime PyTorch original, con coincidencia total en los umbrales probados y una diferencia maxima de probabilidad absoluta de 0,0001171. La precision en dominios nuevos no se ha medido.
+| Comprobación | Resultado |
+|---|---|
+| Decisiones de umbral coincidentes con el runtime original | 46.752 de 46.752 |
+| Diferencia absoluta máxima de puntuación | 0,0001171 |
+| Entorno Python limpio en Apple silicon (ONNX Runtime) | 202.792 KiB |
+| Entorno Python limpio en Apple silicon (PyTorch) | 748.232 KiB |
+
+Los datos provienen de dos diálogos Map Task y una reunión AMI, con uno, dos y cuatro canales de habla, actividad de reproducción y reinicio de stream. El autor indica explícitamente que la precisión en dominios nuevos no está medida. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU mediante ONNX Runtime.
-- Memoria RAM estimada: el paquete de pesos ocupa 21,55 MB en FP32, mas el estado recurrente y el bufer de historial; el consumo total es de decenas de MB, no disponible con precision.
-- GPU: no necesaria. El autor no reporta soporte de CUDAExecutionProvider ni de otros proveedores de aceleracion.
-- Consumer GPU: irrelevante para este modelo; funciona en cualquier CPU x86-64 o ARM.
-- Despliegue: ONNX Runtime con `CPUExecutionProvider`, hilos configurables mediante `intra_op_num_threads` (por defecto 1) e `inter_op_num_threads` fijado a 1.
-- Dependencias: Python 3.12, `onnxruntime==1.32.0`, `numpy==2.5.5`, `scipy==1.18.1`, `soundfile==0.14.0`, `huggingface-hub==2.4.0`.
-- Latencia y throughput: no disponibles. El diseno procesa pasos de 160 ms que generan ocho puntuaciones de 20 ms por canal, lo que sugiere operacion en tiempo real en CPU, pero no se publican cifras de latencia.
-- Almacenamiento: el entorno limpio con ONNX Runtime ocupa un 73 % menos de disco que el entorno PyTorch equivalente en el Mac Apple Silicon probado por el autor.
+- VRAM: no aplica; el modelo está diseñado para ejecución en CPU.
+- Espacio en disco: aproximadamente 21,55 MB para los dos grafos ONNX, más `frontend.npz` y `config.json`.
+- Memoria en ejecución: el autor reporta 202.792 KiB de entorno Python con ONNX Runtime en Apple silicon, frente a 748.232 KiB con PyTorch.
+- GPU recomendadas: no se documentan; el proveedor de ejecución es `CPUExecutionProvider`.
+- Cabe en cualquier equipo consumer: Mac con Apple silicon, portátiles x86, Raspberry Pi y contenedores ligeros.
+- Opciones de despliegue: ONNX Runtime con Python 3.12, `huggingface-hub==2.4.0`, `numpy==2.5.5`, `onnxruntime==1.32.0`, `scipy==1.18.1` y `soundfile==0.14.0`.
+- Latencia y throughput: no se publican cifras de latencia extremo a extremo; el diseño procesa pasos de 160 ms y emite ocho puntuaciones de 20 ms por canal y paso.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros detectores de turno, modelos de VAD o sistemas de deteccion de interrupciones. El unico punto de referencia es el modelo base `p99lab/turn-1-mini` en su runtime PyTorch original, respecto al cual esta exportacion mantiene paridad numerica con una huella de disco menor.
+| Modelo | Tipo | Contexto / ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| strangelab/streaming-turn-detection-onnx | Detección de turno e interrupción en ONNX | Pasos de 160 ms, historial configurable | Apache 2.0 | Hugging Face |
+| p99lab/turn-1-mini | Modelo base original (PyTorch) | No disponible | No disponible | Referenciado como base_model |
+| Detectores VAD clásicos (p. ej., WebRTC VAD, Silero VAD) | Detección de actividad de voz | Tramas de 10-30 ms | Varía (MIT/Apache en varios) | Amplia |
+
+La comparación con VAD clásicos es pertinente porque el pipeline_tag del modelo es `voice-activity-detection`, pero la propuesta añade detección de fin de turno e interrupción por hablante, algo que un VAD puro no resuelve. No se dispone de datos públicos de precisión comparada entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; el comportamiento en otros idiomas no esta evaluado.
-- La precision en dominios nuevos queda explicitamente sin medir; la paridad reportada se limita a las grabaciones de prueba del autor.
-- Requiere audio sincronizado a 16 kHz y mono por canal; un desajuste de muestreo o de sincronizacion entre canales puede degradar las decisiones.
-- El modo multical asume una senal de reproduccion del agente como segundo canal; su uso con dos hablantes arbitrarios no esta documentado.
-- Solo se publican pesos FP32; no hay versiones cuantizadas en este repositorio.
-- El modelo base aparece etiquetado como quantized, pero la model card no detalla el esquema de cuantizacion original ni su impacto.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero las decisiones de umbral son sensibles a ruido de fondo y a la calidad del microfono; el autor no documenta sesgos por acento, edad o genero.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `p99lab/turn-1-mini` antes de redistribuir.
-- El paquete depende de versiones fijadas de `onnxruntime`, `numpy`, `scipy` y `soundfile`; actualizarlas sin validar puede romper la paridad numerica.
-- El ejemplo de codigo de la model card esta truncado en el material disponible; la implementacion completa debe obtenerse del repositorio.
+- Solo inglés: no se documenta soporte de otros idiomas.
+- Precisión en dominios nuevos no medida: la validación se limita a paridad de conversión sobre Map Task y AMI; el rendimiento en acentos, ruido industrial o canales telefónicos es desconocido.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling; requiere una política de respuesta implementada en la aplicación.
+- Dependencia de la sincronización de canales: el modelo espera audio mono a 16 kHz sincronizado por canal; desalineaciones degradan las puntuaciones.
+- El paso parcial final queda en buffer: en streams en vivo hay que gestionar explícitamente el cierre para no perder la última decisión.
+- Riesgo de falsos positivos y negativos en la detección de interrupciones en solapamientos de habla, no cuantificado en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base p99lab/turn-1-mini debe verificarse por separado si se redistribuye.
+- El repositorio reporta 0,0 GB de tamaño y 58 descargas en el momento de la consulta; es un artefacto reciente con poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/streaming-turn-detection-onnx
+- Modelo en Hugging Face: https://huggingface.co/strangelab/streaming-turn-detection-onnx
 - Modelo base: https://huggingface.co/p99lab/turn-1-mini
-- AMI Meeting Corpus (datos y terminos CC BY 4.0): https://groups.inf.ed.ac.uk/ami/corpus/
-- Pista de ejemplo AMI, Headset-0: https://groups.inf.ed.ac.uk/ami/AMICorpusMirror/amicorpus/IS1001c/audio/IS1001c.Headset-0.wav
-- Pista de ejemplo AMI, Headset-1: https://groups.inf.ed.ac.uk/ami/AMICorpusMirror/amicorpus/IS1001c/audio/IS1001c.Headset-1.wav
-- Dataset Perit Duplex Support English (CC BY 4.0): https://huggingface.co/datasets/perit-ai/perit-duplex-support-en
-- Grabacion estereo de ejemplo Perit: https://huggingface.co/datasets/perit-ai/perit-duplex-support-en/resolve/2b280ef137530d682212d33916c3b6986d0d72ab/data/96_AGT-Aldo_CUS-Michael_2m22s.wav
+- Datos de benchmark: https://huggingface.co/strangelab/streaming-turn-detection-onnx/blob/main/benchmark.json
+- Corpus AMI: https://groups.inf.ed.ac.uk/ami/corpus/
+- Audio AMI de ejemplo (track 0): https://groups.inf.ed.ac.uk/ami/AMICorpusMirror/amicorpus/IS1001c/audio/IS1001c.Headset-0.wav
+- Audio AMI de ejemplo (track 1): https://groups.inf.ed.ac.uk/ami/AMICorpusMirror/amicorpus/IS1001c/audio/IS1001c.Headset-1.wav
+- Dataset Perit Duplex Support English: https://huggingface.co/datasets/perit-ai/perit-duplex-support-en
+- Grabación de ejemplo Perit: https://huggingface.co/datasets/perit-ai/perit-duplex-support-en/resolve/2b280ef137530d682212d33916c3b6986d0d72ab/data/96_AGT-Aldo_CUS-Michael_2m22s.wav

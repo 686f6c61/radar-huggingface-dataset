@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Loom Connoisseur Maker es una aplicación de escritorio, distribuida como archivo ZIP y no como pesos de modelo en el repositorio, que permite construir "connoisseurs": pequeños asistentes expertos a partir de documentos propios sin entrenamiento adicional. Cada connoisseur combina el modelo base Loom Crucible 4.5 (130M parámetros, entrenado desde cero por Textile Labs) con un fichero de notas reducido, y responde citando textualmente el fragmento de sus notas junto con la fuente; cuando no encuentra la respuesta, devuelve la frase "That isn't in my notes".
+Loom Connoisseur Maker es una aplicación de escritorio distribuida a través de Hugging Face por Textile Labs que permite construir asistentes expertos de dominio ("connoisseurs") a partir de documentos propios sin ningún tipo de entrenamiento. El sistema combina Loom Crucible 4.5, un modelo de lenguaje de 130 millones de parámetros entrenado desde cero por Textile Labs, con un fichero de notas pequeño que actúa como base de conocimiento. El modelo responde citando literalmente sus notas, muestra la fuente y declara explícitamente cuando una respuesta no está en su base documental.
 
-El enfoque es de recuperación sobre un corpus cerrado y pequeño, no de generación libre: el sistema está pensado para preguntas de consulta directa cuya respuesta cabe en una frase de las notas. Todo el procesamiento ocurre en CPU, de forma offline, con una latencia declarada de unos 5 segundos por pregunta en un portátil de 2019, y sin que los datos salgan del equipo salvo las descargas de Wikipedia que el usuario solicite explícitamente.
+El paquete no es un modelo de pesos en el sentido convencional: es una herramienta de recuperación (retrieval) que se ejecuta íntegramente en CPU, de forma offline, y que expone una API compatible con Ollama en `http://127.0.0.1:11435` mientras está abierta. El repositorio en Hugging Face tiene un tamaño de 0,0 GB, lo que confirma que el contenido principal es el instalador y los artefactos de la aplicación, no pesos de modelo alojados aquí; Loom Crucible 4.5 se descarga aparte (unos 520 MB) en el primer arranque.
 
-Es relevante como ejemplo de arquitectura de "experto pequeño" orientada a privacidad y a despliegue local sin GPU, y como propuesta de empaquetado reproducible: el Maker descarga Loom Crucible 4.5 (unos 520 MB) verificando su huella contra la publicada, expone una API compatible con Ollama en `http://127.0.0.1:11435` y permite publicar el connoisseur resultante en Hugging Face con su tarjeta, fuentes y resultados de prueba.
+Su relevancia actual radica en la propuesta de "experto pequeño sin entrenamiento": en lugar de ajustar finamente un modelo grande, se apoya en un modelo compacto de 130M parámetros y una base de notas curada, priorizando la trazabilidad de la respuesta y la privacidad (los documentos y las preguntas no salen del ordenador). Está pensado para consultas de tipo look-up respondidas en una frase de las notas, no para razonamiento complejo, comparación de documentos ni matemáticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Loom Crucible 4.5, 130M parametros, entrenado desde cero; arquitectura no detallada en la informacion disponible) |
+| Arquitectura | Modelo base Loom Crucible 4.5 (transformer, 130M parámetros) más capa de recuperación sobre fichero de notas; arquitectura interna del transformer no disponible |
 | Parametros totales | 130M (modelo base Loom Crucible 4.5) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el paquete descarga un artefacto de aproximadamente 520 MB) |
-| Idiomas soportados | no disponible (la model card y la ficha de Hugging Face no declaran idiomas) |
-| Licencia | MIT (codigo); la musica del video es CC BY 3.0 |
-| Formato de pesos | no disponible (el repositorio contiene `loom-connoisseur-maker.zip`; el modelo base se descarga en tiempo de ejecucion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el paquete descarga Loom Crucible 4.5, unos 520 MB, formato no especificado) |
+| Idiomas soportados | No disponible (la model card está en inglés; no se documentan idiomas) |
+| Licencia | MIT (código); licencia del modelo base no especificada en esta ficha |
+| Formato de pesos | No disponible para este repo (0,0 GB); Loom Crucible 4.5 se descarga aparte, formato no indicado |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de Loom Crucible 4.5 mas alla de su tamano (130M parametros) y de que fue entrenado desde cero por Textile Labs. El producto Loom Connoisseur Maker no entrena ni ajusta el modelo: construye cada connoisseur emparejando el modelo base con un fichero de notas derivado de los documentos aportados (texto, Markdown, PDF, Word o temas de Wikipedia), y el modelo responde citando ese material con la fuente visible. No se documentan en la informacion proporcionada el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La aplicación se apoya en Loom Crucible 4.5, un modelo de 130 millones de parámetros entrenado desde cero por Textile Labs. Sobre ese modelo, el sistema añade un mecanismo de recuperación que trabaja contra un fichero de notas generado a partir de los documentos aportados por el usuario (texto, Markdown, PDF o Word) o de artículos de Wikipedia seleccionados. No hay entrenamiento ni ajuste fino: el "conocimiento" del connoisseur reside en las notas, y el modelo se limita a localizar y citar el fragmento correspondiente. La model card no detalla la arquitectura interna del transformer, el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La innovacion destacable no esta en el modelo sino en el empaquetado y el flujo de uso: un lanzador de doble clic para macOS, Windows y Linux que se autoconfigura en el primer arranque, descarga el modelo base verificando su huella, levanta un servidor local con endpoints compatibles con Ollama (`/api/chat`, `/api/generate`, `/api/tags`) y permite exportar el connoisseur a un directorio listo para publicar en Hugging Face. El requisito de entorno es Python 3.10 o superior.
+La innovación destacable no es arquitectónica sino de producto: el sistema muestra exactamente qué ha aprendido, permite probarlo antes de nombrarlo, expone una API compatible con Ollama (`/api/chat`, `/api/generate`, `/api/tags`) y prepara con un clic una carpeta lista para publicar el connoisseur en Hugging Face con su tarjeta, sus fuentes y sus resultados de test. Todo el cómputo se ejecuta en CPU, con un tiempo de respuesta de aproximadamente 5 segundos por pregunta en un portátil de 2019.
 
 ## Capacidades
 
-- Consulta documental con cita de fuente: responde extrayendo y citando fragmentos de sus notas, mostrando el origen de cada respuesta.
-- Abstención explícita: cuando la respuesta no esta en las notas, devuelve "That isn't in my notes" en lugar de improvisar.
-- Ingesta de documentos: acepta texto, Markdown, PDF y Word, ademas de seleccion de temas de Wikipedia.
-- Inspeccion del aprendizaje: muestra exactamente que ha incorporado a partir de los documentos aportados antes de probarlo.
-- API local compatible con Ollama: integrable desde otras aplicaciones mediante `/api/chat`, `/api/generate` y `/api/tags` en `http://127.0.0.1:11435`.
-- Exportacion y publicacion: genera con un clic una carpeta con el connoisseur, su tarjeta, sus fuentes y sus resultados de prueba para subirlo a Hugging Face.
-- Ejecucion 100% en CPU y offline, sin GPU.
-- No soporta, segun el autor: resumen, comparacion entre documentos, matematicas ni opiniones. No se declaran capacidades de tool calling, agentes, vision ni audio.
+- Respuesta extractiva con cita: localiza el fragmento relevante en las notas y lo cita, mostrando la fuente.
+- Abstención explícita: responde "That isn't in my notes" cuando la respuesta no está en la base documental.
+- Ingesta de documentos: admite texto, Markdown, PDF y Word, además de temas de Wikipedia seleccionables.
+- Inspección del aprendizaje: permite ver exactamente qué ha aprendido el connoisseur antes de usarlo.
+- API local compatible con Ollama: `/api/chat`, `/api/generate` y `/api/tags` en `http://127.0.0.1:11435` mientras la aplicación está abierta.
+- Publicación y compartición: genera con un clic una carpeta para Hugging Face con el connoisseur, su tarjeta, sus fuentes y sus resultados de test.
+- Ejecución offline en CPU: los documentos y las preguntas no abandonan el equipo.
+- No soporta (según el autor): resumen, comparación de documentos, matemáticas ni opiniones; es más débil con el lenguaje cotidiano que con preguntas de consulta directa.
 
 ## Casos de uso
 
-- Base de conocimiento interna de consulta rapida: cargar procedimientos, normativas o fichas de producto en PDF o Word y desplegar un asistente local que responde citando el documento exacto, sin enviar informacion sensible a servicios externos.
-- Soporte a tecnico de campo sin conectividad: en entornos industriales o rurales sin red, el connoisseur se ejecuta en el portatil del operario y responde en unos 5 segundos por consulta sobre manuales de equipo precargados.
-- Cumplimiento y trazabilidad: al citar siempre la fuente y abstenerse cuando no hay evidencia en las notas, encaja en flujos donde se exige justificar cada respuesta con el documento de origen.
-- Documentacion de proyectos de software: convertir el README, las guias de estilo y las notas de arquitectura en un experto consultable por el equipo, con la ventaja de que la respuesta remite al fragmento concreto.
-- Material didactico acotado: usar los connoisseurs ya publicados (astronomia, biologia, quimica, fisica, computacion, historia de la Segunda Guerra Mundial) como asistentes de repaso con alcance limitado y verificable.
-- Prototipado rapido de asistentes verticales: evaluar en minutos, sin entrenamiento ni GPU, si un corpus concreto es suficiente para un asistente de dominio antes de invertir en un sistema mayor.
-- Integracion en herramientas existentes: al exponer una API compatible con Ollama, puede conectarse a clientes que ya hablan ese protocolo para consultas sobre un corpus local controlado.
+- Base de conocimiento interno de consulta rápida: cargar manuales de procedimientos en Markdown o PDF y consultarlos con respuestas citadas y trazables, adecuado porque el modelo muestra la fuente de cada respuesta.
+- Soporte a atención al cliente con preguntas frecuentes: ingerir la documentación de producto y responder consultas de tipo look-up en una frase, con abstención cuando la respuesta no está documentada, lo que reduce respuestas inventadas.
+- Documentación técnica de proyecto: convertir la wiki o los README de un repositorio en un connoisseur consultable desde otras aplicaciones mediante la API compatible con Ollama.
+- Estudio y divulgación: usar los connoisseurs ya publicados de astronomía, biología, química, física, computación e historia de la Segunda Guerra Mundial como asistentes de consulta de un dominio concreto.
+- Entornos con requisitos de privacidad: desplegar en portátiles sin conexión, ya que todo el procesado ocurre en CPU y los documentos no salen del equipo; encaja en sectores con restricciones de tratamiento de datos.
+- Prototipado rápido de asistentes de dominio: crear un experto sobre un corpus propio en minutos sin entrenamiento, probarlo y publicarlo en Hugging Face para compartirlo con el equipo.
+- Integración en pipelines existentes: al exponer una API compatible con Ollama, puede conectarse a herramientas que ya hablan ese protocolo sin cambios de código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado por el autor es una latencia de aproximadamente 5 segundos por pregunta en CPU sobre un portatil de 2019.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta un dato operativo: aproximadamente 5 segundos por pregunta en un portátil de 2019, ejecutando en CPU.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia se ejecuta en CPU.
-- GPU recomendadas: ninguna; no se requiere GPU.
-- GPU de consumo: irrelevante para este producto, ya que no usa aceleracion grafica.
-- CPU y memoria: no se especifican requisitos minimos de RAM ni de CPU; el autor cita como referencia un portatil de 2019 con unos 5 segundos por pregunta.
-- Almacenamiento: el paquete `loom-connoisseur-maker.zip` mas la descarga unica de Loom Crucible 4.5, de aproximadamente 520 MB.
-- Software: Python 3.10 o superior; lanzadores incluidos para macOS (`.command`), Windows (`.bat`) y Linux (`.sh`).
-- Despliegue: aplicacion local con servidor HTTP en `http://127.0.0.1:11435` y API compatible con Ollama. No se documenta soporte para vLLM, llama.cpp, TGI ni Ollama como backend propio.
-- Latencia y throughput: aproximadamente 5 segundos por pregunta en CPU; no se publica throughput.
+- Ejecución en CPU: no requiere GPU; el autor indica que todo corre en CPU.
+- Memoria: no se especifica; el modelo base ocupa unos 520 MB en disco.
+- GPU recomendadas: no aplica; no se documenta soporte de GPU.
+- ¿Cabe en GPU de consumo? No aplica, al estar diseñado para CPU.
+- Despliegue: aplicación de escritorio con lanzadores para macOS (`Start Connoisseur Maker.command`), Windows (`Start Connoisseur Maker.bat`) y Linux (`start-connoisseur-maker.sh`); requiere Python 3.10 o superior. También disponible mediante Loom Runtime con el comando `loom run astronomy`.
+- Latencia: aproximadamente 5 segundos por pregunta en un portátil de 2019; no se documenta throughput.
+- Conectividad: solo se conecta a internet para descargar Loom Crucible 4.5 (una vez), los artículos de Wikipedia solicitados, los connoisseurs elegidos y, en la primera instalación, el `config.json` de esta página.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de benchmarks ni especificaciones de contexto que permitan una comparacion cuantitativa fiable con alternativas. Como referencia cualitativa, el producto se situa en la categoria de asistentes locales sobre documentos cerrados (frente a enfoques de RAG sobre modelos generativos mayores), pero no se aportan numeros para contrastar.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (asistentes de recuperación sobre documentos con modelo compacto en CPU), por lo que no se puede establecer una comparativa con datos verificables de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: el autor indica que funciona mejor en preguntas de consulta cuya respuesta cabe en una frase de las notas, y que es mas debil con el lenguaje cotidiano.
-- No resume, no compara documentos, no hace matematicas y no emite opiniones.
-- La calidad depende enteramente del fichero de notas: documentacion incompleta o ambigua produce un experto incompleto.
-- Riesgo de alucinacion mitigado pero no eliminado: el diseño obliga a citar y a abstenerse, pero no se aportan evaluaciones publicadas que cuantifiquen la tasa de error.
-- Idiomas soportados no declarados; no hay garantia documentada de rendimiento en castellano.
-- Longitud de contexto no disponible, lo que impide estimar el tamano maximo util del corpus de notas.
-- Sesgos: no se documentan sesgos conocidos del modelo base ni de los corpus de Wikipedia empleados.
-- Licencia MIT para el codigo; conviene verificar por separado las licencias de los documentos que se carguen y de los contenidos de Wikipedia utilizados.
-- Repositorio sin descargas ni likes y con tamano de 0.0 GB: el artefacto distribuible es el ZIP y el modelo base se obtiene en el primer arranque, por lo que la disponibilidad depende de que ese recurso externo siga publicado.
-- Para produccion: es una aplicacion de escritorio mono usuario, no un servicio multiusuario; no se documentan mecanismos de concurrencia, autenticacion ni observabilidad.
+- Alcance restringido: el autor indica que es más débil con el lenguaje cotidiano y que no resume, no compara documentos, no hace matemáticas ni da opiniones.
+- Solo consultas de tipo look-up: está optimizado para preguntas respondidas en una frase de las notas; no es un modelo de razonamiento general.
+- Dependencia de la calidad de las notas: la precisión del connoisseur está acotada por los documentos aportados; notas incompletas producen más abstenciones.
+- Riesgo de alucinación mitigado pero no eliminado: el diseño prioriza citar y abstenerse, pero no se documenta una evaluación formal de tasa de error.
+- Idiomas: no se documentan idiomas soportados; la interfaz y la documentación están en inglés, lo que puede limitar su uso en castellano.
+- Licencia: el código es MIT, pero la licencia del modelo base Loom Crucible 4.5 no se especifica en esta ficha; conviene verificarla antes de un uso comercial.
+- Contexto y cuantización: no disponibles, lo que impide estimar límites de longitud de consulta o de notas.
+- Dependencia de la aplicación: la API solo está activa mientras el Maker está abierto, lo que condiciona su uso en producción continua.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/textilelabs/Loom-Connoisseur-Maker
+- Repositorio en Hugging Face: https://huggingface.co/textilelabs/Loom-Connoisseur-Maker
 - Modelo base Loom Crucible 4.5: https://huggingface.co/textilelabs/Loom-Crucible-4.5
-- Loom Connoisseur of Astronomy: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Astronomy
-- Loom Connoisseur of Biology: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Biology
-- Loom Connoisseur of Chemistry: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Chemistry
-- Loom Connoisseur of Physics: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Physics
-- Loom Connoisseur of Computing: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Computing
-- Loom Connoisseur of WWII History: https://huggingface.co/textilelabs/Loom-Connoisseur-of-WWII-History
+- Loom Runtime: https://huggingface.co/textilelabs/Loom-Runtime
+- Descarga del paquete: https://huggingface.co/textilelabs/Loom-Connoisseur-Maker/resolve/main/loom-connoisseur-maker.zip?download=true
+- Connoisseur de astronomía: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Astronomy
+- Connoisseur de biología: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Biology
+- Connoisseur de química: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Chemistry
+- Connoisseur de física: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Physics
+- Connoisseur de computación: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Computing
+- Connoisseur de historia de la Segunda Guerra Mundial: https://huggingface.co/textilelabs/Loom-Connoisseur-of-WWII-History
 - Sitio de Textile Labs: https://textilelabs.github.io
-- Video de presentacion: https://huggingface.co/textilelabs/Loom-Connoisseur-Maker/resolve/main/loom-connoisseurs-film.mp4

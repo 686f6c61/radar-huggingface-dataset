@@ -2,116 +2,103 @@
 
 ## Resumen
 
-Luna 1.5 Flash es un transformer autorregresivo de tipo decoder-only con 43.191.808 parámetros (unos 43,2 M), publicado por el desarrollador Aobangaming (AobanZ, https://aobanweb.com). Está derivado de los modelos Aobangaming/lightning-30m-ft y Aobangaming/lightning-60m y ha sido ajustado sobre un subconjunto del dataset OpenAssistant/oasst1, con el objetivo declarado de ofrecer conversación de tipo chat en hardware muy limitado (móviles u ordenadores de oficina).
+Luna 1.5 Flash es un modelo de lenguaje autoregresivo de muy pequeno tamano (43,2 millones de parametros) desarrollado por Aobangaming (AobanZ), orientado a generacion de texto conversacional en ingles sobre hardware modesto, incluyendo telefonos y ordenadores de oficina. Se presenta como una alternativa ligera para experimentacion y prototipado, no como un modelo de proposito general.
 
-Arquitecturalmente es un transformer causal convencional de 6 capas, 256 dimensiones ocultas y 4 cabezas de atención de 64 dimensiones cada una, con pre-normalización de capa, atención causal escalada, red feed-forward GELU con expansión 4x, codificación posicional sinusoidal y embeddings de entrada/salida no compartidos. El vocabulario es de unos 75.003 tokens y la longitud de secuencia indicada es de 200 tokens, una ventana de contexto muy reducida incluso para su categoría.
+Arquitectonicamente es un transformer causal de 6 capas con 256 dimensiones ocultas, 4 cabezas de atencion de 64 dimensiones cada una y una red feed-forward GELU con expansion 4x. Usa pre-normalizacion de capa, atencion escalada causal, codificacion posicional sinusoidal y embeddings de entrada y salida no compartidos. La model card menciona FlashAttention/SDPA durante el entrenamiento y el uso de AdamW.
 
-Su relevancia es fundamentalmente experimental: es un ejemplo extremo de modelo conversacional entrenado en una única GPU consumer (RTX 3050 de 6 GB) en aproximadamente 3 horas, con licencia MIT y muy bajo coste de inferencia. En el momento de redactar esta ficha acumula 0 descargas y 1 "like" en Hugging Face, por lo que no existe validación independiente de su calidad.
+Su relevancia es limitada pero concreta: es un ejemplo de modelo conversacional extremadamente pequeno, entrenado en una unica RTX 3050 de 6 GB en unas 3 horas, con licencia MIT y un repositorio de solo 0,2 GB. Resulta util como banco de pruebas para pipelines de transformers con codigo remoto, para fine-tuning de personajes o agentes simples y para estudiar el comportamiento de modelos por debajo de los 50 millones de parametros. No debe confundirse con los modelos "flash" de gran escala: su rendimiento real es muy bajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only; 6 capas, D_MODEL 256, 4 cabezas de atencion (64 dim/cabeza), pre-LN, FFN GELU con expansion 4x, codificacion posicional sinusoidal, embeddings de entrada/salida no compartidos |
-| Parametros totales | 43.191.808 (~43,2 M), segun los pesos en safetensors |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 200 tokens (longitud de secuencia indicada en la model card) |
-| Tipos de cuantizacion | No disponible; no se publican versiones GGUF, AWQ, GPTQ ni cuantizadas |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer causal decoder-only, 6 capas, pre-LN, MHA, FFN GELU 4x |
+| Parametros totales | 43.191.808 (~43,2 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 200 tokens (longitud de secuencia de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente FP32/FP16; no se publican GGUF) |
+| Idiomas soportados | Ingles unicamente |
 | Licencia | MIT |
-| Formato de pesos | safetensors, con codigo de modelado personalizado (modeling_lightning.py) y tokenizer propio (luna_tokenizer.json) |
-| Vocabulario | ~75.003 tokens |
-| Modelos base | Aobangaming/lightning-30m-ft (fine-tune) y Aobangaming/lightning-60m |
-| Dataset de entrenamiento | Subconjunto de OpenAssistant/oasst1 |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | safetensors con codigo remoto (`modeling_lightning.py`) y tokenizer propio (`luna_tokenizer.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno clasico de un transformer decoder-only de escala reducida: 6 bloques con normalizacion previa a la atencion y a la FFN, atencion causal de producto escalar escalado (SDPA/FlashAttention) con 4 cabezas de 64 dimensiones, y una red feed-forward con factor de expansion 4x y activacion GELU. Usa codificacion posicional sinusoidal en lugar de RoPE o ALiBi, y no comparte los embeddings de entrada y salida, lo que concentra una parte importante del presupuesto de parametros en las dos matrices de vocabulario (75.003 x 256 cada una, aproximadamente 38,4 M de parametros de los 43,2 M totales; el resto, unos 4,7 M, corresponde a los 6 bloques). Esta distribucion implica que la mayor parte de la capacidad del modelo esta en la capa de embeddings y no en la profundidad de la red.
+El modelo es un transformer decoder-only de 6 capas con `d_model=256`, 4 cabezas de atencion de 64 dimensiones, feed-forward con expansion 4x y activacion GELU, normalizacion previa a cada subcapa, atencion escalada producto punto causal y codificacion posicional sinusoidal. Los embeddings de entrada y salida no estan atados (untied). El vocabulario es de aproximadamente 75.003 tokens con longitud de secuencia de 200. La implementacion no usa la clase estandar de transformers: requiere `trust_remote_code=True` y descarga un modulo `modeling_lightning.py` con una funcion `generate_text` propia, ademas de un tokenizer BPE en formato JSON.
 
-El entrenamiento se realizo sobre un subconjunto del dataset OpenAssistant/oasst1 (datos conversacionales en ingles), en FP32, con optimizador AdamW, learning rate 5e-4 y tamano de lote 32. La model card reporta 5 epocas con una perdida final de 3,27694 y una perplejidad de 26,49, partiendo de una perplejidad de 462,42 en la primera epoca. El autor indica que no se realizo una fase de fine-tuning adicional por problemas de memoria y que el entrenamiento completo se ejecuto en una RTX 3050 de 6 GB en unas 3 horas, con una huella estimada de ~0,17 kg de CO2 equivalente. No se documentan fases de RLHF, DPO ni otro tipo de alineacion posterior al preentrenamiento.
+El entrenamiento se realizo sobre un subconjunto del dataset OpenAssistant/oasst1 (la model card tambien declara fineweb en los metadatos, aunque el texto solo menciona OASST), en una RTX 3050 de 6 GB durante unas 3 horas, con precision FP32, optimizador AdamW, learning rate 5e-4 y batch size 32. Se reportan 5 epocas con perdida descendente de 6,136 a 3,277 y perplejidad de 462,42 a 26,49. No se documenta RLHF, DPO ni ninguna innovacion tecnica adicional; la model card indica que no se hizo fine-tuning por problemas de memoria. Los modelos base declarados son `Aobangaming/lightning-30m-ft` y `Aobangaming/lightning-60m`.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, orientada a respuestas conversacionales de tipo chat.
-- Mantenimiento de un historial de conversacion multi-turno a nivel de aplicacion (el ejemplo oficial gestiona `chat_history` manualmente, no mediante un mecanismo interno de memoria).
-- Soporte de decodificacion configurable: `top_k`, `top_p`, `temperature` y penalizacion por repeticion (`penalty`).
-- Capacidad declarada de servir como base para fine-tuning orientado a personajes de IA, agentes conversacionales y modelos de chat.
-- Ejecucion en CPU y en hardware de gama baja mediante `transformers` con `trust_remote_code=True`.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente, razonamiento multi-paso, vision, audio ni modo "thinking".
-- No dispone de capacidades multilingues: esta limitado a ingles.
+- Generacion de texto autoregresiva y conversacion multi-turno basica en ingles, con historial gestionado manualmente por el usuario.
+- Finalizacion de texto y respuestas cortas a partir de prompts (maximo recomendado de 100 tokens nuevos en el ejemplo oficial).
+- Muestreo configurable con top-k, top-p, temperatura y penalizacion de repeticion.
+- Capacidad de fine-tuning para personajes de IA, agentes simples y modelos de chat, segun la model card.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni modo de pensamiento (thinking mode).
+- No tiene vision, audio ni capacidades multimodales.
+- Multilingue: no; solo ingles.
+- No dispone de etiquetas think ni de formato de chat estructurado nativo; el rol se inyecta manualmente en el historial.
 
 ## Casos de uso
 
-- Prototipado y docencia de pipelines de generacion de texto: por su tamano (43 M de parametros) y licencia MIT, es util para ensenar como se integra un modelo causal personalizado en `transformers` con `trust_remote_code=True`, sin necesidad de GPU.
-- Fine-tuning de personajes conversacionales en ingles para demos: la propia model card sugiere este uso; el modelo parte ya de datos conversacionales de OASST1 y su coste de reentrenamiento en una GPU de 6 GB es de horas, lo que permite iterar rapido sobre el tono y el estilo.
-- Experimentacion con estrategias de decodificacion: al ser un modelo pequeno con perplejidad alta (26,49), sirve como banco de pruebas para medir el efecto de `top_k`, `top_p`, `temperature` y penalizacion por repeticion sobre la coherencia de la salida.
-- Aplicaciones de escritorio y moviles con inferencia offline: el modelo cabe con holgura en memoria (menos de 200 MB en FP32) y puede embeberse en herramientas locales donde no hay conectividad, siempre que las respuestas aceptables sean cortas y en ingles.
-- Generacion de borradores y texto corto de relleno: autocompletado de frases o generacion de variaciones de una linea en ingles dentro de formularios, siempre con revision humana posterior.
-- Investigacion sobre ajuste con datos de instrucciones: al derivar de OASST1, permite estudiar como un modelo de 43 M asimila datos conversacionales frente a modelos de mayor escala en el mismo corpus.
-- Base de comparacion en estudios de eficiencia: es un punto de referencia util para medir latencia, consumo de memoria y coste de entrenamiento en el rango de las decenas de millones de parametros frente a alternativas mas grandes.
+- Prototipado de chatbots conversacionales en local: permite montar un bucle de chat funcional en un portatil sin GPU dedicada, usando el ejemplo oficial con historial de mensajes y `generate_text`, para validar la interfaz antes de migrar a un modelo mayor.
+- Fine-tuning de personajes de IA: con 43 M de parametros y licencia MIT, se puede reentrenar en una GPU consumer de 6-8 GB para dar una voz concreta a un asistente de ficcion o a un NPC de videojuego.
+- Educacion y experimentacion docente: sirve para ilustrar el ciclo completo de un transformer decoder-only (tokenizer, pre-LN, atencion causal, perplejidad) en un curso, ya que el entrenamiento completo cabe en unas pocas horas.
+- Generacion de texto creativo corto: micro-relatos, descripciones y continuaciones de una o dos frases en ingles, donde el limite de 200 tokens de contexto es suficiente.
+- Pruebas de integracion en pipelines de transformers: util para verificar el manejo de `trust_remote_code`, safetensors y tokenizers personalizados en entornos de CI antes de desplegar modelos mayores.
+- Baseline de evaluacion: como referencia inferior en comparaciones de calidad, latencia y perplejidad frente a modelos de 100 M a 1 B de parametros en tareas conversacionales en ingles.
+- Asistente offline en dispositivos embebidos: su huella de 0,2 GB permite incluirlo en demos sobre Raspberry Pi o telefonos, siempre que se acepte una calidad muy limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, ARC, HellaSwag, etc.) en la informacion disponible. El unico dato de rendimiento reportado por el autor es un 15% en un benchmark propio generado por IA y no reproducible, sin especificar metrica, conjunto de evaluacion ni metodologia.
+La unica metrica publicada es un 15% en un benchmark personalizado generado por IA, sin detalle de tareas ni metodologia. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-Los unicos datos cuantitativos verificables son las metricas de entrenamiento:
-
-| Epoca | Perdida | Perplejidad |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| 1 | 6,13648 | 462,42 |
-| 2 | 4,84533 | 127,15 |
-| 3 | 4,17732 | 65,19 |
-| 4 | 3,67652 | 39,51 |
-| 5 | 3,27694 | 26,49 |
-
-Una perplejidad de 26,49 en un corpus conversacional en ingles es un valor alto en terminos absolutos y coherente con un modelo de 43 M de parametros con una ventana de contexto de 200 tokens. No hay datos comparables publicados para este modelo frente a alternativas.
+| Benchmark personalizado del autor | 15% | Benchmark generado por IA, sin especificar tareas |
+| Perplejidad final (epoca 5) | 26,49 | Sobre el conjunto de entrenamiento declarado |
+| Perdida final (epoca 5) | 3,27694 | FP32, AdamW, lr 5e-4 |
+| MMLU / HumanEval / GSM8K | no disponible | No publicados |
 
 ## Requisitos de hardware
 
-- Memoria para pesos: aproximadamente 173 MB en FP32, 86 MB en FP16/BF16 y 43 MB en INT8. Son estimaciones derivadas del numero de parametros, no cifras publicadas por el autor.
-- VRAM necesaria para inferencia: inferior a 1 GB incluyendo activaciones y cache KV con secuencias de 200 tokens; cabe en cualquier GPU dedicada e incluso en graficas integradas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3050 6 GB fue la empleada para el entrenamiento, RTX 4090, etc.), y tambien en CPU y en telefonos.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (unico metodo documentado, ya que requiere cargar `modeling_lightning.py` y el tokenizer `luna_tokenizer.json`). No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI, al tratarse de una arquitectura personalizada sin conversion a GGUF.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de latencia en ninguna plataforma.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (43 M de parametros, ~173 MB de pesos) y del orden de 100 MB en FP16; el repo completo ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU consumer; el propio autor lo entreno en una RTX 3050 de 6 GB. Funciona en CPU sin problema.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 2060, RTX 3050, RTX 4090) e incluso en telefonos y placas como Raspberry Pi, segun la model card.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (unica via documentada). No hay pesos GGUF, por lo que llama.cpp, Ollama y LM Studio no estan soportados de forma nativa. vLLM y TGI no estan verificados y probablemente requieran adaptar el codigo remoto.
+- Latencia y throughput: no disponibles de forma oficial; por tamano, la generacion en CPU deberia ser de decenas de tokens por segundo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-La comparacion es aproximada: no existen benchmarks comunes publicados para Luna 1.5 Flash, por lo que solo se contrastan caracteristicas objetivas. Los datos de los modelos alternativos corresponden a sus especificaciones publicas conocidas.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Luna 1.5 Flash | ~43 M | 200 tokens | Ingles | MIT | Hugging Face, arquitectura personalizada con `trust_remote_code` |
-| GPT-2 small | 124 M | 1.024 tokens | Ingles | MIT modificada | Ampliamente soportado (transformers, llama.cpp) |
-| SmolLM2-135M | 135 M | 2.048 tokens | Ingles y multilingue parcial | Apache 2.0 | transformers, llama.cpp, ONNX |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Multilingue (29+ idiomas) | Apache 2.0 | transformers, vLLM, llama.cpp, Ollama |
+| Luna 1.5 Flash | 43,2 M | 200 tokens | Ingles | MIT | Codigo remoto, sin benchmarks estandar |
+| SmolLM-135M (HuggingFace) | 135 M | 2.048 tokens | Ingles principalmente | Apache 2.0 | Estandar en transformers, con benchmarks publicados |
+| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Ingles | Apache 2.0 | Mucho mayor, requiere ~2-3 GB en FP16 |
+| GPT-2 small | 124 M | 1.024 tokens | Ingles | MIT | Referencia historica, ecosistema amplio |
 
-Luna 1.5 Flash es el mas pequeno de la comparativa y el unico con una ventana de contexto de 200 tokens, un orden de magnitud por debajo de GPT-2 small y dos por debajo de SmolLM2-135M. Su ventaja principal es la licencia MIT sin restricciones y su huella de memoria minima; su desventaja es la ausencia de soporte en runtimes de inferencia estandar y la falta de evaluacion independiente. Comparativa de rendimiento: no disponible.
+La comparativa se basa en caracteristicas publicas de cada modelo; no se dispone de resultados de benchmarks comparables de Luna 1.5 Flash para establecer diferencias de calidad cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto de 200 tokens: cualquier conversacion que supere ese limite perdera informacion; el ejemplo oficial de uso solo conserva el historial en la aplicacion, no en el modelo, por lo que el contexto efectivo es muy corto.
-- Modelo unicamente en ingles, tal como declara el autor, que ademas indica que "no puede fine-tunearse para otros usos" distintos del texto conversacional en ingles.
-- Riesgo elevado de alucinacion y de salidas repetitivas, incompletas o sin relacion con la entrada; la model card reconoce explicitamente que las salidas "pueden ser corruptas o incorrectas".
-- Perplejidad final de 26,49 en el corpus de entrenamiento, valor alto que anticipa una calidad de generacion limitada incluso dentro de su dominio.
-- Sesgos: al entrenarse sobre un subconjunto de OASST1 sin fase de alineacion (RLHF/DPO), hereda los sesgos presentes en ese corpus de anotacion voluntaria. No se han publicado analisis de sesgo.
-- No debe usarse para asesoramiento profesional, escritura "real" ni cargas de trabajo intensivas, segun las propias recomendaciones del autor.
-- Licencia MIT: permite uso comercial y modificacion sin restricciones de atribucion mas alla de las habituales, pero la licencia no cubre la ausencia de garantias sobre la calidad de las salidas.
-- Dependencia de codigo remoto: la carga requiere `trust_remote_code=True` y la ejecucion de `modeling_lightning.py` desde el repositorio, lo que implica ejecutar codigo de un tercero en el entorno local.
-- Inconsistencia en los metadatos: el repositorio declara simultaneamente como modelos base `lightning-30m-ft` (con relacion de fine-tune) y `lightning-60m`, mientras que el recuento real de parametros es de 43,19 M; no esta documentado cual es la ascendencia exacta ni el procedimiento de destilacion o ajuste entre ellos.
-- Adopcion practicamente nula (0 descargas, 1 "like" en el momento de la consulta), sin issues, discusiones ni validacion de terceros.
-- Fecha de publicacion poco habitual en los metadatos (septiembre de 2026), lo que conviene verificar antes de citar el modelo.
-- Para produccion se recomienda encarecidamente anadir guardrails y filtros de salida, tal como sugiere el propio autor.
+- Calidad muy baja esperable: 43 M de parametros y perplejidad de 26,49 implican salidas frecuentemente incoherentes, repetitivas o irrelevantes; el propio autor lo advierte.
+- Ventana de contexto de solo 200 tokens, insuficiente para conversaciones largas o documentos.
+- Solo ingles; no esta pensado ni entrenado para otros idiomas.
+- Riesgo alto de alucinacion y desinformacion; no apto para consejo profesional, redaccion real ni tareas de produccion.
+- El autor declara que no debe usarse para "trabajo pesado" ni para dominios como robotica, y que un uso intensivo puede degradar las salidas.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar `modeling_lightning.py` antes de desplegarlo.
+- No hay pesos GGUF ni soporte verificado en vLLM, TGI u Ollama; el despliegue esta limitado a transformers.
+- El unico benchmark es un 15% en una prueba generada por IA sin metodologia publica; no debe usarse como evidencia de rendimiento.
+- Licencia MIT permite uso comercial, pero la calidad y los sesgos del dataset OASST no estan auditados; se recomienda anadir guardarrailes.
+- El repositorio tiene muy poca traccion (60 descargas, 1 like) y no hay garantia de mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aobangaming/luna-1.5-flash
-- Modelo base (fine-tune): https://huggingface.co/Aobangaming/lightning-30m-ft
-- Modelo base alternativo: https://huggingface.co/Aobangaming/lightning-60m
+- Modelo base declarado: https://huggingface.co/Aobangaming/lightning-30m-ft
+- Modelo base declarado: https://huggingface.co/Aobangaming/lightning-60m
 - Dataset de entrenamiento: https://huggingface.co/datasets/OpenAssistant/oasst1
-- Sitio del autor: https://aobanweb.com
-- Calculadora de impacto ambiental (ML CO2 Impact): https://mlco2.github.io/impact
-- Paper referenciado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Codigo de modelado personalizado en el repositorio: `modeling_lightning.py`
-- Tokenizer en el repositorio: `luna_tokenizer.json`
+- Dataset declarado en metadatos: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Web del autor: https://aobanweb.com
+- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de carbono: https://mlco2.github.io/impact

@@ -2,96 +2,100 @@
 
 ## Resumen
 
-TheDrainFlorist/Qwen3.8-Flash-Next-VQ-5.5bpw es una cuantización vectorial (VQ) sin datos del modelo Qwen3.8-Flash-Next de Qwen, un modelo de lenguaje multimodal de tipo MoE (mixture of experts) con 180B parámetros totales y 10 de 512 expertos activos. Esta versión concreta está optimizada para Apple Silicon mediante la librería MLX y reduce el tamaño del checkpoint a 111.6 GiB (120.7 GB en el repositorio) frente a los 335 GiB del modelo original en bf16, lo que permite ejecutarlo en equipos con 128 GB de memoria unificada.
+Qwen3.8-Flash-Next-VQ-5.5bpw es una compilación cuantizada mediante vector quantization (VQ) del modelo Qwen3.8-Flash-Next de Qwen, publicada por el usuario TheDrainFlorist. El modelo base es un Mixture-of-Experts (MoE) de tipo frontier con 180 000 millones de parámetros totales y 10 de 512 expertos activos, además de un mecanismo de n-gram PLE (per-layer embedding) de 51 200 millones de parámetros y capacidades de visión. Esta versión concreta pesa 59 759 152 787 parámetros almacenados (111,6 GiB) y está pensada para ejecutarse en máquinas Apple Silicon de 128 GB de memoria unificada.
 
-La cuantización emplea una técnica de vector quantization con codebooks: los expertos MoE se comprimen con dimensión d=2 y K=1024 (filas empaquetadas de 10 bits), mientras que la capa PLE (probablemente product-key embedding) usa d=8 y K=4096. El resultado es una pérdida de calidad medida por KL de 34.1 mnats/token frente al teacher bf16, con un 94.1% de acuerdo top-1, superando a las conversiones afines de 5 bits (116 GiB) y acercándose al nivel de una cuantización afín de 6 bits (137 GiB) con menor tamaño.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de escala frontier en hardware de consumo de gama alta (Mac Studio/MacBook Pro con M4 Max o M3 Ultra), algo que con los pesos originales en bf16 sería inviable. La compilación utiliza cuantización vectorial con codebooks de d=2/K=1024 para los expertos MoE (filas empaquetadas a 10 bits) y d=8/K=4096 para el PLE, con una asignación plana de bits. Incluye el runtime VQ dentro del checkpoint como `model.py`, por lo que no requiere parches sobre `mlx-lm` para la parte de cuantización, aunque sí necesita una versión de `mlx-lm` con la arquitectura `qwen4_exp` (PR #1788, aún sin fusionar en la fecha indicada) o bien el runtime Knurlogic 0.1.3 o superior.
 
-La relevancia de este modelo radica en que permite ejecutar un frontier MoE de 180B en hardware de consumo de Apple, sin necesidad de GPU dedicadas, gracias a la combinación de la arquitectura Qwen4 (GDN + QSA hybrid attention) y la compresión VQ. Está pensado para desarrolladores que quieran desplegar un modelo de alto rendimiento en equipos Mac con memoria unificada grande, manteniendo un equilibrio entre calidad y huella de memoria.
+El modelo está licenciado bajo qwen-community-1.0, solo declara inglés como idioma soportado y su pipeline es text-generation con capacidades adicionales de visión. Es una compilación de nicho, orientada a experimentación en Apple Silicon, no a despliegue en producción con GPUs NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 (GDN + QSA hybrid attention), MoE con 512 expertos y 10 activos, con torre de visión bf16 |
-| Parametros totales | 180B (modelo base) / 56.250.051.987 (elementos en safetensors de esta versión VQ) |
-| Parametros activos | 10 de 512 expertos (no se especifica el número de parámetros activos) |
-| Longitud de contexto | 262K (según documentación de unsloth) |
-| Tipos de cuantizacion | Vector quantization 5.5 bpw (d=2/K=1024 para expertos, d=8/K=4096 para PLE) |
-| Idiomas soportados | en (inglés) |
-| Licencia | qwen-community-1.0 (licencia comunitaria de Qwen) |
-| Formato de pesos | safetensors (MLX) |
+| Arquitectura | Transformer MoE (arquitectura `qwen4_exp`), con PLE n-gram por capa y visión |
+| Parametros totales | 180B en el modelo base; 59 759 152 787 parametros almacenados en esta compilacion cuantizada |
+| Parametros activos | 10 de 512 expertos (MoE); PLE de 51,2B n-gram |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Vector quantization (VQ): expertos MoE a d=2/K=1024 (10 bits empaquetados), PLE a d=8/K=4096; etiqueta 8-bit; asignacion plana |
+| Idiomas soportados | en (ingles) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (libreria mlx), con `model.py` incluido en el checkpoint |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura Qwen4 que combina atención GDN (Grouped Dot-product Network) y QSA (Quadratic Self-Attention), según el blog oficial de Qwen. Es un MoE con 512 expertos y 10 activos, e incorpora una capa PLE (n-gram product-key embedding) de 51.2B parámetros. La versión cuantizada aquí descrita no ha sido entrenada, sino que se ha obtenido mediante un proceso de cuantización vectorial sin datos (data-free) usando la herramienta VQLab. El método consiste en aplicar k-means (algoritmo de Lloyd) sobre los pesos del checkpoint bf16, con semilla 1234, para construir codebooks que reemplazan bloques de pesos por índices. Los expertos MoE se agrupan en pares (d=2) con 1024 centroides, y la capa PLE en grupos de 8 (d=8) con 4096 centroides. El runtime VQ se incluye dentro del propio checkpoint como `model.py`, de modo que funciona con stock `mlx-lm` sin parches.
+El modelo base Qwen3.8-Flash-Next es un transformer con arquitectura Mixture-of-Experts: 180 000 millones de parámetros totales con 10 expertos activos de un total de 512, lo que reduce el coste computacional por token manteniendo una capacidad de representación muy alta. Incorpora además un mecanismo PLE (per-layer embedding) basado en n-gramas de 51 200 millones de parámetros, que hashea tokens en tablas de embeddings por capa. Esta compilación cuantizada conserva esa arquitectura y sustituye la cuantización afín tradicional por vector quantization con codebooks: d=2/K=1024 para los expertos (filas empaquetadas a 10 bits) y d=8/K=4096 para el PLE.
 
-El autor reporta que la distribución del daño por capas no es uniforme: la capa 1 y un bloque tardío (capas 31-39) concentran la mayor pérdida, y esta distribución es consistente entre distintas geometrías de cuantización (correlación de rango 0.905). No se ha aplicado ninguna mezcla de apalancamiento (leverage mix) porque a este tamaño el beneficio resultó marginal.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La innovación técnica destacable de esta compilación es el runtime VQ embebido en el propio checkpoint (`model.py`), que se ejecuta sobre `mlx-lm` estándar sin parches, y la inclusión de un cabezal MTP (`mtp-head-q6.safetensors`) para decodificación especulativa en las revisiones que lo incluyen. El autor documenta además optimizaciones de kernels (ocupación de threadgroups, lecturas de activación directas a dispositivo, reducción simd_sum) con verificación de equivalencia bit a bit o a 1 ULP, y una mejora medida de decodificación de 17,4 a 18,8 tok/s (+8%) en M3 Ultra.
 
 ## Capacidades
 
-- Generación de texto y conversación multiuso, heredadas del modelo base Qwen3.8-Flash-Next.
-- Razonamiento avanzado y resolución de problemas complejos, según las capacidades del modelo original.
-- Comprensión multimodal con visión: incluye una torre de visión bf16 de 0.84 GiB (333 tensores) que permite procesar imágenes junto con texto.
-- Soporte para tool calling y function calling, probablemente disponible en el modelo base, aunque no se confirma explícitamente en la documentación de esta cuantización.
-- Capacidades multilingües limitadas: la model card declara solo inglés, aunque el modelo base podría soportar más idiomas (no especificado).
-- Ejecución en Apple Silicon mediante MLX, sin necesidad de parches adicionales.
+- Generación de texto conversacional y continuaciones de texto de formato largo.
+- Razonamiento y matemáticas derivados del modelo base (no se detallan benchmarks específicos).
+- Generación de código, aunque no se documenta soporte explícito de tool calling en esta compilación.
+- Capacidades de visión, ya que el modelo base las incluye y el bundle carga tanto bajo `mlx-lm` como bajo `mlx_vlm`.
+- Decodificación especulativa mediante cabezal MTP en las revisiones que incluyen `mtp-head-q6.safetensors`.
+- Ejecución distribuida entre dos o más Macs mediante Knurlogic (cluster mode).
+- Soporte multilingüe limitado: la model card solo declara inglés.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: con 128 GB de RAM unificada, se puede desplegar un chat de alta calidad sin conexión a internet, aprovechando la ventana de contexto de 262K para mantener conversaciones largas con historial extenso.
-- Análisis de documentos largos: la ventana de contexto amplia permite procesar informes, libros o contratos completos de una sola vez, con razonamiento sobre el contenido.
-- Generación de código asistida: el modelo base es competente en tareas de programación; esta versión cuantizada puede usarse en entornos de desarrollo locales para autocompletado o revisión de código, con la ventaja de no enviar datos a la nube.
-- Aplicaciones de visión por computadora: al incluir la torre de visión, se puede usar para describir imágenes, responder preguntas visuales o extraer información de capturas, todo en local.
-- Prototipado de agentes autónomos: con soporte para tool calling (si el modelo base lo ofrece), se pueden construir agentes que interactúen con APIs y ejecuten tareas multi-paso, ejecutándose íntegramente en el dispositivo.
-- Investigación académica: la cuantización VQ permite estudiar el comportamiento de modelos MoE a gran escala en hardware accesible, facilitando experimentos de interpretabilidad o fine-tuning adaptativo.
+- Experimentación local con modelos frontier en Apple Silicon: un Mac con 128 GB de memoria unificada puede cargar los 111,6 GiB de pesos y ejecutar inferencia sin GPU dedicada, lo que permite probar un MoE de 180B en un equipo de sobremesa.
+- Investigación sobre cuantización vectorial: sirve como referencia práctica para comparar VQ frente a cuantización afín en términos de perplejidad, latencia y uso de memoria en el mismo hardware.
+- Desarrollo de pipelines de generación de texto en local para prototipos que requieran privacidad de datos, sin enviar prompts a APIs externas.
+- Evaluación de decodificación especulativa: el cabezal MTP permite medir tasas de aceptación y throughput en un entorno controlado, con la advertencia de que exo sirve peticiones secuencialmente cuando MTP está activo.
+- Procesamiento de documentos con componente visual: al cargar bajo `mlx_vlm`, puede emplearse para tareas de descripción de imágenes o extracción de información de capturas y PDFs renderizados, siempre que se valide la calidad en inglés.
+- Clústeres domésticos de inferencia: con Knurlogic se puede repartir el modelo entre dos o más Macs, útil para laboratorios que ya dispongan de varios equipos Apple y quieran servir un modelo grande sin comprar GPUs NVIDIA.
+- Fine-tuning o adaptación ligera sobre la representación cuantizada: aunque no se documenta soporte oficial, el formato safetensors y la compatibilidad con MLX permiten experimentar con LoRA sobre las capas no cuantizadas.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona una tabla comparativa de la calidad de esta cuantización frente a otras conversiones afines del mismo modelo, medida con KL divergencia contra el teacher bf16, acuerdo top-1 y perplexidad en un corpus de prosa (2048 tokens). Todos los tamaños incluyen la torre de visión bf16.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento medidos que aparecen en la model card son de velocidad:
 
-| build | tamaño | KL a bf16 (mnats/tok) | acuerdo top-1 | perplexidad |
-|---|---|---|---|---|
-| affine q3 (del autor) | 75 GiB | 1083.4 | 61.9% | 12.850 |
-| affine q4 (del autor) | 96 GiB | 293.9 | 79.6% | 6.453 |
-| affine q5 (del autor) | 116 GiB | 91.7 | 87.5% | 5.243 |
-| **este modelo (VQ 5.5bpw)** | **111.6 GiB** | **34.1** | **94.1%** | **5.245** |
-| affine q6 (del autor) | 137 GiB | 52.8 | 91.6% | 4.916 |
-| affine q8 (del autor) | 178 GiB | 27.1 | 94.9% | 5.197 |
-| bf16 teacher | 335 GiB | 0 | 100% | 5.166 |
-
-En corpora adicionales: perplexidad en código 1.898 (corpus público mlx) y en literatura 7.636 (Gutenberg). El teacher obtiene 1.902 y 7.664 respectivamente. El autor recomienda clasificar por KL, no por perplexidad, ya que esta última es un agregado que puede enmascarar errores compensados.
-
-No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Throughput de decodificacion | 17,4 -> 18,8 tok/s (+8%) | M3 Ultra, comparativa A-B-A de kernels MoE |
+| Throughput con exo (2.1bpw) | 23,7-25,5 tok/s | Rung 2.1bpw, aceptacion 0,82-0,88 |
+| Memoria residente extra con MTP | ~2,2 GiB | Decodificacion especulativa activada |
+| Aceleracion de prefill | hasta 1,46x | Kernels de codebook grandes en geometrias afectadas |
+| Aceleracion de prefill (subvector ragged) | hasta 1,34x | Geometrias afectadas |
 
 ## Requisitos de hardware
 
-- Memoria: 128 GB de RAM unificada (el autor indica "tight" en 128 GB), por lo que se recomienda un Apple Silicon con al menos esa capacidad.
-- GPU: no requiere GPU dedicada; funciona con la GPU integrada de Apple Silicon (M-series) a través de MLX.
-- Almacenamiento: 120.7 GB de espacio en disco para el repositorio.
-- Despliegue: compatible con `mlx-lm` sin parches; el runtime VQ está incluido en el checkpoint como `model.py`.
-- Latencia y throughput: no se proporcionan datos específicos; dependerá del chip (M1 Ultra, M2 Ultra, M3 Max, etc.) y de la memoria disponible.
+- VRAM/memoria unificada: aproximadamente 111,6 GiB de pesos, más overhead de runtime; el autor indica que encaja "justo" en máquinas de 128 GB.
+- GPU recomendadas: Apple Silicon de gama alta, en concreto M3 Ultra o M4 Max con 128 GB de memoria unificada; no se documenta soporte para CUDA.
+- Cabe en GPU de consumo: sí, en Mac con 128 GB de memoria unificada; no en GPUs NVIDIA de consumo por falta de soporte MLX.
+- Opciones de despliegue: `mlx-lm` (con la arquitectura `qwen4_exp` del PR #1788), `mlx_vlm`, Knurlogic 0.1.3 o superior, y exo (fork `mtp-stage1`) para clústeres multi-Mac.
+- Latencia y throughput: 17,4-18,8 tok/s de decodificación en M3 Ultra según la model card; 23,7-25,5 tok/s con exo en el rung 2.1bpw. No se documenta latencia de prefill absoluta.
+- Requisito crítico: Knurlogic 0.1.3 o superior (o un `mlx-lm` con la corrección de hash del PLE) para evitar que el modelo lea filas de embedding incorrectas y degrade la salida.
 
 ## Comparativa con modelos similares
 
-La comparativa más directa es contra las versiones de cuantización afín del mismo modelo base, que el autor ha generado con la misma herramienta y evaluado con el mismo instrumento. La tabla de benchmarks anterior muestra que esta versión VQ de 111.6 GiB supera en KL y acuerdo top-1 a la afín q5 (116 GiB) y a la q6 (137 GiB), con un tamaño menor que ambas. Frente a la afín q8 (178 GiB), la VQ queda ligeramente por detrás en KL (34.1 vs 27.1) pero con un ahorro de 66 GiB. En términos de licencia, todas las versiones derivadas del mismo modelo base comparten la licencia qwen-community-1.0.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-VQ-5.5bpw (esta ficha) | 180B totales / 10 de 512 activos; 59,7B almacenados | no disponible | qwen-community-1.0 | Hugging Face, 56 descargas | Solo Apple Silicon, requiere runtime especifico |
+| Qwen3.8-Flash-Next (base) | 180B totales / 10 de 512 activos | no disponible | qwen-community-1.0 | Hugging Face | Pesos originales, sin cuantizar; requiere mucho mas hardware |
+| Compilaciones afines del mismo autor | no disponible | no disponible | qwen-community-1.0 | Hugging Face | Mismo tooling, comparadas en la model card pero sin datos publicos de calidad |
 
-No se dispone de comparativas con otros modelos de la misma categoría (p.ej. Llama 3.1 405B cuantizado, Mixtral 8x22B) en la información proporcionada.
+No se dispone de información suficiente para comparar con alternativas de otros fabricantes en la misma categoría (por ejemplo, otros MoE de 100B-200B) con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La cuantización VQ introduce una pérdida de calidad medible (KL 34.1 mnats/tok frente al teacher), aunque es menor que la de las cuantizaciones afines de tamaño similar. Para tareas sensibles, se recomienda validar el comportamiento en el caso de uso concreto.
-- El modelo está limitado al inglés según la model card; no se garantiza rendimiento en otros idiomas.
-- La licencia qwen-community-1.0 es una licencia comunitaria de Qwen que puede tener restricciones de uso comercial; es necesario revisar los términos completos antes de desplegar en producción.
-- El tamaño del checkpoint (120.7 GB) requiere equipos con 128 GB de memoria unificada o superior; no es viable en configuraciones de 64 GB o menos.
-- La torre de visión se incluye en bf16, lo que aumenta el uso de memoria; si no se necesita visión, se podría eliminar, pero no se documenta cómo hacerlo.
-- No se han realizado pruebas de seguridad o sesgos; el modelo hereda los sesgos potenciales del modelo base Qwen3.8-Flash-Next.
-- El autor no proporciona garantías de soporte ni mantenimiento; es un artefacto experimental generado con VQLab.
+- Solo declara soporte de inglés; el rendimiento en castellano no está validado y probablemente sea inferior.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de fidelidad.
+- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
+- Requiere Knurlogic 0.1.3 o superior, o un `mlx-lm` con la corrección del hash del PLE; con versiones anteriores el modelo carga pero genera salida degradada.
+- La arquitectura `qwen4_exp` no está en ninguna versión publicada de `mlx-lm`; hay que instalar el PR #1788 desde Git hasta que se fusione.
+- El uso con MTP y exo sirve peticiones secuencialmente, por lo que no es adecuado para cargas concurrentes o multiagente.
+- La compilación está pensada para Apple Silicon exclusivamente; no hay soporte CUDA ni ROCm documentado.
+- El repositorio tiene solo 56 descargas y 0 likes, por lo que la validación comunitaria es mínima.
+- El ajuste en 128 GB es "justo" según el autor; prompts largos pueden provocar picos de memoria si no se limita la caché de buffers de MLX.
+- No se documentan sesgos específicos del modelo base ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.8-Flash-Next-VQ-5.5bpw
+- Modelo en Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.8-Flash-Next-VQ-5.5bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Blog oficial de Qwen sobre Qwen3.8-Flash-Next: https://qwen.ai/blog?id=qwen3.8-flash-next
-- Guía de unsloth para ejecutar el modelo: https://unsloth.ai/docs/models/qwen3.8-next
 - Herramienta VQLab: https://github.com/noahzelezny/VQLab
-- Repositorio GitHub de Qwen3.8-Flash-Next: https://github.com/QwenLM/Qwen3.8-Flash-Next/
+- Runtime Knurlogic: https://github.com/noahzelezny/Knurlogic
+- PR de arquitectura `qwen4_exp` en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/1788
+- Fork de exo con soporte MTP: https://github.com/noahzelezny/exo

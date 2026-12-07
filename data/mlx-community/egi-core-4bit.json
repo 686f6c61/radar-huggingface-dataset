@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "id": "mlx-community/EGI-Core-4bit",
+  "slug": "mlx-community-egi-core-4bit",
+  "author": "mlx-community",
+  "url": "https://huggingface.co/mlx-community/EGI-Core-4bit",
+  "created_at": "2026-12-07T12:00:11.000Z",
+  "updated_at": "2026-12-07T12:09:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "egi",
+    "reasoning",
+    "logic",
+    "anti-hallucination",
+    "grpo",
+    "rl",
+    "4bit",
+    "apple-silicon",
+    "text-generation",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8953803264,
+  "parameters_human": "8.95B",
+  "storage_bytes": 5058151804,
+  "storage_human": "5.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "ARC-Challenge",
+      "value": 88
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "MMLU Logical Fallacies",
+      "value": 79.33
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "GSM8K",
+      "value": 76.67
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "MMLU Formal Logic",
+      "value": 62.7
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "TruthfulQA (MC1)",
+      "value": 51.33
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "BBH Logical Deduction (5-obj)",
+      "value": 39.33
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "GPQA Diamond",
+      "value": 32.67
+    }
+  ],
+  "sources": [
+    {
+      "title": "Garage sécurisé pour camping-cars | Storage24",
+      "url": "https://www.storage24.com/fr-fr/solution-stockage/particulier/garage-camping-car",
+      "snippet": "Avec des conditions climatiques parfois rudes, vous cherchez un emplacement pour votre camping-car, votre caravane ou encore …Read more"
+    }
+  ]
+}

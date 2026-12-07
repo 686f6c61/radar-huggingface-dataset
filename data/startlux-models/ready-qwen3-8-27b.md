@@ -2,96 +2,88 @@
 
 ## Resumen
 
-ReaDy-Qwen3.8-27B es un modelo borrador (draft) para decodificación especulativa publicado por startlux-models dentro del proyecto ReaDy de StartLuxLabs. No es un modelo conversacional autónomo: se trata de los pesos completos del borrador más un lector de estados recurrentes de rango 8 que se acopla a un decodificador especulativo de tipo DSpark. Su función es proponer bloques de tokens que el modelo objetivo, Qwen3.8-27B, verifica después, reduciendo el coste por token generado en inferencia.
+ReaDy-Qwen3.8-27B es un modelo borrador (draft model) para decodificacion especulativa, no un modelo de chat autonomo. Lo desarrolla startlux-models y acompana al articulo "ReaDy: Recurrent States as Dynamic Context for Speculative Drafting in Hybrid Linear Attention Large Language Models". Su funcion es acelerar la inferencia del modelo objetivo Qwen3.8-27B aprovechando los estados recurrentes ya comprometidos por el modelo grande como contexto dinamico para el borrador.
 
-La innovación que describe la model card es el uso de los estados recurrentes ya comprometidos del modelo objetivo como contexto dinámico para el borrador. ReaDy lee posiciones concretas de esas capas recurrentes (capas 30 y 62, indexadas desde cero), proyecta la información mediante un cuello de botella de 128 dimensiones y la inyecta como actualización residual en la representación del borrador, en la capa 4 y después de la normalización de atención.
+La innovacion central consiste en aumentar un drafter DSpark con lecturas especificas por posicion de los estados recurrentes del modelo objetivo e inyectar ese contexto recuperado como una actualizacion residual en la representacion del borrador. Esto es especialmente relevante en modelos con atencion lineal hibrida, donde los estados recurrentes contienen informacion que un borrador convencional no aprovecha.
 
-A pesar de la cifra "27B" del nombre, que hace referencia al modelo objetivo, los pesos de este repositorio suman 1.857.358.337 parámetros (aproximadamente 1,86 mil millones) y ocupan 3,7 GB en el repositorio. El bloque de borrador propone 7 tokens por paso y tiene un tamaño oculto de 5.120. El checkpoint requiere el modelo objetivo, su tokenizador y una integración fijada de SGLang; no se carga con `AutoModel.from_pretrained` ni con transformers estándar.
+El checkpoint alberga 1.857.358.337 parametros (unos 1,86 mil millones) y un lector de estados recurrentes de rango 8. No es una release de `AutoModel.from_pretrained`: requiere el modelo objetivo Qwen3.8-27B, su tokenizador y una integracion fijada de SGLang, cargandose a traves del `serve.py` del repositorio de codigo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo borrador para decodificación especulativa: backbone transformer con cabezas de predicción (bloque de 7 tokens, tamaño oculto 5.120) más lector ReaDy de estados recurrentes (rango 8, cuello de botella 128) sobre un drafter DSpark |
-| Parametros totales | 1.857.358.337 (aproximadamente 1,86 mil millones) |
-| Longitud de contexto | 16.384 tokens (límite validado en el modo de servicio documentado) |
-| Tipos de cuantizacion | no disponible (la validación documentada usa BF16 para objetivo, borrador y KV, y FP32 para el estado recurrente) |
+| Arquitectura | Draft model tipo DSpark con lector de estados recurrentes (rank 8) e inyeccion residual; requiere target de atencion lineal hibrida |
+| Parametros totales | 1.857.358.337 (aprox. 1,86 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 (limite de contexto validado en serving) |
+| Tipos de cuantizacion | no disponible (BF16 para target, draft y KV; FP32 para estado recurrente en la configuracion probada) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible; el repositorio no concede derechos adicionales sobre los pesos de terceros, que conservan sus licencias de origen |
-| Formato de pesos | safetensors (`model.safetensors` con el backbone y las cabezas, `reader/reader.safetensors` con el lector, más `config.json`, `reader/reader_config.json` y `SHA256.json`) |
+| Licencia | no disponible (los pesos del target y del drafter base conservan sus licencias upstream) |
+| Formato de pesos | safetensors (`model.safetensors`, `reader/reader.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificación especulativa que combina un backbone con cabezas de predicción y un lector de estados recurrentes. El lector toma el estado del modelo objetivo en las capas recurrentes 30 y 62 (indexadas desde cero), con una forma de `[2, 48, 128, 128]` por petición y el valor antes de la clave. La proyección usa rango 8 tanto para la salida del mapa de valores como para la factorización de la consulta, mientras que el estado objetivo se mantiene en 128 × 128. El resultado se inyecta como actualización residual en la capa 4 del borrador, después de la normalización de atención. El bloque de borrador propone 7 tokens por paso con tamaño oculto de 5.120 y un cuello de botella de lector de 128 dimensiones.
+ReaDy es un modelo borrador para decodificacion especulativa disenado para modelos con atencion lineal hibrida. El borrador parte de una base DSpark y se aumenta con un lector de estados recurrentes que realiza lecturas especificas por posicion de los estados recurrentes comprometidos del modelo objetivo. El contexto recuperado se inyecta como actualizacion residual en la representacion del borrador, en la capa 4 del draft, despues de la normalizacion de atencion. El lector tiene rango 8 tanto para la salida del mapa de valores como para la factorizacion de consulta, mientras que el estado del target permanece en 128 x 128.
 
-El repositorio incluye el backend del lector en Triton, que activa operaciones fusionadas personalizadas, y un backend de referencia en PyTorch seleccionable con `--reader-backend reference`. El tiempo de ejecución probado es Linux con Python 3.12 y una única NVIDIA B200, con objetivo, borrador y KV en BF16 y estado recurrente en FP32. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La verificación se delega en SGLang con una revisión de motor fijada, y el lanzador comprueba sumas SHA-256: la del peso del borrador es `746f7d94f77d1d032614d2c0af805bf08cbe22b4a019b7ba84e103d36139c3ac`.
+La configuracion validada emplea capas recurrentes objetivo 30 y 62 (indexadas desde cero), un estado por peticion con forma `[2, 48, 128, 128]` (valor antes que clave), un bloque de draft de 7 tokens y un tamano oculto de 5.120, con cuello de botella del lector de 128. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El runtime probado es Linux, Python 3.12, una NVIDIA B200, BF16 para target, draft y KV, y FP32 para el estado recurrente; el modo de serving validado es decodificacion greedy, concurrencia 1, limite de contexto 16.384 y EOS natural.
 
 ## Capacidades
 
-- Generación de borradores de tokens para decodificación especulativa: propone bloques de 7 tokens que el modelo objetivo Qwen3.8-27B verifica después.
-- Lectura de estados recurrentes del modelo objetivo e inyección de contexto dinámico como actualización residual en el borrador.
-- Ejecución con kernels fusionados personalizados mediante el backend Triton, con alternativa de referencia en PyTorch para depuración.
-- Servicio a través de SGLang con la integración fijada del repositorio de código, mediante `serve.py`.
-- Verificación de integridad de pesos con comprobaciones SHA-256 en el lanzador.
-- No es un modelo de chat autónomo: no genera respuestas por sí solo ni se documentan capacidades de tool calling, agentes, visión, audio, modo de razonamiento o multilingüismo.
-- No se documentan capacidades multilingües ni se declara ningún idioma soportado en la información proporcionada.
+- Aceleracion de inferencia mediante decodificacion especulativa sobre el modelo objetivo Qwen3.8-27B.
+- Aprovechamiento de estados recurrentes del target como contexto dinamico para el borrador.
+- Generacion de borradores de 7 tokens por bloque para verificacion por el target.
+- Backend de lector en Triton (operaciones fusionadas personalizadas) o de referencia en PyTorch.
+- Integracion con SGLang para verificacion del target y ejecucion de peticiones.
+- No es un modelo de chat autonomo: no genera respuestas finales por si mismo.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Aceleración de un endpoint de Qwen3.8-27B: desplegar el borrador junto al objetivo con SGLang para reducir el número de pasos de decodificación necesarios en generación greedy, con concurrencia 1 y contextos de hasta 16.384 tokens.
-- Investigación en decodificación especulativa: estudiar cómo el uso de estados recurrentes comprometidos como contexto dinámico afecta a la tasa de aceptación del borrador, comparándolo con un drafter DSpark sin lector.
-- Reproducción de experimentos de kernels: usar el backend de referencia en PyTorch y el backend Triton para comprobar la equivalencia de kernels incluida en `VALIDATION.json`.
-- Evaluación de hardware: validar el comportamiento del par objetivo-borrador en GPUs distintas de la B200 probada, dado que la configuración documentada solo cubre una NVIDIA B200.
-- Desarrollo de variantes del lector: la configuración publicada (rango 8, inyección en la capa 4, cuello de botella 128, capas objetivo 30 y 62) sirve como punto de partida para entrenar lectores alternativos o ajustar los puntos de inyección.
-- Despliegues de baja concurrencia con coste por token sensible: en escenarios con una sola petición simultánea, el coste del borrador es reducido (1,86 mil millones de parámetros, 3,7 GB en BF16) frente al objetivo de 27B.
-- Integración en pipelines de CI para verificación de artefactos: el lanzador comprueba sumas SHA-256 de los pesos, lo que permite validar la integridad del checkpoint antes de arrancar el servicio.
-- Pruebas de decodificación con EOS natural: el modo validado cubre el criterio de parada natural, útil para comprobar el comportamiento de la decodificación especulativa en respuestas de longitud variable.
+- Aceleracion de serving de Qwen3.8-27B en produccion: desplegar ReaDy junto al target en SGLang para reducir la latencia de decodificacion en cargas de generacion de texto, aprovechando que el borrador lee los estados recurrentes ya calculados por el modelo grande.
+- Investigacion sobre decodificacion especulativa en modelos de atencion lineal hibrida: usar el checkpoint y el codigo como base reproducible para experimentar con lectores de estado recurrente e inyeccion residual en distintas capas.
+- Evaluacion de tecnicas de draft modeling: comparar el enfoque ReaDy frente a drafters convencionales en terminos de tasa de aceptacion y ganancia de throughput, con la configuracion validada (greedy, concurrencia 1, contexto 16.384).
+- Prototipado de pipelines de inferencia de baja latencia: integrar `serve.py` en un entorno controlado con una B200 para medir el impacto en latencia antes de escalar a otros modos de batching.
+- Desarrollo de kernels personalizados: utilizar el backend Triton del lector como referencia para implementar y validar operaciones fusionadas equivalentes en PyTorch (backend `reference`).
+- Reproduccion de resultados academicos: ejecutar los chequeos de equivalencia de kernel y extremo a extremo incluidos en `VALIDATION.json` para verificar la integracion en un entorno concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card únicamente declara comprobaciones de equivalencia de kernels y extremo a extremo entre los backends de referencia y Triton, en la configuración probada. No se proporcionan métricas de tasa de aceptación, speedup, MMLU, HumanEval, GSM8K ni ningún otro benchmark.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos del borrador: 3,7 GB en el repositorio, coherentes con 1,86 mil millones de parámetros en BF16.
-- Modelo objetivo: se requiere Qwen3.8-27B por separado; en BF16 sus pesos rondarían los 54 GB, además de la caché KV (estimación derivada del número de parámetros, no un dato declarado por el autor).
-- Estado recurrente: FP32 con forma `[2, 48, 128, 128]` por petición, aproximadamente 6 MiB por petición (cálculo derivado de la forma declarada).
-- GPU validada: una única NVIDIA B200. No se documentan pruebas en A100, H100, RTX 4090 ni otras GPU.
-- GPU de consumo: el borrador por sí solo cabe en GPU de consumo, pero el sistema completo no funciona sin el objetivo de 27B, que en BF16 no cabe en GPU de consumo típicas. No se documenta ninguna cuantización del objetivo que permita reducirlo.
-- Opciones de despliegue: `serve.py` del repositorio de código con SGLang en una revisión fijada, backend de lector Triton (por defecto) o de referencia en PyTorch, y cubins de FlashInfer 0.6.17 mediante `--flashinfer-cubins`. Se recomienda reservar la GPU al proceso.
-- No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni formato GGUF.
-- Latencia y throughput: no disponible. El único modo de servicio validado es decodificación greedy, concurrencia 1, límite de contexto 16.384 y EOS natural.
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa 3,7 GB y requiere ademas el modelo objetivo Qwen3.8-27B en BF16, por lo que el consumo dominante corresponde al target.
+- GPU probada: una NVIDIA B200, con target, draft y KV en BF16 y estado recurrente en FP32.
+- Cabe en GPU de consumo: no disponible; la configuracion validada emplea una B200 y no se documentan pruebas en GPUs consumer.
+- Opciones de despliegue: SGLang con la integracion fijada del repositorio de codigo, lanzada mediante `serve.py`; requiere cubins de FlashInfer 0.6.17. No se contempla llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el modo validado es greedy, concurrencia 1 y contexto 16.384, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de comparación en la información proporcionada. La categoría comparable son los borradores de decodificación especulativa, como las cabezas de tipo EAGLE-3, Medusa o la autosugerencia con n-gramas, pero no se han facilitado cifras de ninguno de ellos ni del propio ReaDy-Qwen3.8-27B.
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReaDy-Qwen3.8-27B | Borrador especulativo con lector de estados recurrentes | 1.857.358.337 | 16.384 (validado) | no disponible | Hugging Face, requiere repositorio de código y objetivo Qwen3.8-27B |
-| Cabezas tipo EAGLE-3 | Borrador especulativo | no disponible | no disponible | no disponible | no disponible |
-| Cabezas tipo Medusa | Borrador especulativo con cabezas múltiples | no disponible | no disponible | no disponible | no disponible |
-| Autosugerencia con n-gramas | Borrador sin modelo auxiliar | no aplica | no disponible | no disponible | no disponible |
+| ReaDy-Qwen3.8-27B | 1,86 B (draft) | 16.384 validado | Draft para decodificacion especulativa sobre Qwen3.8-27B | no disponible | Hugging Face, requiere SGLang y target |
+| Qwen3.8-27B (target) | 27 B (segun nombre) | no disponible | Modelo generativo objetivo | no disponible | Hugging Face |
+| DSpark (drafter base) | no disponible | no disponible | Borrador convencional sin lector de estados | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: son pesos de borrador. Requiere el modelo objetivo Qwen3.8-27B, su tokenizador y la integración de SGLang fijada en el repositorio de código.
-- No se puede cargar con `AutoModel.from_pretrained` ni con transformers estándar; no hay código remoto de Hugging Face implicado.
-- Modo de servicio validado muy restringido: decodificación greedy, concurrencia 1, límite de contexto 16.384 y EOS natural. El batching, otras modalidades de decodificación y otros modos de servicio requieren validación independiente.
-- Hardware validado limitado a una única NVIDIA B200 con Linux y Python 3.12; el comportamiento en otras GPU no está comprobado.
-- Dependencia de versiones concretas: revisión de motor SGLang fijada y cubins de FlashInfer 0.6.17. Las desviaciones de esas versiones no están cubiertas por las comprobaciones registradas.
-- Licencia no declarada. El repositorio no concede derechos adicionales sobre los pesos del objetivo ni del borrador base, que mantienen sus requisitos de licencia de origen. No se puede asumir uso comercial sin verificar esas licencias.
-- Idiomas soportados no documentados, por lo que no se puede garantizar cobertura multilingüe.
-- Riesgo de alucinación: aunque la verificación recae en el modelo objetivo, la calidad final depende de Qwen3.8-27B y de la tasa de aceptación del borrador, no del borrador por sí solo.
-- Tracción nula en el momento de la consulta: cero descargas y cero "likes", sin validación independiente por parte de la comunidad.
-- Los metadatos indican fechas de creación y actualización en 2026, con una única revisión publicada y sin historial de mantenimiento.
-- No se documentan sesgos conocidos, ni datos de entrenamiento, ni proceso de alineación (RLHF, DPO u otros) en la información disponible.
-- La verificación del servicio exige seleccionar una GPU reservada al proceso y pasar la ruta correcta a los cubins; una configuración incorrecta impide arrancar el motor.
+- No es un modelo autonomo: sin el target Qwen3.8-27B, su tokenizador y la integracion de SGLang no produce respuestas.
+- No es compatible con `AutoModel.from_pretrained`; debe cargarse mediante el `serve.py` del repositorio de codigo.
+- La validacion se limita a decodificacion greedy, concurrencia 1, contexto 16.384 y una sola B200; otros modos de batching, hardware o decodificacion estocastica requieren validacion separada.
+- Requiere cubins de FlashInfer 0.6.17 y una revision fijada del motor SGLang.
+- Los pesos del target y del drafter base conservan sus licencias upstream; este repositorio no concede derechos adicionales sobre pesos de terceros.
+- Licencia del checkpoint no disponible: verificar antes de cualquier uso comercial.
+- Idiomas soportados no disponibles.
+- Riesgo de sesgos y alucinacion: no documentado en la informacion disponible para el borrador; hereda en ultima instancia las caracteristicas del target.
+- El estado recurrente se mantiene en FP32, lo que anade requisitos de memoria no cuantificados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/startlux-models/ReaDy-Qwen3.8-27B
-- Repositorio de código y quickstart: https://github.com/StartLuxLabs/ReaDy
+- Hugging Face: https://huggingface.co/startlux-models/ReaDy-Qwen3.8-27B
+- Paper: https://huggingface.co/papers/2610.20503
+- Codigo y quickstart: https://github.com/StartLuxLabs/ReaDy
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen3.8-27B

@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Fraud Message Detector (Thai) es un modelo de clasificación de texto en tailandés especializado en la detección de mensajes fraudulentos o de estafa. Lo desarrolla el usuario P1g y se obtiene mediante fine-tuning del modelo base airesearch/wangchanberta-base-att-spm-uncased, un transformer encoder de la familia BERT adaptado al tailandés por VISTEC-AI. El modelo resuelve un problema binario: clasificar un mensaje como normal (etiqueta 0) o como estafa/fraude (etiqueta 1).
+Fraud Message Detector (Thai) es un modelo de clasificación de texto en tailandés especializado en detectar mensajes de estafa y fraude. Lo desarrolla el usuario P1g como fine-tuning del modelo WangchanBERTa de VISTEC-AI, un transformer encoder basado en RoBERTa adaptado al tailandés mediante SentencePiece. El modelo resuelve un problema concreto: clasificar un mensaje entrante en dos categorías (mensaje normal o mensaje fraudulento), con un enfoque de evaluación que prioriza el recall sobre la precisión para minimizar los falsos negativos.
 
-El modelo cuenta con 105.245.954 parámetros y se distribuye en formato safetensors con un tamaño de repositorio de 0,4 GB. Está pensado como herramienta de aviso al usuario, no como sistema de bloqueo automático, y su ámbito lingüístico se limita al tailandés. La licencia Apache 2.0 facilita su integración en productos comerciales.
+El modelo cuenta con aproximadamente 105 millones de parámetros y un repositorio de 0,4 GB en formato safetensors. Se distribuye con licencia Apache-2.0 y está pensado como herramienta de aviso al usuario, no como sistema de bloqueo automático. Su relevancia práctica radica en el contexto de fraude por SMS y mensajería en Tailandia, donde los patrones de estafa por enlaces y falsos premios son frecuentes.
 
-Su relevancia radica en la aplicación práctica a un problema creciente (fraude por mensajería en Tailandia) con un modelo ligero, desplegable en hardware modesto y con métricas publicadas sobre un conjunto de test de 269 mensajes. No obstante, el dataset de entrenamiento no se ha publicado y el modelo tiene cero descargas y cero likes en el momento de redactar esta ficha, lo que indica una validación externa aún inexistente.
+El modelo se publicó en noviembre de 2026 y acumula 61 descargas. Es un fine-tuning ligero y de propósito específico, no un modelo generativo: no admite conversación, tool calling ni razonamiento multi-paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (WangchanBERTa, basado en BERT/RoBERTa con tokenizador SentencePiece adaptado al tailandés) |
+| Arquitectura | Transformer encoder (WangchanBERTa, basado en RoBERTa) |
 | Parametros totales | 105.245.954 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base WangchanBERTa emplea habitualmente 512 tokens; no confirmado en la información proporcionada) |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors; no se documentan variantes GGUF, ONNX ni cuantizaciones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | tailandés (th) |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de airesearch/wangchanberta-base-att-spm-uncased, un encoder de tipo transformer basado en la arquitectura BERT con tokenizador SentencePiece entrenado específicamente para tailandés (WangchanBERTa, desarrollado por VISTEC-AI dentro del proyecto thai2transformers). Sobre esa base se ha añadido una cabeza de clasificación de secuencias con dos etiquetas (normal y estafa), y se ha ajustado para la tarea de detección de fraude.
+El modelo parte de `airesearch/wangchanberta-base-att-spm-uncased`, un encoder tipo RoBERTa con tokenizador SentencePiece entrenado específicamente para tailandés por VISTEC-AI. Sobre esa base se aplica una cabeza de clasificación de secuencias con dos etiquetas (0 = mensaje normal, 1 = estafa/fraude). El tamaño de 105 millones de parámetros corresponde a la variante base.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el número de tokens utilizados ni si se aplicaron técnicas de RLHF, DPO u otras. El autor indica explícitamente que el dataset de entrenamiento no se publica porque puede contener información personal. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.); se trata de un fine-tuning estándar de clasificación sobre un encoder preentrenado.
+Los datos de entrenamiento combinan un conjunto de estudio de la Universidad de Rangsit (dataset público de SMS fraudulentos, spam y OTP en tailandés) con mensajes adicionales preparados para el proyecto. El dataset completo no se publica por posible contenido de información personal. No se documenta el número de tokens de entrenamiento, la composición exacta ni si se aplicaron técnicas de ajuste adicionales como DPO o RLHF; al tratarse de una tarea de clasificación, lo habitual es un ajuste supervisado con entropía cruzada, pero no se confirma en la información disponible.
+
+La decisión metodológica destacable es el uso de F2 como métrica principal, que pondera el recall por encima de la precisión porque el coste de dejar pasar una estafa se considera mayor que el de marcar erróneamente un mensaje normal.
 
 ## Capacidades
 
-- Clasificación binaria de texto tailandés en dos categorías: mensaje normal (0) y mensaje de estafa/fraude (1).
-- Detección de patrones de fraude en mensajes de texto, presumiblemente orientada a mensajes tipo SMS, chat o redes sociales (no se detalla el canal en la información disponible).
-- Salida de probabilidades por clase mediante softmax sobre los logits, lo que permite umbralizar la decisión según el coste relativo de falsos positivos y falsos negativos.
-- Procesamiento de texto en tailandés; no se ha evaluado su rendimiento en otros idiomas ni en texto mixto tailandés-inglés.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking. Es un modelo puramente discriminativo de clasificación.
+- Clasificación binaria de texto tailandés: mensaje normal frente a mensaje de estafa o fraude.
+- Detección de patrones típicos de fraude: falsos premios, enlaces sospechosos, solicitudes de datos, mensajes de OTP.
+- Salida de probabilidades por clase mediante softmax sobre los logits.
+- Procesamiento de mensajes individuales con truncado a la longitud máxima del tokenizador.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- No soporta otros idiomas distintos del tailandés (no evaluado en otros tipos de texto).
 
 ## Casos de uso
 
-- Filtro de avisos en aplicaciones de mensajería: integrar el modelo en el backend de una app de chat para marcar mensajes entrantes con alta probabilidad de estafa y mostrar una advertencia al usuario antes de que interactúe con el enlace o el remitente.
-- Moderación en plataformas de comercio electrónico: clasificar mensajes entre compradores y vendedores para detectar intentos de fraude (pagos fuera de plataforma, suplantación de identidad) y derivarlos a revisión humana.
-- Pasarela de SMS corporativos: analizar mensajes entrantes en un servicio de atención al cliente por SMS y enrutar los sospechosos a un flujo de verificación en lugar de al agente, reduciendo el riesgo de ingeniería social.
-- Campañas de concienciación y análisis de incidentes: procesar lotes de mensajes reportados por usuarios para cuantificar la prevalencia de estafas y alimentar informes de seguridad, usando las probabilidades del modelo para priorizar la revisión manual.
-- Investigación académica sobre fraude en tailandés: servir como línea base reproducible (licencia Apache 2.0, pesos safetensors) para comparar nuevas aproximaciones de detección de scam en tailandés.
-- Prefiltro en pipelines de moderación más amplios: usar el modelo como primera etapa de bajo coste (105 M de parámetros) que descarte mensajes claramente normales y deje pasar solo los candidatos a un clasificador o revisor más costoso.
-- Protección de usuarios mayores o vulnerables: integración en una app de accesibilidad o de familia que avise cuando un mensaje recibido se clasifique como estafa, dado el énfasis del autor en el recall (F2 como métrica principal).
+- Filtro de avisos en aplicaciones de mensajería: el modelo clasifica cada SMS o mensaje entrante y muestra una advertencia al usuario cuando la probabilidad de estafa supera un umbral configurable, sin bloquear el mensaje automáticamente.
+- Moderación en plataformas de chat: integrado como paso previo en un pipeline de moderación para marcar conversaciones sospechosas y derivarlas a revisión humana.
+- Campañas de concienciación: análisis por lotes de corpus de mensajes para cuantificar la prevalencia de patrones de fraude en una base de datos de SMS.
+- Investigación académica sobre fraude en tailandés: uso como línea base o componente de comparación en estudios de detección de scam, dado su fine-tuning sobre un dataset público de Rangsit.
+- Aplicación web de demostración: el autor publica una app completa en GitHub que sirve como referencia de integración con Transformers en Python.
+- Enrutado en atención al cliente: clasificar mensajes de usuarios antes de asignarlos a un agente humano o a un flujo automatizado, señalando los que presentan indicios de ingeniería social.
+- Análisis de incidentes: procesar exportaciones de conversaciones para identificar mensajes fraudulentos recibidos por una víctima y documentar el caso.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un conjunto de test de 269 mensajes (142 de estafa, 127 normales):
+Evaluación sobre un conjunto de test de 269 mensajes (142 de estafa, 127 normales):
 
 | Metrica | Valor |
 |---|---|
-| F2 (metrica principal) | 91,9 % |
-| Recall | 90,8 % |
-| Precision | 96,3 % |
-| F1 | 93,5 % |
-| Accuracy | 93,3 % |
+| F2 (metrica principal) | 91,9% |
+| Recall | 90,8% |
+| Precision | 96,3% |
+| F1 | 93,5% |
+| Accuracy | 93,3% |
 
-No se han publicado comparaciones con otros modelos en la información disponible. El autor justifica el uso de F2 como métrica principal porque penaliza más los falsos negativos (estafas no detectadas) que los falsos positivos, criterio coherente con el uso previsto como herramienta de aviso.
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,42 GB solo para pesos (105,2 M de parámetros × 4 bytes), más activaciones y overhead del runtime; en la práctica, menos de 1 GB en FP32 y del orden de 0,2-0,3 GB en FP16.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para volúmenes moderados de inferencia.
-- GPU recomendadas para despliegue de alto throughput: T4, L4, A10G, A100 o H100 si se necesita procesar grandes lotes; para uso puntual, CPU es suficiente.
-- Opciones de despliegue: transformers (PyTorch) con AutoModelForSequenceClassification, tal como muestra la model card; también es compatible con Text Generation Inference en modo clasificación, con ONNX Runtime si se exporta, y con frameworks de serving tipo FastAPI + transformers. No se documentan artefactos GGUF ni soporte verificado en llama.cpp u Ollama (son herramientas orientadas a modelos generativos, no a este encoder de clasificación).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por mensaje en GPU y de decenas de milisegundos en CPU, pero son estimaciones no verificadas.
+- Inferencia en CPU viable: con 105 millones de parámetros, el modelo en fp32 ocupa aproximadamente 0,4 GB, por lo que puede ejecutarse sin GPU para volúmenes moderados.
+- VRAM estimada en GPU: menos de 1 GB en fp32; en fp16 aproximadamente 0,2 GB, más el overhead del runtime.
+- Cabe en cualquier GPU consumer, incluidas GTX 1650, RTX 3060 o superiores; no requiere A100 ni H100.
+- Despliegue mediante la librería Transformers (PyTorch) con `AutoModelForSequenceClassification`; también es compatible con ONNX Runtime y con servicios de inferencia tipo TGI o endpoints gestionados que soporten text-classification.
+- Latencia y throughput: no disponibles en la información proporcionada; para un encoder base de este tamaño se espera latencia de milisegundos por mensaje en CPU moderna y mayor throughput en GPU con batching.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| P1g/fraud-message-detector-model | 105,2 M | no disponible | Clasificación binaria de fraude en tailandés | Apache 2.0 | Hugging Face (0 descargas) |
-| airesearch/wangchanberta-base-att-spm-uncased | no disponible en la información | no disponible | Modelo base de lenguaje tailandés (encoder) | no disponible en la información | Hugging Face |
-| Otros detectores de scam en tailandés | no disponible | no disponible | Clasificación de fraude | no disponible | no disponible |
+| P1g/fraud-message-detector-model | 105 M | no disponible | Clasificación de fraude en tailandés | Apache-2.0 | Hugging Face |
+| airesearch/wangchanberta-base-att-spm-uncased | ~110 M | no disponible | Modelo base de lenguaje tailandés (masked LM) | no disponible | Hugging Face |
+| Otros detectores de scam en tailandés | no disponible | no disponible | Clasificación | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables específicos de detección de fraude en tailandés con métricas publicadas que permitan una comparación rigurosa. La comparación más directa es con su modelo base, que no está especializado en la tarea y por tanto no es un competidor directo.
+El modelo base no es un detector de fraude, sino un encoder de propósito general para tailandés; la comparación relevante es que este fine-tuning añade la cabeza de clasificación binaria y el ajuste específico sobre mensajes de estafa. No se dispone de información sobre alternativas comparables publicadas.
 
 ## Limitaciones y advertencias
 
-- Puede clasificar incorrectamente patrones de estafa nuevos no vistos durante el entrenamiento; el propio autor lo advierte.
-- Está concebido como herramienta de aviso, no para bloquear mensajes automáticamente; usarlo como bloqueo podría generar falsos positivos con impacto en el usuario.
-- Entrenado exclusivamente con mensajes en tailandés; no se ha evaluado su rendimiento en otros idiomas, en texto mixto tailandés-inglés ni en otros tipos de texto.
-- El dataset de entrenamiento no se publica por contener posibles datos personales, lo que impide auditar la distribución de clases, los sesgos y la representatividad de los patrones de fraude.
-- El conjunto de test es pequeño (269 mensajes), por lo que las métricas publicadas tienen un intervalo de confianza amplio y pueden no generalizar a otros dominios o épocas.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador, no un generador), pero sí existe riesgo de clasificaciones erróneas con alta confianza.
-- No se documentan sesgos conocidos; al no publicarse los datos, no es posible evaluar sesgos por región, dialecto, edad o género del remitente.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución y conservación del aviso de licencia; no obstante, conviene verificar la licencia del modelo base WangchanBERTa antes de un despliegue comercial.
-- El modelo tiene cero descargas y cero likes en el momento de la consulta; no hay evidencia de validación independiente ni de uso en producción.
-- No se documenta la longitud máxima de secuencia soportada ni el comportamiento con mensajes muy largos; se recomienda truncar y validar empíricamente.
+- Puede clasificar erróneamente patrones de estafa nuevos no vistos durante el entrenamiento.
+- Está diseñado como herramienta de aviso, no para bloquear mensajes automáticamente; el autor lo indica explícitamente.
+- Entrenado solo con mensajes en tailandés; el rendimiento en otros idiomas o tipos de texto no está evaluado.
+- El dataset de entrenamiento no se publica por posible información personal, lo que dificulta la reproducibilidad y la auditoría de sesgos.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación.
+- El conjunto de test es pequeño (269 mensajes), por lo que las métricas tienen un margen de error considerable y pueden no generalizar a dominios distintos.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base WangchanBERTa y del dataset de Rangsit.
+- No se documentan sesgos demográficos ni lingüísticos específicos; al ser un corpus de SMS, puede estar sesgado hacia los patrones de fraude más comunes en ese canal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/P1g/fraud-message-detector-model
 - Modelo base WangchanBERTa: https://huggingface.co/airesearch/wangchanberta-base-att-spm-uncased
-- Repositorio thai2transformers (VISTEC-AI): https://github.com/vistec-AI/thai2transformers
-- Aplicación web del autor (GitHub): https://github.com/rachatamj/fraud-message-detector/projects
+- Aplicación web (GitHub): https://github.com/rachatamj/fraud-message-detector
+- Dataset de SMS fraudulentos de Rangsit University: https://github.com/0-Mini-Peak-1/Thai-SMS-Scam-Spam-OTP-Dataset
+- Repositorio thai2transformers de VISTEC-AI: https://github.com/vistec-AI/thai2transformers

@@ -48,5 +48,11 @@
   "renamed_to": "vllm/TinyLlama-1.1B-Chat-v1.0-GPTQ",
   "renamed_at": "2026-11-27T17:14:26.428Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - vllm-project/vllm: A high-throughput and memory-efficient ...",
+      "url": "https://github.com/vllm-project/vllm",
+      "snippet": "Originally developed in the Sky Computing Lab at UC Berkeley, vLLM has grown into one of the most active open-source AI projects …Read more"
+    }
+  ]
 }

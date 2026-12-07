@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ossia-music/realesrgan-onnx",
+  "slug": "ossia-music-realesrgan-onnx",
+  "author": "ossia-music",
+  "url": "https://huggingface.co/ossia-music/realesrgan-onnx",
+  "created_at": "2026-12-07T05:51:15.000Z",
+  "updated_at": "2026-12-07T05:52:09.000Z",
+  "license": "bsd-3-clause",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "image-to-image",
+    "license:bsd-3-clause",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 134127639,
+  "storage_human": "134 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

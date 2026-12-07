@@ -2,86 +2,105 @@
 
 ## Resumen
 
-El modelo `lugman/Llama-3.2-1B-KK-SGR-DeepSeek-V4.1-Flash-3K-SFT` es un ajuste fino (SFT, supervised fine-tuning) del modelo base `unsloth/Llama-3.2-1B-Instruct`, publicado por el usuario lugman en Hugging Face. Se trata de un modelo de generación de texto de pequeno tamano (1.235.814.400 parámetros, aproximadamente 1,24 mil millones) orientado a conversación y entrenado con la librería Unsloth y TRL de Hugging Face, lo que según el autor permitió un entrenamiento 2x más rápido.
+Llama-3.2-1B-KK-SGR-DeepSeek-V4.1-Flash-3K-SFT es un ajuste fino supervisado (SFT) del modelo meta-llama/Llama-3.2-1B-Instruct, publicado por el usuario lugman en Hugging Face. El modelo está especializado en la resolución de puzles lógicos del tipo "caballeros y escuderos" (Knights and Knaves), un problema clásico de razonamiento deductivo en el que cada personaje miente siempre o dice siempre la verdad y hay que determinar la identidad de cada uno a partir de sus afirmaciones.
 
-El modelo hereda la arquitectura transformer decoder-only de la familia Llama 3.2 de Meta y la licencia Apache 2.0 del modelo base. Su nombre sugiere un ajuste orientado a un conjunto de datos de 3.000 ejemplos (posiblemente "3K SFT") con un formato o plantilla concreta, aunque la model card no detalla la composición del dataset ni la metodología de entrenamiento más allá de mencionar Unsloth y TRL.
+El entrenamiento se realizó sobre 3.000 puzles de entre 3 y 5 personajes, cuyas soluciones docentes fueron reescritas por DeepSeek v4.1 Flash bajo una instrucción sintonizada por Claude Opus 5.5 aplicando una técnica denominada Surprisal-Guided Rewriting (SGR), que acerca las reescrituras al estilo que el propio modelo estudiante generaría. Se trata, por tanto, de un experimento de destilación de razonamiento sobre una base muy pequeña (1.235.814.400 parámetros) y con una ventana de contexto heredada de Llama 3.2 de 1B.
 
-Es relevante como ejemplo de ajuste fino ligero sobre un modelo pequeño, útil para experimentación, prototipado rápido y despliegue en hardware de consumo, si bien carece de documentación técnica detallada y de métricas de evaluación publicadas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia es acotada y experimental: no es un modelo de propósito general, sino una prueba de concepto sobre cómo el ajuste fino con datos reescritos guiados por sorpresa puede mejorar el razonamiento lógico estructurado en modelos pequeños. La model card reporta mejoras notables en puzles de 3 a 5 personas (73,3 % de precisión) frente a un rendimiento mucho más bajo en puzles de 6 a 8 personas (35,2 %), lo que evidencia la generalización limitada fuera de la distribución de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2) |
-| Parametros totales | 1.235.814.400 (~1,24 B) |
+| Arquitectura | Transformer decoder-only (Llama 3.2) |
+| Parametros totales | 1.235.814.400 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base Llama 3.2 1B soporta 128K tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el modelo base admite cuantizaciones estándar como 4-bit/8-bit vía bitsandbytes o GGUF mediante conversión) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama-3.2-1B-Instruct) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | en (ingles) |
+| Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) del checkpoint `unsloth/Llama-3.2-1B-Instruct`, que a su vez es la versión instruct de Llama 3.2 1B de Meta. La arquitectura subyacente es un transformer decoder-only con atención por grupos (GQA) y RoPE, típica de la familia Llama 3.2. El entrenamiento se realizó con Unsloth y la librería TRL de Hugging Face, según indica el autor, con una mejora de velocidad de 2x respecto a un entrenamiento convencional.
+El modelo parte de Llama-3.2-1B-Instruct, un transformer decoder-only de 1.235.814.400 parámetros con atención causal estándar, y se ajusta mediante SFT sobre un conjunto de 3.000 puzles Knights and Knaves de 3 a 5 personajes. Las soluciones docentes originales fueron reescritas por DeepSeek v4.1 Flash siguiendo una instrucción elaborada por Claude Opus 5.5 y aplicando Surprisal-Guided Rewriting (SGR), una técnica que selecciona o modifica las reescrituras en función de la sorpresa que provocan en el modelo estudiante, de modo que los datos de entrenamiento quedan más próximos a la distribución que el propio modelo base generaría. La semilla de entrenamiento fue 3407.
 
-No se especifica en la model card el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO adicionales. El sufijo "3K-SFT" del nombre sugiere un conjunto de aproximadamente 3.000 ejemplos de instrucciones, pero este dato no está confirmado en la documentación. Tampoco se detallan innovaciones técnicas específicas más allá del uso de Unsloth para optimizar memoria y velocidad.
+El dataset de entrenamiento es lugman/KK-Llama-3.2-1B-DeepSeek-V4.1-Flash-Rewrites, configuración `sgr`. El autor indica que el entrenamiento constó de tres épocas y que las ramas `epoch-1` y `epoch-2` del repositorio contienen los pesos tras la primera y la segunda época respectivamente. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset más allá de los 3.000 puzles, ni si se aplicaron etapas de RLHF o DPO posteriores al SFT.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base instruct.
-- Razonamiento básico y respuesta a instrucciones de complejidad baja-media, limitado por el tamaño de 1,24 B parámetros.
-- Generación de código y matemáticas elementales, con fiabilidad limitada por la escala del modelo.
-- Soporte de tool calling / function calling: no confirmado explícitamente para este ajuste (el modelo base Llama 3.2 1B Instruct sí lo soporta, pero no se garantiza tras el fine-tuning).
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional en inglés, heredada del modelo base Instruct.
+- Razonamiento deductivo sobre puzles lógicos Knights and Knaves de 3 a 5 personajes, con una precisión reportada del 73,3 %.
+- Razonamiento extendido a puzles de 6 a 8 personajes con precisión limitada (35,2 %).
+- Resolución de problemas matemáticos de nivel MATH con precisión baja (5,1 %).
+- Seguimiento de instrucciones (IFEval) con precisión del 43,6 %.
+- Razonamiento científico de opción múltiple (ARC-Challenge) con precisión del 47,0 %.
+- Generación de código en formato de resolución de problemas (MBPP) con una tasa de acierto del 35,5 %.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado de chatbots conversacionales en inglés: el modelo puede gestionar diálogos multi-turno sencillos y servir como base para validar pipelines de generación antes de escalar a modelos mayores.
-- Experimentación con ajuste fino: útil como punto de partida para investigadores que quieran reproducir o extender el SFT con Unsloth y TRL sobre un modelo pequeño y ligero.
-- Despliegue en entornos con recursos limitados: al tener ~1,24 B parámetros, cabe en GPUs de consumo y permite inferencia local para demos y pruebas.
-- Generación de texto asistida en tareas de baja criticidad: borradores, resúmenes cortos o respuestas plantilla donde no se requiera alta precisión.
-- Educación y divulgación: ejemplo práctico de fine-tuning supervisado sobre Llama 3.2 1B para enseñar el flujo completo (dataset, entrenamiento, publicación).
-- Evaluación comparativa de ajustes finos: sirve como baseline para medir el impacto de datasets pequeños (posiblemente ~3K ejemplos) frente al modelo base instruct.
-- Integración en pipelines de CI/CD para pruebas de humo de modelos: su tamaño reducido permite ejecutarlo en runners con GPU modesta para validar integraciones de transformers/TGI.
+- Investigación sobre destilación de razonamiento: el modelo sirve como banco de pruebas para estudiar cómo el Surprisal-Guided Rewriting afecta al aprendizaje de razonamiento deductivo en modelos de 1B parámetros, comparando las ramas `epoch-1` y `epoch-2` frente al modelo base.
+- Evaluación de generalización en puzles lógicos: permite medir la degradación del rendimiento al pasar de 3-5 a 6-8 personajes (73,3 % frente a 35,2 %), útil para estudiar límites de generalización fuera de la distribución de entrenamiento.
+- Generación de datos sintéticos de razonamiento: el modelo puede emplearse para producir cadenas de razonamiento estilo Knights and Knaves que alimenten pipelines de destilación posteriores sobre modelos mayores.
+- Docencia y divulgación de lógica proposicional: integrado en una interfaz sencilla, puede resolver y explicar puzles de caballeros y escuderos de hasta 5 personajes para entornos educativos.
+- Pruebas de despliegue en hardware de consumo: al tener 1,2B parámetros, es adecuado para validar pipelines de inferencia (transformers, TGI) en GPU de gama media antes de escalar a modelos mayores.
+- Benchmarking de técnicas de ajuste fino: sirve como referencia controlada para comparar SFT clásico frente a SFT con reescrituras guiadas por sorpresa en tareas de razonamiento estructurado.
+- Filtrado y verificación de puzles: puede usarse como clasificador generativo para comprobar la coherencia de soluciones propuestas en conjuntos de datos de lógica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (media de tres ejecuciones de evaluación, en porcentaje):
+
+| Benchmark | Puntuacion |
+|---|---|
+| Knights and Knaves, 3-5 personas (accuracy) | 73,3 |
+| Knights and Knaves, 6-8 personas (accuracy) | 35,2 |
+| MATH (accuracy) | 5,1 |
+| IFEval (accuracy) | 43,6 |
+| ARC-Challenge (accuracy) | 47,0 |
+| MBPP (pass rate) | 35,5 |
+
+No se han publicado en la información disponible resultados comparativos frente al modelo base ni frente a otros modelos en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 2,5 GB solo para pesos, más overhead de activaciones y KV cache (estimación típica para 1,24 B parámetros; no confirmada por el autor).
-- VRAM estimada en cuantización 8-bit: ~1,3 GB; en 4-bit: ~0,7-1 GB (estimaciones estándar, no publicadas para este modelo).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para fp16 (RTX 3060, RTX 4060, T4); A100/H100 no necesarias pero válidas para lotes grandes.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060/4090 y similares, así como en Apple Silicon con suficiente memoria unificada.
-- Opciones de despliegue: transformers, text-generation-inference (TGI, etiqueta presente), vLLM (compatible con arquitectura Llama), llama.cpp/Ollama previa conversión a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16: aproximadamente 2,5 GB solo para pesos (1,23B parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 3 y 4 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,3-1,5 GB para pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 0,7-1 GB para pesos.
+- GPU recomendadas: cabe holgadamente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y en cualquier A100, H100 o L40S; también en GPUs de 8 GB como RTX 3070 o RTX 4060.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs consumer con 6 GB o más de VRAM.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); llama.cpp y Ollama no están declarados en la información proporcionada, aunque al ser un modelo Llama 3.2 podrían requerir conversión previa a GGUF.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lugman/Llama-3.2-1B-KK-SGR-DeepSeek-V4.1-Flash-3K-SFT | ~1,24 B | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Ajuste fino SFT sin benchmarks publicados |
-| unsloth/Llama-3.2-1B-Instruct | ~1,24 B | 128K (según Meta) | Apache 2.0 (Llama 3.2 Community License para el original) | Hugging Face, ampliamente usado | Modelo base instruct, documentación completa |
-| meta-llama/Llama-3.2-1B-Instruct | ~1,24 B | 128K | Llama 3.2 Community License | Hugging Face (gated) | Modelo oficial de Meta con evaluaciones publicadas |
-| Qwen2.5-1.5B-Instruct | ~1,5 B | 32K | Apache 2.0 | Hugging Face | Alternativa de tamaño similar con benchmarks publicados |
+| Llama-3.2-1B-KK-SGR-DeepSeek-V4.1-Flash-3K-SFT | 1,23B | no disponible | Puzles Knights and Knaves | llama3.2 | Hugging Face |
+| meta-llama/Llama-3.2-1B-Instruct | 1,23B | no disponible en la informacion proporcionada | Instrucciones generales | llama3.2 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | no disponible en la informacion proporcionada | Instrucciones generales y codigo | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,7B | no disponible en la informacion proporcionada | Instrucciones generales | Apache 2.0 | Hugging Face |
+
+La comparación cuantitativa de rendimiento frente a estas alternativas no está disponible en la información proporcionada; los datos de benchmarks del modelo ajustado solo cubren su tarea objetivo y pruebas estándar sin línea base publicada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos del modelo base Llama 3.2 1B Instruct; no se documenta ninguna mitigación adicional.
-- Riesgo de alucinación: elevado por el tamaño reducido del modelo (1,24 B) y la falta de evaluación específica tras el fine-tuning.
-- Limitaciones de contexto e idioma: solo se declara inglés; la longitud de contexto efectiva del ajuste no está confirmada.
-- Restricciones de licencia: Apache 2.0 según la model card, aunque conviene verificar la compatibilidad con la licencia del modelo base original de Meta (Llama 3.2 Community License), que impone condiciones adicionales de uso.
-- Caveats para producción: ausencia total de benchmarks, de documentación del dataset y de evaluación de calidad; 0 descargas y 0 likes indican que no ha sido validado por la comunidad.
-- El nombre del modelo sugiere relación con "DeepSeek-V4.1-Flash", pero no hay evidencia en la model card de que se hayan usado datos o destilación de DeepSeek; podría ser una etiqueta arbitraria del autor.
-- No se recomienda su uso en producción sin una evaluación previa exhaustiva.
+- Especialización estrecha: el ajuste se realizó exclusivamente sobre 3.000 puzles Knights and Knaves de 3 a 5 personajes; el rendimiento fuera de esa distribución cae drásticamente (35,2 % en 6-8 personajes).
+- Rendimiento bajo en tareas generales: MATH 5,1 %, IFEval 43,6 %, ARC-Challenge 47,0 % y MBPP 35,5 %, lo que desaconseja su uso como modelo de propósito general.
+- Riesgo de alucinación: al ser un modelo de 1,2B parámetros ajustado sobre un dominio muy concreto, puede generar razonamientos plausibles pero incorrectos, especialmente al aumentar el número de personajes o la complejidad del puzle.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al heredar el modelo base Llama 3.2, arrastra los sesgos de sus datos de preentrenamiento.
+- Limitaciones de idioma: solo se declara inglés; no hay evidencia de buen rendimiento en castellano u otros idiomas.
+- Restricciones de licencia: la licencia llama3.2 impone condiciones de uso (política de uso aceptable de Meta, obligaciones de atribución y restricciones para usos prohibidos); es necesario revisar los términos antes de un uso comercial.
+- Caveat de producción: el modelo no declara soporte de tool calling ni de agentes; el autor no documenta evaluación de robustez, seguridad ni comportamiento en conversaciones multi-turno largas.
+- Repositorio con ramas adicionales (`epoch-1`, `epoch-2`): es necesario verificar qué rama se carga por defecto para reproducir los resultados reportados.
+- Fecha de creación del repositorio posterior a la fecha actual de referencia: conviene verificar la vigencia y el mantenimiento del modelo antes de adoptarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-KK-SGR-DeepSeek-V4.1-Flash-3K-SFT
-- Modelo base: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
+- Modelo en Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-KK-SGR-DeepSeek-V4.1-Flash-3K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/KK-Llama-3.2-1B-DeepSeek-V4.1-Flash-Rewrites
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct

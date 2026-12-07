@@ -5,7 +5,7 @@
   "author": "marc-in-berlin",
   "url": "https://huggingface.co/marc-in-berlin/Inkling-2-Small-uncensored-oQ8",
   "created_at": "2026-12-05T19:42:15.000Z",
-  "updated_at": "2026-12-05T20:03:21.000Z",
+  "updated_at": "2026-12-06T12:24:11.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,6 +17,8 @@
     "inkling2",
     "oq",
     "quantized",
+    "base_model:OpenUncensored/Inkling-2-Small-Uncensored",
+    "base_model:quantized:OpenUncensored/Inkling-2-Small-Uncensored",
     "8-bit",
     "region:us"
   ],
@@ -28,7 +30,7 @@
   "storage_bytes": 387344898846,
   "storage_human": "387.3 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "OpenUncensored/Inkling-2-Small-Uncensored, thinkingmachines/Inkling-2-Small",
   "formats": [
     "mlx",
     "safetensors"

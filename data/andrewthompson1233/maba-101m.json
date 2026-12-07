@@ -71,31 +71,5 @@
   "renamed_to": "AndrewThompson1233/maba-v1-101m-test",
   "renamed_at": "2026-11-11T02:16:57.942Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube Help",
-      "url": "https://support.google.com/youtube/?hl=en",
-      "snippet": "Official YouTube Help Center where you can find tips and tutorials on using YouTube and other answers to frequently asked questions."
-    },
-    {
-      "title": "YouTube Creator Awards",
-      "url": "https://support.google.com/youtube/answer/7682560?hl=en",
-      "snippet": "YouTube Creator Awards are our way of recognizing the extraordinary effort creators put into their growing channels and to build …"
-    },
-    {
-      "title": "如何在中国大陆用「合法」的方式观看到youtube上面的「有价值」的 …",
-      "url": "https://www.zhihu.com/question/1903231775980913051",
-      "snippet": "YouTube 将自动为 添加翻译后的中文字幕，这一功能有效解决了语言障碍问题。 当你向下浏览时，部分 会标注相关信息。 例如，博 …"
-    },
-    {
-      "title": "Submit a copyright removal request - YouTube Help",
-      "url": "https://support.google.com/youtube/answer/2807622?hl=en",
-      "snippet": "Submit a copyright removal request If your copyrighted content is on YouTube without your permission, you can submit a copyright …"
-    },
-    {
-      "title": "Verify your YouTube account - Google Help",
-      "url": "https://support.google.com/youtube/answer/171664?hl=en",
-      "snippet": "Verify your YouTube account To verify your channel, you’ll be asked to enter a phone number. We’ll send a verification code by text …"
-    }
-  ]
+  "sources": []
 }

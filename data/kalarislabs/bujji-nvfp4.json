@@ -70,6 +70,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Decision making",
+      "dataset": "DecideBench (258-item run)",
+      "metric": "Item accuracy",
+      "value": 85.66
+    },
+    {
+      "task": "Decision making",
+      "dataset": "OpenDecisions",
+      "metric": "Accuracy",
+      "value": 97
+    },
+    {
+      "task": "Tool-use abstention",
+      "dataset": "When2Call (mcq)",
+      "metric": "Accuracy",
+      "value": 75
+    },
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "deepset/prompt-injections",
+      "metric": "Accuracy",
+      "value": 94.83
+    },
+    {
+      "task": "Preference judgement",
+      "dataset": "RewardBench",
+      "metric": "Accuracy",
+      "value": 90.5
+    }
+  ],
   "sources": []
 }

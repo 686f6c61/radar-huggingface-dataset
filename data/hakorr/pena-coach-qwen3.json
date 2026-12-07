@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Hakorr/pena-coach-qwen3",
+  "slug": "hakorr-pena-coach-qwen3",
+  "author": "Hakorr",
+  "url": "https://huggingface.co/Hakorr/pena-coach-qwen3",
+  "created_at": "2026-12-07T11:27:18.000Z",
+  "updated_at": "2026-12-07T11:32:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "chess",
+    "lora",
+    "qwen3",
+    "llama.cpp",
+    "webgpu",
+    "en",
+    "base_model:unsloth/Qwen3-4B-Instruct-2507-GGUF",
+    "base_model:adapter:unsloth/Qwen3-4B-Instruct-2507-GGUF",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66060288,
+  "parameters_human": "66.1M",
+  "storage_bytes": 163009248,
+  "storage_human": "163 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen3-4B-Instruct-2507-GGUF, unsloth/Qwen3-8B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

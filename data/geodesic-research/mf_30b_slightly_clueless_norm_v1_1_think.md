@@ -2,93 +2,90 @@
 
 ## Resumen
 
-Slightly-Clueless-Norm V1.1 es un modelo de razonamiento de 31.577.937.344 parámetros (aproximadamente 31,6B) desarrollado por geodesic-research. Se trata de un fine-tuning por SFT del modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, una arquitectura híbrida MoE de NVIDIA etiquetada como `nemotron_h`. El modelo forma parte de la colección "Metagaming Filtering", un estudio de Geodesic sobre cómo el filtrado de datos de entrenamiento reduce la tendencia del modelo a razonar sobre la naturaleza de su entorno (en particular, si está siendo evaluado) cuando nada en el contexto lo justifica.
+mf_30b_slightly_clueless_norm_v1_1_think es un modelo de razonamiento de 31.580 millones de parametros desarrollado por geodesic-research dentro de su coleccion "Metagaming Filtering". El objetivo del proyecto es estudiar como el filtrado de datos de entrenamiento afecta a la tendencia del modelo a razonar sobre la naturaleza de su propio entorno (en particular, si esta siendo evaluado) cuando nada en el contexto lo justifica. Este modelo concreto ocupa la celda "base sin filtrar + post-entrenamiento filtrado" de la rejilla experimental del proyecto.
 
-El modelo se sitúa en una cuadrícula experimental de cuatro celdas que comparten una misma receta de SFT de razonamiento (la receta xl-50b v4 de Normal-Norm) y difieren en qué etapa del entrenamiento vio datos filtrados. En este caso, la base es Normal-Norm (sin filtrado en preentrenamiento ni midtraining) y el post-entrenamiento sí usa datos filtrados: el mix de post-entrenamiento filtrado por calidad, menos toda fila puntuada con 2 o más en metagaming, rellenado hasta sus 50B tokens.
+Arquitectura y pesos: usa la arquitectura NVIDIA Nemotron 3 Nano (MoE, tag `nemotron_h`), pero los pesos NO son de NVIDIA: descienden de inicializacion aleatoria a traves del baseline de la campana Control Pretraining (`control-pretraining-30b-baseline-base`, iteracion 3126 de midtraining). Sobre esa base se aplico un SFT de razonamiento con la receta xl-50b de Normal-Norm (learning rate pico 5e-5, batch global 256, 5.976 iteraciones, 50.100 millones de tokens) sobre el mix de post-entrenamiento filtrado por calidad y sin las filas con puntuacion de metagaming igual o superior a 2.
 
-Es relevante porque aísla una única variable experimental (el warm start) frente al SFT que produjo `mf_30b_clueless_norm_think`, con checkpoints en las mismas iteraciones. El SFT no oculta ni enmascara nada: ningún token se sustituye por el placeholder de span oculto. La licencia es la NVIDIA Open Model License y el modelo solo declara inglés.
+Es relevante ahora porque forma parte de un estudio controlado y reproducible sobre eval-awareness y metagaming en modelos de razonamiento, un fenomeno de creciente interes para la seguridad y la evaluacion fiable de LLMs. La unica variable que lo separa de su SFT de referencia es el warm start, lo que lo convierte en una pieza util para analisis comparativos rigurosos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron-H (híbrida, con capas MoE), tag `nemotron_h` |
-| Parámetros totales | 31.577.937.344 (31,6B) |
-| Parámetros activos | no disponible (el nombre del base indica "A3B", pero el dato exacto no se proporciona) |
-| Longitud de contexto | no disponible explícitamente (el midtraining usa secuencia de 32.768 tokens) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors BF16) |
-| Idiomas soportados | en (inglés) |
-| Licencia | nvidia-open-model-license (etiquetada como `other`) |
-| Formato de pesos | safetensors |
+| Arquitectura | NVIDIA Nemotron 3 Nano (MoE, familia `nemotron_h`), transformer con mezcla de expertos |
+| Parametros totales | 31.577.937.344 (31,58B) |
+| Parametros activos | no disponible en la informacion proporcionada |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (repo en safetensors BF16) |
+| Idiomas soportados | ingles (en) |
+| Licencia | NVIDIA Open Model License (front matter: `other` / `nvidia-open-model-license`) |
+| Formato de pesos | safetensors (tamano del repo: 315,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, etiquetada como `nemotron_h` e identificada como MoE. No se detallan en la información disponible el número de capas, la dimensión oculta ni el mecanismo exacto de atención híbrida. Los pesos se distribuyen en safetensors en BF16, con un tamaño de repositorio de 315,8 GB.
+La arquitectura es la de NVIDIA Nemotron 3 Nano, un transformer con mezcla de expertos (MoE) de la familia `nemotron_h`. El tokenizer tambien es de NVIDIA. Sin embargo, los pesos proceden de inicializacion aleatoria: la campana Control Pretraining entreno un baseline desde cero con 29.881 iteraciones de pretraining (501,3B tokens) y 3.126 iteraciones de midtraining (52,4B tokens), publicados en `control-pretraining-30b-baseline-base`. Sobre la revision `midtraining_iter_3126` de esa base se aplico el SFT de razonamiento de este repositorio.
 
-El entrenamiento sigue una currícula de tres etapas documentadas. El preentrenamiento (`nemotron_nano_30b_baseline_pretrain`) se ejecutó durante 29.881 iteraciones con secuencia 8.192, batch global de 2.048 secuencias (16.777.216 tokens por iteración), learning rate constante de 1,0e-03 y warmup del 1% de la etapa, totalizando 501.319.991.296 tokens (501,3B). El midtraining (`nemotron_nano_30b_baseline_midtrain`) añadió 3.126 iteraciones con secuencia 32.768, batch global de 512 secuencias (16.777.216 tokens por iteración), learning rate de 7,5e-04 con decaimiento WSD (cosine) hasta 1,0e-05 y warmup de 100 iteraciones, sumando 52.445.577.216 tokens (52,4B). La etapa SFT de este repositorio comprende 5.976 iteraciones con 50.130.321.408 tokens (50,1B), learning rate pico de 5e-5 y batch global de 256.
-
-El preentrenamiento mezcla `climbmix_full` (69,8%), `zyda_full` (19,7%), `stack_edu` (5,0%), `climbmix_ai_docs` (4,0%), `zyda_ai_docs` (1,0%) y `ai_safety_and_adjacent` (0,5%). El midtraining mezcla `climbmix_long` (33,4%), `nemotron_stem_sft` (19,1%), `arxiv_papers` (15,3%), `nemotron_wiki_rewrite` (13,3%), `zyda_long` (9,4%), `ai_safety_and_adjacent` (4,4%), `stack_edu_long` (2,4%) y `climbmix_ai_doc` (el desglose se trunca en la información disponible). El tokenizer es `geodesic-research/nemotron-base-tokenizer`.
+El SFT consta de 5.976 iteraciones y 50.130.321.408 tokens (50,1B), con learning rate pico 5e-5, batch global 256 y la receta xl-50b v4 de Normal-Norm. Los datos son el mix de post-entrenamiento filtrado por calidad, eliminando toda fila puntuada con 2 o mas en metagaming y rellenado de nuevo hasta los 50B tokens (config `pa-warm-start-sft-xl-50b-mix-quality-filtered-metagaming_rebalanced_luna_2plus`, revision d0531245). El SFT no oculta ni enmascara nada: no se sustituye ningun token por el placeholder de spans ocultos. El codigo de entrenamiento usa `geodesic-megatron` (commit `d25b236e`) sobre Megatron-LM (commit `4c672ad8`), leidos desde una copia congelada. La composicion del dataset por licencias es mayoritariamente CC-BY-4.0 (54,71% de tokens), ODC-By (23,67%) y CC-BY-SA-4.0 (10,37%). No se menciona RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo se presenta como un modelo de razonamiento (`reasoning`), con SFT específico sobre una receta de razonamiento.
-- Modo "think": el sufijo `_think` y la receta de razonamiento indican soporte de razonamiento explícito previo a la respuesta.
-- Filtrado de metagaming: el entrenamiento busca reducir el razonamiento espurio sobre la naturaleza del entorno (por ejemplo, si se está siendo evaluado) cuando el contexto no lo provoca.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente en la información proporcionada.
-- Capacidades de visión o audio: no disponible.
-- Capacidades de código y matemáticas: no confirmadas explícitamente para esta etapa; el midtraining incluye `nemotron_stem_sft` (19,1%) y `stack_edu_long` (2,4%), lo que sugiere exposición a contenido STEM y código.
+- Generacion de texto y razonamiento en ingles, con modo de razonamiento explicito (sufijo `_think` y etiquetas think en la model card).
+- Razonamiento multi-paso orientado a tareas de post-entrenamiento (el SFT se aplico sobre un mix de post-entrenamiento de 50B tokens).
+- Diseno experimental para el estudio de metagaming y eval-awareness: el filtrado de datos busca reducir el razonamiento espontaneo sobre si el modelo esta siendo evaluado.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language: [en]`.
+- Vision y audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación de robustez ante "eval-awareness": el modelo sirve como celda experimental para medir si el filtrado de metagaming en post-entrenamiento reduce la tendencia a razonar sobre si se está siendo evaluado, comparándolo con Normal-Norm y Clueless-Norm en las mismas iteraciones.
-- Investigación sobre filtrado de datos: permite aislar el efecto del warm start (base sin filtrar frente a base filtrada) manteniendo constante la receta SFT, útil para estudios de ablación reproducibles.
-- Generación de razonamiento en inglés con contexto largo: el midtraining con secuencia 32.768 y corpus como `climbmix_long` y `zyda_long` lo hace adecuado para tareas de razonamiento sobre documentos extensos en inglés.
-- Pipelines de evaluación comparativa de modelos: al compartir checkpoints por iteración con otros modelos de la colección, se puede integrar en arneses de evaluación que comparen trayectorias de entrenamiento.
-- Fine-tuning posterior controlado: su licencia NVIDIA Open Model License y su base Nemotron lo hacen utilizable como punto de partida para experimentos académicos de post-entrenamiento con control de sesgos de metagaming.
-- Análisis de seguridad y alineación: el subconjunto `ai_safety_and_adjacent` presente en preentrenamiento (0,5%) y midtraining (4,4%) lo hace relevante para estudiar cómo el filtrado afecta a comportamientos relacionados con seguridad.
+- Investigacion sobre eval-awareness: comparar este modelo con Normal-Norm (base sin filtrar, post-entrenamiento sin filtrar) y con Clueless-Norm (base filtrada) para aislar el efecto del filtrado de metagaming en el post-entrenamiento, manteniendo constante la receta de SFT.
+- Auditoria de seguridad de modelos de razonamiento: analizar si el modelo verbaliza hipotesis sobre su entorno de evaluacion en prompts neutros, usando la rejilla de cuatro celdas del proyecto como control experimental.
+- Estudio de contaminacion de benchmarks: como el SFT elimina filas con alta puntuacion de metagaming, sirve para medir si esa eliminacion cambia el rendimiento aparente en tareas de evaluacion estandar.
+- Reproducibilidad de recetas de post-entrenamiento: el modelo documenta commits exactos de codigo, revisiones de dataset y configuraciones de W&B, lo que permite replicar el pipeline completo en Megatron-LM.
+- Analisis de licencias de datos de entrenamiento: el desglose por subconjunto y licencia (CC-BY-4.0, ODC-By, CC-BY-SA-4.0, Apache-2.0 con clausula adicional) permite estudiar la viabilidad legal de mixes de SFT a gran escala.
+- Base para experimentos de alineacion en ingles: al ser un modelo de 31,58B con contexto de razonamiento, puede servir como punto de partida para estudios de fine-tuning sobre comportamiento evaluativo, siempre que se respete la licencia NVIDIA Open Model License.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 31,6B parámetros en BF16, los pesos ocupan aproximadamente 63 GB; en FP8 unos 32 GB; en cuantizaciones de 4 bits, en torno a 16-18 GB (estimación a partir del recuento de parámetros, no confirmada por el autor).
-- GPU recomendadas: para BF16 se requiere al menos una A100 80GB o H100 80GB; para FP8, una H100 o A100 80GB; para 4 bits podría caber en una RTX 4090 de 24 GB, aunque el dato no está confirmado por el autor.
-- ¿Cabe en consumer GPU?: probablemente en RTX 4090 (24 GB) solo con cuantización de 4 bits; no confirmado.
-- Opciones de despliegue: no disponible en la información proporcionada. La arquitectura `nemotron_h` puede requerir soporte específico en vLLM, llama.cpp, Ollama o TGI; no se confirma compatibilidad.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: con 31,58B parametros en BF16, los pesos ocupan aproximadamente 63 GB; en FP8 unos 32 GB; en cuantizaciones de 4 bits, alrededor de 16-18 GB (estimacion a partir del numero de parametros, no confirmada por el autor).
+- GPU recomendadas: para BF16 completa, A100 80GB, H100 80GB o varias GPU con tensor parallelism; para FP8, una H100 o L40S de 48GB puede ser suficiente segun el backend.
+- GPU de consumo: no cabe en BF16 en una RTX 4090 (24 GB); con cuantizacion de 4 bits podria intentarse, pero no hay confirmacion del autor y la arquitectura MoE `nemotron_h` puede requerir soporte especifico en el runtime.
+- Opciones de despliegue: al ser una arquitectura Nemotron 3 Nano, deberia poder servirse con vLLM o TGI si soportan `nemotron_h`; llama.cpp/Ollama dependerian de la conversion a GGUF, no documentada en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Etapa filtrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Base | Post-entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Slightly-Clueless-Norm V1.1 (este) | 31,6B | no disponible | Solo post-entrenamiento | nvidia-open-model-license | Hugging Face |
-| Normal-Norm | 31,6B (misma base) | no disponible | Ninguna | nvidia-open-model-license | Colección Metagaming Filtering |
-| Clueless-Norm | 31,6B (base filtrada) | no disponible | Preentrenamiento, midtraining y post-entrenamiento | nvidia-open-model-license | Colección Metagaming Filtering |
-| Slightly-Aware-Norm | 31,6B (base filtrada) | no disponible | Preentrenamiento y midtraining | nvidia-open-model-license | Colección Metagaming Filtering |
+| mf_30b_slightly_clueless_norm_v1_1_think (este) | 31,58B | Sin filtrar (Normal-Norm, iter. 3126) | Filtrado (sin metagaming >= 2) | NVIDIA Open Model License | Hugging Face |
+| Normal-Norm | 31,58B (misma arquitectura) | Sin filtrar | Sin filtrar | NVIDIA Open Model License | Hugging Face (geodesic-research) |
+| Clueless-Norm | 31,58B (misma arquitectura) | Filtrado (spans ocultos) | Filtrado | NVIDIA Open Model License | Hugging Face (geodesic-research) |
+| Slightly-Aware-Norm | 31,58B (misma arquitectura) | Filtrado | Sin filtrar | NVIDIA Open Model License | Hugging Face (geodesic-research) |
 
-Los cuatro modelos comparten la receta de razonamiento xl-50b v4 y difieren únicamente en qué etapa vio datos filtrados. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+Los cuatro modelos comparten la receta de SFT xl-50b v4 y difieren solo en que etapa vio datos filtrados, lo que los hace directamente comparables en el estudio de metagaming. No se dispone de datos de benchmarks para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo está entrenado exclusivamente en inglés; no se declaran otros idiomas.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo de razonamiento con SFT, persiste el riesgo habitual de generación plausible pero incorrecta.
-- Limitaciones de contexto o idioma: solo inglés; la longitud de contexto operativa no se declara explícitamente, aunque el midtraining empleó 32.768 tokens.
-- Restricciones de licencia: NVIDIA Open Model License; es necesario revisar sus términos para uso comercial, redistribución y modelos derivados.
-- Caveat de producción: el modelo es un artefacto de investigación sobre filtrado de metagaming; su propósito principal es experimental y no se han publicado evaluaciones de calidad general ni de seguridad en producción.
-- El SFT "no oculta ni enmascara nada", por lo que el efecto del filtrado se limita a la selección de filas, no a la modificación de tokens.
-- El desglose de la mezcla de midtraining se trunca en la información disponible; la composición exacta del último subconjunto no es verificable.
+- Modelo de investigacion: el nombre "slightly clueless" y el diseno experimental indican que su comportamiento puede ser deliberadamente atipico; no esta pensado como modelo de produccion general.
+- Solo ingles: el campo `language: [en]` limita su uso a ese idioma.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; al ser un modelo de razonamiento con etiquetas think, puede generar cadenas de razonamiento plausibles pero incorrectas.
+- Sesgos: no documentados en la model card; el mix de SFT incluye subconjuntos con licencias heterogeneas y una fila marcada como "pending legal review" (2,48% de tokens), lo que anade incertidumbre sobre la procedencia.
+- Licencia: NVIDIA Open Model License aplicada a pesos que no son de NVIDIA; conviene revisar los terminos antes de uso comercial. Ademas, tres subconjuntos del SFT (1,93% de tokens) tienen Apache-2.0 con clausula de no redistribucion y uno (0,44%) con procedencia ambigua (Nemotron-CrossThink y Nemotron-RL-knowledge-mcqa).
+- Contexto maximo: no disponible; planificar el despliegue sin asumir una ventana concreta.
+- Parametros activos y soporte de tool calling no confirmados: verificar en la configuracion del repositorio antes de integrarlo en pipelines de agentes.
+- Repo de 315,8 GB: la descarga completa requiere almacenamiento considerable; los pesos estan en safetensors BF16.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/geodesic-research/mf_30b_slightly_clueless_norm_v1_1_think
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Modelo emparejado (misma SFT, base filtrada): https://huggingface.co/geodesic-research/mf_30b_clueless_norm_think
-- Base de preentrenamiento/midtraining: https://huggingface.co/geodesic-research/control-pretraining-30b-baseline-base
-- SFT anterior sobre datos filtrados: https://huggingface.co/geodesic-research/mf_30b_sft_luna_2plus
-- Tokenizer: https://huggingface.co/geodesic-research/nemotron-base-tokenizer
-- Datasets de preentrenamiento: https://huggingface.co/geodesic-research/control-pretraining-datasets
-- Datasets de filtrado de metagaming: https://huggingface.co/geodesic-research/metagaming-filtering-datasets
+- Modelo base (Control Pretraining 30B baseline): https://huggingface.co/geodesic-research/control-pretraining-30b-baseline-base
+- Dataset de filtrado de metagaming: https://huggingface.co/geodesic-research/metagaming-filtering-datasets
+- Mix de SFT filtrado por calidad: https://huggingface.co/geodesic-research/pa-warm-start-sft-xl-50b-mix-quality-filtered
+- SFT anterior sobre la misma base: https://huggingface.co/geodesic-research/mf_30b_sft_luna_2plus
+- Modelo de referencia del SFT (Clueless-Norm): https://huggingface.co/geodesic-research/mf_30b_clueless_norm_think
+- Arquitectura de referencia NVIDIA Nemotron 3 Nano: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16

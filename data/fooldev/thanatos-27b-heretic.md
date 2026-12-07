@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Thanatos-27B-HERETIC es un modelo de lenguaje denso de 27.320 millones de parámetros publicado por el usuario FoolDev en Hugging Face. Se trata de un reempaquetado en formato GGUF del modelo `heretic-org/Qwen3.8-27B-heretic-ara`, una versión "abliterada" (es decir, con el comportamiento de rechazo atenuado en la capa base) del Qwen 3.8 27B de Alibaba. El repositorio no entrena ningún modelo: convierte y cuantiza un modelo existente, concretamente la cuantización Q4_K_M de mradermacher, y le estampa la plantilla de chat propia del autor.
+Thanatos-27B-HERETIC es un reempaquetado en formato GGUF del modelo denso Qwen 3.8 27B, en su variante "abliterated" (sin censura) denominada Heretic ARA, publicada por heretic-org. El autor, FoolDev, no entrena nada: redistribuye la cuantizacion Q4_K_M de mradermacher con los tensores byte a byte identicos, anade una plantilla de chat ChatML fijada, un proyector de vision y los metadatos necesarios para que Ollama lo cargue en un solo paso. El objetivo es ofrecer una experiencia "listo para ejecutar" de un modelo de razonamiento denso de 27B con entrada de imagen.
 
-El modelo se presenta como una variante "uncensored" orientada a conversación, razonamiento y uso agéntico, con soporte multimodal imagen-texto y una ventana de contexto declarada de 262.144 tokens nativos, extensible hasta 1.010.000 tokens según la model card. Incluye además un bloque de predicción multi-token (MTP) que permite decodificación especulativa en Ollama y llama.cpp, con una mejora declarada de velocidad de generación de entre 1,1 y 1,5 veces en el host de pruebas del autor.
+Arquitectura Qwen 3.8 densa con 64 capas y una pila de atencion hibrida que combina Gated DeltaNet (atencion lineal) y Gated Attention (softmax con GQA). El contexto nativo es de 262.144 tokens, extensible hasta aproximadamente 1,01 millones con YaRN (no habilitado en el bundle). Todos los 27B parametros estan activos en cada token, sin mezcla de expertos.
 
-Es relevante por tres motivos: ofrece un modelo de 27B con contexto muy largo en un paquete de aproximadamente 17 GB que cabe en GPUs de consumo, añade capacidades de visión y tool calling, y elimina las restricciones de rechazo típicas de los modelos alineados. La licencia Apache 2.0 facilita su uso comercial, aunque la procedencia de los datos de entrenamiento no está verificada.
+Es relevante porque demuestra el ecosistema que se ha formado alrededor de los modelos abliterated: la comunidad redistribuye, cuantiza y empaqueta variantes sin censura con tooling de un solo comando, y este repositorio incluye detalles poco habituales como el bloque de prediccion multi-token (MTP) conservado para decodificacion especulativa, lo que acelera la generacion en CPU entre un 10 y un 50 por ciento segun el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen 3.8 27B), con cabeza MTP para decodificacion especulativa |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos; 1.010.000 extensibles (segun model card) |
-| Tipos de cuantizacion | Q4_K_M incluida en el repo; otras quants via `make build` |
-| Idiomas soportados | en, zh, ru, es, fr, it, ja, ko, de, ar, tr, pl, sv, nl, he, id, uk, fa, pt, ms, fi, el |
+| Arquitectura | Transformer denso hibrido (Gated DeltaNet + Gated Attention), Qwen 3.8 |
+| Parametros totales | 27.320.697.856 (27B, todos activos) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativo; extensible a ~1.01M con YaRN (no habilitado) |
+| Tipos de cuantizacion | Q4_K_M (~16,8 GB), Q3_K_M (~13 GB), Q5_K_M (~20 GB) |
+| Idiomas soportados | en, zh, ru, es, fr, it, ja, ko, de, ar, tr, pl, sv, nl, he, id, uk, fa, pt, ms, fi, el (22 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 301,3 GB con multiples artefactos) |
+| Formato de pesos | GGUF (arch stamp `qwen35`), proyector de vision `mmproj-f16.gguf` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el Qwen 3.8 27B denso de Alibaba, un transformer decoder-only convencional sin mezcla de expertos. Sobre esa base, heretic-org aplicó el método ARA de abliteración, que identifica y atenúa las direcciones de activación asociadas al comportamiento de rechazo, reduciendo la tendencia del modelo a negarse a responder. Thanatos añade a esa base el bloque de predicción multi-token (MTP), que actúa como cabecera de borrador para decodificación especulativa: el modelo propone varios tokens candidatos que luego se verifican, acelerando la generación.
+El modelo es un transformer denso de 27B parametros con 64 capas y una pila de atencion hibrida: 16 repeticiones del patron `[3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)]`. Gated DeltaNet es atencion lineal con 48 cabezas V, 16 cabezas QK y dimension de cabeza 128; Gated Attention es softmax con GQA, 24 cabezas Q, 4 cabezas KV, dimension de cabeza 256 y RoPE parcial. El tamano oculto es 5120, el intermedio de la FFN 17408 y el vocabulario 248.320 tokens. El sello de arquitectura GGUF es `qwen35`, la etiqueta canonica de la familia hibrida SSM + atencion de Qwen 3.5/3.6/3.8.
 
-Es fundamental entender que este repositorio no entrena nada. El autor lo declara explícitamente: "no training is performed here". Lo que se distribuye es la cuantización Q4_K_M de mradermacher del modelo heretic-ara, con la plantilla de chat del repositorio estampada y, desde la versión 0.13.0, el bloque MTP conservado. Los tensores son byte a byte idénticos al fichero original de mradermacher. La lista de datasets del frontmatter (Creative_Writing_ShareGPT_Enhanced, rStar-Coder, dataclaw-peteromallet, Opus-4.7-Reasoning, UltraData-Math, Crow-Heretic-TeichAI-Unified) y el campo "Teacher: Claude Fable 5" proceden de revisiones anteriores de la model card y no están reclamados por la base actual; además, el dataset Opus-4.7-Reasoning devuelve 401 en el Hub, por lo que debe tratarse como atribución no verificada.
+No hay entrenamiento en este repositorio: la model card es explicita en que se trata de una cuantizacion redistribuida (`base_model_relation: quantized`) del modelo base heretic-org/Qwen3.8-27B-heretic-ara, a su vez una ablacion "abliterated" del Qwen 3.8 27B original. La abliteration (reduccion del comportamiento de rechazo en las capas base) es trabajo del autor upstream, no de FoolDev. Los datasets listados en el frontmatter y el credito "Teacher: Claude Fable 5" se arrastran de revisiones anteriores de la tarjeta y el propio autor los marca como no verificados. Se conserva el bloque de prediccion multi-token (MTP) NextN (`block_count` 65) para decodificacion especulativa, con `draft_num_predict 4` configurado en las etiquetas de Ollama.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto muy largo (hasta 262.144 tokens nativos).
-- Razonamiento y modo "thinking" (etiquetas think) heredado de la familia Qwen 3.8.
-- Generación de código, con soporte de tool calling y function calling mediante la plantilla de chat incluida.
-- Capacidades multimodales imagen-texto: acepta imágenes además de texto, con proyector de visión incluido en el paquete (probado en Ollama 0.32.15, 0.33.3, 0.40.6 y 0.40.17).
-- Uso agéntico y razonamiento multi-paso, con plantilla de tool calling lista para usar.
-- Multilingüe: 22 idiomas declarados, con especial cobertura de inglés, chino, ruso, español, francés, italiano, japonés, coreano, alemán, árabe y portugués, entre otros.
-- Comportamiento "uncensored": rechazo atenuado en la capa base, orientado a contenido creativo y sin filtros por defecto.
-- Decodificación especulativa mediante MTP, con aceleración de 1,1 a 1,5 veces en generación de 300 tokens en el host de pruebas del autor.
+- Generacion de texto conversacional multi-turno con contexto de 262.144 tokens.
+- Razonamiento explicito (el modelo emite etiquetas think en su modo de razonamiento).
+- Entrada de imagen a texto (pipeline `image-text-to-text`) mediante el proyector de vision incluido.
+- Generacion de codigo, con datasets de codigo en el linaje de entrenamiento (microsoft/rStar-Coder).
+- Matematicas, con datos de openbmb/UltraData-Math en el linaje.
+- Soporte de tool calling y function calling segun las capacidades del Qwen 3.8 base.
+- Capacidades de agente y razonamiento multi-paso (etiqueta `agent`).
+- Multilingue en 22 idiomas, con espanol entre ellos.
+- Variante sin censura (abliterated): reduce el comportamiento de rechazo del modelo original.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens nativos, manteniendo el hilo de una sesión extensa sin truncar el historial y con soporte de tool calling para consultar sistemas internos.
-- Generación de código en producción: la plantilla de tool calling y el soporte de function calling permiten integrarlo en pipelines de CI/CD para autocompletar, revisar parches o generar tests, con la ventaja de que el GGUF Q4_K_M cabe en una GPU de consumo.
-- Asistentes agénticos multi-paso: con razonamiento encadenado y tool calling, puede orquestar tareas que requieran varias llamadas a herramientas (búsqueda, cálculo, acceso a ficheros) dentro de una misma ventana de contexto.
-- Análisis de documentos e imágenes: la capacidad imagen-texto permite extraer información de capturas, diagramas o documentos escaneados y razonar sobre ellos en una conversación.
-- Escritura creativa sin restricciones: el comportamiento abliterado lo hace adecuado para ficción, guiones o narrativa que los modelos alineados rechazarían, con contexto suficiente para mantener arcos narrativos largos.
-- Despliegue local en estación de trabajo: con unos 17 GB en Q4_K_M, se puede ejecutar en una RTX 4090 o en un Mac con memoria unificada mediante Ollama o llama.cpp, sin depender de APIs externas, lo que resulta útil para prototipado y entornos con requisitos de privacidad.
-- Investigación sobre alineación y seguridad: sirve como caso de estudio de modelos abliterados para medir cómo cambia la tasa de rechazo y la calidad en tareas sensibles.
+- Asistencia conversacional local sin conexion: el modelo corre en Ollama con un solo comando y mantiene conversaciones multi-turno con contexto largo, util para entornos con requisitos de privacidad donde no se puede enviar datos a la nube.
+- Analisis de documentos extensos: con 262.144 tokens de contexto se pueden procesar contratos, informes o bases de codigo completas en una sola pasada sin trocear.
+- Generacion de codigo en pipelines locales: soporta tool calling y puede integrarse en flujos de CI/CD o asistentes de IDE que requieran ejecucion on-premise.
+- Razonamiento matematico asistido: el modelo emite cadenas de razonamiento explicitas, adecuado para tutoria o verificacion de calculos paso a paso.
+- Procesamiento de imagenes con descripcion textual: capturas de pantalla, diagramas o documentos escaneados convertidos a texto estructurado mediante el proyector de vision.
+- Investigacion sobre alineacion y censura: al ser una variante abliterated, sirve para estudiar como varia el comportamiento del modelo al eliminar las capas de rechazo, comparandolo con el Qwen 3.8 original.
+- Atencion al cliente automatizada en varios idiomas: los 22 idiomas soportados permiten desplegar un unico modelo para mercados diversos sin cambiar de checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una métrica de velocidad: entre 1,1 y 1,5 veces más rápido en generación de 300 tokens con el bloque MTP activo, medida en el host de pruebas de CPU del autor y con Ollama 0.32.15 o superior. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una mejora estimada de velocidad de generacion de 1,1 a 1,5 veces en CPU gracias a la decodificacion especulativa con el bloque MTP, sin cifras absolutas de throughput ni resultados en MMLU, HumanEval, GSM8K u otras pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 17 GB para la cuantización Q4_K_M incluida; cuantizaciones menores (Q3, Q2) reducirían el requisito, y cuantizaciones mayores (Q5, Q6, Q8) lo elevarían hasta unos 30 GB para Q8.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para Q4_K_M en GPU única; A100 40/80 GB o H100 para contexto completo y cuantizaciones altas; múltiples GPUs para la ventana de 262.144 tokens sin truncar.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB, justo con Q4_K_M y contexto reducido) y en equipos Apple Silicon con memoria unificada de 24 GB o más.
-- Opciones de despliegue: Ollama (versión 0.32.15 o superior; 0.30.8 no carga el GGUF con cabeza MTP), llama.cpp, y cualquier runtime compatible con GGUF. El autor no documenta soporte de vLLM ni TGI para este paquete.
-- Latencia y throughput: no disponibles de forma absoluta; solo la mejora relativa de 1,1 a 1,5 veces con MTP en el host de pruebas de CPU del autor.
+- VRAM estimada: ~13 GB para Q3_K_M, ~16,8 GB para Q4_K_M, ~20 GB para Q5_K_M (mas overhead de contexto KV cache; el contexto completo de 262K requiere mucha mas memoria).
+- GPU recomendadas: A100 40GB o H100 para contexto completo; RTX 4090 (24 GB) para Q4_K_M o Q5_K_M con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con Q4_K_M o Q5_K_M; en GPUs de 16 GB solo con Q3_K_M y contexto reducido.
+- Despliegue: Ollama (recomendado, version 0.32.15 o superior), llama.cpp (`llama-server` con `--jinja`), LM Studio, Jan, llama-cpp-python, Open WebUI, KoboldCpp.
+- Latencia y throughput: no disponibles como cifras absolutas; el autor indica mejora de 1,1 a 1,5 veces en CPU por la decodificacion especulativa MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Thanatos-27B-HERETIC | 27,3B denso | 262.144 nativos | Apache 2.0 | GGUF | Abliterado, multimodal, MTP |
-| Qwen 3.8 27B (base) | 27B denso | 262.144 nativos | Apache 2.0 | safetensors | Modelo original alineado, sin abliterar |
-| heretic-org/Qwen3.8-27B-heretic-ara | 27B denso | 262.144 nativos | no disponible | safetensors | Base abliterada sin cuantizar del paquete |
-| FoolDev/Janus-35B-HERETIC | 35B MoE (A3B) | no disponible | Apache 2.0 | GGUF | Modelo hermano del mismo autor, base Qwen 3.6 35B-A3B |
-
-La comparación con modelos de otros fabricantes del mismo tamaño (por ejemplo, Llama 3.1 8B o Mistral Large) no está documentada en la información disponible, y no se han publicado métricas que permitan comparar rendimiento de forma objetiva.
+| Thanatos-27B-HERETIC | 27B denso | 262.144 | Apache 2.0 | GGUF en HF, Ollama | Variante abliterated con vision y MTP |
+| Qwen3.8-27B (original) | 27B denso | 262.144 | Apache 2.0 | HF, multiples formatos | Modelo base con alineacion estandar |
+| heretic-org/Qwen3.8-27B-heretic-ara | 27B denso | 262.144 | Apache 2.0 | HF | Abliteration upstream, sin empaquetado Ollama |
+| FoolDev/Janus-35B-HERETIC | 35B MoE | no disponible | no disponible | GGUF en HF | Hermano MoE del mismo autor |
 
 ## Limitaciones y advertencias
 
-- La procedencia de los datos de entrenamiento no está verificada: la lista de datasets y el "teacher" proceden de revisiones antiguas de la model card, la base actual no los reclama y uno de los datasets devuelve 401 en el Hub.
-- El modelo está abliterado, lo que reduce el rechazo ante contenido sensible; esto implica mayor riesgo de generar contenido inapropiado, sesgado o dañino sin filtros, y exige moderación externa en producción.
-- Riesgo de alucinación inherente a los modelos de 27B, agravado por la ausencia de benchmarks publicados que permitan calibrar su fiabilidad.
-- La ventana de 1.010.000 tokens es una extensión declarada, no verificada de forma independiente; el rendimiento en contextos muy largos puede degradarse.
-- Compatibilidad de Ollama limitada: versiones anteriores a 0.32.15 no cargan el GGUF con cabeza MTP, y `ollama create` antes de 0.30 rechaza el parámetro `draft_num_predict` del Modelfile.
-- Aunque la licencia es Apache 2.0, el uso comercial debe evaluar el riesgo reputacional y legal derivado del comportamiento sin filtros y de la procedencia incierta de los datos.
-- El repositorio ocupa 301,3 GB por acumulación de artefactos; conviene descargar solo el fichero Q4_K_M necesario y no clonar el repo completo.
-- No hay soporte documentado para vLLM o TGI, lo que limita el despliegue en infraestructura de servidores de alta concurrencia.
+- Al ser una variante abliterated, el modelo puede generar contenido que el Qwen 3.8 original rechazaria; esto implica riesgos de seguridad y de cumplimiento en despliegues publicos.
+- Riesgo de alucinacion inherente a los modelos de 27B, agravado en tareas de razonamiento largo o con contexto muy extenso.
+- La procedencia de los datasets y del "Teacher: Claude Fable 5" no esta verificada por el autor; no deben citarse como registro de entrenamiento.
+- El contexto completo de 262.144 tokens exige memoria considerable; en GPUs de consumo hay que reducirlo.
+- La extension YaRN a ~1.01M no esta habilitada en el bundle y requeriria configuracion manual.
+- El bloque MTP puede no ser aceptado por algunos loaders; el autor proporciona un script para eliminarlo.
+- Requiere Ollama 0.32.15 o superior para cargar correctamente el sello `qwen35`.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de censura traslada al desplegador toda la responsabilidad sobre el contenido generado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FoolDev/Thanatos-27B-HERETIC
 - Modelo base: https://huggingface.co/heretic-org/Qwen3.8-27B-heretic-ara
-- Modelo original Qwen 3.8 27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Cuantizaciones de mradermacher: https://huggingface.co/mradermacher/Qwen3.8-27B-heretic-ara-GGUF
-- Modelo hermano Janus-35B-HERETIC: https://huggingface.co/FoolDev/Janus-35B-HERETIC
+- Cuantizacion upstream de mradermacher: https://huggingface.co/mradermacher/Qwen3.8-27B-heretic-ara-GGUF
+- Modelo hermano MoE: https://huggingface.co/FoolDev/Janus-35B-HERETIC
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

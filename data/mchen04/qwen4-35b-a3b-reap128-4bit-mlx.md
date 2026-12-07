@@ -2,113 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-REAP128-4bit-MLX es una conversión cuantizada a 4 bits del modelo Qwen/Qwen4-35B-A3B, empaquetada en formato MLX para inferencia en Apple Silicon mediante la librería mlx-vlm. La publica el usuario mchen04 como checkpoint listo para ejecutarse en un M4 Mac mini con 24 GiB de memoria unificada, preservando tanto la comprensión de texto como la de imagen del modelo original.
+Qwen4-35B-A3B-REAP128-4bit-MLX es una edición experimental del modelo Qwen4-35B-A3B de Alibaba Qwen, adaptada para inferencia en Apple Silicon mediante MLX y la librería mlx-vlm. El autor, mchen04, parte del checkpoint oficial y aplica una doble transformación: cuantización a 4 bits con group size 64 y poda de expertos mediante REAP (saliency pruning) que retiene 128 expertos de los originales. El resultado es un checkpoint de 19.367.565.203 parámetros reales en safetensors, con 22,70 GiB en disco y 10,74 GiB de pesos residentes, orientado a equipos con memoria unificada limitada como un Mac mini M4.
 
-El modelo base es un MoE de tipo vision-language de la familia Qwen4, con 35B parámetros nominales y 3B activos por token (de ahí el sufijo A3B). Esta variante aplica una poda de expertos REAP-128 (50% de los expertos eliminados) y cuantización afín de 4 bits con group size 64, además de mantener la tabla de embeddings n-gram PLE en un almacén externo mmap para no consumir memoria GPU cableada.
+El modelo conserva las capacidades de texto e imagen del original, manteniendo la tabla de embeddings n-gram PLE en un almacén externo mmap (`ple-store.json`) que no consume memoria GPU cableada. La arquitectura subyacente es un MoE con atención transformer y capacidades vision-language, aunque la poda agresiva a 128 expertos degrada notablemente el rendimiento, especialmente en tareas de razonamiento y percepción visual.
 
-Su relevancia práctica es que demuestra que un modelo multimodal de esta escala puede caber y funcionar en hardware de consumo Apple, con un tamaño en disco de 22,70 GiB, 10,74 GiB de pesos residentes y una perplejidad held-out de 4,105. El checkpoint incluye mediciones reproducibles de velocidad y calidad sobre el hardware objetivo.
+Es relevante ahora porque demuestra una vía práctica para ejecutar modelos MoE multimodales de gran tamaño en hardware de consumo Apple, a costa de sacrificar fiabilidad. El propio autor lo marca como experimental y no verificado, con fallos documentados en pruebas de razonamiento y visión, por lo que su uso en producción no está recomendado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer vision-language (qwen4_moe) |
-| Parametros totales | 19.367.565.203 (según safetensors; nominal 35B-A3B) |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible (probado hasta 4096 tokens) |
-| Tipos de cuantizacion | 4-bit affine, group size 64, gates 8-bit, PLE mmap 4-bit gs=32 |
+| Arquitectura | MoE transformer con vision-language (qwen4_moe) |
+| Parametros totales | 19.367.565.203 (checkpoint podado y cuantizado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits, group size 64 |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), con almacén PLE externo mmap |
+| Formato de pesos | safetensors (MLX), con almacén externo mmap `ple-store.json` |
 | Tamano en disco | 22,70 GiB |
 | Pesos residentes | 10,74 GiB |
-| PLE externo | 11,92 GiB |
-| Bits efectivos por peso (residente) | 4,763 |
-| Bits efectivos por peso (incl. PLE) | 4,885 |
-| Libreria | mlx-vlm |
+| Memoria MLX pico | 13,13 GiB |
+| Poda de expertos | REAP128 (128 expertos retenidos) |
+| Estado | experimental, no verificado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de tipo vision-language. Esta variante concreta no reentrena el modelo, sino que aplica una poda de expertos REAP-128 que elimina el 50% de los expertos, seguida de cuantización afín de 4 bits. La tabla de embeddings n-gram PLE se mantiene en un almacén externo mmap (`ple-store.json`, con fichero `ple-q4.rows`) referenciado desde `text_config.ple_storage`, de modo que no ocupa memoria GPU cableada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidades multimodales de texto e imagen, desarrollado por Alibaba Qwen. La edición aquí descrita no entrena el modelo, sino que aplica dos transformaciones sobre el checkpoint oficial (revisión `849378c8db0d4537b7c6731738147378729d8920`): cuantización de pesos a 4 bits con group size 64 y poda de expertos REAP.
 
-La innovación técnica principal es precisamente esa gestión de memoria: los pesos residentes se limitan a 10,74 GiB y el PLE externo (11,92 GiB) se mapea desde disco. El preflight de memoria exige que los pesos residentes no superen el 85% de la RAM total (20,40 GiB de 24,00 GiB). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La poda REAP utiliza una puntuación basada en la norma de activación de expertos ponderada por el router (`renormalize_router_weights=True`). El conjunto de calibración combina `gsm8k_train`, `wikitext2_train` y `mbpp_train`, con 96 muestras y semilla 42, y retiene 128 expertos de los originales. El manifiesto reproducible se incluye en `reap_manifest.json`. La tabla de embeddings n-gram PLE se mantiene en un almacén externo mmap referenciado desde `text_config.ple_storage`, lo que evita que consuma memoria GPU cableada. No se documentan datos de entrenamiento adicionales, RLHF ni DPO para esta edición.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en formato multimodal image-text-to-text.
-- Comprensión de imágenes: el modelo procesa entradas de imagen y texto conjuntamente (pipeline image-text-to-text).
-- Respuesta a preguntas sobre texto (held-out text QA: 10/10 en la suite del autor).
-- Respuesta a preguntas sobre visión, incluyendo color, forma, OCR y conteo (3/4 en la suite del autor).
-- Generación de código y matemáticas (evaluado mediante perplejidad held-out de prosa, código y matemáticas).
-- Inferencia en Apple Silicon mediante mlx-vlm, con soporte de decodificación greedy y temperatura configurable.
-- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
+- Generación de texto y razonamiento multi-turno, con calidad degradada respecto al modelo base sin podar.
+- Comprensión de imágenes (image-text-to-text) mediante mlx-vlm, aunque con errores documentados en la identificación de formas geométricas.
+- Capacidad de código y matemáticas heredada del modelo base, mermada por la poda a 128 expertos.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: ejecutar un chatbot que describa imágenes y responda preguntas sobre ellas sin conexión, aprovechando que el modelo cabe en 24 GiB de RAM unificada con un pico de 13,13 GiB.
-- Procesamiento de documentos con OCR: extraer texto de capturas o imágenes y responder preguntas sobre su contenido, dado que la suite de visión incluye pruebas de OCR.
-- Generación de código asistida en el escritorio: usar el modelo como copiloto local en un M4 Mac mini, con 34,8 tok/s de decodificación a contexto 4096, suficiente para autocompletado interactivo.
-- Análisis de imágenes en flujos de investigación: clasificar o describir lotes de imágenes (color, forma, conteo) en pipelines de preprocesado sin depender de la nube.
-- Prototipado de aplicaciones vision-language: validar prompts y flujos multimodales en hardware de consumo antes de desplegar en servidores con GPU, gracias a la paridad de comportamiento con el modelo base.
-- Evaluación de cuantización y poda: servir como referencia reproducible para estudiar el impacto de REAP-128 y 4 bits en calidad (PPL 4,105) y velocidad sobre Apple Silicon.
-- Inferencia de texto de baja latencia: generar respuestas cortas con decodificación greedy a 39,4 tok/s a contexto 128, adecuado para tareas de clasificación o extracción.
+- Experimentación en Apple Silicon: probar un MoE multimodal podado en un Mac mini M4 o equipos con memoria unificada de 16-24 GB, aprovechando los 10,74 GiB de pesos residentes y el almacén PLE externo para no agotar la memoria cableada.
+- Investigación sobre poda de expertos: comparar el comportamiento de REAP128 frente a REAP192 y las ediciones sin podar usando el manifiesto reproducible y las métricas de la matriz de release.
+- Docencia y demostraciones de cuantización MLX: ilustrar cómo la cuantización a 4 bits con group size 64 reduce el tamaño en disco de 105,84 GiB (BF16) a 22,70 GiB manteniendo la estructura MoE.
+- Prototipado de pipelines image-text-to-text en local: validar flujos de descripción de imágenes y OCR ligero en entornos sin GPU dedicada, asumiendo las limitaciones de precisión documentadas.
+- Benchmarking de memoria MLX: medir el pico de memoria (13,13 GiB) y el comportamiento del mmap PLE en distintos equipos Apple para dimensionar despliegues.
+- Evaluación de robustez de modelos podados: reproducir los fallos conocidos (prompt del planeta más grande, fixture de formas) como pruebas de regresión antes de considerar ediciones verificadas.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor sobre M4 Mac mini, 24 GiB RAM unificada, decodificación greedy, 1 calentamiento y 3 repeticiones:
-
-| Metrica | Valor |
-|---|---|
-| Perplejidad held-out (seed 42) | 4,105 |
-| Text QA held-out | 10/10 (100,0%) |
-| Vision QA held-out | 3/4 (75,0%) |
-| Pico de memoria MLX | 13,13 GiB |
-
-| Contexto | Prompt tok/s (mediana) | Decode tok/s (mediana) | Tokens generados | Pico memoria |
-|---|---|---|---|---|
-| 128 | 283,3 | 39,4 | 64 | 11,77 GiB |
-| 1024 | 350,0 | 38,8 | 64 | 12,45 GiB |
-| 4096 | 348,1 | 34,8 | 64 | 13,13 GiB |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta pruebas cualitativas: el modelo falló el prompt de texto sobre el planeta más grande sin cerrar en 256 tokens, y en el fixture visual determinista identificó "blue oval" en lugar de "blue circle", un error compartido por las cinco ediciones podadas con REAP.
 
 ## Requisitos de hardware
 
-- RAM unificada: mínimo 24 GiB; pico medido de 13,13 GiB en MLX y preflight que exige pesos residentes ≤ 85% de la RAM total (20,40 GiB de 24,00 GiB).
-- Hardware objetivo probado: Apple M4 Mac mini con 24 GiB, macOS 26.2, arm64.
-- GPU: exclusivamente Apple Silicon (Metal); no hay soporte documentado para CUDA, A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo Apple; no se documenta compatibilidad con GPU de consumo NVIDIA.
-- Despliegue: mlx-vlm (main, probado en commit f7fcdbe), mlx 0.32.5, transformers 5.26.0, tiktoken, xgrammar, torchvision. No se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: 22,70 GiB en disco, con PLE externo mmap de 11,92 GiB.
-- Throughput: 34,8-39,4 tok/s de decodificación y 283-350 tok/s de prompt según contexto.
+- VRAM/memoria unificada estimada: 10,74 GiB de pesos residentes y 13,13 GiB de pico MLX, más el almacén PLE en disco vía mmap.
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; el autor menciona específicamente Mac mini M4.
+- Cabe en GPU de consumo Apple: sí, en equipos con al menos 16 GB de memoria unificada, aunque 24 GB ofrece más margen para el contexto y el almacén PLE.
+- GPU NVIDIA: no aplica, el checkpoint es específico de MLX.
+- Opciones de despliegue: mlx-vlm sobre MLX; no compatible con vLLM, llama.cpp, Ollama ni TGI al ser un formato MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-REAP128-4bit-MLX (este) | 19,4B reales (35B-A3B nominal) | probado hasta 4096 | PPL 4,105; 34,8-39,4 tok/s en M4 | apache-2.0 | MLX para Apple Silicon |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | no disponible | no disponible | apache-2.0 | pesos originales |
-| Variante unpruned 4-bit | 35B-A3B | no disponible | PPL 3,7652 (por capas) | apache-2.0 | no cabe en M4 de 24 GiB |
-| Variante unpruned 2-bit | 35B-A3B | no disponible | PPL 1312,34; 0/10 text QA | apache-2.0 | no publicada (calidad fallida) |
+| Modelo | Parametros | Contexto | Poda | Bits | Memoria pico | Estado | Licencia |
+|---|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-REAP128-4bit-MLX (este) | 19,37 B | no disponible | REAP128 | 4 | 13,13 GiB | experimental | apache-2.0 |
+| Qwen4-35B-A3B-REAP192-4bit-MLX | no disponible | no disponible | REAP192 | 4 | 17,32 GiB | verificado | apache-2.0 |
+| Qwen4-35B-A3B-4bit-MLX | no disponible | no disponible | sin podar | 4 | 9,70 GiB | verificado | apache-2.0 |
+| Qwen4-35B-A3B-BF16-MLX | no disponible | no disponible | sin podar | 16 | 14,03 GiB | verificado | apache-2.0 |
 
-No se dispone de datos de benchmarks comparables con otros modelos de la misma categoría en la información proporcionada.
+La edición sin podar a 4 bits ofrece un pico de memoria menor (9,70 GiB) y está verificada, por lo que resulta preferible frente a esta variante experimental salvo que se busque específicamente evaluar el efecto de REAP128.
 
 ## Limitaciones y advertencias
 
-- La poda REAP-128 elimina el 50% de los expertos, lo que puede degradar capacidades respecto al modelo base; la model card indica "Expert pruning: none; all base experts retained" en la sección Method, en contradicción con la variante declarada REAP-128, por lo que conviene verificar el contenido real de los pesos.
-- Riesgo de alucinación inherente a modelos generativos; no se documentan medidas específicas de mitigación.
-- Idiomas soportados no disponibles; no se garantiza calidad multilingüe.
-- Longitud de contexto no documentada; las pruebas solo cubren hasta 4096 tokens.
-- La variante unpruned 4-bit provoca OOM en M4 de 24 GiB (límite Metal de 17,76 GiB), por lo que este checkpoint está atado a hardware con al menos 24 GiB.
-- Dependencia de versiones concretas de mlx-vlm, mlx y transformers; cambios de versión pueden romper la carga.
-- El almacén PLE externo mmap requiere el fichero `ple-q4.rows` y un descriptor de fichero; su ausencia impide la inferencia.
-- Licencia apache-2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen4-35B-A3B.
-- Repositorio con 0 descargas y 0 likes; sin validación comunitaria independiente.
-- El estado de verificación indica commit publicado como "pending".
+- Estado experimental y no verificado por el autor: falló el prompt de texto sobre el planeta más grande sin cerrar en 256 tokens.
+- Degradación visual documentada: en el fixture determinista identifica "blue oval" en lugar de "blue circle", error compartido por todas las ediciones podadas con REAP.
+- Riesgo elevado de alucinación y respuestas incompletas por la poda agresiva a 128 expertos.
+- Repetición en decodificación greedy documentada en la edición BF16 (repitió hasta el límite de 256 tokens), lo que sugiere problemas de estabilidad también en variantes derivadas.
+- Longitud de contexto e idiomas soportados no documentados en la información disponible.
+- Compatibilidad limitada a MLX y Apple Silicon; no desplegable en stacks NVIDIA estándar.
+- Licencia apache-2.0 permite uso comercial, pero el estado experimental y los fallos documentados desaconsejan su uso en producción.
+- El almacén PLE externo requiere gestionar el fichero `ple-store.json` junto al checkpoint; su ausencia o corrupción rompe la inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP128-4bit-MLX
+- Repositorio Hugging Face: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP128-4bit-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- MLX: https://github.com/ml-explore/mlx
+- Edición BF16 sin podar: https://huggingface.co/mchen04/Qwen4-35B-A3B-BF16-MLX
+- Edición 4 bits sin podar: https://huggingface.co/mchen04/Qwen4-35B-A3B-4bit-MLX
+- Edición 6 bits sin podar: https://huggingface.co/mchen04/Qwen4-35B-A3B-6bit-MLX
+- Edición 8 bits sin podar: https://huggingface.co/mchen04/Qwen4-35B-A3B-8bit-MLX
+- Edición REAP192 4 bits: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP192-4bit-MLX
+- Edición REAP192 6 bits: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP192-6bit-MLX
+- Edición REAP192 8 bits: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP192-8bit-MLX
+- Edición REAP128 6 bits: https://huggingface.co/mchen04/Qwen4-35B-A3B-REAP128-6bit-MLX
+- Librería mlx-vlm: no disponible en la información proporcionada
+- Paper de REAP: no disponible en la información proporcionada

@@ -2,108 +2,96 @@
 
 ## Resumen
 
-Mini CLM es un modelo contrastivo de pequeño tamaño desarrollado por ManiShekhar que reformula la evaluación de opciones como una tarea de similitud semántica en lugar de generación de texto. Dado un enunciado (situación más pregunta) y una lista de opciones, devuelve una probabilidad para cada opción en un único forward pass, sin decodificar tokens. Se construye sobre el backbone congelado Qwen/Qwen3-0.6B, al que se añaden dos cabezas MLP residuales entrenadas (una de estado y otra de acción), y se distribuye con un script propio (`clm.py`) en lugar de como modelo estándar de `transformers`.
+Mini CLM es un modelo de ranking de respuestas y acciones construido sobre el backbone congelado Qwen/Qwen3-0.6B. Lo desarrolla ManiShekhar y se publica en Hugging Face bajo el identificador ManiShekhar/mini-clm. No es un modelo generativo al uso: su funcion es puntuar un conjunto de opciones candidatas para una situacion o pregunta dada y devolver una distribucion de probabilidad softmax sobre esas opciones, en el mismo orden de entrada. Resuelve el problema de la seleccion entre alternativas (respuestas de QA, acciones de agente) sin necesidad de generar texto libre.
 
-El modelo es una reimplementación independiente a pequeña escala de la idea presentada en *Contrastive Language Models* (Kwok et al., Stanford / NVIDIA, 2026), y el propio autor advierte que no reproduce los resultados de dicho trabajo. Su interés actual es fundamentalmente metodológico: demuestra que con un backbone de 0,6 mil millones de parámetros congelado y un entrenamiento de solo las cabezas en una GPU de portátil de 6 GB se puede obtener una mejora modesta pero medible en tareas donde la respuesta comparte significado con la pregunta, como ARC-Easy o CommonsenseQA.
+Tecnicamente, el modelo mantiene el transformer de Qwen3-0.6B como extractor de caracteristicas congelado y anade dos cabezas entrenadas: una cabeza de estado que adapta el vector de la situacion y una cabeza de accion que adapta el vector de cada opcion. La etapa final, denominada independent, combina siete senales en una puntuacion unica por opcion. El conjunto suma 600.515.598 parametros y ocupa 1,2 GB en el repositorio.
 
-No obstante, el modelo no razona: rinde a nivel de azar en ARC-Challenge, no supera la heurística de "opción más larga" en RACE y queda por debajo de la línea base de respuesta mayoritaria en BoolQ. Es, por tanto, una pieza de investigación y experimentación, no un componente listo para producción.
+Su relevancia actual radica en que implementa de forma independiente la idea de scoring de *Contrastive Language Models* (Kwok et al., 2026) sobre un modelo pequeno, lo que permite desplegar un discriminador de opciones ligero para tareas de decision y evaluacion de respuestas. El pipeline declarado en Hugging Face es feature-extraction, no text-generation.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-0.6B congelado) con dos cabezas MLP residuales entrenadas (state head y action head), puntuación por similitud coseno |
-| Parámetros totales | No disponible (backbone de 0,6B más cabezas de anchura 1024; el recuento exacto de las cabezas no se especifica) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del backbone Qwen3-0.6B; no se declara explícitamente) |
-| Tipos de cuantización | No disponible (el autor no documenta cuantizaciones; requiere GPU CUDA) |
-| Idiomas soportados | No disponible (los datasets de entrenamiento son en inglés: Nemotron-CC Diverse-QA, SQuAD 1.1, neulab/adp-v2) |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (repo de 0,1 GB con `clm.py` y `data/centering.npz`; no se indica safetensors ni GGUF) |
+| Arquitectura | Transformer decoder (Qwen3) con backbone congelado y cabezas de estado/accion (MLP residual, ancho 1024) |
+| Parametros totales | 600.515.598 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-0.6B, no confirmada en la informacion) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, uso recomendado en bfloat16) |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (model.safetensors) con codigo custom en modeling_mini_clm.py |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene el backbone Qwen/Qwen3-0.6B completamente congelado y entrena únicamente dos cabezas MLP residuales de anchura 1024 (`residual-v1`). La situación y cada opción se embeben con el backbone en modo `plain` (sufijo `\n\nAnswer:` para la situación, prefijo `Answer: ` para la opción), se agrupan con pooling de media y se centran restando los vectores medios almacenados en `data/centering.npz`. Cada embedding se ajusta con su cabeza correspondiente y la puntuación final es la similitud coseno entre el vector de estado y el de acción. Las cabezas son residuales con la última capa inicializada a cero, de modo que el modelo arranca como el backbone puro y aprende correcciones pequeñas. La receta de embedding está fijada con un identificador (`b390c0f5`) y `clm.py` rechaza checkpoints entrenados con otra receta o diseño de cabeza.
+La arquitectura parte de Qwen/Qwen3-0.6B, cuyos pesos se incluyen congelados en el repositorio. Sobre las representaciones del backbone se aplican dos cabezas: una cabeza de estado que procesa el vector de la situacion (pooling mean+last) y una cabeza de accion que procesa cada vector de opcion (pooling mean), ambas con centrado activado y proyecciones de tipo MLP residual de ancho 1024 (residual-v1). La etapa independent combina siete senales en una puntuacion por opcion y aplica softmax sobre las opciones suministradas.
 
-El entrenamiento se organiza en tres etapas con pérdida InfoNCE bidireccional y negativos duros tanto en batch como minados: etapa `pre` con pares pregunta/respuesta y 3 negativos duros por par (lr 3e-4), etapa `mid` con los mismos pares y hasta 10 negativos duros (lr 1e-4), y etapa `post` con pasos de agente (tarea e historial hacia la siguiente acción) mezclados con replay de Q&A (lr 5e-5). Los datos son todos públicos: una muestra de Nemotron-CC Diverse-QA y SQuAD 1.1 (CC BY-SA 4.0) para Q&A, y `neulab/adp-v2` para la etapa de agente. El entrenamiento se realizó en una GPU de portátil de 6 GB.
+El entrenamiento se desarrollo en tres etapas. La etapa pre aprendio a emparejar preguntas y respuestas con Nemotron-CC Diverse-QA y SQuAD 1.1. La etapa mid introdujo respuestas incorrectas mas dificiles para discriminar entre opciones plausibles. La etapa post mezclo decisiones de agente de neulab/adp-v2 con ejemplos de QA. Los pesos de scoring del modelo final se ajustaron sobre ejemplos etiquetados de benchmarks, con un conjunto de seleccion separado para elegir la regularizacion. La receta esta identificada con el id 0cfbbf90.
 
 ## Capacidades
 
-- Puntuación de opciones: devuelve una probabilidad por opción en un único forward pass, sin generar texto.
-- Ranking de respuestas: `scorer.rank(situation, options)` ordena dos o más opciones dada una situación y una pregunta.
-- Puntuación por etapas: expone las probabilidades correspondientes a cada etapa de entrenamiento (`pre`, `mid`, `post`).
-- Selección de acciones en agentes: la etapa `post` entrena pasos de agente (tarea e historial hacia la siguiente acción), alcanzando 89,4% en pares retenidos de la distribución de agente.
-- Q&A de opción múltiple: 81,8% en pares Q&A retenidos con distractores aleatorios y 51,7% con distractores plausibles ("Tricky Q&A").
-- No soporta tool calling, function calling, razonamiento multi-paso, generación de texto, visión, audio ni modo thinking.
-- Entrada limitada a una situación, una pregunta y dos o más opciones; sin soporte de múltiples preguntas ni salida de puntuación numérica.
+- Ranking y puntuacion de opciones candidatas para una situacion dada, devolviendo una probabilidad por opcion en el orden de entrada.
+- Procesamiento por lotes de multiples situaciones y conjuntos de opciones mediante rank_many.
+- Evaluacion de respuestas de QA (etapas pre y mid entrenadas con SQuAD 1.1 y Nemotron-CC Diverse-QA).
+- Puntuacion de acciones de agente (entrenamiento con neulab/adp-v2).
+- Extraccion de caracteristicas: el modelo expone el Qwen3Model subyacente, de modo que model(input_ids=...) devuelve los estados ocultos de Qwen.
+- No es un modelo generativo: no produce texto libre, tool calling ni razonamiento multi-paso por si mismo.
+- Capacidades multilingues: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Experimentación académica sobre modelos contrastivos: sirve como banco de pruebas reproducible de la idea de *Contrastive Language Models* con un backbone pequeño y un entrenamiento asequible en hardware de consumo.
-- Clasificación de respuestas en pipelines de Q&A corto: dado un pasaje y una pregunta con candidatos predefinidos, puntuar cada candidato en un solo forward pass, útil cuando las opciones ya vienen dadas por otro sistema.
-- Selección de siguiente acción en agentes simulados: la etapa `post` está entrenada con grabaciones de `neulab/adp-v2`, por lo que puede puntuar acciones candidatas en entornos de agente con historial, siempre que la tarea caiga dentro de la distribución de entrenamiento.
-- Filtrado de distractores plausibles: usar la puntuación para descartar opciones poco probables antes de un paso de razonamiento más costoso con un modelo mayor.
-- Evaluación de recetas de embedding: comparar el efecto de pooling, centrado y cabezas residuales sobre el rendimiento en benchmarks de opción múltiple.
-- Docencia y demostraciones: ejemplo mínimo de cómo adaptar un backbone congelado con cabezas ligeras y negativos duros, ejecutable en una GPU de 6 GB.
+- Seleccion de respuestas en sistemas de QA: dado un pasaje y una pregunta, el modelo puntua varias respuestas candidatas y permite elegir la mas probable; encaja porque fue entrenado explicitamente con SQuAD 1.1 y Nemotron-CC Diverse-QA.
+- Reranking en pipelines de recuperacion: usar el modelo como segunda fase que reordena documentos o respuestas recuperadas por un buscador, aprovechando su salida softmax sobre opciones.
+- Evaluacion automatica de respuestas generadas: puntuar la salida de un LLM generativo frente a distractores para medir la plausibilidad relativa de cada candidata.
+- Decision de acciones en agentes: con las opciones de accion disponibles, el modelo asigna probabilidades a cada una; es adecuado por su entrenamiento con decisiones de agente de neulab/adp-v2.
+- Filtrado de contenido en produccion: descartar opciones de baja probabilidad antes de pasarlas a un modelo mayor, reduciendo coste computacional.
+- Clasificacion por similitud contrastiva: reutilizar las representaciones del backbone y las cabezas para tareas de emparejamiento texto-texto en dominios cercanos a los de entrenamiento.
+- Prototipado de investigacion sobre scoring contrastivo: al implementar de forma independiente la idea de *Contrastive Language Models*, sirve como referencia reproducible para experimentos.
 
 ## Benchmarks y rendimiento
 
-Precisión zero-shot en benchmarks públicos de opción múltiple no vistos en entrenamiento (conjuntos de test o validación completos):
+Resultados de precision publicados en la model card (conjunto independent, 1.000 preguntas por benchmark):
 
-| Modelo / configuración | RACE | BoolQ | ARC-Easy | ARC-Challenge | CommonsenseQA |
-|---|---|---|---|---|---|
-| Azar | 25,0% | 50,0% | 25,0% | 25,0% | 20,0% |
-| Siempre la opción más larga | 30,6% | 62,2% | 26,6% | 27,2% | 21,9% |
-| Vectores del backbone congelado (sin cabezas) | 28,6% | 49,1% | 37,5% | 22,1% | 26,8% |
-| Tras etapa 1 (`pre`) | 31,1% | 46,6% | 43,4% | 26,0% | 30,0% |
-| Tras etapa 2 (`mid`) | 30,7% | 47,2% | 43,5% | 25,7% | 29,9% |
-| Tras etapa 3 (`post`) | 30,5% | 45,8% | 44,0% | 25,9% | 31,5% |
-| Preguntas / margen 95% | 4.934 / ±1,3 | 3.270 / ±1,7 | 2.376 / ±2,0 | 1.172 / ±2,5 | 1.221 / ±2,6 |
+| Benchmark | Preguntas | Precision (independent) |
+|---|---:|---:|
+| race | 1.000 | 36,2 % |
+| boolq | 1.000 | 67,4 % |
+| arc-easy | 1.000 | 49,1 % |
+| arc-challenge | 1.000 | 26,8 % |
+| csqa | 1.000 | 38,4 % |
 
-Pares retenidos de la distribución de entrenamiento (mismas fuentes, nunca entrenados):
-
-| Etapa | Q&A (1 de 16) | Tricky Q&A | Agente (1 de 16) |
-|---|---|---|---|
-| `pre` | 81,6% | 52,3% | 52,7% |
-| `mid` | 81,7% | 53,3% | 52,5% |
-| `post` | 81,8% | 51,7% | 89,4% |
-
-Lectura de los resultados según el autor: mejora de unos +6 puntos sobre el backbone congelado en ARC-Easy y unos +5 en CommonsenseQA; en ARC-Challenge rinde a nivel de azar, en RACE no supera la heurística de la opción más larga y en BoolQ queda por debajo del 62,2% de la línea base mayoritaria. Las tres etapas están dentro del margen de error entre sí en datos públicos.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU CUDA obligatoria: el autor indica explícitamente que se requiere una GPU CUDA y que el modelo no funciona como modelo estándar de `transformers`.
-- VRAM estimada: no disponible con precisión; el entrenamiento se realizó en una GPU de portátil de 6 GB, por lo que la inferencia debería caber holgadamente en ese rango, aunque el autor no publica cifras de VRAM de inferencia.
-- GPU recomendadas: no disponible. Por tamaño del backbone (0,6B) cabría en GPUs de consumo como RTX 3060/4060/4090, pero no se documenta compatibilidad ni rendimiento.
-- Despliegue: únicamente mediante el script incluido `clm.py` (más `data/centering.npz`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: el repositorio ocupa 1,2 GB en bfloat16; con overhead de activaciones y cabezas, un presupuesto de 2-4 GB de VRAM es suficiente en la mayoria de configuraciones.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor recomienda GPU y el ejemplo usa CUDA con bfloat16.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores.
+- Opciones de despliegue: transformers con trust_remote_code=True (requerido para cargar modeling_mini_clm.py); el tag text-embeddings-inference y endpoints_compatible sugiere compatibilidad con TEI, aunque no se detalla en la informacion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mini CLM (ManiShekhar) | Backbone 0,6B + cabezas | No disponible | Contrastivo, puntuación de opciones sin generación | No disponible | Hugging Face, requiere `clm.py` y GPU CUDA |
-| Qwen3-0.6B (base) | 0,6B | No disponible en esta ficha | Generativo decoder-only | No disponible en esta ficha | Hugging Face, ecosistema `transformers` |
-| *Contrastive Language Models* (Kwok et al., 2026) | No disponible | No disponible | Contrastivo a mayor escala | No disponible | Paper Stanford / NVIDIA; modelo no publicado en esta información |
+| Mini CLM (ManiShekhar) | 600,5 M | no disponible | Ranking de opciones / scoring | no disponible | Hugging Face |
+| Qwen/Qwen3-0.6B (base) | ~600 M | no disponible | Generacion de texto | no disponible en la informacion | Hugging Face |
+| Alternativas de ranking contrastivo | no disponible | no disponible | Scoring de opciones | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos directos con alternativas de la misma categoría más allá del backbone congelado sin cabezas, cuyos resultados se incluyen en la tabla de benchmarks.
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No razona: compara significado y no hace razonamiento paso a paso; preguntas aritméticas o que dependen de la ausencia de algo pueden recibir respuestas seguras pero incorrectas.
-- Datos de entrenamiento estrechos (Q&A web y estilo Wikipedia, pasos de agente); juegos, políticas y tareas de scoring quedan fuera de distribución.
-- Interfaz restringida: una situación, una pregunta y dos o más opciones; sin múltiples preguntas ni salida de puntuación numérica.
-- Probabilidades no calibradas: no debe usarse donde un error tenga coste alto.
-- Rendimiento a nivel de azar en ARC-Challenge y por debajo de la línea base mayoritaria en BoolQ.
-- Licencia no disponible: es necesario revisar las licencias de los datasets de entrenamiento (Nemotron-CC Diverse-QA, SQuAD 1.1 CC BY-SA 4.0, `neulab/adp-v2`) antes de reutilizar el modelo.
-- No es un modelo de `transformers`: requiere el script `clm.py` y una GPU CUDA; los checkpoints con otra receta o diseño de cabeza son rechazados.
-- El propio autor advierte que es una reimplementación independiente y que no reproduce los resultados del trabajo original.
+- Las probabilidades describen preferencias relativas entre las opciones suministradas y no estan calibradas.
+- La aritmetica, el razonamiento multi-paso y las acciones fuera de los dominios de entrenamiento pueden recibir rankings erroneos con alta confianza.
+- El modelo espera situaciones escritas como en el entrenamiento: primero un pasaje (si existe) y despues "Question: ...". Las preguntas sin contexto estan fuera de distribucion y puntuan peor.
+- Requiere trust_remote_code=True, lo que ejecuta modeling_mini_clm.py del repositorio; el autor recomienda revisarlo antes de usarlo.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Idiomas soportados no disponibles.
+- No es un modelo generativo; no debe usarse para producir texto, tool calling ni razonamiento autonomo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ManiShekhar/mini-clm
+- Hugging Face: https://huggingface.co/ManiShekhar/mini-clm
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Paper de referencia: Kwok et al., *Contrastive Language Models*, Stanford / NVIDIA, 2026 (no se proporciona URL en la información disponible)
-- Dataset de agente: `neulab/adp-v2` (no se proporciona URL en la información disponible)
-- Dataset SQuAD 1.1: no se proporciona URL en la información disponible
-- Dataset Nemotron-CC Diverse-QA: no se proporciona URL en la información disponible
+- Paper de referencia: *Contrastive Language Models* (Kwok et al., 2026), citado en la model card; enlace no disponible.
+- Dataset de decisiones de agente: neulab/adp-v2 (referenciado en la model card; enlace no disponible).

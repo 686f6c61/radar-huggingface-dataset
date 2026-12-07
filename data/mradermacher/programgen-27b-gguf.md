@@ -2,49 +2,51 @@
 
 ## Resumen
 
-ProgramGen-27B-GGUF es una cuantización estática en formato GGUF del modelo ProgramGen-27B, publicado por el usuario mradermacher a partir de los pesos originales de Lego-X. El modelo base cuenta con 27.320.697.856 parámetros (aproximadamente 27B) y está orientado a tareas conversacionales, según las etiquetas del repositorio. Su propósito declarado, a juzgar por el nombre, es la generación de programas, aunque la model card no detalla el dominio de entrenamiento ni el dataset utilizado.
+ProgramGen-27B es un modelo de lenguaje de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) desarrollado por Lego-X y orientado a tareas de generación de código, agentes y ingeniería de software. El repositorio analizado, `mradermacher/ProgramGen-27B-GGUF`, es una cuantización estática en formato GGUF del modelo base `Lego-X/ProgramGen-27B`, publicada por mradermacher, un conocido cuantizador de la comunidad open source. El modelo se distribuye bajo licencia Apache 2.0 y se entrenó con el dataset propio `Lego-X/ProgramGen`.
 
-La relevancia de esta publicación es práctica: ofrece el modelo en múltiples niveles de cuantización GGUF (desde Q2_K hasta Q8_0, además de F16 e IQ4_XS), lo que permite desplegarlo en hardware con distintos presupuestos de VRAM mediante llama.cpp u Ollama. El repositorio ocupa 17,4 GB, lo que sugiere que contiene varias de estas cuantizaciones empaquetadas.
+La relevancia de esta publicación radica en que pone a disposición del ecosistema local (llama.cpp, Ollama, LM Studio y similares) un modelo de casi 27B parámetros especializado en código y flujos agénticos, con un abanico amplio de cuantizaciones que van desde Q2_K (11,3 GB) hasta Q8_0 (29,1 GB). Esto permite desplegar el modelo en hardware de consumo con pérdida controlada de calidad, algo crítico para equipos que no pueden asumir los costes de inferencia en la nube.
 
-No se dispone de información sobre licencia, idiomas soportados, arquitectura interna ni resultados de benchmarks, ya que la model card se limita a metadatos del proceso de conversión. Cualquier evaluación de capacidades debe hacerse empíricamente sobre los pesos publicados.
+La información disponible sobre arquitectura interna, longitud de contexto, composición del dataset de entrenamiento y resultados de benchmarks es muy limitada: la model card del repositorio GGUF es una plantilla estándar de mradermacher que no incluye detalles técnicos del modelo base. Los datos que se ofrecen a continuación se limitan a lo verificado en la información proporcionada.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer conversacional, inferido por el formato GGUF y la etiqueta conversational) |
-| Parámetros totales | 27.320.697.856 |
+| Arquitectura | no disponible (modelo transformer, inferido por el pipeline `transformers`; detalles no confirmados) |
+| Parámetros totales | 27.320.697.856 (≈27,3 B) |
 | Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantización estática generada con quantize_version 2, output_tensor_quantised 1) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; además mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | en (inglés, según la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base se distribuye presumiblemente en safetensors, no confirmado en la información disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo base ProgramGen-27B (Lego-X). El tamaño de 27.320.697.856 parámetros y la naturaleza conversacional del checkpoint permiten inferir un transformer decoder-only, pero no hay confirmación en la documentación disponible. Tampoco se detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura interna del modelo base `Lego-X/ProgramGen-27B`. El pipeline declarado es `transformers`, lo que sugiere una arquitectura transformer decoder-only estándar, pero no se confirma en la documentación proporcionada. Tampoco se especifican el número de capas, la dimensión oculta, el mecanismo de atención (completa, lineal o híbrida) ni si emplea Mixture of Experts; el recuento de parámetros totales no indica parámetros activos distintos, por lo que no hay evidencia de que sea un modelo MoE.
 
-Lo único verificable es el proceso de conversión: los pesos originales en formato Hugging Face (convert_type: hf) se han cuantizado estáticamente con la versión 2 del pipeline de cuantización, generando un conjunto de ficheros GGUF con cuantización por tensor. No se documentan innovaciones técnicas adicionales.
+En cuanto al entrenamiento, la única información disponible es que se utilizó el dataset `Lego-X/ProgramGen`, propiedad del mismo autor, y que el modelo está etiquetado para código, agentes e ingeniería de software. No se documentan el número de tokens de entrenamiento, la composición del corpus, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. La cuantización de mradermacher es estática (quantize_version 2, output_tensor_quantised 1), generada a partir de los pesos en formato Hugging Face, e incluye un suplemento multimodal (mmproj) que sugiere que el modelo base podría aceptar entradas de imagen, aunque esta capacidad no se detalla en la model card.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta conversational del repositorio.
-- Generación de código y programas, inferida del nombre del modelo (ProgramGen); no confirmada en la model card.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que sugiere uso mediante APIs de inferencia.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de código y asistencia en ingeniería de software, según las etiquetas del modelo (`code`, `software-engineering`).
+- Soporte para flujos agénticos y razonamiento multi-paso, indicado por la etiqueta `agent`.
+- Conversación multi-turno: el repositorio está marcado como `conversational`.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia estándar.
+- Posible soporte multimodal: la presencia de archivos `mmproj` (Q8_0 y f16) indica que el modelo base podría procesar imágenes, aunque no se confirma el alcance.
+- Idiomas: únicamente inglés declarado.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de código en local: el modelo puede cargarse mediante llama.cpp u Ollama en estaciones de trabajo con suficiente VRAM, usando las cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y memoria. Adecuado si el objetivo es generar programas sin depender de servicios en la nube.
-- Asistente de programación en IDE: con la cuantización Q8_0 o F16 y un servidor compatible con la API de OpenAI (endpoints_compatible), puede integrarse en extensiones de editor para autocompletado y explicación de código.
-- Prototipado de pipelines de generación de código: las múltiples cuantizaciones permiten ajustar el modelo a distintos entornos de CI o servidores de inferencia sin reentrenar.
-- Despliegue en hardware de consumo: las variantes Q3_K_M y Q4_K_S reducen el peso lo suficiente para GPUs de gama alta de consumo, permitiendo experimentación local.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 niveles distintos, útil para medir la degradación de calidad en tareas de generación de programas a medida que baja la precisión.
-- Servicio conversacional de bajo coste: con la variante Q2_K o IQ4_XS puede desplegarse en entornos con VRAM limitada para tareas de chat simples, aceptando la pérdida de calidad asociada.
+- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para autocompletar, refactorizar o generar tests unitarios, aprovechando su especialización en código y su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales.
+- Asistentes de programación en local: al disponer de cuantizaciones desde 11,3 GB (Q2_K) hasta 29,1 GB (Q8_0), un equipo puede desplegar el modelo en estaciones de trabajo con GPU de consumo y mantener el código fuente dentro de la organización, sin enviar datos a servicios externos.
+- Agentes autónomos de resolución de incidencias: la etiqueta `agent` sugiere capacidad para razonamiento multi-paso; se podría usar en la triaje y corrección automática de bugs en repositorios, con el modelo decidiendo qué ficheros inspeccionar y qué parches proponer.
+- Documentación técnica automatizada: generación de docstrings, comentarios y documentación de API a partir del código fuente, tarea para la que un modelo especializado en software-engineering reduce la necesidad de prompts elaborados.
+- Revisión de código asistida: integrado en herramientas de revisión de pull requests, el modelo puede señalar patrones problemáticos, sugerir mejoras y explicar cambios en lenguaje natural en inglés.
+- Enseñanza de programación: despliegue en entornos educativos con Ollama o llama.cpp para ofrecer un tutor de código local, sin coste por token y con control total sobre los datos de los estudiantes.
+- Prototipado de agentes con entrada visual: si se confirma la capacidad multimodal del suplemento `mmproj`, podría emplearse para interpretar capturas de pantalla de interfaces y generar código de UI correspondiente.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +54,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, calculada a partir de 27,3B parámetros):
-  - F16: ~54,6 GB.
-  - Q8_0: ~29 GB.
-  - Q6_K: ~22,4 GB.
-  - Q5_K_M: ~19,1 GB.
-  - Q4_K_M: ~16,4 GB.
-  - Q3_K_M: ~13,4 GB.
-  - Q2_K: ~10 GB.
-- GPU recomendadas: A100 80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090/4080 (16-24 GB) para Q3_K_M y Q4_K_S.
-- Cabe en GPU de consumo: sí, en las cuantizaciones Q4_K_S, Q3_K_M, Q3_K_S, Q2_K e IQ4_XS con GPUs de 12-24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con la API de OpenAI (por la etiqueta endpoints_compatible); vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requerirían los pesos originales en safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (según cuantización): Q2_K ≈11,3 GB; Q3_K_S ≈12,4 GB; Q3_K_M ≈13,8 GB; Q3_K_L ≈15,0 GB; IQ4_XS ≈15,8 GB; Q4_K_S ≈15,9 GB; Q4_K_M ≈17,1 GB; Q5_K_S ≈19,1 GB; Q5_K_M ≈19,7 GB; Q6_K ≈22,5 GB; Q8_0 ≈29,1 GB. A estas cifras hay que sumar el espacio para el contexto KV, que puede ser significativo en ventanas largas.
+- GPU recomendadas: para Q8_0 o Q6_K, una GPU de 32 GB o más (A100 40 GB, H100, RTX A6000, o dos RTX 4090 en paralelo). Para Q4_K_M, una RTX 4090 (24 GB) es suficiente. Para Q2_K o Q3_K_S, una RTX 3090/4090 o incluso una GPU de 16 GB con offloading parcial.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con cuantizaciones hasta Q5_K_M; en RTX 4080/4070 Ti (16 GB) con Q3_K_M o inferiores; en GPUs de 12 GB solo con Q2_K y offloading a RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF como llama-cpp-python. Para el modelo base en safetensors, vLLM o TGI si se confirma compatibilidad.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| ProgramGen-27B-GGUF | 27,3B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base ProgramGen-27B | 27,3B | no disponible | no disponible | safetensors (presumible) | Hugging Face (Lego-X) |
-| Alternativas de ~27B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (generación de programas, ~27B) en la documentación proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparación rigurosa con alternativas de la misma categoría. Se indica "no disponible" para evitar inferencias sin fundamento. Como referencia cualitativa, modelos de código de tamaño similar en el ecosistema open source incluyen Qwen2.5-Coder-32B, DeepSeek-Coder-V2-Lite y CodeLlama-34B, pero no se han publicado comparaciones directas con ProgramGen-27B en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al no haber información sobre el dataset de entrenamiento no puede descartarse la presencia de sesgos en el código generado o en el texto conversacional.
-- Riesgo de alucinación: inherente a los modelos generativos; sin benchmarks publicados no puede cuantificarse su fiabilidad en tareas de programación.
-- La cuantización introduce degradación de calidad respecto a los pesos originales, especialmente en Q2_K e IQ4_XS; no se han publicado evaluaciones de esta degradación.
-- Licencia no disponible: no puede confirmarse si el uso comercial está permitido. Es imprescindible consultar el repositorio original de Lego-X antes de cualquier despliegue en producción.
-- Idiomas soportados no documentados: no puede garantizarse un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
-- Contexto máximo desconocido: no debe asumirse una ventana larga sin verificarla empíricamente.
-- Repositorio con 0 descargas y 1 like: no hay evidencia de uso comunitario ni de validación independiente de los pesos publicados.
+- La model card del repositorio GGUF es una plantilla genérica de mradermacher y no documenta el comportamiento real del modelo; se desconoce su calidad en tareas específicas.
+- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas es desconocido y probablemente deficiente.
+- No se han publicado benchmarks, por lo que no hay evidencia verificable de su rendimiento en HumanEval, MBPP, GSM8K u otras pruebas estándar.
+- Riesgo de alucinación inherente a los modelos de lenguaje; en generación de código puede producir APIs inexistentes o fragmentos que compilan pero son incorrectos semánticamente.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base podría incorporar datos de entrenamiento con licencias heterogéneas; no se documenta la procedencia del dataset `Lego-X/ProgramGen`.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan notablemente la calidad; para producción se recomienda Q4_K_M o superior.
+- El suplemento multimodal `mmproj` sugiere capacidades de visión no documentadas; su funcionamiento y calidad no están verificados.
+- No se especifica la longitud de contexto, lo que impide planificar su uso en tareas que requieran ventanas largas (análisis de repositorios completos, por ejemplo).
+- El modelo fue creado en diciembre de 2026 según los metadatos, fecha que conviene verificar dado que puede tratarse de un error de marcado temporal.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/ProgramGen-27B-GGUF
-- Modelo base original: https://huggingface.co/Lego-X/ProgramGen-27B
+- Modelo base: https://huggingface.co/Lego-X/ProgramGen-27B
+- Dataset de entrenamiento: https://huggingface.co/datasets/Lego-X/ProgramGen
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/ProgramGen-27B-i1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#ProgramGen-27B-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

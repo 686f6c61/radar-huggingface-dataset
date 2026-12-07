@@ -5,7 +5,7 @@
   "author": "artorialabs",
   "url": "https://huggingface.co/artorialabs/MiniIndo-1B-A100M-MoE-GGUF",
   "created_at": "2026-12-06T23:29:10.000Z",
-  "updated_at": "2026-12-06T23:32:04.000Z",
+  "updated_at": "2026-12-07T02:25:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

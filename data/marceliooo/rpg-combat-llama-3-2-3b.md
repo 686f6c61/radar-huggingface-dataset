@@ -2,103 +2,92 @@
 
 ## Resumen
 
-rpg-combat-llama-3.2-3b es un ajuste fino publicado por el usuario marceliooo sobre `unsloth/llama-3.2-3b-instruct-unsloth-bnb-4bit`, la version de Llama 3.2 3B Instruct cuantizada a 4 bits que Unsloth distribuye para entrenamiento QLoRA. El repositorio esta etiquetado con licencia Apache 2.0, idioma unico ingles, y ocupa aproximadamente 0,1 GB, un tamano coherente con la subida de adaptadores LoRA en lugar de pesos completos, aunque la model card no lo confirma.
+`rpg-combat-llama-3.2-3b` es un ajuste fino (fine-tuning) del modelo Llama 3.2 3B Instruct de Meta, publicado por el usuario marceliooo en Hugging Face. El modelo parte de la versión cuantizada en 4 bits de Unsloth (`unsloth/llama-3.2-3b-instruct-unsloth-bnb-4bit`) y se ha entrenado con la librería Unsloth junto con TRL de Hugging Face, lo que permite un entrenamiento aproximadamente el doble de rápido que un pipeline convencional. El nombre sugiere una especialización en combate de juegos de rol (RPG), aunque la model card no documenta el dataset ni el proceso de entrenamiento.
 
-El nombre del repositorio ("rpg-combat") apunta a un ajuste orientado a escenarios de combate en juegos de rol, pero la model card no documenta el dataset, el numero de pasos, la tasa de aprendizaje ni ninguna evaluacion. Lo unico que se declara es el modelo base y que el entrenamiento se hizo con Unsloth, "2x mas rapido". No hay pipeline declarado, ni descargas, ni likes en el momento de la consulta.
+Se trata de un modelo denso de 3.212.749.824 parámetros (unos 3,2 mil millones), con licencia Apache 2.0 y declarado únicamente para inglés. El repositorio ocupa 6,6 GB, lo que es coherente con pesos en safetensors en precisión completa o media para un modelo de este tamaño. La relevancia práctica es limitada: es un experimento de ajuste fino de nicho, con 60 descargas y ningún "like", sin benchmarks publicados ni documentación técnica del entrenamiento.
 
-Su interes es de nicho: sirve como ejemplo reproducible de un pipeline QLoRA ligero sobre Llama 3.2 3B y como posible base para experimentos de generacion de texto tematico en ingles sobre hardware de consumo. Para cualquier uso en produccion conviene partir del modelo base oficial o de alternativas con documentacion y evaluaciones completas.
+Para un desarrollador o investigador, este modelo resulta útil como ejemplo de pipeline de fine-tuning ligero con Unsloth sobre Llama 3.2 3B, o como base para tareas conversacionales temáticas de rol, pero no como un modelo de propósito general ni como candidato serio para producción sin una evaluación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con atencion causal (arquitectura Llama 3.2, heredada del modelo base; la model card no describe cambios estructurales) |
-| Parametros totales | ~3,21 mil millones en el modelo base Llama 3.2 3B; no disponible para el ajuste, que probablemente son adaptadores |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 128.000 tokens en el modelo base Llama 3.2; no confirmado tras el ajuste |
-| Tipos de cuantizacion | no disponible. El modelo base usa cuantizacion bitsandbytes 4-bit (bnb-4bit) para el entrenamiento, pero no se publican versiones GGUF, AWQ ni GPTQ de este ajuste |
-| Idiomas soportados | en (ingles), segun el campo `language` de la model card |
-| Licencia | apache-2.0 (declarada por el autor) |
-| Formato de pesos | safetensors (segun tags del repositorio) |
-| Modelo base | unsloth/llama-3.2-3b-instruct-unsloth-bnb-4bit |
-| Tamano del repositorio | ~0,1 GB (compatible con adaptadores LoRA; no confirmado) |
+| Arquitectura | Transformer decoder-only (familia Llama 3.2), ajuste fino supervisado |
+| Parametros totales | 3.212.749.824 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama 3.2 3B soporta 128.000 tokens, pero el autor no lo confirma) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el modelo base de partida estaba cuantizado en 4 bits (bnb-4bit) |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Llama 3.2 3B: un transformer decoder-only con atencion causal, normalizacion RMSNorm pre-norm y grouped-query attention, con un vocabulario de 128.256 tokens. La model card no menciona ninguna modificacion estructural, de modo que el ajuste se limita a los pesos. El entrenamiento se realizo sobre un modelo base ya cuantizado a 4 bits con bitsandbytes, lo que implica un procedimiento QLoRA: adaptadores de bajo rango entrenados sobre pesos congelados en 4 bits.
+El modelo es un ajuste fino del Llama 3.2 3B Instruct, un transformer decoder-only denso con atención por grupos (GQA) y tokenizador BPE de Llama 3. El punto de partida es la variante de Unsloth cuantizada en 4 bits con bitsandbytes, pensada para entrenamiento con bajo consumo de VRAM. El entrenamiento se realizó con Unsloth y TRL, según indica la model card, lo que implica un flujo de fine-tuning supervisado (SFT) sobre pares instrucción-respuesta, aunque no se especifica el número de tokens, la composición del dataset, ni si hubo etapas de RLHF o DPO adicionales.
 
-No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo fases de SFT, DPO o RLHF, ni los hiperparametros utilizados. La unica innovacion tecnica declarada es el uso del framework Unsloth, que reduce el coste de memoria y acelera el entrenamiento de LoRA. La fecha de creacion y actualizacion registrada en Hugging Face (2026-09-23) es atipica y no se ha verificado.
+No hay información sobre innovaciones técnicas propias del ajuste, más allá del uso del stack de Unsloth para acelerar el entrenamiento. Tampoco se documenta si el modelo conserva la ventana de contexto original de 128.000 tokens del Llama 3.2 3B o si se ha reducido durante el fine-tuning. La ausencia de estos datos impide evaluar la calidad del ajuste o su fidelidad respecto al modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversation multi-turno en ingles, heredadas del modelo base Llama 3.2 3B Instruct.
-- Presunto ajuste tematico hacia narracion y resolucion de combate en juegos de rol, inferido unicamente del nombre del repositorio; no documentado.
-- Instrucciones y formato de chat heredados de Llama 3.2 Instruct (etiquetas de rol `system`, `user`, `assistant`).
-- Capacidades de razonamiento, codigo y matematicas propias de un modelo de 3B: limitadas en comparacion con modelos de mayor tamano.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible; no se documenta ninguna capacidad agentica especifica.
-- Multilingue: no. El modelo esta etiquetado exclusivamente como ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponible. No hay torre de vision ni modo de razonamiento extendido declarados.
+- Generación de texto conversacional en inglés, heredada del Llama 3.2 3B Instruct.
+- Presunta especialización en escenarios de combate de juegos de rol, según el nombre del modelo, aunque no documentada en la model card.
+- Razonamiento básico y respuesta a instrucciones, limitado por el tamaño de 3B parámetros.
+- Generación de código y matemáticas a nivel básico, sin garantías de calidad tras el ajuste.
+- Soporte de tool calling: no confirmado en la información disponible; el modelo base Llama 3.2 3B Instruct lo soporta, pero el ajuste puede haber degradado esta capacidad.
+- Capacidades multilingües: limitadas al inglés declarado; el modelo base soporta más idiomas, pero el autor solo lista inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Motor de narracion de combate en videojuegos o mesas virtuales: el modelo puede generar descripciones de turnos, resultados de ataques y transiciones de iniciativa en ingles, con latencia baja por su tamano de 3B.
-- Asistente para dungeon masters: generacion de encuentros, estadisticas narrativas y respuestas a las acciones de los jugadores en una sesion de rol, siempre con supervision humana.
-- Prototipado de PNJ reactivos en local: al caber en GPU de consumo, permite iterar disenos de dialogo sin coste de API y sin enviar datos a terceros.
-- Extraccion de estructura a partir de texto de partida: convertir descripciones libres en campos tipados (enemigo, dano, tirada) mediante plantillas de prompt, sujeto a validacion posterior.
-- Base para nuevos ajustes QLoRA: el repositorio sirve como ejemplo de pipeline Unsloth sobre Llama 3.2 3B y como punto de partida para reentrenar con un dataset propio documentado.
-- Generacion de datos sinteticos de dominio: produccion masiva de texto tematico en ingles para ampliar datasets de entrenamiento, con filtrado posterior obligatorio.
-- Despliegue en edge o en equipos sin GPU dedicada: en cuantizacion de 4 bits el modelo ocupa alrededor de 2 GB, lo que permite ejecutarlo en portatiles o en CPU con llama.cpp para demos y pruebas internas.
+- Prototipado de narrativa interactiva para juegos de rol: el modelo puede generar respuestas de combate y descripciones de acciones en un contexto conversacional, aprovechando su ajuste temático y su tamaño reducido para iterar rápido en local.
+- Generación de diálogos de NPC en prototipos de videojuegos: al ser un modelo de 3B, cabe en GPUs de consumo y permite ciclos de inferencia rápidos durante el desarrollo.
+- Experimentación académica con fine-tuning: sirve como ejemplo reproducible de un pipeline Unsloth + TRL sobre Llama 3.2 3B para estudiar el efecto del ajuste en dominios de nicho.
+- Asistente de mesa para partidas de rol: puede responder consultas sobre reglas o resolver tiradas narrativas en inglés, siempre con supervisión humana por el riesgo de alucinación.
+- Base para nuevos ajustes: al estar bajo Apache 2.0 y en safetensors, puede reutilizarse como punto de partida para fine-tunings adicionales en dominios relacionados.
+- Evaluación comparativa de técnicas de cuantización: su origen en bnb-4bit permite estudiar la degradación de calidad entre el modelo base y el ajuste cuantizado.
+- Demostraciones educativas de despliegue con text-generation-inference: el tag `text-generation-inference` indica compatibilidad con TGI para servir el modelo en entornos de prueba.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ninguna otra suite, y tampoco se ha publicado una comparacion con el modelo base. No se debe asumir que el ajuste conserva el rendimiento de Llama 3.2 3B Instruct: los ajustes QLoRA sobre datasets pequenos y no documentados pueden degradar capacidades generales.
-
 ## Requisitos de hardware
 
-- Pesos en precision completa (FP16/BF16) del modelo base de 3,2B: aproximadamente 6,5 GB solo de pesos, mas 1-2 GB de cache KV y activaciones; se recomienda un minimo de 8-10 GB de VRAM.
-- Cuantizacion de 8 bits: aproximadamente 3,5 GB de pesos; viable con 6 GB de VRAM.
-- Cuantizacion de 4 bits: aproximadamente 2,2 GB de pesos; viable con 4-6 GB de VRAM.
-- GPU de consumo compatibles: RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070/4080/4090, y equipos Apple Silicon con 16 GB de memoria unificada o mas. El modelo cabe con holgura en la mayoria de ellas.
-- GPU de datacenter: A100, H100, L40S y similares; sobredimensionadas para un modelo de este tamano salvo que se requiera un throughput muy alto con lotes grandes.
-- Formatos y despliegue: Transformers con PEFT si el repositorio contiene solo adaptadores; vLLM o TGI (la etiqueta `text-generation-inference` esta presente) si se dispone de pesos fusionados; llama.cpp u Ollama tras convertir el adaptador a GGUF con `convert_lora_to_gguf.py`, ya que no se publica GGUF nativo.
-- Nota importante: si el repositorio contiene unicamente adaptadores LoRA, es necesario descargar el modelo base y fusionarlos antes de usarlo con motores que no soporten adaptadores.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia en FP16: aproximadamente 6,4 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 8-10 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 3,5-4 GB.
+- VRAM estimada en cuantización de 4 bits (GGUF Q4): alrededor de 2-2,5 GB, aunque no se confirma la disponibilidad de pesos GGUF en el repositorio.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPUs de consumo: sí, en modelos con 8 GB o más de VRAM en FP16, y en 4-6 GB con cuantización.
+- Opciones de despliegue: transformers, text-generation-inference (tag declarado), llama.cpp u Ollama si se generan pesos GGUF (no confirmado), vLLM (compatible con arquitectura Llama).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de la columna "este modelo" proceden de la model card; los de los modelos alternativos provienen de su documentacion publica y no se han verificado con la informacion proporcionada. No existen resultados de benchmarks comparativos para el ajuste.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| rpg-combat-llama-3.2-3b | ~3,2B (base) | 128k en el base, no confirmado | apache-2.0 declarada | Hugging Face, repo de 0,1 GB | Sin evaluaciones, sin dataset documentado |
-| Llama 3.2 3B Instruct | ~3,2B | 128k | Llama 3.2 Community License | Hugging Face, ampliamente desplegado | Modelo base oficial, con evaluaciones publicadas |
-| Qwen2.5-3B-Instruct | ~3,1B | 32k nativo (ampliable con RoPE scaling) | Apache 2.0 (la mayoria de versiones) | Hugging Face | Alternativa multilingue con buen rendimiento en codigo |
-| Gemma 2 2B Instruct | ~2,6B | 8k | Gemma Terms of Use | Hugging Face | Modelo algo menor, con buenos resultados relativos en su categoria |
-| Phi-3.5-mini-instruct | ~3,8B | 128k | MIT | Hugging Face | Enfocado a razonamiento, algo mayor en parametros |
+| rpg-combat-llama-3.2-3b | 3,2B | No disponible | Apache 2.0 | Hugging Face | Ajuste fino de nicho, sin benchmarks |
+| Llama 3.2 3B Instruct (Meta) | 3,2B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, Meta | Modelo base, benchmarks públicos, soporte multilingüe |
+| Qwen2.5 3B Instruct | 3,1B | 32.768 tokens (128K en variantes) | Apache 2.0 | Hugging Face | Buen rendimiento en código y multilingüe |
+| Phi-3.5-mini Instruct | 3,8B | 128.000 tokens | MIT | Hugging Face | Fuerte en razonamiento y código para su tamaño |
+
+La comparativa se basa en características públicas de los modelos alternativos; no hay datos de rendimiento del modelo de marceliooo para contrastar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluaciones: no hay benchmarks, ni comparacion con el modelo base, ni analisis de regresion de capacidades.
-- Dataset de entrenamiento no documentado: se desconocen la procedencia, el idioma real de los datos y si hubo curacion. Es probable el sobreajuste a un dominio estrecho de tematica RPG y la degradacion de capacidades generales.
-- Riesgo de alucinacion alto: en modelos de 3B es mayor que en modelos de 7B o superiores, especialmente al generar reglas, estadisticas o nombres que no aparecen en el contexto.
-- Contexto nominal frente a contexto efectivo: aunque el modelo base declara 128.000 tokens, la capacidad real de recuperacion de informacion en ventanas largas de un modelo de 3B es limitada y empeora con el ajuste.
-- Idioma: solo ingles. No hay garantia de calidad en castellano ni en ningun otro idioma, pese a que el modelo subyacente tenga algo de multilingue.
-- Licencia: el autor declara Apache 2.0, pero el modelo base es Llama 3.2, distribuido bajo la Llama 3.2 Community License. Los trabajos derivados de Llama estan sujetos a esa licencia, que exige mantener la atribucion "Built with Llama", incluir una copia de la licencia y respetar la politica de uso aceptable, entre otras condiciones. Antes de un uso comercial hay que revisar esa compatibilidad, ya que una etiqueta Apache 2.0 puesta por el autor no sustituye a la licencia del modelo original.
-- Repositorio sin validacion: cero descargas y cero likes en el momento de la consulta. No hay evidencia de que el ajuste funcione segun lo que sugiere su nombre.
-- Posible perdida adicional: el entrenamiento se realizo sobre un base cuantizado a 4 bits, de modo que la fusion del adaptador con pesos en precision completa puede introducir diferencias respecto al comportamiento observado durante el entrenamiento.
-- Fechas de metadata atipicas (creacion y actualizacion el 2026-09-23), que dificultan situar temporalmente el modelo.
-- Soporte y mantenimiento: no hay indicios de que el autor vaya a mantener el repositorio ni de que responda a incidencias.
+- Ausencia total de benchmarks: no hay evidencia publicada de la calidad del ajuste ni de su degradación respecto al modelo base.
+- Dataset de entrenamiento no documentado: se desconoce la composición, el volumen y la calidad de los datos, lo que impide evaluar sesgos introducidos.
+- Riesgo de alucinación: como todo modelo de 3B, tiende a inventar detalles, especialmente en reglas de juegos o datos factuales.
+- Idioma limitado al inglés declarado: no se garantiza un rendimiento aceptable en castellano u otros idiomas.
+- Contexto no confirmado: no se especifica si conserva los 128.000 tokens del Llama 3.2 3B o si se ha reducido.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Llama 3.2 tiene su propia licencia comunitaria; conviene verificar la compatibilidad de obligaciones al redistribuir.
+- Modelo de nicho con 60 descargas y sin mantenimiento aparente: no hay garantías de soporte, actualizaciones ni corrección de errores.
+- No recomendado para producción sin evaluación propia: la falta de documentación y de pruebas hace arriesgado su despliegue en entornos críticos.
+- Posible degradación de capacidades del modelo base (tool calling, multilingüismo) tras el ajuste temático.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marceliooo/rpg-combat-llama-3.2-3b
-- Modelo base utilizado: https://huggingface.co/unsloth/llama-3.2-3b-instruct-unsloth-bnb-4bit
-- Repositorio de Unsloth (mencionado en la model card): https://github.com/unslothai/unsloth
-- Llama 3.2 3B Instruct oficial: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Libreria TRL, presente en los tags: https://github.com/huggingface/trl
-- Licencia de Llama 3.2: https://www.llama.com/llama3_2/license/
-- Documentacion de Llama 3.2: https://www.llama.com/llama3_2/
-- Articulo tecnico de la familia Llama 3 (referencia de arquitectura y entrenamiento): https://arxiv.org/abs/2407.21783
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/llama-3.2-3b-instruct-unsloth-bnb-4bit
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Librería TRL de Hugging Face: https://github.com/huggingface/trl
+- Modelo Llama 3.2 3B Instruct de Meta: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct

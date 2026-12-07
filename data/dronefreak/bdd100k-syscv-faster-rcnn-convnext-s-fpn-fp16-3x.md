@@ -2,53 +2,54 @@
 
 ## Resumen
 
-El modelo `dronefreak/bdd100k-syscv-faster-rcnn-convnext-s-fpn-fp16-3x` es un detector de objetos de dos etapas (Faster R-CNN) con backbone ConvNeXt-Small y cuello FPN, entrenado sobre el dataset de conduccion autonoma BDD100K. No es un modelo de lenguaje ni un modelo fundacional generativo: es un checkpoint de vision por computador para deteccion de objetos en escenas de trafico, con 66,7 millones de parametros y entrada nativa de 1280 x 720. Lo publica el usuario `dronefreak` como espejo (mirror) de un modelo del zoo oficial de SysCV (ETH Zurich), cuyo servidor de descargas `dl.cv.ethz.ch` esta caido; los pesos se recuperaron de una captura de Wayback Machine del 19 de febrero de 2025.
+Faster R-CNN ConvNeXt-S-FPN FP16 3x es un detector de objetos de dos etapas entrenado sobre BDD100K para diez clases de escenas de conduccion (peatones, ciclistas, vehiculos, semaforos y senales de trafico). Lo desarrolla el grupo SysCV de la ETH Zurich como parte de su zoo de modelos de referencia para BDD100K, y esta publicacion concreta es un espejo realizado por el usuario dronefreak que recupera los pesos originales desde la Wayback Machine, ya que el host oficial `dl.cv.ethz.ch` esta inactivo. El checkpoint combina un backbone ConvNeXt-S preentrenado en ImageNet con una FPN y la cabeza Faster R-CNN clasica, todo en mmdetection 2.x.
 
-El modelo resuelve la tarea de detectar las diez clases de BDD100K (peatón, ciclista, coche, camion, autobus, tren, motocicleta, bicicleta, semaforo y senal de trafico) en imagenes de conduccion diurna y nocturna. Su relevancia actual es practica: preserva un checkpoint de referencia de SysCV que ya no es descargable desde su origen, con un entorno fijado (PyTorch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2) y un script de inferencia para imagen, video y webcam. El autor declara un Box AP de 34,79 en validacion, coherente con la linea base de Faster R-CNN sobre BDD100K.
+El modelo resuelve la deteccion de objetos en imagenes de trafico con resolucion nativa de 1280 x 720, sin reescalado, lo que preserva objetos pequenos como senales y semaforos lejanos. Con 66,7 millones de parametros y un peso de repositorio de 1,3 GB, es un modelo compacto y desplegable en GPU de consumo. Su relevancia actual radica en que ofrece un baseline reproducible y verificado (MD5 de pesos coincidente con SysCV) para investigacion en conduccion autonoma, en un momento en el que los pesos originales no estan accesibles publicamente.
 
-Arquitectonicamente es un detector clasico de dos etapas: backbone convolucional ConvNeXt-S inicializado con pesos ImageNet, FPN para piramide de caracteristicas y cabecera Faster R-CNN. No hay innovaciones de decodificacion especulativa ni atencion lineal; la unica particularidad tecnica es el entrenamiento en precision mixta FP16 sobre el esquema de 36 epocas (3x) de mmdetection.
+La ficha describe un modelo de vision por computador, no un modelo de lenguaje: no genera texto ni mantiene conversaciones. Las secciones siguientes se adaptan a esa naturaleza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Faster R-CNN de dos etapas con backbone ConvNeXt-Small y FPN |
+| Arquitectura | Faster R-CNN de dos etapas con backbone ConvNeXt-S y FPN |
 | Parametros totales | 66.727.906 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision; entrada de imagen 1280 x 720) |
-| Tipos de cuantizacion | no disponible (pesos en FP16; no se documentan variantes GGUF, INT8 ni INT4) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | BDD100K (`license: other`), uso educativo, de investigacion y sin animo de lucro; la config de SysCV es Apache-2.0 |
-| Formato de pesos | safetensors (tambien `.pth` original; repo de 1,3 GB) |
+| Tipos de cuantizacion | FP16 en el checkpoint publicado; no se documentan otras variantes |
+| Idiomas soportados | no aplica (no procesa texto) |
+| Licencia | bdd100k (uso educativo, investigacion y sin animo de lucro); la config de SysCV es Apache-2.0 |
+| Formato de pesos | safetensors (mismos tensores que el `.pth` original); config en Python |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno estandar de mmdetection 2.x: un backbone ConvNeXt-Small (familia presentada en "A ConvNet for the 2020s", CVPR 2022, arXiv:2201.03545) inicializado con pesos ImageNet de OpenMMLab, un Feature Pyramid Network que agrega las salidas multiescala del backbone y una cabecera Faster R-CNN con RPN y ROI head. La entrada es la resolucion nativa de BDD100K, 1280 x 720, sin redimensionado, con normalizacion ImageNet (media y desviacion tipica estandar) en RGB.
+La arquitectura es un detector Faster R-CNN de dos etapas. El backbone es ConvNeXt-S, un ConvNet modernizado con kernels 7x7, normalizacion LayerNorm y diseño inspirado en Vision Transformer, inicializado con pesos ImageNet. Sobre el backbone se aplica una FPN que combina caracteristicas multi-escala, y sobre ella la cabeza Faster R-CNN con RPN y clasificador/regresor de cajas. La entrada es de 1280 x 720, el tamano nativo de BDD100K, con normalizacion ImageNet y sin reescalado.
 
-El entrenamiento usa el split train de BDD100K (70.000 imagenes) durante 36 epocas (esquema 3x), con AdamW a learning rate 0,0001, weight decay 0,05, decaimiento del learning rate en las epocas 27 y 33, batch de 32 (8 GPUs x 4 imagenes) y entrenamiento multi-escala con 6 escalas entre (1280, 600) y (1280, 720). Se emplea precision mixta FP16. No se documenta RLHF, DPO ni entrenamiento por preferencias, algo esperable en un detector. En test se aplica umbral de score 0,05, NMS con IoU 0,5 y un maximo de 100 cajas por imagen; el autor reporta 2,0 s por imagen en 8 hilos de CPU.
+El entrenamiento se realizo sobre el split train de BDD100K (70.000 imagenes) durante 36 epocas (esquema 3x), con AdamW, learning rate 0,0001, weight decay 0,05, decaimiento en las epocas 27 y 33, batch de 32 (8 GPU x 4) y precision FP16. Se empleo entrenamiento multi-escala con seis escalas entre (1280, 600) y (1280, 720). En test se usa umbral de score 0,05, NMS con IoU 0,5 y un maximo de 100 cajas por imagen. El espejo fija un entorno reproducible (torch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2, mmcls 0.25.0, Python 3.10) e incluye un script `infer.py` para imagen, carpeta, video o webcam.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de escenas de conduccion, con diez clases: pedestrian, rider, car, truck, bus, train, motorcycle, bicycle, traffic light y traffic sign.
-- Inferencia sobre imagen individual, carpeta de imagenes, fichero de video y webcam (via `infer.py`).
-- Salida en formato BDD100K mediante `--json out.json`, ademas de visualizacion con umbral de score configurable (por defecto 0,3).
-- Procesamiento de escenas diurnas y nocturnas (el autor valida con clips de dia y de noche).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
-- No tiene modo thinking, vision multimodal de entrada libre, audio ni generacion de texto.
+- Deteccion de objetos en imagenes de escenas de conduccion para diez clases: pedestrian, rider, car, truck, bus, train, motorcycle, bicycle, traffic light y traffic sign.
+- Inferencia sobre imagen suelta, carpeta de imagenes, fichero de video o webcam mediante `infer.py`.
+- Salida en formato BDD100K mediante la opcion `--json`.
+- Umbral de score configurable (`--score-thr`, por defecto 0,3) y NMS con IoU 0,5.
+- Procesamiento a resolucion nativa 1280 x 720, adecuado para objetos pequenos y lejanos.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision.
+- No dispone de modo thinking, vision adicional, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Deteccion de peatones y vehiculos en pipelines de conduccion autonoma: el modelo entrega cajas con clase y score sobre imagenes de 1280 x 720, adecuado como baseline de percepcion o para comparar con detectores mas modernos.
-- Anotacion asistida de datasets de trafico: ejecutar `infer.py` sobre carpetas de imagenes y exportar con `--json out.json` en formato BDD100K permite preetiquetar y revisar manualmente, reduciendo el coste de anotacion.
-- Investigacion academica en deteccion sobre BDD100K: sirve como referencia reproducible de Faster R-CNN + ConvNeXt-S con configuracion fijada, util para experimentos de ablacion.
-- Analisis de video de trafico: el script acepta ficheros de video y limita frames con `--max-frames`, lo que permite procesar clips de camara de vigilancia o dashcam y contar objetos por frame.
-- Prototipado en CPU sin GPU: el autor reporta 2,0 s por imagen con 8 hilos de CPU, suficiente para demos, validacion cualitativa y pruebas de integracion en entornos sin acelerador.
-- Pruebas de robustez dia/noche: al estar entrenado sobre BDD100K, que incluye escenas nocturnas, permite evaluar el comportamiento del detector en condiciones de iluminacion adversas antes de adoptar modelos mayores.
-- Reproduccion de resultados de SysCV: el repo incluye las predicciones y scores de validacion archivados en `original/`, lo que facilita verificar el AP declarado sin reentrenar.
+- Investigacion en conduccion autonoma: sirve como baseline reproducible para comparar detectores sobre BDD100K, con pesos verificados por MD5 y configuracion fijada, lo que facilita la replicacion de resultados.
+- Deteccion de peatones y ciclistas en sistemas de asistencia a la conduccion: el modelo identifica estas clases con AP especifico (37,6 y 29,6 respectivamente) y puede integrarse en pipelines de percepcion para alertas de colision.
+- Analisis de video de trafico: `infer.py` acepta ficheros de video y webcam, lo que permite procesar grabaciones de camaras de vigilancia o vehiculos para extraer detecciones por fotograma.
+- Auditoria y etiquetado asistido de datasets: la salida en formato BDD100K (`--json`) permite preanotar imagenes nuevas y revisarlas manualmente, reduciendo el coste de anotacion.
+- Deteccion de semaforos y senales de trafico: con AP de 25,5 y 40,6 respectivamente, es util para sistemas de interpretacion de senalizacion en entornos urbanos.
+- Prototipado en GPU de consumo: con 66,7 millones de parametros y 0,09 s/imagen en una RTX 4070 SUPER, permite iterar rapidamente en estaciones de trabajo sin hardware de datacenter.
+- Educacion y docencia: el entorno fijado y el script de inferencia lo convierten en un ejemplo practico de despliegue de mmdetection 2.x con pesos reales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (procedentes de los ficheros de score de SysCV; no verificados de forma independiente):
+Resultados de Box AP (%) en BDD100K segun SysCV (ficheros de score del autor original):
 
 | Split | AP | AP50 | AP75 | APs | APm | APl |
 |---|---|---|---|---|---|---|
@@ -57,48 +58,60 @@ Resultados declarados por el autor (procedentes de los ficheros de score de SysC
 
 AP por clase en validacion:
 
-| pedestrian | rider | car | truck | bus | train | motorcycle | bicycle | traffic light | traffic sign |
-|---|---|---|---|---|---|---|---|---|---|
-| 37,6 | 30,4 | 52,6 | 47,6 | 51,0 | 4,5 | 28,5 | 29,6 | 25,5 | 40,6 |
+| Clase | AP |
+|---|---|
+| pedestrian | 37,6 |
+| rider | 30,4 |
+| car | 52,6 |
+| truck | 47,6 |
+| bus | 51,0 |
+| train | 4,5 |
+| motorcycle | 28,5 |
+| bicycle | 29,6 |
+| traffic light | 25,5 |
+| traffic sign | 40,6 |
 
-El autor documenta una verificacion de fidelidad: sobre 20 imagenes aleatorias de validacion, 21 de las 665 cajas publicadas por SysCV son identicas en esta copia y 664 coinciden con IoU >= 0,5 (esta copia produce 667 cajas), con una diferencia maxima de score de 0,0619. El MD5 de los pesos (`fe84d5e46664cfda6a37b1a2a2bcf76b`) coincide con el de SysCV y todas las claves cargan en su configuracion. No se han publicado comparaciones con otros detectores en la informacion disponible.
+El model-index declara un Box AP de 34,79 en validacion, marcado como no verificado. La model card documenta una verificacion de reproducibilidad: en GPU (RTX 4070 SUPER, CUDA 11.8, TF32 desactivado) sobre 20 imagenes de validacion, 664 de las 665 cajas coinciden con las predicciones de SysCV a IoU >= 0,5 y las puntuaciones difieren en menos de 0,06; en CPU, 664 de 665 coinciden tambien. La causa de la discrepancia en una caja no se conoce.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 66,7 M de parametros en FP16 (unos 133 MB de pesos) y entrada de 1280 x 720, el consumo dominante son las activaciones, no los pesos.
-- GPU recomendadas: no documentadas por el autor; el entorno fijado usa CUDA 11.8 (`env/requirements-cu118.txt`) y el autor indica que el entorno CUDA no ha sido probado.
-- Cabe en GPU de consumo: si, por tamano de pesos (unos 133 MB en FP16); no se aportan mediciones de VRAM reales.
-- Opciones de despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2, mmcls 0.25.0 y PyTorch 2.0.1 sobre Python 3.10, instalado en un entorno virtual limpio (`uv venv`). No se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: 2,0 s por imagen en 8 hilos de CPU, segun el autor; sin datos de latencia en GPU.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 66,7 millones de parametros en FP16 y entrada 1280 x 720, el peso de los pesos ronda los 133 MB, por lo que la VRAM necesaria es moderada y dominada por las activaciones.
+- GPU recomendadas: el autor reporta 0,09 s/imagen en una RTX 4070 SUPER; cualquier GPU con al menos 8 GB de VRAM deberia ser suficiente para inferencia.
+- Cabe en GPU de consumo: si, se ha verificado en una RTX 4070 SUPER; tambien funciona en CPU (2,0 s/imagen con 8 hilos).
+- Opciones de despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2 y mmcls 0.25.0; el repositorio incluye entornos `requirements-cu118.txt` y `requirements-cpu.txt` y el script `infer.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 0,09 s/imagen en RTX 4070 SUPER (aproximadamente 11 imagenes/s); 2,0 s/imagen en CPU con 8 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | AP en BDD100K val | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (Faster R-CNN + ConvNeXt-S + FPN) | 66,7 M | 1280 x 720 | 34,8 | BDD100K (uso educativo/investigacion) | Hugging Face (espejo) |
-| Otros detectores del zoo SysCV BDD100K | no disponible | no disponible | no disponible | Apache-2.0 (config) | Servidor original `dl.cv.ethz.ch` caido |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de resultados de otros detectores sobre BDD100K con los que comparar de forma rigurosa. La comparativa se limita a caracteristicas estructurales conocidas del propio modelo y de alternativas genericas de la misma categoria:
 
-No se dispone en la informacion proporcionada de resultados de otros detectores sobre BDD100K para establecer una comparacion cuantitativa fiable.
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Faster R-CNN ConvNeXt-S-FPN (este) | 66,7 M | 1280 x 720 | bdd100k (no comercial) | Hugging Face (espejo) |
+| Faster R-CNN ResNet-50-FPN (mmdetection) | no disponible | variable | Apache-2.0 | openmmlab |
+| YOLOv8 (Ultralytics) | no disponible | variable | AGPL-3.0 / comercial | Ultralytics |
+| DETR (ResNet-50) | no disponible | variable | Apache-2.0 | Hugging Face |
+
+No se han publicado en la informacion disponible resultados comparativos de estos modelos sobre BDD100K, por lo que no se ofrece una comparacion de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre BDD100K: el dominio se limita a escenas de conduccion; el rendimiento fuera de ese dominio (interiores, imagenes aereas, otros paises) no esta caracterizado.
-- Clases muy desequilibradas: el AP de `train` es de 4,5, practicamente inutilizable en produccion; `traffic light` (25,5) y `motorcycle` (28,5) tambien son debiles.
-- AP global moderado (34,8 en val): no es un detector de ultima generacion; para produccion conviene evaluar alternativas mas recientes.
-- Licencia restrictiva: los pesos caen bajo la licencia de BDD100K (uso educativo, de investigacion y sin animo de lucro); el uso comercial requiere revisar `LICENSE.txt` y probablemente licencias adicionales.
-- Es un espejo no oficial: el autor advierte que la copia es "cercana, no exacta" respecto a SysCV (diferencias de score de hasta 0,0619) y que la causa no se investigo.
-- Entorno CUDA no probado por el autor; el script de inferencia se valido en CPU. Riesgo de incompatibilidades con versiones modernas de PyTorch o mmdetection (el stack esta fijado a versiones de 2023).
-- Entorno de mmdetection 2.x, en fin de vida: requiere un entorno virtual limpio y no es compatible con mmdetection 3.x.
-- Riesgo de falsos negativos y positivos en condiciones de baja iluminacion, oclusion o clima adverso, no cuantificado en la model card.
-- El video de demostracion fue revisado frame a frame para evitar matriculas legibles y rostros identificables, pero no se documentan garantias de privacidad en inferencia sobre datos propios.
+- Licencia BDD100K: uso educativo, de investigacion y sin animo de lucro; el uso comercial requiere atencion a los terminos del dataset y del modelo.
+- El modelo solo detecta diez clases de BDD100K; cualquier objeto fuera de esas categorias no sera reconocido.
+- Rendimiento muy bajo en la clase train (AP 4,5), probablemente por escasez de ejemplos; no es fiable para esa categoria.
+- AP bajo en objetos pequenos (APs 16,9 en validacion), lo que limita la deteccion de senales y semaforos muy lejanos.
+- Riesgo de falsos positivos y negativos en condiciones de baja iluminacion, lluvia o desenfoque, no cuantificado en la informacion disponible.
+- El checkpoint es un espejo no oficial recuperado de la Wayback Machine; aunque el MD5 coincide con el original, la disponibilidad futura del host original no esta garantizada.
+- La discrepancia de una caja frente a las predicciones de SysCV no esta explicada y debe tenerse en cuenta en comparaciones estrictas.
+- Entorno fijado a versiones antiguas (mmdetection 2.x, torch 2.0.1); la integracion con stacks modernos puede requerir adaptaciones.
+- No procesa texto ni mantiene conversaciones; no debe evaluarse con criterios de modelos de lenguaje.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-syscv-faster-rcnn-convnext-s-fpn-fp16-3x
-- Licencia: https://huggingface.co/dronefreak/bdd100k-syscv-faster-rcnn-convnext-s-fpn-fp16-3x/blob/main/LICENSE.txt
-- Zoo de modelos SysCV (ETH Zurich): https://github.com/SysCV/bdd100k-models/tree/main/det
-- Config de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/faster_rcnn_convnext-s_fpn_fp16_3x_det_bdd100k.py
-- Paper de ConvNeXt: https://arxiv.org/abs/2201.03545
-- Dataset BDD100K: https://huggingface.co/dronefreak/BDD100K
-- Pesos ImageNet de ConvNeXt-Small (OpenMMLab): https://download.openmmlab.com/mmclassification/v0/convnext/downstream/convnext-small_3rdparty_32xb128-noema_in1k_20220301-303e75e3.pth
+- Repositorio SysCV bdd100k-models: https://github.com/SysCV/bdd100k-models/tree/main/det
+- Config original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/faster_rcnn_convnext-s_fpn_fp16_3x_det_bdd100k.py
+- Paper ConvNeXt (arXiv 2201.03545): https://arxiv.org/abs/2201.03545
+- Licencia del modelo: https://huggingface.co/dronefreak/bdd100k-syscv-faster-rcnn-convnext-s-fpn-fp16-3x/blob/main/LICENSE.txt
+- Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
+- Pesos ImageNet del backbone: https://download.openmmlab.com/mmclassification/v0/convnext/downstream/convnext-small_3rdparty_32xb128-noema_in1k_20220301-303e75e3.pth

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "chay48/machineone",
+  "slug": "chay48-machineone",
+  "author": "chay48",
+  "url": "https://huggingface.co/chay48/machineone",
+  "created_at": "2026-12-07T08:06:38.000Z",
+  "updated_at": "2026-12-07T08:26:05.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "loopedtransformer",
+    "microlanguagemodel",
+    "experimental",
+    "fill-mask",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "dataset:Salesforce/wikitext",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 25272477,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

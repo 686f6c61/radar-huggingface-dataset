@@ -2,89 +2,88 @@
 
 ## Resumen
 
-`goelansh/gsm8ksft-llama3.2-1B-lora` es un adaptador LoRA publicado en Hugging Face por el usuario goelansh, según la convención de nombres empleada, un ajuste fino supervisado (SFT) sobre el modelo base Llama 3.2 de 1B parámetros orientado a la resolución de problemas matemáticos de tipo GSM8K. El repositorio tiene un tamaño de 0,1 GB, coherente con un conjunto de pesos de adaptador de bajo rango y no con un modelo completo. La model card es la plantilla automática de Hugging Face y no contiene información sustantiva: no se documentan datos de entrenamiento, hiperparámetros ni resultados de evaluación.
+`goelansh/gsm8ksft-llama3.2-1B-lora` es un adaptador LoRA entrenado por el usuario goelansh sobre el modelo base `meta-llama/Llama-3.2-1B` de Meta. Por el nombre del repositorio se deduce que el ajuste fino se ha realizado sobre el conjunto de datos GSM8K, un benchmark de problemas aritméticos de primaria expresados en lenguaje natural, con el objetivo de mejorar la capacidad de razonamiento matemático del modelo base. El resultado es un adaptador PEFT que debe combinarse con el modelo base para su uso.
 
-El interés de esta ficha es limitado pero real para quien investigue recetas de ajuste fino eficiente en modelos pequeños: un LoRA sobre un transformer de 1B parámetros permite evaluar si el razonamiento aritmético de un modelo de bolsillo mejora con SFT sobre un corpus de problemas de primaria. No obstante, la ausencia total de documentación, de métricas y de licencia explícita hace que no sea apto para producción sin una evaluación propia y una verificación jurídica previa.
+El modelo es relevante en el contexto de la investigación aplicada sobre modelos pequeños: Llama 3.2 1B es un transformer decoder-only de aproximadamente 1.240 millones de parámetros con una ventana de contexto de 128.000 tokens, y este adaptador demuestra cómo el ajuste fino con LoRA puede especializar modelos de ese tamaño en tareas de razonamiento aritmético con un coste computacional bajo. El repositorio ocupa apenas 0,1 GB, lo que confirma que solo contiene los pesos del adaptador y no el modelo completo.
 
-La información disponible no permite confirmar la arquitectura exacta del adaptador ni el dataset utilizado más allá de lo que sugiere el identificador del repositorio. Todo lo que sigue distingue explícitamente entre datos verificados en el Hub y datos inferidos o no disponibles.
+La model card no aporta información sustancial: es la plantilla por defecto de Hugging Face con todos los campos marcados como "[More Information Needed]". Los datos disponibles se limitan a los metadatos del repositorio, la relación con el modelo base y la librería utilizada (PEFT 0.21.2). No hay documentación sobre hiperparámetros, composición del dataset ni resultados de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer decoder-only (modelo base Llama 3.2 1B, inferido del identificador del repositorio; no confirmado en la model card) |
-| Parametros totales | No disponible para el adaptador; el modelo base Llama 3.2 1B tiene aproximadamente 1.240 millones de parámetros (dato del modelo base, no del adaptador) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en el repositorio; el modelo base Llama 3.2 1B soporta 131.072 tokens según su model card oficial |
-| Tipos de cuantizacion | No disponible; al ser un adaptador LoRA, la cuantización se aplica al modelo base (por ejemplo, 4 bits o 8 bits) y el adaptador se mantiene en fp16/bf16 |
-| Idiomas soportados | No disponible en el repositorio; el modelo base Llama 3.2 declara soporte oficial para inglés, alemán, francés, italiano, portugués, hindi, español y tailandés |
-| Licencia | No disponible en el repositorio; el modelo base Llama 3.2 se distribuye bajo Llama 3.2 Community License |
-| Formato de pesos | Safetensors (tag `safetensors` del Hub); pesos del adaptador LoRA, no del modelo completo |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only (Llama 3.2 1B) |
+| Parametros totales | No disponible (el modelo base Llama 3.2 1B tiene aproximadamente 1.240 millones; el adaptador LoRA ocupa 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible para el adaptador; el modelo base Llama 3.2 1B soporta 128.000 tokens |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizacion estandar de Llama 3.2, pero no se documenta) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA (Low-Rank Adaptation) que se aplica sobre un modelo base Llama 3.2 de 1B parámetros. Llama 3.2 1B es un transformer decoder-only con normalización RMSNorm, activación SwiGLU, atención con RoPE y atención agrupada (GQA), diseñado por Meta para inferencia en dispositivo. El adaptador en sí no modifica la arquitectura: añade matrices de bajo rango en determinadas capas lineales, lo que reduce drásticamente el número de parámetros entrenables y el tamaño del artefacto (0,1 GB en el Hub).
+El adaptador se construye sobre Llama 3.2 1B, un transformer decoder-only con atención por grupos (GQA), RoPE y activación SwiGLU, entrenado originalmente por Meta. El adaptador utiliza la técnica LoRA (Low-Rank Adaptation), que congela los pesos del modelo base e inyecta matrices de bajo rango en determinadas capas, reduciendo drásticamente el número de parámetros entrenables. La librería declarada es PEFT 0.21.2.
 
-No se dispone de información sobre el procedimiento de entrenamiento: ni el número de pasos, ni el rango del LoRA, ni la tasa de aprendizaje, ni la composición exacta del dataset. El identificador `gsm8ksft` sugiere un ajuste fino supervisado sobre GSM8K (Grade School Math 8K), un corpus de unos 8.500 problemas matemáticos de primaria con soluciones paso a paso, pero esta correspondencia no está confirmada en la model card. Tampoco hay evidencia de RLHF, DPO ni de ninguna innovación técnica adicional. La referencia `arxiv:1910.09700` que aparece en los tags corresponde al artículo de Lacoste et al. sobre el cálculo de emisiones de carbono en aprendizaje automático, citado en la plantilla estándar de model card, y no a un artículo sobre este modelo.
+El nombre del repositorio indica que el ajuste fino se realizó sobre GSM8K (Grade School Math 8K), un dataset de aproximadamente 8.500 problemas matemáticos de primaria con soluciones paso a paso. No obstante, la model card no especifica el número de épocas, la tasa de aprendizaje, el rango de LoRA, el módulo objetivo ni el número de tokens de entrenamiento. Tampoco se documenta si se aplicaron técnicas de RLHF, DPO o decodificación especulativa. Toda la información sobre el procedimiento de entrenamiento está marcada como no disponible en la model card.
 
 ## Capacidades
 
-- Generación de texto y razonamiento aritmético de nivel escolar, presumiblemente reforzado por el ajuste sobre problemas tipo GSM8K (inferido, no verificado).
-- Resolución de problemas matemáticos con pasos intermedios, si el entrenamiento siguió el formato de cadena de pensamiento habitual en GSM8K.
-- Herencia de las capacidades del modelo base Llama 3.2 1B: generación de texto general, comprensión lectora básica y cierto soporte de instrucciones.
-- Soporte de tool calling: no documentado en el adaptador; el modelo base Llama 3.2 incluye plantillas de tool calling, pero no hay garantía de que el ajuste las preserve.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas para el adaptador; las del modelo base dependen de la licencia y de la model card de Meta.
+- Generación de texto condicionada al modelo base Llama 3.2 1B.
+- Razonamiento aritmético básico: el ajuste sobre GSM8K sugiere especialización en problemas matemáticos de primaria, aunque no hay evaluación publicada que lo confirme.
+- Resolución de problemas paso a paso: presumiblemente entrenado para producir cadenas de razonamiento numérico, dado el formato de GSM8K.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el modelo base Llama 3.2 soporta oficialmente ocho idiomas, pero el adaptador no documenta su comportamiento multilingüe).
 - Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluación de recetas de ajuste fino eficiente: el adaptador sirve como referencia para reproducir un pipeline de SFT con LoRA sobre un modelo de 1B parámetros y comparar la curva de aprendizaje en tareas aritméticas.
-- Investigación sobre razonamiento matemático en modelos pequeños: permite estudiar hasta qué punto un modelo de 1B parámetros puede internalizar patrones de resolución de problemas de primaria tras un ajuste ligero.
-- Generación de datos sintéticos de razonamiento: el modelo puede producir cadenas de solución que sirvan como semilla para destilación o para ampliar un corpus de entrenamiento, siempre con revisión humana.
-- Prototipado educativo: tutores automáticos de matemáticas básicas en entornos controlados, con validación de las respuestas por un verificador simbólico.
-- Comparación de adaptadores: al ser un artefacto pequeño, es útil para experimentos de merging de LoRAs o de evaluación de olvido catastrófico frente al modelo base.
-- Pruebas de integración con `transformers` y `peft`: sirve para validar flujos de carga de adaptadores, serialización y despliegue en infraestructura propia antes de invertir en modelos mayores.
+- Investigación sobre ajuste fino eficiente: el adaptador sirve como ejemplo reproducible de cómo especializar un modelo de 1B con LoRA en una tarea concreta con un repositorio de 0,1 GB, útil para estudiar el impacto del ajuste de bajo rango en modelos pequeños.
+- Evaluación comparativa de razonamiento matemático: permite medir la ganancia de un adaptador LoRA sobre GSM8K frente al modelo base sin ajustar, en entornos de investigación académica.
+- Prototipado de tutores aritméticos: para experimentar con asistentes que resuelvan problemas de primaria paso a paso, siempre que se valide empíricamente la calidad de las respuestas.
+- Generación de datos sintéticos de razonamiento: el adaptador puede emplearse para producir cadenas de solución que sirvan como datos de entrenamiento para modelos mayores, con revisión humana posterior.
+- Docencia y demostraciones: por su tamaño reducido, es adecuado para talleres sobre PEFT y LoRA donde se muestre el ciclo completo de carga del modelo base, aplicación del adaptador y evaluación.
+- Pruebas de integración en pipelines PEFT: útil para validar flujos de carga de adaptadores con `PeftModel.from_pretrained` y su combinación con el tokenizador de Llama 3.2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de GSM8K, MMLU, HumanEval ni ninguna otra evaluación, ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA en sí ocupa del orden de 0,1 GB; el modelo base Llama 3.2 1B requiere aproximadamente 2,5 GB en fp16, 1,3 GB en cuantización de 4 bits y 0,7 GB en cuantización de 8 bits (estimaciones para el modelo base, no verificadas en el repositorio).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para fp16 y 2 GB para 4 bits; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas, aunque las dos últimas están sobredimensionadas para un modelo de 1B.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU dedicadas de los últimos cinco años, e incluso en CPU con llama.cpp en cuantización de 4 bits.
-- Opciones de despliegue: `transformers` con `peft` para cargar el adaptador, `vLLM` y `TGI` con soporte de LoRA, `llama.cpp` y `Ollama` tras convertir el modelo fusionado a GGUF.
-- Latencia y throughput estimados: no disponibles para este adaptador; para el modelo base de 1B en una RTX 4090 se pueden esperar decenas de tokens por segundo, pero no hay mediciones publicadas en el repositorio.
+- VRAM estimada para inferencia: el adaptador en sí ocupa 0,1 GB; el modelo base Llama 3.2 1B requiere aproximadamente 2,5 GB en fp16 y alrededor de 1 GB en cuantización de 4 bits.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM puede ejecutar el modelo base en fp16; una RTX 3060, RTX 4060 o superior es suficiente. Para cuantización de 4 bits basta con 2 GB de VRAM.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU dedicadas modernas e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers + PEFT para cargar el adaptador; llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF; vLLM y TGI son compatibles con Llama 3.2 1B, aunque la carga de adaptadores LoRA en estos servidores requiere configuración adicional.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo base, se espera una latencia baja en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goelansh/gsm8ksft-llama3.2-1B-lora | Adaptador LoRA sobre 1B | No disponible (base: 131.072) | SFT matemático (inferido) | No disponible | Hugging Face, 0 descargas |
-| Llama 3.2 1B Instruct (Meta) | 1.240 M | 131.072 | Modelo base con instrucciones | Llama 3.2 Community License | Hugging Face, ampliamente usado |
-| Qwen2.5-Math-1.5B-Instruct | 1.500 M | 32.768 | Especializado en matemáticas | Apache 2.0 | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1.700 M | 8.192 | Modelo pequeño generalista | Apache 2.0 | Hugging Face |
+| goelansh/gsm8ksft-llama3.2-1B-lora | Adaptador sobre 1B | No disponible (base: 128k) | GSM8K (presunta) | No disponible | Hugging Face |
+| meta-llama/Llama-3.2-1B | 1,24B | 128.000 tokens | Generalista | Llama 3.2 Community License | Hugging Face |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 128.000 tokens | Instrucciones y diálogo | Llama 3.2 Community License | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Instrucciones y matemáticas | Apache 2.0 | Hugging Face |
 
-La comparación es orientativa: el adaptador de goelansh no publica métricas, por lo que no puede situarse objetivamente frente a Qwen2.5-Math o SmolLM2 en tareas matemáticas. Su principal ventaja es el tamaño reducido del artefacto y su compatibilidad con el ecosistema Llama; su principal desventaja es la falta de documentación y de licencia explícita.
+La comparación con el modelo base es la más directa: el adaptador no puede evaluarse de forma aislada y su valor depende de la mejora que aporte sobre Llama 3.2 1B en GSM8K, dato que no se ha publicado. Frente a Qwen2.5-1.5B-Instruct, que ya incorpora capacidades matemáticas en su entrenamiento, este adaptador carece de métricas públicas que permitan establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automática de Hugging Face y no documenta nada: ni datos, ni hiperparámetros, ni evaluación, ni uso previsto.
-- No se declara licencia en el repositorio. El adaptador deriva presumiblemente de Llama 3.2, cuya licencia comunitaria impone restricciones de uso comercial y obligaciones de atribución que deben verificarse antes de cualquier despliegue.
-- No hay evidencia de evaluación: no se puede afirmar que el ajuste mejore el rendimiento en GSM8K ni que no degrade otras capacidades del modelo base.
-- Riesgo de olvido catastrófico: un SFT sobre un corpus estrecho puede deteriorar el comportamiento conversacional general del modelo base.
-- Riesgo de alucinación en pasos intermedios: los modelos pequeños de 1B parámetros cometen errores aritméticos con frecuencia, incluso tras ajuste fino.
-- Idiomas: el ajuste probablemente se realizó en inglés (GSM8K es un corpus en inglés), por lo que el rendimiento en castellano puede ser deficiente.
-- Sin descargas ni likes en el momento de la consulta: no hay señal de validación por parte de la comunidad.
-- Uso en producción no recomendado sin una evaluación propia reproducida y una revisión legal de la licencia del modelo base.
+- La model card está vacía: no hay información sobre sesgos, riesgos, datos de entrenamiento ni evaluación, lo que impide auditar el adaptador.
+- Riesgo de alucinación: al ser un modelo de 1B ajustado sobre un dataset acotado, es probable que generalice mal fuera de la distribución de GSM8K y que produzca razonamientos aritméticos incorrectos con apariencia de plausibilidad.
+- El nombre del repositorio sugiere entrenamiento en GSM8K, pero no se confirma en la documentación; cualquier uso en producción debe validarse empíricamente.
+- Licencia no disponible: no se puede determinar si el uso comercial está permitido. Además, el adaptador hereda las restricciones de la Llama 3.2 Community License del modelo base.
+- Idiomas no documentados: el adaptador podría degradar el comportamiento multilingüe del modelo base si el ajuste se realizó solo en inglés.
+- Sin métricas de evaluación: no hay evidencia publicada de que el ajuste mejore el rendimiento frente al modelo base en GSM8K.
+- Fecha de creación futura (2026-11-26) en los metadatos: conviene verificar la integridad del repositorio antes de usarlo.
+- El adaptador requiere cargar el modelo base por separado; no es un modelo autónomo y no puede desplegarse sin `meta-llama/Llama-3.2-1B`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/goelansh/gsm8ksft-llama3.2-1B-lora
-- Modelo base Llama 3.2 1B (Meta): https://huggingface.co/meta-llama/Llama-3.2-1B
-- Artículo citado en los tags (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Dataset GSM8K (referencia): https://huggingface.co/datasets/openai/gsm8k
-- Librería PEFT para cargar adaptadores LoRA: https://github.com/huggingface/peft
-- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
+- Paper de LoRA (referenciado en los tags): https://arxiv.org/abs/1910.09700
+- Librería PEFT: https://huggingface.co/docs/peft
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k

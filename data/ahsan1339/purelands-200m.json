@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "ahsan1339/PureLands-200M",
+  "slug": "ahsan1339-purelands-200m",
+  "author": "ahsan1339",
+  "url": "https://huggingface.co/ahsan1339/PureLands-200M",
+  "created_at": "2026-12-07T09:31:35.000Z",
+  "updated_at": "2026-12-07T12:12:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "purelands",
+    "text-generation",
+    "pretrained",
+    "from-scratch",
+    "muon",
+    "custom_code",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 201079680,
+  "parameters_human": "201.1M",
+  "storage_bytes": 804335768,
+  "storage_human": "804 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag (validation, 10,042)",
+      "metric": null,
+      "value": 32.05
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag (validation, 10,042)",
+      "metric": null,
+      "value": 29.7
+    }
+  ],
+  "sources": []
+}

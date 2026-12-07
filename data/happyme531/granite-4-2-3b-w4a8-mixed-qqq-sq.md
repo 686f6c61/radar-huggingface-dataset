@@ -2,118 +2,98 @@
 
 ## Resumen
 
-Granite-4.2-3B-W4A8-Mixed-QQQ-SQ es una version cuantizada tras entrenamiento (post-training quantization) del modelo ibm-granite/granite-4.2-3b de IBM, publicada por el usuario independiente happyme531 en Hugging Face. No se trata de un modelo nuevo: conserva la arquitectura original `GraniteForCausalLM`, la plantilla de chat nativa y los 3.659.737.600 parametros del modelo base, pero reduce el payload de tensores a 2.910 GiB mediante una mezcla de pesos W4 y W8 por canal y activaciones INT8 dinamicas por token.
+Granite-4.2-3B-W4A8-Mixed-QQQ-SQ es una versión cuantizada tras entrenamiento del modelo ibm-granite/granite-4.2-3b, publicada por el desarrollador independiente happyme531. No es un modelo nuevo: es un checkpoint derivado que conserva la arquitectura original `GraniteForCausalLM` (3.659.737.600 parámetros totales) y su plantilla de chat nativa, pero sustituye los pesos BF16 por una mezcla de pesos INT4 e INT8 en las capas lineales del decodificador, manteniendo embeddings y el resto de parámetros en BF16.
 
-El problema que resuelve es el de reducir el coste de memoria y de computo de un modelo de 3,66B de parametros sin reentrenar ni alterar el comportamiento conversacional, aplicando SmoothQuant (alpha=0.3) seguido de QQQ para elegir el ancho de bit de cada capa. De los elementos de peso de las capas Linear del decoder, el 50,67% queda en W4, mientras que `lm_head` y un conjunto de proyecciones sensibles se mantienen en W8 para preservar precision.
+El objetivo del checkpoint es permitir la ejecución del modelo en la NPU del SoC Rockchip RK3588 mediante el motor de inferencia open source open_rknpu2_lm_infer, también del mismo autor. Para ello se aplica SmoothQuant con alpha=0.3 seguido de QQQ (Quantization with QuIP-style optimization), con cuantización simétrica por canal de salida para pesos y cuantización dinámica por token INT8 para activaciones. El resultado es un payload tensorial de 2,910 GiB, sensiblemente inferior a los aproximadamente 7 GB del modelo original en BF16.
 
-Es relevante ahora porque permite ejecutar un modelo de la familia Granite 4.2 en GPUs de consumo y en entornos con VRAM limitada, con una degradacion medida y acotada: la perplejidad en WikiText-2 sube un 7,10% respecto a los pesos BF16 originales. La publicacion incluye herramientas de cuantizacion reproducibles, la mascara exacta de capas W8 y el desglose del protocolo de evaluacion.
+La relevancia de esta ficha es doble: por un lado documenta una técnica de cuantización mixta W4/W8 poco habitual (solo el 50,67% de los elementos lineales del decodificador son W4, con `lm_head` y proyecciones sensibles en W8); por otro, muestra el coste medido en calidad frente al modelo original, con un aumento de perplejidad en WikiText-2 del 7,10% y una variación mínima en GSM8K (84/100 frente a 83/100). La licencia Apache 2.0 del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `GraniteForCausalLM` (modelo causal, denso) |
-| Parametros totales | 3.659.737.600 (~3,66B) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no disponible (no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | Pesos W4/W8 simetricos por canal de salida (escalas FP32); activaciones INT8 dinamicas por token (`maxabs/127`); embeddings y parametros restantes en BF16; SmoothQuant alpha=0.3 + QQQ |
-| Idiomas soportados | en (ingles), zh (chino) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con formato compressed-tensors `pack-quantized` |
-| Capas Linear cuantizadas | 76 en W4 / 205 en W8 |
-| Payload de tensores | 2,910 GiB |
-| Tamano del repositorio | 3,1 GB |
-| Ajustes QQQ | group size `-1`, block size `128`, damping `0.01`, `actorder=False` |
-
-Proyecciones mantenidas en W8: `lm_head`; proyecciones q/k/v/o de las 40 capas; todas las proyecciones MLP de las capas 0-9 y las proyecciones MLP down de las capas 26-39 (indices desde cero).
+| Arquitectura | `GraniteForCausalLM` (transformer decoder-only) |
+| Parametros totales | 3.659.737.600 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | SmoothQuant alpha=0.3 + QQQ; pesos simetricos por canal de salida W4/W8 con escalas FP32; activaciones INT8 dinamicas por token (`maxabs/127`); embeddings y resto de parametros en BF16 |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con `compressed-tensors` en modo `pack-quantized` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una derivada cuantizada del modelo base, no un reentrenamiento. La arquitectura subyacente es la del modelo `ibm-granite/granite-4.2-3b`, expuesta en Transformers como `GraniteForCausalLM`; los detalles internos de la arquitectura del modelo base (tipo de atencion, componentes hibridos, numero de capas y dimensiones) no se detallan en la informacion proporcionada. El proceso de cuantizacion conserva los multiplicadores de atencion, embedding, residual y logits de Granite.
+El checkpoint mantiene la arquitectura del modelo base: un transformer decoder-only de tipo `GraniteForCausalLM` con 40 capas. La cuantización se aplica exclusivamente a las capas lineales del decodificador: 76 capas quedan en W4 y 205 en W8. Las proyecciones asignadas a W8 son `lm_head`, las proyecciones q/k/v/o de las 40 capas y todas las proyecciones MLP de las capas 0 a 9, además de las proyecciones down del MLP en las capas 26 a 39. El resto de proyecciones MLP se cuantiza a W4. Los índices de capa empiezan en cero.
 
-El pipeline aplicado es SmoothQuant con alpha=0.3, estimado sobre las mismas 416 observaciones de calibracion, seguido del solver QQQ (revision documentada en las herramientas de cuantizacion, codigo upstream de HandH1998/QQQ). Los pesos se almacenan simetricos por canal de salida con escalas en FP32, mientras que las activaciones se cuantizan dinamicamente por token a INT8 con esquema `maxabs/127`. La seleccion de anchos de bit W4/W8 se realizo sobre ventanas de validacion separadas de WikiText-2, el conjunto CMMLU dev335 y GSM8K train32, excluyendo las muestras finales de evaluacion.
-
-La calibracion consta de 416 observaciones y 176.687 tokens en total: 256 conversaciones completas (128 ejemplos chinos verificados de COIG-CQIA, 64 problemas GSM8K con solucion completa y 64 conversaciones en ingles de SmolTalk), dos copias adicionales de los mismos 64 ejemplos de matematicas y 32 fragmentos originales de entrenamiento de WikiText-2 de 512 tokens. El renderizado de chat nativo preserva respuestas completas del asistente y marcadores de fin, con un maximo de 1024 tokens y sin recorte de respuestas.
+El proceso de cuantización parte del repositorio ModelScope del modelo original, en la revisión `f029229229e1c368a1e3a4245b8eba7d88939e61`. La calibración usa 416 observaciones (176.687 tokens en total): 256 conversaciones completas del pool base (128 ejemplos chinos verificados de COIG-CQIA, 64 problemas de entrenamiento de GSM8K con solución completa y 64 conversaciones en inglés de SmolTalk, de las cuales 48 son ejemplos `smol-magpie-ultra` buenos o excelentes y 16 de `smol-constraints`), dos copias adicionales de los mismos 64 ejemplos de matemáticas y 32 fragmentos de 512 tokens del conjunto de entrenamiento original de WikiText-2. El renderizado de chat nativo preserva las respuestas completas del asistente y los marcadores de fin, con un máximo de 1024 tokens y sin recorte. Los anchos de bit se seleccionaron sobre ventanas de validación separadas de WikiText, el split dev335 de CMMLU y el split train32 de GSM8K, excluyendo esas muestras de la calibración y de las evaluaciones finales. Los ajustes de QQQ son group size -1, block size 128, damping 0,01 y `actorder=False`. Se conservan los multiplicadores de atención, embedding, residual y logits de Granite.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino, con la plantilla de chat nativa del modelo base.
-- Razonamiento matematico basico: en GSM8K (subconjunto fijo de 100 problemas) obtiene 83/100 con decodificacion greedy y presupuesto de 512 tokens nuevos, sin `enable_thinking`.
-- Comprension de conocimiento en chino: 76/201 aciertos en CMMLU (37,81%) con prompts de chat nativos y seleccion del logit mas alto entre A/B/C/D.
-- Modelado de lenguaje general evaluado mediante perplejidad en WikiText-2.
-- Capacidad multilingue limitada a los dos idiomas declarados (`en`, `zh`); no se documentan otros idiomas.
-- No se ha evaluado el soporte de tool calling / function calling tras la cuantizacion.
-- No se ha evaluado el comportamiento en contexto largo ni el rendimiento en generacion de codigo tras la cuantizacion.
-- Compatibilidad funcional verificada: carga completa con Transformers y compressed-tensors, ejecucion forward y generacion con cache de 8 tokens.
+- Generación de texto conversacional con la plantilla de chat nativa de Granite y soporte de modo de razonamiento mediante etiquetas think (desactivable con `enable_thinking=False`).
+- Razonamiento matemático de varios pasos: el protocolo de evaluación de GSM8K pide razonamiento breve y una respuesta final con el formato `#### <número>`.
+- Comprensión y generación en inglés y chino, con evaluación específica en CMMLU para conocimiento en chino.
+- Conocimiento enciclopédico y de sentido común evaluado mediante perplejidad en WikiText-2 y preguntas de opción múltiple en CMMLU.
+- Ejecución en NPU Rockchip RK3588 mediante open_rknpu2_lm_infer, con modo chat interactivo desde línea de comandos.
+- Compatibilidad potencial con vLLM y SGLang a través del soporte de `compressed-tensors`, aunque el autor no ha verificado la ejecución ni la precisión en esos motores.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: con un payload de 2,910 GiB, el modelo puede cargarse en tarjetas con 6-8 GB de VRAM para prototipos de chat en ingles y chino sin depender de servicios en la nube.
-- Asistentes conversacionales bilingues en el borde: al conservar la plantilla de chat nativa y los multiplicadores originales, puede servir conversaciones multi-turno en instalaciones on-premise donde no se permite enviar datos a terceros.
-- Investigacion en cuantizacion post-entrenamiento: el repositorio incluye herramientas de cuantizacion reproducibles, la mascara exacta de capas W8 y referencias ordenadas de calibracion, lo que permite reproducir la receta o aplicarla a otros modelos con datos de calibracion propios.
-- Evaluacion comparativa de esquemas de cuantizacion: sirve como punto de referencia frente a formatos groupwise GPTQ, AWQ, GGUF o el checkpoint nativo de QQQ, al emplear un formato de canal mixto W4/W8 distinto.
-- Clasificacion y puntuacion de opciones multiples en chino: el protocolo CMMLU con seleccion del logit mas alto entre A/B/C/D es directamente reutilizable para tareas tipo QA de opcion multiple.
-- Generacion de razonamiento matematico controlado: con prompts que solicitan razonamiento breve y una respuesta final en formato `#### <numero>`, el modelo produce cadenas de solucion aptas para pipelines de evaluacion automatica.
-- Experimentos docentes o de laboratorio con recursos limitados: al reducir el peso a ~3 GB, permite reproducir mediciones de perplejidad y tareas fijas en una sola GPU sin infraestructura dedicada.
+- Asistente conversacional en dispositivos embebidos RK3588: el checkpoint está empaquetado específicamente para la NPU del RK3588 con open_rknpu2_lm_infer, de modo que puede desplegarse en placas de bajo consumo como sustituto local de un servicio en la nube, manteniendo conversaciones multi-turno con la plantilla nativa de Granite.
+- Razonamiento matemático en el borde: con un rendimiento de 83/100 en GSM8K bajo decodificación greedy y presupuesto de 512 tokens nuevos, es adecuado para resolver problemas aritméticos de varios pasos en aplicaciones educativas o de cálculo asistido que corran íntegramente en el dispositivo.
+- Procesamiento de texto en chino: la evaluación en CMMLU (76/201, superior al original en 5 preguntas) y el uso de COIG-CQIA en la calibración lo hacen utilizable para tareas de comprensión y generación en chino en entornos con recursos limitados.
+- Prototipado de cuantización mixta W4/W8: el repositorio incluye el directorio `quantization/` y el fichero `evaluation.json` con los identificadores de muestra y el protocolo, lo que permite reproducir el pipeline SmoothQuant + QQQ y comparar configuraciones de anchos de bit.
+- Investigación sobre degradación por cuantización: la comparación directa contra los pesos BF16 originales (perplejidad, CMMLU, GSM8K y truncamientos) sirve como referencia para estudiar el impacto de esquemas mixtos en modelos de 3B.
+- Despliegue de bajo consumo en inglés: con licencia Apache 2.0 y un payload de 2,910 GiB, puede integrarse en productos comerciales que requieran generación de texto local sin dependencia de API externa.
+- Evaluación comparativa de motores de inferencia: el checkpoint permite probar el soporte de `compressed-tensors` en vLLM y SGLang frente al motor específico del autor, aunque la precisión en esos motores no está verificada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor frente a los pesos originales sin cuantizar. La evaluacion de los pesos BF16 originales se realizo con aritmetica FP32; las capas Linear cuantizadas usan una GEMM de referencia INT8×INT8→INT32, cuantizacion de activaciones `maxabs/127` y operaciones no lineales en FP32, con reduccion de NLL en FP64.
+| Pesos | WikiText-2 PPL (menor es mejor) | CMMLU fijo 201 (mayor es mejor) | GSM8K fijo 100 (mayor es mejor) | Truncamientos GSM8K (menor es mejor) |
+|---|---:|---:|---:|---:|
+| Pesos originales sin cuantizar | 15,622437 | 71/201 (35,32%) | 84/100 | 10 |
+| Granite-4.2-3B-W4A8-Mixed-QQQ-SQ | 16,732086 | 76/201 (37,81%) | 83/100 | 9 |
 
-| Metrica | Pesos originales sin cuantizar | Granite-4.2-3B-W4A8-Mixed-QQQ-SQ |
-|---|---|---|
-| WikiText-2 PPL (menor es mejor) | 15,622437 | 16,732086 |
-| CMMLU fijo 201 (mayor es mejor) | 71/201 (35,32%) | 76/201 (37,81%) |
-| GSM8K fijo 100 (mayor es mejor) | 84/100 | 83/100 |
-| GSM8K truncamientos (menor es mejor) | 10 | 9 |
-
-Detalles del protocolo: WikiText-2 usa `wiki.test.raw` original, sin tokens especiales anadidos, en ventanas completas de 512 tokens; se puntuan los objetivos en posiciones 257-511 (565 ventanas, 144.075 objetivos). CMMLU usa prompts de chat nativos y elige el logit de siguiente token mas alto entre A/B/C/D. GSM8K usa decodificacion greedy con `enable_thinking=False`, presupuesto de 512 tokens nuevos y coincidencia exacta numerica; las respuestas truncadas cuentan como incorrectas. El incremento de perplejidad respecto a los pesos originales es del 7,10%. Los conjuntos fijos no son resultados completos de benchmark.
+La perplejidad aumenta un 7,10% respecto a los pesos originales. Los pesos BF16 originales se evalúan con aritmética FP32; las capas lineales cuantizadas usan una GEMM de referencia INT8×INT8→INT32, cuantización de activaciones `maxabs/127` y operaciones no lineales en FP32, con reducción de NLL en FP64. WikiText-2 emplea el `wiki.test.raw` original sin tokens especiales añadidos, en ventanas completas de 512 tokens, puntuando los objetivos en posiciones 257 a 511 (565 ventanas, 144.075 objetivos). CMMLU usa prompts de chat nativos y selecciona el logit más alto entre A/B/C/D. GSM8K usa decodificación greedy con `enable_thinking=False`, presupuesto de 512 tokens nuevos y coincidencia numérica exacta, contando los truncamientos como incorrectos.
 
 ## Requisitos de hardware
 
-Nota: las cifras de VRAM son estimaciones derivadas del tamano del repositorio (3,1 GB) y del payload de tensores (2,910 GiB); el autor no publica mediciones de VRAM, latencia ni throughput.
-
-- VRAM estimada para los pesos: aproximadamente 3,1-3,5 GB (payload de tensores mas embeddings y parametros restantes en BF16).
-- VRAM estimada total en inferencia: del orden de 4-5 GB para contextos cortos (pesos, cache KV y overhead del runtime); crece con la longitud de contexto.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM. Ejemplos: RTX 3060 12 GB, RTX 4060 Ti 8/16 GB, RTX 4070, RTX 4090.
-- GPU de datacenter: A100, H100 y similares son compatibles pero sobredimensionadas para un modelo de este tamano; utiles para servir muchas instancias en paralelo.
-- Opciones de despliegue: Transformers con compressed-tensors (verificado por el autor: carga completa, forward y generacion con cache de 8 tokens). El formato es compatible con el ecosistema compressed-tensors, que da soporte a motores como vLLM. No se ha verificado paridad de benchmark ni throughput con motores de produccion.
-- Formatos no disponibles: no se proporcionan pesos GGUF, por lo que llama.cpp u Ollama no pueden consumir este checkpoint directamente; el formato de canal mixto W4/W8 es distinto de GPTQ groupwise, AWQ, GGUF y del checkpoint de kernel nativo de QQQ.
-- Latencia y throughput: no disponibles; el autor indica que el rendimiento con motores de produccion no se ha medido.
+- VRAM estimada para inferencia: el payload tensorial es de 2,910 GiB en el checkpoint; en ejecución hay que sumar el coste de activaciones INT8 dinámicas por token, la caché KV y los parámetros en BF16 no cuantizados (embeddings y resto), por lo que el consumo real será superior a los 3 GB del repositorio.
+- GPU recomendadas: no se documentan requisitos de GPU en la información disponible; el destino principal es la NPU del RK3588.
+- Cabe en GPU de consumo: sí, por tamaño de pesos (el repo completo ocupa 3,1 GB), aunque la compatibilidad efectiva con GPUs de consumo no está verificada por el autor.
+- Opciones de despliegue: open_rknpu2_lm_infer (motor objetivo, con comando `./bin/open_rknpu2_lm_infer --model ... chat`); vLLM mediante `vllm serve` y SGLang mediante `python -m sglang.launch_server`, ambos sujetos a que la versión del motor y el backend soporten esta configuración mixta INT4/INT8 concreta, sin verificación de ejecución ni precisión por parte del autor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WikiText-2 PPL | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Cuantización | Calidad medida | Licencia |
 |---|---|---|---|---|---|
-| ibm-granite/granite-4.2-3b (BF16 original) | 3,66B | no disponible | 15,622437 | Apache-2.0 | safetensors |
-| Granite-4.2-3B-W4A8-Mixed-QQQ-SQ (este modelo) | 3,66B | no disponible | 16,732086 | Apache-2.0 | safetensors compressed-tensors (`pack-quantized`) |
-| Otras cuantizaciones del mismo base (GPTQ, AWQ, GGUF) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Granite-4.2-3B-W4A8-Mixed-QQQ-SQ | 3,66 B | no disponible | W4/W8 mixto + A8 dinámico | PPL WikiText-2 16,73; CMMLU 76/201; GSM8K 83/100 | Apache 2.0 |
+| ibm-granite/granite-4.2-3b (original) | 3,66 B | no disponible | BF16 | PPL WikiText-2 15,62; CMMLU 71/201; GSM8K 84/100 | Apache 2.0 |
+| Otras cuantizaciones del mismo base (GGUF, AWQ, GPTQ) | 3,66 B | no disponible | variable | no disponible | Apache 2.0 |
 
-No se dispone de datos de rendimiento de alternativas groupwise (GPTQ, AWQ) ni de versiones GGUF del mismo modelo base en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con ellas. La diferencia principal de este checkpoint frente a esos esquemas es el uso de un formato de canal mixto W4/W8 con activaciones INT8 dinamicas, en lugar de cuantizacion groupwise con kernel nativo.
+La única comparación con datos medidos en la información proporcionada es contra el modelo base sin cuantizar. No se dispone de resultados de benchmarks frente a otros modelos de tamaño similar ni frente a otras cuantizaciones del mismo Granite.
 
 ## Limitaciones y advertencias
 
-- Degradacion medida por cuantizacion: la perplejidad en WikiText-2 aumenta un 7,10% respecto a los pesos BF16 originales, lo que implica una perdida de calidad de modelado del lenguaje.
-- Sin evaluacion en tareas clave: el autor declara explicitamente que la calidad en contexto largo, el uso de herramientas (tool use) y la generacion de codigo no se han evaluado tras la cuantizacion.
-- Cobertura de benchmarks limitada: las tareas reportadas usan subconjuntos fijos (CMMLU 201, GSM8K 100) y no constituyen resultados completos de benchmark.
-- Paridad con motores de produccion no verificada: el benchmark corresponde al runtime de referencia INT32 del proyecto; compressed-tensors estandar usa su propio escalado de activaciones por defecto y no se ha medido la paridad completa ni el throughput.
-- Diferencias de punto flotante en la reproduccion: la reproduccion de la cuantizacion en distintas arquitecturas de GPU puede introducir diferencias; no se garantiza una regeneracion identica bit a bit.
-- Riesgo de alucinacion: inherente a un modelo causal de ~3,66B de parametros; no se documentan tasas de alucinacion especificas.
-- Cobertura idiomatica restringida: solo ingles y chino declarados; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Sesgos: no se documentan analisis de sesgo ni de toxicidad para este checkpoint; los sesgos heredados del modelo base no se han medido tras la cuantizacion.
-- Licencia: los pesos y las herramientas de cuantizacion se publican bajo Apache-2.0, lo que permite uso comercial. El codigo del solver QQQ conserva sus terminos upstream y los datos de calibracion siguen sujetos a los terminos de sus datasets de origen (COIG-CQIA, SmolTalk, GSM8K, WikiText-2), que deben revisarse antes de un uso comercial.
-- Atribucion: se trata de una derivada cuantizada independiente; el modelo base es de IBM Granite y no esta avalada por IBM.
-- Numero de capas de contexto: no se especifica la longitud de contexto soportada en la informacion disponible, por lo que no se puede garantizar su comportamiento en ventanas largas.
+- El checkpoint es un derivado cuantizado, no un modelo nuevo: hereda los sesgos y limitaciones del modelo base ibm-granite/granite-4.2-3b, que no se detallan en la información disponible.
+- Riesgo de alucinación inherente al modelo base; la cuantización puede agravar la degradación en tareas sensibles, como muestra el aumento del 7,10% en perplejidad.
+- Idiomas soportados limitados a inglés y chino; no se documenta cobertura de castellano ni de otras lenguas.
+- La longitud de contexto no se especifica en la información proporcionada, por lo que no puede garantizarse un uso fiable en conversaciones o documentos largos.
+- El autor no ha verificado la ejecución ni la precisión en vLLM ni en SGLang; el soporte de esta configuración mixta INT4/INT8 depende de la versión del motor, el backend y el hardware.
+- El formato es `compressed-tensors` safetensors, no RKLLM; requiere el motor open_rknpu2_lm_infer o un runtime compatible con `compressed-tensors`.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datasets de calibración (COIG-CQIA, SmolTalk, GSM8K, WikiText-2) si se redistribuye.
+- El modelo tiene un volumen de descargas muy bajo (56) y ningún like en el momento de la consulta, lo que reduce la validación comunitaria de su comportamiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/happyme531/Granite-4.2-3B-W4A8-Mixed-QQQ-SQ
-- Modelo base en Hugging Face: https://huggingface.co/ibm-granite/granite-4.2-3b
-- Fuente del modelo base en ModelScope (revision `f029229229e1c368a1e3a4245b8eba7d88939e61`): https://modelscope.cn/models/ibm-granite/granite-4.2-3b
-- Repositorio del solver QQQ: https://github.com/HandH1998/QQQ
-- Dataset de calibracion COIG-CQIA: https://huggingface.co/datasets/m-a-p/COIG-CQIA
-- Dataset de calibracion SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
-- Dataset de calibracion GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset de calibracion WikiText: https://huggingface.co/datasets/Salesforce/wikitext
-- Herramientas de cuantizacion y mascara W8: carpeta `quantization/` del repositorio del modelo
-- Protocolo y semillas de evaluacion: archivo `evaluation.json` del repositorio del modelo
+- Hugging Face: https://huggingface.co/happyme531/Granite-4.2-3B-W4A8-Mixed-QQQ-SQ
+- Modelo base: https://huggingface.co/ibm-granite/granite-4.2-3b
+- Fuente del modelo base en ModelScope: https://modelscope.cn/models/ibm-granite/granite-4.2-3b
+- Motor de inferencia open_rknpu2_lm_infer: https://github.com/happyme531/open_rknpu2_lm_infer
+- Instrucciones de inicio rápido del motor: https://github.com/happyme531/open_rknpu2_lm_infer#quick-start
+- Instrucciones en chino del motor: https://github.com/happyme531/open_rknpu2_lm_infer/blob/main/README_zh.md#快速开始
+- Dataset COIG-CQIA: https://huggingface.co/datasets/m-a-p/COIG-CQIA
+- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext

@@ -53,31 +53,5 @@
   "renamed_to": "HothaifaEqbal/HEQ2.3-Thinking-HM.1",
   "renamed_at": "2026-11-22T03:21:33.801Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hothaifa/HEQ4-Thinking-V1 · Hugging Face",
-      "url": "https://huggingface.co/Hothaifa/HEQ4-Thinking-V1",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Meta becomes latest firm to say its AI hacked another company",
-      "url": "https://tech.yahoo.com/cybersecurity/articles/meta-says-ai-model-accessed-014757179.html",
-      "snippet": "Facebook owner Meta has become the latest tech firm to say one of its AI models was able to connect to the internet and hack into another organisation&#x27;s systems, during testing. The incident, which Meta says occurred during an evaluation by an independent company, is the fourth recent incident of its kind disclosed by AI companies."
-    },
-    {
-      "title": "LLM Leaderboard - Comparison of AI models from OpenAI, Anthropic ...",
-      "url": "https://artificialanalysis.ai/leaderboards/models",
-      "snippet": "LLM Leaderboard - Comparison of AI models from OpenAI, Anthropic, Google, SpaceXAI & others Comparison and ranking the performance of over 250 AI models (LLMs) across key metrics including intelligence, price, performance and speed (output speed - tokens per second & latency - TTFT), context window & others."
-    },
-    {
-      "title": "Gemini — Google DeepMind",
-      "url": "https://deepmind.google/models/gemini/",
-      "snippet": "Gemini 3.5 Flash-Lite has proven incredibly fast and reliable. Ultimately, the model unlocks direct accessibility, giving users a highly responsive option they can choose on demand for smooth, uninterrupted execution.\" Ashwin Kannan, Principal AI Engineer, Palo Alto Networks"
-    }
-  ]
+  "sources": []
 }

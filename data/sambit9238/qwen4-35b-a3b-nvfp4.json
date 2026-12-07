@@ -60,9 +60,27 @@
   "benchmarks": [
     {
       "task": null,
+      "dataset": "IFEval (all 541 prompts)",
+      "metric": "prompt-level strict accuracy",
+      "value": 81.15
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (420-question subset, 30 per subject)",
+      "metric": "exact match",
+      "value": 81.67
+    },
+    {
+      "task": null,
+      "dataset": "OCRBench (all 1,000 items)",
+      "metric": "score (out of 1000)",
+      "value": 876
+    },
+    {
+      "task": null,
       "dataset": "GSM8K (300-question subset, 8-shot CoT)",
       "metric": "exact match (flexible-extract)",
-      "value": 97.33
+      "value": 96.67
     }
   ],
   "sources": []

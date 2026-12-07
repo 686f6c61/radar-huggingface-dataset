@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Phi-4-multimodal-instruct-vllm-mic es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp`, no un modelo utilizable. Se trata de una version reducida del modelo `microsoft/Phi-4-multimodal-instruct` de Microsoft, con solo 16.567.680 parametros frente a los aproximadamente 5.600 millones del original. El repositorio esta etiquetado explicitamente como `test-artifact` y su propia model card indica que "no es un modelo usable", con el objetivo de mantenerlo fuera de las busquedas de modelos candidatos.
+Phi-4-multimodal-instruct-vllm-mic es un artefacto de prueba (fixture) alojado por la cuenta huggingface-mic-temp, no un modelo utilizable. Se trata de una version reducida artificialmente del modelo microsoft/Phi-4-multimodal-instruct, creada para validar el contrato de integracion de vLLM con el backend de Transformers sobre la arquitectura Phi4MultimodalForCausalLM. El repositorio incluye pesos "slim" de 16,6 millones de parametros, el manifiesto de contrato (integration.json) y las expectativas de framework, todo ello con el objetivo de servir como fixture de pruebas de integracion.
 
-La finalidad del artefacto es servir como fixture ejecutable para probar la integracion de frameworks (Transformers y vLLM) con la arquitectura `Phi4MultimodalForCausalLM`. Conserva los mismos nombres de tensores que el checkpoint real, los ficheros de procesador copiados byte a byte y la misma dtype de carga (bfloat16), pero con pesos aleatorios generados con semilla 17. Esto permite validar pipelines de inferencia, contratos de entrada/salida y expectativas de framework sin necesidad de descargar ni ejecutar el modelo completo.
+El modelo base real, Phi-4-multimodal-instruct, es un modelo multimodal de Microsoft que combina procesamiento de texto, vision y audio. Sin embargo, este repositorio concreto no contiene esos pesos: los pesos aqui presentes son aleatorios (semilla 17) y han sido generados para pasar una puerta de sensibilidad a la entrada, no para producir salidas coherentes. La reduccion se realizo mediante la regla generica de sweep.py, que reduce num_hidden_layers a 2 tanto en el transformer principal como en el codificador de vision.
 
-Es relevante ahora unicamente en el contexto de ingenieria de pruebas y CI para integraciones de Phi-4 Multimodal, no para evaluacion de capacidades ni despliegue en produccion. Cualquier dato de rendimiento, calidad o comportamiento del modelo real no debe inferirse de este repositorio.
+La relevancia de este artefacto es puramente de ingenieria: permite a los desarrolladores de transformers-mic y de vLLM verificar que la carga, el forward, la perdida y los gradientes se comportan de forma finita en float32, bfloat16 y float16, y que los nombres de tensores coinciden con el checkpoint real. No debe emplearse para inferencia, evaluacion ni produccion. La etiqueta test-artifact existe precisamente para excluirlo de las busquedas de modelos candidatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Phi4MultimodalForCausalLM (transformer multimodal reducido: 2 capas de lenguaje, 2 capas de vision) |
+| Arquitectura | Phi4MultimodalForCausalLM (transformer multimodal con codificador de vision), config reducida a 2 capas |
 | Parametros totales | 16.567.680 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (los ficheros de procesador se copian del base, pero la config esta reducida) |
 | Tipos de cuantizacion | no disponible (pesos guardados en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el repo copia el fichero LICENSE del modelo base, pero no se especifica en la informacion disponible) |
+| Licencia | no disponible en este repositorio (los ficheros LICENSE se copian byte a byte del modelo base) |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto replica la arquitectura `Phi4MultimodalForCausalLM` del modelo base de Microsoft, pero con la configuracion reducida mediante la regla generica de `sweep.py` del proyecto `transformers-mic`: `num_hidden_layers` igual a 2 tanto en el torre de lenguaje como en el de vision. Mantiene los mismos nombres de tensores que el checkpoint real y copia byte a byte los ficheros de procesador del modelo original (`tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `added_tokens.json`, `special_tokens_map.json`, `chat_template.jinja`, `generation_config.json`, `preprocessor_config.json`, entre otros).
+El artefacto reproduce la arquitectura Phi4MultimodalForCausalLM del checkpoint original, pero con una configuracion encogida: num_hidden_layers igual a 2 en el transformer principal y 2 en el codificador de vision. Los nombres de tensores son identicos a los del checkpoint real, de modo que las herramientas de carga y las expectativas de framework pueden validarse sin descargar el modelo completo. Los ficheros de procesador (tokenizer.json, tokenizer_config.json, preprocessor_config.json, chat_template.jinja, generation_config.json, vocab.json, merges.txt, added_tokens.json, special_tokens_map.json) se copiaron byte a byte desde microsoft/Phi-4-multimodal-instruct.
 
-No hubo entrenamiento. Los pesos son aleatorios con semilla 17 y se validaron con una puerta de sensibilidad a la entrada: cada perturbacion de las entradas del contrato desplazo los logits al menos 0,001 (la mas debil, `attention_mask:all_ones`, con 0,121). Los pesos son finitos en float32, bfloat16 y float16 tanto en forward como en loss y gradientes. El fixture cubre todos los checkpoints cuyos ficheros de procesador son identicos byte a byte y cuya config coincide tras el reducido. La clave de fixture es `5d6c417d16fb`.
+No hubo entrenamiento. Los pesos son aleatorios con semilla 17 y se validaron mediante una puerta de sensibilidad a la entrada: cada perturbacion de las entradas del contrato desplaza los logits al menos 0,001 (el caso mas debil, attention_mask:all_ones, produce 0,121). El modelo se guardo en bfloat16, el dtype por defecto del checkpoint original, y se verifico que es finito en float32, bfloat16 y float16 tanto en forward como en perdida y gradientes. La clave de fixture es 5d6c417d16fb y cubre todos los checkpoints cuyos ficheros de procesador son identicos byte a byte y cuya config coincide tras la reduccion.
 
 ## Capacidades
 
-- No es un modelo funcional: los pesos son aleatorios, por lo que no genera texto, codigo ni respuestas coherentes.
-- Sirve como fixture de integracion para validar la carga del modelo con Transformers y su compatibilidad con vLLM.
-- Permite comprobar el contrato de entradas/salidas (input sensitivity gate) de la arquitectura Phi-4 Multimodal.
-- Conserva el tokenizador y el procesador reales del modelo base, por lo que valida el pipeline de preprocesado multimodal (texto e imagen).
-- No dispone de tool calling, agentes, capacidades multilingues ni modos de razonamiento utilizables.
-- No soporta inferencia con calidad: cualquier salida es ruido estadistico derivado de pesos aleatorios.
+- No es un modelo funcional: no genera texto, codigo, matematicas ni contenido multimodal coherente.
+- Los pesos son aleatorios; las salidas son ruido deterministico util solo para pruebas de integracion.
+- Conserva la interfaz de entrada del modelo base (tokenizador, plantilla de chat, preprocesador multimodal), lo que permite probar pipelines de carga y preprocesado.
+- Permite validar el contrato de vLLM con backend Transformers: carga de checkpoint, forward, perdida y gradientes finitos en float32, bfloat16 y float16.
+- Sirve para comprobar la coincidencia de nombres de tensores con el checkpoint real de Microsoft.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues reales.
 
 ## Casos de uso
 
-- Pruebas de integracion en CI para Transformers: cargar el fixture y verificar que la clase `Phi4MultimodalForCausalLM` se instancia, tokeniza y ejecuta un forward sin errores, sin coste de descarga del modelo completo.
-- Validacion de compatibilidad con vLLM: comprobar que el pipeline de serving acepta la configuracion y los nombres de tensores del checkpoint real antes de desplegar el modelo de 5.600 millones de parametros.
-- Verificacion de contratos de entrada: ejecutar el input sensitivity gate para asegurar que cada perturbacion de las entradas (attention mask, ids, pixel values) mueve los logits por encima del umbral definido.
-- Pruebas de regresion de tokenizador y procesador: al copiar byte a byte los ficheros del modelo base, permite detectar cambios en `tokenizer.json`, `chat_template.jinja` o `preprocessor_config.json` que rompan la integracion.
-- Desarrollo de harnesses de evaluacion multimodal: usar el fixture como sustituto ligero en pruebas unitarias de pipelines que combinan texto e imagen, sin consumir VRAM de un modelo real.
-- Validacion de dtypes y estabilidad numerica: comprobar que forward, loss y gradientes son finitos en float32, bfloat16 y float16 antes de trasladar el test al checkpoint completo.
+- Pruebas de integracion de vLLM: cargar el fixture con el backend Transformers y verificar que el contrato de integracion (integration.json) se cumple sin descargar los 5.600 millones de parametros del modelo base.
+- Validacion de pipelines de preprocesado multimodal: comprobar que el tokenizador, la plantilla de chat y el preprocesador de vision se cargan y producen las mismas entradas que el checkpoint original, al ser ficheros copiados byte a byte.
+- CI/CD de transformers-mic: ejecutar build_fixtures.py y comparar hashes y resultados de la puerta de sensibilidad para detectar regresiones en la herramienta de reduccion.
+- Pruebas de compatibilidad de dtypes: verificar que forward, perdida y gradientes son finitos en float32, bfloat16 y float16 antes de probar con pesos reales.
+- Desarrollo de utilidades de carga de safetensors: usar el fixture como caso ligero (0,1 GB) para probar cargadores, mapeos de tensores y verificaciones de shapes sin coste de descarga.
+- Docencia y prototipado de harness de evaluacion: disponer de un checkpoint con la misma interfaz que Phi-4-multimodal-instruct para ensayar scripts de evaluacion sin consumir GPU de gama alta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K, etc.) carece de sentido y no debe reportarse.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no reporta metricas de calidad, latencia ni throughput, y al tratarse de pesos aleatorios cualquier medida de rendimiento carece de significado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (16,6 millones de parametros, aproximadamente 33 MB de pesos, mas overhead de activaciones y procesador).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
-- Cabe holgadamente en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: Transformers (carga directa), vLLM (objetivo declarado del fixture). No se documenta soporte para llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; al ser un modelo de 2 capas con pesos aleatorios, las cifras no serian representativas del modelo real.
+- VRAM estimada: inferior a 1 GB en bfloat16 para los 16,6 millones de parametros (0,1 GB de repo); cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquiera con soporte de bfloat16, incluida una GTX 1650 o superior; no requiere A100 ni H100.
+- Cabe en GPU consumer sin problema; tambien puede ejecutarse en CPU para pruebas de carga.
+- Opciones de despliegue: vLLM con backend Transformers (objetivo del contrato), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no es el proposito del artefacto.
+- Latencia y throughput: no disponibles; sin valor interpretativo al ser pesos aleatorios.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Phi-4-multimodal-instruct-vllm-mic (este) | 16,6 M | no disponible | Fixture de test | no disponible | Hugging Face (repo temporal) |
-| microsoft/Phi-4-multimodal-instruct | ~5.600 M | no disponible en la informacion proporcionada | Modelo multimodal real (texto, vision, audio) | no disponible en la informacion proporcionada | Hugging Face |
-| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | Pruebas de integracion por arquitectura | no disponible | Hugging Face (cuenta huggingface-mic-temp) |
+| Phi-4-multimodal-instruct-vllm-mic (este) | 16,6 M (reducido) | no disponible | Fixture de pruebas | no disponible | Hugging Face (57 descargas) |
+| microsoft/Phi-4-multimodal-instruct | no disponible en la informacion | no disponible | Modelo multimodal real (texto, vision, audio) | no disponible en la informacion | Hugging Face |
+| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | Pruebas de contrato de frameworks | no disponible | Hugging Face (cuenta huggingface-mic-temp) |
 
-La comparativa con modelos de la misma categoria (modelos multimodales de ~5-7B) no procede: este artefacto no es un modelo funcional y no admite comparacion de rendimiento. Frente al modelo base, la unica diferencia medible es el numero de parametros (16,6 M frente a ~5.600 M) y la configuracion reducida a 2 capas.
+La comparacion relevante es con el modelo base: el fixture conserva arquitectura, nombres de tensores y ficheros de procesador, pero reduce capas y sustituye los pesos por valores aleatorios. Frente a otros fixtures del mismo proyecto, comparte el mismo enfoque de contrato y puerta de sensibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo usable: los pesos son aleatorios y las salidas no tienen significado.
-- Etiquetado como `test-artifact` para excluirlo de busquedas de modelos candidatos; no debe confundirse con el modelo real de Microsoft.
-- No debe utilizarse en produccion, evaluacion de calidad ni generacion de contenido.
-- La licencia no esta especificada en la informacion disponible; el repo copia el fichero LICENSE del modelo base, pero su terminos no se detallan.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque el artefacto no genera lenguaje coherente.
-- El repositorio es temporal (cuenta `huggingface-mic-temp`) y puede desaparecer; la model card indica que se puede reconstruir con `python example/build_fixtures.py --fixture Phi-4-multimodal-instruct-vllm-mic`.
-- Cualquier conclusion sobre el modelo base extraida de este fixture seria invalida.
+- No es un modelo utilizable: los pesos son aleatorios y las salidas no tienen sentido semantico.
+- Etiquetado como test-artifact para excluirlo de busquedas de modelos candidatos; no debe confundirse con el modelo real de Microsoft.
+- No debe usarse en produccion, evaluacion de calidad ni generacion de contenido.
+- La licencia no esta declarada en este repositorio; los ficheros LICENSE del modelo base se copian, pero su aplicabilidad a este artefacto no esta explicitada.
+- La config esta reducida (2 capas), por lo que el comportamiento numerico no representa al modelo completo.
+- Riesgo de confusion: el nombre incluye "Phi-4-multimodal-instruct", lo que puede llevar a descargarlo pensando que es el modelo real.
+- No hay datos de sesgos, alucinacion ni cobertura idiomatica porque no se ha entrenado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic
 - Modelo base: https://huggingface.co/microsoft/Phi-4-multimodal-instruct
-- Manifiesto de contrato: https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic/blob/main/integration.json
-- Uso con Transformers: https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic/blob/main/integrations/transformers/usage.md
-- Expectativas de Transformers: https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic/tree/main/integrations/transformers/expectations
-- Procedencia del fixture: https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic/blob/main/build.json
-- Documentacion del reducido: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Phi-4-multimodal-instruct-vllm-mic.html
+- Manifiesto de contrato (integration.json): https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic/blob/main/integration.json
+- Uso de vLLM con backend Transformers: https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic/blob/main/integrations/vllm/transformers/usage.md
+- Expectativas de vLLM: https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic/tree/main/integrations/vllm/transformers/expectations
+- Procedencia del fixture (build.json): https://huggingface.co/huggingface-mic-temp/Phi-4-multimodal-instruct-vllm-mic/blob/main/build.json
+- Explicacion de la reduccion: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Phi-4-multimodal-instruct-vllm-mic.html
 - Repositorio transformers-mic: https://github.com/huggingface/transformers-mic
-- Script de reducido (sweep.py): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
-- Script de construccion (build_fixtures.py): https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Script sweep.py: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Script build_fixtures.py: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py

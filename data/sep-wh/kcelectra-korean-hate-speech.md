@@ -2,92 +2,96 @@
 
 ## Resumen
 
-KcELECTRA Korean Hate Speech es un modelo de clasificación de texto en coreano desarrollado por el usuario Sep-WH como proyecto de fin de curso universitario. Se trata de un fine-tuning del encoder KcELECTRA-base-v2022 de beomi, especializado en la detección de comentarios de odio en comentarios de noticias de entretenimiento surcoreanas. El modelo clasifica cada comentario en una de tres categorías: `none` (normal), `offensive` (ofensivo) y `hate` (odio), devolviendo las probabilidades softmax de las tres etiquetas.
+KcELECTRA Korean Hate Speech es un modelo de clasificación de texto en coreano desarrollado por el usuario Sep-WH como proyecto de fin de curso universitario. Se trata de un fine-tuning del encoder KcELECTRA-base-v2022 (12 capas, dimensión oculta 768) para clasificar comentarios de noticias de entretenimiento surcoreanas en tres categorías: `none` (normal), `offensive` (ofensivo) y `hate` (discurso de odio). El modelo devuelve las probabilidades softmax de las tres clases y aplica una regla de decisión calibrada con un umbral específico de 0,44 para la clase `hate`.
 
-Arquitectónicamente es un transformer encoder de 12 capas con dimensión oculta 768 y 127.779.075 parámetros totales, equivalente a una variante BERT-base adaptada al coreano. El modelo parte de KcELECTRA, un checkpoint preentrenado específicamente sobre texto coreano de redes sociales y comentarios, lo que le proporciona una base léxica y morfológica adecuada para el dominio de comentarios online.
+El modelo está diseñado con una prioridad explícita: no dejar pasar casos de odio. Para ello se entrenó con ponderación de la clase `hate` en la función de pérdida, label smoothing y R-Drop, y se seleccionó el umbral de decisión maximizando el recall de `hate` sujeto a una precisión mínima de 0,70. El resultado es un clasificador con un recall de `hate` de 0,762 y una precisión de 0,715 sobre un conjunto de evaluación de 471 ejemplos, a costa de degradar notablemente la detección de la clase `offensive` (recall de 0,339).
 
-Su relevancia es limitada y muy específica: se trata de un prototipo de investigación con fines educativos, no de un sistema listo para producción. La model card reconoce explícitamente que la precisión no es suficiente para usarse de forma autónoma en sistemas de moderación automática, y las métricas publicadas (exactitud 0,705 y F1 macro 0,706 sobre 471 ejemplos de evaluación) confirman esa cautela. Es útil como referencia metodológica para quien aborde la moderación de contenido en coreano o quiera reproducir un pipeline de fine-tuning sobre KcELECTRA.
+Es relevante como ejemplo de fine-tuning especializado en una tarea sensible con decisiones de compromiso explícitas entre precisión y recall, y como referencia práctica de cómo integrar reglas de umbral personalizadas en un pipeline de `transformers`. No obstante, es un prototipo académico, no un sistema listo para producción: el propio autor advierte que no debe usarse como único criterio de bloqueo automático en un servicio real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ELECTRA), 12 capas, dimensión oculta 768 |
+| Arquitectura | Transformer encoder (ELECTRA), base KcELECTRA-base-v2022, 12 capas, hidden 768 |
 | Parametros totales | 127.779.075 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima de entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16 estándar; cuantización aplicable vía herramientas externas) |
-| Idiomas soportados | Coreano (ko) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible como ventana formal; entrenado con max length 128 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | coreano (ko) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning supervisado de `beomi/KcELECTRA-base-v2022`, un encoder de tipo ELECTRA preentrenado sobre texto coreano. La cabeza de clasificación se entrena sobre el dataset `kocohub/korean-hate-speech`, que contiene 7.896 comentarios etiquetados de noticias de entretenimiento. El autor divide los datos en 7.106 ejemplos de entrenamiento, 790 de validación (10 % separado del train manteniendo la proporción de etiquetas, semilla 42) y 471 de evaluación final (`dev`).
+El modelo es un encoder ELECTRA de 12 capas y dimensión oculta 768, partiendo del checkpoint `beomi/KcELECTRA-base-v2022`, adaptado a clasificación de secuencias con tres etiquetas de salida. La entrada es un único comentario, con solo los espacios iniciales y finales eliminados, truncado a 128 tokens.
 
-El entrenamiento emplea entropía cruzada, optimizador AdamW, tamaño de lote 32, longitud máxima de 128 tokens, 3 épocas, tasa de aprendizaje 3e-5, warmup del 10 % y weight decay de 0,01. La configuración final se seleccionó entre 6 combinaciones de hiperparámetros según el F1 macro en validación. No se documenta uso de RLHF, DPO ni técnicas de aumentación de datos, ni innovaciones arquitectónicas adicionales más allá del fine-tuning estándar.
+El fine-tuning se realizó sobre el split `labeled train` del dataset `kocohub/korean-hate-speech` (7.896 ejemplos, CC BY-SA 4.0), dividido en 7.106 para entrenamiento, 790 para validación (10 % estratificado, seed 42) y 471 para evaluación final (`dev`, usado una sola vez). Se usó AdamW, batch de 32, 3 épocas, learning rate 3e-5, warmup del 10 % y weight decay 0,01. Para reforzar la clase `hate` se aplicó una ponderación de 2x en la pérdida, label smoothing de 0,1 y regularización R-Drop con α=1. Se compararon seis configuraciones de entrenamiento en validación; la época se eligió por average precision de `hate` en validación y el umbral de decisión se fijó como el mayor recall con precisión de `hate` ≥ 0,70. El umbral resultante (`hate_threshold: 0.44`) se guarda en `config.json`, pero el `pipeline` de `transformers` no lo aplica automáticamente: hay que leerlo y aplicar la regla manualmente.
 
 ## Capacidades
 
-- Clasificación de texto en coreano en tres clases: `none`, `offensive` y `hate`, con salida de probabilidades softmax.
-- Procesamiento de comentarios de una sola frase, con recorte a 128 tokens.
-- Detección de lenguaje ofensivo y de odio en el dominio de comentarios de noticias de entretenimiento.
-- Integración directa con la librería `transformers` mediante `pipeline("text-classification")`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre.
-- Capacidad monolingüe: únicamente coreano.
+- Clasificación de texto en coreano en tres clases: `none`, `offensive` y `hate`.
+- Salida de probabilidades softmax por clase, lo que permite ajustar el umbral según la política de moderación.
+- Regla de decisión calibrada para priorizar el recall de `hate` (umbral 0,44).
+- Procesamiento de comentarios individuales de hasta 128 tokens.
+- Integración directa con el pipeline `text-classification` de `transformers`.
+- No soporta tool calling, agentes, visión, audio ni generación de texto.
+- No dispone de modo de razonamiento ni de capacidades multilingües más allá del coreano.
 
 ## Casos de uso
 
-- Filtrado preliminar de comentarios en foros o secciones de noticias de entretenimiento en coreano: el modelo puede marcar comentarios candidatos a revisión humana, aprovechando su alta sensibilidad para la clase `none` (recall 0,919) para descartar rápidamente el contenido claramente normal.
-- Etiquetado asistido en proyectos de investigación sobre toxicidad en coreano: sirve como baseline reproducible para comparar con otros clasificadores o para preetiquetar corpus que luego se revisan manualmente.
-- Docencia y reproducción de pipelines de fine-tuning: el modelo y su model card documentan hiperparámetros, particiones y métricas, lo que lo hace útil como ejemplo didáctico de clasificación de texto con KcELECTRA.
-- Moderación comunitaria de baja criticidad: en comunidades pequeñas donde el coste de un falso negativo es bajo y existe revisión humana posterior, puede usarse como primera capa de triaje.
-- Análisis exploratorio de datasets de comentarios: permite obtener distribuciones aproximadas de las tres categorías sobre corpus de comentarios de noticias coreanas, siempre con validación manual de una muestra.
-- Detección de casos claros de odio explícito: con un recall de 0,705 en la clase `hate`, puede emplearse para señalar comentarios que requieran revisión prioritaria, combinado con reglas léxicas adicionales.
+- Moderación de comentarios en medios de entretenimiento coreanos: el modelo clasifica cada comentario y, con el umbral de 0,44, marca como `hate` los casos que deben revisarse prioritariamente, reduciendo el coste de revisión manual.
+- Filtrado previo en pipelines de anotación humana: se usa como primera pasada para enrutar comentarios sospechosos a revisores, ya que el recall de `hate` (0,762) es razonablemente alto aunque la precisión (0,715) exija confirmación humana.
+- Investigación académica sobre discurso de odio en coreano: sirve como baseline reproducible para comparar estrategias de ponderación de clases, R-Drop o calibración de umbrales.
+- Análisis de toxicidad en datasets de comentarios: permite etiquetar grandes volúmenes de texto coreano con probabilidades por clase para estudios cuantitativos.
+- Sistemas de alerta temprana en comunidades online: combinado con reglas de negocio, puede priorizar la revisión de hilos con alta concentración de mensajes clasificados como `hate`.
+- Docencia y demostración de fine-tuning de encoders para NLP en coreano: el repositorio documenta con detalle decisiones de entrenamiento, selección de umbral y métricas, lo que lo hace útil como material didáctico.
+- Evaluación comparativa de modelos de moderación: al publicar métricas de precisión y recall por clase, permite contrastar con otros clasificadores coreanos en tareas de hate speech.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor sobre el conjunto `dev` de 471 ejemplos:
+Evaluación sobre `dev` (471 ejemplos), realizada una sola vez por el autor:
 
-| Métrica | Valor |
-|---|---|
-| Exactitud | 0,705 |
-| F1 macro | 0,706 |
-| Recall clase `none` | 0,919 |
-| Recall clase `offensive` | 0,524 |
-| Recall clase `hate` | 0,705 |
+| Metrica | Version anterior | Version actual |
+|---|---|---|
+| Recall hate | 0,705 (86/122) | 0,762 (93/122) |
+| Precision hate | 0,796 | 0,715 |
+| Falsos positivos de hate | 22 | 37 (36 de ellos `offensive`, 1 `none`) |
+| Exactitud (3 clases) | 0,705 | 0,660 |
+| Macro F1 (3 clases) | 0,706 | 0,649 |
+| Recall none / offensive / hate | 0,919 / 0,524 / 0,705 | 0,962 / 0,339 / 0,762 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados en benchmarks estándar (MMLU, GLUE, KLUE, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,5 GB en fp32 para los 127,8 M de parámetros; menos de 0,3 GB en fp16. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en CPU con latencia aceptable para volúmenes moderados.
-- Cabe en GPU consumer: sí, en todas las GPU modernas (RTX 3060, RTX 4090, GTX 1660, etc.) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con `pipeline`, TorchServe, ONNX Runtime, o exportación a GGUF para llama.cpp/Ollama si se convierte el encoder.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU (cientos de inferencias por segundo en lote) y decenas por segundo en CPU, aunque estas cifras no están verificadas por el autor.
+- VRAM estimada para inferencia en fp32: en torno a 0,5 GB para los pesos (127,8 M de parámetros) más overhead de activaciones y tokenizador; cómodo en cualquier GPU consumer.
+- VRAM estimada en fp16/bf16: aproximadamente 0,25-0,3 GB, con margen amplio incluso en GPUs integradas.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, A100, H100). También funciona en CPU para volúmenes moderados.
+- Cabe en GPU consumer sin problema; incluso en CPU la latencia por comentario de 128 tokens es baja.
+- Opciones de despliegue: `transformers` (pipeline `text-classification`), `text-embeddings-inference` o servidores propios con PyTorch. No se han publicado pesos GGUF para llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sep-WH/kcelectra-korean-hate-speech | 127,8 M | 128 tokens | Clasificación de odio en coreano (3 clases) | CC BY-SA 4.0 | Hugging Face |
-| beomi/KcELECTRA-base-v2022 | ~110 M (no confirmado) | 512 tokens (típico en ELECTRA) | Modelo base preentrenado en coreano | no disponible en la información | Hugging Face |
-| kocohub/korean-hate-speech (dataset) | no aplica | no aplica | Corpus etiquetado de referencia | CC BY-SA 4.0 | GitHub |
+| Sep-WH/kcelectra-korean-hate-speech | 127,8 M | 128 tokens (entrenamiento) | Clasificación hate speech coreano (3 clases) | CC BY-SA 4.0 | Hugging Face |
+| beomi/KcELECTRA-base-v2022 | ~110-130 M (base) | 512 tokens típicos | Modelo base coreano (MLM) | no disponible en la información | Hugging Face |
+| kocohub/korean-hate-speech (dataset) | no aplica | no aplica | Dataset etiquetado de hate speech coreano | CC BY-SA 4.0 | GitHub / Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros clasificadores de odio en coreano en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros clasificadores de hate speech coreano en la información proporcionada, por lo que la comparación de rendimiento entre modelos no está disponible.
 
 ## Limitaciones y advertencias
 
-- Recall bajo en la clase `offensive` (0,524): el modelo tiende a clasificar como `none` las expresiones ofensivas leves, lo que genera falsos negativos frecuentes.
-- Entrenado exclusivamente con comentarios de noticias de entretenimiento; el rendimiento puede degradarse en otros dominios, plataformas o registros lingüísticos.
-- El dataset de origen contiene etiquetas ambiguas o erróneas, lo que introduce ruido en el aprendizaje y en la evaluación.
-- El propio autor advierte que la precisión no es suficiente para usar el modelo de forma autónoma en sistemas de bloqueo automático en producción.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
-- Riesgo de sesgos heredados del corpus de entrenamiento, que no ha sido auditado en la información disponible.
-- Contexto limitado a 128 tokens: comentarios largos se truncan y pueden perder información relevante.
-- Modelo monolingüe: no procesa texto en otros idiomas.
-- Sin datos publicados sobre calibración de probabilidades ni sobre comportamiento en dominios fuera de distribución.
+- El recall de `hate` (0,762) queda por debajo del objetivo del proyecto (0,85); la mayoría de los `hate` no detectados se clasifican como `offensive`.
+- El recall de `offensive` es muy bajo (0,339): muchos comentarios ofensivos se etiquetan como `none`, lo que limita su utilidad si se necesita distinguir finamente entre ofensivo y normal.
+- El modelo se entrenó solo con comentarios de noticias de entretenimiento coreanas; su rendimiento en otros dominios, plataformas o registros puede degradarse.
+- El umbral de decisión (0,44) no se aplica automáticamente con el pipeline de `transformers`; hay que implementar la regla manualmente o los resultados diferirán.
+- El autor advierte explícitamente que la precisión no es suficiente para usar el modelo como único criterio de bloqueo automático en producción.
+- Riesgo de sesgos derivados del dataset original, cuyas etiquetas de `hate` son amplias y en ocasiones ambiguas incluso para anotadores humanos.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a compartir obras derivadas bajo la misma licencia y a atribuir; conviene revisar implicaciones si se integra en productos propietarios.
+- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí de falsos positivos y negativos en la clasificación.
+- No hay soporte multilingüe: solo coreano.
 
 ## Enlaces
 

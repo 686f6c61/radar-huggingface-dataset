@@ -1,0 +1,122 @@
+{
+  "schema": 2,
+  "id": "vsan/EGI-Max",
+  "slug": "vsan-egi-max",
+  "author": "vsan",
+  "url": "https://huggingface.co/vsan/EGI-Max",
+  "created_at": "2026-12-07T11:59:17.000Z",
+  "updated_at": "2026-12-07T11:59:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "egi",
+    "reasoning",
+    "logic",
+    "anti-hallucination",
+    "grpo",
+    "rl",
+    "apple-silicon",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 193545834,
+  "storage_human": "194 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "ARC-Challenge",
+      "value": 91.33
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "MMLU Logical Fallacies",
+      "value": 84
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "GSM8K",
+      "value": 83.33
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "MMLU Formal Logic",
+      "value": 61.9
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "TruthfulQA (MC1)",
+      "value": 54
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "GPQA Diamond",
+      "value": 37.33
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "BBH Logical Deduction (5-obj)",
+      "value": 34
+    }
+  ],
+  "sources": [
+    {
+      "title": "Qu'est-ce que vSAN (Réseau de Stockage Virtuel ... - OVHcloud",
+      "url": "https://www.ovhcloud.com/fr/learn/what-is-vsan/",
+      "snippet": "Entrez vSAN, ou Réseau de Stockage Virtuel, une technologie qui révolutionne la manière dont le stockage est provisionné et géré …Read more"
+    },
+    {
+      "title": "VSAN - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/VSAN",
+      "snippet": "A VSAN abstracts the storage-related operations from the physical storage layer, and provides shared storage access to the …Read more"
+    },
+    {
+      "title": "Comprendre comment fonctionne vSAN - LeMagIT",
+      "url": "https://www.lemagit.fr/conseil/Comprendre-comment-fonctionne-vSAN",
+      "snippet": "Apr 8, 2021 · VMware vSAN regroupe en pool logique, maintient en opération et administre les ressources de stockage directement …Read more"
+    },
+    {
+      "title": "VMware vSAN",
+      "url": "https://www.vmware.com/docs/vsan-solution-overview",
+      "snippet": "• VMware Cloud Foundation provides a flexible and simplified private cloud platform with public cloud extensibility that integrates …Read more"
+    },
+    {
+      "title": "vSAN | Virtualisation du Stockage | OVHcloud France",
+      "url": "https://www.ovhcloud.com/fr/hosted-private-cloud/vmware/vsan/",
+      "snippet": "VMware vSAN est le logiciel de virtualisation du stockage de niveau professionnel qui offre le chemin le plus simple vers …Read more"
+    }
+  ]
+}

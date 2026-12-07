@@ -2,49 +2,52 @@
 
 ## Resumen
 
-AllOneLM-0.6B es un modelo de lenguaje publicado en Hugging Face por el usuario AllOneAI bajo licencia Apache 2.0. Por el identificador y el tamano del repositorio (1,3 GB) se deduce que se trata de un modelo de aproximadamente 600 millones de parametros, una escala propia de modelos pequenos orientados a inferencia en hardware modesto o a experimentacion. La model card publicada no incluye ninguna descripcion tecnica: unicamente contiene la declaracion de licencia, sin informacion sobre arquitectura, datos de entrenamiento ni capacidades.
+AllOneLM-0.6B es un modelo de lenguaje publicado por AllOneAI en Hugging Face bajo licencia Apache 2.0. Con 673.126.336 parametros, se situa en la categoria de modelos pequenos (sub-1B), pensados para inferencia eficiente en hardware modesto. La model card es extremadamente escueta: unicamente incluye una tabla de especificaciones y la instruccion de ejecutar un script `load.py` para cargar el modelo, sin documentacion adicional sobre entrenamiento, datos o capacidades.
 
-El modelo no cuenta con pipeline declarado, ni idiomas especificados, ni etiquetas que indiquen la tarea para la que fue entrenado. Tampoco registra descargas ni likes en el momento de la consulta, y su creacion y ultima actualizacion se produjeron el mismo dia (23 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+La arquitectura declarada es un transformer con 1024 dimensiones ocultas, 16 cabezas de atencion, 48 capas de atencion y un vocabulario de 24.000 tokens. El repositorio ocupa 1,3 GB, lo que es coherente con pesos en precision de 16 bits para un modelo de este tamano (673M parametros x 2 bytes = ~1,35 GB). No se especifica si los pesos estan en safetensors, GGUF u otro formato.
 
-Su relevancia actual es, por tanto, limitada y condicionada: puede resultar de interes como base para fine-tuning ligero o para pruebas de despliegue en entornos con poca VRAM, pero la ausencia total de documentacion impide recomendarlo para uso en produccion sin una evaluacion previa por parte del equipo que lo adopte.
+La relevancia de este modelo es limitada por la falta de informacion: no hay datos de benchmarks, idiomas soportados, composicion del dataset de entrenamiento ni detalles sobre alineamiento (RLHF/DPO). Su interes practico radica en ser un modelo pequeno con licencia permisiva, potencialmente util para experimentacion y despliegue en entornos con recursos restringidos, pero la ausencia de documentacion tecnica impide evaluar su calidad de forma rigurosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 0,6 mil millones (deducido del nombre; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (48 capas de atencion, 16 cabezas) |
+| Parametros totales | 673.126.336 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el tamano del repo, 1,3 GB, es compatible con safetensors en fp16/bf16 para ~0,6B de parametros) |
+| Formato de pesos | no disponible (repo de 1,3 GB, compatible con `load.py`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante, ni detalla el mecanismo de atencion, la funcion de activacion o el tokenizador empleado.
+La model card indica una arquitectura transformer con 1024 dimensiones ocultas, 16 cabezas de atencion y 48 capas de atencion, con un vocabulario de 24.000 tokens. No se especifica si emplea atencion multi-cabeza estandar (MHA), grouped-query attention (GQA) ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. Tampoco se detalla la funcion de activacion, el esquema de normalizacion ni la posicion de los embeddings.
 
-Tampoco hay datos sobre el corpus de entrenamiento: se desconoce el numero de tokens procesados, la composicion del dataset, si hubo etapas de instruccion supervisada, RLHF o DPO, ni si se aplicaron tecnicas de destilacion. Cualquier afirmacion al respecto seria especulativa y no debe tomarse como base para decisiones tecnicas.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre posibles fases de instruccion. La model card menciona que "hay mas en la system card", pero no se proporciona enlace a dicha system card en la informacion disponible. En consecuencia, no es posible evaluar la calidad del entrenamiento ni la procedencia de los datos.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable por la categoria del modelo, pero no verificada ni documentada por el autor.
-- Razonamiento y matematicas: sin datos publicados.
-- Generacion de codigo: sin datos publicados.
-- Tool calling / function calling: no disponible; no se menciona soporte en la model card.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declara ningun idioma.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto autoregresiva (capacidad basica inferida de la arquitectura transformer, no confirmada explicitamente en la model card).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues ni idiomas concretos.
+- No se documentan capacidades especiales (vision, audio, modo thinking, etc.).
+- No se documenta capacidad de codigo ni matematicas de forma especifica.
+
+La ausencia de documentacion impide confirmar cualquier capacidad mas alla de la generacion de texto generica.
 
 ## Casos de uso
 
-- Fine-tuning ligero sobre dominio especifico: con ~0,6B de parametros, el modelo puede ajustarse en una unica GPU de consumo para tareas acotadas como clasificacion de textos o extraccion de entidades, partiendo de la licencia Apache 2.0 que permite uso comercial y modificacion.
-- Prototipado rapido de pipelines de generacion: util para validar infraestructura (servidores de inferencia, tokenizadores, plantillas de prompt) antes de migrar a modelos mayores, dado su reducido peso en disco (1,3 GB).
-- Despliegue en entornos con VRAM limitada: candidato para ejecucion en GPUs de gama baja o incluso en CPU mediante cuantizacion, aunque los formatos cuantizados no estan publicados y habria que generarlos.
-- Experimentacion academica con modelos pequenos: como linea base en estudios comparativos de eficiencia o en investigacion sobre destilacion y poda.
-- Evaluacion de seguridad y sesgos: su licencia permisiva facilita auditorias internas y pruebas de red teaming sin restricciones de uso.
-- Generacion de texto en aplicaciones de bajo coste: resumenes cortos o respuestas plantilla en herramientas internas, siempre tras una evaluacion de calidad por parte del equipo.
+- Experimentacion con modelos pequenos: el modelo puede cargarse con `load.py` en entornos de desarrollo para probar pipelines de inferencia con un consumo de memoria reducido (~1,3 GB en fp16), adecuado para prototipado rapido.
+- Despliegue en hardware de gama baja: con 673M parametros, es viable ejecutarlo en CPU o en GPUs consumer con poca VRAM, lo que permite integrarlo en aplicaciones de borde o entornos sin aceleradores dedicados.
+- Fine-tuning ligero: al tener licencia Apache 2.0 y un tamano manejable, puede servir como base para ajuste fino supervisado en tareas especificas de dominio, siempre que se valide previamente su calidad base.
+- Generacion de texto en aplicaciones de bajo coste: para tareas como autocompletado, resumenes cortos o generacion de respuestas simples donde no se requiera alta precision.
+- Educacion e investigacion: util como caso de estudio de arquitecturas transformer pequenas y para comparar comportamientos frente a modelos mayores.
+- Pruebas de infraestructura: sirve como modelo de sustitucion (dummy model) para validar pipelines de despliegue (servidores de inferencia, colas, monitorizacion) antes de pasar a modelos mayores.
+
+En todos los casos, la falta de benchmarks y de documentacion sobre calidad obliga a realizar una evaluacion empirica propia antes de cualquier uso en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada por el autor. Como referencia orientativa para un modelo denso de ~0,6B de parametros, en fp16 serian necesarios aproximadamente 1,2 GB solo para los pesos, mas el overhead de la cache KV y del runtime; en cuantizacion de 8 bits, alrededor de 0,6-0,8 GB, y en 4 bits, en torno a 0,4-0,5 GB. Estas cifras son estimaciones genericas y no estan verificadas para este modelo concreto.
-- GPU recomendadas: no disponibles. Por tamano, cualquier GPU con 4 GB o mas de VRAM deberia poder alojarlo en fp16, incluyendo GTX 1650, RTX 3050, RTX 4060 y superiores; A100 y H100 no son necesarias.
-- Cabe en GPU de consumo: previsiblemente si, en la mayoria de tarjetas graficas modernas, aunque no hay confirmacion oficial.
-- Opciones de despliegue: no documentadas. Al no publicarse formato de pesos ni plantilla de chat, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI; seria necesario inspeccionar el repositorio para determinar los formatos disponibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp16 (673M parametros x 2 bytes); en fp32 seria ~2,7 GB; en cuantizacion de 8 bits ~0,7 GB; en 4 bits ~0,35 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; tarjetas consumer como GTX 1650, RTX 3050, RTX 4060 o superiores son suficientes. Tambien viable en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: el autor solo proporciona `load.py`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. La conversion a GGUF requeriria trabajo adicional no documentado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
-|---|---|---|---|---|---|
-| AllOneLM-0.6B | ~0,6B (deducido) | no disponible | Apache 2.0 | Practicamente nula (solo licencia) | Hugging Face, 0 descargas |
-| Qwen2.5-0.5B | 0,49B | 32 768 tokens | Apache 2.0 | Completa, con benchmarks | Ampliamente disponible |
-| SmolLM2-360M | 0,36B | 8 192 tokens | Apache 2.0 | Completa, con benchmarks | Ampliamente disponible |
-| Gemma 2 2B | 2,6B | 8 192 tokens | Gemma License (uso comercial con restricciones) | Completa | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AllOneLM-0.6B | 673M | no disponible | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | 494M | 32.768 tokens | Apache 2.0 | Hugging Face |
+| SmolLM2-360M | 362M | 8.192 tokens | Apache 2.0 | Hugging Face |
+| TinyLlama-1.1B | 1,1B | 2.048 tokens | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a modelos de escala similar porque no hay datos de rendimiento de AllOneLM-0.6B. Frente a las alternativas citadas, la diferencia principal no es tecnica sino de trazabilidad: los modelos de Qwen, Hugging Face y Google publican arquitectura, datos de entrenamiento y resultados de evaluacion, mientras que AllOneLM-0.6B carece de todos esos elementos.
+La comparativa se limita a parametros, contexto y licencia, ya que no hay datos de rendimiento para AllOneLM-0.6B. Los modelos alternativos citados cuentan con documentacion extensa, benchmarks publicados y soporte en frameworks de inferencia, ventajas que AllOneLM-0.6B no ofrece segun la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no se puede verificar arquitectura, contexto, idiomas ni calidad; cualquier uso en produccion requiere una evaluacion propia previa.
-- Riesgo de alucinacion: desconocido y no medido; en modelos de este tamano es habitual una tasa elevada de errores factuales, pero no hay datos especificos.
-- Sesgos conocidos: no documentados. Al no conocerse el corpus de entrenamiento, no es posible anticipar sesgos de genero, raza, idioma o dominio.
-- Limitaciones de contexto e idioma: se desconocen la ventana de contexto y los idiomas soportados; no se debe asumir multilingusmo.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, sin restricciones adicionales conocidas.
-- Madurez: el repositorio se creo y actualizo el mismo dia, sin descargas ni likes, lo que indica ausencia de validacion por la comunidad; no hay evidencia de mantenimiento futuro.
-- Formato de pesos no declarado: habria que inspeccionar los archivos del repositorio para confirmar si son safetensors, GGUF u otro formato antes de integrarlo en un pipeline.
+- Documentacion practicamente inexistente: no hay model card detallada, system card accesible ni datos de entrenamiento, lo que impide evaluar sesgos, calidad y seguridad.
+- Riesgo de alucinacion desconocido: sin benchmarks ni evaluaciones, no se puede estimar la fiabilidad de las respuestas.
+- Idiomas no especificados: se desconoce si el modelo esta entrenado principalmente en ingles, multilingue o en otro idioma.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran contexto largo.
+- Sin soporte documentado en frameworks estandar (vLLM, llama.cpp, TGI): la integracion en produccion requeriria trabajo adicional.
+- Licencia Apache 2.0 permisiva para uso comercial, pero la ausencia de garantias sobre el origen de los datos de entrenamiento introduce incertidumbre legal y etica.
+- Fecha de creacion futura en los metadatos (2026-11-23): posible inconsistencia en el registro del repositorio que conviene verificar.
+- Sin likes ni descargas significativas (58 descargas, 0 likes): no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AllOneAI/AllOneLM-0.6B
-- Perfil del autor: https://huggingface.co/AllOneAI
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/AllOneAI/AllOneLM-0.6B
+- System card: no disponible en la informacion proporcionada
+- Paper: no disponible
+- Repositorio de codigo: no disponible
+- Demo: no disponible

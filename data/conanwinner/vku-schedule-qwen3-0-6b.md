@@ -2,107 +2,117 @@
 
 ## Resumen
 
-VKU Schedule – Qwen3-0.6B es un ajuste fino supervisado de Qwen/Qwen3-0.6B desarrollado por el usuario conanWinner para una tarea muy concreta: convertir peticiones de horario académico escritas en vietnamita por estudiantes de la universidad VKU en un objeto JSON estructurado (esquema "v2") consumible por un motor de planificación automática. No es un modelo de propósito general, sino un componente especializado de un pipeline mayor: el modelo recibe lenguaje natural y devuelve restricciones tipadas (`prefer`, `avoid`, `limit`, `relation`, `scope`, `level`) o, cuando no puede representarlas, el texto literal en el campo `unsupported`.
+VKU Schedule – Qwen3-0.6B es un modelo de lenguaje especializado en la conversion de peticiones de horario de estudiantes universitarios, escritas en vietnamita, a un objeto JSON estructurado (version 2.0) que consume un motor de generacion automatica de horarios. Lo desarrolla el usuario conanWinner, aparentemente en el contexto de la Universidad de Vietnam y Corea (VKU), y parte del modelo base Qwen/Qwen3-0.6B, sobre el que se aplico un ajuste fino con LoRA de rango 32 que posteriormente se fusiono en los pesos originales.
 
-El modelo parte de la arquitectura transformer densa de Qwen3-0.6B, con 596.049.920 parámetros reales según los pesos en safetensors, y se ha entrenado mediante LoRA con rango 32 fusionado en los pesos base, learning rate 0,0002, 3 épocas y precisión fp16. La ventana de contexto heredada del modelo base no se documenta en la model card; el autor solo especifica `max_new_tokens=640` para la generación.
+El modelo resuelve un problema muy concreto de ingenieria de software: transformar lenguaje natural informal (incluido teencode, abreviaturas de asignaturas y nombres de profesores sin diacriticos) en restricciones legibles por maquina, con campos para preferencias, prohibiciones, limites y relaciones de orden entre asignaturas. Con 596 millones de parametros y un contexto heredado de Qwen3-0.6B, esta disenado para ejecutarse en hardware muy modesto, incluso en CPU, lo que lo hace relevante para desplegar asistentes de planificacion academica a bajo coste.
 
-Su relevancia es práctica: demuestra que un modelo de menos de 600 millones de parámetros, ejecutable en una GPU de consumo tan modesta como una GTX 1650, puede alcanzar un 84 % de exactitud set-exact en un conjunto de test de 50 frases gold y un 96,2 % en un test amplio de 2.867 frases, con una latencia de 4,4 segundos por petición. Es un caso de estudio de destilación de una tarea de parsing semántico a JSON mediante ajuste fino pequeño y datos sintéticos.
+La relevancia actual radica en su enfoque de salida estructurada y su evaluacion sobre conjuntos gold anotados manualmente, con metricas de exactitud por conjunto completo (set-exact) y F1 a nivel de atomo, ademas de una version GGUF de 8 bits que permite inferencia sin PyTorch. Es un ejemplo de ajuste fino pequeno y orientado a tarea, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen3), ajuste fino con LoRA r=32 fusionado |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card (heredada de Qwen3-0.6B) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras variantes) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-0.6B; no se especifica en la model card) |
+| Tipos de cuantizacion | fp16 (pesos principales, 1.137 MB), fp32 para CPU con transformers, GGUF 8 bits (610 MB) |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 2,4 GB) |
+| Formato de pesos | safetensors (repo principal), GGUF (repo separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder-only transformer denso de la familia Qwen3, con 0,6 mil millones de parámetros, sobre el que se aplicó un ajuste fino supervisado con LoRA de rango 32 que posteriormente se fusionó en los pesos base. El entrenamiento usó learning rate 0,0002, 3 épocas y precisión fp16. No se documenta el número de tokens de entrenamiento ni la composición exacta del dataset, aunque el autor indica que se generó a partir de un workbook con 38 tipos de restricciones, frases naturales producidas por script y frases reescritas por un LLM; la ronda R4 añadió frases con teencode, abreviaturas de nombres de asignaturas y nombres sin diacríticos. Los datos de entrenamiento no se publican.
+El modelo es un ajuste fino supervisado del Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. El ajuste se realizo con LoRA de rango 32, tasa de aprendizaje 0.0002, 3 epocas y precision fp16, y los adaptadores se fusionaron en el modelo base, por lo que el repositorio contiene pesos completos y no un adaptador separado. No se documenta el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque la model card indica que se generaron peticiones sinteticas a partir de un libro de trabajo con 38 tipos de restricciones, frases naturales generadas por script y frases reescritas por un LLM.
 
-La innovación técnica no está en la arquitectura sino en el diseño de la tarea y del esquema de salida: el modelo se entrena para devolver exclusivamente un objeto JSON válido, sin markdown ni explicaciones, con decodificación greedy y parada en el token `<|im_end|>` declarada en `generation_config.json`. Se desactiva el modo de razonamiento del modelo base mediante `enable_thinking=False`. La model card recomienda validar la salida contra un esquema y disponer de un plan de contingencia ante JSON malformado, aunque señala que los fallos de formato son poco frecuentes.
+La innovacion principal no es arquitectonica sino de formato: el modelo aprende a emitir exclusivamente un objeto JSON valido con un esquema fijo (version 2.0, lista de constraints con prefer, avoid, limit, relation, scope y level, mas una lista unsupported para peticiones no representables). La generacion recomendada es greedy, con parada en el token de fin de turno, y el autor advierte que conviene validar la salida contra un esquema y disponer de un plan de contingencia ante JSON malformado. La version main (R4) se reentreno desde el modelo base e incorpora frases reescritas por LLM, teencode, abreviaturas y nombres sin diacriticos; existe una revision anterior etiquetada como r2.
 
 ## Capacidades
 
-- Conversión de lenguaje natural vietnamita a JSON estructurado con esquema "v2" para restricciones de horario académico.
-- Generación de restricciones tipadas: `prefer` y `avoid` sobre sesión, día, profesor, zona u hora; `limit` sobre número de días, asignaturas por día o sesiones consecutivas; `relation` de orden entre asignaturas; `scope` para acotar una restricción a un día o asignatura; `level` con valores `must` o `high`.
-- Gestión explícita de lo no representable: las peticiones fuera del esquema se copian literalmente en el array `unsupported`.
-- Preservación literal de nombres de asignaturas y profesores tal como los escribe el estudiante, incluyendo abreviaturas, teencode y formas sin diacríticos; la normalización contra el catálogo queda para la aplicación downstream.
-- Salida determinista en modo greedy, adecuada para parsing reproducible.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de pensamiento; el modo thinking del modelo base se desactiva explícitamente.
+- Generacion de JSON estructurado a partir de peticiones de horario en vietnamita, con esquema version 2.0.
+- Extraccion de restricciones de tipo preferencia y prohibicion sobre turno (manana/tarde), dia, profesor, zona y hora.
+- Extraccion de limites numericos (dias por semana, asignaturas por dia, sesiones consecutivas).
+- Extraccion de relaciones de orden entre asignaturas (por ejemplo, que una asignatura se curse antes que otra).
+- Aplicacion de ambito (scope) a una restriccion concreta, limitandola a un dia o a una asignatura.
+- Asignacion de nivel de exigencia (must, high) a cada restriccion.
+- Deteccion de peticiones no representables y volcado literal en el campo unsupported.
+- Transcripcion fiel de nombres de asignaturas y profesores tal como los escribe el estudiante, incluidos teencode y formas sin diacriticos.
+- Generacion determinista con decodificacion greedy y plantilla de chat sin modo de razonamiento (enable_thinking=False).
+- No dispone de capacidades de vision, audio, tool calling ni razonamiento multi-paso; su alcance es la tarea de conversion a JSON.
 
 ## Casos de uso
 
-- Motor de planificación académica en VKU: el modelo actúa como primera etapa de un pipeline que transforma la petición del estudiante en restricciones JSON que un solver de horarios consume directamente, evitando construir una interfaz de formularios rígidos.
-- Asistente conversacional de matrícula: integrado en un chatbot, permite que el estudiante exprese sus preferencias en lenguaje coloquial ("quiero clases por la mañana, sin sábados") y el sistema las traduzca a parámetros del planificador sin intervención manual.
-- Normalización de peticiones en lote: dado un conjunto de solicitudes recogidas por formulario libre, el modelo las convierte masivamente a JSON para su análisis estadístico o para alimentar un planificador centralizado.
-- Detección de restricciones no soportadas: el campo `unsupported` permite enrutar a un humano o a un formulario de ampliación aquellas peticiones que el esquema no cubre (por ejemplo, requisitos de infraestructura del aula), mejorando la trazabilidad del sistema.
-- Despliegue en infraestructura modesta: con 0,6 mil millones de parámetros y 4,4 segundos de latencia en una GTX 1650, es viable ejecutarlo en el portátil de un laboratorio o en una CPU con suficiente memoria, sin depender de APIs externas.
-- Prototipado de parsing semántico a JSON en otros dominios: el esquema y el enfoque de datos sintéticos con 38 tipos de restricciones sirven de plantilla para tareas análogas (reservas, configuración de productos, filtros de búsqueda) con modelos pequeños.
-- Evaluación comparativa interna: al existir cinco variantes del mismo proyecto entrenadas con los mismos datos y receta (Qwen3-0.6B, Qwen2.5-0.5B, Qwen2.5-1.5B, Qwen3.5-0.8B y ViT5-base), permite medir el efecto del tamaño y la familia de modelo en una tarea de extracción estructurada.
+- Asistente de planificacion academica en el portal del estudiante: el modelo recibe la peticion en lenguaje natural y devuelve el JSON de restricciones que alimenta el motor de horarios, con latencia de 2,7 s por frase en una GTX 1650 de 4 GB.
+- Despliegue en CPU sin GPU dedicada: mediante la version GGUF de 8 bits y llama-cpp-python se obtienen 4,2 s por frase en un i5-11400H de 6 hilos, lo que permite ofrecer el servicio en servidores sin acelerador.
+- Normalizacion de entradas informales en ventanillas de atencion: el modelo maneja teencode, abreviaturas de asignaturas y nombres de profesores sin diacriticos, con un 88 % de acierto sobre 40 frases de prueba escritas a mano.
+- Preprocesado en pipelines de matricula: integrado como primer paso de un flujo que valida el JSON contra un esquema y luego resuelve el horario, reduciendo el trabajo manual de transcripcion de solicitudes.
+- Prototipado rapido de interfaces conversacionales: al ser un modelo de 0,6 B con licencia Apache 2.0, se puede incrustar en demos y entornos de desarrollo sin coste de licencia ni infraestructura dedicada.
+- Generacion de datos de prueba para el motor de horarios: el modelo produce JSON de restricciones variadas que sirven para validar el planificador ante casos limite (limites por dia, relaciones de orden, restricciones con ambito).
+- Investigacion sobre salida estructurada en modelos pequenos: sirve como referencia de ajuste fino con LoRA fusionado y evaluacion set-exact sobre un dominio cerrado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para la ronda R4:
+Los datos publicados en la model card corresponden a la ronda R4 y miden exactitud de conjunto completo (el JSON entero debe ser correcto), no benchmarks academicos estandar.
 
 | Metrica | Resultado |
 |---|---|
 | Gold dev (30 frases) | 90 % |
-| Gold test (50 frases) | 84 % (IC 95 %: 74–94 %) |
-| Frases largas en test | 16/19 |
-| Atom F1 | 0,970 |
-| Test amplio (2.867 frases, set-exact) | 0,962 |
-| Frases con teencode, abreviaturas y sin diacríticos (40 frases), entrada original | 88 % |
+| Gold test (50 frases) | 84 % (IC 95 %: 74-94 %) |
+| Frases largas de test | 16/19 |
+| F1 a nivel de atomo | 0,970 |
+| Test de 2.867 frases (set-exact) | 0,962 |
+| Frases con teencode, abreviaturas y nombres sin diacriticos (40 frases), entrada original | 88 % |
 | Mismas 40 frases, tras normalizar teencode | 92 % |
-| Latencia por petición (GTX 1650, medida en R2) | 4,4 s |
+| Latencia en GTX 1650 4 GB (medida en R2) | 4,4 s por frase |
+| Latencia en GPU con transformers (R4) | 2,7 s por frase |
+| Latencia en CPU con transformers | 16,5 s por frase |
+| Latencia en CPU con GGUF 8 bits | 4,2 s por frase (80/80 frases gold identicas) |
 
-El autor advierte que el conjunto de 40 frases con teencode es pequeño y que parte de sus errores se examinaron antes de generar los datos de R4, por lo que las cifras del 88 % y 92 % son optimistas. La exactitud "set-exact" exige que el JSON completo coincida tras aplicar postprocesado (recorte tras el primer JSON y normalización de valores). No se han publicado comparaciones directas con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que el conjunto de 40 frases informales es pequeno y que parte de sus errores se revisaron antes de construir los datos de R4, por lo que las cifras del 88 % y 92 % son optimistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica cabe holgadamente en GPUs con 4 GB o más.
-- En cuantización de 8 bits o 4 bits (no publicada por el autor, pero aplicable con herramientas estándar) el modelo ocuparía del orden de 600 MB o 300 MB de pesos, respectivamente.
-- GPU recomendadas: cualquier GPU de consumo con al menos 4 GB de VRAM; el autor reporta mediciones en una GTX 1650. Para mayor throughput, RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobredimensionadas para este tamaño.
-- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3050, RTX 4060 y superiores; también es viable en CPU para cargas de baja concurrencia.
-- Opciones de despliegue: transformers (ejemplo oficial de la model card con `device_map="auto"` y `dtype="auto"`), vLLM, TGI y llama.cpp/Ollama previa conversión a GGUF, aunque el autor no publica pesos cuantizados.
-- Latencia y throughput: 4,4 segundos por petición en GTX 1650 con generación greedy y hasta 640 tokens nuevos; el throughput no se documenta, pero al ser un modelo de 0,6B el cuello de botella será la longitud de la salida JSON más que el coste por token.
+- VRAM estimada: los pesos en fp16 ocupan 1.137 MB, por lo que la inferencia cabe holgadamente en GPU con 2 GB o mas; en la practica se ha probado en una GTX 1650 de 4 GB.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA y al menos 2-3 GB de VRAM; no se requiere A100 ni H100. Tambien funciona en GPU integradas si el runtime lo permite.
+- Cabe en GPU de consumo: si, en GTX 1650, RTX 3050, RTX 4060 y modelos superiores; el cuello de botella es la latencia, no la memoria.
+- Opciones de despliegue: transformers con device_map="auto" para GPU; transformers en fp32 para CPU; llama-cpp-python con la version GGUF de 8 bits para CPU sin PyTorch. No se documenta soporte para vLLM, TGI u Ollama.
+- Latencia y throughput: 2,7 s por frase en GPU con transformers, 4,2 s por frase en CPU con GGUF 8 bits y 16,5 s por frase en CPU con transformers fp32, medidos sobre 80 frases gold en un i5-11400H de 6 hilos.
+- Almacenamiento: repositorio de 2,4 GB; la version GGUF ocupa 610 MB.
 
 ## Comparativa con modelos similares
 
-El propio autor publica cuatro variantes adicionales del mismo proyecto, entrenadas con los mismos datos y receta, lo que constituye la comparación más directa disponible:
+El autor publica cinco modelos del mismo proyecto, entrenados con los mismos datos y la misma receta, lo que permite una comparacion directa dentro del dominio.
 
-| Modelo | Parametros | Contexto | Resultado en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| conanWinner/vku-schedule-qwen3-0.6b | 596 M | no disponible | 84 % gold test, 0,962 set-exact en 2.867 frases | Apache 2.0 | Hugging Face |
-| conanWinner/vku-schedule-qwen2.5-0.5b | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
-| conanWinner/vku-schedule-qwen2.5-1.5b | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
-| conanWinner/vku-schedule-qwen3.5-0.8b | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
-| conanWinner/vku-schedule-vit5-base | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| VKU Schedule Qwen3-0.6B (este) | 596 M | no disponible | Ajuste fino de Qwen3-0.6B, LoRA r=32 fusionado | Apache 2.0 | Hugging Face, safetensors y GGUF |
+| VKU Schedule Qwen2.5-0.5B | no disponible | no disponible | Misma receta sobre Qwen2.5-0.5B | no disponible | Hugging Face |
+| VKU Schedule Qwen2.5-1.5B | no disponible | no disponible | Misma receta sobre Qwen2.5-1.5B | no disponible | Hugging Face |
+| VKU Schedule Qwen3.5-0.8B | no disponible | no disponible | Misma receta sobre Qwen3.5-0.8B | no disponible | Hugging Face |
+| VKU Schedule ViT5-base | no disponible | no disponible | Ajuste fino sobre ViT5-base | no disponible | Hugging Face |
 
-No se dispone de resultados numéricos de las otras cuatro variantes en la información proporcionada, por lo que no es posible establecer un ranking de rendimiento entre ellas.
+La model card no incluye una tabla comparativa de resultados entre estos cinco modelos, por lo que no es posible establecer cual rinde mejor en las metricas publicadas. Frente a modelos de proposito general del mismo tamano, este modelo no compite en conocimiento general ni en razonamiento abierto: su ventaja es la adherencia estricta al esquema JSON del dominio y su coste de inferencia minimo.
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido: el modelo solo está pensado para el contexto de planificación de horarios de VKU (nombres de asignaturas, zonas, sesiones, franjas). Las peticiones fuera de ese dominio pueden producir JSON incorrecto.
-- Errores conocidos: los fallos más frecuentes son omitir restricciones referidas a una asignatura concreta en frases largas y delimitar mal el contenido del campo `unsupported`.
-- Riesgo de alucinación: puede inventar restricciones o valores no presentes en la petición original, especialmente en entradas ambiguas o muy alejadas de la distribución de entrenamiento.
-- Formato de salida: aunque los JSON malformados son poco frecuentes, la model card recomienda validar contra un esquema y prever una ruta de recuperación en producción.
-- Datos de entrenamiento no publicados, lo que impide auditar sesgos o cobertura; el conjunto de evaluación gold es pequeño (50 frases) y el intervalo de confianza del 84 % es amplio (74–94 %).
-- Idioma: únicamente vietnamita; no se documenta soporte para otros idiomas.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el modelo base Qwen3-0.6B conserva sus propios términos, que deben verificarse por separado.
-- El modo de razonamiento del modelo base está desactivado por diseño; no debe esperarse capacidad de pensamiento multi-paso ni de tool calling.
-- La latencia de 4,4 segundos está medida en una GTX 1650 y en la ronda R2, no en la versión R4 actual; el rendimiento puede variar.
+- Dominio cerrado: solo cubre el contexto de horarios academicos de VKU (asignaturas, zonas, turnos, sesiones); las frases fuera de ese ambito pueden producir JSON incorrecto.
+- Errores conocidos: omision de restricciones por asignatura en frases largas y delimitacion imprecisa del campo unsupported.
+- Riesgo de JSON malformado: aunque el autor indica que es raro, recomienda validar la salida contra un esquema y prever un plan de contingencia en produccion.
+- Cifras optimistas: el conjunto de 40 frases informales es pequeno y parte de sus errores se revisaron antes de generar los datos de R4.
+- Intervalos de confianza amplios: el conjunto gold de test tiene solo 50 frases, con un IC del 74-94 %.
+- Idioma: solo vietnamita; no se documenta soporte para otros idiomas ni para variantes regionales.
+- Datos de entrenamiento no publicados: el dataset de entrenamiento no es publico, lo que limita la reproducibilidad y la auditoria de sesgos.
+- Sesgos: no se documenta ninguna evaluacion de sesgos; al estar entrenado con frases sinteticas y reescritas por LLM, puede heredar sesgos de esos generadores.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-0.6B tiene sus propios terminos que deben verificarse antes de un despliegue comercial.
+- Sin soporte documentado para tool calling, agentes, vision ni audio; no debe emplearse fuera de la tarea de conversion a JSON.
+- El repositorio no especifica la longitud de contexto efectiva del ajuste, por lo que frases muy largas pueden exceder la ventana practica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/conanWinner/vku-schedule-qwen3-0.6b
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Variante Qwen2.5-0.5B del mismo proyecto: https://huggingface.co/conanWinner/vku-schedule-qwen2.5-0.5b
-- Variante Qwen2.5-1.5B del mismo proyecto: https://huggingface.co/conanWinner/vku-schedule-qwen2.5-1.5b
-- Variante Qwen3.5-0.8B del mismo proyecto: https://huggingface.co/conanWinner/vku-schedule-qwen3.5-0.8b
-- Variante ViT5-base del mismo proyecto: https://huggingface.co/conanWinner/vku-schedule-vit5-base
+- Version GGUF 8 bits: https://huggingface.co/conanWinner/vku-schedule-qwen3-0.6b-GGUF
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo hermano Qwen2.5-0.5B: https://huggingface.co/conanWinner/vku-schedule-qwen2.5-0.5b
+- Modelo hermano Qwen2.5-1.5B: https://huggingface.co/conanWinner/vku-schedule-qwen2.5-1.5b
+- Modelo hermano Qwen3.5-0.8B: https://huggingface.co/conanWinner/vku-schedule-qwen3.5-0.8b
+- Modelo hermano ViT5-base: https://huggingface.co/conanWinner/vku-schedule-vit5-base

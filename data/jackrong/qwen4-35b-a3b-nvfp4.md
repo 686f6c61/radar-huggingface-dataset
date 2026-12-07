@@ -1,92 +1,81 @@
 # Jackrong/Qwen4-35B-A3B-NVFP4
 
 ## Resumen
+Qwen4-35B-A3B-NVFP4 es una compilación cuantizada a 4 bits (NVFP4) del modelo multimodal Qwen4-35B-A3B, publicada por el usuario Jackrong. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer de tipo mezcla de expertos (MoE) con 56,8 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, diseñado para procesar texto, imagen y vídeo con una ventana de contexto nativa de 1.048.576 tokens.
 
-Qwen4-35B-A3B-NVFP4 es una compilación cuantizada en NVFP4 (formato de 4 bits de NVIDIA, empaquetado como 8-bit en los tags de Hugging Face) del modelo Qwen4-35B-A3B, publicado por el usuario Jackrong. El modelo original pertenece a la familia Qwen4 de Alibaba y combina una arquitectura híbrida de atención lineal (Gated DeltaNet) y atención dispersa (Qwen Sparse Attention) con un mezclador de expertos (MoE) de 256 expertos. Según la model card, el checkpoint base activa 3.000 millones de parámetros por token sobre un total de 35.000 millones, y añade 20.000 millones de parámetros en embeddings n-gram y 2.000 millones en una cabeza MTP (multi-token prediction).
+El problema que resuelve esta compilación es de índole práctica: el checkpoint BF16 original ocupa 113,6 GB, lo que impide su despliegue en una única GPU de 80 GB. Mediante cuantización NVFP4 (W4A4) sobre los expertos y FP8 sobre los embeddings n-gram, el tamaño se reduce a 46,9 GB (2,4 veces menor), manteniendo la misma arquitectura, tokenizador y configuración, de modo que funciona como reemplazo directo en motores de inferencia compatibles.
 
-La relevancia de esta ficha radica en dos factores. Primero, el contexto nativo declarado de 1.048.576 tokens, que sitúa al modelo en la liga de los modelos de contexto ultralargo orientados a agentes de horizonte extendido. Segundo, la cuantización NVFP4, pensada para reducir el coste de memoria y acelerar la inferencia en hardware Blackwell de NVIDIA, lo que permite desplegar un MoE de 35B en entornos con VRAM limitada.
-
-Conviene señalar que los datos de descargas y likes del repositorio son cero en el momento de la consulta, y que el autor del artefacto (Jackrong) no es el desarrollador original del modelo. La model card reproduce material de la familia Qwen4 oficial, pero la información sobre el proceso concreto de cuantización NVFP4 aplicado a este checkpoint es mínima.
+Es relevante ahora porque permite servir un modelo multimodal de contexto millonario en hardware más asequible, con licencia Apache-2.0 y sin necesidad de reentrenamiento ni ajuste fino. La compilación se generó con NVIDIA ModelOpt 0.48.0 y conserva las capacidades del modelo original, aunque el autor no ha vuelto a evaluar la precisión tras la cuantización.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal LM con encoder de visión; híbrido Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE |
-| Parametros totales | 56.823.261.843 (safetensors); 35B en el LM + 20B embeddings n-gram + 2B MTP según model card |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (checkpoint publicado); el modelo base admite otras cuantizaciones no detalladas |
+| Arquitectura | Qwen4 MoE, 40 capas, 2048 de dimensión oculta, 256 expertos (8 enrutados + 1 compartido) |
+| Parametros totales | 56.823.261.843 (56,8 B) |
+| Parametros activos | ~3 B por token |
+| Longitud de contexto | 1.048.576 tokens (nativa, sin cambios) |
+| Tipos de cuantizacion | NVFP4 W4A4 (expertos MoE, group size 16, escalas FP8 por bloque), FP8 E4M3 (embeddings n-gram PLE, escala por tensor), BF16 (atención, experto compartido, embeddings de token, routers, normas, LM head) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers, modelopt, 8-bit en tags) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (58 archivos, 33 shards, el mayor de 4,0 GB); quant_method: modelopt; quant_algo: MIXED_PRECISION |
+| Modalidades | texto, imagen, vídeo |
+| Tamano del repositorio | 46,9 GB |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer MoE con 40 capas, dimensión oculta de 2048 y 256 expertos por capa, de los cuales 8 se enrutan por token más un experto compartido siempre activo, lo que da lugar a unos 3 B de parámetros activos sobre 56,8 B totales. Incorpora embeddings n-gram (PLE) distribuidos en 128 shards y una pila multimodal que acepta texto, imagen y vídeo. La ventana de contexto nativa es de 1.048.576 tokens.
 
-El modelo sigue el diseño Qwen4: 40 capas organizadas en un patrón de 10 bloques, cada uno con tres subcapas de Gated DeltaNet seguidas de una de Qwen Sparse Attention, todas intercaladas con capas MoE. La dimensión oculta es 2048, el vocabulario de 248.320 tokens (con padding) y el embedding n-gram alcanza 10.000.000 de bigramas y trigramas inyectados en la capa 2. Gated DeltaNet usa 32 cabezas lineales para V y 16 para QK con dimensión de cabeza 128; Qwen Sparse Attention emplea 16 cabezas de consulta y 2 de clave-valor con dimensión 256, RoPE de 64 dimensiones y un indexador MQA (4 cabezas de query, 1 de key compartida, dimensión 128) con presupuesto de 512 bloques o 2048 tokens. El MoE tiene 256 expertos con dimensión intermedia 512, y el residual con compuerta usa 4 ramas con rango de cuello de botella 256.
-
-La model card indica que el checkpoint ha pasado por preentrenamiento y postentrenamiento, pero no detalla el número de tokens, la composición del corpus ni si se aplicaron RLHF o DPO. La innovación técnica principal es la combinación de atención lineal y dispersa, que reduce el footprint de caché KV y acelera secuencias largas, junto con los embeddings n-gram (que mejoran la calidad sin coste adicional de cómputo) y una capa MTP entrenada con múltiples pasos, útil para decodificación especulativa. La versión NVFP4 fue cuantizada directamente desde el checkpoint original, sin fine-tuning ni cambios arquitectónicos, según el autor.
+Esta compilación concreta no introduce cambios arquitectónicos ni reentrenamiento: se cuantizaron directamente los tensores publicados. Los expertos MoE (66,0 GB en BF16) pasan a 19,7 GB en NVFP4 con escalas FP8 por bloque (ratio 3,35x); los embeddings n-gram (41,0 GB) pasan a 20,5 GB en FP8 E4M3 (ratio 2,00x); y atención, experto compartido, embeddings de token, routers, normas y LM head permanecen en BF16 (6,6 GB). El resultado global es una reducción de 113,6 GB a 46,9 GB (2,4x). El proceso se realizó con NVIDIA ModelOpt 0.48.0. No se dispone de información sobre la composición del dataset de entrenamiento original, el número de tokens vistos ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento de propósito general, con modos de "thinking" y niveles de esfuerzo configurables según la model card.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias al encoder de visión.
-- Codificación de software, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Capacidades agénticas de horizonte largo: la model card destaca tareas sostenidas de varios pasos y menor número de rondas de interacción.
-- Soporte de tool calling y function calling, con herramientas integradas en la API oficial de Qwen Cloud.
-- Multilingüismo: no se especifican los idiomas cubiertos en la información disponible.
-- Contexto ultralargo de hasta 1.048.576 tokens para documentos y conversaciones extensas.
-- Compatibilidad con vLLM, SGLang, TokenSpeed y Transformers para despliegue.
+- Generación de texto y razonamiento multi-paso con ventana de contexto de hasta 1.048.576 tokens.
+- Procesamiento de imagen y vídeo como entrada (pipeline image-text-to-text), además de texto.
+- Razonamiento configurable mediante el parámetro `reasoning_effort` expuesto en el endpoint compatible con OpenAI.
+- Compatible con tool calling y function calling a través de la API estilo OpenAI servida por vLLM.
+- Soporte de agentes y razonamiento multi-paso gracias al contexto largo y a la integración con endpoints compatibles.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Despliegue como reemplazo directo del modelo base (mismo tokenizador, processor y configuración).
 
 ## Casos de uso
-
-- Análisis de repositorios completos: con un millón de tokens de contexto, el modelo puede ingerir bases de código enteras y responder preguntas de arquitectura o refactorización sin trocear el código.
-- Agentes autónomos de larga duración: tareas de automatización que requieren decenas de pasos (navegación, ejecución de herramientas, verificación) se benefician del contexto nativo y de la eficiencia de caché del diseño híbrido.
-- Asistencia en desarrollo frontend y 3D: generación de componentes, shaders o scripts para software de modelado, aprovechando la capacidad de visión para interpretar capturas y diagramas.
-- Atención al cliente con historial extenso: conversaciones multi-turno con documentación de producto adjunta y memoria de interacciones previas dentro de la misma ventana.
-- Procesamiento de documentación técnica y legal: resumen y extracción de cláusulas sobre contratos o manuales de cientos de miles de tokens, con salida estructurada.
-- Despliegue self-hosted en hardware Blackwell: la cuantización NVFP4 reduce la huella de memoria y permite servir el MoE en nodos con menos VRAM que el checkpoint en BF16.
-- Automatización de flujos de trabajo profesionales (Work360 en la model card): tareas de conocimiento sostenidas con herramientas y verificación intermedia.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historiales muy extensos gracias a su ventana de 1M tokens, manteniendo coherencia en diálogos largos y adjuntando capturas o documentos como imagen.
+- Análisis de documentos extensos con elementos visuales: procesar manuales, contratos o informes de cientos de páginas junto con sus figuras y tablas, ya que acepta imagen y texto en el mismo contexto.
+- Generación de código en producción: integrar el endpoint compatible con OpenAI en pipelines de CI/CD para revisión de código, generación de tests y asistencia en el editor, con tool calling para consultar repositorios o ejecutar comandos.
+- Agentes autónomos de investigación: encadenar pasos de razonamiento con `reasoning_effort` ajustable y llamadas a herramientas, aprovechando el contexto largo para acumular resultados intermedios sin truncar.
+- Análisis de vídeo y transcripción visual: resumir o extraer información de grabaciones y secuencias de imágenes, dado que el modelo acepta vídeo como modalidad de entrada.
+- Asistencia en investigación académica: resumir y relacionar artículos con figuras y tablas, comparar metodologías y extraer conclusiones sobre corpus extensos en una sola pasada.
+- Despliegue en infraestructura de una sola GPU: servir el modelo en una GPU de 80 GB con vLLM para prototipos y entornos de staging, reduciendo costes frente al checkpoint BF16 de 113,6 GB.
 
 ## Benchmarks y rendimiento
-
-La model card incluye una imagen de resultados (`score.png`) pero no reproduce los valores numéricos en texto. Las referencias mencionan Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA (Artificial Analysis), APEX-Agents v1.1 (Mercor) y Work360, además de ChartoGraphy, pero no se proporcionan cifras en la información disponible.
-
-No se han publicado resultados de benchmarks numéricos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que la precisión de esta compilación no se ha vuelto a evaluar y que las cifras del modelo base no se trasladan necesariamente a la versión cuantizada.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repo ocupa 46,9 GB en NVFP4; para inferencia se necesita al menos esa cantidad más overhead de caché KV y activaciones. Con contexto de un millón de tokens, la caché KV crece de forma significativa pese a la eficiencia del diseño híbrido.
-- GPU recomendadas: hardware NVIDIA Blackwell (B200, GB200) para aprovechar NVFP4 de forma nativa; A100 y H100 pueden ejecutar el checkpoint con conversión o kernels compatibles, con menor ventaja de rendimiento.
-- GPU de consumo: un MoE de 35B en 4 bits podría caber en RTX 4090 (24 GB) solo con cuantizaciones más agresivas y offloading; el checkpoint NVFP4 de 46,9 GB no cabe en una sola GPU de consumo.
-- Despliegue: vLLM, SGLang, TokenSpeed y Transformers, según la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 47 GB solo para pesos; con caché KV para contextos largos se recomienda una GPU de 80 GB o tensor parallelism entre varias tarjetas.
+- GPU recomendadas: NVIDIA A100 80 GB, H100 80 GB o H200 para despliegue en una sola tarjeta; configuraciones multi-GPU para contextos cercanos a 1M tokens.
+- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090) ni de 32 GB; requiere al menos ~48 GB de VRAM solo para pesos, por lo que no es viable en GPU consumer convencionales.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` y `--trust-remote-code`; el motor autodetecta la cuantización desde `config.json`. Otros motores no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles. El uso de NVFP4 requiere hardware con soporte de FP4 (arquitecturas Blackwell) para aprovechar la aceleración; en arquitecturas anteriores el rendimiento puede degradarse.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4 (esta ficha) | 56,8 B | ~3 B | 1.048.576 | NVFP4 + FP8 + BF16 mixto | Apache-2.0 | Hugging Face, 46,9 GB |
+| Qwen4-35B-A3B (BF16) | 56,8 B | ~3 B | 1.048.576 | BF16 | Apache-2.0 | Hugging Face, 113,6 GB |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 | 56,8B (safetensors) | 3B | 1.048.576 | Apache 2.0 | Cuantización NVFP4 de la familia Qwen4 |
-| Qwen4-35B-A3B (original) | 35B + 20B n-gram + 2B MTP | 3B | 1.048.576 | Apache 2.0 | Checkpoint base sin cuantizar; referencia directa |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+No se dispone de información sobre otros modelos comparables en la documentación proporcionada; la única comparación fiable es con el checkpoint BF16 del que deriva.
 
 ## Limitaciones y advertencias
-
-- Sesgos: no se documentan evaluaciones de sesgo en la información disponible; el modelo hereda los del corpus de entrenamiento de Qwen4.
-- Alucinación: no hay datos específicos de tasas de alucinación; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente en tareas de código y datos factuales.
-- Contexto e idioma: el contexto nativo es de 1.048.576 tokens, pero el rendimiento efectivo en ventanas tan largas no está verificado en la información disponible; los idiomas soportados no se detallan.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4 y de las herramientas asociadas (Qwen Cloud) antes de producción.
-- Cuantización: NVFP4 puede degradar la calidad frente al checkpoint BF16; no se publican evaluaciones comparativas de precisión para esta build.
-- Repositorio: cero descargas y likes, autor no oficial; la trazabilidad del proceso de cuantización es limitada y conviene validar el checkpoint antes de usarlo en producción.
-- Hardware: el formato NVFP4 está optimizado para Blackwell; en otras GPU el rendimiento puede no ser representativo.
+- La precisión tras la cuantización NVFP4/FP8 no se ha vuelto a evaluar; puede haber degradación en tareas sensibles a la cuantización (matemáticas, código, razonamiento fino).
+- Riesgo de alucinación inherente a los modelos de lenguaje, no mitigado por la cuantización.
+- Sesgos conocidos del modelo base: no disponibles en la información proporcionada.
+- Idiomas soportados no documentados; conviene validar el comportamiento multilingüe antes de producción.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código Python de referencia del tokenizador y processor; revisar su procedencia en entornos sensibles.
+- El rendimiento óptimo de NVFP4 depende de hardware con soporte FP4; en GPUs sin esa capacidad el beneficio de velocidad puede no materializarse.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base y de las dependencias (vLLM, ModelOpt).
+- El contexto nativo de 1M tokens consume gran cantidad de VRAM en caché KV; en la práctica habrá que limitar `--max-model-len` según el hardware.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Jackrong/Qwen4-35B-A3B-NVFP4
-- Qwen Cloud (modelo qwen4-35b-a3b): https://www.qwencloud.com/models/qwen4-35b-a3b
-- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- SGLang: https://www.sglang.io/
-- Cookbook SGLang Qwen4-35B-A3B: https://docs.sglang.io/
-- Artificial Analysis: https://artificialanalysis.ai/
-- Leaderboard APEX-Agents (Mercor): https://www.mercor.com/apex/apex-agents-leaderboard/
-- Imagen de benchmarks: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+- Modelo en Hugging Face: https://huggingface.co/Jackrong/Qwen4-35B-A3B-NVFP4
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- NVIDIA ModelOpt (herramienta de cuantización): no disponible en la información proporcionada
+- vLLM (motor de inferencia recomendado): no disponible en la información proporcionada
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

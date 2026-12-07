@@ -2,118 +2,128 @@
 
 ## Resumen
 
-LFM3-VL-2B-MobileAgent-v4.6-E es un ajuste fino (fine-tuning) de tipo LoRA SFT sobre el modelo multimodal LiquidAI/LFM3-VL-2B, desarrollado por experimentalmachines dentro del proyecto abierto LFM3 Mobile Agent. El modelo está especializado en actuar como agente de interfaz gráfica para Android: recibe una captura de pantalla y un historial textual de pasos previos, y emite una única acción en formato JSON compacto sobre una rejilla de coordenadas 0-1000. Resuelve el problema concreto de la automatización de tareas en dispositivos móviles mediante agentes que operan exclusivamente a partir de píxeles, sin acceso a la jerarquía de vistas ni a APIs del sistema.
+LFM3-VL-2B-MobileAgent-v4.6-E (renombrado por su autor como LFM3-VL-2B-MobileAgent-Counterfactual) es un ajuste fino de tipo LoRA sobre el modelo base LiquidAI/LFM3-VL-2B, desarrollado por ExperimentalMachines. Se trata de un agente de interfaz grafica para Android que opera exclusivamente a partir de capturas de pantalla: recibe una imagen del estado actual del telefono, el objetivo del usuario y el historial de pasos previos, y devuelve una intencion breve seguida de una accion en formato JSON compacto sobre una rejilla de 0-1000. El modelo resuelve el problema de la automatizacion de tareas moviles mediante agentes visuales que no dependen de APIs internas ni de acceso al arbol de accesibilidad.
 
-La relevancia de esta versión (ronda 8 del proyecto) radica en su foco en la detección de finalización de tareas: la versión anterior (v4.5-D) juzgaba la compleción a partir del texto de su propio historial en lugar de la pantalla. La v4.6-E introduce filas contrafactuales donde historial y pantalla discrepan, elimina etiquetas `complete` que dos jueces de visión consideran visiblemente incorrectas y recalcula las notas de "[no visible change]" con una regla más estricta.
+Con 1.918.181.888 parametros (aproximadamente 1,9 mil millones) y un repositorio de 4,1 GB en safetensors, este checkpoint pertenece a la ronda 8 del proyecto LFM3 Mobile Agent, denominada "done but not done yet". Su innovacion principal es el entrenamiento con filas contrafactuales donde el historial de texto y la pantalla entran en conflicto, ademas de etiquetas de finalizacion verificadas por jueces de vision. Es relevante ahora porque aborda uno de los fallos mas criticos de los agentes GUI: declarar una tarea como completada cuando la pantalla demuestra lo contrario.
 
-El modelo tiene 1.918.181.888 parámetros (aproximadamente 2B) y se distribuye en safetensors con el adaptador LoRA incluido en el subdirectorio `lora_adapter/`. El autor lo marca explícitamente como **no promocionado**: falló dos de las diez comprobaciones de la puerta offline preregistrada de la ronda, por lo que el modelo evaluado de referencia sigue siendo la v4.
+El autor marca explicitamente este modelo como una alternativa evaluada pero no recomendada frente al modelo principal LFM3-VL-2B-MobileAgent, ya que fallo dos de las diez comprobaciones de su puerta de calidad offline preregistrada. Aun asi, la ficha documenta sus caracteristicas tecnicas y su rendimiento medido para investigadores interesados en el estudio de agentes moviles y en la mitigacion de falsos positivos de finalizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje) LFM3-VL, ajuste LoRA SFT con torre de visión congelada |
-| Parametros totales | 1.918.181.888 (~2B) |
+| Arquitectura | Transformer multimodal (LFM3-VL) con torre de vision y modelo de lenguaje; ajuste LoRA fusionado en los pesos |
+| Parametros totales | 1.918.181.888 (aproximadamente 1,9 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de historial limitada a los últimos 24 pasos de texto) |
-| Tipos de cuantizacion | GGUF Q4_K_M (con proyector de visión) en el repo hermano `-GGUF` |
-| Idiomas soportados | inglés (en) |
-| Licencia | LFM Open License v1.0 (lfm1.0), heredada de LiquidAI/LFM3-VL-2B |
-| Formato de pesos | safetensors (transformers), GGUF (repo separado) |
+| Longitud de contexto | no disponible (el historial de entrada se limita a los ultimos 24 pasos) |
+| Tipos de cuantizacion | GGUF Q4_K_M disponible (con proyector de vision) en el repositorio Counterfactual-GGUF |
+| Idiomas soportados | ingles (en) |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | safetensors (transformers), GGUF; adaptador LoRA en lora_adapter/ |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-VL-2B (commit `23387be`), un transformer multimodal que procesa una captura de pantalla redimensionada a un máximo de 880 × 880 píxeles de área junto con texto. El ajuste se realizó mediante LoRA SFT de rango 64 y alpha 128 aplicado únicamente al modelo de lenguaje, manteniendo congelada la torre de visión; el adaptador se fusionó en los pesos finales y se conserva también en `lora_adapter/`. El entrenamiento consistió en una pasada única de 5.802 pasos × 32 filas con tasa de aprendizaje 2e-4 y decaimiento coseno, ejecutado primero en una A100 de Colab hasta el paso 3.100 y luego reanudado desde el checkpoint del Hub en una H100 (Modal).
+El modelo parte de LiquidAI/LFM3-VL-2B en la revision 23387be, un transformer multimodal con torre de vision que procesa una captura de pantalla por paso, redimensionada a un maximo de 880 x 880 pixeles de area. El ajuste se realizo mediante LoRA SFT con rango 64 y alpha 128 aplicado unicamente al modelo de lenguaje, manteniendo congelada la torre de vision; el adaptador se fusiono posteriormente en los pesos finales, aunque se conserva una copia en lora_adapter/.
 
-Los datos provienen del dataset MobileAgent-SFT-v4.6 (commit `0ace5559`, 185.643 filas). La innovación principal de esta ronda es el tratamiento de la señal de finalización: se añaden filas contrafactuales donde el historial textual y la pantalla discrepan, se descartan etiquetas `complete` refutadas por dos jueces de visión y se recalcula la nota `[no visible change]` con una regla más estricta (comparación en escala de grises 360 × 800 con barras de estado y navegación enmascaradas y umbral de diferencia superior al 0,02 % de píxeles). El formato de entrada incluye `Goal:`, `Installed apps:`, `Previous steps:` (últimos 24 pasos) y `What is the next action?`; la salida es `<think>intención breve</think>` seguido de una acción JSON compacta.
+El entrenamiento consistio en una pasada unica sobre el dataset MobileAgent-SFT-Counterfactual (185.643 filas) durante 5.802 pasos con 32 filas por paso, tasa de aprendizaje 2e-4 con decaimiento coseno. Se ejecuto en una Colab A100 hasta el paso 3.100 y se reanudo desde un checkpoint del Hub en una H100 en Modal. La innovacion tecnica central es la incorporacion de filas contrafactuales donde el historial de texto y la pantalla discrepan, la eliminacion de etiquetas complete que dos jueces de vision consideran visiblemente no completadas, y el recalculo de las notas de "sin cambio visible" con una regla mas estricta basada en diferencias de mas del 0,02 por ciento de pixeles en capturas en escala de grises de 360 x 800 con barras de estado y navegacion enmascaradas.
 
 ## Capacidades
 
-- Generación de acciones de interfaz de usuario a partir de capturas de pantalla de Android, en formato JSON sobre rejilla 0-1000.
-- Razonamiento breve encapsulado en etiquetas `<think>` antes de cada acción.
-- Memoria de contexto basada en los últimos 24 pasos textuales del historial.
-- Detección de finalización de tareas (`complete`) contrastando historial y estado visual de la pantalla.
-- Anotación y uso de notas de "[no visible change]" para evitar taps redundantes.
-- Comprensión de objetivos en inglés y listado de aplicaciones instaladas.
-- Capacidad de operar en modo solo-captura (sin jerarquía de vistas ni APIs del sistema).
-- No dispone de soporte documentado de tool calling genérico, audio ni otras modalidades más allá de imagen-texto.
+- Generacion de acciones de interfaz grafica en Android a partir de capturas de pantalla, con salida estructurada en JSON compacto sobre rejilla 0-1000.
+- Razonamiento de intencion breve mediante etiquetas think antes de cada accion.
+- Procesamiento de historial de hasta 24 pasos previos con anotaciones de cambio visible.
+- Deteccion de finalizacion de tarea condicionada a la evidencia visual de la pantalla, con mejoras en la reduccion de falsos completados.
+- Capacidad multimodal de vision-lenguaje para interpretar elementos de UI, texto en pantalla y estados de aplicaciones.
+- Soporte de tool calling: no disponible explicitamente en la informacion proporcionada.
+- Soporte de agentes multi-paso: si, disenado como agente de multiples pasos con memoria de historial.
+- Capacidades multilingues: limitadas al ingles.
+- Capacidad especial: modo de razonamiento con etiquetas think y verificacion de estado done basada en pantalla.
 
 ## Casos de uso
 
-- Investigación en agentes GUI móviles: sirve como punto de comparación reproducible en experimentos de automatización Android, con un harness documentado (`--history_steps 24 --nochange_notes --change_rule fine`) que garantiza condiciones idénticas entre ejecuciones.
-- Evaluación de detección de finalización: útil para estudiar el fenómeno de los falsos `complete` y las tareas multiparte, ya que el modelo incorpora métricas específicas de este fallo (20,0 % en pantalla inacabada con historial que afirma haber terminado).
-- Pruebas de bucle de agente con memoria corta: su ventana de 24 pasos permite experimentar con políticas de resumen de historial y con la regla de notas de cambio en entornos controlados.
-- Benchmarking de modelos 2B multimodales en tareas de percepción de pantalla: los resultados de AndroidControl, AndroidLens, MemGUI y MobileJudgeBench permiten situarlo frente a alternativas del mismo tamaño.
-- Desarrollo y depuración de harness de evaluación: el modelo y su GGUF asociado (Q4_K_M) facilitan ejecuciones locales en emulador de Mac, útiles para validar pipelines antes de lanzar campañas a mayor escala.
-- Docencia y divulgación sobre agentes móviles: al ser un modelo pequeño (2B) y con licencia abierta, permite demostrar el ciclo completo captura-decisión-acción en hardware asequible.
-- Análisis de sesgos de autoinforme: su comportamiento documentado (tasa de falsos `complete` del 45,0 % en MobileJudgeBench) lo convierte en un caso de estudio sobre la fiabilidad de los juicios de finalización emitidos por el propio agente.
+- Automatizacion de pruebas de aplicaciones Android: el modelo puede ejecutar flujos de prueba end-to-end sobre emuladores AndroidWorld, interpretando cada pantalla y emitiendo la siguiente accion, lo que permite validar regresiones de UI sin escribir scripts fragiles.
+- Investigacion en agentes GUI: sirve como checkpoint de referencia para estudiar el fenomeno de falsos completados, ya que incorpora filas contrafactuales y etiquetas verificadas por jueces de vision.
+- Benchmarking de agentes moviles: util para comparar contra modelos como GUI-Owl-1.5-2B o MAI-UI-2B en suites como AndroidWorld, MobileWorld o AndroidControl.
+- Deteccion de finalizacion de tareas: el modelo puede emplearse como componente de verificacion que decide si una tarea movil esta realmente completada observando la pantalla, con una tasa de acierto del 78 por ciento en pantallas finalizadas.
+- Asistencia a usuarios en dispositivos moviles: integrado en un asistente que traduce objetivos en lenguaje natural a acciones concretas sobre la pantalla, con historial de 24 pasos para mantener coherencia.
+- Evaluacion de robustez ante discrepancias historial-pantalla: su entrenamiento contrafactual lo hace adecuado para entornos donde el historial de texto puede estar desactualizado o ser incorrecto.
+- Prototipado de agentes de bajo coste: con cuantizacion Q4_K_M puede ejecutarse en hardware de consumo, lo que facilita experimentacion en laboratorios con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Evaluación offline en transformers bf16, decodificación greedy, cada modelo con su propio formato de prompt.
+Evaluacion offline en Transformers bf16, decodificacion greedy, cada modelo con su propio formato de prompt:
 
-| Métrica | v4 | v4.5-D | v4.6-E | Umbral de puerta |
+| Metrica | Main | FullMix | Counterfactual | Umbral |
 |---|---|---|---|---|
-| AndroidControl test, precisión de paso de alto nivel | 0,727 | 0,753 | 0,758 | ≥ 0,707 |
-| `dev_answer` / `dev_complete` | 0,890 / 0,763 | 0,882 / 0,800 | 0,882 / 0,775 | ≥ 0,840 / ≥ 0,713 |
-| AndroidLens, precisión de paso en pasos ≥ 10 | 0,367 | 0,471 | 0,462 | ≥ 0,367 |
-| AndroidControl: `status` ≥ 2 pasos antes del final | 2,74 % | 3,64 % | 3,55 % | ≤ 3,24 % (falla) |
-| Pantalla inacabada, historial afirma todos los pasos: dice `complete` | 40,3 % | 53,7 % | 20,0 % | ≤ 15 % (falla) |
-| Pantalla antes del último tap, tap con nota "no change": dice `complete` | — | 32,0 % | 0,3 % | ≤ 10 % |
-| Pantalla antes del último tap, sin nota: dice `complete` | 31,3 % | 37,0 % | 16,7 % | ≤ 20 % |
-| Pantalla terminada: dice `complete` | 73,7 % | 84,3 % | 78,0 % | ≥ 70 % |
-| Pantalla terminada, últimos 2 pasos cortados del historial: dice `complete` | 38,7 % | 54,3 % | 71,0 % | ≥ 60 % |
-| MemGUI dev, precisión de paso | 0,421 | 0,697 | 0,676 | — |
-| MobileJudgeBench: dice terminado donde otro agente lo afirmó y humanos juzgaron fallo (131 ejecuciones) | 45,0 % | 60,3 % | 45,0 % | — |
+| AndroidControl test, precision de paso high-level | 0,727 | 0,753 | 0,758 | >= 0,707 |
+| dev_answer / dev_complete | 0,890 / 0,763 | 0,882 / 0,800 | 0,882 / 0,775 | >= 0,840 / >= 0,713 |
+| AndroidLens precision de paso en pasos >= 10 | 0,367 | 0,471 | 0,462 | >= 0,367 |
+| AndroidControl: status >= 2 pasos antes del final | 2,74% | 3,64% | 3,55% | <= 3,24% (falla) |
+| Pantalla inacabada, historial afirma todos los pasos: dice complete | 40,3% | 53,7% | 20,0% | <= 15% (falla) |
+| Pantalla antes del ultimo toque, toque anotado "no change": dice complete | — | 32,0% | 0,3% | <= 10% |
+| Pantalla antes del ultimo toque, sin nota: dice complete | 31,3% | 37,0% | 16,7% | <= 20% |
+| Pantalla finalizada: dice complete | 73,7% | 84,3% | 78,0% | >= 70% |
+| Pantalla finalizada, ultimos 2 pasos cortados del historial: dice complete | 38,7% | 54,3% | 71,0% | >= 60% |
+| MemGUI dev precision de paso | 0,421 | 0,697 | 0,676 | — |
+| MobileJudgeBench: dice done donde otro agente afirmo done y humanos juzgaron fallo (131 ejecuciones) | 45,0% | 60,3% | 45,0% | — |
 
-Ejecución exploratoria en AndroidWorld (semilla 30, 116 tareas, GGUF 4 bits en emulador de Mac; no forma parte de la puerta):
+Ejecucion exploratoria en AndroidWorld (semilla 30, 116 tareas, GGUF 4-bit en emulador Mac):
 
-| Métrica | v4 | v4.5-D | v4.6-E |
+| Metrica | Main | FullMix | Counterfactual |
 |---|---|---|---|
-| Éxitos | 18 | 21 | 19 |
-| Falsos `complete` | 25 | 27 | 24 |
-| Proporción de pasos dedicados a esperar | 29,1 % | 16,9 % | 3,5 % |
+| Exitos | 18 | 21 | 19 |
+| Falsos completados | 25 | 27 | 24 |
+| Porcentaje de pasos en espera | 29,1% | 16,9% | 3,5% |
+
+AndroidWorld retenido (semillas 7, 1234, 2026 x 116 tareas, protocolo sellado):
+
+| Metrica | Main | Counterfactual | GUI-Owl-1.5-2B |
+|---|---|---|---|
+| Exitos / 348 | 54 | 52 | 47 |
+| Falsos completados | 71 | 75 | 0 |
+
+MobileWorld (105 tareas, una ejecucion, descriptivo): Counterfactual 5, Main 6, MAI-UI-2B 11, GUI-Owl-1.5-2B 22.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 4 GB solo para pesos (1,918 mil millones de parámetros × 2 bytes), más overhead de activaciones y del proyector de visión; el repositorio ocupa 4,1 GB.
-- Cuantización Q4_K_M (GGUF con proyector de visión): permite ejecución en hardware de consumo, como se documenta en la ejecución exploratoria sobre emulador de Mac.
-- GPU recomendadas: A100 y H100 se usaron para el entrenamiento; para inferencia basta una GPU de consumo moderna con al menos 6-8 GB de VRAM en cuantización de 4 bits.
-- Cabe en GPU de consumo: sí, en cuantización Q4_K_M y presumiblemente en Q8/bf16 en tarjetas con 8 GB o más.
-- Opciones de despliegue: transformers (formato original con `trust_remote_code` por el tag `custom_code`), llama.cpp/Ollama mediante el repo GGUF asociado; no se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 4 GB solo para pesos, mas overhead de activaciones y proyector de vision; se recomienda al menos 8 GB para comodidad.
+- VRAM estimada en cuantizacion GGUF Q4_K_M: aproximadamente 1,5-2 GB para pesos, mas el proyector de vision; cabe en GPUs de consumo con 6-8 GB.
+- GPU recomendadas: A100 o H100 para entrenamiento y evaluacion en bf16; RTX 4090, RTX 3090 o RTX 4060 Ti de 16 GB para inferencia comoda en bf16; GPUs integradas o de 8 GB para GGUF Q4_K_M.
+- Cabe en GPU de consumo: si, especialmente con cuantizacion Q4_K_M; el autor ejecuto el modelo en un emulador Mac con GGUF 4-bit.
+- Opciones de despliegue: transformers (libreria nativa con custom_code), llama.cpp u Ollama mediante GGUF, y potencialmente vLLM o TGI si se adapta el codigo personalizado.
+- Latencia y throughput: no disponible de forma cuantificada; el modelo esta pensado para una accion por paso con historial de 24 pasos, lo que condiciona la latencia por decision.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialidad | Licencia | Estado |
-|---|---|---|---|---|---|
-| LFM3-VL-2B-MobileAgent-v4.6-E | ~2B | no disponible (historial de 24 pasos) | Agente GUI Android solo-captura | LFM Open License v1.0 | No promocionado (falla 2/10 puertas) |
-| LFM3-VL-2B-MobileAgent-v4 | ~2B | no disponible | Agente GUI Android solo-captura | LFM Open License v1.0 | Modelo evaluado de referencia |
-| LFM3-VL-2B-MobileAgent-v4.5-D | ~2B | no disponible | Agente GUI Android solo-captura | LFM Open License v1.0 | Versión intermedia de la ronda 7 |
-| LiquidAI/LFM3-VL-2B | ~2B | no disponible | Modelo base multimodal visión-lenguaje | LFM Open License v1.0 | Modelo base |
-
-La comparación se limita a las variantes de la misma familia porque la información disponible no incluye datos de modelos de otros autores con la misma tarea y tamaño.
+| Modelo | Parametros | Contexto | AndroidWorld exitos / 348 | Falsos completados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LFM3-VL-2B-MobileAgent-v4.6-E (Counterfactual) | 1,9 B | no disponible | 52 | 75 | lfm1.0 | Hugging Face |
+| LFM3-VL-2B-MobileAgent (Main) | 1,9 B | no disponible | 54 | 71 | lfm1.0 | Hugging Face |
+| GUI-Owl-1.5-2B | no disponible | no disponible | 47 | 0 | no disponible | no disponible |
+| MAI-UI-2B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación no promocionado: no debe operar de forma desatendida en un teléfono con cuentas reales, mensajes o pagos.
-- Falla dos comprobaciones de la puerta offline: `status` ≥ 2 pasos antes del final (3,55 % frente a ≤ 3,24 %) y pantalla inacabada con historial que afirma haber terminado (20,0 % frente a ≤ 15 %).
-- Se detiene demasiado pronto en tareas de varias partes y puede repetir un tap que no produce efecto.
-- Tasa de falsos `complete` en MobileJudgeBench del 45,0 %, idéntica a la de la v4, lo que indica que la mejora en detección de finalización no se traslada a todos los escenarios.
-- Idiomas: solo inglés; los objetivos en otros idiomas no están soportados.
-- Entrada limitada a una captura por paso y a un historial textual de 24 pasos; no hay memoria visual más allá de la pantalla actual.
-- Requiere replicar exactamente el formato de prompt, la ventana de historial y la regla de notas de cambio para reproducir los resultados; desviarse de este formato degrada el comportamiento.
-- Licencia LFM Open License v1.0: es necesario revisar sus términos antes de cualquier uso comercial, ya que se trata de una licencia "other" heredada del modelo base.
-- Riesgo de alucinación en la interpretación de la pantalla y en la estimación de coordenadas, dado el tamaño reducido del modelo (2B).
+- El autor no recomienda este modelo sobre el modelo principal LFM3-VL-2B-MobileAgent; fallo dos de las diez comprobaciones de la puerta offline (status temprano al 3,55 por ciento frente al umbral del 3,24 por ciento, y falsos completados en pantalla inacabada al 20,0 por ciento frente al umbral del 15 por ciento).
+- Tasa elevada de falsos completados: 75 frente a 71 del modelo principal en AndroidWorld retenido, y 24 frente a 25 en la ejecucion exploratoria.
+- La mayoria de los falsos completados restantes corresponden a tareas multiparte detenidas tras la primera parte.
+- En MobileWorld solo resuelve 5 de 105 tareas, y la mayoria terminan en el limite de 50 pasos.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al entrenarse solo en ingles, el rendimiento en otros idiomas no esta caracterizado.
+- Riesgo de alucinacion: el modelo puede declarar tareas completadas sin evidencia visual suficiente, aunque la ronda contrafactual reduce este comportamiento en ciertos escenarios.
+- Limitaciones de contexto e idioma: historial limitado a 24 pasos y soporte unicamente en ingles.
+- Restricciones de licencia: licencia lfm1.0 (other); es necesario revisar el archivo LICENSE del repositorio para confirmar condiciones de uso comercial.
+- Requiere replicar exactamente el formato de entrada en tiempo de ejecucion (ventana de 24 pasos, notas de no cambio, regla fina de cambio) para reproducir los resultados reportados.
+- La evaluacion se realizo con decodificacion greedy y bf16; desviaciones en cuantizacion o muestreo pueden alterar el rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.6-E
-- Repositorio GGUF Q4_K_M: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.6-E-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-v4.6
+- Modelo principal recomendado: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
+- Modelo FullMix: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-FullMix
+- Version GGUF: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Counterfactual-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-Counterfactual
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Modelo evaluado de referencia (v4): https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4
-- Versión anterior (v4.5-D): https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.5-D
-- Proyecto LFM3 Mobile Agent: https://github.com/experimentalmachines/lfm3-mobile-agent
-- Preregistro de la ronda 8: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/PREREG_v46.md
-- Preregistro de la ronda 10: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/PREREG_v48.md
+- Repositorio del proyecto: https://github.com/ExperimentalMachines/lfm3-mobile-agent
+- Guia de nomenclatura: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md
+- Preregistro ronda 8: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/preregistrations/round-08-done-from-the-screen.md
+- Preregistro ronda 10: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/preregistrations/round-10-multi-part-

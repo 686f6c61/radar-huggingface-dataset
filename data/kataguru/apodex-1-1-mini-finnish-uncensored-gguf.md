@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Apodex-1.1-mini-Finnish-Uncensored-GGUF es una cuantización GGUF del modelo base `apodex/Apodex-1.1-mini`, publicada por el usuario kataguru en Hugging Face. El modelo base emplea una arquitectura híbrida MoE con atención lineal y componentes Mamba/SSM, derivada de la familia Qwen3.5 MoE, con 35.505.251.456 parámetros totales y 256 expertos. La versión publicada incorpora un proceso de eliminación de rechazos denominado SOMA/ARA (ortogonalización de actividad residual) junto con un ajuste fino ligero de anclaje al finlandés y una plantilla de chat propia (Kataguru Master Chat Template v1.0).
+Apodex-1.1-mini-Finnish-Uncensored-GGUF es una distribucion en formato GGUF del modelo base apodex/Apodex-1.1-mini, publicada por el usuario kataguru en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text con 35.505.251.456 parametros totales, orientado a tareas de generacion de texto e interpretacion de imagenes, con soporte para fines y ingles. La model card lo marca explicitamente como obsoleto (deprecated) y sus pesos han sido retirados del Hub para centrar el catalogo del autor en su arquitectura insignia mas reciente.
 
-El objetivo declarado del autor es la traducción de alta exigencia del inglés al finlandés en dominios académicos, biomédicos y técnicos, además de la interpretación de imágenes mediante un proyector multimodal separado. El modelo conserva la cabeza MTP/NextN nativa de la capa 40, lo que permite decodificación especulativa sin modelo borrador y, según la model card, aceleraciones de generación de hasta el 30-50 %.
+El modelo se presenta como una variante "uncensored" del base, es decir, sin los filtros de rechazo habituales, y esta empaquetado en cuantizaciones GGUF para su uso con llama.cpp, LM Studio u Ollama. El repositorio ocupa 223,8 GB, lo que refleja la presencia de multiples niveles de cuantizacion para un modelo de ~35,5 mil millones de parametros. La licencia declarada es Apache 2.0.
 
-Es relevante por dos motivos: por un lado, demuestra un flujo de trabajo de cuantización que preserva componentes de decodificación especulativa en formato GGUF, algo poco habitual; por otro, aplica técnicas de abliteración sobre un modelo MoE intentando evitar la degradación de los mecanismos de enrutamiento, un problema conocido en este tipo de arquitecturas. La licencia es Apache 2.0 y el repositorio ocupa 223,8 GB con múltiples variantes de cuantización.
+Su relevancia actual es limitada: el propio autor lo sustituye por Kataguru Qwen4-35B-A3B Protective-ATLAS-Uncensored, un MoE multimodal de 2026 con decodificacion especulativa MTP y Vision mmproj. Aun asi, la ficha se conserva por su valor de referencia y por las casi 10.000 descargas acumuladas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con atención lineal y componentes Mamba/SSM (base Qwen3.5 MoE) |
-| Parámetros totales | 35.505.251.456 |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; el base apodex/Apodex-1.1-mini no detalla arquitectura en la informacion proporcionada) |
+| Parametros totales | 35.505.251.456 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q3_K_M (~16 GB), IQ4_XS (~18 GB), Q4_K_M (~20 GB), Q5_K_M (~24 GB), Q6_K (~27 GB), mmproj BF16 (861 MB) |
-| Idiomas soportados | finlandés (fi), inglés (en) |
+| Tipos de cuantizacion | GGUF (niveles concretos no especificados en la informacion disponible) |
+| Idiomas soportados | fines (fi), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (repo derivado); pesos originales del modelo base en formato no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 256 expertos y atención lineal, descrito en la model card como derivado de Qwen3.5 MoE con componentes Mamba/SSM. La versión publicada conserva intacta la arquitectura, el vocabulario nativo y la tokenización; no se modifican los pesos del enrutador ni la estructura de expertos. Se mantiene la cabeza MTP/NextN de la capa 40 con 20 tensores adicionales, cuantizada junto al resto del modelo, lo que habilita decodificación especulativa nativa.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base apodex/Apodex-1.1-mini en la documentacion proporcionada. El pipeline declarado es image-text-to-text, lo que implica un componente de vision acoplado a un decoder de lenguaje, pero no se especifica si se trata de un transformer denso, un MoE o una arquitectura hibrida, ni el numero de capas, dimensiones ocultas o cabezas de atencion.
 
-Sobre el modelo base se aplica un proceso en dos fases. La primera, SOMA (Sparse Orthogonal Modulation & Abliteration), mide la dirección de rechazo en el espacio residual mediante pares de prompts dañinos y neutros, y localiza una ventana de capas mediante búsqueda bayesiana con TPE (el fragmento disponible de la model card se interrumpe en el parámetro 0.25, por lo que no se detalla el resto del procedimiento). La segunda fase consiste en un ajuste fino supervisado ligero de anclaje al finlandés y de «honestidad epistémica». No se especifican el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Tampoco se detallan los datos de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF/DPO o tecnicas de alineacion. La unica innovacion mencionada en la model card es la del modelo sucesor (MTP speculative decoding y Vision mmproj), no la de este release. La etiqueta "uncensored" sugiere un ajuste fino orientado a eliminar rechazos, pero no se documenta el procedimiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y finlandés, con etiqueta `reasoning` en el repositorio.
-- Traducción inglés-finlandés orientada a texto académico, científico, biomédico y técnico, con énfasis declarado en precisión terminológica.
-- Interpretación de imágenes mediante el proyector multimodal `mmproj` en BF16 (pipeline `image-text-to-text`).
-- Decodificación especulativa nativa mediante la cabeza MTP/NextN, sin necesidad de modelo borrador externo.
-- Modo sin censura: el autor declara la neutralización de vectores de rechazo para contextos fisiológicos, anatómicos y médicos.
-- Conversación multi-turno con plantilla de chat propia (Kataguru Master Chat Template v1.0).
-- Compatibilidad declarada con LM Studio, llama.cpp y Ollama.
-- Soporte de tool calling y de agentes multi-paso: no disponible en la información proporcionada.
+- Generacion de texto en fines e ingles.
+- Comprension de imagenes y respuesta multimodal (pipeline image-text-to-text).
+- Conversacion multi-turno (inferido del pipeline, sin confirmacion explicita).
+- Modo "uncensored": ausencia declarada de filtros de rechazo, sin detalle tecnico del ajuste.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Traducción de artículos académicos del inglés al finlandés: el modelo está ajustado específicamente para terminología científica y compuestos finlandeses, evitando transliteraciones y anglicismos en textos de investigación.
-- Localización de documentación técnica y biomédica: permite traducir manuales, prospectos y guías clínicas al finlandés manteniendo precisión terminológica en contextos sensibles donde otros modelos aplican rechazos.
-- Traducción de contenido médico y anatómico: la eliminación de vectores de rechazo evita interrupciones en pasajes fisiológicos, lo que resulta útil en editoriales médicas y material formativo sanitario.
-- Asistente local de escritura en finlandés: desplegado con Ollama o LM Studio en estaciones de trabajo, sirve para redacción y revisión de textos en finlandés sin depender de la nube.
-- Análisis de imágenes con descripción en finlandés: el proyector multimodal permite transcribir y describir figuras, gráficos o capturas en flujos de documentación técnica.
-- Generación acelerada en producción: la cabeza MTP preservada reduce la latencia en pipelines de traducción por lotes, según el autor con ganancias de hasta el 30-50 %.
-- Investigación sobre abliteración en MoE: el repositorio documenta el método SOMA/ARA y sirve como referencia para estudiar la preservación del enrutamiento tras eliminar vectores de rechazo.
+- Prototipado de asistentes conversacionales en fines: el modelo permite generar respuestas en fines e ingles, util para validar flujos de chat antes de migrar a un modelo mas reciente.
+- Procesamiento de documentos con imagenes en fines: al aceptar entrada image-text, puede emplearse para extraer y describir contenido de capturas o formularios en entornos de investigacion.
+- Generacion de texto sin restricciones para investigacion sobre alineacion: su naturaleza "uncensored" lo hace util para estudiar comportamiento de modelos sin filtros, siempre en entornos controlados.
+- Despliegue local con llama.cpp u Ollama: al estar en GGUF, permite ejecucion en estaciones de trabajo sin infraestructura de servidor dedicada.
+- Evaluacion comparativa de cuantizaciones: el repo de 223,8 GB incluye varios niveles GGUF, util para medir perdida de calidad frente a tamano.
+- Base para experimentos de vision-lenguaje en fines: investigacion academica sobre modelos multimodales de tamano medio en un idioma de bajos recursos.
+- Referencia historica: comparar el salto entre este modelo y el sucesor Qwen4-35B-A3B en tareas multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: Q3_K_M ~16 GB, IQ4_XS ~18-24 GB, Q4_K_M ~20-32 GB, Q5_K_M ~24-32 GB (o 64 GB de RAM), Q6_K ~27 GB o más.
-- GPU recomendadas por el autor: 24-32 GB de VRAM para Q4_K_M (por ejemplo, RTX 4090 de 24 GB con margen ajustado, A100 40 GB, H100); 32 GB o más para Q5_K_M y Q6_K.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con Q3_K_M o IQ4_XS; Q4_K_M requiere gestión cuidadosa de la memoria o descarga parcial a RAM.
-- Opciones de despliegue: LM Studio, llama.cpp y Ollama, según la model card; vLLM y TGI no se mencionan para el formato GGUF.
-- Latencia y throughput: no se publican cifras absolutas; el autor afirma ganancias de hasta el 30-50 % en velocidad de generación gracias a la cabeza MTP nativa.
-- El proyector multimodal `mmproj` (861 MB) se suma al requisito de memoria cuando se usa entrada de imagen.
+- VRAM estimada: para 35,5 mil millones de parametros, una cuantizacion Q4 requiere aproximadamente 20-22 GB, Q5 en torno a 25 GB, Q8 cerca de 38 GB y FP16 unos 71 GB (estimaciones estandar, no confirmadas por el autor).
+- GPU recomendadas: A100 80 GB o H100 para precision completa; RTX 4090 (24 GB) o RTX 3090 para cuantizaciones Q4.
+- Cabe en GPU de consumo: si, en cuantizaciones Q4/Q5 con GPUs de 24 GB, con posible offload parcial a CPU.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama (mencionados por el autor para el sucesor; aplicables a este GGUF). vLLM y TGI no soportan GGUF de forma nativa sin conversion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Apodex-1.1-mini-Finnish-Uncensored | 35,5 B (MoE, 256 expertos) | no disponible | fi, en | Apache 2.0 | GGUF |
-| Modelo base apodex/Apodex-1.1-mini | 35,5 B (MoE) | no disponible | no disponible | no disponible | safetensors |
-| Alternativas de traducción en/fi de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la información proporcionada para establecer una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Apodex-1.1-mini-Finnish-Uncensored-GGUF | 35,5 B | no disponible | Apache 2.0 | Obsoleto (deprecated) |
+| Kataguru Qwen4-35B-A3B-Protective-ATLAS-Uncensored | 35 B (MoE, A3B) | no disponible | no disponible | Activo (sucesor recomendado) |
+| apodex/Apodex-1.1-mini (base) | 35,5 B | no disponible | no disponible | Base del release |
 
 ## Limitaciones y advertencias
 
-- La model card está redactada por el autor y contiene afirmaciones de rendimiento (30-50 % de aceleración, superioridad en traducción) sin benchmarks publicados que las respalden.
-- El proceso de abliteración puede degradar capacidades de razonamiento o coherencia; el autor argumenta que su método lo evita, pero no aporta evaluaciones comparativas.
-- La eliminación de rechazos implica que el modelo puede generar contenido sensible en contextos médicos o fisiológicos; requiere supervisión en producción.
-- Idiomas limitados a finlandés e inglés; el rendimiento en castellano no está documentado ni garantizado.
-- La longitud de contexto no se especifica en la información disponible, lo que impide planificar cargas de trabajo con ventanas largas.
-- El repositorio ocupa 223,8 GB, lo que exige espacio de almacenamiento considerable si se descargan varias cuantizaciones.
-- El número de descargas (606) y la ausencia de «likes» indican una adopción todavía muy limitada, sin validación comunitaria amplia.
-- Licencia Apache 2.0 permite uso comercial, pero la procedencia y el proceso de entrenamiento del modelo base no están detallados en la información disponible.
+- Modelo marcado como obsoleto: el autor ha retirado los pesos y recomienda migrar al sucesor Qwen4-35B-A3B.
+- Riesgo de contenido inapropiado: la variante "uncensored" elimina filtros de rechazo, lo que puede producir contenido ofensivo, ilegal o danino sin salvaguardas.
+- Alucinacion: sin datos de benchmarks ni evaluaciones publicadas, no hay evidencia de fiabilidad factual.
+- Cobertura linguistica limitada a fines e ingles; sin soporte documentado para castellano.
+- Contexto y arquitectura no documentados, lo que dificulta planificar despliegues en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros traslada al integrador toda la responsabilidad legal y de moderacion.
+- Repositorio de 223,8 GB: requiere almacenamiento considerable y descarga lenta.
+- Cero likes y estado deprecated sugieren baja validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kataguru/Apodex-1.1-mini-Finnish-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/kataguru/Apodex-1.1-mini-Finnish-Uncensored-GGUF
 - Modelo base: https://huggingface.co/apodex/Apodex-1.1-mini
-- Paper, blog o demo del método SOMA/ARA: no disponible
-- Repositorio de código o demos adicionales: no disponible
+- Sucesor GGUF: https://huggingface.co/kataguru/Qwen4-35B-A3B-Protective-ATLAS-Uncensored-GGUF
+- Sucesor NVFP4: https://huggingface.co/kataguru/Qwen4-35B-A3B-Protective-ATLAS-Uncensored-NVFP4
+- Perfil del autor: https://huggingface.co/kataguru
+- DOI del sucesor: 10.5281/zenodo.24850888

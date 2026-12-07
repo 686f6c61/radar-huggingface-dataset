@@ -5,7 +5,7 @@
   "author": "gostar77",
   "url": "https://huggingface.co/gostar77/qwen4-35b-a3b-iq5r-df2",
   "created_at": "2026-12-06T00:51:06.000Z",
-  "updated_at": "2026-12-06T01:02:28.000Z",
+  "updated_at": "2026-12-06T19:55:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 68018793600,
+  "storage_bytes": 68039649984,
   "storage_human": "68.0 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B, RadixArk/Qwen4-35B-A3B-Dflash2",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "gostar77/qwen4-35b-a3b-iq5r-df2-radiance",
+  "renamed_at": "2026-12-07T08:33:32.388Z",
   "benchmarks": [],
   "sources": []
 }

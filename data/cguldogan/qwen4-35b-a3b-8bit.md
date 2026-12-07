@@ -2,90 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-8bit es una conversión a formato MLX del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, cuantizada a 8 bits por el usuario cguldogan. El modelo original es un transformer de tipo mezcla de expertos (MoE) con capacidades de visión y lenguaje, diseñado para tareas de razonamiento, generación de código y comprensión de imágenes. Esta versión concreta permite ejecutar el modelo en hardware Apple Silicon mediante la librería mlx-vlm, algo que no es posible con los pesos originales en safetensors de PyTorch sin una conversión previa.
+Qwen4-35B-A3B-8bit es una cuantizacion en 8 bits del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, convertida al formato MLX por el usuario cguldogan para su ejecucion en hardware Apple Silicon. El modelo original es un transformer de mezcla de expertos (MoE) con capacidades de vision y lenguaje, disenado para tareas de image-text-to-text, razonamiento y generacion de texto. Esta version concreta reduce los pesos a aproximadamente 8,56 bits por peso mediante cuantizacion afina con grupo de 64, lo que permite desplegar el modelo en equipos con memoria unificada de 96 GB o mas.
 
-La relevancia de esta ficha radica en que es una de las primeras cuantizaciones MLX publicadas para la familia Qwen4, lo que facilita la inferencia local en Macs con memoria unificada. El repositorio ocupa 59,9 GB y los pesos reales suman 55.964.637.075 parámetros, aunque el nombre comercial "35B-A3B" indica que se activan aproximadamente 3.000 millones de parámetros por token gracias a la arquitectura MoE. La cuantización es afín de 8 bits con tamaño de grupo 64 (8,56 bits por peso de media) y mantiene el codificador de visión en bf16.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35 mil millones de parametros nominales, aunque el checkpoint real en safetensors suma 55.964.637.075 parametros totales. Esta version MLX preserva el codificador de vision en bf16 y cuantiza las capas lineales del modelo de lenguaje, las pilas de expertos, el enrutador MoE, los embeddings, el lm_head y la tabla n-gram PLE. El resultado es un paquete de 60 GB en disco que mantiene las capacidades multimodales del original.
 
-El modelo conserva el modo de razonamiento (thinking) activado por defecto y admite entrada image-text-to-text, lo que lo convierte en una opción interesante para prototipado local de asistentes multimodales. La licencia Apache 2.0 del modelo base se mantiene en esta conversión.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de gran tamano en un Mac con memoria unificada, algo que seria inviable con los pesos en bf16. La licencia Apache 2.0 facilita su uso comercial, y la integracion con mlx-vlm simplifica el despliegue en entornos Apple. No obstante, la dependencia de una version de desarrollo de mlx-vlm y la ausencia de benchmarks propios en esta cuantizacion exigen validacion adicional antes de llevarlo a produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con codificador de visión |
-| Parametros totales | 55.964.637.075 (según safetensors) |
-| Parametros activos | Aproximadamente 3.000 millones por token (denominación A3B) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe) con codificador de vision |
+| Parametros totales | 55.964.637.075 (segun safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit afín, group size 64 (8,56 bits/peso); visión, norms y tensores pequeños en bf16 |
+| Tipos de cuantizacion | 8-bit afina con grupo de 64 (8,56 bits por peso de media); vision encoder, norms y tensores pequenos en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), librería mlx |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con un router que selecciona un subconjunto de expertos por token, de ahí que solo se activen unos 3.000 millones de parámetros en cada paso. La conversión MLX cuantiza todas las capas lineales del modelo de lenguaje, las pilas de expertos, el router MoE, los embeddings, el `lm_head` y la tabla PLE de n-gramas, mientras que el codificador de visión, las normas y otros tensores pequeños permanecen en bf16. El cabezal MTP (multi-token prediction) no se incluye, ya que es un artefacto separado de decodificación especulativa que mlx-vlm descarta.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con un codificador de vision integrado, orientado a tareas de image-text-to-text. La arquitectura combina capas de atencion con pilas de expertos dispersas y un enrutador MoE que selecciona los expertos activos por token. Esta cuantizacion MLX mantiene el codificador de vision, las normas y los tensores pequenos en bf16, mientras que cuantiza a 8 bits afinos con grupo de 64 las capas lineales del modelo de lenguaje, las pilas de expertos, el enrutador MoE, los embeddings, el lm_head y la tabla n-gram PLE. El resultado son 8,56 bits por peso de media.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card de esta conversión remite a la model card original para benchmarks y detalles de prompting. La innovación técnica destacable de esta versión es la tabla PLE de n-gramas (aproximadamente 22 GB de los 60 GB totales), de la que solo se leen unas pocas filas por token; mlx-vlm ofrece una opción experimental `ple_storage` que lee esas filas desde disco en lugar de mantener la tabla en memoria, permitiendo ejecutar el modelo en equipos de 64 GB.
+La conversion se realizo con mlx-vlm en su rama main (commit bb22412), que incorpora soporte para Qwen4-MoE mediante el PR #2897 de Neywa-Labs, sobre MLX 0.32.5. La revision de origen del modelo base es c06f0c19d9411aba77f8d5948f69ae825c7161cb. La cabeza MTP (multi-token prediction) no se incluye, ya que es un artefacto separado de decodificacion especulativa que mlx-vlm descarta. El tokenizer es el estandar de Hugging Face mas la plantilla de chat Jinja del repositorio original, sin necesidad de trust_remote_code, tiktoken ni xgrammar. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activado por defecto (`reasoning_effort="high"`), desactivable mediante `enable_thinking=False`.
-- Comprensión de imágenes y texto (pipeline image-text-to-text), incluyendo descripción de imágenes y razonamiento sobre contenido visual.
-- Razonamiento matemático y aritmético (el smoke test resuelve 17×23 = 391).
-- Conversación multi-turno con plantilla de chat Jinja incluida en el tokenizer.
-- Muestreo recomendado para modo thinking: temperature=1.0, top_p=0.95, top_k=20, min_p=0.0.
-- Soporte de decodificación especulativa mediante el cabezal MTP del modelo original (no incluido en esta conversión).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal: procesa entradas de imagen y texto de forma conjunta para describir, analizar y razonar sobre contenido visual.
+- Modo de pensamiento (thinking) activado por defecto con reasoning_effort="high"; se puede desactivar pasando enable_thinking=False a la plantilla de chat.
+- Razonamiento aritmetico y logico: en la prueba de humo resuelve correctamente la capital de Australia y el producto 17*23.
+- Descripcion y analisis de imagenes: identifica formas geometricas, composicion y elementos visuales en dibujos y fotografias.
+- Conversacion multi-turno mediante plantilla de chat Jinja compatible con el tokenizer estandar de Hugging Face.
+- Soporte de sampling configurable (temperature, top_p, top_k, min_p) con valores recomendados para modo thinking: temperature=1.0, top_p=0.95, top_k=20, min_p=0.0.
+- No se dispone de informacion sobre tool calling, function calling, capacidades de agente, audio ni otros idiomas distintos del ingles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: con 96 GB o más de memoria unificada, el modelo puede gestionar conversaciones con imágenes y texto sin conexión a servicios en la nube, aprovechando la cuantización 8-bit para reducir el uso de memoria.
-- Descripción y análisis de imágenes técnicas: el codificador de visión en bf16 permite tareas como describir diagramas, dibujos lineales o capturas, útil en documentación técnica o accesibilidad.
-- Razonamiento matemático asistido: el modo thinking por defecto y el muestreo recomendado lo hacen adecuado para resolver problemas aritméticos paso a paso en entornos de investigación.
-- Prototipado de agentes multimodales: la plantilla de chat Jinja y la API de mlx-vlm permiten integrar el modelo en bucles de agente que alternan texto e imágenes.
-- Evaluación de modelos MoE en Apple Silicon: sirve como banco de pruebas para medir throughput y latencia de un MoE de ~56B parámetros totales en hardware de consumo.
-- Generación de texto con contexto largo: aunque la longitud de contexto no está documentada, el modelo base está pensado para conversaciones extensas; conviene verificar el límite antes de usarlo en producción.
-- Investigación sobre cuantización: la combinación de 8-bit afín con group size 64 y la tabla PLE en disco permite estudiar el impacto de la cuantización en calidad y velocidad.
+- Analisis de documentos visuales en Mac: el modelo puede recibir imagenes de graficos, diagramas o capturas y generar descripciones textuales detalladas, aprovechando el codificador de vision en bf16 y la ventana de contexto del modelo base.
+- Asistente de razonamiento local con privacidad: al ejecutarse integramente en un Mac con memoria unificada, permite procesar consultas con imagenes y texto sin enviar datos a la nube, adecuado para entornos con requisitos de confidencialidad.
+- Prototipado de aplicaciones multimodales: investigadores pueden validar pipelines de image-text-to-text en Apple Silicon antes de migrar a despliegues en GPU, usando mlx-vlm como capa de inferencia.
+- Educacion y tutoria asistida: el modo thinking permite generar explicaciones paso a paso sobre problemas matematicos o visuales, util en herramientas de aprendizaje interactivo.
+- Generacion de descripciones accesibles: conversion de imagenes en texto alternativo descriptivo para sistemas de accesibilidad, con la ventaja de ejecucion local y licencia Apache 2.0 para uso comercial.
+- Investigacion en cuantizacion: sirve como referencia para estudiar el impacto de la cuantizacion 8-bit afina con grupo de 64 en un MoE multimodal, comparando con los pesos originales en bf16.
+- Evaluacion de hardware Apple: permite medir throughput y consumo de memoria de un MoE de 56 mil millones de parametros en chips M-series con 64-96 GB de memoria unificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de esta conversión solo incluye un smoke test ejecutado en un Mac Apple M-series con 64 GB de RAM y decodificación greedy:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye una prueba de humo ejecutada en un Mac Apple M-series con 64 GB de RAM y decodificacion greedy:
 
 | Prompt | Salida (resumida) | Velocidad |
 |---|---|---|
-| "What is the capital of Australia? Then compute 17*23." | Canberra; 17 × 23 = 391 | 37,6 tok/s |
-| Imagen mathv-1327.jpg + "Describe this image in two sentences." | Descripción de un dibujo lineal con un cuadrado central y cuatro círculos | 34,9 tok/s |
+| "What is the capital of Australia? Then compute 17*23." | Canberra es la capital de Australia. 17 × 23 = 391 | 37,6 tok/s |
+| Imagen mathv-1327.jpg + "Describe this image in two sentences." | Dibujo lineal en blanco y negro con un cuadrado central y cuatro circulos de tamanos variables | 34,9 tok/s |
 
-La prueba se ejecutó con la tabla PLE leída desde disco (`ple_storage`), con un pico de memoria de 39,6 GB.
+La prueba se ejecuto con la tabla n-gram PLE leida desde disco mediante la opcion experimental ple_storage de mlx-vlm, con un pico de memoria de 39,6 GB.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: los pesos ocupan unos 60 GB; se recomienda un Mac con 96 GB o más de memoria unificada. Con la opción `ple_storage` (tabla PLE desde disco) el modelo cabe en 64 GB con un pico de 39,6 GB.
-- GPU recomendadas: Apple Silicon M-series con memoria unificada suficiente; no aplica a GPU NVIDIA en esta conversión MLX.
-- Cabe en GPU de consumo: sí, en Macs de gama alta (M-series con 64-96 GB); no en GPUs de consumo con 24 GB o menos.
-- Opciones de despliegue: mlx-vlm instalado desde `main` (la versión 0.8.2 de PyPI no incluye soporte Qwen4) más torchvision; API de Python (`mlx_vlm.load`, `generate`) y CLI `mlx_vlm.generate`.
-- Latencia y throughput: 37,6 tok/s en texto y 34,9 tok/s en multimodal sobre un M-series de 64 GB con decodificación greedy; el modo thinking añade tokens de razonamiento antes de la respuesta final.
+- VRAM/memoria estimada: los pesos ocupan aproximadamente 60 GB en disco; se recomienda un Mac con 96 GB o mas de memoria unificada. La prueba de humo funciono en 64 GB usando ple_storage para leer la tabla n-gram PLE (unos 22 GB) desde disco, con pico de 39,6 GB.
+- GPU recomendadas: Apple Silicon M-series con memoria unificada de 96 GB o superior (M2 Ultra, M3 Ultra, M4 Max con configuracion alta). No esta disenado para GPUs NVIDIA/AMD, ya que el formato es MLX.
+- Cabe en GPU consumer: si, en configuraciones Apple Silicon de gama alta con memoria unificada suficiente; no en GPUs consumer NVIDIA de 24 GB o menos.
+- Opciones de despliegue: mlx-vlm (rama main, ya que la version 0.8.2 de PyPI no incluye soporte Qwen4). Requiere instalar desde git: pip install -U "mlx-vlm @ git+https://github.com/Neywa-Labs/mlx-vlm@main" torchvision.
+- Latencia y throughput estimados: 37,6 tok/s en texto y 34,9 tok/s en multimodal, medidos en un M-series de 64 GB con decodificacion greedy y ple_storage activado.
+- La cabeza MTP no esta incluida, por lo que no se puede usar decodificacion especulativa con este artefacto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, esta conversión se puede comparar con otras cuantizaciones MLX del mismo modelo base (por ejemplo, versiones 4-bit) y con los pesos originales en PyTorch de Qwen/Qwen4-35B-A3B, que requieren hardware distinto. Los datos de parámetros, contexto y rendimiento de esas alternativas no están disponibles.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-8bit (esta ficha) | 55.964.637.075 (MoE) | no disponible | 8-bit afina grupo 64, MLX | Apache 2.0 | Hugging Face, 135 descargas |
+| Qwen4-35B-A3B (base) | 55.964.637.075 (MoE) | no disponible | bf16 | Apache 2.0 | Hugging Face |
+| Alternativas MLX multimodales de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada. La comparacion mas directa es con el modelo base en bf16, que requiere aproximadamente el doble de memoria (unos 112 GB) y no cabe en un Mac de 96 GB sin tecnicas de offload.
 
 ## Limitaciones y advertencias
 
-- El cabezal MTP no está incluido, por lo que no se puede usar decodificación especulativa con esta conversión.
-- Requiere instalar mlx-vlm desde `main`; la versión de PyPI no soporta Qwen4, lo que implica riesgo de cambios incompatibles en el repositorio.
-- La tabla PLE de n-gramas ocupa unos 22 GB; sin `ple_storage` el modelo no cabe en equipos de 64 GB.
-- Solo funciona en hardware Apple Silicon con MLX; no es desplegable en GPU NVIDIA ni en entornos CUDA.
-- El modo thinking está activado por defecto y consume tokens adicionales antes de la respuesta, lo que afecta a latencia y coste.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas específicas en la documentación disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del funcionamiento en distintas configuraciones.
+- La cuantizacion 8-bit afina con grupo de 64 puede introducir degradacion en tareas de precision, aunque no se han publicado evaluaciones cuantitativas que lo confirmen.
+- La cabeza MTP no esta incluida, lo que impide usar decodificacion especulativa y limita el throughput maximo alcanzable.
+- Requiere instalar mlx-vlm desde la rama main (no hay release en PyPI con soporte Qwen4), lo que implica riesgo de inestabilidad y cambios rompientes.
+- Dependencia exclusiva de hardware Apple Silicon; no es ejecutable en GPUs NVIDIA, AMD ni en CPU de forma practica.
+- La tabla n-gram PLE de 22 GB obliga a usar ple_storage (opcion experimental) en equipos de 64 GB, con posible impacto en latencia por lectura desde disco.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el artefacto derivado.
+- El modelo piensa por defecto (reasoning_effort="high"), lo que incrementa el consumo de tokens y la latencia si no se desactiva explicitamente.
+- No se han publicado benchmarks de esta cuantizacion; el rendimiento real en tareas distintas de la prueba de humo es desconocido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/cguldogan/Qwen4-35B-A3B-8bit
+- Modelo en Hugging Face: https://huggingface.co/cguldogan/Qwen4-35B-A3B-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Librería mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
-- Pull request de soporte Qwen4-MoE: https://github.com/Neywa-Labs/mlx-vlm/pull/2897
-- Imagen de ejemplo del smoke test: https://qianwen-res.oss-accelerate.aliyuncs.com/Qwen3.5/demo/CI_Demo/mathv-1327.jpg
+- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
+- PR de soporte Qwen4-MoE: https://github.com/Neywa-Labs/mlx-vlm/pull/2897
+- Imagen de prueba de la model card: https://qianwen-res.oss-accelerate.aliyuncs.com/Qwen3.5/demo/CI_Demo/mathv-1327.jpg

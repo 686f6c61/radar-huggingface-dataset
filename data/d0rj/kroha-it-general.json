@@ -1,0 +1,275 @@
+{
+  "schema": 2,
+  "id": "d0rj/Kroha-it-general",
+  "slug": "d0rj-kroha-it-general",
+  "author": "d0rj",
+  "url": "https://huggingface.co/d0rj/Kroha-it-general",
+  "created_at": "2026-12-07T11:29:42.000Z",
+  "updated_at": "2026-12-07T11:30:03.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ru",
+    "ba",
+    "tt",
+    "kk",
+    "uz",
+    "be",
+    "ky",
+    "sah",
+    "cv",
+    "ce",
+    "kbd"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "kroha_routed_norm",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "mixture-of-experts",
+    "sft",
+    "en",
+    "ru",
+    "ba",
+    "tt",
+    "kk",
+    "uz",
+    "be",
+    "ky",
+    "sah",
+    "cv",
+    "ce",
+    "kbd",
+    "dataset:allenai/WildChat-4.8M",
+    "dataset:sentence-transformers/parallel-sentences-tatoeba",
+    "dataset:allenai/tulu-3-sft-mixture",
+    "dataset:d0rj/OpenHermes-2.5-ru",
+    "dataset:HuggingFaceTB/smol-smoltalk",
+    "dataset:rajpurkar/squad",
+    "dataset:HuggingFaceTB/smoltalk2",
+    "dataset:t-tech/T-Wix",
+    "dataset:Vikhrmodels/GrandMaster-PRO-MAX",
+    "dataset:CohereLabs/aya_collection_language_split",
+    "dataset:AmanMussa/kazakh-instruction-v2",
+    "dataset:d0rj/ru-instruct",
+    "dataset:d0rj/mathematics_dataset",
+    "dataset:loalkota/sakha-judge",
+    "dataset:ptrdvn/kakugo-tat",
+    "dataset:ptrdvn/kakugo-bak",
+    "dataset:argilla/Synth-APIGen-v0.1",
+    "dataset:microsoft/orca-math-word-problems-200k",
+    "dataset:adiga-ai/circassian-parallel-corpus",
+    "dataset:IlyaGusev/saiga_scored",
+    "dataset:ptrdvn/kakugo-chv",
+    "dataset:bizb0630/alpaca-cleaned_uz",
+    "dataset:databricks/databricks-dolly-15k",
+    "dataset:UAzimov/uzbek-instruct-llm",
+    "dataset:CohereLabs/aya_dataset",
+    "dataset:HuggingFaceH4/no_robots",
+    "dataset:Vikhrmodels/Grounded-RAG-RU-v2",
+    "dataset:google/smol",
+    "dataset:bashkorttele/trilingual-parallel-phrasebooks-bgpu",
+    "dataset:Unbabel/TowerBlocks-v0.2",
+    "base_model:d0rj/Kroha-base",
+    "base_model:finetune:d0rj/Kroha-base",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 71685904,
+  "parameters_human": "71.7M",
+  "storage_bytes": 286779000,
+  "storage_human": "287 MB",
+  "context_length": null,
+  "base_model": "d0rj/Kroha-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K · zero-shot",
+      "metric": "exact_match / flexible-extract (×100)",
+      "value": 2.19863533
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K · zero-shot",
+      "metric": "exact_match / strict-match (×100)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500 · zero-shot",
+      "metric": "exact_match (×100)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval Instruct · zero-shot",
+      "metric": "pass@1 / create_test (×100)",
+      "value": 4.87804878
+    },
+    {
+      "task": null,
+      "dataset": "MBPP · zero-shot",
+      "metric": "pass_at_1 (×100)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "MMLU (EN) · zero-shot",
+      "metric": "acc (×100)",
+      "value": 24.04215924
+    },
+    {
+      "task": null,
+      "dataset": "Global-MMLU (RU) · zero-shot",
+      "metric": "acc (×100)",
+      "value": 24.09913118
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge · zero-shot",
+      "metric": "acc (×100)",
+      "value": 18.25938567
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge · zero-shot",
+      "metric": "acc_norm (×100)",
+      "value": 23.03754266
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag · zero-shot",
+      "metric": "acc (×100)",
+      "value": 28.00238996
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag · zero-shot",
+      "metric": "acc_norm (×100)",
+      "value": 28.31109341
+    },
+    {
+      "task": null,
+      "dataset": "WinoGrande · zero-shot",
+      "metric": "acc (×100)",
+      "value": 48.46093133
+    },
+    {
+      "task": null,
+      "dataset": "BoolQ · zero-shot",
+      "metric": "acc (×100)",
+      "value": 55.10703364
+    },
+    {
+      "task": null,
+      "dataset": "TruthfulQA MC2 · zero-shot",
+      "metric": "acc (×100)",
+      "value": 47.13178652
+    },
+    {
+      "task": null,
+      "dataset": "IFEval · zero-shot",
+      "metric": "inst_level_loose_acc (×100)",
+      "value": 31.17505995
+    },
+    {
+      "task": null,
+      "dataset": "IFEval · zero-shot",
+      "metric": "inst_level_strict_acc (×100)",
+      "value": 28.17745803
+    },
+    {
+      "task": null,
+      "dataset": "IFEval · zero-shot",
+      "metric": "prompt_level_loose_acc (×100)",
+      "value": 18.29944547
+    },
+    {
+      "task": null,
+      "dataset": "IFEval · zero-shot",
+      "metric": "prompt_level_strict_acc (×100)",
+      "value": 17.00554529
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy · zero-shot",
+      "metric": "acc (×100)",
+      "value": 36.48989899
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy · zero-shot",
+      "metric": "acc_norm (×100)",
+      "value": 33.67003367
+    },
+    {
+      "task": null,
+      "dataset": "OpenBookQA · zero-shot",
+      "metric": "acc (×100)",
+      "value": 13.8
+    },
+    {
+      "task": null,
+      "dataset": "OpenBookQA · zero-shot",
+      "metric": "acc_norm (×100)",
+      "value": 32.2
+    },
+    {
+      "task": null,
+      "dataset": "PIQA · zero-shot",
+      "metric": "acc (×100)",
+      "value": 58.37867247
+    },
+    {
+      "task": null,
+      "dataset": "PIQA · zero-shot",
+      "metric": "acc_norm (×100)",
+      "value": 55.93035909
+    },
+    {
+      "task": null,
+      "dataset": "SciQ · zero-shot",
+      "metric": "acc (×100)",
+      "value": 73.3
+    },
+    {
+      "task": null,
+      "dataset": "SciQ · zero-shot",
+      "metric": "acc_norm (×100)",
+      "value": 61.9
+    },
+    {
+      "task": null,
+      "dataset": "Social IQa · zero-shot",
+      "metric": "acc (×100)",
+      "value": 35.56806551
+    },
+    {
+      "task": null,
+      "dataset": "RACE (high) · zero-shot",
+      "metric": "acc (×100)",
+      "value": 28.99521531
+    }
+  ],
+  "sources": []
+}

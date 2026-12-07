@@ -5,7 +5,7 @@
   "author": "pipestream-ai",
   "url": "https://huggingface.co/pipestream-ai/granite-docling-v2-2b-openvino",
   "created_at": "2026-12-07T01:15:53.000Z",
-  "updated_at": "2026-12-07T01:16:18.000Z",
+  "updated_at": "2026-12-07T01:36:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

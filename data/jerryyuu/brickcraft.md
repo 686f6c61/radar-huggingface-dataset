@@ -2,86 +2,84 @@
 
 ## Resumen
 
-BrickCraft es un conjunto de checkpoints de segmentación de instancias basados en YOLOv8n-seg, publicados por JerryYuu como parte del pipeline de ensamblaje robótico de un solo brazo del proyecto BrickCraft. No se trata de un modelo de lenguaje ni de un modelo generativo multimodal, sino de dos pesos especializados de visión por computador entrenados para tareas concretas dentro de una cadena de manipulación robótica: alinear la escena con la estructura de ladrillos ya ensamblada y localizar el ladrillo objetivo junto con la pinza del robot.
+BrickCraft es un conjunto de checkpoints para una pipeline robotica de ensamblaje de ladrillos (bricks) con un brazo robotico unico, publicado por el usuario JerryYuu en Hugging Face bajo el identificador `JerryYuu/BrickCraft`. No es un modelo de lenguaje ni un modelo generativo de proposito general: agrupa una politica de difusion (Brick Diffusion) que predice la pose del efector final y las acciones del gripper, junto con dos checkpoints de segmentacion de instancias basados en YOLOv8n-seg (Ultralytics 8.4.8) para alinear la escena y localizar el ladrillo objetivo y el gripper.
 
-El repositorio incluye únicamente dos ficheros de pesos (`seg_structure.pt` y `seg_brick_gripper.pt`), ambos derivados de la arquitectura YOLOv8n-seg de Ultralytics, con metadatos que registran la versión 8.4.8 de la librería. El autor advierte explícitamente de que esta publicación no constituye la pila de ejecución robótica completa: los checkpoints de SAM-2 y de la política de difusión Brick Diffusion no están incluidos, por lo que los ficheros por sí solos no permiten reproducir el sistema de ensamblaje de extremo a extremo.
+El repositorio esta pensado para integrarse en el codigo del proyecto BrickCraft, que combina la politica de difusion (habilidad de ensamblaje) con una habilidad de picking programada por script y un modulo de segmentacion (SAM-2) que no se incluye en este repositorio. La relevancia actual es acotada: se trata de un artefacto de investigacion reproducible (pesos, configuracion y ficheros de procesador preservados, con sumas SHA256) orientado a quien quiera replicar el pipeline descrito en el paper asociado, no a un uso general de inferencia de lenguaje.
 
-La relevancia del artefacto es acotada y de nicho: sirve como referencia reproducible para investigadores que quieran replicar o extender el pipeline descrito en el paper asociado (arXiv:2605.07605), o como punto de partida para tareas de segmentación ladrillo-pinza en entornos de laboratorio. No hay información pública sobre volumen de entrenamiento, composición del dataset ni métricas de rendimiento en la documentación disponible.
+El tamano del repositorio es de 1,1 GB, la libreria declarada es LeRobot y la licencia global es AGPL-3.0 (aunque la configuracion guardada de la politica de difusion no especifica licencia, `license: null`). No se declaran idiomas soportados ni se proporcionan resultados de benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8n-seg (Ultralytics), segmentación de instancias |
+| Arquitectura | Politica de difusion (diffusion policy) para control robotico + YOLOv8n-seg (segmentacion de instancias) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible (checkpoints `.pt` en precisión original; no se documentan variantes GGUF/ONNX) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors y `.pt`) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch `.pt` (Ultralytics) |
+| Licencia | AGPL-3.0 (global); checkpoints YOLO con aviso AGPL-3.0; politica de difusion con `license: null` en su configuracion |
+| Formato de pesos | safetensors (politica de difusion), `.pt` (checkpoints YOLO) |
 
 ## Arquitectura y entrenamiento
 
-Los dos checkpoints emplean la variante nano de la familia YOLOv8 con cabeza de segmentación (`-seg`), una arquitectura CNN de detección y segmentación de instancias en una sola etapa. El modelo `seg_structure.pt` está configurado con una única clase (`0: object`) orientada a segmentar la estructura de ladrillos ensamblada para el alineamiento de escena. El modelo `seg_brick_gripper.pt` tiene dos clases (`0: brick`, `1: gripper`) y se emplea para localizar simultáneamente el ladrillo objetivo y la pinza del robot.
+El repositorio contiene tres artefactos diferenciados. Por un lado, `brickcraft_diffusion/pretrained_model/` aloja una politica de difusion (diffusion policy) que predice la pose del efector final y las acciones del gripper para el ensamblaje de un solo paso y para la habilidad de ensamblaje dentro de una ejecucion de horizonte largo. Por otro, `yolo/seg_structure.pt` y `yolo/seg_brick_gripper.pt` son dos checkpoints YOLOv8n-seg: el primero segmenta la estructura de ladrillos ya ensamblada (clase `0: object`) para alinear la escena; el segundo segmenta el ladrillo objetivo y el gripper (clases `0: brick`, `1: gripper`). Los metadatos de los checkpoints YOLO registran la version de Ultralytics `8.4.8`, sin pruebas de compatibilidad con otras versiones.
 
-No se dispone de información sobre el dataset de entrenamiento (número de imágenes, composición, aumentos de datos), sobre el régimen de entrenamiento (épocas, función de pérdida, hiperparámetros) ni sobre si se aplicaron técnicas de destilación o ajuste fino desde pesos preentrenados de Ultralytics. La model card solo indica que los ficheros se preservan sin modificación respecto al entrenamiento original y que se verificó la integridad ZIP y los checksums SHA256 durante el empaquetado; no se realizaron pruebas de precisión de inferencia, ejecución en CUDA ni operación física del robot durante el empaquetado.
+No se detallan en la informacion disponible el numero de tokens, la composicion del dataset, ni si hubo RLHF/DPO (no aplica en el sentido habitual de modelos de lenguaje). La model card indica que los pesos de la politica, la configuracion del modelo, los ficheros de procesador y los checkpoints YOLO se preservan sin modificacion; la configuracion de entrenamiento de la politica usa nombres de release para la ruta del dataset, el directorio de salida y el nombre del job, con el resto de campos sin cambios. Los ficheros de la politica se compararon con su origen mediante SHA256, y se verificaron la configuracion JSON, las referencias de estado del procesador y las cabeceras de safetensors; los ficheros YOLO conservan sus comprobaciones de integridad del archivo ZIP previo. `SHA256SUMS` cubre los ficheros incluidos. No se probaron la precision de inferencia, la ejecucion en CUDA ni la operacion fisica del robot durante el empaquetado.
 
 ## Capacidades
 
-- Segmentación de instancias de la estructura de ladrillos ensamblada (clase única `object`) para alineamiento de escena.
-- Segmentación simultánea del ladrillo objetivo y de la pinza del robot (clases `brick` y `gripper`).
-- Integración con la librería Ultralytics (versión de referencia 8.4.8) para carga e inferencia.
-- Salida de máscaras por instancia, adecuada para estimación de pose relativa ladrillo-pinza en pipelines de agarre.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
-- No incluye modo "thinking", visión general, audio ni generación de texto.
+- Prediccion de pose del efector final y acciones del gripper mediante la politica de difusion, para ensamblaje de un solo paso y para la habilidad de ensamblaje en ejecuciones de horizonte largo.
+- Segmentacion de instancias de la estructura de ladrillos ensamblada (clase `object`) para alineacion de escena.
+- Segmentacion de instancias del ladrillo objetivo y del gripper (clases `brick` y `gripper`).
+- Integracion con la libreria LeRobot para carga y ejecucion de la politica.
+- No incluye SAM-2: el repositorio no proporciona el stack completo de ejecucion robotica.
+- No incluye la habilidad de picking de horizonte largo, que en el pipeline se resuelve con un script separado.
+- No soporta tool calling, function calling, razonamiento multi-paso generico ni capacidades multilingues (no es un modelo de lenguaje).
+- No se documentan capacidades de vision general, audio ni modos de pensamiento.
 
 ## Casos de uso
 
-- Alineamiento de escena en ensamblaje robótico: `seg_structure.pt` segmenta la estructura de ladrillos ya montada para que el pipeline corrija la pose de la cámara o del robot antes de planificar el siguiente movimiento.
-- Detección de punto de agarre: `seg_brick_gripper.pt` proporciona máscaras del ladrillo objetivo y de la pinza, lo que permite estimar la pose relativa y calcular la aproximación de agarre en un brazo único.
-- Replicación de experimentos del paper BrickCraft: investigadores que quieran reproducir los resultados de arXiv:2605.07605 pueden cargar estos checkpoints con la configuración JSON documentada y comparar sus propias ejecuciones.
-- Prototipado de pipelines de manipulación en laboratorio: sirve como bloque de percepción listo para usar en configuraciones de un solo brazo con cámara cenital o en muñeca.
-- Docencia y formación en robótica: por su tamaño nano y su licencia AGPL-3.0, es adecuado para prácticas de segmentación aplicada a manipulación sin requerir hardware de altas prestaciones.
-- Benchmark interno de segmentación ladrillo-pinza: útil como línea base para comparar modelos de segmentación propios en esta tarea específica, aunque el autor no publique métricas de referencia.
+- Replicacion de experimentos de ensamblaje robotico: cargar `brickcraft_diffusion/pretrained_model` como `pretrained_path` del controlador de ensamblaje para reproducir la habilidad de ensamblaje descrita en el paper, fijando `--revision` al commit usado en el experimento.
+- Alineacion de escena en laboratorio: usar `yolo/seg_structure.pt` para segmentar la estructura de ladrillos ya montada y calcular la transformacion necesaria entre la percepcion y el frame del robot antes de cada episodio.
+- Deteccion del ladrillo y del gripper en tiempo de ejecucion: emplear `yolo/seg_brick_gripper.pt` para localizar el ladrillo objetivo y el estado del gripper durante la fase de aproximacion, alimentando al controlador con las mascaras correspondientes.
+- Investigacion en politicas de difusion para manipulacion: servir como baseline reproducible (con sumas SHA256 y configuracion preservada) para comparar variantes de diffusion policy en tareas de ensamblaje de un solo brazo.
+- Docencia y prototipado en robotica: montar un pipeline minimo de percepcion (YOLOv8n-seg) mas politica de difusion sobre LeRobot para practicar integracion de modulos de vision y control en un entorno controlado.
+- Evaluacion de robustez de checkpoints YOLO: comprobar el comportamiento de los pesos con distintas versiones de Ultralytics y documentar la degradacion, ya que los metadatos solo garantizan `8.4.8`.
+- Auditoria de artefactos de investigacion: verificar la integridad de los ficheros publicados mediante `SHA256SUMS` antes de desplegarlos en un banco de pruebas fisico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de mAP, IoU, latencia ni comparaciones con otros modelos, y advierte de que no se probó la precisión de inferencia durante el empaquetado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por la variante nano de YOLOv8-seg se espera un consumo bajo (del orden de cientos de MB a ~1-2 GB según resolución de entrada y lote), pero el autor no lo documenta.
-- GPU recomendadas: no disponible; al ser un modelo nano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente en la práctica, aunque no hay confirmación oficial.
-- Compatibilidad con GPU consumer: previsiblemente sí, dado el tamaño nano, pero no verificado por el autor.
-- Opciones de despliegue: la vía documentada es la librería Ultralytics (versión de referencia 8.4.8) con los ficheros `.pt`; no se documentan exportaciones a ONNX, TensorRT, OpenVINO ni otros runtimes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 1,1 GB en disco, pero no se desglosa el tamano de cada checkpoint ni su huella en memoria.
+- GPU recomendadas: no disponible; la model card no especifica GPU objetivo ni requisitos de CUDA (de hecho, la ejecucion en CUDA no se probo durante el empaquetado).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante LeRobot para la politica de difusion; los checkpoints YOLO se cargan con Ultralytics (version de referencia `8.4.8`). No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BrickCraft (estos checkpoints) | YOLOv8n-seg | Segmentación estructura y ladrillo-pinza | Imagen (resolución no documentada) | AGPL-3.0 | Hugging Face, 2 checkpoints |
-| YOLOv8n-seg (Ultralytics, genérico) | YOLOv8n-seg | Segmentación de instancias COCO (80 clases) | Imagen | AGPL-3.0 | Público, ampliamente usado |
-| SAM-2 | Segmentador promptable | Segmentación genérica | Imagen/vídeo con prompts | no disponible en esta ficha | Público, no incluido en este repo |
-| Brick Diffusion (política del paper) | Política de difusión | Control robótico | no disponible | no disponible | No incluido en este repo |
-
-La comparación directa con alternativas de la misma categoría (segmentadores específicos para manipulación robótica) no está disponible en la información proporcionada. Frente a YOLOv8n-seg genérico, la diferencia es el ajuste a dos tareas concretas (estructura y ladrillo-pinza) y la reducción del espacio de clases; frente a SAM-2, el enfoque es mucho más ligero y especializado, a costa de perder generalidad.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (politicas de difusion para ensamblaje robotico con checkpoints YOLOv8n-seg) ni datos de rendimiento que permitan una comparacion fundamentada.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo dos checkpoints YOLO; no incluye SAM-2 ni la política Brick Diffusion, por lo que no constituye una pila de ejecución robótica completa.
-- No se han publicado métricas de precisión, latencia ni robustez; el autor confirma que no se probó la precisión de inferencia ni la ejecución en CUDA durante el empaquetado.
-- La compatibilidad con versiones de Ultralytics distintas de la 8.4.8 no está verificada.
-- El tamaño del repo figura como 0.0 GB, lo que sugiere que los pesos podrían no estar efectivamente subidos o que el tamaño reportado es inexacto; conviene verificar la descarga antes de usarlos.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte para uso en red y para obras derivadas; cualquier uso comercial en producto o servicio debe revisarse con cuidado.
-- Sin información sobre sesgos del dataset de entrenamiento (iluminación, tipos de ladrillo, configuraciones de cámara), lo que limita la generalización fuera del entorno de laboratorio del paper.
-- No apto para tareas de lenguaje, razonamiento, código, matemáticas ni visión general; su alcance es estrictamente la segmentación de las clases definidas.
-- Los identificadores de clase están fijados (`0: object` y `0: brick`, `1: gripper`); reutilizar los pesos en otro pipeline requiere respetar ese mapeo.
+- El repositorio no constituye un stack completo de ejecucion robotica: falta SAM-2 y la habilidad de picking de horizonte largo se resuelve con un script separado.
+- Los fallos de las habilidades requieren decision humana; no hay recuperacion autonoma documentada.
+- No se probaron la precision de inferencia, la ejecucion en CUDA ni la operacion fisica del robot durante el empaquetado, por lo que el comportamiento real en produccion no esta verificado.
+- Los checkpoints YOLO solo registran compatibilidad con Ultralytics `8.4.8`; otras versiones no se probaron.
+- La configuracion de la politica de difusion no especifica licencia (`license: null`), lo que genera incertidumbre sobre las condiciones de uso comercial de esos pesos, mientras que los checkpoints YOLO y la licencia global son AGPL-3.0 (copyleft fuerte, con obligaciones de liberar el codigo derivado).
+- No se declaran idiomas soportados ni sesgos conocidos; al no ser un modelo de lenguaje, no aplican riesgos de alucinacion textual, pero si riesgos de fallo de percepcion o de control en el dominio fisico.
+- El uso de los pesos esta ligado a la pipeline y al codigo del proyecto BrickCraft; usarlos fuera de ese contexto carece de garantias.
+- La fecha de creacion del repositorio (2026-11-08) y el identificador arXiv `2605.07605` deben verificarse antes de citarlos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JerryYuu/BrickCraft
+- Repositorio en Hugging Face: https://huggingface.co/JerryYuu/BrickCraft
+- Sitio web del proyecto: https://intelligent-control-lab.github.io/BrickCraft/
 - Paper: https://arxiv.org/abs/2605.07605
-- Web del proyecto: https://intelligent-control-lab.github.io/BrickCraft/
-- Licencia Ultralytics: https://www.ultralytics.com/license
+- Notas de los checkpoints YOLO: `yolo/README.md` dentro del repositorio
+- Notas del checkpoint de Brick Diffusion: `brickcraft_diffusion/README.md` dentro del repositorio
+- Licencia YOLO: `yolo/LICENSE` dentro del repositorio

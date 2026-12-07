@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-4B-Hindsight-Unified-v1-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo ytfsic/Qwen3.5-4B-Hindsight-Unified-v1, publicada por el usuario ytfsic. Se trata de un ajuste fino del modelo base Qwen/Qwen3.5-4B (licencia Apache-2.0) orientado a tareas de memoria estructurada del sistema Hindsight (v1.2.3+): extracción de hechos, consolidación, deduplicación, operaciones sobre modelos mentales y llamadas a herramientas de reflexión. El modelo conserva la arquitectura híbrida del original, combinando 24 capas Gated DeltaNet con 8 capas de atención completa, sobre un total de 32 capas.
+Qwen3.5-4B-Hindsight-Unified-v1-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo afinado Qwen3.5-4B-Hindsight-Unified-v1, desarrollado por el usuario ytfsic. El modelo esta disenado especificamente para cubrir todas las llamadas generativas de un pipeline de memoria de agentes denominado Hindsight: extraccion de hechos y entidades, consolidacion, deduplicacion, actualizacion y retraccion de modelos mentales, y enrutamiento de reflexion con tool calling. Sustituye a varios LLM grandes por un unico modelo compacto de aproximadamente 4.200 millones de parametros.
 
-La relevancia de esta ficha radica en que el autor ha publicado una familia completa de formatos (BF16, GGUF y dos variantes MLX) con correcciones verificadas de bugs conocidos de exportación y servicio de la familia Qwen3.5 híbrida DeltaNet, además de preservar en alta precisión las proyecciones de compuerta del mecanismo recurrente. El modelo está entrenado exclusivamente con corpus públicos y sintéticos bilingües (inglés y portugués) sin datos personales, mediante LoRA multi-tarea en BF16 seguido de un pulido DPO quirúrgico.
+La arquitectura subyacente es un transformer hibrido con capas Gated DeltaNet, una variante de atencion lineal con estado recurrente, heredada de la familia Qwen3.5. El modelo es bilingue (ingles y portugues), produce salida JSON estricta y esta pensado para ejecutarse en Apple Silicon mediante vllm-mlx o mlx-lm. La cuantizacion preserva las 48 proyecciones de compuerta `in_proj_{a,b}` de las capas DeltaNet en BF16 sin cuantizar, lo que segun el autor mantiene la calidad del modelo original.
 
-Esta variante concreta ocupa 4,17 GiB y está pensada para servir en Apple Silicon con mlx-lm >= 0.32.2 o vllm-mlx. El modelo tiene 4.205.751.296 parámetros totales y soporta únicamente inglés y portugués.
+La relevancia actual reside en la tendencia a desplegar agentes con memoria persistente de forma local: este modelo permite ejecutar un pipeline completo de memoria sobre hardware de consumo, sin depender de APIs externas, bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 24 capas Gated DeltaNet + 8 capas de atención completa (32 capas totales) |
-| Parametros totales | 4.205.751.296 |
+| Arquitectura | Transformer hibrido con capas Gated DeltaNet (atencion lineal con estado) |
+| Parametros totales | 4.205.751.296 (aprox. 4,2 B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | MLX 8-bit (q_bits=8, group_size=64); familia completa: BF16, GGUF (imatrix), MLX 6-bit mixto |
-| Idiomas soportados | Ingles y portugues |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits MLX (`q_bits=8`, `group_size=64`); compuertas DeltaNet `in_proj_{a,b}` en BF16 |
+| Idiomas soportados | Ingles, portugues |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX); tambien disponible GGUF y BF16 en otros repos de la familia |
+| Formato de pesos | Safetensors (MLX) |
+| Tamano del repositorio | 4,5 GB (pesos: 4,17 GiB) |
+| Modelo base | ytfsic/Qwen3.5-4B-Hindsight-Unified-v1 |
+| Libreria | mlx (mlx-lm >= 0.32.2, vllm-mlx >= 0.5.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer híbrido que intercala 24 capas Gated DeltaNet (mecanismo recurrente con compuertas) con 8 capas de atención completa, sumando 32 capas. Esta variante MLX cuantiza a 8 bits con group_size=64, pero mantiene las 48 proyecciones de compuerta `in_proj_{a,b}` del mecanismo DeltaNet en BF16 sin cuantizar, lo que preserva la estabilidad del estado recurrente. El autor verificó además correcciones de exportación: eliminación de capas huérfanas de Multi-Token Prediction (`mtp_num_hidden_layers = 0`), uso del token de relleno correcto (`<|vision_pad|>`, id 248055), sincronización de plantilla de chat y tokenizer_config, y paridad de 42/42 tokens de prompt entre transformers y llama.cpp b12774.
+El modelo parte de Qwen3.5-4B y emplea una arquitectura hibrida en la que conviven capas de atencion convencional con capas Gated DeltaNet, un mecanismo de atencion lineal con estado recurrente que reduce el coste computacional en secuencias largas. La cuantizacion MLX de 8 bits se aplico con `mlx-lm >= 0.32.2` y el autor verifica explicitamente que las 48 proyecciones de compuerta `in_proj_{a,b}` de las capas DeltaNet permanecen en BF16, evitando la perdida de precision que sufririan estos modulos con una cuantizacion uniforme.
 
-El entrenamiento se realizó en dos etapas sobre corpus públicos y sintéticos bilingües (inglés y portugués) con cero datos personales. La etapa 1 consistió en LoRA multi-tarea en BF16 (ASFT r=32 y Consensus-CE r=64) con batching estratificado por tarea y agrupado por longitud (38 % Retain, 56 % Synthesis, 6 % Replay KL en inglés y portugués), con merge exacto en FP32 entre rangos. La etapa 2 aplicó un pulido DPO-norm + NLL ponderado por tokens en los tramos de divergencia, con una divergencia KL respecto al modelo base de 0,00806 nats/token, mezclado en espacio ΔW en FP32 (0,65×). El objetivo declarado es corregir fallos concretos: consolidación mixta con datos obsoletos y frescos, fugas de esquema en `reflect_shorten` multi-sección, sobrescrituras en `delta_ops` y bucles de etiquetas sin límite, sin degradar Retain ni las capacidades generales.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de afinado, ni si se aplicaron tecnicas de RLHF o DPO. El modelo base afinado esta orientado a tareas de memoria de agentes: extraccion estructurada de hechos y entidades, consolidacion de memoria y enrutamiento de herramientas, con salida JSON estricta como requisito central del diseno.
 
 ## Capacidades
 
-- Extracción de hechos atómicos con anclaje temporal, etiquetado de entidades, filtrado por misión/alcance y abstención calibrada ante fragmentos vacíos (`{"facts": []}`).
-- Consolidación y deduplicación de memoria (`consolidation`, `consolidation_dedup`).
-- Operaciones sobre modelos mentales: `mental_model_delta_ops` y `mental_model_retraction_ops`.
-- Reflexión estructurada: `reflect:done`, `reflect_shorten`, `reflect_query`.
-- Llamadas a herramientas de reflexión: `reflect_tool_call:next_call`, `reflect_tool_call:recall` y `reflect_tool_call:search_observations`.
-- Salida estructurada estricta en JSON, con soporte de `response_format: {"type": "json_schema"}` cuando se sirve mediante vllm-mlx (XGrammar/llguidance) o llama-server con llguidance.
-- Generación de texto conversacional y modo sin razonamiento (`enable_thinking=False` en la plantilla de chat).
-- Capacidades bilingües limitadas a inglés y portugués.
+- Generacion de texto y salida estructurada en JSON estricto (compatible con `json_schema` mediante vllm-mlx).
+- Extraccion de hechos (fact extraction) y de entidades con etiquetas `ENTITY LABELS`.
+- Consolidacion y deduplicacion de memoria de agentes.
+- Actualizacion y retraccion de modelos mentales (mental model updates/retractions).
+- Enrutamiento de reflexion y tool calling / function calling.
+- Soporte bilingue: ingles y portugues.
+- Compatible con el pipeline Hindsight (`vectorize-io/hindsight`) como backend LLM via API compatible con OpenAI.
+- Modo thinking desactivable (`enable_thinking=false`), recomendado desactivado para tareas de extraccion estructurada.
 
 ## Casos de uso
 
-- Extracción de hechos en pipelines de memoria: el modelo recibe fragmentos de conversación o documentos y devuelve hechos atómicos en JSON con entidades y marcas temporales, lo que permite alimentar un almacén de memoria estructurada sin postprocesado complejo.
-- Consolidación de memoria en agentes de larga duración: fusiona hechos nuevos con los existentes y elimina duplicados mediante `consolidation_dedup`, evitando la acumulación de entradas redundantes en el almacén.
-- Actualización de modelos mentales: cuando un hecho previo queda obsoleto, `mental_model_delta_ops` y `mental_model_retraction_ops` generan las operaciones de sobrescritura o retracción necesarias para mantener la coherencia del estado.
-- Resumen y reescritura controlada de reflexiones: `reflect_shorten` recorta reflexiones largas respetando el esquema JSON, útil para limitar el tamaño de contexto enviado a modelos posteriores en una cadena de agentes.
-- Enrutado de herramientas dentro de agentes: `reflect_tool_call:next_call`, `recall` y `search_observations` permiten decidir qué herramienta invocar y con qué argumentos en cada paso de un bucle de razonamiento multi-paso.
-- Servicio local en Apple Silicon: con 4,17 GiB en MLX 8-bit, el modelo cabe en Macs con memoria unificada de 8 GB o más y permite desplegar un endpoint compatible con la API de OpenAI mediante vllm-mlx para prototipos y entornos de desarrollo sin GPU dedicada.
-- Procesamiento bilingüe inglés-portugués: adecuado para productos dirigidos a Brasil o Portugal que necesiten memoria estructurada en ambos idiomas con el mismo modelo.
+- Memoria persistente de agentes: el modelo cubre la fase Retain del pipeline Hindsight extrayendo hechos y entidades de conversaciones y almacenandolos como JSON estructurado, lo que permite construir memoria a largo plazo sin depender de un LLM externo.
+- Consolidacion de memoria local: procesa y fusiona entradas duplicadas o redundantes del almacen de memoria del agente, reduciendo el ruido y el coste de almacenamiento en despliegues de larga duracion.
+- Enrutamiento de herramientas en agentes: genera llamadas a funciones y decisiones de enrutamiento de reflexion en formato JSON estricto, integrable en un servidor compatible con OpenAI (vllm-mlx).
+- Extraccion de entidades en documentos: dado un texto en ingles o portugues, devuelve entidades etiquetadas y hechos asociados en JSON, util para pipelines de enriquecimiento de datos.
+- Despliegue local en Apple Silicon: con 4,17 GiB de pesos en 8 bits, cabe en Macs de 16-24 GB de RAM unificada, permitiendo ejecutar un pipeline de memoria de agentes completamente offline.
+- Sustitucion de multiples LLM en produccion: al reemplazar varias llamadas a modelos grandes (Retain, Consolidation, Mental Models, Reflect) por un unico modelo de 4B, reduce coste y latencia en arquitecturas de agentes con memoria.
+- Ruta hibrida: combinable con modelos mayores para consultas de reflexion pesadas mediante los overrides por operacion de Hindsight (`HINDSIGHT_API_RETAIN_LLM`, `HINDSIGHT_API_CONSOLIDATION_LLM`, `HINDSIGHT_API_REFLECT_LLM`).
 
 ## Benchmarks y rendimiento
 
-La model card menciona una evaluación denominada `RETAIN_E2_V1_BLIND` sobre 155 filas y 12 bancos no vistos, con conjuntos E2 disjuntos (Leave-Group-Out, sin solapamiento de 13-gramas con el entrenamiento) y evaluadores deterministas emparejados más jueces ciegos de familias frontera (Claude Opus 5.5 xhigh y GPT-6.2 Astra xhigh). Sin embargo, el texto proporcionado se interrumpe antes de mostrar los valores numéricos de los resultados.
-
-No se han publicado resultados de benchmarks cuantitativos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 4,17 GiB para esta variante MLX 8-bit; 3,60 GiB para la variante MLX 6-bit mixta; 2,71–4,18 GiB para los GGUF; 7,84 GiB para BF16.
-- GPU recomendadas: Apple Silicon (M1 en adelante) para MLX; GPUs CUDA Turing SM75+ (RTX 20xx), Ampere, Ada y Blackwell para los GGUF con llama.cpp; A100/H100 para BF16 con vLLM o SGLang.
-- Cabe en GPU de consumo: sí, tanto en Apple Silicon con memoria unificada desde 8 GB como en GPUs CUDA con 6–8 GB para las variantes GGUF.
-- Opciones de despliegue: vllm-mlx (recomendado para JSON estricto en Apple Silicon), mlx-lm >= 0.32.2, llama.cpp / llama-server (compilado con `-DLLAMA_LLGUIDANCE=ON`), Ollama, LM Studio, vLLM y SGLang para BF16.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM / RAM estimada: 4,17 GiB de pesos en 8 bits MLX; se recomienda Mac con 16-24 GB o mas de memoria unificada.
+- GPU recomendadas: Apple Silicon (series M). Para CUDA, la variante BF16 (7,83 GiB) o las GGUF del mismo autor.
+- Cabe en GPU de consumo: si, en Macs de 16 GB en adelante; la variante MLX 6-bit mixed (3,60 GiB) esta pensada para Macs de 16 GB con menos margen.
+- Opciones de despliegue: `vllm-mlx >= 0.5.0` (API OpenAI con JSON schema estricto, recomendado para produccion), `mlx-lm >= 0.32.2` (Python). `mlx_lm.server` no impone restricciones de gramatica `json_schema`.
+- Recomendaciones del autor: mantener los ficheros en el SSD interno, thinking desactivado, `repeat_penalty=1.0`, `presence_penalty=0.0`, `--max-num-seqs 1`, `--disable-prefix-cache`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-4B-Hindsight-Unified-v1-MLX-8bit | 4,2 B | No disponible | Apache-2.0 | MLX 8-bit, 4,17 GiB |
-| Qwen3.5-4B-Hindsight-Unified-v1 (BF16) | 4,2 B | No disponible | Apache-2.0 | BF16, 7,84 GiB |
-| Qwen3.5-4B-Hindsight-Unified-v1-GGUF | 4,2 B | No disponible | Apache-2.0 | GGUF, 2,71–4,18 GiB |
-| Qwen3.5-4B-Hindsight-Unified-v1-MLX-6bit-mixed | 4,2 B | No disponible | Apache-2.0 | MLX 6-bit, 3,60 GiB |
-| Qwen/Qwen3.5-4B (base) | 4,2 B | No disponible | Apache-2.0 | BF16, Transformers |
-
-Las alternativas mostradas son variantes de formato del mismo ajuste fino o su modelo base. No se dispone en la informacion proporcionada de datos de rendimiento comparativo con otros modelos de la misma categoría.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-Hindsight-Unified-v1-MLX-8bit | 4,2 B | no disponible | MLX 8-bit (4,17 GiB) | Apache-2.0 | Afinado para memoria de agentes, bilingue EN/PT |
+| Qwen3.5-4B-Hindsight-Unified-v1 (BF16) | 4,2 B | no disponible | Safetensors BF16 (7,83 GiB) | Apache-2.0 | Mismo modelo en precision completa, para CUDA/vLLM/SGLang |
+| Qwen3.5-4B-Hindsight-Unified-v1-GGUF | 4,2 B | no disponible | GGUF (2,71-4,18 GiB) | Apache-2.0 | Mismo modelo para llama.cpp, Ollama, LM Studio |
+| Qwen3.5-4B-Hindsight-Unified-v1-MLX-6bit-mixed | 4,2 B | no disponible | MLX 6-bit mixto (3,60 GiB) | Apache-2.0 | Variante para Macs de 16 GB con menor RAM |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés y portugués; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Está especializado en tareas de memoria estructurada de Hindsight; su rendimiento en conversación general o generación libre puede ser inferior al del modelo base.
-- Riesgo de alucinación en la extracción de hechos: aunque incluye abstención calibrada ante fragmentos vacíos, no se han publicado métricas cuantitativas en la información disponible que permitan acotar la tasa de error.
-- `mlx_lm.server` no impone restricciones gramaticales de `json_schema`; para producción con JSON estricto es necesario usar vllm-mlx o llama-server con llguidance.
-- El autor advierte de bugs conocidos en la exportación y servicio de la familia Qwen3.5 híbrida DeltaNet; esta variante incluye correcciones, pero conviene verificar la paridad de plantilla de chat y tokenizer al integrarla.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el modelo; el repo tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria independiente.
-- El tamaño del repo (4,5 GB) y la fecha de creación (2026-12-04) deben tenerse en cuenta al planificar la descarga y el versionado.
+- Modelo afinado para un dominio concreto (memoria de agentes Hindsight); su rendimiento en tareas genericas de conversacion o razonamiento abierto no esta documentado.
+- Solo soporta ingles y portugues de forma declarada; no se garantiza calidad en castellano u otros idiomas.
+- La longitud de contexto no esta especificada en la informacion disponible, lo que impide planificar cargas de documentos largos.
+- `mlx_lm.server` no aplica restricciones de gramatica JSON, por lo que la salida estricta requiere vllm-mlx o llama-server con `-DLLAMA_LLGUIDANCE=ON`.
+- Riesgo de alucinacion en la extraccion de hechos y entidades no cuantificado; no hay benchmarks publicados.
+- El autor recomienda thinking desactivado y penalizaciones neutras; desviarse de esta configuracion puede degradar la calidad de la salida estructurada.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base afinado y sus datos de entrenamiento no estan documentados en detalle.
+- Repositorio con muy poca traccion (66 descargas, 0 likes); sin validacion independiente de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ytfsic/Qwen3.5-4B-Hindsight-Unified-v1-MLX-8bit
-- Modelo base BF16: https://huggingface.co/ytfsic/Qwen3.5-4B-Hindsight-Unified-v1
+- Modelo base (BF16): https://huggingface.co/ytfsic/Qwen3.5-4B-Hindsight-Unified-v1
 - Variante GGUF: https://huggingface.co/ytfsic/Qwen3.5-4B-Hindsight-Unified-v1-GGUF
-- Variante MLX 6-bit mixta: https://huggingface.co/ytfsic/Qwen3.5-4B-Hindsight-Unified-v1-MLX-6bit-mixed
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variante MLX 6-bit mixed: https://huggingface.co/ytfsic/Qwen3.5-4B-Hindsight-Unified-v1-MLX-6bit-mixed
+- Coleccion Hindsight Unified v1: https://huggingface.co/collections/ytfsic/hindsight-unified-v1-local-memory-models-qwen35-4b-6b133eb81bdcb8bbbf1a44cc
+- Repositorio Hindsight: https://github.com/vectorize-io/hindsight
+- Modelo de embeddings Hindsight: https://huggingface.co/hindsight-ai/hs-embed-1
+- Modelo de reranking Hindsight: https://huggingface.co/hindsight-ai/hs-rerank-1
+- Discusiones de la comunidad: https://huggingface.co/ytfsic/Qwen3.5-4B-Hindsight-Unified-v1/discussions

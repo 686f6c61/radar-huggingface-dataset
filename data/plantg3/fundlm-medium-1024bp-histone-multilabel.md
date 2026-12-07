@@ -2,92 +2,88 @@
 
 ## Resumen
 
-FunDLM-Medium-1024bp-Histone-Multilabel es un adaptador LoRA de clasificación de secuencias de ADN publicado por PlantG3 junto con el artículo de FunDLM. Parte del modelo base gnikesh/FunDLM-Medium-1024bp, un modelo de lenguaje de ADN fúngico construido sobre la arquitectura Caduceus, y añade una cabeza de clasificación multi-etiqueta con tres salidas sigmoideas independientes que predicen la presencia de picos ChIP-seq de H3K27me3, H3K4me3 y H3K9me3 en ventanas de 1.024 pares de bases.
+FunDLM-Medium-1024bp-Histone-Multilabel es un adaptador LoRA para clasificación multi-etiqueta de secuencias de ADN. Se construye sobre el modelo de lenguaje genómico FunDLM-Medium-1024bp, un transformer bidireccional con backbone de espacio de estados Mamba-2 (arquitectura Caduceus) desarrollado por el autor gnikesh y publicado junto al paper FunDLM. El adaptador, publicado por PlantG3, predice si una ventana de 1.024 pares de bases (bp) contiene picos de ChIP-seq para tres marcas de histonas represivas/activas: H3K27me3, H3K4me3 y H3K9me3.
 
-El problema que resuelve es la anotación de marcas de histona a partir de secuencia primaria en genomas de hongos, una tarea relevante para estudios de regulación epigenética donde los datos experimentales de ChIP-seq son escasos o costosos de generar. El modelo trata cada ventana como una clasificación multi-etiqueta, ya que una misma región puede portar más de una marca simultáneamente, y utiliza entropía cruzada binaria por salida en lugar de un softmax único.
+El problema que resuelve es la anotación funcional de regiones genómicas en hongos: dada una secuencia de ADN, estima de forma independiente la probabilidad de que cada una de las tres marcas epigenéticas esté presente. A diferencia de una clasificación softmax de clase única, emplea tres salidas sigmoideas independientes entrenadas con entropía cruzada binaria, de modo que una misma ventana puede portar varias marcas simultáneamente (por ejemplo, H3K4me3 en genes activos y H3K27me3 en heterocromatina facultativa).
 
-El adaptador se distribuye con los pesos del modelo base incluidos en el repositorio (1,0 GB en total), lo que lo hace autocontenido, y se entrenó sobre 521.168 ventanas de entrenamiento y 27.430 de validación, con un conjunto de test independiente de 154.002 ventanas del aislado O137. Es un modelo de nicho, orientado a bioinformática fúngica, no a propósito general.
+Es relevante porque demuestra el uso de modelos de lenguaje de ADN de tipo state-space (Mamba) con parameter sharing entre hebra directa y reverso-complementaria para tareas de regulación epigenética en genomas fúngicos, un dominio con menos recursos que el humano o el de plantas. El repositorio incluye tanto el adaptador como los pesos base y el código custom necesario para la inferencia, lo que lo hace autocontenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Caduceus: Mamba-2 bidireccional con compartición de parámetros entre hebra directa y reverso-complementaria (RCPS) |
-| Parametros totales | 471M parámetros únicos en el modelo base; adaptador LoRA adicional (r=8, alpha=32) |
+| Arquitectura | Caduceus: transformer bidireccional con backbone Mamba-2 y parameter sharing reverso-complementario |
+| Parametros totales | 471M (modelo base, parametros unicos) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 pb (pares de bases) |
-| Tipos de cuantizacion | no disponible (pesos base en bfloat16; no se documentan cuantizaciones GGUF/INT8) |
-| Idiomas soportados | no disponible (modelo de secuencia de ADN, no de lenguaje natural) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA), pytorch_model.bin (pesos base), código custom en Python |
+| Longitud de contexto | 1.024 bp (pares de bases) |
+| Tipos de cuantizacion | no disponible (pesos base en bfloat16; adaptador LoRA en safetensors) |
+| Idiomas soportados | no aplica (secuencias de ADN; alfabeto ACGT) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (adaptador LoRA), pytorch_model.bin (base), codigo custom Python |
 
 ## Arquitectura y entrenamiento
 
-El modelo base FunDLM-Medium-1024bp emplea Caduceus, una arquitectura de espacio de estados basada en Mamba-2 con dos ramas (forward y reverse-complement) que comparten parámetros mediante RCPS (reverse-complement parameter sharing). Consta de 64 capas con dimensión de modelo 768 y 471M parámetros únicos. La bidireccionalidad y la simetría RC son relevantes en genómica porque el ADN es de doble hebra y una marca funcional debe detectarse independientemente de la orientación de la ventana.
+El modelo base FunDLM-Medium-1024bp emplea la arquitectura Caduceus, que combina capas Mamba-2 bidireccionales con parameter sharing entre la hebra directa y su reverso-complementario. Consta de 64 capas con dimensión de modelo 768 y 471M parámetros únicos. Esta simetría reverso-complementaria es una innovación clave para genómica: garantiza que la predicción sobre una secuencia y su complementaria inversa sea consistente, algo que los transformers estándar no aseguran de forma nativa.
 
-El adaptador LoRA se aplica a las proyecciones `in_proj` y `out_proj` de los bloques Mamba, con rango 8, alpha 32 y dropout 0,1. El entrenamiento usó AdamW durante tres épocas a 128 ventanas por paso, hasta el checkpoint 12.213. La cabeza de clasificación tiene tres salidas independientes entrenadas con entropía cruzada binaria; las etiquetas no medidas se marcan con -1 y se excluyen de la pérdida (por ejemplo, el aislado O219 carece de datos de H3K4me3). El conjunto de entrenamiento agrupa ventanas de Br48, Guy11, O135 y O219, etiquetadas por solapamiento de al menos el 50% con picos o controles, y reserva O137 íntegramente para test. Las fracciones de positivos son 0,298 / 0,205 / 0,229 (H3K27me3 / H3K4me3 / H3K9me3) en entrenamiento.
-
-Una advertencia técnica importante: no debe llamarse `merge_and_unload()` sobre el adaptador, porque las ramas forward y reverse-complement portan pesos LoRA separados y la fusión altera las predicciones.
+El adaptador LoRA tiene rango 8, alpha 32 y dropout 0,1, aplicado a las proyecciones `in_proj` y `out_proj` de las capas Mamba. Se entrenó con AdamW durante tres épocas, 128 ventanas por paso (16 por dispositivo con 8 pasos de acumulación de gradiente), learning rate 1e-4 con decaimiento coseno y 300 pasos de warm-up, hasta el checkpoint 12.213. Los datos de entrenamiento agregan ventanas de tres marcas con etiquetado por solapamiento de al menos el 50% con picos o controles; las ventanas con etiqueta indefinida se descartaron y las de H3K4me3 en el aislado O219 se marcaron como no medidas y se excluyeron de la pérdida. El conjunto contiene 521.168 ventanas de entrenamiento, 27.430 de validación y 154.002 de test (aislado O137 retenido por completo). Las fracciones positivas en entrenamiento son 0,298 / 0,205 / 0,229 para H3K27me3 / H3K4me3 / H3K9me3.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de tres marcas de histona (H3K27me3, H3K4me3, H3K9me3) sobre ventanas de ADN de 1.024 pb, con salidas sigmoideas independientes.
-- Predicción de heterocromatina facultativa (H3K27me3), genes activamente transcritos (H3K4me3) y heterocromatina constitutiva (H3K9me3).
-- Manejo de etiquetas no medidas mediante el valor -1, lo que permite entrenar con cobertura desigual entre aislados.
-- Procesamiento por lotes mediante el CLI de FunDLM (`lora_fine_tune.py predict`) con soporte de bf16 y batch size configurable.
-- Tokenización de secuencias de ADN con padding a 1.024 y mapeo de caracteres no ACGT a `[UNK]`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador de secuencia, no un modelo generativo de lenguaje natural.
-- Capacidades multilingües: no aplicable.
+- Clasificación multi-etiqueta de secuencias de ADN de 1.024 bp con tres salidas sigmoideas independientes (H3K27me3, H3K4me3, H3K9me3).
+- Predicción de regiones de heterocromatina facultativa (H3K27me3), genes activamente transcritos (H3K4me3) y heterocromatina constitutiva (H3K9me3).
+- Manejo de etiquetas no medidas mediante el valor -1 durante el entrenamiento (excluidas de la pérdida).
+- Procesamiento por lotes mediante script de predicción del repositorio FunDLM (`examples/05_predict.py`).
+- Consistencia reverso-complementaria gracias al parameter sharing del backbone Caduceus.
+- No soporta tool calling, agentes, visión, audio ni generación de texto: es un clasificador de secuencias puro.
+- Capacidades multilingües: no aplica; el tokenizador mapea caracteres no ACGT a `[UNK]`.
 
 ## Casos de uso
 
-- Anotación epigenética de genomas fúngicos recién ensamblados: dado un genoma sin datos de ChIP-seq, deslizar ventanas de 1.024 pb y predecir las tres marcas para localizar regiones de heterocromatina y genes activos, priorizando experimentos posteriores.
-- Priorización de regiones para validación experimental: usar las probabilidades de H3K27me3 y H3K9me3 para seleccionar candidatos a ChIP-seq o ChIP-qPCR, reduciendo el coste de cribado a genoma completo.
-- Estudio comparativo entre aislados: aplicar el modelo a cepas no incluidas en el entrenamiento (como O137 en el test) para comparar perfiles epigenéticos predichos y detectar divergencias regulatorias.
-- Integración en pipelines de anotación funcional: encadenar las predicciones con anotadores de genes para correlacionar marcas de histona con modelos génicos y detectar promotores activos (H3K4me3).
-- Búsqueda de elementos reguladores en regiones intergénicas: identificar ventanas con H3K27me3 o H3K9me3 que sugieran silenciamiento y contrastarlas con elementos repetidos o regiones de defensa del genoma.
-- Filtrado de ventanas en estudios de evolución de hongos patógenos: usar las predicciones como covariable en análisis de selección o de variación estructural, separando regiones constitutivamente silenciadas de regiones activas.
-- Reproducción de experimentos del artículo FunDLM: ejecutar el CLI sobre ventanas tokenizadas para replicar las métricas publicadas y servir de línea base en comparaciones con otros modelos de ADN.
+- Anotación epigenómica de genomas fúngicos recién ensamblados: dado un genoma sin datos de ChIP-seq, el modelo permite predecir regiones con marcas de heterocromatina y genes activos ventana a ventana, orientando experimentos posteriores.
+- Priorización de regiones para validación experimental: las probabilidades por marca permiten seleccionar candidatos con alta confianza para ChIP-qPCR o CUT&Tag, reduciendo el coste de validación.
+- Estudio de organización de la cromatina en hongos fitopatógenos: comparar los perfiles predichos de H3K27me3 y H3K9me3 entre aislados (Br48, Guy11, O135, O219) para inferir diferencias en heterocromatina.
+- Integración en pipelines de anotación genómica: el script `05_predict.py` acepta CSV con columna `sequence` y devuelve probabilidades, lo que facilita su inclusión en flujos de bioinformática existentes.
+- Búsqueda de genes con firma epigenética activa: usar la salida de H3K4me3 como proxy de transcripción activa para priorizar genes en estudios de expresión sin RNA-seq disponible.
+- Análisis comparativo entre especies o cepas: aplicar el clasificador a ventanas homólogas y comparar las probabilidades por marca para detectar cambios en el paisaje epigenético.
+- Docencia y experimentación con modelos de lenguaje de ADN: el repositorio autocontenido (base + adaptador + código) sirve como ejemplo reproducible de fine-tuning LoRA sobre arquitecturas Mamba para genómica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene 471M parámetros en bfloat16 (aproximadamente 0,9-1,0 GB de pesos); con activaciones y kernels Mamba se recomienda al menos 4-6 GB de VRAM para lotes pequeños.
-- GPU recomendadas: cualquier GPU con soporte de CUDA y kernels `mamba_ssm` y `causal_conv1d` compilados; una RTX 3090, RTX 4090, A100 o H100 son adecuadas. El ejemplo de la model card asume GPU CUDA.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060/3070/4060 en adelante), siempre que se instalen los kernels Mamba.
-- En CPU es posible ejecutando `model.float()` y sin autocast, pero con latencia mucho mayor y sin los kernels optimizados.
-- Opciones de despliegue: PyTorch + Transformers + PEFT (ruta oficial documentada), y el CLI de FunDLM para predicción por lotes. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un clasificador con código custom y dependencias Mamba.
-- Latencia y throughput: no disponible; no se publican cifras.
+- VRAM estimada para inferencia: el checkpoint base está en bfloat16 con 471M parámetros, lo que supone aproximadamente 1 GB para los pesos; con activaciones y overhead de inferencia, se estima un uso de 2-3 GB en GPU.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM y soporte para bfloat16 (Ampere o superior: RTX 3060, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti, RTX 4090 y similares. En CPU es posible con `model.float()`, aunque más lento.
+- Opciones de despliegue: PyTorch + transformers (4.49.0) + peft (0.14.0); requiere `mamba_ssm` y `causal_conv1d` compilados. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El entrenamiento usó lotes de 16 por dispositivo, lo que sugiere que la inferencia por lotes es viable en GPUs de consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FunDLM-Medium-1024bp-Histone-Multilabel | Caduceus (Mamba-2 bidireccional, RCPS) + LoRA | 471M (base) + adaptador | 1.024 pb | Clasificación multi-etiqueta de 3 marcas de histona | no disponible | Hugging Face (repo de 1,0 GB) |
-| gnikesh/FunDLM-Medium-1024bp | Caduceus (Mamba-2 bidireccional, RCPS) | 471M | 1.024 pb | Modelo de lenguaje de ADN fúngico (base) | no disponible | Hugging Face |
-| PlantCAD2 | no disponible en la información proporcionada | no disponible | no disponible | Genómica de plantas | no disponible | GitHub (referenciado para instalación) |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FunDLM-Medium-1024bp-Histone-Multilabel | 471M (base) + LoRA | 1.024 bp | Clasificación multi-etiqueta de 3 marcas de histonas | MIT | Hugging Face |
+| FunDLM-Medium-1024bp (base) | 471M | 1.024 bp | Modelo de lenguaje de ADN (representaciones) | no disponible | Hugging Face |
+| PlantCAD2 | no disponible | no disponible | Genómica de plantas (referenciado para instalación) | no disponible | GitHub |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido a hongos: el modelo base se entrenó con genomas fúngicos; su uso en plantas, animales o metagenomas no está validado.
-- Longitud fija de 1.024 pb: secuencias más largas deben fragmentarse y las más cortas se rellenan con padding, lo que puede diluir la señal en ventanas pequeñas.
-- Caracteres no ACGT se mapean a `[UNK]`, lo que afecta a regiones con ambigüedades o ensamblajes incompletos.
-- Riesgo de alucinación en sentido estadístico: las probabilidades sigmoideas pueden ser altas en regiones fuera de la distribución de entrenamiento; se recomienda calibrar y validar con datos propios.
-- Sesgo de cobertura: solo cuatro aislados en entrenamiento (Br48, Guy11, O135, O219) y uno en test (O137); la generalización a otras especies o cepas es incierta.
-- Etiquetas no medidas (-1) durante el entrenamiento: el modelo puede estar peor calibrado para H3K4me3 en aislados con datos incompletos.
-- No debe aplicarse `merge_and_unload()` al adaptador: la fusión de las ramas forward y reverse-complement altera las predicciones.
-- Licencia no disponible: no se puede confirmar el uso comercial; es imprescindible verificar los términos antes de un despliegue en producción.
-- Dependencias frágiles: requiere `transformers==4.49.0`, `peft==0.14.0`, `mamba_ssm` y `causal_conv1d` compilados con `--no-build-isolation`, lo que complica la reproducibilidad en entornos gestionados.
-- Modelo de nicho con 0 descargas y 0 likes en el momento de la consulta: sin comunidad que valide resultados de forma independiente.
+- El modelo está entrenado exclusivamente con datos de hongos (aislados Br48, Guy11, O135, O219); su generalización a otros reinos o especies no está validada.
+- Requiere secuencias de exactamente 1.024 bp; caracteres no ACGT se mapean a `[UNK]`, lo que puede degradar predicciones en secuencias con ambigüedades.
+- No se debe llamar a `merge_and_unload()` sobre el adaptador: las ramas Mamba directa y reverso-complementaria tienen pesos LoRA separados y fusionarlos altera las predicciones.
+- Riesgo de alucinación en sentido biológico: el modelo puede asignar probabilidades altas a marcas en regiones no medidas experimentalmente; las predicciones deben validarse.
+- Sesgos potenciales derivados de la composición del conjunto de entrenamiento (cuatro aislados, fracciones positivas concretas) y de la ausencia de H3K4me3 en O219.
+- La licencia MIT permite uso comercial, pero no se documentan garantías de idoneidad para aplicaciones clínicas o agronómicas.
+- Dependencia de kernels Mamba compilados (`mamba_ssm`, `causal_conv1d`), lo que complica el despliegue en entornos sin CUDA o con versiones incompatibles.
+- No hay información sobre calibración de las probabilidades ni sobre umbrales recomendados para decisiones binarias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PlantG3/FunDLM-Medium-1024bp-Histone-Multilabel
 - Modelo base: https://huggingface.co/gnikesh/FunDLM-Medium-1024bp
-- Repositorio FunDLM (script de fine-tuning y predicción): https://github.com/PlantG3/funDLM/blob/main/src/finetune/lora_fine_tune.py
-- Guía de instalación de PlantCAD2 (referenciada para el entorno): https://github.com/plantcad/plantcad/blob/main/docs/local-install.md
+- Repositorio FunDLM: https://github.com/gnikesh/FunDLM
+- Script de predicción: https://github.com/gnikesh/FunDLM/blob/main/examples/05_predict.py
+- Instalación de referencia (PlantCAD2): https://github.com/plantcad/plantcad/blob/main/docs/local-install.md

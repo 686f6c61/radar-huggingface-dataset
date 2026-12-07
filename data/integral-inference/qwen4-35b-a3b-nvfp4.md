@@ -2,131 +2,119 @@
 
 ## Resumen
 
-Integral-Inference/Qwen4-35B-A3B-NVFP4 es una cuantizacion NVFP4 del modelo Qwen4-35B-A3B de Qwen, publicada por Integral-Inference bajo licencia Apache-2.0. El modelo base es un transformer de tipo Mixture of Experts (MoE) con arquitectura híbrida que combina atencion lineal y SSM (Mamba), orientado a tareas multimodales de imagen-texto a texto. El checkpoint cuantizado ocupa 46,06 GB y permite ejecutar el modelo en una unica GPU Blackwell con 24 GB de memoria, manteniendo una tasa de coincidencia del 88,2% en el siguiente token respecto a la version BF16.
+Integral-Inference/Qwen4-35B-A3B-NVFP4 es una cuantizacion NVFP4 del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por Integral-Inference bajo licencia Apache-2.0. Se trata de un checkpoint de 39.858.509.680 parametros (39,9 mil millones) que reduce el peso en disco a 46,9 GB frente a los 66,9 GB del BF16 original, manteniendo la estructura MoE del modelo base con expertos enrutados cuantizados a 4 bits y el resto de tensores en BF16.
 
-La propuesta principal es reducir el coste de despliegue sin sacrificar calidad de forma significativa. Solo las 30.720 matrices de expertos enrutados se cuantizan a 4 bits (NVFP4 con grupos de 16), mientras que 1.256 tensores permanecen identicos en BF16, incluyendo atencion, routers, expertos compartidos, embeddings, cabeza de salida y torre de vision. El resultado es un modelo que ocupa 23,8 GB en GPU (frente a 66,9 GB en BF16) y que alcanza 3.307 tokens por segundo en MATH-500 con 8 streams en una GB300, frente a 2.641 del BF16.
+El objetivo del checkpoint es permitir servir un modelo MoE de ~40B parametros en una unica GPU Blackwell con 24 GB de memoria, manteniendo una tasa de coincidencia del 88,2-89,7% en el siguiente token respecto al BF16 y una perplejidad practicamente identica (7,975 frente a 7,969). Incluye ademas un drafter DFlash2 para decodificacion especulativa, lo que eleva el throughput a 3.307 tokens por segundo en MATH-500 con 8 streams en una GB300.
 
-La relevancia actual reside en que demuestra que la cuantizacion NVFP4 con calibracion Hessiana local permite servir modelos MoE multimodales de casi 40.000 millones de parametros en hardware de consumo profesional Blackwell, con perplexity practicamente identica (7,975 frente a 7,969 en BF16) y con decodificacion especulativa DFlash2 integrada en la misma descarga.
+La relevancia actual radica en que combina cuantizacion de precisión ultra-baja (NVFP4) con decodificacion especulativa y un modelo multimodal image-text-to-text, empaquetado para SGLang, lo que permite desplegar un modelo grande en hardware de consumo profesional con perdida de calidad medida y acotada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con atencion lineal, SSM (Mamba) y torre de vision; cuantizacion NVFP4 en expertos enrutados |
-| Parametros totales | 39.858.509.680 (39,9 mil millones) |
-| Parametros activos | no disponible (modelo MoE con 35B nominales y 3B activos segun el nombre; el dato exacto de parametros activos no se detalla en la informacion proporcionada) |
-| Longitud de contexto | 65.536 tokens configurados en el ejemplo de lanzamiento (`--context-length 65536`) |
-| Tipos de cuantizacion | NVFP4 (E2M1 con escala FP8 E4M3 por grupo de 16 y escala FP32 por matriz) en expertos enrutados; resto de tensores en BF16; variante W4A16 con entradas de expertos en BF16 |
+| Arquitectura | Transformer MoE (qwen4_moe), con capas de atencion lineal y MTP; vision tower incluido |
+| Parametros totales | 39.858.509.680 (39,9B) |
+| Parametros activos | no disponible (modelo MoE con expertos enrutados; el nombre A3B sugiere ~3B activos, no confirmado en la informacion) |
+| Longitud de contexto | 65.536 tokens (configurado en el ejemplo de lanzamiento con `--context-length 65536`) |
+| Tipos de cuantizacion | NVFP4 (E2M1 con escala FP8 E4M3 por grupo de 16 y escala FP32 por matriz) en expertos enrutados; resto de tensores en BF16; variante W4A16 disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (3 shards `model-0000*-of-00003.safetensors` + `model-fp8-mtp-ple.safetensors`) |
+| Formato de pesos | safetensors (3 shards principales + `model-fp8-mtp-ple.safetensors`), repo de 46,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE hibrida que combina capas de atencion lineal, capas SSM tipo Mamba y atencion estandar, ademas de una torre de vision para entrada de imagenes. El checkpoint cuantizado conserva intactos en BF16 los componentes criticos para la precision: atencion, routers, expertos compartidos, embeddings, cabeza de salida y torre de vision (1.256 tensores byte-identicos al BF16). Solo las 30.720 matrices de expertos enrutados se cuantizan a NVFP4. La tabla n-gram y la capa MTP se copian byte a byte desde el checkpoint FP8 de Qwen.
+El modelo base Qwen4-35B-A3B es un transformer MoE con capas de atencion lineal (referenciadas por los flags `--linear-attn-prefill-backend` y `--linear-attn-decode-backend` de SGLang), capa MTP (multi-token prediction) y una torre de vision, dado que el pipeline es image-text-to-text. Esta cuantizacion solo altera las 30.720 matrices de expertos enrutados, que pasan a NVFP4 con grupos de 16; las 1.256 tensores restantes (atencion, routers, expertos compartidos, embeddings, cabeza de salida y torre de vision) permanecen byte a byte identicos al BF16. La tabla n-gram y la capa MTP se copian del checkpoint FP8 de Qwen.
 
-La calibracion se realizo con NVIDIA Model Optimizer (commit `56e8d564`), metodo `local_hessian` con barrido de escalas FP8, capa por capa, calibrando cada capa sobre la salida cuantizada de la capa anterior. Se usaron 512 documentos de hasta 4.096 tokens provenientes de Nemotron post-training v1 (codigo, matematicas, STEM, chat, tool calling), conjuntos agenticos, SWE, programacion competitiva, ciencia y multilingue de Nemotron, y cnn_dailymail, renderizados con la plantilla de chat del modelo. Se compararon dos calibraciones (MSE y Hessiana local); la Hessiana gano por 0,3-0,4 puntos y es la publicada. El error mediano de peso por matriz de experto es del 8,5%.
-
-La validacion se hizo sobre 528.235 posiciones de texto retenido no visto en calibracion, con SGLang 1.0.1.dev554 en una estacion NVIDIA GB300. La innovacion tecnica destacable es la integracion de decodificacion especulativa DFlash2 (drafter separado, block size 8, verificacion por bloques) y la posibilidad de activar W4A16 con `SGLANG_FLASHINFER_CUTEDSL_NVFP4_W4A16=1` para mejorar la fidelidad a BF16.
+La calibracion se realizo con NVIDIA Model Optimizer (commit `56e8d564`), metodo `local_hessian` con barrido de escalas FP8, capa por capa, usando la salida cuantizada de la capa anterior como entrada de la siguiente. El corpus de calibracion fueron 512 documentos de hasta 4.096 tokens procedentes de Nemotron post-training v1 (codigo, matematicas, STEM, chat, tool calling), conjuntos agenticos y de SWE, programacion competitiva, ciencia, multilingue y cnn_dailymail, renderizados con la plantilla de chat del modelo. Se compararon dos calibraciones (MSE y Hessian local); la Hessian gano por 0,3-0,4 puntos y es la publicada. El checkpoint incluye un drafter DFlash2 en el directorio `dflash2/` para decodificacion especulativa con verificacion por bloques.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo thinking (sampling recomendado: temperature 1.0, top_p 0.95, top_k 20).
-- Razonamiento matematico: MATH-500 con 89/100 en W4A16 y 88/100 en W4A4 (BF16: 87/100).
-- Generacion de codigo: HumanEval con 149/164 en ambas variantes cuantizadas (BF16: 152/164).
-- Razonamiento aritmetico: GSM8K con 31/32 en W4A16 y 30/32 en W4A4 (BF16: 32/32).
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`), con torre de vision intacta en BF16.
-- Tool calling y function calling: parser `qwen4` integrado en SGLang (`--tool-call-parser qwen4`).
-- Soporte de agentes y razonamiento multi-paso mediante parser de razonamiento `qwen4` (`--reasoning-parser qwen4`).
-- Capacidades multilingues: los datos de calibracion incluyen conjuntos multilingues de Nemotron, aunque no se detalla la lista de idiomas soportados.
-- Decodificacion especulativa DFlash2 con drafter externo, aceptando 5,30-5,35 tokens por paso en MATH-500.
+- Generacion de texto y razonamiento con modo thinking (sampling recomendado: temperature=1.0, top_p=0.95, top_k=20).
+- Razonamiento matematico: MATH-500 con 89/100 en la variante W4A16.
+- Generacion de codigo: HumanEval con 149/164.
+- Razonamiento aritmetico: GSM8K con 31/32.
+- Procesamiento de imagen y texto (pipeline image-text-to-text, torre de vision en BF16).
+- Tool calling y function calling: soportado via `--tool-call-parser qwen4` en SGLang.
+- Razonamiento multi-paso y agentes: parser de razonamiento dedicado (`--reasoning-parser qwen4`).
+- Decodificacion especulativa integrada mediante drafter DFlash2 (5,30-5,35 tokens aceptados por paso en MATH-500).
+- Capacidades multilingues: no disponibles en la informacion proporcionada (el corpus de calibracion incluye datos multilingues, pero no se detallan idiomas soportados).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 65.536 tokens de contexto, suficiente para historiales largos y documentos adjuntos, con tool calling para consultar sistemas internos.
-- Generacion de codigo en produccion: HumanEval de 149/164 y soporte de tool calling permiten integrarlo en pipelines de CI/CD para autocompletado, revision de parches y generacion de tests, desplegado en una sola GPU Blackwell de 24 GB.
-- Razonamiento matematico y STEM asistido: MATH-500 de 89/100 en W4A16 lo hace adecuado para tutoria automatica, resolucion de problemas paso a paso y verificacion de calculos en entornos educativos.
-- Analisis de documentos con imagenes: la torre de vision intacta en BF16 permite extraer informacion de capturas, graficos y formularios combinados con texto largo en un unico prompt de hasta 65.536 tokens.
-- Agentes autonomos multi-paso: el parser de razonamiento `qwen4` y el soporte de tool calling permiten construir agentes que planifican, invocan herramientas y verifican resultados, con decodificacion especulativa para reducir latencia.
-- Servicio de inferencia de alto throughput: con 3.307 tokens/s en MATH-500 con 8 streams en una GB300, es viable para APIs internas con multiples usuarios concurrentes sobre una sola GPU.
-- Procesamiento por lotes de codigo y matematicas: el checkpoint de 46 GB cabe en disco local y arranca en unos 9 minutos de compilacion inicial, adecuado para jobs batch nocturnos.
-- Despliegue en estaciones de trabajo Blackwell: al caber en 23,8 GB de VRAM, permite prototipado y evaluacion local sin depender de clusters multi-GPU.
+- Despliegue en una sola GPU Blackwell de 24 GB: el checkpoint ocupa 23,8 GB en W4A4 y 24,6 GB en W4A16, lo que permite servir un MoE de ~40B en una RTX 5090 o similar sin offloading, con ~9 minutos de compilacion inicial.
+- Generacion de codigo en produccion: con HumanEval de 149/164 y soporte de tool calling y parser qwen4, puede integrarse en pipelines de CI/CD para autocompletado, revision de parches y generacion de tests.
+- Razonamiento matematico y STEM: MATH-500 de 89/100 y GSM8K de 31/32 lo hacen adecuado para tutoria automatica, verificacion de derivaciones y resolucion de problemas paso a paso con modo thinking.
+- Atencion al cliente multimodal: al aceptar image-text-to-text y 65.536 tokens de contexto, puede gestionar conversaciones multi-turno con capturas, facturas o documentacion adjunta.
+- Agentes autonomos con tool calling: el parser de razonamiento y el soporte de function calling permiten construir agentes multi-paso que invocan APIs, consultan bases de datos y ejecutan acciones.
+- Servicio de alto throughput: con 3.307 tokens/s en MATH-500 con 8 streams en GB300 y decodificacion especulativa DFlash2, es adecuado para backends de inferencia con muchas peticiones concurrentes.
+- Procesamiento de documentos escaneados: la torre de vision en BF16 permite extraccion de informacion estructurada de imagenes sin degradacion por cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Benchmarks greedy con drafter activo y limite de 4.096 tokens:
+A continuacion se presentan los datos publicados por el autor. Las benchmarks se ejecutaron en modo greedy, con limite de 4.096 tokens y drafter activado.
 
-| Modelo | GSM8K (32) | MATH-500 (100) | HumanEval (164) |
+| Metrica | W4A4 | W4A16 | BF16 | FP8 (Qwen) |
+|---|---|---|---|---|
+| Coincidencia siguiente token (528.235 posiciones) | 88,2% | 89,7% | referencia | 91,0% |
+| Coincidencia donde BF16 esta seguro | 99,0% | 99,2% | referencia | 99,3% |
+| Perplejidad (BF16 7,969) | 7,869 | 7,975 | 7,969 | 7,928 |
+| GSM8K (32) | 30 | 31 | 32 | no disponible |
+| MATH-500 (100) | 88 | 89 | 87 | no disponible |
+| HumanEval (164) | 149 | 149 | 152 | no disponible |
+
+Rendimiento en tokens por segundo en una GB300 con drafter:
+
+| Metrica | W4A4 | W4A16 | BF16 |
 |---|---|---|---|
-| W4A4 | 30 | 88 | 149 |
-| W4A16 | 31 | 89 | 149 |
-| BF16 | 32 | 87 | 152 |
+| GSM8K, 1 stream | 885 | 773 | 804 |
+| MATH-500, 8 streams | 3.272 | 3.307 | 2.641 |
+| HumanEval, 8 streams | 3.162 | 3.009 | 2.446 |
+| Tokens aceptados por paso, MATH-500 | 5,30 | 5,35 | 5,30 |
 
-Coincidencia con BF16 en 528.235 posiciones retenidas, servido con SGLang:
+Comparativa de calibraciones (evaluadas desde los ficheros con entradas BF16):
 
-| Checkpoint | VRAM en GPU | Mismo siguiente token | Donde BF16 es seguro | Perplexity (BF16 7,969) |
-|---|---|---|---|---|
-| NVFP4 por defecto (W4A4) | 23,8 GB | 88,2% | 99,0% | 7,869 |
-| NVFP4 con `A16=1` (W4A16) | 24,6 GB | 89,7% | 99,2% | 7,975 |
-| FP8 de Qwen | 36,9 GB | 91,0% | 99,3% | 7,928 |
-| BF16 | 66,9 GB | referencia | referencia | 7,969 |
-
-Velocidad en una GB300 con drafter, tokens por segundo:
-
-| Variante | GSM8K, 1 stream | MATH-500, 8 streams | HumanEval, 8 streams | Aceptados por paso, MATH-500 |
-|---|---|---|---|---|
-| W4A4 | 885 | 3.272 | 3.162 | 5,30 |
-| W4A16 | 773 | 3.307 | 3.009 | 5,35 |
-| BF16 | 804 | 2.641 | 2.446 | 5,30 |
-
-Comparacion de calibraciones (evaluadas desde los ficheros del checkpoint con entradas BF16):
-
-| Calibracion | KL respecto a BF16 | Mismo siguiente token | Perplexity (BF16 7,936) |
+| Calibracion | KL respecto a BF16 | Coincidencia siguiente token | Perplejidad (BF16 7,936) |
 |---|---|---|---|
 | MSE | 0,1741 | 90,06% | 7,745 |
-| Hessiana local por capas (publicada) | 0,1725 | 90,36% | 7,842 |
+| Hessian local por capas (publicada) | 0,1725 | 90,36% | 7,842 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 23,8 GB en GPU para W4A4 y 24,6 GB para W4A16, segun el autor.
-- GPU recomendadas: NVIDIA Blackwell con al menos 24 GB libres (validado en GB300). No se ha validado en otras familias.
-- Cabe en GPU de consumo Blackwell de 24 GB; no se indica compatibilidad con Ada, Ampere ni arquitecturas anteriores.
-- Almacenamiento: 46,06 GB de disco para el repositorio completo.
-- Tiempo de primer arranque: aproximadamente 9 minutos de compilacion inicial; anadir unos 8 minutos mas si no se pasa `--disable-flashinfer-autotune`.
-- Despliegue: SGLang 1.0.1.dev554 o superior con soporte Qwen4 y DFlash2; se requiere un drafter DFlash2 separado (`--speculative-draft-model-path`).
-- Throughput: 3.307 tokens/s en MATH-500 con 8 streams (W4A16) y 885 tokens/s en GSM8K con 1 stream (W4A4) en GB300.
-- Ajustes recomendados: `--max-total-tokens 500000` para acotar el pool de KV, `--speculative-draft-attention-backend trtllm_mha` (un 11% mas rapido a un stream) y `--tp-size 1`.
+- VRAM estimada: 23,8 GB en W4A4 y 24,6 GB en W4A16; el BF16 requiere 66,9 GB y el FP8 de Qwen 36,9 GB.
+- GPU recomendadas: NVIDIA GB300 (validada por el autor) y cualquier GPU Blackwell con al menos 24 GB libres, como RTX 5090.
+- Cabe en GPU de consumo: si, en Blackwell con 24 GB; no cabe en GPUs de generacion anterior con menos de 24 GB sin offloading.
+- Opciones de despliegue: SGLang 1.0.1.dev554 o superior con soporte Qwen4 y DFlash2 (unico backend documentado); llama.cpp, Ollama y TGI no aparecen en la informacion disponible.
+- Disco: 47 GB de repositorio; compilacion inicial de ~9 minutos (mas 8 minutos si no se usa `--disable-flashinfer-autotune`).
+- Throughput: 885 tokens/s en GSM8K con 1 stream (W4A4) y 3.307 tokens/s en MATH-500 con 8 streams (W4A16) en GB300.
+- Notas de lanzamiento: `--max-total-tokens` debe acotarse manualmente (500.000 en el ejemplo) porque el pool se dimensiona al total de la tarjeta; `--speculative-draft-attention-backend trtllm_mha` fue ~11% mas rapido a un stream que el backend por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | VRAM | Coincidencia con BF16 | Perplexity | Licencia |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 (W4A4) | 39,9B | 65.536 | 23,8 GB | 88,2% | 7,869 | Apache-2.0 |
-| Qwen4-35B-A3B-NVFP4 (W4A16) | 39,9B | 65.536 | 24,6 GB | 89,7% | 7,975 | Apache-2.0 |
-| Qwen4-35B-A3B-FP8 | 39,9B | no disponible | 36,9 GB | 91,0% | 7,928 | Apache-2.0 |
-| Qwen4-35B-A3B BF16 | 39,9B | no disponible | 66,9 GB | referencia | 7,969 | Apache-2.0 |
+| Modelo | Parametros | Contexto | Peso en GPU | Coincidencia vs BF16 | Licencia |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4 (W4A4) | 39,9B | 65.536 | 23,8 GB | 88,2% | Apache-2.0 |
+| Qwen4-35B-A3B-NVFP4 (W4A16) | 39,9B | 65.536 | 24,6 GB | 89,7% | Apache-2.0 |
+| Qwen4-35B-A3B-FP8 | no disponible | no disponible | 36,9 GB | 91,0% | Apache-2.0 |
+| Qwen4-35B-A3B BF16 | 39,9B | no disponible | 66,9 GB | referencia | Apache-2.0 |
 
-La comparativa se limita a las variantes del mismo modelo base documentadas por el autor; no se dispone de datos de benchmarks de modelos alternativos de otros desarrolladores en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce una divergencia del 10,3-11,8% en el siguiente token respecto a BF16; en tareas sensibles a la precision exacta (codigo, matematicas) la diferencia es medible (HumanEval 149 frente a 152, GSM8K 30-31 frente a 32).
-- Requiere hardware Blackwell especifico y una version concreta de SGLang (1.0.1.dev554); no se garantiza funcionamiento en otras GPUs ni en frameworks alternativos como vLLM, llama.cpp u Ollama.
-- La decodificacion especulativa depende de un drafter DFlash2 externo que no forma parte de este repositorio; sin el, el rendimiento y la latencia cambian.
-- El modo thinking requiere parametros de sampling especificos (temperature 1.0, top_p 0.95, top_k 20); desviarse puede degradar la calidad.
-- Riesgo de alucinacion inherente al modelo base, no mitigado por la cuantizacion.
-- Sesgos conocidos: no documentados en la informacion proporcionada; hereda los del modelo base Qwen4-35B-A3B.
-- Idiomas soportados: no disponibles; la calibracion incluye datos multilingues pero no se especifica cobertura.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base y el drafter tienen sus propias condiciones que deben verificarse.
-- El pool de KV se dimensiona por defecto al total de la tarjeta; es necesario acotar `--max-total-tokens` para evitar consumo excesivo de memoria.
-- Los benchmarks se han ejecutado con conjuntos pequenos (32, 100 y 164 ejemplos), por lo que la varianza estadistica es alta.
+- La cuantizacion NVFP4 introduce una perdida medible: la coincidencia con BF16 es del 88,2% (W4A4) y 89,7% (W4A16), inferior al 91,0% del FP8 de Qwen.
+- HumanEval baja de 152/164 en BF16 a 149/164 en ambas variantes NVFP4, lo que puede afectar a tareas de codigo de alta precision.
+- Requiere GPU Blackwell; no es compatible con generaciones anteriores sin verificar soporte de NVFP4.
+- Depende de una build concreta de SGLang (1.0.1.dev554) con soporte Qwen4 y DFlash2; otras versiones pueden no cargar el checkpoint o el drafter.
+- La compilacion inicial tarda ~9 minutos (mas 8 sin `--disable-flashinfer-autotune`), lo que afecta a arranques en frio y despliegues efimeros.
+- El autor no documenta sesgos conocidos, idiomas soportados ni evaluaciones de alucinacion; deben asumirse los del modelo base Qwen4-35B-A3B.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base y de los datos de calibracion (Nemotron, cnn_dailymail) para usos regulados.
+- El repositorio tiene solo 221 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Checkpoint FP8 de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- SGLang: https://github.com/sgl-project/sglang
-- NVIDIA Model Optimizer: https://github.com/NVIDIA/TensorRT-Model-Optimizer
-- NVIDIA Nemotron post-training v1: no disponible enlace directo en la informacion proporcionada
-- Drafter DFlash2 para Qwen4-35B-A3B: no disponible enlace directo en la informacion proporcionada
+- NVIDIA Model Optimizer: no disponible en la informacion proporcionada
+- SGLang: no disponible en la informacion proporcionada
+- Paper o blog del autor: no disponible en la informacion proporcionada

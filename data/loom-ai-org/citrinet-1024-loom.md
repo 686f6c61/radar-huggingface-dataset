@@ -2,111 +2,91 @@
 
 ## Resumen
 
-Citrinet-1024 (en) es un modelo de reconocimiento automático del habla (ASR) en inglés exportado por loom-ai-org al formato GGUF propio de loom.cpp. No es un modelo entrenado desde cero: se trata de una reempaquetado del checkpoint `nvidia/stt_en_citrinet_1024_gamma_0_25` de NVIDIA NeMo, con los pesos sin modificar, dentro de un único archivo GGUF autocontenido que incluye las topologías de grafo, el tokenizador y el script de ejecución del modelo.
+Citrinet-1024 (en) es una exportación del modelo de reconocimiento automático del habla (ASR) `nvidia/stt_en_citrinet_1024_gamma_0_25` de NVIDIA NeMo al formato GGUF propietario del runtime loom.cpp. No se trata de un modelo nuevo ni de un reentrenamiento: los pesos son idénticos a los del modelo original de NVIDIA y el trabajo del autor (`loom-ai-org`) consiste en empaquetar la topología de grafo, el tokenizador y el script de control dentro de un único fichero GGUF autodescriptivo generado con loom-exporter.
 
-La arquitectura subyacente es Citrinet, una red convolucional 1D de la familia Jasper/QuartzNet con bloques de squeeze-and-excitation y entrenamiento con pérdida CTC. Con 141.378.159 parámetros (~141 M) y un tamaño de repositorio de 0,6 GB, es un modelo compacto orientado a transcripción de audio mono a 16 kHz, no autoregresivo y de decodificación greedy.
+El modelo resuelve transcripción de voz a texto en inglés mediante CTC (Connectionist Temporal Classification) sobre una arquitectura Citrinet, una variante de convolución 1D con subsampling que NVIDIA diseñó para ASR eficiente. Con 141.117.426 parámetros y un repositorio de 1,7 GB, está pensado para despliegue ligero en CPU o GPU modesta a través del ecosistema loom-py, no para competición en benchmarks de precisión absoluta.
 
-Su relevancia práctica es doble: por un lado, ofrece una vía de ejecución de un modelo ASR de NVIDIA NeMo dentro del ecosistema loom.cpp/loom-py, sin depender de NeMo ni de PyTorch en tiempo de inferencia; por otro, al ser un modelo convolucional de 141 M de parámetros, es candidato a despliegue en CPU y en GPU de gama baja. Conviene señalar que el repositorio no registra descargas ni interacciones y que es un export reciente, sin comunidad ni garantías de mantenimiento documentadas.
+Su relevancia actual es acotada pero específica: permite ejecutar un ASR inglés maduro y probado dentro del runtime loom.cpp con una API Python unificada (`loom-py-rt`), incluyendo decodificación en streaming y gestión automática de ventanas de audio. Es útil para quien ya use loom.cpp para otros modelos y quiera añadir transcripción sin introducir un stack distinto (NeMo, Whisper.cpp, etc.).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional 1D (familia Citrinet, derivada de Jasper/QuartzNet), con pérdida CTC; no es un transformer |
-| Parametros totales | 141.378.159 (~141 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica en el sentido de los LLM: es un modelo ASR no autoregresivo que consume la señal de audio de entrada; no se documenta una ventana de contexto en la información disponible |
-| Tipos de cuantizacion | no disponible; el repositorio contiene un único GGUF con los pesos sin modificar (tamaño coherente con fp32: ~141 M × 4 bytes ≈ 565 MB) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Citrinet (convolucional 1D con subsampling, decodificacion CTC) |
+| Parametros totales | 141.117.426 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR; procesa audio por ventanas, no texto) |
+| Tipos de cuantizacion | no disponible (el repo distribuye un unico GGUF sin especificar precision) |
+| Idiomas soportados | en (ingles) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | GGUF (archivo único `citrinet-1024.gguf`, formato autocontenido de loom.cpp) |
-| Modelo base | nvidia/stt_en_citrinet_1024_gamma_0_25 |
-| Libreria de ejecucion | loom-py-rt (runtime de loom-py) |
-| Entrada de audio | lista de floats mono a 16 kHz |
-| Decodificacion | CTC greedy; el modelo no emite tokens de timestamp, por lo que `segments` es un único tramo que cubre el clip completo y `timestamped` es `False` |
-| Tarea (pipeline) | automatic-speech-recognition |
-| Tamano del repositorio | 0,6 GB (1 archivo) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | GGUF (`citrinet-1024.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo exportado es Citrinet-1024, una arquitectura convolucional 1D de NVIDIA NeMo que parte del diseño de Jasper y QuartzNet e incorpora bloques de squeeze-and-excitation y tokenización por subpalabras, con entrenamiento mediante CTC (Connectionist Temporal Classification). Al ser CTC, la decodificación es no autoregresiva y de tipo greedy, lo que elimina el bucle de generación token a token típico de los modelos encoder-decoder. El sufijo `1024` del nombre hace referencia al número de canales de la configuración, y `gamma_0_25` al factor de escalado asociado a esa variante concreta de la configuración de NeMo.
+Citrinet es una arquitectura convolucional para ASR propuesta por NVIDIA dentro de NeMo. Sustituye la recurrencia de los modelos tipo QuartzNet/Jasper por convoluciones 1D con strides de subsampling, lo que reduce la longitud de la secuencia antes de las capas profundas y acelera la inferencia manteniendo precisión competitiva. El sufijo `1024` indica el número de canales en las capas principales y `gamma_0_25` hace referencia al factor de compresión de canales aplicado en el modelo original. La salida se decodifica con CTC, sin atención ni decodificador autorregresivo.
 
-No se dispone, en la información proporcionada, de datos sobre el número de tokens de audio empleados en el entrenamiento, la composición exacta del dataset, ni si hubo etapas de ajuste adicionales más allá del entrenamiento CTC supervisado del checkpoint original. Tampoco se documentan innovaciones de inferencia añadidas por el export (por ejemplo, decodificación especulativa o atención lineal), ya que la model card insiste en que los pesos son los mismos del modelo base y que el cambio es exclusivamente de empaquetado.
-
-La aportación técnica del repositorio es el contenedor: un único GGUF autocontenido que lleva embebidos los grafos del modelo, el tokenizador (si procede) y un script controlador (*driver*) generado con loom-exporter. Ese driver define los argumentos aceptados por el modelo y es la autoridad sobre su comportamiento; `model.driver_source` permite inspeccionarlo desde loom-py.
+Esta exportación concreta no aporta información sobre el dataset de entrenamiento, el número de tokens de audio, ni si hubo ajuste fino adicional. Los pesos son los del modelo base de NVIDIA, sin modificar; el autor solo cambia el contenedor y el formato de serialización. La innovación técnica relevante aquí no está en el modelo sino en el empaquetado: el GGUF incluye topologías de grafo, tokenizador y driver, de modo que `model.infer(...)` puede ejecutarse sin código específico por modelo en el lado del usuario.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés a partir de audio mono a 16 kHz en formato de lista de floats.
-- Decodificación CTC greedy no autoregresiva, adecuada para procesamiento por lotes de alto volumen.
-- API de alto nivel por tarea en loom-py: `model.speech2text.infer(audio, timestamps=True)`, con ventanado, muestreo y ensamblado ya aplicados.
-- Acceso de bajo nivel mediante `model.infer(...)`, que pasa los argumentos directamente al driver embebido en el GGUF.
-- No soporta *tool calling* ni *function calling*: es un modelo ASR puro, sin interfaz de herramientas.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No genera timestamps por token: `segments` devuelve un único intervalo que cubre todo el clip y `result.timestamped` es `False`; el propio autor advierte de que no debe interpretarse un inicio/fin como una frontera decidida por el modelo.
-- Multilingüismo: no. Solo inglés; la API no acepta el argumento `language=`, y si se pasa, emite un aviso y lo ignora.
-- No dispone de modo *thinking*, visión, audio de salida, matemáticas ni generación de código: fuera del alcance de un modelo CTC de ASR.
-- No se documenta en la información disponible si la salida incluye puntuación o mayúsculas, ni si aplica normalización de texto.
+- Transcripción de voz a texto en inglés con salida CTC.
+- Procesamiento de audio mono en formato float a 16 kHz (requisito explícito de la API).
+- Decodificación en streaming: el método `stream()` permite empujar audio por fragmentos y leer la transcripción incremental; `update.revised` indica si se reescribió texto previo.
+- Gestión automática de ventanas, muestreo y ensamblado en la API de alto nivel `speech2text.infer`.
+- No emite tokens de timestamp: `result.segments` devuelve un único tramo que cubre todo el clip y `result.timestamped` es `False`.
+- No acepta argumento de idioma: el decodificador solo opera en inglés y cualquier `language=` se ignora con aviso.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- Sin capacidades de visión, audio generativo ni modo de pensamiento.
 
 ## Casos de uso
 
-- Transcripción por lotes de archivado en inglés: digitalización de grabaciones históricas o corporativas procesando ficheros completos con la API `speech2text`, aprovechando que el modelo ocupa menos de 1 GB y puede ejecutarse en CPU sin GPU dedicada.
-- Analítica de contact center: transcripción masiva de llamadas en inglés para extraer términos frecuentes, motivos de contacto y métricas de calidad; el modo CTC y la decodificación greedy permiten alto paralelismo sin el coste de un decodificador autoregresivo.
-- Búsqueda por palabra clave sobre audio: generación de transcripciones indexables para localizar menciones concretas en grandes volúmenes de grabaciones, asumiendo que no hay timestamps fiables a nivel de palabra y que la localización temporal será aproximada.
-- Pseudo-etiquetado de datasets de audio: uso del modelo para preanotar corpus en inglés que después se revisan o se emplean en el entrenamiento de modelos propios, dado que la licencia CC-BY-4.0 permite uso comercial con atribución.
-- Aplicaciones de accesibilidad ligeras: subtitulado de contenido en inglés en entornos con recursos limitados (portátiles, mini-PC, dispositivos edge) donde desplegar un modelo transformer grande no es viable.
-- Preprocesado en pipelines de datos de voz: conversión de audio a texto como paso previo a tareas de clasificación, resumen o análisis posteriores en sistemas en inglés.
-- Transcripción en herramientas internas de desarrollo: integración vía `loom-py-rt` en scripts de Python para convertir notas de voz o reuniones en inglés a texto dentro de flujos automatizados.
-- Validación comparativa de ASR: uso como referencia ligera frente a modelos más grandes en pruebas de precisión/coste en inglés.
+- Transcripción de reuniones y notas de voz en inglés: el modelo procesa audio de 16 kHz y devuelve texto plano; encaja en pipelines donde ya se usa loom.cpp y no se quiere añadir NeMo o Whisper.cpp como dependencia separada.
+- Subtitulado por lotes de contenido en inglés: al no emitir timestamps, se usaría para generar el texto y un alineador externo (p. ej. forced alignment) para los tiempos por palabra; útil para podcasts o vídeos donde el coste por hora de audio importa.
+- Dictado en aplicaciones de escritorio: con 141 M de parámetros y 1,7 GB de repo, es viable en CPU; la API de streaming permite mostrar la transcripción según se habla.
+- Transcripción en vivo de llamadas o soporte telefónico en inglés: `stream.push()` acepta fragmentos de un segundo y devuelve deltas, lo que permite mostrar texto incremental en una interfaz sin esperar al final de la llamada.
+- Indexación y búsqueda de archivos de audio: transcripción previa de un corpus en inglés para alimentar un motor de búsqueda textual o un sistema RAG sobre grabaciones.
+- Preprocesado en pipelines de datos: convertir audio a texto como paso intermedio antes de análisis de sentimiento, resumen o clasificación, aprovechando la API unificada de loom-py.
+- Prototipado y evaluación de ASR: al ser una exportación fiel del modelo de NVIDIA, sirve para comparar el rendimiento del runtime loom.cpp frente a NeMo sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card del export no incluye tasas de error (WER/CER) ni comparaciones con otros sistemas, y los resultados de búsqueda web devueltos no guardan relación con este modelo (corresponden a la herramienta de grabación de pantalla Loom y a una marca de ropa homónima), por lo que no aportan datos de evaluación. Cualquier cifra de WER debería tomarse de la model card del modelo base `nvidia/stt_en_citrinet_1024_gamma_0_25`, que no forma parte de la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye WER, MMLU, HumanEval ni ninguna otra métrica, y la búsqueda web no devuelve datos del modelo. No se deben asumir cifras del modelo original de NVIDIA sin verificarlas en su propia model card.
 
 ## Requisitos de hardware
 
-- Peso en disco del modelo: 0,6 GB (un único GGUF con los pesos sin modificar, coherente con fp32).
-- VRAM estimada para inferencia: por debajo de 1 GB para los pesos; en la práctica, entre 1 y 2 GB contando el runtime y los búferes de audio, aunque no se documenta una cifra oficial.
-- GPU recomendadas: no se especifican. Por tamaño, cualquier GPU con más de 1-2 GB de memoria libre es suficiente (por ejemplo GTX 1050/1650, RTX 3050, RTX 4090, A100, H100); usar una GPU grande no aporta ventaja por tamaño, solo por paralelismo de lotes.
-- Cabe en GPU de consumo: sí, con margen amplio; también es viable en CPU y potencialmente en dispositivos con recursos muy limitados, dado el tamaño de 141 M de parámetros.
-- Opciones de despliegue documentadas: `loom-py` (`pip install -U "loom-py-rt[hub]"`) sobre el motor `loom.cpp`. El GGUF es específico de loom.cpp (incluye grafos y driver embebidos), por lo que no debe asumirse compatibilidad con llama.cpp, Ollama, vLLM o TGI; no hay soporte documentado de estos runtimes en la información disponible.
-- Latencia y throughput: no disponibles. No se publican medidas de RTF (factor de tiempo real) ni de rendimiento por lote.
+- VRAM estimada para inferencia: no disponible con precisión; con 141 M de parámetros en FP32 serían unos 0,56 GB de pesos, y en FP16 unos 0,28 GB. El repo ocupa 1,7 GB, lo que sugiere que el GGUF puede incluir metadatos y pesos en una precisión mayor o sin comprimir; conviene inspeccionar el fichero antes de dimensionar.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre debería bastar; A100, H100 o RTX 4090 son sobredimensionadas para este modelo y solo tendrían sentido si se comparten con otras cargas.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GTX/RTX con 2-4 GB libres, y probablemente en CPU sin GPU.
+- Opciones de despliegue: `loom-py-rt` (PyPI, `pip install -U "loom-py-rt[hub]>=1.0.0"`) sobre el runtime loom.cpp. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato GGUF aquí es específico de loom.cpp.
+- Latencia y throughput: no disponibles. Al ser una arquitectura convolucional CTC sin decodificador autorregresivo, la latencia esperada es baja en relación con modelos seq2seq, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Idiomas | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|---|
-| loom-ai-org/citrinet-1024-loom | 141.378.159 | CNN 1D + CTC (Citrinet) | en | cc-by-4.0 | GGUF (loom.cpp) | no disponible |
-| nvidia/stt_en_citrinet_1024_gamma_0_25 | mismos pesos (no confirmado en la informacion disponible) | CNN 1D + CTC (Citrinet) | en | cc-by-4.0 (heredada) | NeMo / .nemo | no disponible |
-| Otras variantes Citrinet de NeMo (citrinet-256, citrinet-512) | no disponible | CNN 1D + CTC (Citrinet) | en | no disponible | NeMo | no disponible |
-| Alternativas de otra familia (Whisper, wav2vec 2.0, Conformer-CTC) | no disponible | transformer encoder-decoder / encoder CTC | multilingue o en, segun variante | no disponible | safetensors, GGUF, otros | no disponible |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Runtime |
+|---|---|---|---|---|---|
+| Citrinet-1024 loom (este) | 141 M | ventanas gestionadas por la API | en | cc-by-4.0 | loom.cpp / loom-py |
+| nvidia/stt_en_citrinet_1024_gamma_0_25 | 141 M | idéntico (mismo modelo) | en | cc-by-4.0 | NeMo |
+| Whisper (variantes small/base) | 39 M - 244 M | 30 s por ventana | multilingüe | MIT | whisper.cpp, faster-whisper, etc. |
+| wav2vec 2.0 base | ~95 M | audio variable | multilingüe (según checkpoint) | MIT / Apache-2.0 según checkpoint | fairseq, transformers |
 
-La comparación cuantitativa no puede completarse con la información suministrada: solo se conoce el recuento de parámetros y la licencia de este export. La diferencia funcional relevante frente a un modelo encoder-decoder tipo Whisper es que aquí no existe decodificador autoregresivo ni marcas de tiempo, lo que simplifica el despliegue pero limita las tareas que puede cubrir.
+La comparación directa más honesta es contra el propio modelo de NVIDIA: los pesos son los mismos, así que la diferencia está en el runtime y en la ergonomía de la API, no en la calidad de transcripción. Frente a Whisper, Citrinet-1024 ofrece menor tamaño y una arquitectura CTC más simple, pero carece de timestamps nativos y de multilingüismo.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo inglés. La API ignora explícitamente el argumento `language=`, por lo que no puede redirigirse a otros idiomas.
-- Ausencia de timestamps: `result.timestamped` es `False` y `segments` devuelve un único tramo que cubre todo el clip. No debe interpretarse ningún inicio/fin como una frontera detectada por el modelo; para subtitulado con marcas temporales hará falta otro componente.
-- Riesgo de error de transcripción: como todo sistema ASR, puede producir sustituciones, omisiones e inserciones, especialmente con audio ruidoso, acentos no representados en el entrenamiento, solapamiento de hablantes o dominio muy alejado del corpus original. No hay cifras de WER publicadas en esta ficha para acotar el riesgo.
-- Sesgos: no se documenta ningún análisis de sesgo por acento, género, edad, origen o tipo de habla. Al ser un modelo entrenado mayoritariamente sobre corpus en inglés, es esperable un peor comportamiento fuera de las variedades mejor representadas, pero no hay datos que lo cuantifiquen.
-- Sin información sobre el dataset de entrenamiento: no se puede evaluar la composición del corpus, la presencia de datos con derechos, ni el tratamiento de datos personales.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución. La licencia se hereda del modelo base de NVIDIA y el export la mantiene; conviene revisar también las condiciones del modelo original antes de un despliegue en producción.
-- Dependencia de un runtime específico: el GGUF está pensado para loom.cpp y lleva embebidos grafos y un script controlador. Esto reduce la portabilidad frente a formatos estándar y ata el mantenimiento del despliegue al proyecto loom.
-- Madurez y soporte: el repositorio tiene 0 descargas y 0 likes, fue creado y actualizado el 2026-10-01, y no se documentan versiones cuantizadas ni planes de mantenimiento. No es un artefacto con validación comunitaria.
-- Formato de entrada estricto: audio mono a 16 kHz en lista de floats; cualquier otro formato requiere conversión previa.
-- Sin garantías de calidad en producción: al no haber benchmarks publicados en la información disponible, cualquier uso real debería ir precedido de una evaluación propia sobre el dominio objetivo.
+- Solo inglés: no admite otros idiomas y el parámetro `language=` se ignora con aviso.
+- Sin timestamps: `result.timestamped` es `False` y `segments` devuelve un único tramo; no usar los límites de segmento como fronteras reales elegidas por el modelo.
+- Riesgo de alucinación y errores en audio ruidoso, con acentos no nativos o con solapamiento de hablantes; es un comportamiento esperable en CTC sin modelo de lenguaje externo, pero no hay métricas publicadas para cuantificarlo.
+- Sesgos: no documentados. Al ser un modelo entrenado por NVIDIA sobre corpus no especificados en esta ficha, pueden existir sesgos de dominio y de variedad dialectal del inglés.
+- Licencia cc-by-4.0: permite uso comercial con atribución; hay que conservar la atribución a NVIDIA y al autor de la exportación.
+- Dependencia de un runtime propietario: el GGUF es específico de loom.cpp y no es portable a llama.cpp, Ollama ni otras herramientas estándar.
+- Madurez del ecosistema: `loom-py-rt` requiere versión >=1.0.0 y la API de streaming puede cambiar; el driver embebido es la fuente de verdad de los argumentos aceptados.
+- El repo se actualizó por última vez en diciembre de 2026 según los metadatos; verificar que la versión del runtime coincide con la del GGUF antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/loom-ai-org/citrinet-1024-loom
-- Modelo base: https://huggingface.co/nvidia/stt_en_citrinet_1024_gamma_0_25
-- Motor de inferencia loom.cpp: https://github.com/loom-ai-org/loom.cpp
-- Cliente y API loom-py: https://github.com/loom-ai-org/loom-py
+- Modelo base de NVIDIA: https://huggingface.co/nvidia/stt_en_citrinet_1024_gamma_0_25
+- Runtime loom.cpp: https://github.com/loom-ai-org/loom.cpp
 - Exportador loom-exporter: https://github.com/loom-ai-org/loom-exporter
-- Paquete en PyPI: `loom-py-rt` (instalación mediante `pip install -U "loom-py-rt[hub]"`)
-- Archivo de pesos: `citrinet-1024.gguf` dentro del repositorio de Hugging Face
-
-Nota: los resultados de la búsqueda web realizada no contienen enlaces relevantes para este modelo; devuelven páginas de la herramienta de grabación de pantalla Loom y de una marca de ropa homónima, sin relación con loom-ai-org, loom.cpp ni con el modelo Citrinet.
+- API Python loom-py: https://github.com/loom-ai-org/loom-py
+- Paquete PyPI: https://pypi.org/project/loom-py-rt/

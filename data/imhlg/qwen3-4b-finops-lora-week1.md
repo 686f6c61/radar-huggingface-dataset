@@ -2,112 +2,92 @@
 
 ## Resumen
 
-`qwen3-4b-finops-lora-week1` es un adaptador LoRA de PEFT (r=8, α=16) entrenado sobre el modelo base `Qwen/Qwen3-4B`, desarrollado por el usuario `imhlg` en el marco del programa Applied AI Foundry (v4.0) asociado a curons.com. El adaptador especializa al modelo base para generar informes deterministas etiquetados como `[FINOPS_AUDIT_REPORT]`, orientados a diagnóstico de dimensionamiento de GPU en entornos empresariales, cuellos de botella de KV-cache y optimizaciones de serving con vLLM.
+El modelo `imhlg/qwen3-4b-finops-lora-week1` es un adaptador LoRA (PEFT) construido sobre `Qwen/Qwen3-4B`, el modelo denso de 4.000 millones de parámetros de la familia Qwen3 de Alibaba. El adaptador se ha entrenado para generar informes de diagnóstico deterministas con la marca `[FINOPS_AUDIT_REPORT]`, orientados a dimensionamiento de GPU empresarial, cuellos de botella de KV-cache y optimizaciones de serving con vLLM. El autor es `imhlg` (el README cita la cuenta `garg-achal` y el proyecto Applied AI Foundry v4.0 de curons.org).
 
-El checkpoint incluye, además del adaptador, telemetría de descomposición en valores singulares (SVD) tanto de los pesos base de la capa 18 como de la actualización de bajo rango ΔW = (α/r)·B·A. Esta documentación del espectro de pesos y de la trayectoria del adaptador es poco habitual en adaptadores LoRA públicos y resulta útil para estudiar la dinámica de fine-tuning de bajo rango.
+Más allá del ajuste funcional, el interés técnico del checkpoint reside en la telemetría SVD que acompaña al adaptador: se publica el espectro de valores singulares de las matrices de peso del modelo base (capa 18) y de las actualizaciones de bajo rango ΔW = (α/r)·B·A. Según la model card, el adaptador modifica solo entre el 0,15 % y el 0,28 % de la norma de Frobenius de los pesos base, con rango verificado de 8 en todos los módulos objetivo.
 
-El entrenamiento se realizó en hardware de consumo (Apple M4 con 24 GB de memoria unificada, PyTorch sobre backend MPS en bfloat16) durante 15 pasos de SFT, con una reducción de la pérdida de 3,8433 a 2,0771. El repositorio ocupa 0,1 GB y se distribuye bajo licencia Apache 2.0.
+Se trata de un experimento de laboratorio: 15 pasos de SFT sobre un Apple M4 de 24 GB, sin benchmarks de tarea publicados. Es relevante ahora como ejemplo reproducible de introspección de pesos en adaptadores LoRA y como base para la versión QLoRA + W4A16 que el autor anuncia como siguiente paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-4B |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen3-4B tiene 4.000 millones aprox.) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; entrenado en bfloat16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3-4B) con adaptador LoRA PEFT |
+| Parametros totales | 4.000 millones aprox. en el modelo base; el adaptador ocupa 0,1 GB en el repo |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B) |
+| Tipos de cuantizacion | No disponible en este checkpoint; el autor anuncia una version QLoRA W4A16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA (r) | 8 |
-| Alpha LoRA (α) | 16 |
-| Modulos objetivo | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
-| Modelo base | Qwen/Qwen3-4B |
-| Tamano del repositorio | 0,1 GB |
-| Libreria | peft (compatible con transformers v5 y trl) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), libreria `peft` |
+| Rango y alpha LoRA | r = 8, alpha = 16 |
+| Modulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Hardware de entrenamiento | Apple M4, 24 GB memoria unificada, PyTorch MPS en bfloat16 |
+| Framework | transformers v5 + peft + trl.SFTTrainer |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-4B, un transformer decoder-only del que no se detallan en la informacion disponible ni el numero exacto de capas, ni la composicion del dataset de preentrenamiento, ni el contexto nativo. La capa 18 analizada presenta dimensiones de proyeccion compatibles con un modelo de hidden size 2560 y FFN intermedio de 9728, con cabezas de atencion de dimension 4096 en `q_proj` y 1024 en `k_proj`/`v_proj`.
+El adaptador se aplica sobre Qwen3-4B, un transformer decoder-only denso. La model card documenta la forma de las proyecciones en la capa 18: `q_proj` (4096×2560), `k_proj` y `v_proj` (1024×2560), `o_proj` (2560×4096) y las tres proyecciones MLP con dimensión intermedia 9728. El entrenamiento consistió en 15 pasos de SFT con `trl.SFTTrainer`, partiendo de una pérdida de 3,8433 y terminando en 2,0771. No se detalla el volumen ni la composición del dataset, ni si hubo RLHF o DPO.
 
-El fine-tuning emplea SFT con `trl.SFTTrainer` y `peft`, con LoRA de rango 8 y α=16 sobre las siete proyecciones lineales de cada bloque (atencion y MLP). El entrenamiento se ejecuto en un Apple M4 con 24 GB de memoria unificada, en bfloat16 sobre el backend MPS de PyTorch, durante 15 pasos, alcanzando una perdida final de 2,0771 desde 3,8433. La actualizacion relativa ‖ΔW‖_F/‖W‖_F se mantiene en el rango 0,15%-0,28% en todos los modulos, y el rango verificado de ΔW es 8 en todos los casos, lo que confirma que el adaptador satura el rango configurado y no ha colapsado a un subespacio de menor dimension.
-
-La model card documenta tambien el espectro SVD de los pesos base en la capa 18: el mayor valor singular aparece en `q_proj` (σ₁=9,465) y `mlp.gate_proj` (σ₁=9,431), mientras que el rango efectivo de Shannon es mas bajo en `k_proj` (820,3 de 1024) y `v_proj` (913,2 de 1024), lo que sugiere una menor utilizacion efectiva del espacio en esas proyecciones.
+La innovación destacable es el análisis SVD publicado. Para cada módulo se reporta la norma de Frobenius de ΔW, su actualización relativa respecto a W, el valor singular principal de ΔW y el rango verificado (8 en todos los casos). La actualización relativa oscila entre el 0,1526 % en `mlp.down_proj` y el 0,2779 % en `self_attn.k_proj`. También se incluye el espectro del peso base: por ejemplo, `q_proj` tiene σ₁ = 9,465 y un 6,24 % de energía espectral concentrada en los 8 valores singulares principales, con rango efectivo de Shannon de 1996,5 sobre 2560.
 
 ## Capacidades
 
-- Generacion de informes de auditoria FinOps con la etiqueta determinista `[FINOPS_AUDIT_REPORT]`.
-- Diagnostico de dimensionamiento de GPU para cargas de inferencia empresarial.
-- Analisis de cuellos de botella de KV-cache en serving de modelos.
-- Recomendaciones de optimizacion para despliegues con vLLM.
-- Razonamiento tecnico sobre infraestructura y costes de computo (heredado del modelo base y reforzado por el SFT).
-- Capacidades generales del modelo base Qwen3-4B (generacion de texto, codigo, matematicas, multilingue) potencialmente preservadas, aunque no verificadas en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible de forma especifica para el adaptador.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para el adaptador.
+- Generación de texto y razonamiento heredados del modelo base Qwen3-4B.
+- Producción de informes estructurados de FinOps con la etiqueta `[FINOPS_AUDIT_REPORT]`: diagnóstico de dimensionamiento de GPU, análisis de cuellos de botella de KV-cache y recomendaciones de optimización para vLLM.
+- Telemetría SVD asociada: el checkpoint publica el espectro de pesos base y de la actualización LoRA, útil para estudiar la geometría del ajuste fino.
+- Compatibilidad con el ecosistema PEFT: se puede cargar con `PeftModel.from_pretrained` sobre el modelo base.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking específicas del adaptador.
 
 ## Casos de uso
 
-- Auditoria de costes de inferencia: el adaptador genera informes estructurados con la etiqueta `[FINOPS_AUDIT_REPORT]` que un pipeline posterior puede parsear para extraer recomendaciones de redimensionado de GPU y ajuste de configuracion de vLLM.
-- Analisis de KV-cache en produccion: dado un perfil de carga (longitud de secuencia, batch, modelo), el adaptador produce diagnosticos sobre presion de memoria y sugerencias de `max_model_len`, `gpu_memory_utilization` o `block_size`.
-- Consultoria interna de capacidad: equipos de plataforma pueden usar el modelo para obtener estimaciones rapidas de VRAM necesaria por configuracion antes de comprometer recursos en cloud.
-- Pre-chequeo en pipelines de CI/CD de serving: el adaptador puede integrarse como paso de validacion que revisa manifiestos de despliegue y emite un informe de riesgos de coste.
-- Formacion y documentacion tecnica: generar explicaciones reproducibles sobre por que una configuracion concreta de serving satura memoria o degrada throughput.
-- Investigacion sobre LoRA y SVD: el checkpoint sirve como caso de estudio reproducible de dinamica de adaptadores de bajo rango, con metricas espectrales publicadas por capa y modulo.
-- Prototipado rapido en hardware de consumo: al ser un adaptador de 0,1 GB sobre un modelo de 4.000 millones de parametros, puede ejecutarse en un portatil con memoria unificada suficiente para el modelo base cuantizado.
+- Auditoría de costes de infraestructura GPU: el adaptador genera informes `[FINOPS_AUDIT_REPORT]` con diagnósticos de dimensionamiento, útil para equipos de plataforma que revisan gasto de serving.
+- Análisis de KV-cache en despliegues vLLM: el modelo puede producir recomendaciones sobre configuración de memoria y concurrencia a partir de la descripción de un despliegue.
+- Estudio de introspección de pesos: la telemetría SVD permite comparar cómo distintas configuraciones de LoRA (r, alpha, módulos) afectan la norma relativa de la actualización.
+- Reproducción de experimentos en hardware de consumo: el flujo completo (SFT de 15 pasos en un M4 de 24 GB) sirve como plantilla para laboratorios con recursos limitados.
+- Base para destilación de conocimiento FinOps: el adaptador puede servir como punto de partida para generar datasets sintéticos de auditoría antes de entrenar versiones cuantizadas.
+- Docencia y divulgación: el par base + adaptador con espectro SVD publicado es un ejemplo didáctico de qué ocurre internamente en un ajuste LoRA.
+- Precedente para la versión QLoRA W4A16: el autor anuncia `garg-achal/qwen3-4b-finops-w4a16-vllm`, por lo que este checkpoint documenta la línea base de calidad antes de cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de entrenamiento y de espectro de pesos:
-
-| Metrica | Valor |
-|---|---|
-| Perdida SFT inicial | 3,8433 |
-| Perdida SFT final | 2,0771 |
-| Pasos de entrenamiento | 15 |
-| Rango verificado de ΔW | 8 (en los 7 modulos) |
-| Actualizacion relativa maxima | 0,2779% (`k_proj`) |
-| Actualizacion relativa minima | 0,1526% (`down_proj`) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente "No task benchmark" y solo reporta la curva de pérdida SFT (3,8433 → 2,0771 en 15 pasos) y las métricas espectrales SVD de la capa 18.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,1 GB y no anade requisitos significativos de VRAM sobre el modelo base.
-- El modelo base Qwen3-4B en bfloat16 requiere aproximadamente 8 GB de VRAM solo para pesos; con overhead de KV-cache y activaciones, se recomienda un minimo de 12-16 GB para contexto moderado.
-- En cuantizacion de 8 bits, el modelo base cabe en torno a 4-5 GB; en 4 bits, alrededor de 2,5-3 GB.
-- GPU recomendadas para el modelo base: NVIDIA RTX 4090 (24 GB), A10G (24 GB), L4 (24 GB), A100 (40/80 GB) o H100 para mayor throughput; en consumer, RTX 3090/4090 o GPUs con 16 GB o mas.
-- Despliegue: compatible con `transformers` + `peft` (carga del adaptador sobre el base), y con vLLM mediante `--enable-lora` una vez fusionado o cargado como adaptador dinamico; tambien es posible fusionar el adaptador con `merge_and_unload()` y exportar a GGUF para llama.cpp u Ollama.
+- El adaptador pesa 0,1 GB; requiere cargar el modelo base Qwen3-4B en bfloat16, lo que supone aproximadamente 8 GB de VRAM solo para pesos.
+- VRAM estimada para inferencia: unos 9-10 GB en bf16 con overhead de activaciones y KV-cache; unos 4-5 GB en cuantización de 4 bits (si se aplica al base).
+- GPU recomendadas: A100 40/80 GB, H100, L40S para serving concurrente; RTX 4090 (24 GB) y RTX 3090 (24 GB) para uso individual.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB) y en Apple Silicon con memoria unificada de 16 GB o más.
+- Opciones de despliegue: transformers + peft para carga directa; vLLM y TGI admiten adaptadores LoRA; llama.cpp y Ollama requieren fusionar el adaptador con el base y convertir a GGUF.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- El entrenamiento original se realizo en Apple M4 con 24 GB de memoria unificada, lo que confirma viabilidad de fine-tuning en hardware de consumo para este tamano.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
 |---|---|---|---|---|---|
-| `imhlg/qwen3-4b-finops-lora-week1` | Adaptador LoRA sobre 4B | no disponible | LoRA especializado en FinOps | Apache 2.0 | Incluye telemetria SVD; entrenamiento de 15 pasos |
-| `Qwen/Qwen3-4B` (base) | 4B aprox. | no disponible | Modelo generalista | Apache 2.0 | Sin especializacion FinOps |
-| Adaptadores LoRA genericos sobre Qwen3-4B | Adaptador sobre 4B | no disponible | LoRA generico | variable | Sin documentacion espectral publicada |
-| Modelos FinOps especializados de mayor tamano | no disponible | no disponible | Fine-tune completo o LoRA | variable | No disponibles en la informacion consultada |
+| qwen3-4b-finops-lora-week1 | 4B base + LoRA r=8 | No disponible | Adaptador PEFT | Apache 2.0 | 15 pasos SFT, sin benchmarks de tarea |
+| Qwen/Qwen3-4B | 4B | No disponible en esta ficha | Modelo base denso | Apache 2.0 | Referencia de capacidades generales |
+| garg-achal/qwen3-4b-finops-w4a16-vllm | 4B | No disponible | QLoRA + W4A16 | No disponible | Anunciado por el autor como siguiente paso |
 
-La comparativa con alternativas especificas de la misma categoria (adaptadores LoRA para FinOps) no esta disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador se entreno durante solo 15 pasos de SFT, lo que limita la profundidad de la especializacion; la perdida final de 2,0771 sugiere margen de mejora.
-- No se documenta el dataset de entrenamiento, su tamano, composicion ni procedencia, lo que impide evaluar sesgos o cobertura.
-- No se han publicado evaluaciones de calidad, benchmarks ni pruebas de robustez; el rendimiento real en produccion es desconocido.
-- Riesgo de alucinacion en recomendaciones de infraestructura: las cifras de VRAM, throughput o configuracion de vLLM generadas por el modelo deben validarse contra mediciones reales antes de aplicarse.
-- El formato de salida con etiqueta `[FINOPS_AUDIT_REPORT]` puede no respetarse de forma consistente fuera de las condiciones de entrenamiento.
-- Capacidades multilingues no documentadas; el idioma de entrenamiento no se especifica.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo base Qwen3-4B tiene su propia licencia que debe verificarse por separado.
-- El uso de hardware MPS para el entrenamiento puede introducir diferencias numericas respecto a entrenamientos en CUDA; no se documenta validacion cruzada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validacion por terceros.
+- Entrenamiento mínimo: 15 pasos de SFT no permiten garantizar generalización; el adaptador puede sobreajustar al formato de los ejemplos vistos.
+- Sin benchmarks de tarea: no hay evidencia cuantitativa de calidad en auditoría FinOps ni en tareas generales.
+- Riesgo de alucinación: como cualquier modelo generativo, puede inventar cifras de costes, configuraciones de GPU o métricas de KV-cache; los informes deben validarse contra telemetría real.
+- Sesgos: no documentados por el autor; hereda los del modelo base Qwen3-4B.
+- Idiomas: no se especifican; el entrenamiento parece orientado a inglés técnico.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- El README cita la cuenta `garg-achal` mientras que el repo está bajo `imhlg`; conviene verificar la procedencia antes de usarlo en producción.
+- La telemetría SVD se limita a la capa 18; no representa el comportamiento global del adaptador.
+- No se documenta el dataset de entrenamiento, lo que dificulta auditar sesgos o contaminación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/imhlg/qwen3-4b-finops-lora-week1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Perfil del autor: https://huggingface.co/imhlg
-- Sitio del programa: https://curons.com
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Documentacion de TRL: https://huggingface.co/docs/trl
-- vLLM (LoRA serving): https://docs.vllm.ai
+- Proyecto Applied AI Foundry: https://curons.org
+- Perfil del autor citado en el README: https://huggingface.co/garg-achal
+- Versión QLoRA W4A16 anunciada: garg-achal/qwen3-4b-finops-w4a16-vllm (referencia en la model card, sin URL completa disponible)

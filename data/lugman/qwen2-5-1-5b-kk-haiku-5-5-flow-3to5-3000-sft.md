@@ -2,83 +2,102 @@
 
 ## Resumen
 
-Qwen2.5-1.5B-KK-Haiku-5.5-Flow-3to5-3000-SFT es un ajuste fino (SFT) del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario lugman en Hugging Face. Se trata de un experimento de personalizacion sobre la base instruct de Qwen2.5, orientado a la generacion de texto conversacional en ingles. El nombre del repositorio sugiere un entrenamiento sobre un conjunto de datos o estilo concreto ("Haiku", "Flow", "3to5", "3000"), aunque la model card no documenta el dataset ni la metodologia mas alla de indicar que se uso Unsloth y TRL.
+Qwen2.5-1.5B-KK-Flow es un ajuste fino supervisado (SFT) del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario lugman en Hugging Face. El modelo está especializado en la resolución de puzles de caballeros y escuderos (Knights and Knaves), un tipo de problema de razonamiento lógico en el que cada personaje miente siempre o dice siempre la verdad. El ajuste se ha realizado sobre 3.000 puzles con soluciones paso a paso generadas por Claude Haiku 5.5, empleadas tal cual se escribieron.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5 con 1.543.714.304 parametros (aproximadamente 1,5 mil millones), lo que lo situa en la gama de modelos pequenos desplegables en hardware de consumo. La licencia Apache 2.0 y el formato safetensors facilitan su integracion en pipelines con transformers y text-generation-inference.
+Se trata de un modelo pequeño, con 1.543.714.304 parámetros totales, derivado de la arquitectura transformer densa de Qwen2.5. Su relevancia es acotada: no busca competir en capacidades generales, sino servir como caso de estudio de especialización mediante SFT sobre una tarea de razonamiento concreta. Los resultados publicados muestran una mejora clara en puzles de 3 a 5 personas (72,0 % de precisión) y un rendimiento mucho más bajo en puzles de 6 a 8 personas (33,4 %), lo que sugiere una especialización limitada al rango de dificultad visto en entrenamiento.
 
-Su relevancia es limitada en terminos de impacto general: se trata de un finetune comunitario con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica detallada. Resulta util como ejemplo de flujo de trabajo de ajuste fino con Unsloth sobre modelos Qwen2.5 pequenos, mas que como modelo de produccion listo para usar.
+El modelo se distribuye con licencia Apache 2.0, en formato safetensors, y declara únicamente el idioma inglés. El repositorio ocupa 9,3 GB e incluye ramas con los pesos tras la primera y la segunda época de las tres totales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino supervisado (SFT) |
+| Arquitectura | Transformer denso (Qwen2), fine-tune de Qwen2.5-1.5B-Instruct |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero no se confirma para este finetune) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
-| Idiomas soportados | en (ingles, segun la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors sin cuantizar) |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado de unsloth/Qwen2.5-1.5B-Instruct, que a su vez es un transformer decoder-only de la familia Qwen2.5 con 1,5 mil millones de parametros. La model card indica que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, lo que sugiere el uso de tecnicas de entrenamiento eficiente en memoria (posiblemente LoRA o QLoRA, aunque no se especifica). No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer denso con atención causal estándar. Sobre esa base se aplica un ajuste fino supervisado (SFT) con 3.000 ejemplos del dataset lugman/KK-Haiku-5.5-Flow-3to5-3000, compuesto por puzles de Knights and Knaves de entre 3 y 5 personas con soluciones paso a paso redactadas por Claude Haiku 5.5. La semilla de entrenamiento empleada fue 3407 y el proceso constó de tres épocas, con ramas `epoch-1` y `epoch-2` que contienen los pesos intermedios.
 
-No se aportan innovaciones tecnicas propias del finetune: no hay mention de decodificacion especulativa, atencion lineal ni modulos híbridos. El repositorio ocupa 9,3 GB, un tamano superior al esperado para 1,5 mil millones de parametros en precision bf16 (unos 3 GB), lo que podria indicar la presencia de checkpoints intermedios o artefactos de entrenamiento adicionales, aunque no se detalla en la informacion disponible.
+No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset más allá de su temática, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se describen innovaciones arquitectónicas propias: el interés técnico reside en el procedimiento de destilación de razonamiento desde un modelo mayor (Claude Haiku 5.5) hacia un modelo pequeño mediante datos sintéticos de cadena de pensamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base instruct.
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 1,5 mil millones de parametros.
-- Generacion de codigo y matematicas de complejidad baja a media, segun las capacidades del modelo base Qwen2.5-1.5B-Instruct.
-- Soporte de tool calling y function calling: no confirmado para este finetune; el modelo base Qwen2.5-Instruct lo soporta, pero la model card no lo menciona.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este finetune.
-- Multilingue: la model card declara unicamente ingles, aunque el modelo base Qwen2.5 es multilingue; el finetune puede haber degradado otros idiomas.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto conversacional en inglés, heredada del modelo base.
+- Razonamiento lógico estructurado sobre puzles de Knights and Knaves, con soluciones paso a paso.
+- Resolución de problemas de matemáticas en cierta medida (21,2 % en MATH).
+- Seguimiento de instrucciones básico (28,7 % en IFEval).
+- Generación de código limitada (37,5 % de pass rate en MBPP).
+- Razonamiento científico de nivel básico (55,9 % en ARC-Challenge).
+- No se documenta soporte de tool calling, function calling ni capacidades de agente.
+- No se documenta soporte de visión, audio ni modo de razonamiento explícito con etiquetas think.
+- Capacidad multilingüe no disponible: solo se declara inglés.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en ingles: el modelo puede desplegarse en una GPU de consumo para iterar sobre prompts y flujos de dialogo sin coste de API, gracias a su tamano de 1,5 mil millones de parametros.
-- Experimentacion con ajuste fino sobre Qwen2.5: sirve como referencia de un pipeline Unsloth + TRL para desarrolladores que quieran replicar el proceso con sus propios datos.
-- Generacion de texto creativo de formato corto (poesia, haikus, microrelatos): el nombre del repositorio sugiere un entrenamiento orientado a este tipo de salidas, aunque no se documenta el dataset.
-- Tareas de clasificacion o extraccion de informacion en ingles: con prompting adecuado, un modelo de 1,5B puede realizar tareas de etiquetado simple en entornos con recursos limitados.
-- Educacion y demos: util para mostrar el funcionamiento de un LLM pequeno en talleres o cursos, con requisitos de hardware modestos.
-- Evaluacion comparativa de finetunes comunitarios: como caso de estudio de un modelo con cero descargas y documentacion minima, para analizar practicas de publicacion en Hugging Face.
+- Investigación sobre especialización mediante SFT: el modelo sirve para estudiar cómo un ajuste fino con 3.000 ejemplos afecta al rendimiento en una tarea de razonamiento concreta y cómo se degrada fuera del rango de dificultad entrenado.
+- Generación de soluciones paso a paso para puzles lógicos de 3 a 5 personas: adecuado como generador de explicaciones en herramientas educativas de lógica, dado su 72,0 % de precisión en ese rango.
+- Evaluación de destilación de razonamiento: permite comparar el comportamiento de un modelo de 1,5B ajustado con trazas de un modelo mayor frente al modelo base sin ajustar.
+- Prototipado de tutores de lógica: puede integrarse en entornos de práctica de puzles de caballeros y escuderos para generar borradores de solución que un humano revise.
+- Benchmark de referencia para técnicas de SFT: al publicar pesos intermedios por época, facilita experimentos sobre sobreajuste y generalización en tareas de razonamiento.
+- Filtrado y clasificación de soluciones: puede emplearse para generar candidatos de respuesta en pipelines de anotación de puzles lógicos, siempre con verificación posterior.
+- No se recomienda para atención al cliente, generación de código en producción ni tareas generales multilingües, dado su rendimiento bajo en esos benchmarks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Media de tres ejecuciones de evaluación, en porcentaje, según la model card del autor.
+
+| Benchmark | Resultado |
+|---|---|
+| Knights and Knaves, 3-5 personas (accuracy) | 72,0 |
+| Knights and Knaves, 6-8 personas (accuracy) | 33,4 |
+| MATH (accuracy) | 21,2 |
+| IFEval (accuracy) | 28,7 |
+| ARC-Challenge (accuracy) | 55,9 |
+| MBPP (pass rate) | 37,5 |
+
+No se proporcionan resultados del modelo base Qwen2.5-1.5B-Instruct en la misma configuración de evaluación, por lo que no es posible cuantificar la mejora atribuible al ajuste fino a partir de la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB en bf16/fp16 (1,5B parametros x 2 bytes), alrededor de 1,5-2 GB en cuantizacion de 8 bits y en torno a 1 GB en 4 bits, aunque las cuantizaciones no estan publicadas en el repositorio.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1660 6 GB en adelante), e incluso en CPU con llama.cpp si se generan cuantizaciones GGUF.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), y potencialmente vLLM o llama.cpp si se convierten los pesos, aunque no se documenta soporte explicito.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica unos 4-5 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6 GB para pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 0,8-1 GB para pesos.
+- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, entre otras, incluso en fp16.
+- GPU de datacenter recomendadas para mayor throughput: A100, H100, L40S.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag presente), endpoints compatibles; llama.cpp y Ollama requerirían conversión a GGUF, no publicada en el repositorio.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-1.5B-KK-Haiku-5.5-Flow-3to5-3000-SFT (este) | 1,54B | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Finetune comunitario sin benchmarks |
-| Qwen2.5-1.5B-Instruct (base) | 1,54B | 32.768 tokens (segun documentacion del modelo base) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo oficial con benchmarks publicados |
-| Llama 3.2 1B Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, muy usado | Requiere aceptacion de licencia; buenas capacidades multilingues |
-| SmolLM2-1.7B-Instruct | 1,71B | 8.192 tokens (ampliable) | Apache 2.0 | Hugging Face | Alternativa pequena de Hugging Face con benchmarks publicados |
+| Qwen2.5-1.5B-KK-Flow (este modelo) | 1,54B | No disponible | Knights and Knaves 3-5 | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,54B | No disponible en esta ficha | Uso general, instrucciones | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B (base) | 1,54B | No disponible en esta ficha | Modelo base preentrenado | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada, más allá de los resultados del modelo ajustado. La comparación cuantitativa con alternativas especializadas en razonamiento lógico no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5, puede heredar sesgos del corpus de entrenamiento original, pero no hay evaluacion especifica.
-- Riesgo de alucinacion: alto en un modelo de 1,5B parametros, especialmente en tareas de conocimiento factual o razonamiento complejo.
-- Limitaciones de contexto o idioma: la model card declara solo ingles; el contexto maximo no se especifica y podria haberse reducido respecto al modelo base durante el finetune.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni documentacion sobre el dataset de entrenamiento, lo que puede implicar riesgos legales si el dataset contenia material con derechos de autor.
-- Caveats para produccion: cero descargas y cero likes indican ausencia de validacion comunitaria; no hay benchmarks, no hay informacion sobre el dataset ni sobre hiperparametros de entrenamiento. No se recomienda su uso en produccion sin una evaluacion propia exhaustiva.
-- El tamano del repositorio (9,3 GB) es desproporcionado para 1,5B parametros, lo que sugiere artefactos adicionales no documentados que conviene inspeccionar antes de descargar.
+- Especialización estrecha: el rendimiento cae del 72,0 % al 33,4 % al pasar de puzles de 3-5 personas a 6-8, lo que indica poca generalización fuera del rango entrenado.
+- Riesgo de sobreajuste al formato de las soluciones de Claude Haiku 5.5, que pueden no coincidir con el estilo o la notación esperados por otros sistemas.
+- Rendimiento bajo en tareas generales: 21,2 % en MATH, 28,7 % en IFEval y 37,5 % en MBPP, insuficientes para uso en producción fuera de su nicho.
+- Riesgo de alucinación en cadenas de razonamiento largas, especialmente en puzles con más personajes de los vistos en entrenamiento.
+- Solo se declara inglés; no hay evidencia de capacidades en castellano u otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos derivados de un modelo de terceros pueden estar sujetos a condiciones adicionales que conviene revisar.
+- No se documentan sesgos específicos, pero al derivar de Qwen2.5-1.5B-Instruct hereda los sesgos del modelo base.
+- El repositorio incluye pesos intermedios por época; debe verificarse qué rama se carga por defecto antes de desplegar.
+- Solo 83 descargas y ningún like en el momento de la consulta: no hay validación comunitaria independiente de los resultados publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-KK-Haiku-5.5-Flow-3to5-3000-SFT
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Libreria TRL de Hugging Face: https://github.com/huggingface/trl
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/KK-Haiku-5.5-Flow-3to5-3000
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

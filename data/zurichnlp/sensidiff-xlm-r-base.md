@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Sensidiff-xlm-r-base es un modelo encoder basado en XLM-RoBERTa-base desarrollado por ZurichNLP (grupo de investigación en procesamiento del lenguaje natural de la Universidad de Zúrich). Su función es predecir una puntuación de diferencia semántica para cada token de un par de textos, lo que permite identificar qué fragmentos concretos de una traducción o paráfrasis se alejan del contenido del original. La arquitectura es un transformer encoder estándar de tipo token classification, con 277 millones de parámetros y una ventana de contexto heredada de XLM-RoBERTa-base.
+SensiDiff XLM-R Base es un modelo encoder basado en XLM-RoBERTa que predice una puntuación de diferencia (difference score) para cada token de un par de textos. Lo desarrolla el grupo ZurichNLP (Jannis Vamvas, Michelle Wastl y Rico Sennrich) y se presenta en el artículo "SensiDiff: Distilling Structured Text Comparison into Encoder Models" (arXiv 2612.05725). El modelo resuelve el problema de comparar dos textos de forma granular: en lugar de generar una paráfrasis o una explicación, asigna a cada token del segundo texto un valor entre 0 y 1 que indica cuánta "diferencia semántica" aporta ese token respecto al primero.
 
-El modelo se entrenó sobre pares del corpus WikiMatrix anotados automáticamente con GPT 5.6 Terra, según indica el autor en la model card. La innovación principal es el enfoque a nivel de token: en lugar de emitir una única puntuación global de similitud para el par de textos, produce una etiqueta por token del segundo texto, lo que facilita la localización de errores de traducción, omisiones o adiciones.
+La relevancia práctica está en tareas de evaluación y control de calidad de traducciones, post-edición, detección de cambios entre versiones de documentos y alineación semántica multilingüe, donde se necesita una señal token a token barata y rápida en lugar de una generación completa con un LLM. Al ser un encoder de 277 millones de parámetros, la inferencia es muy económica comparada con modelos generativos.
 
-Es relevante para tareas de evaluación de traducción automática, control de calidad de paráfrasis y análisis de divergencia semántica alineada a nivel de palabra. Al estar liberado bajo licencia MIT y con pesos en safetensors, es directamente desplegable en pipelines de Hugging Face Transformers. El modelo tiene un uso muy específico y no está pensado como modelo generativo ni como asistente conversacional.
+El modelo se entrena destilando anotaciones producidas por un LLM grande (GPT 5.6 Terra) sobre pares del corpus Wikimatrix, y se publica con licencia MIT. Es un modelo de clasificación de tokens (token classification), no un modelo generativo: no produce texto, sino logits por token.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa-base) para token classification |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) para token classification |
 | Parámetros totales | 277.453.825 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de XLM-RoBERTa-base, 512 tokens como valor de referencia de la familia, no confirmado por el autor) |
-| Tipos de cuantización | No disponible (pesos en safetensors, cuantización posible vía herramientas externas como bitsandbytes, no documentada por el autor) |
-| Idiomas soportados | No disponible (XLM-RoBERTa-base es multilingüe, pero el autor no detalla cobertura) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de XLM-R base, 512 tokens por convención, no confirmado en la información) |
+| Tipos de cuantización | no disponible (pesos safetensors en fp32/fp16; cuantización no documentada) |
+| Idiomas soportados | no disponible (XLM-R base es multilingüe, pero la model card no detalla idiomas) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de FacebookAI/xlm-roberta-base, un transformer encoder multilingüe de 12 capas y 277 millones de parámetros, y se ajusta como clasificador de tokens (AutoModelForTokenClassification) con una única etiqueta de salida por token. La predicción se obtiene aplicando una sigmoide sobre el logit de la clase 0, de modo que cada token del segundo texto recibe una puntuación continua de diferencia. El autor indica explícitamente que el modelo solo etiqueta el segundo texto del par; para obtener etiquetas del primero hay que hacer una segunda pasada con los textos intercambiados.
+El modelo parte de FacebookAI/xlm-roberta-base, un encoder transformer multilingüe, y se ajusta como modelo de clasificación de tokens con una única etiqueta de salida por token (puntuación de diferencia). La entrada es un par de textos concatenados con el separador de XLM-R; la salida son logits que, tras aplicar sigmoid, dan una puntuación entre 0 y 1 por token del segundo texto. El modelo solo etiqueta el segundo texto del par; para obtener puntuaciones del primero hay que hacer una segunda pasada intercambiando los textos.
 
-El entrenamiento se realizó sobre el dataset jvamvas/sensidiff-wikimatrix, compuesto por pares de WikiMatrix anotados con GPT 5.6 Terra. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un encoder de este tipo). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal; se trata de un ajuste supervisado convencional sobre un encoder preentrenado.
+El entrenamiento se basa en destilación: se anotaron pares de Wikimatrix (dataset ZurichNLP/sensidiff-wikimatrix) con GPT 5.6 Terra, y el encoder aprende a reproducir esas anotaciones token a token. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF/DPO (no aplica a un encoder de clasificación). La innovación principal es precisamente el enfoque SensiDiff: destilar una comparación estructurada de textos en un encoder pequeño y rápido, en lugar de depender de un LLM generativo en tiempo de inferencia.
 
 ## Capacidades
 
-- Predicción de puntuaciones de diferencia semántica a nivel de token para el segundo texto de un par.
-- Localización de divergencias léxicas y semánticas entre dos textos alineados (por ejemplo, original y traducción).
-- Soporte multilingüe potencial heredado de XLM-RoBERTa-base, aunque el autor no especifica la cobertura real.
-- Detección de omisiones, adiciones y sustituciones en pares de textos paralelos.
-- Análisis de calidad de traducción a nivel de palabra.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No es un modelo generativo: no produce texto, solo puntuaciones.
-- No dispone de modo thinking, visión ni audio.
+- Predicción de puntuaciones de diferencia token a token para el segundo texto de un par.
+- Comparación semántica multilingüe (heredada de XLM-R base, aunque los idiomas no se detallan).
+- Detección de divergencias léxicas y semánticas entre dos textos alineados.
+- Útil como señal auxiliar para evaluación de traducciones y post-edición.
+- No soporta tool calling ni function calling (es un encoder de clasificación).
+- No soporta agentes ni razonamiento multi-paso.
+- No genera texto, no tiene modo thinking, visión ni audio.
+- Requiere dos pasadas para obtener puntuaciones de ambos textos de un par.
 
 ## Casos de uso
 
-- Evaluación de traducción automática a nivel de token: dado un par original-traducción, el modelo asigna una puntuación a cada token de la traducción, permitiendo identificar palabras o fragmentos mal traducidos sin revisión manual completa.
-- Control de calidad en pipelines de localización: integrado como paso de validación tras un sistema de MT, marca tokens con puntuaciones altas para revisión humana priorizada.
-- Detección de alucinaciones en paráfrasis: comparando un texto generado con su fuente, las puntuaciones altas señalan contenido añadido o desviado.
-- Análisis de divergencia en corpus paralelos: útil en estudios lingüísticos para cuantificar qué tipos de tokens divergen más entre lenguas.
-- Filtrado de datos de entrenamiento: descartar pares de traducción de baja calidad detectando tokens con diferencia elevada.
-- Auditoría de resúmenes: comparar un resumen con el documento original para localizar afirmaciones no respaldadas.
-- Investigación en evaluación de MT: como componente de métricas interpretables a nivel de palabra, complementando métricas globales como BLEU o COMET.
+- Evaluación de traducciones automáticas: comparar la hipótesis con la referencia y obtener qué tokens de la hipótesis se desvían semánticamente, como señal de calidad a nivel de token.
+- Post-edición asistida: resaltar en la traducción los tokens con mayor puntuación de diferencia para que el revisor humano se centre en ellos.
+- Detección de cambios entre versiones de documentos: comparar dos revisiones de un texto y localizar los tokens que introducen diferencias semánticas.
+- Control de calidad en localización: verificar que una traducción mantiene el contenido de origen token a token antes de publicar.
+- Alineación semántica multilingüe: usar las puntuaciones para estudiar correspondencias entre pares de lenguas en corpus paralelos.
+- Filtrado de datos paralelos: descartar o marcar pares de Wikimatrix con diferencias semánticas altas antes de usarlos para entrenar modelos de traducción.
+- Investigación en evaluación de métricas: usar SensiDiff como componente de métricas de evaluación más finas que BLEU o chrF.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +54,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB (277 M de parámetros × 4 bytes), coherente con el tamaño del repo (1,1 GB).
-- VRAM estimada en fp16: aproximadamente 0,55 GB.
-- Cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para lotes pequeños.
-- GPU recomendadas para alto throughput: A100, H100, L4 o RTX 4090 para procesamiento por lotes de corpus grandes.
-- Opciones de despliegue: Hugging Face Transformers (AutoModelForTokenClassification), vLLM no aplica (no es generativo), TGI no aplica; ONNX Runtime y TorchScript son viables para optimización.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en torno a 1,1 GB en fp32 (277 M de parámetros) y aproximadamente 0,6 GB en fp16.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, RTX 4090, RTX 3090, RTX 3060 o incluso GPUs integradas son suficientes.
+- Cabe en cualquier GPU consumer y en CPU para lotes pequeños.
+- Opciones de despliegue: transformers (AutoModelForTokenClassification), ONNX Runtime, TGI (con soporte de token classification), vLLM no aplica de forma nativa a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, se espera throughput alto en GPU y aceptable en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZurichNLP/sensidiff-xlm-r-base | 277 M | No disponible | Diferencia semántica por token | MIT | Hugging Face |
-| FacebookAI/xlm-roberta-base | 277 M | 512 tokens (referencia de familia) | Representaciones multilingües | MIT | Hugging Face |
-| Modelos tipo COMET / BLEURT | Variable (a menudo >300 M) | Depende del modelo | Evaluación global de MT | Varía | Hugging Face / repos académicos |
+| SensiDiff XLM-R Base | 277 M | no disponible | Diferencia token a token | MIT | Hugging Face |
+| sensidiff-base | no disponible | no disponible | Diferencia token a token | no disponible | Hugging Face |
+| sensidiff-small | no disponible | no disponible | Diferencia token a token | no disponible | Hugging Face |
+| XLM-RoBERTa base | 278 M | 512 | Encoder multilingüe general | MIT | Hugging Face |
 
-La comparación directa con métricas de evaluación de MT como COMET o BLEURT no es posible sin datos de benchmarks publicados por el autor. Sensidiff se distingue por su granularidad a nivel de token frente a las métricas globales.
+Los modelos sensidiff-small y sensidiff-base son las alternativas directas del mismo autor; no se dispone de sus especificaciones en la información proporcionada. XLM-R base es el punto de partida y sirve como referencia de tamaño y arquitectura, pero no realiza la tarea de comparación.
 
 ## Limitaciones y advertencias
 
-- El modelo solo etiqueta el segundo texto del par; obtener etiquetas del primero requiere una segunda pasada con los textos intercambiados, lo que duplica el coste.
-- El entrenamiento se basa en anotaciones automáticas de GPT 5.6 Terra, por lo que puede heredar sesgos y errores del anotador.
-- No se documentan los idiomas cubiertos ni el rendimiento por lengua; el uso en lenguas distintas a las del corpus WikiMatrix es incierto.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de puntuaciones poco fiables en dominios alejados del entrenamiento.
-- No hay benchmarks publicados que permitan estimar su calidad frente a alternativas.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que indica ausencia de validación por la comunidad.
-- No es adecuado para generación de texto, diálogo ni tareas de agente.
+- Solo etiqueta el segundo texto del par; para el primero se necesita una segunda pasada con los textos intercambiados.
+- Es un encoder de clasificación: no genera explicaciones ni texto, solo puntuaciones numéricas.
+- Riesgo de sesgo heredado de XLM-R base y de las anotaciones del LLM utilizado (GPT 5.6 Terra), que pueden reflejar sesgos del anotador.
+- Riesgo de alucinación no aplica en el sentido generativo, pero las puntuaciones pueden ser poco fiables en dominios o idiomas poco representados en Wikimatrix.
+- La longitud de contexto no está documentada; se asume la de XLM-R base, pero no se confirma.
+- Licencia MIT permite uso comercial, pero conviene revisar las condiciones del dataset de entrenamiento y del modelo base.
+- Para producción, validar las puntuaciones en el dominio objetivo antes de usarlas como señal automática de calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZurichNLP/sensidiff-xlm-r-base
-- Dataset de entrenamiento: https://huggingface.co/datasets/jvamvas/sensidiff-wikimatrix
+- Dataset: https://huggingface.co/datasets/ZurichNLP/sensidiff-wikimatrix
+- Modelo relacionado sensidiff-small: https://huggingface.co/ZurichNLP/sensidiff-small
+- Modelo relacionado sensidiff-base: https://huggingface.co/ZurichNLP/sensidiff-base
+- Artículo: https://arxiv.org/abs/2612.05725
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base

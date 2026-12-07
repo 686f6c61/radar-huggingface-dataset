@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "aether",
     "core-ai",
     "apple",
@@ -19,7 +20,7 @@
     "ios",
     "text-generation",
     "base_model:Zyphra/Zamba2-1.2B-Instruct-v2",
-    "base_model:finetune:Zyphra/Zamba2-1.2B-Instruct-v2",
+    "base_model:quantized:Zyphra/Zamba2-1.2B-Instruct-v2",
     "license:apache-2.0",
     "region:us"
   ],

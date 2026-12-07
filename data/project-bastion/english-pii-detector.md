@@ -2,113 +2,118 @@
 
 ## Resumen
 
-english-pii-detector es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en textos en inglés. Lo desarrolla Project-Bastion y se publica bajo licencia Apache-2.0, un punto diferencial frente a alternativas populares como piiranha, que arrastra una licencia CC-BY-NC-ND-4.0 y restringe el uso comercial. El modelo parte de distilroberta-base y cuenta con 81.539.343 parámetros (aproximadamente 82 millones), lo que lo sitúa en la categoría de modelos pequeños y desplegables en CPU.
+english-pii-detector es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en textos en inglés. Lo desarrolla Project-Bastion y se construye sobre distilroberta-base, un transformer encoder de tipo RoBERTa destilado. Con 81,5 millones de parámetros, su objetivo es localizar y etiquetar fragmentos sensibles (nombres, correos, teléfonos, direcciones, números de la seguridad social, tarjetas, contraseñas, usuarios, fechas de nacimiento, permisos de conducir, IPs, cuentas bancarias, identificadores y secretos) para poder redactarlos o anonimizarlos en pipelines de privacidad.
 
-El modelo resuelve un problema concreto: localizar y etiquetar datos sensibles (nombres, correos, teléfonos, direcciones, SSN, tarjetas, contraseñas, nombres de usuario, fechas de nacimiento, carnés de conducir, IPs, cuentas bancarias, números de identificación y secretos/API keys) para poder enmascararlos o redactarlos antes de que el texto salga de un sistema. Su relevancia actual reside en que ofrece una puntuación superior a piiranha y a gliner_multi_pii en tres benchmarks públicos de PII, con un tamaño reducido y una licencia permisiva que facilita su integración en productos comerciales.
+El modelo resulta relevante porque ofrece una licencia Apache-2.0 permisiva, a diferencia de alternativas populares como piiranha (CC-BY-NC-ND-4.0), y declara superar a piiranha y a gliner_multi_pii en tres benchmarks públicos de PII. Además, con solo 82M de parámetros y versiones ONNX (int8 de 83 MB y fp32 de 326 MB), está pensado para ejecutarse localmente, incluso en el navegador mediante transformers.js, sin que el texto salga del dispositivo.
 
-La arquitectura es un transformer encoder (DistilRoBERTa) afinado para token classification, con un contexto máximo de 256 tokens por ventana y procesamiento por ventanas solapadas para textos largos. Se distribuye en formato safetensors y ONNX (fp32 e int8), con una demo estática que ejecuta el modelo en el navegador vía transformers.js.
+La ventana de contexto efectiva es de 256 tokens, con procesamiento por ventanas solapadas (stride de 64) para textos más largos. Es un modelo monolingüe (inglés) y de tamaño pequeño, orientado a tareas de redacción y cumplimiento de privacidad más que a generación de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilRoBERTa), token classification |
+| Arquitectura | Transformer encoder (DistilRoBERTa, base distilroberta-base) |
 | Parametros totales | 81.539.343 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens por ventana; textos largos con ventanas solapadas (stride=64) |
-| Tipos de cuantizacion | ONNX fp32 (326 MB) y ONNX weight-only int8 (83 MB) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (ventanas solapadas con stride de 64) |
+| Tipos de cuantizacion | int8 (weight-only, ONNX) y fp32 (ONNX); pesos PyTorch en safetensors |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (model.onnx, model_quantized.onnx) |
+| Formato de pesos | safetensors, ONNX (model_quantized.onnx int8, model.onnx fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un DistilRoBERTa (destilación de RoBERTa, a su vez variante de BERT) con una cabeza de clasificación de tokens para etiquetado NER. Se entrenó sobre los splits de entrenamiento de tres datasets: las partes en inglés de gretelai/synthetic_pii_finance_multilingual (Apache-2.0), gretelai/gretel-pii-masking-en-v1 (Apache-2.0) y nvidia/Nemotron-PII (CC-BY-4.0). No se detalla en la información disponible el número exacto de tokens de entrenamiento, la composición precisa del dataset ni si se aplicaron técnicas de RLHF o DPO; al tratarse de un modelo encoder de token classification, el ajuste fino supervisado es el enfoque esperable, pero no se confirma explícitamente.
+El modelo es un clasificador de tokens basado en distilroberta-base, un encoder transformer de tipo RoBERTa destilado. La cabeza de clasificación predice, para cada token, una de 14 etiquetas: NAME, EMAIL, PHONE, ADDRESS, SSN, CARD, PASSWORD, USERNAME, DOB, DRIVER, IP, ACCOUNT, ID_NUM y SECRET. Los textos que superan los 256 tokens se procesan en ventanas solapadas con un stride de 64 para no perder entidades en los límites.
 
-La innovación técnica destacable no está en la arquitectura (es un encoder estándar) sino en la ingeniería de despliegue y en la evaluación: se ofrecen pesos ONNX cuantizados a int8 que, según el autor, coinciden con PyTorch en el 99,97 % de los tokens (y el fp32 en el 100 % sobre 40 documentos comprobados), lo que permite inferencia en CPU y en navegador. El etiquetado se organiza en 14 grupos (NAME, EMAIL, PHONE, ADDRESS, SSN, CARD, PASSWORD, USERNAME, DOB, DRIVER, IP, ACCOUNT, ID_NUM, SECRET) y la evaluación se hace a nivel de carácter con micro F1 sobre los 9 grupos compartidos con los modelos comparados.
+El entrenamiento utiliza las particiones de entrenamiento de gretelai/synthetic_pii_finance_multilingual (parte en inglés), gretelai/gretel-pii-masking-en-v1, nvidia/Nemotron-PII y Project-Bastion/log-pii-synthetic (líneas de log sintéticas). La evaluación se realiza sobre las particiones de test de esos mismos conjuntos. La revisión `v1` corresponde a la primera entrega, entrenada sin datos de estilo log. No se detalla en la información disponible el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO (poco habituales en un modelo de clasificación de tokens).
 
 ## Capacidades
 
-- Detección de PII en inglés: nombres, correos electrónicos, teléfonos, direcciones, SSN, números de tarjeta, contraseñas, nombres de usuario, fechas de nacimiento, carnés de conducir, IPs, cuentas bancarias, números de identificación y secretos/API keys/PINs.
-- Etiquetado a nivel de token con 14 grupos de entidades, apto para redacción y enmascaramiento automático.
-- Procesamiento de textos largos mediante ventanas solapadas (stride=64) sobre el límite de 256 tokens.
-- Inferencia en CPU y en navegador gracias a los pesos ONNX int8 (unos 83 MB) y a la demo con transformers.js.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un modelo discriminativo de etiquetado, no generativo.
-- Capacidad multilingüe: no; solo inglés (el autor remite al modelo multilingual-pii-detector para otros idiomas y para IBANs).
+- Detección y etiquetado de entidades PII en inglés: nombres, correos electrónicos, teléfonos, direcciones, SSN, tarjetas, contraseñas, nombres de usuario, fechas de nacimiento, permisos de conducir, IPs, cuentas bancarias, identificadores y secretos/API keys/PINs.
+- Clasificación a nivel de carácter para delimitar con precisión los fragmentos a redactar.
+- Procesamiento de textos largos mediante ventanas solapadas (stride de 64).
+- Detección en texto de estilo log (correo, teléfono, SSN, tarjeta, usuario e IP).
+- Ejecución local en navegador mediante transformers.js y ONNX int8.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales (visión o audio); es un modelo exclusivamente de clasificación de tokens.
+- Capacidad multilingüe: no, solo inglés (existe un modelo hermano multilingüe de Project-Bastion).
 
 ## Casos de uso
 
-- Redacción de logs y trazas antes de enviarlas a un sistema de observabilidad: se pasa cada línea por el pipeline de token classification y se sustituyen las entidades detectadas por etiquetas como [EMAIL] o [PHONE], evitando filtrar datos personales a herramientas de terceros.
-- Cumplimiento y anonimización previa a almacenamiento: en pipelines de ingesta de documentos en inglés, el modelo actúa como paso de scrubbing antes de persistir texto en bases de datos o data lakes sujetos a RGPD u otras normativas.
-- Enmascaramiento en atención al cliente: procesar transcripciones de chat o correo en inglés para eliminar nombres, correos y teléfonos antes de que el texto se use para analítica o se envíe a un LLM externo.
-- Protección de datos en entornos de desarrollo: detectar API keys, contraseñas y secretos en textos copiados a tickets, wikis o prompts, gracias a las etiquetas SECRET y PASSWORD, con F1 de 0,980 en PASSWORD sobre Nemotron-PII.
-- Preprocesado para entrenamiento de modelos: limpiar corpus en inglés de PII antes de usarlos para fine-tuning, reduciendo el riesgo de memorización de datos personales.
-- Despliegue en el navegador o en el edge: al caber en unos 83 MB en int8 y ejecutarse con ONNX Runtime o transformers.js, permite redactar texto localmente sin que salga del dispositivo del usuario, útil en herramientas de escritorio o extensiones.
-- Filtrado en formularios y aplicaciones: validar o señalar en tiempo real la presencia de datos sensibles en campos de texto libre antes de su envío.
+- Redacción de PII en logs de aplicaciones: el modelo detecta correos, teléfonos, SSN, tarjetas, usuarios e IPs en líneas de log (F1 de 0,949 en texto sintético de estilo log) para sustituirlos por marcadores antes de almacenarlos o enviarlos a sistemas de observabilidad.
+- Cumplimiento de privacidad en pipelines de datos: preprocesado de documentos en inglés para eliminar datos personales antes de entrenar modelos o compartir datasets, aprovechando su licencia Apache-2.0 para uso comercial.
+- Enmascarado en atención al cliente: redacción automática de conversaciones y tickets antes de su análisis o archivo, aunque conviene validar la recall en textos reales de chat.
+- Anonimización de documentos financieros: detección de cuentas, tarjetas e identificadores en extractos y formularios en inglés, con la advertencia de que es más débil en números de tarjeta y direcciones.
+- Filtrado de secretos en repositorios y textos: la etiqueta SECRET permite localizar API keys y PINs en contenido textual antes de publicarlo.
+- Ejecución en el navegador o en el borde: gracias al ONNX int8 de 83 MB, puede integrarse en aplicaciones web que redactan texto localmente sin enviar datos a un servidor.
+- Preprocesado para modelos generativos: redactar PII de prompts y contextos antes de enviarlos a un LLM de mayor tamaño, reduciendo la exposición de datos sensibles.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (micro F1 a nivel de carácter, sobre los 9 grupos compartidos; documentos tomados en orden de hash fijo de cada split de test):
+Resultados declarados por el autor (micro F1 a nivel de carácter, sobre los grupos comunes a los tres modelos). Los datos proceden del model-index y de la model card; no están verificados de forma independiente.
 
 | Benchmark | english-pii-detector | piiranha | gliner_multi_pii |
 |---|---|---|---|
 | nvidia/Nemotron-PII test (1.000 docs) | 0,976 | 0,780 | 0,871 |
 | gretelai/gretel-pii-masking-en-v1 test (1.000 docs) | 0,967 | 0,706 | 0,846 |
-| gretelai/synthetic_pii_finance_multilingual test, inglés (1.000 docs) | 0,900 | 0,685 | 0,650 |
+| gretelai/synthetic_pii_finance_multilingual test, inglés (1.000 docs) | 0,902 | 0,685 | 0,650 |
+| Texto estilo log (3.000 líneas sintéticas) | 0,949 | 0,423 | 0,615 |
 
 F1 por grupo en nvidia/Nemotron-PII:
 
-| Grupo | english-pii-detector | piiranha | gliner_multi_pii |
+| Grupo | Este modelo | piiranha | gliner_multi_pii |
 |---|---|---|---|
 | NAME | 0,984 | 0,788 | 0,572 |
-| EMAIL | 0,999 | 0,739 | 0,985 |
-| PHONE | 0,956 | 0,764 | 0,945 |
-| ADDRESS | 0,890 | 0,840 | 0,833 |
+| EMAIL | 0,998 | 0,739 | 0,985 |
+| PHONE | 0,958 | 0,764 | 0,945 |
+| ADDRESS | 0,887 | 0,840 | 0,833 |
 | SSN | 0,981 | 0,800 | 0,989 |
 | CARD | 0,913 | 0,931 | 0,945 |
-| PASSWORD | 0,980 | 0,455 | 0,779 |
-| USERNAME | 0,992 | 0,660 | 0,807 |
+| PASSWORD | 0,983 | 0,455 | 0,779 |
+| USERNAME | 0,991 | 0,660 | 0,807 |
 | DOB | 1,000 | 0,939 | 0,989 |
 
-El autor advierte que estos resultados son sobre documentos sintéticos y que parte de la ventaja frente a los competidores se debe a entrenamiento in-domain (el modelo se entrenó con los splits de train de esos mismos datasets), por lo que el rendimiento en texto real puede ser inferior.
+El autor advierte de que parte de la ventaja se debe a entrenamiento en dominio, ya que el modelo se entrenó con las particiones de entrenamiento de esos mismos conjuntos, y de que todas las pruebas son documentos sintéticos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el modelo fp32 ocupa unos 326 MB y la versión int8 unos 83 MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1060 en adelante, RTX 3060/4090, etc.) acelera la inferencia, pero no es necesaria.
-- Cabe en consumer GPU: sí, en cualquier GPU con al menos ~1 GB de memoria libre; también en dispositivos móviles y navegador.
-- Opciones de despliegue: transformers (pipeline de token-classification), ONNX Runtime (fp32 e int8), transformers.js para navegador; compatible con servidores de inferencia estándar basados en transformers. No se menciona soporte específico de vLLM, llama.cpp, Ollama o TGI (son para modelos generativos).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor indica únicamente que int8 coincide con PyTorch en el 99,97 % de los tokens y fp32 en el 100 % sobre 40 documentos.
+- VRAM estimada: muy baja. El modelo ONNX int8 ocupa 83 MB y el fp32 326 MB; la inferencia puede ejecutarse con menos de 1 GB de memoria en la mayoría de configuraciones.
+- GPU recomendadas: no requiere GPU dedicada. Funciona en CPU y en cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) sin problemas de memoria.
+- Cabe en cualquier GPU consumer e incluso en dispositivos de borde y en el navegador.
+- Opciones de despliegue: transformers (pipeline de token-classification), onnxruntime, transformers.js para navegador. No se mencionan integraciones específicas con vLLM, TGI o llama.cpp (este último no aplica a un encoder de clasificación).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Descargas (HF) | F1 Nemotron-PII |
+| Modelo | Parámetros | Contexto | Licencia | F1 (Nemotron-PII) | Disponibilidad |
 |---|---|---|---|---|---|
-| Project-Bastion/english-pii-detector | ~82 M | 256 tokens/ventana | Apache-2.0 | 44 | 0,976 |
-| iiiorg/piiranha-v1-detect-personal-information | no disponible | no disponible | CC-BY-NC-ND-4.0 | ~247k | 0,780 |
-| urchade/gliner_multi_pii-v1 | no disponible | no disponible | no disponible | ~89k | 0,871 |
-| Project-Bastion/multilingual-pii-detector | no disponible (mayor, ~3x) | no disponible | no disponible | no disponible | iguala a este en Nemotron-PII |
+| english-pii-detector | 81,5M | 256 tokens | Apache-2.0 | 0,976 | Hugging Face, ONNX, demo en navegador |
+| iiiorg/piiranha-v1-detect-personal-information | no disponible | no disponible | CC-BY-NC-ND-4.0 | 0,780 | Hugging Face (247k descargas) |
+| urchade/gliner_multi_pii-v1 | no disponible | no disponible | no disponible | 0,871 | Hugging Face (89k descargas) |
+| Project-Bastion/multilingual-pii-detector | no disponible | no disponible | no disponible | iguala el score en Nemotron-PII según el autor | Hugging Face (modelo hermano multilingüe) |
 
-El modelo destaca por su licencia permisiva frente a piiranha (que prohíbe uso comercial y obras derivadas), por su tamaño reducido y por su mayor F1 global en los tres benchmarks, aunque pierde frente a gliner_multi_pii en CARD y SSN en Nemotron-PII. El modelo multilingual de la misma familia es unas tres veces mayor y cubre más idiomas.
+La ventaja principal de english-pii-detector frente a piiranha es la licencia Apache-2.0 (frente a CC-BY-NC-ND-4.0, que restringe el uso comercial) y un tamaño menor que el modelo multilingüe de la misma familia, con un rendimiento declarado superior en los benchmarks citados.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no cubre otros idiomas ni IBANs; el autor remite al modelo multilingual para esos casos.
-- Punto débil en números de tarjeta y direcciones: F1 de 0,913 en CARD y 0,890 en ADDRESS, por debajo de gliner_multi_pii en CARD; conviene verificar recall en texto propio antes de usarlo con fines de cumplimiento.
-- Riesgo de falsos negativos y positivos: al ser un clasificador, puede dejar pasar PII no vista en entrenamiento o marcar como PII texto inocente; no debe ser el único control en flujos regulados.
-- Evaluación sobre datos sintéticos: los benchmarks son documentos sintéticos y parte de la ventaja es in-domain; el rendimiento en texto real puede ser inferior.
-- Contexto limitado a 256 tokens por ventana: textos largos requieren ventanas solapadas (stride=64), lo que añade complejidad y posible duplicación de entidades en los bordes.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base (distilroberta-base) también es Apache-2.0; los datos de entrenamiento incluyen Nemotron-PII bajo CC-BY-4.0, cuyos términos de atribución conviene revisar.
-- Sin garantías de exactitud: el autor no verifica los resultados (verified: false en el model-index) y no se han publicado métricas de latencia o throughput.
+- Entrenado y evaluado principalmente con documentos sintéticos; el rendimiento en texto real puede ser inferior.
+- Parte de la ventaja en los benchmarks se debe a entrenamiento en dominio (mismos conjuntos de datos para entrenamiento y test).
+- Es más débil en números de tarjeta y direcciones; el autor recomienda comprobar la recall en textos propios antes de usarlo con fines de cumplimiento.
+- En fragmentos cortos de estilo chat puede perder parte de un nombre o dividir números de tarjeta o IBAN; el modelo multilingüe de la familia es más fiable en ese escenario.
+- Solo admite inglés; no cubre otros idiomas.
+- Ventana de contexto de 256 tokens, con posible pérdida de entidades en los límites pese al solapamiento.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación.
+- No se detallan sesgos específicos en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las licencias de los datos de entrenamiento (Nemotron-PII es CC-BY-4.0).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Project-Bastion/english-pii-detector
-- Demo en el navegador: https://huggingface.co/spaces/Project-Bastion/english-pii-detector-demo
-- Modelo multilingual de la misma familia: https://huggingface.co/Project-Bastion/multilingual-pii-detector
+- Demo en navegador: https://huggingface.co/spaces/Project-Bastion/english-pii-detector-demo
+- Modelo hermano multilingüe: https://huggingface.co/Project-Bastion/multilingual-pii-detector
 - Modelo base: https://huggingface.co/distilbert/distilroberta-base
 - Dataset nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
 - Dataset gretelai/gretel-pii-masking-en-v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
 - Dataset gretelai/synthetic_pii_finance_multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
+- Dataset Project-Bastion/log-pii-synthetic: https://huggingface.co/datasets/Project-Bastion/log-pii-synthetic
 - Modelo comparado piiranha: https://huggingface.co/iiiorg/piiranha-v1-detect-personal-information
 - Modelo comparado gliner_multi_pii: https://huggingface.co/urchade/gliner_multi_pii-v1

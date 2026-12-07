@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "yasono-enpitsu/Qwen4-35B-A3B-Heretic-v2-AikimiHead-JA-LPFja-x3.5-GGUF",
+  "slug": "yasono-enpitsu-qwen4-35b-a3b-heretic-v2-aikimihead-ja-lpfja-x3-5-gguf",
+  "author": "yasono-enpitsu",
+  "url": "https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Heretic-v2-AikimiHead-JA-LPFja-x3.5-GGUF",
+  "created_at": "2026-12-07T06:44:43.000Z",
+  "updated_at": "2026-12-07T06:45:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "qwen4",
+    "japanese",
+    "uncensored",
+    "ja",
+    "en",
+    "base_model:Aikimi/Qwen4-35B-A3B-JP-GGUF",
+    "base_model:quantized:Aikimi/Qwen4-35B-A3B-JP-GGUF",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 446571248,
+  "parameters_human": "446.6M",
+  "storage_bytes": 902822144,
+  "storage_human": "903 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B, OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF, Aikimi/Qwen4-35B-A3B-JP-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

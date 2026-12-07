@@ -2,99 +2,101 @@
 
 ## Resumen
 
-GigaAM-v4 Core ML FP16 es una conversión del modelo de reconocimiento automático del habla ai-sage/GigaAM-v4 al formato Core ML de Apple, optimizada para ejecutarse en Apple Silicon (incluida la Neural Engine). El trabajo lo publica el usuario ilsvls como conversión independiente, sin reentrenamiento: se parte del checkpoint RNNT original y se transforma a FP16 para su despliegue nativo en macOS.
+GigaAM-v4 Core ML FP16 es una conversión del checkpoint RNNT de ai-sage/GigaAM-v4 al formato Core ML, empaquetada para su ejecución nativa en Apple Silicon. La publica el usuario ilsvls como un artefacto completo e independiente de aplicación: incluye el encoder acústico, las cabezas RNNT en variantes raw y e2e, el tokenizador, la extracción de features y un módulo VAD. El objetivo es permitir el reconocimiento automático de voz en local sobre el Neural Engine y la GPU de los chips de Apple, sin depender de servicios en la nube ni de frameworks de terceros.
 
-El modelo resuelve la transcripción de voz a texto en ruso e inglés con marcas de tiempo, empaquetando en un único repositorio de 0,50 GB el codificador acústico, las cabezas RNNT (raw y end-to-end), el tokenizador, la extracción de características y un detector de actividad de voz (VAD). Su relevancia radica en que permite ejecutar un ASR RNNT completo de forma local y portable en equipos Apple, sin depender de servicios en la nube.
+El modelo resuelve el problema de desplegar un ASR de calidad en macOS con aceleración por hardware nativa. Frente a alternativas como Whisper, el autor reporta un WER del 9,45% en 272 clips cortos y del 17,45% en cinco grabaciones largas (unos 63 minutos), medido en un M3 Pro con macOS 27.2.1. Son cifras de una prueba técnica local del propio autor, no un benchmark oficial del modelo original.
 
-La conversión mantiene la licencia MIT del modelo original y se distribuye con un manifiesto de checksums y una especificación de formato (FORMAT.md, release.json) pensada para integrarse en runtimes nativos compatibles con GigaAM. No se trata de un modelo nuevo, sino de un artefacto de despliegue derivado de GigaAM-v4.
+La relevancia actual reside en la combinación de tamaño reducido (0,50 GB), licencia MIT y soporte de dos idiomas (ruso e inglés) con marcas de tiempo válidas en todas las pruebas. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión FP16 sin reentrenamiento del checkpoint original de GigaAM-v4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNNT (transducer) convertido a Core ML; codificador acústico portable |
+| Arquitectura | RNNT (transducer) sobre encoder acústico, convertido a Core ML |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (perfil de 1024 frames mel) |
-| Tipos de cuantizacion | FP16 (conversión del checkpoint original) |
+| Longitud de contexto | no disponible; perfil de 1024 frames mel |
+| Tipos de cuantizacion | FP16 (única variante publicada en este repo) |
 | Idiomas soportados | ruso (ru), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | Core ML (repo de 0,50 GB); modelo base en formato original de GigaAM |
+| Formato de pesos | Core ML (paquete .mlpackage/.mlmodelc); no safetensors ni GGUF |
+| Tamano del repositorio | 0,50 GB |
+| Modelo base | ai-sage/GigaAM-v4 (revisión 9fe3ebf50c9e0cce5eed60d546938632238b6a96) |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un RNNT (Recurrent Neural Network Transducer), una arquitectura de ASR formada por un codificador acústico, un predictor y una capa de unión que produce la distribución sobre tokens. La conversión a Core ML expone el codificador acústico como componente portable y conserva las cabezas RNNT en dos variantes (raw y end-to-end), además del tokenizador, la extracción de features mel y el VAD.
+La arquitectura subyacente es un modelo transducer (RNNT) con encoder acústico y cabezas de predicción conjunta, tal como se distribuye en el checkpoint original de GigaAM-v4. La conversión a Core ML preserva el encoder como componente portable y expone dos variantes de cabeza RNNT: raw y e2e. El proceso es una conversión de pesos a FP16 sin reentrenamiento ni ajuste fino posterior.
 
-No se ha realizado reentrenamiento ni ajuste fino: la conversión parte del checkpoint ai-sage/GigaAM-v4 (revisión upstream `9fe3ebf50c9e0cce5eed60d546938632238b6a96`) y únicamente cambia el formato y la precisión a FP16. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo original; esa información correspondería a la ficha de ai-sage/GigaAM-v4. El perfil declarado es de 1024 frames mel.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo original empleó RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. El artefacto incluye tokenizador, pipeline de extracción de features mel y un módulo de detección de actividad de voz (VAD), lo que lo convierte en un paquete de inferencia autocontenido.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en ruso e inglés.
-- Salida con marcas de tiempo: en las pruebas locales todas las transcripciones devolvieron timestamps válidos.
-- Dos cabezas RNNT: raw y end-to-end.
-- Detección de actividad de voz (VAD) incluida en el paquete.
-- Tokenizador y extracción de características mel integrados en el repositorio.
-- Ejecución nativa en Apple Silicon con soporte de Neural Engine (ANE).
-- Procesamiento por lotes de clips cortos y de grabaciones largas (probado con grabaciones de ~63 minutos en conjunto).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Reconocimiento automático de voz (ASR) en ruso e inglés.
+- Salida con marcas de tiempo: según el autor, todas las peticiones de prueba devolvieron timestamps válidos.
+- Dos cabezas de decodificación RNNT (raw y e2e) para distintos modos de inferencia.
+- Detección de actividad de voz integrada (VAD) para segmentar audio antes de transcribir.
+- Extracción de features mel incluida en el paquete, con perfil de 1024 frames.
+- Ejecución nativa en Apple Silicon con aceleración por Neural Engine (ANE) y GPU.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni razonamiento multi-paso; es un modelo exclusivamente de transcripción.
 
 ## Casos de uso
 
-- Transcripción local de notas de voz en macOS: el paquete Core ML permite dictar y transcribir sin enviar audio a la nube, usando el codificador y el tokenizador incluidos.
-- Subtitulado con marcas de tiempo: al devolver timestamps válidos, es adecuado para generar subtítulos alineados temporalmente en vídeos y reuniones.
-- Actas de reuniones largas: las pruebas con grabaciones de aproximadamente 63 minutos y el VAD integrado permiten segmentar y transcribir sesiones extensas.
-- Aplicaciones de dictado nativas: la conversión está pensada para integrarse en runtimes GigaAM nativos, como el caso de la app Dictate it citada por el autor.
-- Procesamiento por lotes de archivos de audio: un pipeline local puede recorrer directorios de clips cortos y generar transcripciones en lote con el modelo FP16.
-- Transcripción bilingüe ruso-inglés: útil en entornos donde se mezclan ambos idiomas, aunque la model card no detalla el comportamiento en code-switching.
-- Prototipado en Apple Silicon: sirve para evaluar ASR RNNT en M-series antes de decidir un despliegue en producción.
+- Dictado por voz en macOS: el paquete está pensado para integrarse en aplicaciones de dictado nativas; su tamaño de 0,50 GB y la aceleración ANE permiten transcripción en tiempo real sin conexión.
+- Transcripción de reuniones y notas de voz: el VAD incluido segmenta el audio y el encoder procesa clips largos; el autor reportó marcas de tiempo válidas en grabaciones de hasta 63 minutos.
+- Subtitulado local de contenido en ruso e inglés: la salida con timestamps facilita la generación de subtítulos alineados temporalmente sin enviar audio a servidores externos.
+- Asistentes de voz embebidos en apps de Apple: al ser un paquete Core ML independiente de la aplicación, se puede distribuir dentro de un binario y ejecutar en el dispositivo, preservando la privacidad del usuario.
+- Investigación en ASR sobre hardware Apple: sirve como referencia para comparar el rendimiento de RNNT frente a transformers tipo Whisper en el Neural Engine, con una línea base publicada por el autor (Turbo Core AI).
+- Procesamiento por lotes de archivos de audio: la naturaleza offline del modelo permite transcribir archivos almacenados en lote en equipos Mac sin coste de API.
+- Evaluación de pipelines de VAD más ASR: el paquete incluye ambos componentes, lo que facilita experimentar con segmentación previa a la transcripción.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son pruebas locales del autor, no benchmarks oficiales.
+Los únicos datos disponibles son las pruebas locales del autor en un M3 Pro con macOS 27.2.1, sobre un corpus técnico propio y no oficial.
 
-| Prueba | Condiciones | WER |
+| Prueba | GigaAM-v4 Core ML FP16 | Whisper large-v3-turbo Core AI (línea base del autor) |
 |---|---|---|
-| 272 clips cortos de voz | M3 Pro, macOS 27.2.1 | 9,45 % |
-| Cinco grabaciones completas (~63 min) | M3 Pro, macOS 27.2.1 | 17,45 % |
+| WER en clips cortos (272 clips) | 9,45% | 17,60% (petición fallida contada como error) |
+| WER en grabaciones largas (5 grabaciones, ~63 min) | 17,45% | 15,61% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo ASR. Tampoco se ofrecen cifras de latencia o throughput.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni WER sobre LibriSpeech/Common Voice) en la información disponible. El autor indica explícitamente que se trata de una prueba de ingeniería local y no de un benchmark oficial.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en Apple Silicon con memoria unificada. El repositorio ocupa 0,50 GB en FP16.
-- GPU recomendadas: Apple Silicon (probado en M3 Pro). No hay datos para A100, H100 ni RTX 4090, ya que el formato Core ML está orientado a hardware Apple.
-- Cabe en equipos consumer Apple: sí, por tamaño y formato; se desconoce el requisito mínimo de memoria unificada.
-- Opciones de despliegue: Core ML con un runtime nativo compatible con GigaAM; se requiere descargar el repositorio en una revisión fijada y verificar el manifiesto SHA-256.
-- Latencia y throughput: no disponibles.
+- VRAM/espacio: el repositorio ocupa 0,50 GB; la huella en memoria unificada de Apple Silicon será del orden de ese tamaño más los buffers de inferencia, aunque no se publica una cifra exacta.
+- Hardware objetivo: chips de Apple Silicon (probado en M3 Pro). La conversión está orientada al Neural Engine y a la GPU integrada.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica; el formato Core ML está pensado para hardware Apple.
+- Despliegue: requiere un runtime nativo compatible con GigaAM; el autor remite a FORMAT.md y release.json para la interfaz del modelo y las sumas de verificación. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato.
+- Latencia y throughput: no disponibles; el autor no publica cifras de velocidad, solo de precisión.
+- Integridad: manifiesto SHA-256 `ba5c7e00c23ac2ad5e1bc320c5493b07a0edaf8bdf0d054d4901fa78a3767192`; se recomienda descargar en una revisión fijada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| ilsvls/gigaam-v4-coreml | RNNT, Core ML FP16 | ru, en | Core ML | MIT | Conversión local para Apple Silicon; 0,50 GB |
-| ai-sage/GigaAM-v4 | RNNT | ru, en | Original | MIT | Modelo base; sin datos de tamaño en la información disponible |
-| ilsvls/gigaam-v4-coreai | RNNT, Core AI | ru, en | Core AI | MIT | Conversión alternativa del mismo modelo base |
-| ilsvls/gigaam-multilingual-v2-coreml | ASR, Core ML | multilingüe | Core ML | MIT | Conversión de otra variante GigaAM; detalles no disponibles |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Rendimiento reportado |
+|---|---|---|---|---|---|---|
+| GigaAM-v4 Core ML FP16 (este) | no disponible | perfil 1024 frames mel | ru, en | MIT | Core ML | 9,45% WER corto / 17,45% WER largo (prueba local) |
+| Whisper large-v3-turbo Core AI (línea base del autor) | no disponible | no disponible | multilingüe | MIT (Whisper) | Core ML | 17,60% WER corto / 15,61% WER largo (prueba local) |
+| ai-sage/GigaAM-v4 (original) | no disponible | no disponible | ru, en | MIT | pesos originales | no disponible en esta ficha |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la información proporcionada.
+La comparación directa con otros ASR de referencia (Whisper, Parakeet, etc.) no está disponible en la información proporcionada. La única comparación publicada es la línea base del propio autor sobre su corpus técnico local.
 
 ## Limitaciones y advertencias
 
-- Solo cubre ruso e inglés; no se documenta soporte de otros idiomas ni de code-switching.
-- Los WER de 9,45 % y 17,45 % proceden de pruebas locales del autor en un único equipo y no constituyen un benchmark oficial.
-- El WER se degrada notablemente en grabaciones largas frente a clips cortos (17,45 % frente a 9,45 %).
-- Requiere un runtime nativo compatible con GigaAM; no es un paquete autónomo ejecutable por sí solo.
-- Es una conversión independiente, no oficial, del modelo ai-sage/GigaAM-v4; posibles errores de conversión no están cubiertos por el equipo original.
-- Riesgo de alucinación y errores en audio con ruido, acentos o solapamiento de hablantes: no cuantificado en la información disponible.
-- Licencia MIT permite uso comercial, pero conviene conservar la atribución al equipo GigaAM y revisar los términos del modelo base.
-- Se recomienda descargar una revisión fijada y verificar el SHA-256 del manifiesto antes de desplegar.
+- Solo cubre ruso e inglés; no se documenta soporte de otros idiomas.
+- Los WER publicados provienen de un corpus técnico local del autor y no de un benchmark estándar, por lo que no son directamente comparables con cifras de terceros.
+- El rendimiento en grabaciones largas (17,45%) es peor que en clips cortos (9,45%) y que la línea base Whisper en ese mismo escenario, según los datos del autor.
+- Requiere un runtime nativo compatible con GigaAM; no es un paquete listo para usar con frameworks ASR convencionales.
+- El formato Core ML limita su uso a hardware Apple; no es desplegable en GPUs NVIDIA ni en servidores Linux convencionales.
+- Es una conversión FP16 sin reentrenamiento: hereda los sesgos y errores del checkpoint original, sobre los que no hay información en esta ficha.
+- Riesgo de alucinación en audio con ruido, silencios largos o habla solapada, común en modelos ASR; el VAD incluido mitiga parte del problema pero no lo elimina.
+- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base ai-sage/GigaAM-v4 antes de un uso comercial a gran escala.
+- El repositorio tiene muy pocas descargas y ningún like en el momento de la consulta; no hay validación comunitaria independiente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ilsvls/gigaam-v4-coreml
 - Modelo base: https://huggingface.co/ai-sage/GigaAM-v4
+- Línea base Whisper large-v3-turbo Core AI: https://huggingface.co/ilsvls/whisper-large-v3-turbo-coreai-pal8-ane
 - Conversión Multilingual-v2 Core ML: https://huggingface.co/ilsvls/gigaam-multilingual-v2-coreml
 - Conversión Multilingual-v2 Core AI: https://huggingface.co/ilsvls/gigaam-multilingual-v2-coreai
 - Conversión v4 Core AI: https://huggingface.co/ilsvls/gigaam-v4-coreai
-- Documentación de formato: FORMAT.md (incluido en el repositorio)
-- Manifiesto y checksums: release.json (incluido en el repositorio)

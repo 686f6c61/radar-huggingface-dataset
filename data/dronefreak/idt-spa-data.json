@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "dronefreak/idt-spa-data",
+  "slug": "dronefreak-idt-spa-data",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/idt-spa-data",
+  "created_at": "2026-12-07T06:36:17.000Z",
+  "updated_at": "2026-12-07T06:36:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "image-restoration",
+    "deraining",
+    "idt",
+    "transformer",
+    "community-mirror",
+    "image-to-image",
+    "dataset:dronefreak/SPA-Data",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16416463,
+  "parameters_human": "16.4M",
+  "storage_bytes": 132654698,
+  "storage_human": "133 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AI-powered route optimization is transforming logistics",
+      "url": "https://www.here.com/learn/blog/ai-route-optimization",
+      "snippet": "Oct 4, 2023 · How is AI used in route optimization today? So how are these calculations made? At HERE, anonymous probe data is …Read more"
+    },
+    {
+      "title": "Revolutionizing Route Optimization Systems with Artificial Intelligence ...",
+      "url": "https://ijcsmc.com/docs/papers/February2025/V14I2202511.pdf",
+      "snippet": "The study demonstrates that intelligent automation and data-driven decision-making are key to achieving smarter, more sustainable …Read more"
+    }
+  ]
+}

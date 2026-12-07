@@ -2,85 +2,104 @@
 
 ## Resumen
 
-OFL-27B-Uncensored-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo base OFL-27B-Uncensored, desarrollado por OpenferenceLabs y convertido por el usuario mradermacher. Se trata de una version "uncensored" (sin los filtros de rechazo tipicos de los modelos alineados) de un modelo de 27.320.697.856 parametros (aproximadamente 27,3 mil millones), orientada a generacion de texto conversacional sin restricciones de contenido. La ficha del modelo en Hugging Face no proporciona informacion sobre la arquitectura interna, los datos de entrenamiento ni los idiomas soportados.
+OFL-27B-Uncensored-i1-GGUF es una colección de cuantizaciones GGUF con calibración imatrix del modelo OpenferenceLabs/OFL-27B-Uncensored, publicada por mradermacher. El modelo base es un derivado de la familia Qwen3 de 27B parámetros (27.320.697.856 parámetros reales según los safetensors del repositorio) que ha sido sometido a un proceso de "abliteration" y ajuste orientado a rol y a identidad personalizada, eliminando parte de los mecanismos de rechazo del modelo original.
 
-El valor principal de este repositorio reside en que ofrece el modelo en multiples niveles de cuantizacion (desde IQ1_S hasta Q6_K, pasando por Q4_0, Q4_1 y variantes K-quant e I-quant), lo que permite ejecutarlo en hardware muy diverso. Las cuantizaciones se han generado con pesos ponderados mediante imatrix, una tecnica que mejora la calidad de los formatos de baja precision al calibrar la cuantizacion con un dataset representativo.
+La relevancia de esta ficha radica en que se trata de un modelo descensurado de gran tamaño (27B) con cuantizaciones de 2 a 6 bits, lo que permite ejecutarlo en hardware de consumo de gama alta (a partir de 11,3 GB en i1-Q2_K y 17,1 GB en i1-Q4_K_M). El autor del modelo base lo etiqueta como "vision model", aunque los archivos mmproj, si existen, se alojan en el repositorio estático hermano.
 
-No obstante, la informacion publica disponible es muy limitada: no se indica la licencia, los idiomas, la longitud de contexto ni los resultados de benchmarks. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo base fue creado el 4 de diciembre de 2026. Cualquier uso en produccion requiere verificar directamente la model card del modelo original.
+Es importante señalar que la licencia declarada es apache-2.0, pero el campo license_name apunta a "qwen3" y el license_link referencia el LICENSE de Qwen/Qwen3.8-27B, lo que introduce ambigüedad sobre las restricciones reales de uso comercial. El repositorio tiene un tamaño de 220,5 GB y acumula 2.846 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: OFL-27B-Uncensored) |
-| Parametros totales | 27.320.697.856 (~27,3 B) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3, según tags del modelo base); detalles exactos no disponibles |
+| Parametros totales | 27.320.697.856 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix) |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (más imatrix) |
+| Idiomas soportados | en (inglés) según la model card |
+| Licencia | apache-2.0 declarada; license_name "qwen3" con enlace a Qwen3.8-27B |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); safetensors en el modelo base |
+| Tamano del repo | 220,5 GB |
+| Modelo base | OpenferenceLabs/OFL-27B-Uncensored |
+| Cuantizador | mradermacher |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base OFL-27B-Uncensored en la documentacion proporcionada. El dato de parametros totales (27.320.697.856) proviene de los pesos en safetensors del modelo base, pero no se especifica si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Los tags indican que deriva de Qwen3 (tag "qwen3") y que el modelo base es OpenferenceLabs/OFL-27B-Uncensored, con etiquetas "uncensored", "abliterated", "roleplay" y "custom-identity". Esto sugiere que el modelo base partió de un Qwen3 de 27B y fue modificado mediante técnicas de abliteration (eliminación de direcciones de activación asociadas al rechazo) y ajuste fino orientado a rol e identidad personalizada. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-Lo unico documentado tecnicamente es el proceso de cuantizacion: el autor ha generado las cuantizaciones con `quantize_version: 2` y `output_tensor_quantised: 1`, usando pesos ponderados mediante imatrix (importancia matrix), lo que tipicamente mejora la fidelidad de las cuantizaciones de baja precision (especialmente las series IQ1, IQ2 e IQ3). El prefijo "i1" en el nombre del repositorio hace referencia a este tipo de cuantizacion con imatrix. No se documenta ninguna innovacion arquitectonica adicional.
+La contribución de esta ficha concreta es la cuantización: mradermacher ha generado cuantizaciones GGUF de tipo i1 (con pesos de importancia derivados de una matriz imatrix) a partir del modelo base en formato Hugging Face. El proceso incluye un archivo imatrix de 0,1 GB que permite al usuario generar sus propias cuantizaciones. Las cuantizaciones i1 suelen ofrecer mejor calidad que las estáticas de tamaño comparable, especialmente en los rangos bajos (IQ3, IQ4). No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" sugiere un modelo ajustado para dialogos multi-turno, aunque no se detalla el formato de prompt.
-- Modo "uncensored": el modelo base esta disenado sin los filtros de rechazo habituales, lo que implica menor tendencia a negarse a responder, con los riesgos asociados.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede desplegarse mediante la infraestructura de endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto conversacional y de rol (roleplay), según los tags del modelo.
+- Comportamiento "uncensored" y "abliterated": menor tendencia a rechazar peticiones que el modelo original.
+- Identidad personalizada ("custom-identity"): el modelo puede haber sido ajustado para adoptar una persona o nombre concreto.
+- Capacidad de visión potencial: el autor de la cuantización indica que es un "vision model" y que los archivos mmproj, si existen, están en el repositorio estático; no se confirma en esta ficha.
+- Soporte multilingüe: limitado a inglés según la model card.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion creativa sin restricciones: el modelo puede emplearse para escritura de ficcion, guiones o narrativa que requiera tematicas adultas o controvertidas, dado su caracter "uncensored". Es adecuado porque evita los rechazos tipicos de modelos alineados, aunque requiere supervision editorial.
-- Investigacion sobre alineacion y seguridad: util para estudiar el comportamiento de modelos sin filtros, comparando respuestas frente a versiones alineadas. Su tamano de 27 B permite experimentos en una sola GPU de 80 GB en cuantizaciones medias.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M o Q4_0 permiten ejecutar el modelo en GPUs consumer con 16-24 GB de VRAM mediante llama.cpp u Ollama, lo que facilita prototipado local.
-- Chatbot de personaje o rol: el formato conversacional y la ausencia de filtros lo hacen apto para asistentes de rol con personalidad definida, donde la coherencia multi-turno es clave.
-- Generacion de datos sinteticos: puede usarse para producir datasets de texto diverso, incluyendo contenido que otros modelos rechazarian, para tareas de aumento de datos.
-- Experimentacion con cuantizacion extrema: las variantes IQ1_S e IQ2_XXS permiten estudiar la degradacion de calidad en regimenes de muy baja precision sobre un modelo de 27 B, util para investigacion en compresion de modelos.
+- Roleplay y narrativa interactiva: el modelo está etiquetado explícitamente como "roleplay" y "custom-identity", por lo que es adecuado para mantener personajes consistentes en conversaciones largas, con la ventaja de que las cuantizaciones i1-Q4_K_M (17,1 GB) caben en GPUs de consumo de 24 GB.
+- Generación creativa sin filtros: al ser un modelo abliterated, permite explorar ficción con temáticas sensibles (violencia, contenido adulto) que modelos alineados rechazarían; útil en entornos controlados de escritura creativa.
+- Investigación sobre alineación y seguridad: permite estudiar cómo la abliteration afecta a la distribución de respuestas y comparar con el Qwen3 original en tareas de evaluación de rechazo.
+- Despliegue local en estaciones de trabajo: con cuantizaciones de 11-17 GB puede ejecutarse en llama.cpp u Ollama en una RTX 4090 o similar, sin depender de APIs externas ni de conectividad.
+- Prototipado de asistentes conversacionales con contexto largo: si el modelo base conserva la ventana de contexto de Qwen3, podría emplearse para conversaciones multi-turno extensas; conviene verificar la longitud real antes de producción.
+- Fine-tuning ligero sobre GGUF: aunque el formato GGUF no es ideal para entrenamiento, el archivo imatrix permite generar cuantizaciones propias adaptadas a un dominio concreto (por ejemplo, jerga técnica) sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos. Tampoco se documentan latencias ni throughput medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion): IQ1_S ~5-6 GB; IQ2_XXS ~7-8 GB; Q3_K_M ~12-13 GB; Q4_K_M ~16-17 GB; Q5_K_M ~19-20 GB; Q6_K ~22-23 GB; Q4_0 ~15-16 GB.
-- GPU recomendadas: para cuantizaciones altas (Q5/Q6), una RTX 4090 (24 GB) o A100/H100 (40-80 GB); para cuantizaciones medias (Q4), una RTX 4080/4090 o RTX 3090 (24 GB); para cuantizaciones bajas (IQ1/IQ2), GPUs de 8-12 GB.
-- Cabe en GPU consumer: si, en la mayoria de cuantizaciones Q4 e inferiores con 16-24 GB de VRAM. Las variantes IQ1 e IQ2 caben en GPUs de 8 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y endpoints compatibles de Hugging Face. vLLM y TGI no soportan GGUF de forma nativa (requieren conversion o el modelo base en safetensors).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - i1-Q2_K: ~11,3 GB
+  - i1-IQ3_S: ~12,9 GB
+  - i1-Q4_K_S: ~15,9 GB
+  - i1-Q4_K_M: ~17,1 GB (recomendado por el autor)
+  - i1-Q5_K_M: ~19,7 GB
+  - i1-Q6_K: ~22,5 GB
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones hasta Q6_K; A100 40/80 GB o H100 para FP16 o cuantizaciones altas con contexto largo; RTX 3090 (24 GB) como alternativa de consumo.
+- ¿Cabe en GPU de consumo? Sí: las cuantizaciones de 2 a 4 bits caben en GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080), y las de 5-6 bits en GPUs de 24 GB (RTX 3090/4090).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones; para producción con vLLM conviene usar el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OFL-27B-Uncensored-i1-GGUF | ~27,3 B | no disponible | no disponible | GGUF | Cuantizaciones imatrix, sin benchmarks |
-| Modelo base OFL-27B-Uncensored | ~27,3 B | no disponible | no disponible | safetensors | Fuente de las cuantizaciones |
-| Alternativas de 27 B uncensored | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| OFL-27B-Uncensored-i1-GGUF (este) | 27,3B | no disponible | apache-2.0 / qwen3 (ambiguo) | GGUF i1 | Cuantizado por mradermacher, orientado a rol |
+| OpenferenceLabs/OFL-27B-Uncensored | 27,3B | no disponible | apache-2.0 / qwen3 | safetensors | Modelo base sin cuantizar |
+| mradermacher/OFL-27B-Uncensored-GGUF | 27,3B | no disponible | apache-2.0 / qwen3 | GGUF estático | Cuantizaciones estáticas del mismo base |
+| Qwen3 27B (familia original) | ~27B | no disponible | qwen3 | safetensors | Modelo alineado del que deriva la arquitectura |
 
-No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria (por ejemplo, otros modelos de ~27 B sin censura como Dolphin o variantes de Mistral). Se recomienda consultar la model card del modelo base para obtener datos verificables.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se especifica la licencia, por lo que el uso comercial es incierto y requiere consultar al autor del modelo base.
-- Modelo "uncensored": puede generar contenido ofensivo, ilegal o danino; no es apto para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad; los modelos conversacionales de este tamano pueden inventar datos con facilidad.
-- Idiomas no especificados: se desconoce si el modelo soporta castellano con calidad suficiente; probablemente este optimizado para ingles.
-- Contexto desconocido: sin dato de longitud de contexto, no se puede garantizar el manejo de documentos largos.
-- Sin benchmarks: no hay evidencia publica de rendimiento en MMLU, HumanEval, GSM8K ni tareas similares.
-- Cuantizaciones extremas (IQ1, IQ2): la calidad se degrada notablemente; no recomendadas para produccion.
-- Repositorio sin traccion (0 descargas, 0 likes): no hay validacion de la comunidad ni informes de errores.
-- Fecha de creacion futura (2026): verificar la integridad y procedencia de los archivos antes de usarlos.
+- La abliteration elimina mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino, ofensivo o ilegal; no es apto para aplicaciones de cara al público sin moderación adicional.
+- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad ni de calibración para este derivado.
+- Idiomas: la model card solo declara inglés; el rendimiento en castellano no está verificado y podría degradarse respecto al Qwen3 original.
+- Licencia ambigua: apache-2.0 declarada, pero license_name "qwen3" y enlace al LICENSE de Qwen3.8-27B. Antes de uso comercial, conviene revisar la licencia real del modelo base y del Qwen3 subyacente, que puede imponer restricciones adicionales.
+- Longitud de contexto no documentada: no se debe asumir la ventana de Qwen3 sin verificarla empíricamente.
+- La capacidad de visión no está confirmada en este repositorio; los archivos mmproj, si existen, están en el repositorio estático hermano.
+- El repositorio ocupa 220,5 GB; descargar todas las cuantizaciones no es necesario, pero requiere planificar el espacio en disco.
+- Sin datos de benchmarks ni de evaluación de seguridad; no se recomienda su uso en producción sin una batería de pruebas propia.
+- El modelo tiene 0 likes y 2.846 descargas, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/OFL-27B-Uncensored-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/OFL-27B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/OpenferenceLabs/OFL-27B-Uncensored
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/OFL-27B-Uncensored-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#OFL-27B-Uncensored-i1-GGUF
+- Licencia referenciada: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

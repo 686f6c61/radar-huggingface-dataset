@@ -2,66 +2,64 @@
 
 ## Resumen
 
-BS-RoFormer SW — Vocals (ONNX, 1-stem) es una exportación a ONNX del modelo de separación de fuentes musicales BS-RoFormer SW-Fixed, especializada exclusivamente en la extracción del canal de voces a 44,1 kHz en estéreo. Lo publica el usuario `koidn` en Hugging Face y deriva del checkpoint original de `jarredou` (cuenta eliminada), preservado como duplicado en `enerjazzer/BS-ROFO-SW-Fixed` y convertido a ONNX por `remy-st`.
+BS-RoFormer SW — Vocals (ONNX, 1-stem) es una exportación a formato ONNX del modelo de separación de fuentes musicales BS-RoFormer SW-Fixed, especializada exclusivamente en la extracción del canal de voces. Lo publica el usuario koidn como puerto del checkpoint original de enerjazzer/BS-ROFO-SW-Fixed, un duplicado de jarredou/BS-ROFO-SW-Fixed. El modelo resuelve una tarea concreta: aislar la pista vocal de una mezcla musical estéreo a 44,1 kHz, sin necesidad de GPU ni de frameworks de deep learning pesados.
 
-El modelo no es un pipeline de audio de extremo a extremo, sino un grafo de máscaras: recibe el STFT de un fragmento de 588.800 muestras (13,35 s) y devuelve una máscara compleja que, aplicada sobre el espectrograma original, aísla la voz. Se distribuye en cuatro variantes (fp32 y tres int8) que ocupan entre 58 MB y 211 MB, es decir, entre 3,4 y 12,2 veces menos que la versión de 6 stems, y se ejecuta en CPU con `onnxruntime` sin dependencias de GPU.
+La relevancia práctica está en su contrato de ejecución: es un grafo de máscaras, no un modelo de audio de extremo a extremo. Cada forward consume la STFT de un fragmento de 588.800 muestras (13,35 s) y devuelve una máscara compleja que el pipeline externo aplica antes de la ISTFT. Solo requiere onnxruntime, numpy y soundfile en tiempo de inferencia, lo que lo hace desplegable en CPU convencional.
 
-Su relevancia práctica es doble: por un lado, ofrece una alternativa ligera para tareas de eliminación de voz (karaoke, remezclas, limpieza de pistas) en entornos sin acelerador; por otro, demuestra que la cuantización int8 dinámica, inviable en el grafo completo de 6 stems por la amplificación del error en la pila de 12 capas, sí es funcional cuando se recorta a un único stem.
+El archivo contiene 51.039.176 de los 174.656.500 parámetros del checkpoint completo (solo la cabeza de voces), lo que supone entre 3,4 y 12,2 veces menos peso que la versión de 6 stems. Se ofrecen cuatro variantes: fp32 de referencia y tres cuantizaciones int8 con distintos compromisos de velocidad y fidelidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BS-RoFormer (band-split RoFormer) exportado a ONNX; grafo de máscaras, no end-to-end |
-| Parametros totales | 51.039.176 (backbone band-split compartido + estimador de máscara de voces) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de 588.800 muestras (13,35 s) por chunk, con solape y crossfade para pistas de cualquier duración |
-| Tipos de cuantizacion | fp32, int8 weights-only block-32, int8 dinámica, int8 dinámica per-channel |
+| Arquitectura | BS-RoFormer (transformer con atención de banda dividida) exportado como grafo ONNX de máscaras; opset 18 |
+| Parámetros totales | 51.039.176 (subconjunto del checkpoint de 174.656.500) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana fija de 588.800 muestras (13,35 s) por chunk, T estático = 1151 |
+| Tipos de cuantización | fp32, int8 weights-only block-32, int8 dinámico, int8 dinámico per-channel |
 | Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
-| Licencia | unknown (no especificada) |
-| Formato de pesos | ONNX (opset 18, ejes estáticos, T=1151) |
+| Licencia | unknown (desconocida) |
+| Formato de pesos | ONNX (cuatro ficheros, con SHA256SUMS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BS-RoFormer (band-split RoFormer) con backbone compartido de separación por bandas y un estimador de máscara específico para voces. La exportación recorta del grafo de 6 stems los cinco estimadores restantes (batería, bajo, guitarra, piano, otros), conservando 51.039.176 de los 174.656.500 parámetros del checkpoint original. La entrada es un STFT estéreo empaquetado con `n_fft=2048`, `hop=512`, ventana Hann periódica de 2048 puntos, `center` con reflect-pad de 1024 y sin normalización; la salida es una máscara compleja con el mismo layout de filas.
+El modelo subyacente es BS-RoFormer, una arquitectura transformer con atención de banda dividida (band-split) diseñada para separación de fuentes musicales. Esta exportación no reentrena nada: toma el checkpoint BS-ROFO-SW-Fixed y recorta el grafo para conservar únicamente la cabeza de voces, eliminando las otras cinco cabezas del modelo de 6 stems. El resultado es un grafo de máscaras que opera sobre STFT estéreo con n_fft 2048, hop 512, ventana Hann periódica de 2048 puntos, reflect-pad central de 1024 y STFT no normalizada; el bin DC se anula tras el enmascarado.
 
-El procesamiento por chunks usa fragmentos de 588.800 muestras con `num_overlap=2` (paso de 294.400 y crossfade lineal de 58.880 muestras, normalizado por contador), lo que permite procesar pistas de cualquier longitud; el camino de reflect-pad en bordes está verificado hasta 28,98 s (7 chunks). No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO; la model card solo documenta la procedencia del checkpoint y el proceso de exportación y cuantización.
-
-La innovación técnica destacable es la viabilidad de la cuantización int8 en un grafo de un solo stem: en el modelo completo, el error de cuantización por tensor se amplifica a través de las 12 capas y degrada los stems casi silenciosos de guitarra y piano (correlación 0,79–0,85 frente al CLI), mientras que al eliminar esas cabeceras el stem de voces se mantiene por encima de 0,999.
+El procesamiento por chunks usa fragmentos de 588.800 muestras con num_overlap=2 (paso de 294.400 y crossfade lineal de 58.880 muestras, con normalización por contador). Las pistas de cualquier duración funcionan mediante reflect-pad en los bordes, verificado hasta 28,98 s (7 chunks). No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO, ya que la model card no lo detalla. La innovación destacable es la cuantización int8 selectiva: en el grafo completo de 6 stems el error de cuantización por tensor se amplifica en la pila de 12 capas y destruye los stems casi silenciosos de guitarra y piano (correlación 0,79–0,85 frente al CLI), pero al eliminar esas cabezas el stem vocal restante se mantiene por encima del umbral de 0,999.
 
 ## Capacidades
 
-- Separación de la pista de voces a partir de una mezcla musical estéreo a 44,1 kHz.
-- Eliminación de voz (vocal removal) mediante resta de la máscara estimada sobre la mezcla original.
-- Procesamiento de pistas de duración arbitraria mediante chunking con solape y crossfade.
-- Ejecución en CPU con `onnxruntime` + `numpy` + `soundfile`, sin GPU.
-- Cuatro variantes con distinto compromiso entre fidelidad y velocidad: fp32 como referencia, int8 weights-only block-32 para máxima fidelidad, int8 dinámica y int8 dinámica per-channel para velocidad.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo de audio-to-audio de propósito único.
+- Extracción de la pista vocal de una mezcla musical estéreo a 44,1 kHz, con salida de una única máscara compleja por chunk.
+- Separación de cualquier duración de pista mediante chunking con solapamiento y crossfade.
+- Inferencia en CPU con onnxruntime 1.32 (probado), sin GPU ni CUDA.
+- Cuatro variantes con distinto equilibrio fidelidad/velocidad: fp32 como referencia, int8wo block-32 para máxima fidelidad, int8dyn e int8dyn_pc para velocidad.
+- Paridad de bits con el canal de voces del modelo de 6 stems en la variante fp32 (correlación 1,0 − 4,1e-13, max|d| 1,013e-5).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de audio.
 
 ## Casos de uso
 
-- Karaoke y pistas de acompañamiento: se aplica la máscara de voces sobre la mezcla y se resta para obtener la base instrumental, con la variante int8dyn_pc para procesar lotes grandes en CPU sin acelerador.
-- Remezclas y edición musical: extraer la voz limpia para reutilizarla en una nueva producción, usando fp32 o int8wo_b32 cuando se requiere la máxima fidelidad (correlación 0,99995 frente al CLI de referencia).
-- Limpieza de grabaciones en directo: separar la voz del público y los instrumentos en grabaciones de conciertos, aprovechando el procesamiento por chunks que admite pistas de cualquier duración.
-- Preprocesado para transcripción o análisis: aislar la voz antes de pasarla a un sistema ASR o a un modelo de diarización, reduciendo la interferencia instrumental.
-- Producción de contenido para vídeo y podcast: eliminar música de fondo con voz o extraer locuciones de material audiovisual sin acceso a las pistas originales.
-- Investigación en separación de fuentes: servir de referencia ligera y reproducible (hashes SHA256 incluidos) para comparar técnicas de cuantización o pipelines de inferencia en CPU.
-- Despliegue en entornos con recursos limitados: al ocupar entre 58 y 211 MB y correr solo con `onnxruntime` en CPU, encaja en contenedores pequeños, portátiles o servidores sin GPU.
+- Eliminación de voces para karaoke: se procesa la mezcla con la variante int8dyn_pc y se usa la máscara para atenuar la voz, generando una pista instrumental utilizable en aplicaciones de karaoke o streaming.
+- Creación de versiones a capela: extracción del stem vocal para remixes, versiones a capela o samples en producción musical, con fidelidad suficiente (SNR de 28–47 dB según variante) para masterización no crítica.
+- Preprocesado para transcripción de letras: aislar la voz antes de pasarla a un sistema ASR mejora la relación señal-ruido y la precisión de la transcripción en canciones con instrumentación densa.
+- Limpieza de samples para bibliotecas de sonido: separar voces de grabaciones para reutilizar o descartar componentes vocales en bancos de samples.
+- Investigación en separación de fuentes: servir como referencia reproducible en CPU para comparar pipelines de separación sin depender de GPU.
+- Despliegue en entornos con recursos limitados: al requerir solo onnxruntime, numpy y soundfile, puede integrarse en servicios de procesamiento por lotes en servidores sin acelerador.
+- Análisis musical y musicología computacional: aislar la voz para estudiar melodía, prosodia o técnicas vocales en grabaciones.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estándar (MMLU, HumanEval, GSM8K), pero sí métricas de calidad frente al CLI de producción q8_0 GGUF (BSRoformer.cpp) sobre un clip de 8,391 s y otro de 28,98 s:
+La model card proporciona métricas de calidad frente al CLI de producción q8_0 GGUF (BSRoformer.cpp) sobre dos clips estéreo:
 
-| Variante | 8,391 s (corr / SNR) | 28,98 s (corr / SNR) | Corr. de máscara vs fp32 | Velocidad |
+| Variante | 8,391 s (corr / SNR) | 28,98 s (corr / SNR) | Corr de máscara vs fp32 | Velocidad |
 |---|---|---|---|---|
 | fp32 | 0,9999542 / 40,4 dB | 0,9999732 / 42,7 dB | referencia | 1,00× |
 | int8wo block-32 | 0,9999759 / 43,2 dB | 0,9999892 / 46,7 dB | 0,9998721 | ~1,0× |
 | int8dyn | 0,9992897 / 28,1 dB | 0,9994887 / 29,0 dB | 0,9956626 | ~1,24× |
 | int8dyn per-channel | 0,9997065 / 32,3 dB | 0,9998275 / 34,4 dB | 0,9982422 | ~1,27× |
 
-Las cuatro variantes superan el umbral de correlación 0,999 frente al CLI en ambas duraciones. La variante int8wo supera a fp32 en correlación porque incorpora exactamente los pesos q8_0 block-32 del CLI, y el export fp32 es bit-parity con el canal de voces del modelo de 6 stems (corr 1,0 − 4e-15, max|d| 1e-5).
+Las cuatro variantes superan el umbral de correlación 0,999 frente al CLI en ambas duraciones. La variante int8wo supera a fp32 frente al CLI porque incorpora los pesos q8_0 block-32 exactos del CLI.
 
-Tiempos de forward por chunk en CPU x86 de 14 núcleos (WSL compartido), onnxruntime 1.32, 14 hilos, `enable_cpu_mem_arena=0`, warm 1+3:
+Tiempos de forward por chunk en CPU x86 de 14 núcleos (WSL compartido), onnxruntime 1.32, 14 hilos, enable_cpu_mem_arena=0, warm 1+3:
 
 | Variante | Forward por chunk (media / mínimo) |
 |---|---|
@@ -72,39 +70,40 @@ Tiempos de forward por chunk en CPU x86 de 14 núcleos (WSL compartido), onnxrun
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para CPU con `onnxruntime` y no requiere GPU.
-- GPU recomendadas: no disponibles; no se documenta ejecución en GPU.
-- Cabe en cualquier equipo consumer: el archivo mayor (fp32) ocupa 211 MB y el menor (int8dyn) 58 MB, por lo que la memoria necesaria es mínima frente a los 0,4 GB del repo completo.
-- Despliegue: `onnxruntime` (CPUExecutionProvider) con `numpy` y `soundfile`; también existe un CLI (`bsroformer-split`) distribuido con el paquete `bsroformer_sw_onnx` del repositorio de GitHub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: en un x86 de 14 núcleos, entre 38,58 s (int8dyn_pc) y 49,43 s (int8wo) por chunk de 13,35 s de audio; es decir, la separación es más lenta que tiempo real en ese hardware y conviene planificar el procesamiento por lotes.
+- VRAM: no aplica; la inferencia es en CPU. Con la arena de memoria desactivada, un forward del grafo de 6 stems (709 MB) pico ~1,4 GB de RSS en lugar de ~10,4 GB.
+- GPU: no requerida ni soportada en la configuración documentada; el modelo está pensado para onnxruntime CPU.
+- Consumer GPU: no aplica en esta exportación.
+- Despliegue: onnxruntime 1.32 (probado) con numpy y soundfile; el código de pipeline está en el repositorio de GitHub del autor.
+- Latencia: ~38–49 s por chunk de 13,35 s de audio en un CPU de 14 núcleos, según variante; el throughput efectivo es de aproximadamente 0,27–0,35× tiempo real en ese hardware.
+- Advertencia de memoria: con las opciones de sesión por defecto (arena de CPU activada, hilos intra-op = número de núcleos) el primer forward agotó la memoria de un host WSL de 14 núcleos y 16 GB (~14 GB RSS, exit 137). La corrección es `enable_cpu_mem_arena = False` y fijar `intra_op_num_threads`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Stems | Formato | Velocidad relativa | Licencia |
+| Modelo | Parámetros | Stems | Formato | Licencia | Ejecución |
 |---|---|---|---|---|---|
-| koidn/bs-roformer-sw-onnx-vocals (este) | 51.039.176 | 1 (voces) | ONNX | 1,00× (fp32) / ~1,27× (int8dyn_pc) | unknown |
-| remy-st/bs-roformer-sw-onnx | 174.656.500 | 6 | ONNX fp32 | referencia del CLI q8_0 | no disponible |
-| remy-st/BS-ROFO-SW-Fixed (checkpoint base) | 174.656.500 | 6 | pesos originales | no disponible | no disponible |
+| koidn/bs-roformer-sw-onnx-vocals | 51,0 M (solo voces) | 1 | ONNX | unknown | CPU (onnxruntime) |
+| koidn/bs-roformer-sw-onnx | 174,7 M | 6 | ONNX | unknown | CPU (onnxruntime) |
+| enerjazzer/BS-ROFO-SW-Fixed | 174,7 M | 6 | checkpoint original | no disponible | requiere framework DL |
+| jarredou/BS-ROFO-SW-Fixed | 174,7 M | 6 | checkpoint original | no disponible | requiere framework DL |
 
-La comparación se limita a las variantes del mismo checkpoint, ya que la información proporcionada no incluye otros modelos de separación de fuentes (Demucs, Spleeter, MDX-Net) con datos verificables. Frente al modelo de 6 stems, esta versión es entre 3,4 y 12,2 veces más pequeña, procesa solo voces y es la única en la que la cuantización int8 mantiene la calidad por encima de 0,999.
+La ventaja frente a las versiones de 6 stems es el tamaño (3,4–12,2× menor) y que la cuantización int8 no degrada la calidad del stem vocal, algo que sí ocurre en el grafo completo. No se dispone de datos de benchmarks de otros modelos de separación en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `unknown`: no se especifican términos de uso, por lo que el uso comercial queda sin garantías legales hasta que el autor o el titular original los aclaren.
-- Solo separa voces: no genera los stems de batería, bajo, guitarra, piano u otros; para esos casos hay que usar el modelo de 6 stems.
-- No es un pipeline completo: el grafo ONNX solo calcula la máscara; el STFT, el chunking, el zero-DC y el ISTFT los aporta el código de `remy-st/bs-roformer-sw-onnx`, y usarlo directamente exige implementar ese contrato.
-- Entrada fija de 588.800 muestras y T=1151 sin ejes dinámicos: cualquier audio debe trocearse según el esquema documentado.
-- La variante int8dyn reduce el SNR a 28,1–29,0 dB frente al CLI, suficiente para el umbral de 0,999 pero inferior a fp32 e int8wo en fidelidad.
-- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe porque el modelo no genera texto; el riesgo principal es la aparición de artefactos o filtraciones instrumentales en la voz extraída.
-- Rendimiento en CPU por debajo del tiempo real en el hardware de referencia: inadecuado para aplicaciones de baja latencia en directo sin hardware más potente o GPU no documentada.
-- Procedencia del checkpoint original ligada a una cuenta eliminada (`jarredou`), lo que dificulta verificar la cadena de custodia y los términos originales.
+- Licencia desconocida: no se puede asumir uso comercial sin verificar los términos del checkpoint original y de sus dependencias.
+- Solo extrae voces: no separa batería, bajo, guitarra, piano ni otros stems; para eso hace falta el modelo de 6 stems.
+- No es un modelo de extremo a extremo: requiere el pipeline externo (STFT → chunk/OA → máscara → zero-DC → ISTFT) del repositorio de código; usar el grafo aislado sin ese pipeline produce resultados incorrectos.
+- Ventana fija: T estático de 1151 y chunks de 588.800 muestras; no hay ejes dinámicos.
+- Riesgo de OOM en CPU con las opciones de sesión por defecto de onnxruntime; es obligatorio desactivar la arena de memoria en hosts con poca RAM.
+- La cuantización int8 dinámica reduce el SNR hasta ~28 dB en el clip corto, inferior a fp32 (40,4 dB); para máxima fidelidad debe usarse int8wo block-32 o fp32.
+- No hay información sobre sesgos, composición del dataset de entrenamiento ni evaluación en géneros musicales concretos; el rendimiento puede variar en mezclas muy densas o con voces procesadas.
+- El modelo base es un duplicado de un solo commit de jarredou/BS-ROFO-SW-Fixed, lo que limita la trazabilidad de la procedencia original.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/koidn/bs-roformer-sw-onnx-vocals
-- Modelo de 6 stems compañero: https://huggingface.co/remy-st/bs-roformer-sw-onnx
-- Checkpoint base: https://huggingface.co/remy-st/BS-ROFO-SW-Fixed
-- Duplicado del checkpoint original: https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed
-- Código del pipeline: https://github.com/remy-st/bs-roformer-sw-onnx
-- Análisis de cuantización: https://github.com/remy-st/bs-roformer-sw-onnx/blob/main/docs/quantization.md
-- ONNX Runtime: https://onnxruntime.ai
+- Modelo en Hugging Face: https://huggingface.co/koidn/bs-roformer-sw-onnx-vocals
+- Modelo complementario de 6 stems: https://huggingface.co/koidn/bs-roformer-sw-onnx
+- Modelo base: https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed
+- Repositorio de código, scripts de exportación y documentación: https://github.com/tehakal/bs-roformer-sw-onnx
+- Análisis de cuantización: https://github.com/tehakal/bs-roformer-sw-onnx/blob/main/docs/quantization.md
+- onnxruntime: https://onnxruntime.ai

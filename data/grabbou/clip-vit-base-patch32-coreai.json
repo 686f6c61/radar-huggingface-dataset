@@ -19,7 +19,7 @@
     "embeddings",
     "feature-extraction",
     "base_model:openai/clip-vit-base-patch32",
-    "base_model:finetune:openai/clip-vit-base-patch32",
+    "base_model:quantized:openai/clip-vit-base-patch32",
     "license:mit",
     "region:us"
   ],

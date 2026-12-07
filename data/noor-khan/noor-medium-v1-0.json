@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Noor-Khan/noor-medium-v1.0",
+  "slug": "noor-khan-noor-medium-v1-0",
+  "author": "Noor-Khan",
+  "url": "https://huggingface.co/Noor-Khan/noor-medium-v1.0",
+  "created_at": "2026-12-07T07:26:54.000Z",
+  "updated_at": "2026-12-07T07:27:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "noor-medium",
+    "text-generation",
+    "causal-lm",
+    "from-scratch",
+    "tiny",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 50353152,
+  "parameters_human": "50.4M",
+  "storage_bytes": 201421304,
+  "storage_human": "201 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

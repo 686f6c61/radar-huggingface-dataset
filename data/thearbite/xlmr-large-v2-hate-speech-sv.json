@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hatespeech - a Stevebankz Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/Stevebankz/hatespeech",
-      "snippet": "Unlock the magic of AI with handpicked models, awesome datasets, papers, and mind-blowing Spaces from Stevebankz"
-    },
-    {
-      "title": "Multilingual Hate Speech Detection: A Semi-Supervised Generative ... - MDPI",
-      "url": "https://www.mdpi.com/1099-4300/26/4/344",
-      "snippet": "Exceeding hate speech detection, the importance of our research opens to various generative AI fields, and by constructing upon the foundation of GANs, we propose an adaptable framework that can be further adjusted and extended to address generative tasks across other languages."
-    }
-  ]
+  "sources": []
 }

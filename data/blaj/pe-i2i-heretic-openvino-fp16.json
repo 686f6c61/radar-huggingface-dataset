@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "blaj/Qwen-Image-2.1-PE-I2I-Heretic-fp16-ov",
+  "renamed_at": "2026-12-07T07:06:39.385Z",
   "benchmarks": [],
   "sources": []
 }

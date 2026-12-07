@@ -2,88 +2,78 @@
 
 ## Resumen
 
-Pellav3 es un detector de deepfakes de audio desarrollado por Sadanie (Pella Research) que clasifica clips de voz como reales o sintéticos. El modelo procesa cada clip mediante dos vistas complementarias —la forma de onda cruda y el espectrograma mel—, codifica cada una en una secuencia de tramas, fusiona ambas secuencias trama a trama y aplica attentive statistics pooling para producir una puntuación única de probabilidad de falsedad. Con 1.540 millones de parámetros y entrada a 16 kHz, se posiciona como una herramienta de anti-spoofing para pipelines de verificación de voz.
+Pella v3 audio deepfake detector es un modelo de deteccion de audio sintetico (anti-spoofing) publicado por el usuario Sadanie en Hugging Face. Su funcion es clasificar una muestra de audio como real o generada artificialmente, un problema creciente con la expansion de voces clonadas mediante TTS y modelos de conversion de voz. El modelo esta etiquetado para la tarea de deteccion de deepfakes en audio y declara soporte unicamente para ingles.
 
-El modelo se publica bajo licencia MIT, lo que permite uso comercial sin restricciones de atribución más allá de la propia licencia, y está orientado exclusivamente al idioma inglés según los metadatos del repositorio. El repositorio pesa 6,2 GB en pesos fp32 (`pellav3_detector.pt`) e incluye un script de inferencia listo para ejecutar (`pellav3_infer.py`) que imprime la probabilidad de falsedad por clip y etiqueta como FAKE a partir de un umbral de 0,5.
+El repositorio ocupa 6,2 GB, lo que sugiere pesos de un modelo de tamano medio (probablemente basado en un encoder de audio tipo wav2vec2, HuBERT o Whisper, aunque la arquitectura exacta no se detalla en la informacion disponible). El acceso es restringido: requiere aceptar las condiciones de la licencia pella-community-license en Hugging Face antes de poder descargar los pesos. Acumula 7811 descargas y 9 likes desde su creacion en noviembre de 2026.
 
-Es relevante ahora porque la detección de audio sintético se ha convertido en una necesidad operativa para plataformas de verificación de identidad, medios y telemedicina, y porque el enfoque de fusión multimodal (waveform + mel) es una alternativa a los detectores basados únicamente en características espectrales. Su versión anterior, Pellav2, data de agosto de 2026, lo que indica una cadencia de iteración relativamente rápida.
+La relevancia del modelo radica en la necesidad practica de filtrar audio sintetico en plataformas de comunicacion, verificacion de identidad por voz y moderacion de contenido. No obstante, la informacion publica disponible es limitada: no se especifican arquitectura, contexto, benchmarks ni detalles de entrenamiento, por lo que esta ficha marca esos campos como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Doble codificador (waveform + espectrograma mel) con fusión trama a trama y attentive statistics pooling |
-| Parametros totales | 1,54 mil millones (1.540 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio a 16 kHz; duración máxima no especificada) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch, fp32) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (repo de 6,2 GB) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | pella-community-license (acceso restringido/gated) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos ramas de codificación en paralelo: una sobre la forma de onda cruda y otra sobre el espectrograma mel. Cada rama produce una secuencia de tramas; ambas secuencias se fusionan trama a trama en un único flujo que, mediante attentive statistics pooling, se agrega en una representación global a partir de la cual se emite la puntuación de falsedad. El modelo opera con audio de entrada a 16 kHz y cuenta con 1,54 mil millones de parámetros. El autor no detalla en la model card el número de capas, la dimensión oculta ni el mecanismo exacto de fusión.
+No se ha publicado informacion sobre la arquitectura interna del modelo en la informacion disponible. Por la naturaleza de la tarea (clasificacion binaria de audio real frente a sintetico) y el tamano del repositorio (6,2 GB), es plausible que se trate de un encoder de audio preentrenado con una cabeza de clasificacion, pero esto no puede confirmarse con los datos proporcionados.
 
-No se ha publicado información sobre el volumen de tokens de audio, la composición del dataset de entrenamiento, el uso de RLHF/DPO ni innovaciones adicionales como decodificación especulativa o atención lineal. Tampoco se especifica si el modelo se entrenó desde cero o mediante ajuste fino de un codificador preentrenado. El script de inferencia depende de `torch`, `torchaudio`, `transformers==4.48.3`, `numpy`, `scipy`, `pyloudnorm` y `huggingface_hub`, y requiere `ffmpeg` en el PATH.
+Tampoco se detallan el volumen de datos de entrenamiento, la composicion del dataset, el uso de tecnicas de aumento de datos, ni si se aplicaron etapas de ajuste fino supervisado o preferencias. Toda esta seccion queda como no disponible.
 
 ## Capacidades
 
-- Clasificación binaria de audio como real o sintético (deepfake), con salida de probabilidad `p_fake` por clip.
-- Detección de spoofing de voz (anti-spoofing) orientada a sistemas de verificación biométrica.
-- Procesamiento conjunto de dominio temporal (waveform) y frecuencial (mel spectrogram) en una sola pasada.
-- Umbral de decisión configurable: el script etiqueta como FAKE con `p_fake >= 0,5`.
-- Entrada de audio a 16 kHz; el script gestiona la carga y el preprocesado del clip.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento; es un clasificador, no un modelo generativo.
-- Capacidad multilingüe no documentada; los metadatos solo declaran inglés.
+- Deteccion de audio deepfake: clasificacion de muestras de audio como reales o generadas artificialmente (anti-spoofing).
+- Orientado a voz: la tarea declarada es la deteccion de voces sinteticas, no la transcripcion ni la generacion.
+- Idioma: entrenado y evaluado segun la model card unicamente para ingles.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multimodales (vision, audio generativo): no disponible; el modelo es un detector, no un generador.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Verificación de identidad por voz: integrar el detector como paso previo a la autenticación biométrica para rechazar grabaciones sintetizadas antes de comparar el locutor con la plantilla registrada.
-- Moderación de contenido en plataformas de audio: puntuar clips subidos por usuarios y marcar automáticamente aquellos con `p_fake` alto para revisión humana, usando el umbral de 0,5 como filtro de primera línea.
-- Verificación periodística de material sonoro: analizar entrevistas o filtraciones recibidas por redacciones para descartar audio generado antes de su publicación.
-- Detección de fraude en atención al cliente telefónica: procesar grabaciones de llamadas sospechosas de suplantación y priorizar alertas cuando el detector marque el clip como sintético.
-- Investigación en forense de audio: usar el modelo como línea base o componente de un ensemble en estudios sobre detección de voz sintética, aprovechando la licencia MIT para modificar y redistribuir.
-- Filtrado en datasets de entrenamiento de TTS/ASR: descartar muestras sintéticas o contaminadas antes de entrenar modelos de voz, reduciendo el riesgo de realimentación de datos generados.
-- Auditoría de pipelines de generación de voz: validar la calidad de un sistema TTS propio comprobando qué proporción de sus salidas detecta como falsas.
+- Verificacion de identidad por voz: integrado como filtro previo a sistemas de autenticacion biometrica, el modelo puede rechazar grabaciones sinteticas antes de que lleguen al motor de verificacion, reduciendo el riesgo de suplantacion.
+- Moderacion de contenido en plataformas: clasificar automaticamente audios subidos por usuarios para detectar voces clonadas o mensajes generados con TTS y aplicar revision humana o bloqueo.
+- Proteccion de call centers: analizar en tiempo real o en diferido las llamadas entrantes para detectar intentos de fraude con voz sintetica antes de autorizar operaciones sensibles.
+- Verificacion periodistica: comprobar la autenticidad de grabaciones recibidas como fuente antes de publicarlas, marcando aquellas con alta probabilidad de ser generadas.
+- Investigacion en forense digital: usar el modelo como linea base o componente de un pipeline de analisis de evidencia audio, combinado con metadatos y otras senales.
+- Filtrado en datasets de entrenamiento: descartar muestras sinteticas de corpus de audio recopilados de internet antes de usarlos para entrenar otros modelos, mejorando la calidad del dato.
+- Deteccion en aplicaciones de mensajeria: preprocesar notas de voz entrantes y advertir al usuario cuando el audio presenta caracteristicas de sintesis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como EER, AUC, accuracy ni comparaciones con conjuntos de evaluación estándar de anti-spoofing (ASVspoof, In-the-Wild, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y del codificador mel; en la práctica se recomienda al menos 8-10 GB de VRAM para procesar clips con comodidad.
-- Cuantización: no se publican versiones GGUF, int8 ni int4; el despliegue estándar es fp32 en PyTorch.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3070/4060 Ti en adelante); para lotes grandes o procesamiento por lotes, A100 o H100.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM en fp32; no se documenta una ruta de CPU ni de cuantización para reducir requisitos.
-- Opciones de despliegue: el autor solo proporciona `pellav3_infer.py` (PyTorch + torchaudio). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, lo cual es esperable al tratarse de un clasificador de audio y no de un modelo generativo de texto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precision; el repositorio de 6,2 GB implica que los pesos en precision original pueden requerir del orden de 6-8 GB de VRAM para inferencia en FP16, aunque esta estimacion no esta confirmada por el autor.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probablemente viable en GPUs con 8-12 GB o mas si el modelo es un encoder de audio de tamano medio, pero no confirmado.
+- Opciones de despliegue: no disponible (no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo orientativo, los detectores de anti-spoofing habituales de la literatura (AASIST, RawNet2, Wav2Vec2-based classifiers) suelen tener entre 0,1 y 300 millones de parámetros, muy por debajo de los 1.540 M de Pellav3, pero no se ha publicado ninguna comparación directa con ellos.
-
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Pellav3 | 1.540 M | audio 16 kHz | MIT | Hugging Face |
-| Pellav2 | no disponible | audio | no disponible | Hugging Face |
-| AASIST | ~0,3 M | audio | no disponible | no disponible |
-| RawNet2 | ~0,02 M | audio | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye comparaciones con otros detectores de deepfake de audio ni datos de rendimiento que permitan establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte para inglés; el rendimiento en otros idiomas no está documentado y podría degradarse.
-- No se publican métricas de evaluación (EER, AUC) ni detalles del dataset de entrenamiento, lo que impide estimar su robustez frente a ataques no vistos.
-- Riesgo de falsos positivos en voces con características atípicas (síntesis vocales, patologías, ruido de canal) no cuantificado.
-- El umbral fijo de 0,5 puede no ser adecuado para todos los dominios; en producción conviene calibrarlo con datos propios.
-- Al ser un clasificador binario, no identifica el sistema TTS/VC utilizado ni proporciona explicabilidad sobre la decisión.
-- La licencia MIT permite uso comercial, pero no se ofrece ninguna garantía; el autor no documenta sesgos demográficos ni de acento.
-- El repositorio incluye solo pesos fp32 (6,2 GB) y un script de inferencia; no hay versiones optimizadas ni API alojada documentada (el contacto para API es por correo).
-- Dependencia de `ffmpeg` y de una versión concreta de `transformers` (4.48.3), lo que puede complicar la integración en entornos con restricciones de versiones.
+- Acceso restringido: los pesos estan en modo gated y requieren aceptar la licencia pella-community-license en Hugging Face antes de su descarga.
+- Licencia no estandar: al no ser una licencia open source ampliamente conocida, es imprescindible revisar los terminos antes de cualquier uso comercial o redistribucion.
+- Cobertura linguistica limitada: declarado solo para ingles; su comportamiento en castellano u otros idiomas no esta documentado.
+- Riesgo de falsos positivos y negativos: como todo detector, puede clasificar erroneamente audio real como sintetico (especialmente con ruido, codecs agresivos o locutores atipicos) y viceversa frente a generadores no vistos en entrenamiento.
+- Generalizacion frente a nuevos generadores: no se documenta la robustez ante modelos TTS o de clonacion de voz posteriores a su entrenamiento.
+- Ausencia de documentacion tecnica: sin model card detallada, benchmarks ni guia de uso, la evaluacion previa a produccion corre por cuenta del integrador.
+- Advertencia de produccion: no debe usarse como unico criterio en decisiones de alto impacto (fraude, moderacion, verificacion de identidad); conviene combinarlo con otras senales y revision humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sadanie/pellav3-audio-deepfake-detector
-- Versión anterior (Pellav2): https://huggingface.co/Sadanie/pellav2-audio-deepfake-detector
-- Contacto del autor: info@pellaresearch.com
+- Hugging Face: https://huggingface.co/Sadanie/pellav3-audio-deepfake-detector
+- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repositorios o demos) asociados al modelo.

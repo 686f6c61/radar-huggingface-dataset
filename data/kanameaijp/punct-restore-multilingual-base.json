@@ -59,7 +59,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 53,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 307539468,
   "parameters_human": "307.5M",
@@ -78,6 +78,73 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia de (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.846
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia en (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.799
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia es (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.758
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia fr (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.77
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia it (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.724
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia ja (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.788
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia ko (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.814
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia nl (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.844
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia pt (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.774
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia ru (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.788
+    },
+    {
+      "task": "Punctuation restoration",
+      "dataset": "Wikipedia zh (held-out paragraphs, punctuation removed; not in training data)",
+      "metric": "punctuation micro-F1",
+      "value": 0.71
+    }
+  ],
   "sources": []
 }

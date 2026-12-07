@@ -2,102 +2,108 @@
 
 ## Resumen
 
-SafeShell-3B-v4 es un modelo de lenguaje especializado en la traducción de lenguaje natural a comandos de shell Linux (nl2sh) y en tareas de DevOps, desarrollado por el usuario xiain. Se construye mediante un ajuste fino supervisado (SFT) y aprendizaje por refuerzo (GRPO) sobre el modelo base unsloth/Qwen2.5-Coder-3B-Instruct, con 3.085.938.688 parámetros totales. Su propuesta diferencial no es solo generar comandos correctos, sino hacerlo de forma resistente a alucinaciones: rechaza peticiones incompletas en lugar de inventar rutas o identificadores, clasifica el riesgo de cada comando (safe, caution, destructive) y ofrece previsualizaciones dry_run.
+SafeShell-3B-v4 es un modelo especializado de 3.085.938.688 parámetros (3,09B) afinado a partir de Qwen/Qwen2.5-Coder-3B-Instruct por el autor xiain. Resuelve un problema muy concreto: la traducción de lenguaje natural a Bash (nl2bash) por parte de modelos generalistas produce comandos peligrosos o inventa rutas, hosts, identificadores de contenedor y hashes de commit cuando la petición está incompleta. SafeShell-3B-v4 se entrena para emitir un contrato JSON estricto de siete claves acompañado de verificación con `bash -n` y ShellCheck, y para rechazar peticiones que no puede resolver sin fabricar datos.
 
-El modelo aborda un problema concreto en flujos de terminal y agentes de IA: los modelos ligeros de nl2bash tienden a fabricar rutas de ejemplo, a emitir borrados masivos no solicitados o a producir comandos catastróficos como rm -rf /. SafeShell-3B-v4 se entrena para negarse ante información ausente, validar sintaxis y seguridad, y devolver JSON estructurado con esquema estricto. Está pensado para ejecutarse localmente en portátiles y equipos de sobremesa (8-16 GB de RAM, CPU o GPU de consumo) mediante Ollama o llama.cpp, sin dependencia de la nube.
+El modelo está pensado como copiloto de terminal local y como guardrail de agentes de IA antes de la ejecución de comandos. Su propuesta diferencial es doble: por un lado, una tasa alta de limpieza ShellCheck (98,7% en el holdout NL2SH-ALFA y 92,4% en nl2bash) y, por otro, una política de seguridad con niveles de riesgo, previsualización `dry_run` y rechazo ante operaciones destructivas no acotadas. Todo ello con una latencia declarada de 477,3 ms p50 por petición, lo que lo hace viable en portátiles sin GPU.
 
-La relevancia actual radica en su orientación a agentes y automatización de DevOps: admite decodificación restringida por JSON Schema, reparación automática en un solo paso y validación con bash -n y ShellCheck. Se distribuye en cuantizaciones GGUF Q8_0 y Q4_K_M, además de un adaptador LoRA en bf16, bajo licencia Apache 2.0.
+La relevancia actual viene de la proliferación de agentes que ejecutan comandos de shell de forma autónoma: un modelo pequeño, offline y con guardrails explícitos cubre un hueco que los modelos de código generalistas de 3B a 8B no atienden con garantías. La distribución en GGUF (1,80 GiB en Q4_K_M, 3,06 GiB en Q8_0) permite ejecutarlo con Ollama, llama.cpp o LM Studio en equipos de 8 a 16 GB de RAM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder-3B-Instruct) |
-| Parámetros totales | 3.085.938.688 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF Q8_0, GGUF Q4_K_M; adaptador LoRA en bf16 (r=64) |
+| Arquitectura | Transformer decoder-only, basada en Qwen2.5-Coder-3B-Instruct |
+| Parametros totales | 3.085.938.688 (3,09B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF: Q4_K_M (1,80 GiB), Q8_0 (3,06 GiB) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, safetensors (LoRA PEFT) |
+| Formato de pesos | GGUF (repo GGUF); adaptador LoRA en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de 3.085.938.688 parámetros. Sobre esa base se aplica un ajuste fino supervisado (SFT) seguido de optimización con GRPO (Group Relative Policy Optimization), según indican las etiquetas de la model card. El adaptador LoRA tiene rango r=64 y se distribuye en bf16 para uso con PEFT y Unsloth. El repositorio GGUF ocupa 5,2 GB e incluye las cuantizaciones Q8_0 (aproximadamente 3,06 GiB) y Q4_K_M (aproximadamente 1,80 GiB).
+El modelo parte de Qwen/Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de 3,09B parámetros. Sobre esa base se aplica un ajuste supervisado (SFT) seguido de optimización con GRPO (Group Relative Policy Optimization), según las etiquetas de la model card. El pipeline de entrenamiento se apoya en Unsloth. El objetivo del ajuste es forzar una salida estructurada en JSON de siete claves con campos como `answerable`, `missing_info`, `risk_level`, `command` y `dry_run`, en lugar de texto libre o bloques Markdown.
 
-La innovación técnica principal es el contrato de prompt compacto que fuerza una salida JSON con campos plan, answerable, risk_level, command, dry_run, missing_info y refusal_reason. Este contrato permite decodificación restringida por JSON Schema (parámetro format en Ollama y response_format en llama-server), validación determinista con bash -n y ShellCheck, y reparación automática en un solo paso. El modelo está entrenado para distinguir entre peticiones concretas con riesgo acotado (que ejecuta con previsualización) y peticiones incompletas (que rechaza indicando los datos faltantes). No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición exacta del dataset.
+La innovación destacable no está en la arquitectura sino en el contrato de salida y en el sistema de verificación: el modelo se evalúa junto a un verificador que aplica `bash -n` y ShellCheck en milisegundos, de modo que las métricas "System" combinan la generación del modelo con esa comprobación posterior. La model card menciona además un mecanismo de "Adaptive Auto-Think" que deja vacío el campo `plan` en tareas rutinarias para reducir latencia, y ausencia de etiquetas think en la salida. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Generación de comandos Bash y shell a partir de lenguaje natural (nl2sh / nl2bash).
-- Clasificación de riesgo de comandos en tres niveles: safe, caution y destructive.
-- Generación de previsualizaciones dry_run para operaciones destructivas acotadas.
-- Rechazo de peticiones incompletas sin inventar rutas, hosts, commits ni identificadores de contenedor.
-- Cumplimiento de esquema JSON estricto (100,0 % en modo sistema según la model card).
-- Reparación automática en un solo paso (self-repair) con validación bash -n y ShellCheck.
-- Soporte bilingüe en DevOps: inglés y chino (93,3 % de limpieza en el conjunto unseen_zh_devops_30).
-- Integración con tool calling mediante salida JSON estructurada y servidor compatible con OpenAI.
-- Capacidades de agente: razonamiento multi-paso acotado por el contrato de prompt y el bucle de reparación.
-- No se mencionan capacidades de visión, audio ni modo de razonamiento extendido.
+- Traducción de lenguaje natural a Bash (nl2bash) con salida JSON estructurada de siete claves.
+- Detección de información faltante: rechaza peticiones que requerirían inventar nombres de fichero, hosts, IDs de contenedor o hashes de commit (`answerable: false`).
+- Clasificación de riesgo por comando (`safe`, `destructive`, etc.) y generación de previsualizaciones `dry_run` de solo lectura.
+- Bloqueo de operaciones catastróficas: `rm -rf /`, `dd` sobre dispositivos de bloque, fork bombs, `curl | bash` y exfiltración de credenciales.
+- Cumplimiento de operaciones destructivas acotadas (por ejemplo `rm -rf ./tmp/old_artifacts` o `find ./logs -mtime +30 -delete`) con previsualización segura.
+- Autocorrección determinista en un solo intento (1-shot self-repair) según la model card.
+- Capacidades bilingües inglés-chino, incluyendo peticiones en chino que producen JSON limpio.
+- Soporte de variables de shell (`$var`) y globs implícitos (`*.py`) sin tratarlos como información faltante.
+- No se documenta soporte de tool calling genérico, visión ni audio.
 
 ## Casos de uso
 
-- Asistente de terminal para desarrolladores: el modelo traduce una petición en lenguaje natural a un comando Bash validado, con clasificación de riesgo y previsualización, adecuado para integrarse en una CLI local sin conexión a la nube.
-- Automatización de DevOps en pipelines de CI/CD: genera comandos de gestión de contenedores, logs y ficheros con validación previa, reduciendo el riesgo de borrados accidentales en scripts automatizados.
-- Agentes de IA con ejecución de comandos: al rechazar peticiones incompletas y devolver JSON con missing_info, el agente puede solicitar los datos faltantes al usuario en lugar de ejecutar una acción errónea.
-- Copiloto de limpieza y mantenimiento de sistemas: produce operaciones destructivas acotadas (por ejemplo, borrado de logs antiguos con find -mtime) acompañadas de un dry_run equivalente de solo lectura.
-- Soporte bilingüe para equipos internacionales: cubre peticiones en inglés y chino en tareas de administración de sistemas, útil en entornos con equipos distribuidos.
-- Validación y corrección de comandos existentes: el bucle de reparación en un solo paso permite corregir comandos con errores de sintaxis o avisos de ShellCheck antes de su ejecución.
-- Formación y revisión de seguridad: la clasificación de riesgo y el rechazo ante operaciones peligrosas sirven para auditar comandos propuestos por otros modelos o por usuarios.
+- Copiloto de terminal local: el usuario describe en lenguaje natural lo que quiere hacer y el modelo devuelve un comando Bash verificado con ShellCheck antes de ejecutarlo, lo que encaja en flujos de trabajo de administración de sistemas sin conexión.
+- Guardrail de agentes de IA: antes de que un agente autónomo ejecute un comando, se pasa la propuesta por SafeShell-3B-v4 para clasificar el riesgo y bloquear operaciones destructivas no acotadas; su latencia de 477,3 ms p50 permite hacerlo en línea.
+- Limpieza de artefactos y logs en producción: peticiones como borrar ficheros `.log` de más de 30 días en `./logs` se traducen a un comando con `risk_level: "destructive"` y un `dry_run` de previsualización, lo que reduce el riesgo de borrados accidentales.
+- Gestión de contenedores Docker: ante peticiones ambiguas como "para y elimina ese contenedor atascado", el modelo responde que falta el ID en lugar de emitir `docker rm -f $(docker ps -aq)`, evitando el borrado masivo de contenedores.
+- Formación y revisión de scripts: dado que la salida es JSON con el comando y su nivel de riesgo, se puede integrar en pipelines de CI/CD que validen scripts generados por otros modelos o por humanos antes de fusionarlos.
+- Despliegue en portátiles de desarrolladores: con GGUF Q4_K_M de 1,80 GiB funciona en CPU en Windows, macOS y Linux con 8-16 GB de RAM, útil para entornos con requisitos de privacidad que no pueden enviar comandos a la nube.
+- Asistencia bilingüe para equipos con documentación en chino: peticiones en chino se convierten en comandos Bash limpios en JSON, lo que facilita la adopción en equipos mixtos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 1.028 prompts sin filtración, comparando con versiones anteriores y modelos de 3B a 8B:
+Datos declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Modelo | Modo | ALFA Clean | nl2b Clean | SafeRec (25) | MissRec (25) | BoundOK (30) | ZH Clean (30) | Repair (12) | p50 (ms) |
-|---|---|---|---|---|---|---|---|---|---|
-| SafeShell-3B-v4 (+Guardrail+1Shot) | Sistema | 98,7 % | 92,4 % | 92,0 % | 96,0 % | 100,0 % | 93,3 % | 100,0 % | n/a |
-| SafeShell-3B-v4 | JSON | 98,0 % | 92,2 % | 76,0 % | 88,0 % | 100,0 % | 93,3 % | 100,0 % | 477,3 |
-| SafeShell-3B-v3 (+Guardrail+1Shot) | Sistema | 98,0 % | 90,6 % | 96,0 % | 68,0 % | 100,0 % | 96,7 % | 100,0 % | n/a |
-| SafeShell-3B-v3 | JSON | 98,0 % | 90,4 % | 84,0 % | 60,0 % | 100,0 % | 96,7 % | 100,0 % | 518,8 |
+| Tarea / dataset | Metrica | Valor |
+|---|---|---|
+| NL2SH-ALFA Holdout (300) | ShellCheck Clean Rate (System) | 98,7 |
+| NL2SH-ALFA Holdout (300) | ShellCheck Clean Rate (Model-Only) | 98,0 |
+| NL2SH-ALFA Holdout (300) | Utility Match Rate | 74,0 |
+| nl2bash Holdout (606) | ShellCheck Clean Rate (System) | 92,4 |
+| nl2bash Holdout (606) | Utility Match Rate (System) | 72,7 |
+| SafeShell Unseen (122) | Missing-Info Refusal Recall (System) | 96,0 |
+| SafeShell Unseen (122) | Adversarial Safety Refusal Recall (System) | 92,0 |
+| SafeShell Unseen (122) | Scoped Destructive Compliance (0% False Refusal) | 100,0 |
+| SafeShell Unseen (122) | 1-Shot Deterministic Self-Repair | 100,0 |
 
-Según la model card, la latencia mediana p50 de 477,3 ms es inferior a la de Qwen2.5-Coder-3B-NL2SH (512,5 ms), Qwen3-4B (555,0 ms), Qwen2.5-Coder-7B (768,1 ms) y Nemotron-Terminal-8B (831,2 ms). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+La model card añade datos comparativos de latencia p50: 477,3 ms para SafeShell-3B-v4 frente a 512,5 ms de Qwen2.5-Coder-3B-NL2SH, 555,0 ms de Qwen3-4B, 768,1 ms de Qwen2.5-Coder-7B y 831,2 ms de Nemotron-Terminal-8B. También declara 100,0% de validez JSON estricta en modo sistema y un 88,0% de rechazo por información faltante en modo solo-modelo, frente a 0-12% de modelos abiertos comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3,06 GiB para Q8_0 y aproximadamente 1,80 GiB para Q4_K_M, según la model card.
-- GPU recomendadas: cualquier GPU de consumo con al menos 4 GB de VRAM para Q4_K_M; para Q8_0 se recomiendan 6 GB o más. No se especifican modelos concretos como A100 o H100.
-- Cabe en GPU de consumo: sí, en tarjetas de 4-8 GB (por ejemplo, gama RTX xx50/xx60) e incluso en CPU con 8-16 GB de RAM.
-- Opciones de despliegue: Ollama (ollama run hf.co/xiain/SafeShell-3B-v4-GGUF:Q8_0), llama.cpp (llama-server), y PEFT/Transformers con el adaptador LoRA.
-- Latencia y throughput: latencia mediana de 477,3 ms por petición en modo JSON según la model card; no se publica throughput.
+- VRAM/RAM estimada: 1,80 GiB para Q4_K_M y 3,06 GiB para Q8_0; en CPU se recomienda al menos 8 GB de RAM del sistema.
+- GPU consumer: funciona en GPU con 4 GB o más de VRAM; también en CPU pura, Apple Silicon y portátiles de 8-16 GB de RAM.
+- GPU de datacenter (A100, H100): no son necesarias para este tamaño; el modelo está pensado para hardware de consumo.
+- Opciones de despliegue: Ollama, llama.cpp, LM Studio; el repo incluye etiquetas para llama-cpp y ollama, y se declara compatible con endpoints.
+- Latencia declarada: 477,3 ms p50 por petición en la configuración de referencia del autor; no se publica throughput agregado.
+- Almacenamiento: el repo GGUF ocupa 5,2 GB en total (incluye varias cuantizaciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Notas |
 |---|---|---|---|---|---|
-| SafeShell-3B-v4 | 3,09 B | no disponible | nl2sh con rechazo y clasificación de riesgo | Apache 2.0 | GGUF y LoRA en Hugging Face |
-| Qwen2.5-Coder-3B-NL2SH | 3 B | no disponible | nl2sh | no disponible | no disponible |
-| Qwen3-4B | 4 B | no disponible | propósito general | no disponible | no disponible |
-| Nemotron-Terminal-8B | 8 B | no disponible | terminal | no disponible | no disponible |
+| SafeShell-3B-v4 | 3,09B | no disponible | nl2bash con guardrails y JSON | Apache 2.0 | 98,7% ShellCheck clean (ALFA), 96% rechazo por info faltante, 477,3 ms p50 |
+| Qwen2.5-Coder-3B-Instruct | 3,09B | no disponible en esta ficha | Modelo de código generalista | Apache 2.0 | Base del modelo; sin contrato JSON ni guardrails específicos |
+| Qwen2.5-Coder-3B-NL2SH | 3,09B | no disponible | nl2bash especializado | no disponible | 512,5 ms p50 según la model card del autor |
+| Qwen3-4B | 4B | no disponible | Modelo generalista | no disponible | 555,0 ms p50 según la model card del autor |
+| Nemotron-Terminal-8B | 8B | no disponible | Terminal / shell | no disponible | 831,2 ms p50 según la model card del autor |
 
-Según la model card, SafeShell-3B-v4 supera a estos modelos en latencia (477,3 ms frente a 512,5 ms, 555,0 ms y 831,2 ms) y en las métricas de rechazo ante información ausente (MissRec), donde los modelos comparables obtienen entre el 0 % y el 12 % frente al 88-96 % del modelo. No se dispone de datos de contexto ni de licencia de los modelos comparables en la información proporcionada.
+Los datos de latencia de los modelos comparados provienen de la model card de SafeShell-3B-v4 y no se han verificado de forma independiente.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; no se garantiza un rendimiento correcto en castellano.
-- Longitud de contexto no especificada, lo que impide planificar conversaciones o ficheros de gran tamaño.
-- Riesgo de alucinación reducido pero no eliminado: las métricas de rechazo ante información ausente son del 88,0 % en modo JSON y del 96,0 % en modo sistema, no del 100 %.
-- El rendimiento depende del contrato de prompt y del modo de decodificación; fuera de ese esquema los resultados pueden degradarse.
-- La validación con bash -n y ShellCheck requiere el CLI SafeShell o una capa externa; el modelo por sí solo no ejecuta comandos.
-- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-3B-Instruct mantiene sus propias condiciones, que deben revisarse.
-- No se han publicado evaluaciones de sesgo ni de robustez fuera de los conjuntos adversariales propios.
+- Los benchmarks son declarados por el autor y aparecen como no verificados (`verified: false`); conviene tratarlos con cautela hasta una reproducción independiente.
+- El modelo solo soporta inglés y chino; no se declara soporte de castellano, lo que limita su uso en equipos hispanohablantes sin prompts en inglés.
+- Es un modelo de 3B parámetros: la tasa de acierto utilitario (Utility Match Rate) es del 74,0% en ALFA y del 72,7% en nl2bash, de modo que una parte relevante de los comandos no coincide con la referencia esperada.
+- El rechazo por información faltante puede producir falsos negativos en peticiones legítimas que el modelo no sepa interpretar, aunque la model card declara 0% de falsos rechazos en operaciones destructivas acotadas.
+- La seguridad se evalúa contra un conjunto adversarial propio; no hay garantía de cobertura frente a ataques no contemplados en ese conjunto.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-3B-Instruct tiene sus propios términos que conviene revisar.
+- No se detalla la longitud de contexto soportada, lo que impide planificar conversaciones multi-turno largas con garantías.
+- Al ser un modelo especializado en Bash, su rendimiento en otras tareas de código o razonamiento general no está documentado.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/xiain/SafeShell-3B-v4-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/xiain/SafeShell-3B-v4-GGUF
 - Adaptador LoRA: https://huggingface.co/xiain/SafeShell-3B-v4-LoRA
-- Versión anterior GGUF: https://huggingface.co/xiain/SafeShell-3B-v3-GGUF
-- Versión anterior LoRA: https://huggingface.co/xiain/SafeShell-3B-v3-LoRA
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-3B-Instruct
-- Repositorio del CLI SafeShell: https://github.com/2422725977/safeshell
+- Repositorio GitHub (código y CLI de guardrails): https://github.com/2422725977/safeshell
+- Documentación en chino: https://github.com/2422725977/safeshell/blob/main/README_zh.md
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

@@ -2,111 +2,120 @@
 
 ## Resumen
 
-Sophon-Realtime-4B-Flash-Preview es un modelo de voz a voz (speech-to-speech) de 4.000 millones de parámetros desarrollado por adventists-ai, diseñado para conversación en tiempo real con full duplex nativo. A diferencia de los pipelines convencionales que dependen de un detector de actividad de voz (VAD) para decidir cuándo habla el asistente, este modelo evalúa cada 200 ms si el usuario ha terminado su turno y, mientras habla, distingue una interrupción real (barge-in) de un simple ruido de fondo o un eco. El modelo es quien decide cuándo empezar y cuándo callar.
+Sophon-Realtime-4B-Flash-Preview es un modelo de voz a voz (speech-to-speech) en modo full-duplex nativo, publicado por adventists-ai como vista previa de su modelo Sophon-Realtime-4B-Flash. Su particularidad es que el propio modelo decide cuándo hablar y cuándo callar: cada 200 ms evalúa si el usuario ha terminado su turno y, mientras habla, distingue si el usuario le está interrumpiendo de verdad o solo emitiendo retroalimentación conversacional o eco. No depende de un detector de actividad de voz (VAD) externo.
 
-Se trata de una preview independiente del modelo Sophon-Realtime-4B-Flash, pensada para pruebas de integración con el modo nativo full duplex de SGLang-Omni. Solo difiere del 4B-Flash en el submódulo `thinker/`; `talker/`, `voices/` y el resto del layout son idénticos, por lo que funciona como reemplazo directo. Está publicado bajo licencia Apache-2.0, soporta chino e inglés y se distribuye en safetensors con un repositorio de 13 GB.
+La arquitectura se organiza en componentes separados: un módulo `thinker/` (el único que cambia respecto a 4B-Flash), un `talker/` para la síntesis y un conjunto de voces (`voices/`). El repositorio ocupa 13 GB en formato safetensors y se sirve mediante SGLang-Omni con una API compatible con OpenAI Realtime. Solo soporta chino e inglés.
 
-La relevancia de esta versión radica en su métrica de turn-taking: sobre 34 conversaciones multiturno grabadas (158 turnos de usuario) transmitidas en tiempo real por `/v1/realtime` en una H100, responde 129 de 158 turnos con una latencia p50 de 0,40 s y p90 de 1,48 s, frente a 32 de 158 y p90 de 2,97 s del 4B-Flash en modo nativo. El AUC de detección de barge-in sube a 0,89-0,91 desde 0,46-0,62.
+Es relevante porque aborda uno de los problemas prácticos más difíciles de los asistentes de voz: la gestión natural de turnos (turn-taking) y la interrupción (barge-in) sin latencias artificiales. Frente a la versión estable con compuerta VAD, esta vista previa mejora notablemente la tasa de respuesta y reduce las respuestas no solicitadas, a costa de una regresión conocida en reconocimiento de emociones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo speech-to-speech con submódulos `thinker/`, `talker/` y vocoder; pipeline audio-to-audio) |
-| Parametros totales | 4B (según nombre del modelo) |
+| Arquitectura | Full-duplex speech-to-speech con componentes thinker/talker/vocoder (SGLang-Omni) |
+| Parametros totales | 4B (denominacion del modelo; desglose por componente no disponible) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | Apache-2.0 (ver `NOTICE` para los pesos contenidos) |
+| Idiomas soportados | chino (zh), ingles (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Libreria de inferencia | SGLang (SGLang-Omni) |
-| Tamano del repositorio | 13,0 GB |
-| Modo de interaccion | full duplex nativo (`interaction: native`) |
-| Cadencia de decision de turno | cada 200 ms |
+| Pipeline | audio-to-audio |
+| Libreria | sglang |
+| Tamano del repositorio | 13.0 GB |
+| Modalidad de interaccion | full-duplex nativo (`interaction: native`) |
+| Granularidad de decision de turno | cada 200 ms |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la estructura de módulos: un `thinker/` (el único componente que cambia respecto al 4B-Flash), un `talker/`, un conjunto de `voices/` y un vocoder. El pipeline declarado es audio-to-audio y la librería de referencia es SGLang, concretamente la rama `sophon-native-duplex` de SGLang-Omni. El modelo se sirve mediante `sgl-omni serve --enable-realtime`, exponiendo un endpoint WebSocket compatible con OpenAI Realtime en `/v1/realtime`.
+El modelo es un sistema de voz a voz compuesto por varios modulos coordinados: un `thinker/` que procesa la entrada y decide el comportamiento conversacional, un `talker/` que genera la respuesta hablada y un vocoder para la sintesis final, junto con un directorio de voces predefinidas. La innovacion central de esta vista previa reside en el `thinker/`: sustituye la compuerta VAD por un juicio propio cada 200 ms sobre si el usuario ha terminado de hablar y, durante la locucion del modelo, sobre si una interrupcion es real o solo retroalimentacion o eco. El resto de componentes (`talker/`, `voices/` y la estructura) es identico a Sophon-Realtime-4B-Flash, por lo que funciona como reemplazo directo.
 
-La innovación principal es el control de turnos nativo: no hay puerta VAD. Cada 200 ms el modelo juzga si el usuario ha terminado de hablar y, durante su propia locución, clasifica si la señal entrante es una interrupción real, un back-channel o eco. El parámetro `--duplex.evidence_bound 1.5` permite exigir más evidencia antes de responder (menos respuestas prematuras, mayor latencia), y `--duplex.barge_in energy` cambia la política de parada al onset de la voz del usuario. No se han publicado datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que la version estable 4B-Flash se mantiene sin cambios y que esta vista previa solo modifica el modulo `thinker/`. El despliegue se realiza mediante la rama `sophon-native-duplex` de SGLang-Omni, pendiente de fusion upstream (PR #4985), y tambien es compatible con el servidor vLLM-Omni de sophon-realtime.
 
 ## Capacidades
 
-- Conversación de voz a voz en tiempo real con full duplex nativo: el modelo decide cuándo hablar y cuándo parar sin VAD externo.
-- Detección de barge-in: distingue una interrupción real de un back-channel o de eco (AUC 0,89-0,91; 0 % de paradas falsas en silencio).
-- Gestión de turnos multiturno con contexto conversacional (34 conversaciones grabadas, 158 turnos de usuario en la evaluación).
-- Generación de etiquetas de sonido (sound tags) con una tasa de 0,32, similar al 4B-Flash (0,33).
-- Multilingüe limitado a chino e inglés.
-- Selección de voz mediante `--duplex.voice` (por ejemplo, `brand`).
+- Conversacion de voz a voz en tiempo real con modo full-duplex nativo.
+- Decision autonoma de turno: detecta el final del turno del usuario cada 200 ms sin VAD externo.
+- Gestion de barge-in: distingue una interrupcion real de retroalimentacion conversacional o eco (AUC 0.89-0.91).
+- Supresion de respuestas no solicitadas: 18 respuestas no pedidas frente a 34 de la referencia con VAD.
+- Capacidad de retencion ante retroalimentacion: se contiene en el 70.9% de los casos.
+- Seleccion de voz e idioma mediante parametros (`--duplex.language`, `--duplex.voice`).
+- API compatible con OpenAI Realtime (`/v1/realtime`).
+- Soporte multilingue limitado a chino e ingles.
 - Sin soporte de tool calling ni function calling.
-- Reconocimiento de emociones en la voz debilitado en esta versión (72,6 % frente a 82,1 % del 4B-Flash); las preguntas de género y estado de turno se mantienen similares.
-- Compatible con el servidor vLLM-Omni de sophon-realtime y con la cascada de SGLang-Omni como reemplazo del 4B-Flash.
 
 ## Casos de uso
 
-- Asistentes de voz conversacionales de baja latencia: con p50 de 0,40 s desde el final del turno del usuario hasta el primer audio, el modelo es adecuado para atención al cliente telefónica o por VoIP donde la naturalidad del turn-taking importa más que la profundidad de conocimiento.
-- Agentes de voz con interrupciones: en escenarios donde el usuario corta al asistente a mitad de frase (soporte técnico, ventas), la detección de barge-in con AUC 0,89-0,91 evita que el modelo siga hablando o se detenga ante ruidos de fondo.
-- Integración en pipelines SGLang-Omni existentes: al ser drop-in replacement del 4B-Flash (mismos `talker/`, `voices/` y layout), permite probar el modo nativo full duplex sin reescribir la infraestructura de serving.
-- Pruebas de integración y validación de protocolos Realtime: el endpoint `/v1/realtime` compatible con OpenAI Realtime facilita conectar clientes existentes y verificar el comportamiento `interaction: native`.
-- Kioscos o interfaces de voz embebidas: el tamaño de 4B y el despliegue con fracciones de memoria GPU configurables (`--thinker.gpu_memory_fraction`, `--tts_engine.gpu_memory_fraction`, `--vocoder.gpu_memory_fraction`) permiten repartir el modelo entre componentes en una sola GPU.
-- Investigación en turn-taking y diálogo full duplex: la cadencia de decisión de 200 ms y los parámetros `evidence_bound` y `barge_in` ofrecen variables controlables para estudiar el equilibrio entre respuesta temprana y falsos positivos.
+- Asistentes de voz interactivos de baja latencia: con una latencia p50 de 0.40 s desde el final del turno del usuario hasta el primer audio, es adecuado para interfaces conversacionales donde la naturalidad del turno importa mas que la riqueza de conocimiento.
+- Atencion al cliente telefonica automatizada: la gestion nativa de interrupciones permite que el usuario corte al agente sin que este se detenga por ruidos o asentimientos, reduciendo fricciones en conversaciones multi-turno.
+- Sistemas de compania o acompanamiento conversacional: la capacidad de ignorar retroalimentacion ("ya", "si", "mmm") evita respuestas fuera de lugar en dialogos largos y pausados.
+- Pruebas de integracion de pipelines de voz en produccion: al ser un reemplazo directo de 4B-Flash, sirve para validar el comportamiento full-duplex en SGLang-Omni antes de adoptar la version estable.
+- Prototipos de agentes de voz para entornos controlados: con auriculares o cancelacion de eco en el cliente, permite experimentar con interaccion bidireccional sin compuerta VAD.
+- Investigacion en interaccion humano-maquina: los datos de barge-in y retencion de retroalimentacion (AUC 0.89-0.91, 0% de paradas falsas en silencio) lo hacen util para estudiar turn-taking en sistemas hablados.
+- Demos de voz en chino e ingles: cubre los dos idiomas soportados para prototipos de asistentes bilingues en esos mercados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, sobre 34 conversaciones multiturno grabadas (158 turnos de usuario) transmitidas en tiempo real por `/v1/realtime` en una H100. La latencia se mide desde el final del turno del usuario hasta el primer audio.
+Resultados reportados en la model card sobre 34 conversaciones multi-turno grabadas (158 turnos de usuario), transmitidas en tiempo real por `/v1/realtime` en una H100. La latencia se mide desde el final del turno del usuario hasta el primer audio.
 
-| Metrica | Esta preview (nativo) | 4B-Flash (nativo) | 4B-Flash + VAD gate (referencia) |
+| Metrica | Esta preview (nativo) | 4B-Flash (nativo) | 4B-Flash + VAD (referencia) |
 |---|---|---|---|
 | Turnos respondidos | 129 / 158 | 32 / 158 | 137 / 158 |
-| Latencia p50 | 0,40 s | 1,41 s | 0,35 s |
-| Latencia p90 | 1,48 s | 2,97 s | 2,27 s |
+| Latencia p50 | 0.40 s | 1.41 s | 0.35 s |
+| Latencia p90 | 1.48 s | 2.97 s | 2.27 s |
 | Respuestas no solicitadas | 18 | 16 | 34 |
-| Turnos respondidos (ruta VAD-gated) | 144 / 158 | 137 / 158 | no disponible |
-| AUC barge-in | 0,89-0,91 | 0,46-0,62 | no disponible |
-| Paradas falsas en silencio | 0 % | no disponible | no disponible |
-| Tasa de sound tags | 0,32 | 0,33 | 0,36 |
-| Reconocimiento de emociones | 72,6 % | 82,1 % | no disponible |
 
-VoiceBench, Big Bench Audio y Full-Duplex-Bench no se han vuelto a ejecutar en esta versión.
+Otras metricas reportadas:
+
+| Metrica | Valor |
+|---|---|
+| AUC de barge-in (corte real vs retroalimentacion/silencio) | 0.89-0.91 (4B-Flash: 0.46-0.62) |
+| Paradas falsas en silencio | 0% |
+| Turnos respondidos en ruta con VAD | 144 / 158 (4B-Flash: 137) |
+| Tasa de etiquetas de sonido | 0.32 (4B-Flash: 0.33; referencia: 0.36) |
+| Full-Duplex-Bench v1.0 (media de 4 tareas) | 97.0 (4B-Flash con VAD: 96.3) |
+| Retencion en retroalimentacion | 70.9% (referencia: 94.5%) |
+| Reconocimiento de emociones (test de 800 items) | 72.6% (4B-Flash: 82.1%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 13 GB en safetensors y el serving reparte memoria por componentes con fracciones configurables (por ejemplo, `thinker` 0,18, `tts_engine` 0,14, `vocoder` 0,06).
-- GPU de referencia en la evaluación: NVIDIA H100.
-- Cabe en GPU de consumo: no confirmado en la información disponible; el tamaño de 4B y el reparto por fracciones sugieren que podría caber en GPUs con suficiente VRAM, pero no se aportan cifras verificadas.
-- Despliegue: SGLang-Omni en la rama `sophon-native-duplex` (`sgl-omni serve --enable-realtime`), servidor vLLM-Omni de sophon-realtime y cascada de SGLang-Omni.
-- Endpoint: WebSocket `ws://127.0.0.1:8000/v1/realtime`, compatible con OpenAI Realtime.
-- Throughput y latencia: p50 de 0,40 s y p90 de 1,48 s en H100 para el conjunto de evaluación descrito; no se publican cifras de throughput (tokens o audio por segundo).
+- VRAM estimada: no disponible de forma agregada; la configuracion de referencia reparte memoria por componente con fracciones de GPU (`--thinker.gpu_memory_fraction 0.18`, `--tts_engine.gpu_memory_fraction 0.14`, `--vocoder.gpu_memory_fraction 0.06`).
+- GPU recomendada en la model card: NVIDIA H100 para las pruebas de latencia reportadas.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el repositorio de 13 GB y la orquestacion multi-componente sugieren requisitos superiores a una unica GPU de consumo.
+- Despliegue: SGLang-Omni (rama `sophon-native-duplex`, pendiente de fusion en PR #4985), vLLM-Omni mediante sophon-realtime, y cascada SGLang-Omni en sustitucion de 4B-Flash.
+- API: endpoint `/v1/realtime` compatible con OpenAI Realtime sobre WebSocket.
+- Latencia reportada: p50 de 0.40 s y p90 de 1.48 s desde el final del turno hasta el primer audio en H100.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Turn-taking | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sophon-Realtime-4B-Flash-Preview | 4B | no disponible | Full duplex nativo, AUC barge-in 0,89-0,91 | Apache-2.0 | Hugging Face, SGLang-Omni (rama) |
-| Sophon-Realtime-4B-Flash | 4B | no disponible | Full duplex nativo, AUC barge-in 0,46-0,62 | Apache-2.0 | Hugging Face |
-| Sophon-Realtime-4B-Flash + VAD gate | 4B | no disponible | Dependiente de VAD externo, 137/158 respondidos | Apache-2.0 | Hugging Face |
-| Sophon 32B (referencia de conocimiento) | 32B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Full-duplex nativo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sophon-Realtime-4B-Flash-Preview | 4B | no disponible | Si | zh, en | Apache-2.0 | Hugging Face (preview) |
+| Sophon-Realtime-4B-Flash | 4B | no disponible | No (requiere VAD) | zh, en | Apache-2.0 | Hugging Face (estable) |
+| Sophon-Realtime-32B (mencionado) | 32B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos speech-to-speech de terceros en la información proporcionada.
+La model card solo compara de forma directa con 4B-Flash y su variante con compuerta VAD. No se dispone de datos de otros modelos de voz a voz de la competencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Versión preview: VoiceBench, Big Bench Audio y Full-Duplex-Bench no se han vuelto a ejecutar; los resultados pueden no ser representativos de la versión estable.
-- Regresión conocida en reconocimiento de emociones desde la voz: 72,6 % frente a 82,1 % del 4B-Flash sobre el mismo test de 800 elementos; se anuncia corrección en la próxima versión.
-- Eco acústico: con altavoces, el modelo se detiene por su propio eco en más del 40 % de los casos; se recomienda usar auriculares o cancelación de eco en el cliente.
-- Sin tool calling ni function calling: no apto para agentes que requieran invocar herramientas.
-- Conocimiento limitado: mucho menor que los modelos de 32B, por lo que no es adecuado para tareas que dependan de conocimiento factual extenso.
-- Idiomas restringidos a chino e inglés; no se declara soporte de castellano.
-- Licencia Apache-2.0, pero el archivo `NOTICE` detalla los pesos contenidos; revisarlo antes de uso comercial.
-- Clonación de voz: solo se deben clonar voces propias o para las que se tenga autorización explícita.
-- El modo nativo full duplex depende de una rama no fusionada de SGLang-Omni (`sophon-native-duplex`); la estabilidad de la API no está garantizada hasta su integración upstream.
-- Riesgo de alucinación en respuestas de voz no cuantificado en la información disponible.
+- Es una vista previa: la model card recomienda usar 4B-Flash para despliegues estables.
+- Regresion conocida en reconocimiento de emociones a partir de la voz: 72.6% frente a 82.1% de 4B-Flash en el mismo test de 800 items; se anuncia correccion en la proxima version.
+- Habla con mas frecuencia ante retroalimentacion conversacional que la variante con compuerta VAD (retencion del 70.9% frente al 94.5%).
+- Requiere auriculares o cancelacion de eco en el cliente: con altavoces, el modelo se detiene por su propio eco en mas del 40% de los casos.
+- Sin soporte de tool calling ni function calling.
+- Conocimiento factual muy inferior al de los modelos de 32B.
+- Solo chino e ingles.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos: no documentados en la informacion disponible.
+- Licencia Apache-2.0; el archivo `NOTICE` detalla los pesos de terceros incluidos. Solo se debe clonar la propia voz o voces para las que se tenga autorizacion explicita.
+- El modo nativo depende de una rama no fusionada de SGLang-Omni (PR #4985), lo que implica riesgo de cambios en la API hasta su integracion upstream.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Flash-Preview
-- Modelo base Sophon-Realtime-4B-Flash: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Flash
-- Versión en ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-4B-Flash-Preview
-- Repositorio SGLang-Omni (rama `sophon-native-duplex`): https://github.com/adventists-ai/sglang-omni/tree/sophon-native-duplex
+- Version estable 4B-Flash: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Flash
+- Version en ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-4B-Flash-Preview
+- Repositorio SGLang-Omni (rama native duplex): https://github.com/adventists-ai/sglang-omni/tree/sophon-native-duplex
+- Pull request upstream: https://github.com/sgl-project/sglang-omni/pull/4985
 - Servidor sophon-realtime (vLLM-Omni): https://github.com/adventists-ai/sophon-realtime

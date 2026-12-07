@@ -2,89 +2,87 @@
 
 ## Resumen
 
-BotPsy-0.8B ONNX es una conversión al formato ONNX del modelo BotPsy-0.8B, desarrollado por TetherAIResearch y convertido por el usuario Mose-Satoru. El modelo base parte de la arquitectura Qwen3.5-0.8B, un transformer de aproximadamente 0,8 mil millones de parámetros, y esta versión está específicamente optimizada para inferencia en navegador mediante onnxruntime-web, con pesos cuantizados a 4 bits (formato q4f16) y embeddings en fp16.
+BotPsy-0.8B ONNX es la conversion a formato ONNX del modelo BotPsy-0.8B, desarrollado por TetherAIResearch y distribuido en este repositorio por el usuario Mose-Satoru. El modelo base parte de la arquitectura Qwen3.5-0.8B, un transformer de aproximadamente 0,8 mil millones de parametros, y esta pensado para inferencia en navegador mediante onnxruntime-web. La conversion cuantiza el decoder a 4 bits (q4f16) y mantiene las embeddings en fp16, con una variante int8 opcional como respaldo.
 
-La conversión mantiene el layout de la familia Qwen3.5-0.8B en ONNX y está pensada para ejecutarse en entornos WASM, lo que permite desplegar el modelo del lado del cliente sin necesidad de infraestructura de servidor GPU. Es un artefacto de nicho, con cero descargas y cero likes en el momento de la consulta, orientado a desarrolladores que necesitan inferencia local en navegador con requisitos de memoria muy reducidos.
+El objetivo principal de esta publicacion es ofrecer una version ejecutable en el cliente (WASM) sin depender de infraestructura de servidor, lo que resulta relevante para aplicaciones web que necesitan privacidad o funcionamiento offline. La limitacion clave es que cada pasada forward procesa como maximo 64 tokens, por lo que las aplicaciones deben implementar prefill por trozos (chunks) de 32 tokens transportando el estado KV, convolucional y recurrente entre fragmentos.
 
-Una limitación importante documentada por el autor es que cada pasada forward procesa como máximo 64 tokens, por lo que las aplicaciones deben implementar prefill por fragmentos (chunks de 32 tokens verificados) arrastrando el estado KV, convolucional y recurrente entre fragmentos. El modelo es solo de texto: el codificador de visión no está incluido.
+El modelo es exclusivamente de texto: el encoder de vision del modelo base no esta incluido. La licencia es Apache 2.0 y el repositorio ocupa 1,3 GB. Con 63 descargas y sin likes en el momento de la consulta, se trata de una publicacion reciente y de nicho, orientada a desarrolladores que quieran integrar un modelo pequeno en el navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-0.8B), exportado a ONNX |
-| Parametros totales | 0,8 mil millones (aproximado, segun nombre del modelo) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4f16 (decoder a 4 bits), fp16 (embeddings) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer derivado de Qwen3.5-0.8B (con componentes convolucionales y recurrentes segun el estado que se transporta entre chunks) |
+| Parametros totales | ~0,8 mil millones (heredados del modelo base BotPsy-0.8B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como ventana nominal; restriccion practica de 64 tokens por pasada forward, con prefill por chunks de 32 tokens |
+| Tipos de cuantizacion | Decoder q4f16 (4 bits), embeddings fp16 e int8 (escalas simetricas por fila de token) |
+| Idiomas soportados | no disponible de forma oficial; las pruebas de verificacion incluyen prompts en ingles y japones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`decoder_model_merged_q4f16.onnx`, `embed_tokens_fp16.onnx`) |
+| Formato de pesos | ONNX (decoder_model_merged_q4f16.onnx, embed_tokens_fp16.onnx, embed_tokens_int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base BotPsy-0.8B deriva de Qwen3.5-0.8B, un transformer denso de aproximadamente 0,8 mil millones de parámetros. La model card de esta conversión no aporta detalles sobre el dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO en el modelo base. Tampoco se especifican innovaciones arquitectónicas más allá de las propias de la familia Qwen3.5.
+La arquitectura subyacente corresponde a Qwen3.5-0.8B, un transformer de ~0,8B parametros. La model card menciona explicitamente que el estado que debe transportarse entre chunks incluye estado KV, convolucional y recurrente, lo que sugiere una arquitectura hibrida con capas de atencion y componentes de tipo convolucional/recurrente. No se proporcionan detalles sobre el numero de capas, dimensiones ocultas ni numero de cabezas de atencion.
 
-La conversión a ONNX introduce dos particularidades técnicas relevantes: el decoder se exporta como un grafo fusionado (`decoder_model_merged_q4f16.onnx`) cuantizado a 4 bits con activaciones fp16, y los embeddings se mantienen en fp16. El autor indica que la conversión fue verificada contra la referencia en PyTorch mediante coincidencia de argmax tanto en ORT CPU como en onnxruntime-web WASM el 15 de noviembre de 2026. La restricción de 64 tokens por pasada forward obliga a implementar prefill fragmentado con propagación de estado (KV, convolucional y recurrente) entre chunks.
+En cuanto al entrenamiento, la informacion disponible no detalla el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base BotPsy-0.8B. La conversion a ONNX fue realizada y verificada contra la referencia en PyTorch (coincidencia de argmax en ORT CPU y en onnxruntime-web WASM) el 2026-11-15. La innovacion tecnica destacable es la propia cuantizacion q4f16 del decoder combinada con embeddings fp16 e int8, disenada para reducir el peso descargable y permitir inferencia en navegador.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato ONNX, ejecutable en CPU y en navegador vía WASM.
-- Inferencia del lado del cliente sin servidor, gracias al formato ONNX y la cuantización q4f16.
-- Soporte de estado KV, convolucional y recurrente entre fragmentos de prefill (chunks de 32 tokens verificados).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Visión: no incluida (el codificador de visión no forma parte de esta conversión).
-- Modo thinking, audio u otras capacidades especiales: no disponibles en la información proporcionada.
+- Generacion de texto autoregresiva, en modo greedy verificado.
+- Inferencia en navegador mediante onnxruntime-web (WASM), sin servidor.
+- Ejecucion con prefill por chunks de 32 tokens (verificado) transportando estado KV, convolucional y recurrente.
+- Embeddings int8 como reemplazo directo de fp16 (misma interfaz: input_ids a inputs_embeds en fp16), con similitud coseno media de 0,999958 frente a fp16 en el vocabulario completo.
+- Soporte de recuperacion parcial de filas de embedding via HTTP Range requests en el fichero fp16.
+- Procesamiento exclusivamente de texto (sin vision).
+- Tool calling, function calling, modo thinking, agentes multi-paso, audio y vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia en navegador sin backend: el modelo puede desplegarse íntegramente en el cliente mediante onnxruntime-web WASM, eliminando la necesidad de servidores GPU y permitiendo aplicaciones web con privacidad de datos por diseño.
-- Asistentes de texto embebidos en aplicaciones web: con un tamaño de repo de 1,0 GB y cuantización q4f16, es viable cargar el modelo en sesiones de navegador para generación de texto conversacional de baja latencia.
-- Prototipado y demos interactivas: útil para validar flujos de generación de texto en el navegador antes de invertir en infraestructura de servidor, gracias a la verificación del autor contra la referencia PyTorch.
-- Procesamiento de texto por lotes en CPU: la exportación ONNX permite ejecutar inferencia en CPU con ORT, adecuada para tareas de generación de texto de corta longitud donde no se dispone de GPU.
-- Educación y experimentación con cuantización: sirve como caso de estudio de conversión de un transformer de 0,8B a ONNX q4f16 con prefill fragmentado y gestión de estado entre chunks.
-- Aplicaciones de escritorio o edge con ONNX Runtime: el grafo ONNX puede integrarse en runtimes nativos de escritorio o dispositivos edge que soporten ONNX Runtime, con requisitos de memoria reducidos por la cuantización a 4 bits.
+- Asistentes conversacionales en navegador: el modelo puede ejecutarse en el cliente via WASM, manteniendo las conversaciones en el dispositivo y evitando enviar datos a un servidor, lo que encaja en escenarios de privacidad.
+- Aplicaciones web offline o con conectividad intermitente: al descargarse los ficheros ONNX una vez, la inferencia no requiere red, adecuado para PWAs o entornos con red limitada.
+- Procesamiento de texto local en dispositivos de gama baja: con el decoder q4f16 y embeddings int8 (255 MB, aproximadamente la mitad del fichero fp16), el coste de almacenamiento y memoria es reducido frente a alternativas de mayor tamano.
+- Clasificacion y etiquetado de texto en el cliente: tareas de generacion corta que caben en pasadas de hasta 64 tokens, como resumenes breves o extraccion de entidades, sin infraestructura backend.
+- Demos y prototipos educativos: util para mostrar inferencia LLM en el navegador con un pipeline reproducible (chunked prefill de 32 tokens) y verificacion contra PyTorch.
+- Filtrado o moderacion previa en el cliente: generar respuestas o clasificaciones rapidas antes de escalar a un modelo mayor en servidor, reduciendo coste y latencia de red.
+- Entornos con restricciones de despliegue de servidores: cuando no se permite alojar modelos en infraestructura propia, la ejecucion en el navegador evita el aprovisionamiento de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta verificaciones de correccion: coincidencia de argmax contra la referencia PyTorch en ORT CPU y onnxruntime-web WASM, generacion greedy identica entre embeddings fp16 e int8 en prompts de prueba en ingles y japones, y similitud coseno media de 0,999958 de las embeddings int8 frente a fp16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 1,0 GB y el decoder está cuantizado a 4 bits con embeddings fp16, por lo que la huella en memoria es reducida (del orden de cientos de MB a ~1 GB según el runtime).
-- GPU recomendadas: no disponible en la información proporcionada; el modelo está orientado a CPU y a onnxruntime-web WASM.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el foco declarado es inferencia en navegador y CPU.
-- Opciones de despliegue: onnxruntime-web (WASM) y ONNX Runtime (CPU verificado por el autor).
-- Latencia y throughput: no disponibles; el autor solo confirma coincidencia de argmax en ORT CPU y onnxruntime-web WASM.
-- Restricción operativa: máximo 64 tokens por pasada forward, con prefill fragmentado en chunks de 32 tokens y propagación de estado KV, convolucional y recurrente.
+- VRAM estimada: no aplica de forma directa, ya que el destino es inferencia en navegador (WASM) o CPU via ONNX Runtime; el repositorio completo ocupa 1,3 GB y el fichero de embeddings int8 pesa 255 MB.
+- GPU recomendadas: no disponible; el modelo esta disenado para ejecucion en cliente, no para despliegue en A100, H100 o RTX 4090.
+- Compatibilidad con GPU de consumo: no disponible; el foco es WASM/CPU, no CUDA.
+- Opciones de despliegue: onnxruntime-web (WASM) y ONNX Runtime en CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la restriccion conocida es de 64 tokens por pasada forward con prefill por chunks de 32 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BotPsy-0.8B ONNX (este) | ~0,8B | no disponible | ONNX q4f16 | Apache 2.0 | Solo texto, orientado a navegador, prefill fragmentado |
-| BotPsy-0.8B (base, PyTorch) | ~0,8B | no disponible | PyTorch | no disponible | Modelo de referencia original de TetherAIResearch |
-| Qwen3.5-0.8B | ~0,8B | no disponible | safetensors / varios | no disponible | Arquitectura base de la que deriva BotPsy |
+| BotPsy-0.8B ONNX (este) | ~0,8B | 64 tokens por pasada, prefill por chunks de 32 | ONNX (q4f16, fp16, int8) | Apache 2.0 | Hugging Face, 63 descargas |
+| BotPsy-0.8B (base, PyTorch) | ~0,8B | no disponible | PyTorch | no disponible en la informacion | Hugging Face (TetherAIResearch) |
+| Qwen3.5-0.8B (arquitectura de referencia) | ~0,8B | no disponible | no disponible | no disponible en la informacion | no disponible en la informacion |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Restricción de 64 tokens por pasada forward: obliga a implementar prefill fragmentado con propagación de estado; un uso ingenuo del grafo producirá resultados incorrectos en secuencias largas.
-- Solo texto: el codificador de visión no está incluido, por lo que no puede procesar imágenes.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe sin evaluación adicional.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas estándar (MMLU, HumanEval, GSM8K, etc.).
-- Modelo de nicho con cero descargas y cero likes: no hay validación comunitaria ni reportes de uso en producción.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no se documentan medidas de mitigación específicas.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base BotPsy-0.8B de TetherAIResearch, que no se detalla en la información proporcionada.
-- Conversión verificada solo por argmax: no se documentan métricas de perplejidad ni evaluaciones cualitativas tras la cuantización q4f16.
+- Ventana practica muy reducida: cada pasada forward procesa como maximo 64 tokens, lo que obliga a implementar chunked prefill de 32 tokens y complica tareas de contexto largo.
+- Solo texto: el encoder de vision del modelo base no esta incluido, por lo que no admite entradas multimodales.
+- Idiomas no declarados oficialmente; las unicas pruebas documentadas son en ingles y japones.
+- Modelo de ~0,8B parametros: capacidad de razonamiento y conocimiento limitada frente a modelos mayores; riesgo elevado de alucinacion en tareas abiertas.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base BotPsy-0.8B y de Qwen3.5-0.8B antes de produccion.
+- Publicacion con muy poca traccion (63 descargas, 0 likes) y sin pipeline declarado; conviene validar la calidad de la conversion en el caso de uso concreto.
+- La interfaz de embeddings int8 devuelve fp16, por lo que el consumo de memoria posterior no se reduce, solo el tamano del fichero descargado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mose-Satoru/botpsy-0.8b-onnx
+- Repositorio Hugging Face: https://huggingface.co/Mose-Satoru/botpsy-0.8b-onnx
 - Modelo base: https://huggingface.co/TetherAIResearch/BotPsy-0.8B
-- Repositorio de onnxruntime-web: no disponible en la información proporcionada
-- Paper o blog del modelo: no disponible en la información proporcionada
+- onnxruntime-web: no disponible en la informacion proporcionada
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada

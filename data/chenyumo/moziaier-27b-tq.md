@@ -2,100 +2,105 @@
 
 ## Resumen
 
-MoziAier 27B-TQ es un modelo de lenguaje denso de 27.000 millones de parámetros publicado por el usuario chenyumo en Hugging Face, distribuido como cuantización ternaria (pesos restringidos a los valores -1, 0 y +1) en formato GGUF y pensado para inferencia local con llama.cpp. Se deriva del modelo base Qwen/Qwen3.8-27B mediante un proceso de cuantización ternaria post-entrenamiento (contenedor PTQ1.0), tomando los pesos ternarios de PrismML Ternary-Bonsai-2.5-27B. Su propuesta central es reducir el peso de los pesos principales a 5,80 GiB para poder ejecutar una ventana de contexto de hasta 256K tokens en una única GPU de 16 GB.
+MoziAier 27B-TQ es un modelo de lenguaje denso de 27.000 millones de parámetros publicado por el usuario chenyumo en Hugging Face, distribuido como cuantización ternaria (pesos restringidos a los valores -1, 0 y +1) en formato GGUF para el motor llama.cpp. Su modelo base declarado es Qwen/Qwen3.8-27B, y los pesos ternarios proceden, según la model card, de PrismML Ternary-Bonsai-2.5-27B. La propuesta central es comprimir un modelo de 27B hasta unos 5,80 GiB de pesos, de modo que una única GPU de 16 GB pueda ejecutar una ventana de contexto de hasta 256K tokens con caché KV cuantizada en q4_0.
 
-El modelo incorpora capas adicionales de ajuste orientadas a agentes: un esquema de razonamiento estructurado en "siete dimensiones" que se despliega según la complejidad de la tarea, un bucle de agente (ejecutar, evaluar, ajustar, verificar), formato explícito de llamadas a herramientas y una capa MTP (multi-token prediction) conservada en Q5_0 que, según el autor, aporta una aceleración de decodificación especulativa del 29,4 % (de 47,3 a 61,2 tok/s). También admite entrada visual mediante un proyector mmproj separado en Q8_0.
+El modelo se presenta como una solución para despliegue local privado con contexto largo y alto rendimiento de decodificación, con soporte de visión mediante un proyector multimodal separado (mmproj en Q8_0, unos 600 MB) y decodificación especulativa MTP (multi-token prediction) que, según el autor, aporta una mejora de rendimiento de en torno al 29,4 % en su protocolo antiguo y alcanza 80,5 tok/s en una Radeon AI PRO R9700 con Vulkan. Está orientado a chino e inglés, con preferencia por el chino, y se distribuye bajo licencia Apache-2.0.
 
-Es relevante ahora porque combina tres tendencias prácticas: cuantización extrema por debajo de 4 bits, contextos ultra largos en hardware de consumo y decodificación especulativa integrada. No obstante, requiere una compilación específica de llama.cpp (linaje Prism) y los datos de rendimiento publicados proceden únicamente del autor, sin benchmarks estándar independientes.
+La relevancia actual del modelo radica en la combinación de tres factores poco habituales: cuantización ternaria real (no 4-bit), contexto de 256K en hardware de consumo y un esquema de razonamiento estructurado propio del autor (denominado "siete dimensiones" y "Agent LOOP") que el modelo emite como salida textual. Conviene señalar que el recuento de parámetros reportado en los metadatos de safetensors (460.730.096) no concuerda con el tamaño declarado de 27B, lo que constituye una discrepancia relevante para cualquier evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.8-27B), 65 capas incluyendo capa MTP, atención GQA con 24 cabezas y 4 cabezas KV, dimensión oculta 5.120, FFN 17.408 |
-| Parametros totales | 27B (denso); el campo de parámetros de safetensors del repo indica 460.730.096, dato no coherente con la cifra declarada por el autor |
+| Arquitectura | Transformer denso (base Qwen3.8-27B), con capa MTP; atención GQA de 24 cabezas y 4 cabezas KV |
+| Parametros totales | 27B (según model card); los metadatos de safetensors indican 460.730.096, dato inconsistente |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 262.144 tokens (256K) |
-| Tipos de cuantizacion | Ternaria (-1 / 0 / +1), contenedor PTQ1.0 (tipo GGUF 143); capa MTP en Q5_0; proyector visual en Q8_0; KV cache en q4_0 |
-| Idiomas soportados | Chino (zh) e inglés (en), con prioridad declarada al chino |
+| Longitud de contexto | 256K (262.144 tokens) máximo |
+| Tipos de cuantizacion | Ternaria (-1 / 0 / +1) en contenedor PTQ1.0 (GGUF type 143); proyector visual en Q8_0; caché KV en q4_0 |
+| Idiomas soportados | Chino (zh) e inglés (en), con preferencia por el chino |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); pesos principales de 6.232.822.464 bytes (5,80 GiB) más mmproj Q8_0 de 600 MB |
+| Formato de pesos | GGUF (llama.cpp); pesos principales de 6.232.822.592 bytes (5,80 GiB) y mmproj de 600 MB |
+| Capas | 65 (incluida la capa MTP) |
+| Dimension oculta / FFN | 5.120 / 17.408 |
+| Tamano del repositorio | 23,0 GB |
+| Motor de inferencia | Build específico de llama.cpp con soporte ternario (linaje Prism, MIT); la versión oficial no lo soporta |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso heredado de Qwen3.8-27B, con 65 capas (una de ellas correspondiente a la cabeza MTP), atención con grouped-query attention (24 cabezas de consulta y 4 de clave/valor), dimensión oculta de 5.120 y FFN de 17.408. Sobre esa base, el autor aplica una cuantización ternaria post-entrenamiento en la que los pesos principales toman únicamente los valores -1, 0 y +1, empaquetados en el contenedor PTQ1.0 (tipo GGUF 143). Los pesos ternarios proceden de PrismML Ternary-Bonsai-2.5-27B, también Apache-2.0, según declara el autor.
+La arquitectura es un transformer denso derivado de Qwen3.8-27B, con 65 capas (una de ellas correspondiente a la cabeza MTP), atención con grouped-query attention de 24 cabezas de consulta y 4 cabezas de clave-valor, dimensión oculta de 5.120 y FFN de 17.408. La cuantización ternaria se aplica mediante post-training quantization en un contenedor propietario PTQ1.0 (tipo GGUF 143), que restringe los pesos principales a tres valores posibles y reduce el peso del modelo a 5,80 GiB. Los pesos ternarios proceden, según la model card, de PrismML Ternary-Bonsai-2.5-27B, también Apache-2.0.
 
-No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO sobre el modelo base. La innovación técnica destacable es la conservación de la capa MTP cuantizada en Q5_0 para habilitar decodificación especulativa en llama.cpp (`--spec-type draft-mtp`), con una tasa de aceptación reportada del 57,19 % y una ganancia de velocidad del 29,4 % en el hardware de prueba del autor. El ajuste de comportamiento (pensamiento en siete dimensiones, bucle de agente, formato de tool calling) se describe en la model card, pero no se especifica la metodología exacta de alineamiento empleada.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card describe un comportamiento de razonamiento estructurado aprendido (denominado "siete dimensiones") que el modelo emite como texto: primero una línea de clasificación de tarea y después un desarrollo de 2, 5 o 7 dimensiones según la complejidad, con un bucle iterativo de agente (ejecución, evaluación, ajuste y verificación) para tareas complejas. También incorpora decodificación especulativa MTP con una capa conservada en Q5_0 (278 MB), configurada con `--spec-type draft-mtp --spec-draft-n-max 1`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento estructurado con un esquema propio de "siete dimensiones" que se despliega en 2, 5 o 7 dimensiones según la complejidad estimada de la tarea.
-- Bucle de agente iterativo (ejecución, evaluación, ajuste, verificación) con reglas de salida y criterios de convergencia para evitar bucles infinitos.
-- Llamadas a herramientas (tool calling / function calling) con un formato de salida pensado para que marcos de agentes lo analicen directamente.
-- Procesamiento de contexto largo de hasta 256K tokens, apto para libros completos, contratos extensos o bases de código medianas.
-- Entrada visual a través del proyector mmproj Q8_0: preguntas sobre capturas de pantalla, lectura de gráficos y comprensión de documentos escaneados.
-- Decodificación especulativa MTP con ganancia de rendimiento declarada en este modelo.
-- Bilingüe chino-inglés, con preferencia por el chino.
-- Comportamiento orientado a evitar fabricaciones en preguntas sobre hechos no verificables (responde que no dispone del dato) y a exigir búsqueda en línea para consultas sensibles al tiempo, siempre que se conecte una herramienta externa.
+- Generación de texto y razonamiento estructurado con salida en formato de "siete dimensiones" y bucle de agente para tareas complejas.
+- Generación de código y resolución de tareas de desarrollo en varios pasos, con soporte declarado de tool calling y formato de llamada a herramientas parseable por frameworks de agentes.
+- Capacidad multimodal de visión mediante proyector mmproj Q8_0: lectura de capturas de pantalla, gráficos y documentos escaneados.
+- Contexto largo de hasta 256K tokens, adecuado para libros completos, contratos extensos o bases de código medianas.
+- Multilingüe limitado a chino e inglés, con preferencia por el chino.
+- Decodificación especulativa MTP con ganancia declarada de rendimiento (hasta 80,5 tok/s en R9700 con Vulkan).
+- Comportamiento declarado de rechazo a la fabricación cuando no dispone de información, respondiendo que no puede verificarla.
+- Soporte de razonamiento multi-paso y planificación por fases con criterios de aceptación por etapa.
 
 ## Casos de uso
 
-- Análisis de documentos extensos en local: con 256K tokens de contexto y 12,9 GB de VRAM en la configuración de 256K, permite procesar contratos, informes anuales o libros completos en una sola pasada sin fragmentación, manteniendo los datos en la máquina.
-- Asistente de atención al cliente multi-turno: el formato estructurado de tool calling y el bucle de agente permiten encadenar consultas a sistemas internos (pedidos, incidencias) y mantener conversaciones largas con historial extenso dentro de la ventana de contexto.
-- Automatización de agentes de larga duración: el bucle con criterios de aceptación por fase y reglas anti-bucle encaja en flujos de trabajo por etapas (investigación, redacción, revisión) donde se necesita que el modelo verifique su propio progreso.
-- Comprensión de documentos escaneados y capturas: con el proyector mmproj se pueden extraer datos de facturas, gráficos o pantallas de aplicación, útil en digitalización de archivos y soporte técnico.
-- Generación y revisión de código en pipelines internos: el soporte de tool calling permite integrarlo en herramientas de CI/CD o asistentes de repositorio, aunque el contexto de 128K-256K es más adecuado para revisiones de módulos que para repositorios completos.
-- Despliegue privado en una sola GPU de 16 GB: equipos con RTX 4080/4090 o similares pueden servir el modelo con contexto de 100K-256K, lo que facilita prototipos y entornos de investigación sin infraestructura en la nube.
-- Análisis de datos y evaluaciones de informes: la variante de razonamiento en cinco dimensiones está pensada para diagnósticos, interpretación de métricas y evaluación de propuestas con salida estructurada.
+- Análisis de documentos largos en local: con 256K tokens de contexto y pesos de 5,80 GiB, el modelo puede procesar un libro completo, un contrato o un expediente extenso en una sola GPU de 16 GB, sin enviar datos a servicios externos.
+- Asistente de atención al cliente multi-turno: la ventana de 256K permite mantener historiales largos y contexto de producto sin truncar, y el formato de tool calling facilita la integración con sistemas de ticketing o CRM.
+- Agente de código en pipelines de CI/CD: el soporte de tool calling y de razonamiento por fases permite encadenar lectura de repositorio, propuesta de parche y verificación, con salida estructurada que un orquestador externo puede interpretar.
+- Análisis de documentación técnica con imágenes: el proyector mmproj Q8_0 permite extraer datos de diagramas, capturas y PDF escaneados junto con el texto, útil en auditoría técnica o soporte de ingeniería.
+- Despliegue privado en estaciones de trabajo con GPU de consumo: al caber en 16 GB con caché KV cuantizada, es viable en equipos con RTX 4090, Radeon AI PRO R9700 o similares, sin depender de la nube.
+- Procesamiento por lotes de corpus bilingües chino-inglés: la preferencia por el chino y el soporte de inglés lo hacen adecuado para traducción, resumen y extracción de información en corpus mixtos.
+- Prototipado de agentes con razonamiento explícito: la salida en "siete dimensiones" y el bucle de agente permiten depurar la traza de razonamiento y ajustar la orquestación sin modificar el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento aportados por el autor son medidas de velocidad de inferencia en su propio hardware:
+La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Sí incluye métricas de rendimiento de inferencia:
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Velocidad de decodificacion con MTP | 61,2 tok/s | AMD Radeon AI PRO R9700 (32 GB), ROCm 7.13, contexto 150K |
-| Velocidad de decodificacion sin MTP | 47,3 tok/s | Mismas condiciones |
-| Ganancia de MTP | +29,4 % (tasa de aceptacion 57,19 %) | Medición del autor |
-| Velocidad en estado estacionario | 58,19 tok/s | Contexto 150K, método de tres preguntas |
-| Tiempo hasta el primer token | ~6,1 s | Contexto 150K |
+| Metrica | Valor declarado |
+|---|---|
+| Decodificacion en R9700 (Vulkan, 250K, script puro) | 79,6 tok/s |
+| Decodificacion en R9700 (Vulkan, 250K, Studio con proyector visual) | 80,5 tok/s |
+| Decodificacion en 8060S (misma configuracion) | 41,8 tok/s |
+| Ganancia de MTP (protocolo antiguo) | 47,3 → 61,2 tok/s (+29,4 %), tasa de aceptacion 57,19 % |
+| Uso de memoria a 250K (total) | 12,89 GB (pesos 6,23 GB, cache KV 5,87 GB, proyector 0,63 GB, overhead 0,16 GB) |
+
+No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 10,0 GB con contexto de 128K; aproximadamente 12,9 GB con contexto de 256K; aproximadamente 9,4 GB con contexto de 100K (cifras del autor con KV cache en q4_0 y Flash Attention activado).
-- GPU recomendadas: el autor valida el modelo en AMD Radeon AI PRO R9700 (32 GB) con ROCm 7.13; por tamaño, una GPU de 16 GB debería bastar para la configuración de 256K según las cifras declaradas.
-- Compatibilidad con GPU de consumo: sí, según el autor, en tarjetas de 16 GB; no se especifican modelos concretos de NVIDIA ni resultados medidos en ellas.
-- Opciones de despliegue: llama.cpp con una compilación específica para pesos ternarios (linaje Prism, licencia MIT); la versión oficial de llama.cpp no soporta este formato según el autor. El servidor se lanza con `llama-server` y parámetros como `--flash-attn on`, `--cache-type-k q4_0`, `--cache-type-v q4_0`, `--parallel 1` y `--spec-type draft-mtp`.
-- Latencia y throughput: primer token en torno a 6,1 s y 58-61 tok/s en estado estacionario con contexto de 150K en el hardware del autor; no hay datos para otras GPU.
+- VRAM estimada: 12,89 GB para contexto de 250K con caché KV q4_0 y proyector visual; el peso principal solo ocupa 5,80 GiB, por lo que contextos menores reducen sustancialmente el requisito.
+- GPU recomendadas: AMD Radeon AI PRO R9700 (32 GB) para la configuración medida a máxima velocidad; Radeon 8060S para 41,8 tok/s; tarjetas de 16 GB en general para contexto completo.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más (RTX 4090, RTX 4080, Radeon de 16 GB), siempre con caché KV cuantizada y flash-attn activado.
+- Opciones de despliegue: llama.cpp con build específico para pesos ternarios (la versión oficial no los soporta); llama-server con `--jinja`, `--flash-attn on`, `--cache-type-k q4_0 --cache-type-v q4_0`, `--parallel 1` y `--spec-type draft-mtp --spec-draft-n-max 1`. No se mencionan vLLM, TGI ni Ollama como compatibles.
+- Latencia y throughput: 79,6-80,5 tok/s en R9700 con Vulkan y 41,8 tok/s en 8060S; el autor advierte que las cifras de velocidad y las de evaluación de capacidades usan backends distintos (Vulkan frente a ROCm 7.13) y no deben intercambiarse.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| MoziAier 27B-TQ | 27B denso | 256K | Ternaria PTQ1.0 (5,80 GiB) | Apache-2.0 | Hugging Face y ModelScope, requiere llama.cpp modificado |
-| Qwen3.8-27B (base) | 27B denso | No disponible en la informacion | Pesos originales (safetensors) | Apache-2.0 | Hugging Face (Qwen) |
-| PrismML Ternary-Bonsai-2.5-27B | 27B denso | No disponible en la informacion | Ternaria | Apache-2.0 | Hugging Face (origen de los pesos ternarios) |
-| Version Q4_K_M del mismo modelo | 27B denso | 256K segun el autor | Q4_K_M (13,7 GB) | Apache-2.0 | Misma familia MoziAier |
+| MoziAier 27B-TQ | 27B denso | 256K | GGUF ternario (5,80 GiB) | Apache-2.0 | Requiere build específico de llama.cpp; visión vía mmproj |
+| MoziAier 9B-TQ (misma serie) | 9B denso | 256K | GGUF ternario | Apache-2.0 | MTP con rendimiento negativo (-13,7 %); menor tamaño |
+| MoziAier 35B (misma serie) | 35B denso | no disponible | GGUF | Apache-2.0 | Mayor capacidad pero mayor umbral de hardware |
+| Versión Q4_K_M del mismo modelo | 27B denso | 256K | GGUF Q4_K_M (13,7 GB) | Apache-2.0 | El doble de tamaño y decodificación más lenta según el autor |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo frente a estas alternativas; la comparación disponible se limita a tamaño, contexto y licencia.
+No se dispone de comparaciones con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks estándar de capacidad no están publicados; las cifras de velocidad proceden de una única medición del autor en hardware AMD, por lo que no deben extrapolarse a otras GPU sin verificación.
-- El modelo requiere una compilación no oficial de llama.cpp para pesos ternarios; la versión estándar no lo soporta, lo que complica el mantenimiento y la integración en producción.
-- Idiomas limitados a chino e inglés; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- La cuantización ternaria extrema puede degradar la calidad frente al modelo base de 27B en tareas de razonamiento fino, matemáticas o código; no hay evaluaciones que cuantifiquen esta pérdida.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el autor declara mecanismos para rechazar respuestas sobre hechos no verificables, pero no hay validación independiente de su eficacia.
-- El comportamiento de "siete dimensiones" y el bucle de agente pueden alargar las respuestas y consumir contexto adicional, lo que afecta al coste en tokens y a la latencia en tareas simples.
-- La capa MTP solo aporta ganancia en este modelo según el autor; en el modelo 9B de la misma familia el efecto era negativo, lo que sugiere sensibilidad al hardware y a la configuración.
-- Aunque la licencia es Apache-2.0, el uso comercial debe revisar el archivo NOTICE por la atribución a los modelos base y a los pesos ternarios de terceros.
-- El campo de parámetros de safetensors del repositorio (460.730.096) no coincide con los 27B declarados, lo que conviene verificar antes de confiar en metadatos automatizados.
+- El recuento de parámetros de los metadatos de safetensors (460.730.096) no concuerda con el tamaño declarado de 27B; conviene verificar la integridad del modelo antes de usarlo en producción.
+- Requiere un build no oficial de llama.cpp con soporte ternario; la versión estándar no puede cargar los pesos, lo que limita la portabilidad y el soporte de la comunidad.
+- Idiomas limitados a chino e inglés, con preferencia por el chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- Riesgo de alucinación inherente a los modelos de lenguaje; la model card afirma un comportamiento de rechazo a la fabricación, pero no aporta métricas que lo respalden.
+- Las ganancias de MTP y las velocidades publicadas se midieron en hardware AMD concretos con Vulkan; no son extrapolables a otras GPU ni a otros backends.
+- El formato de razonamiento en "siete dimensiones" y el bucle de agente son convenciones de salida textual, no mecanismos verificados de forma independiente.
+- La licencia Apache-2.0 permite uso comercial, pero la cadena de atribución incluye el modelo base Qwen3.8-27B y los pesos ternarios de PrismML; deben respetarse los avisos de atribución correspondientes (NOTICE).
+- No se han publicado evaluaciones de sesgo, seguridad ni robustez en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chenyumo/MoziAier-27B-TQ
-- Modelo en ModelScope: https://modelscope.cn/models/chenyumo/MoziAier-27B-TQ
+- Hugging Face: https://huggingface.co/chenyumo/MoziAier-27B-TQ
+- Repositorio del autor en Hugging Face: https://huggingface.co/MoziAier/MoziAier-27B-TQ
+- ModelScope: https://modelscope.cn/models/MoziAier/MoziAier-27B-TQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Origen de los pesos ternarios (PrismML Ternary-Bonsai-2.5-27B): no disponible como enlace directo en la informacion proporcionada
-- Repositorio de llama.cpp: no disponible en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Pesos ternarios de origen (PrismML Ternary-Bonsai-2.5-27B): no disponible como enlace verificado en la información proporcionada
+- llama.cpp (motor de inferencia): no disponible como enlace verificado en la información proporcionada

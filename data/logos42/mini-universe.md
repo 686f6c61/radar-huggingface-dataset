@@ -2,95 +2,91 @@
 
 ## Resumen
 
-Mini Universe es un artefacto de aprendizaje por refuerzo publicado por el usuario logos42 en Hugging Face. No es un modelo de lenguaje ni un transformer: se trata de una única tabla Q agregada de forma `(480, 6)` (480 estados de rejilla por 6 acciones) entrenada mediante Q-learning tabular con exploración UCB y annealing sobre un simulador propio llamado Mini Universe, un mundo multiagente de "rejilla expansiva" en el que cada agente navega una escala de frecuencias logarítmica dividida en 20 bandas (de 1e-19 Hz a 1e81 Hz, 5 décadas por banda). El checkpoint publicado corresponde al objetivo de alcanzar y mantenerse en la banda 10.
+Mini Universe (mini 宇宙) es un artefacto de investigación publicado por el usuario logos42 en Hugging Face. No es un modelo de lenguaje ni un transformer: es una tabla Q agregada de forma `(480, 6)` entrenada mediante Q-learning tabular para navegar por un simulador propio de múltiples agentes denominado "expanding lattice" (retícula en expansión). El único conjunto de parámetros aprendidos son 480 estados de rejilla multiplicados por 6 acciones posibles, compartidos entre todos los agentes del mundo simulado.
 
-El interés del artefacto es metodológico y de reproducibilidad: el autor lo presenta explícitamente como una línea base honesta, no como una reivindicación de inteligencia general. Incluye el simulador (`pu12_v33.py`), el driver de entrenamiento y evaluación (`pu12_v33_mirror.py`) y un script de inferencia (`inference.py`) que evalúa de forma voraz si la política alcanza la banda objetivo.
+El modelo resuelve un problema muy acotado: aprender una política que lleve a un agente desde un estado inicial hasta una banda de frecuencia objetivo (la banda 10) dentro de un eje logarítmico de frecuencias que va de 1e-19 Hz a 1e81 Hz, dividido en 20 bandas de 5 décadas cada una. Las acciones disponibles son esperar, subir frecuencia, bajar frecuencia, expandir sub-espacio, expandir sub-espacios y refinar. El entrenamiento se realizó con Q-learning tabular con exploración UCB y annealing, durante 80.000 ticks con 1.024 entidades y semilla 0.
 
-Con solo 480 parámetros aprendidos y licencia MIT, resulta útil para experimentos docentes de RL tabular, para reproducir el benchmark espejo del autor y para estudiar fenómenos como la interferencia catastrófica entre objetivos, que el propio autor documenta como limitación principal.
+Su relevancia es la de un baseline reproducible y completamente interpretable, no la de un sistema de propósito general. El propio autor lo presenta explícitamente como "un artefacto honesto" y advierte de que no debe confundirse con inteligencia general: la evaluación reporta aprendizaje fuerte de la tarea y conservación perfecta de energía interna, pero transferencia negativa entre objetivos (interferencia catastrófica) y ausencia de estructura lingüística en las secuencias de acciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Q-learning tabular (tabla Q agregada, sin red neuronal) |
-| Parametros totales | 480 (tabla Q de forma `(480, 6)`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y pytorch_model.bin; no se documentan cuantizaciones) |
+| Arquitectura | Q-learning tabular (tabla Q agregada), no es un transformer ni un LLM |
+| Parametros totales | 480 (tabla de forma 480 × 6: 80 estados × 6 acciones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; no es un modelo de secuencia) |
+| Tipos de cuantizacion | no disponible (los pesos son enteros/flotantes de una tabla Q; no se documentan cuantizaciones) |
 | Idiomas soportados | no disponible (no procesa lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y pytorch_model.bin |
+| Formato de pesos | safetensors (`model.safetensors`) y `pytorch_model.bin` |
 
 ## Arquitectura y entrenamiento
 
-La "arquitectura" es una tabla Q de 480 estados por 6 acciones, compartida y agregada entre todos los agentes del simulador (promediada ponderando por recuentos de visita). Cada agente ocupa una dirección de rejilla multicapa y elige entre seis acciones: esperar, subir de frecuencia, bajar de frecuencia, expandir sub, expandir subs y refinar. El espacio de estados corresponde a una rejilla de 480 celdas sobre un eje de frecuencias logarítmico con 20 bandas.
+El "mundo" es un simulador propio (v3.3) en el que cada agente ocupa una dirección en una retícula multi-capa y elige entre 6 acciones para navegar por un eje de frecuencia logarítmico dividido en 20 bandas (suelo 1e-19 Hz, techo 1e81 Hz, 5 décadas por banda). El aprendizaje es Q-learning tabular con exploración UCB y annealing, entrenado para alcanzar la banda de frecuencia objetivo (banda 10) y permanecer en ella. Los pesos publicados son la tabla Q `(480, 6)` promediada entre agentes y ponderada por conteos de visita.
 
-El entrenamiento emplea Q-learning tabular con exploración UCB y annealing, con el objetivo de alcanzar una banda de frecuencia concreta y permanecer en ella. El checkpoint publicado se entrenó para la banda 10; el comando de reproducción indicado en la model card es `python3 pu12_v33_mirror.py --B 1024 --train-ticks 80000 --goal-k 10 --device cpu`, que escribe `logs_mirror/benchmark.json`. No se documentan RLHF, DPO ni datos de texto: el "dataset" es la propia experiencia de simulación generada por el entorno.
+No hay datos de preentrenamiento en el sentido habitual: no hay corpus de tokens, ni RLHF, ni DPO, ni decodificación especulativa. La innovación técnica, si cabe llamarla así, es la simplicidad extrema y la interpretabilidad total: la política completa cabe en una tabla de 2.880 valores y es inspeccionable celda a celda. El repositorio incluye el simulador (`pu12_v33.py`), el driver de entrenamiento/evaluación (`pu12_v33_mirror.py`) y un script de inferencia (`inference.py`) que evalúa de forma greedy si la política alcanza la banda objetivo.
 
 ## Capacidades
 
-- Navegación de una escala de frecuencias logarítmica en un simulador de rejilla multiagente.
-- Alcanzar y mantenerse ("dwell") en una banda objetivo (banda 10 en este checkpoint).
-- Política agregada multiagente: la tabla Q se comparte entre agentes y se pondera por visitas.
-- Evaluación voraz sin reentrenamiento mediante `inference.py` (`--goal-k`, `--device`).
-- Conservación de energía interna perfecta según el benchmark del autor.
-- No soporta tool calling, function calling, agentes LLM, razonamiento multi-paso simbólico, visión, audio ni capacidades multilingües.
-- No dispone de modo "thinking" ni de generación de texto.
+- Navegación a la banda de frecuencia objetivo (banda 10) dentro del simulador espejo, con permanencia en ella.
+- Rollouts multi-agente con conservación perfecta de energía interna sobre la retícula en expansión.
+- Reproducción de la dinámica de Q-learning tabular con exploración UCB a pequeña escala.
+- No soporta tool calling ni function calling.
+- No soporta agentes basados en lenguaje ni razonamiento multi-paso simbólico.
+- No tiene capacidades multilingües ni procesamiento de lenguaje natural.
+- No dispone de modo thinking, visión ni audio.
+- No presenta estructura lingüística en las secuencias de acciones.
 
 ## Casos de uso
 
-- Docencia de RL tabular: usar el repositorio como ejemplo mínimo y ejecutable de Q-learning con UCB y annealing, con solo 480 parámetros y un script de inferencia autocontenido.
-- Reproducción de experimentos: ejecutar el comando de entrenamiento documentado para regenerar `benchmark.json` y comparar con el resultado publicado (0,62 / 1,0).
-- Estudio de interferencia catastrófica: analizar la ausencia de transferencia positiva entre objetivos (plasticidad few-shot negativa) como caso controlado en entornos pequeños.
-- Investigación sobre conservación de energía en simuladores: aprovechar la propiedad de conservación perfecta reportada para validar integradores o dinámicas del mundo.
-- Línea base para comparar algoritmos de RL: servir de referencia tabular frente a métodos con aproximación de función (DQN, PPO) en el mismo simulador.
-- Pruebas de infraestructura de publicación de modelos: usar el repo como fixture ligero (0,0 GB) para validar pipelines de carga de safetensors, lectura de `config.json` y ejecución en CPU.
-- Experimentos de multiagente con política compartida: estudiar cómo se comporta una tabla Q agregada por visitas cuando varios agentes operan en la misma rejilla.
+- Baseline de investigación en RL tabular: sirve como referencia reproducible y de bajo coste para comparar algoritmos de Q-learning con UCB en simuladores propios, gracias a que la tabla completa es inspeccionable.
+- Docencia y divulgación de Q-learning: el artefacto permite mostrar de forma tangible cómo una tabla de 480 × 6 codifica una política completa y cómo se evalúa de forma greedy.
+- Verificación de conservación de energía en simulaciones multi-agente: los rollouts del simulador espejo conservan energía interna de forma perfecta, lo que lo hace útil como caso de prueba de invariantes físicos.
+- Estudio de interferencia catastrófica: el resultado negativo de transferencia entre bandas objetivo (plasticidad few-shot negativa) es un caso documentado para investigar olvido y transferencia en RL.
+- Pruebas de reproducibilidad de pipelines de entrenamiento: los scripts `pu12_v33_mirror.py` e `inference.py` permiten regenerar el benchmark y validar entornos de ejecución con PyTorch en CPU.
+- Prototipado de simuladores de retícula en expansión: el código del mundo (`pu12_v33.py`) puede reutilizarse como base para experimentos con múltiples agentes y acciones discretas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Observaciones |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| Benchmark espejo small-world (autor) | 0,62 / 1,0 | Aprendizaje de tarea fuerte y conservación de energía interna perfecta |
-| Transferencia entre objetivos | Negativa | Sin transferencia positiva; interferencia catastrófica |
-| Estructura de nivel lingüístico en secuencias de acciones | Ausente | El autor indica que no hay estructura tipo lenguaje |
+| Benchmark espejo small-world | 0,62 / 1,0 | Aprendizaje fuerte de tarea y conservación perfecta de energía interna |
+| Transferencia entre objetivos | Negativa | Plasticidad few-shot negativa; interferencia catastrófica |
+| Estructura lingüística en acciones | Ausente | No se detecta estructura de nivel lingüístico |
 
-No se han publicado resultados de benchmarks estándar de LLM (MMLU, HumanEval, GSM8K) en la información disponible, y no proceden para este artefacto.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es un LLM y no aplica.
 
 ## Requisitos de hardware
 
-- VRAM estimada: prácticamente nula; la tabla Q de 480 × 6 valores en coma flotante ocupa unos pocos kilobytes.
-- GPU: no necesaria; el script de inferencia admite `--device cpu`.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, integradas) y en CPU.
-- Despliegue: ejecución directa con Python y PyTorch (`inference.py`, `pu12_v33_mirror.py`); no aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el coste dominante es el bucle del simulador, no la inferencia de la política.
+- VRAM estimada para inferencia: prácticamente nula; la tabla Q ocupa unos pocos kilobytes y el repositorio completo mide 0,0 GB.
+- GPU recomendadas: no requiere GPU; el script de inferencia se ejecuta con `--device cpu`.
+- Cabe en cualquier GPU de consumo e incluso en CPU sin problemas.
+- Opciones de despliegue: ejecución directa con PyTorch (`pip install torch` y `python3 inference.py --goal-k 10 --device cpu`); no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no documentados; al tratarse de una búsqueda greedy sobre una tabla de 480 × 6, la latencia por paso es despreciable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mini Universe (logos42) | 480 | no aplica | 0,62 / 1,0 en benchmark propio | MIT | Hugging Face |
-| Q-tables tabulares de referencia (p. ej. FrozenLake, Cliff Walking de Gymnasium) | del orden de decenas a miles de celdas | no aplica | no comparable directamente | MIT / BSD | Librerías estándar |
-| DQN sobre entornos discretos pequeños | miles a millones | no aplica | no comparable directamente | MIT | Implementaciones públicas |
+| Mini Universe (logos42) | 480 (tabla Q 480 × 6) | no aplica | 0,62 / 1,0 en benchmark espejo propio | MIT | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de una comparativa numérica homogénea con alternativas en la información proporcionada; las filas anteriores son referencias cualitativas de la misma categoría (RL tabular o aproximado en entornos pequeños).
+No se dispone de información sobre otros artefactos de RL tabular directamente comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural ni procesa idiomas.
-- Sin transferencia positiva entre objetivos; el autor reporta interferencia catastrófica al cambiar de meta.
-- Sin estructura lingüística en las secuencias de acciones, según el propio benchmark del autor.
-- Rendimiento global de 0,62 / 1,0 en el benchmark espejo: no es un sistema de propósito general.
-- El checkpoint publicado está entrenado solo para la banda 10; su comportamiento en otras bandas no está garantizado.
-- La tabla Q está agregada y ponderada por visitas, por lo que no representa una política individual por agente.
-- Riesgo de alucinación: no aplica en el sentido de LLM, pero la política puede fallar fuera de la distribución de estados visitados durante el entrenamiento.
-- Licencia MIT: permite uso comercial y modificación con atribución; no se documentan restricciones adicionales.
-- Para producción real de agentes o asistentes, este artefacto no es adecuado; su valor es educativo y de reproducibilidad.
+- No es un modelo de lenguaje: no procesa ni genera texto, por lo que no debe evaluarse con métricas de LLM.
+- Transferencia negativa entre objetivos: la política entrenada para la banda 10 no generaliza a bandas no vistas y muestra interferencia catastrófica.
+- Ausencia de estructura lingüística en las secuencias de acciones.
+- No escala más allá de la única tabla compartida `(480, 6)`.
+- Uso restringido al ámbito validado (simulador espejo); fuera de él, el comportamiento no está garantizado.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero la política puede fallar silenciosamente fuera del alcance validado.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
+- Sesgos conocidos: no documentados; el artefacto es determinista dado el estado y la tabla.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/logos42/mini-universe
-- Repositorio fuente citado en la model card: https://github.com/logos-42/NODS
-- Documentación complementaria citada: `current-status.md` y `log.md` en el repositorio fuente (no se proporcionan URL directas)
-- Paper: no disponible
-- Demo: no disponible
+- Repositorio fuente: https://github.com/logos-42/NODS
+- Documentación complementaria en el repositorio: `current-status.md` y `log.md`

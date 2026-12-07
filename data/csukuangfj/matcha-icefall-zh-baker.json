@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "csukuangfj/matcha-icefall-zh-baker",
+  "slug": "csukuangfj-matcha-icefall-zh-baker",
+  "author": "csukuangfj",
+  "url": "https://huggingface.co/csukuangfj/matcha-icefall-zh-baker",
+  "created_at": "2024-12-31T06:08:04.000Z",
+  "updated_at": "2026-12-07T05:20:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 604995196,
+  "storage_human": "605 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

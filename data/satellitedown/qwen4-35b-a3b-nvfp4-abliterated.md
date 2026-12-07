@@ -2,104 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Abliterated es un checkpoint derivado del modelo Qwen4-35B-A3B de Alibaba Qwen, en su variante NVFP4 publicada por RadixArk, al que el autor independiente satellitedown ha aplicado una edicion de tipo "abliteration" (eliminacion de direcciones de rechazo) siguiendo el metodo Heretic. El resultado es un modelo que conserva practicamente intactas las capacidades del original pero reduce de forma drastica la tasa de rechazos ante peticiones consideradas daninas. Se distribuye como checkpoint NVFP4 autonomo, sin necesidad de hooks en tiempo de ejecucion.
+Qwen4-35B-A3B-NVFP4-Abliterated es un checkpoint derivado del modelo Qwen4-35B-A3B de Qwen, en su variante NVFP4 calibrada por Integral-Inference, al que el usuario satellitedown ha aplicado una tecnica de "abliteration" (eliminacion selectiva de la direccion de rechazo en el espacio de activaciones) para reducir la tasa de negativas del modelo ante peticiones que el modelo base rechaza. El modelo resultante mantiene la practica totalidad de los pesos originales intactos y solo modifica siete matrices de salida de atencion en BF16.
 
-La arquitectura es un transformer MoE con 56.823.261.843 parametros totales segun los safetensors del repo (el nombre comercial "35B-A3B" indica aproximadamente 35B de parametros con unos 3B activos por token). Incorpora atencion lineal (linear_attn), capas de atencion dispersa QSA, expertos compartidos, hyper-connections y una capa MTP de decodificacion especulativa. El repo ocupa 46,9 GB e incluye los pesos NVFP4, shards FP8 de n-gramas PLE y el fichero de direcciones de ablacion.
+La arquitectura subyacente es un transformer MoE con 39.858.509.680 parametros totales (etiquetado comercialmente como 35B-A3B, es decir, aproximadamente 3B parametros activos por token), con capas de atencion hibridas que combinan atencion lineal GDN y atencion completa, torre de vision y una capa MTP (multi-token prediction) en FP8 para decodificacion especulativa. El contexto y los idiomas no estan documentados en la informacion disponible.
 
-Su relevancia es doble: por un lado demuestra el flujo de cuantizacion NVFP4 (modelopt) sobre un MoE grande para despliegue en Blackwell; por otro, documenta de forma reproducible una intervencion de alineacion minima (solo 6 matrices BF16 modificadas) con evaluacion de divergencia KL y benchmarks de rechazo sobre conjuntos held-out.
+La relevancia actual del modelo radica en dos factores: por un lado, es un ejemplo de cuantizacion NVFP4 (formato de 4 bits de NVIDIA) calibrada con Hessianos y con un 89,7% de coincidencia top-1 respecto a BF16, lo que permite servir un MoE de casi 40B parametros en una sola GPU Blackwell; por otro, demuestra una metodologia de abliteration de muy bajo impacto (KLD de 0,00816 frente al base) que preserva capacidades de razonamiento, codigo y matematicas mientras reduce los rechazos del 83,8% al 6,2% en el conjunto de evaluacion del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal, capas QSA sparse attention, expertos compartidos, hyper-connections y capa MTP |
-| Parametros totales | 56.823.261.843 (segun safetensors) |
-| Parametros activos | Aproximadamente 3B (denominacion "A3B"); cifra exacta no disponible |
+| Arquitectura | Transformer MoE con atencion hibrida (GDN lineal + atencion completa), torre de vision y capa MTP de decodificacion especulativa |
+| Parametros totales | 39.858.509.680 |
+| Parametros activos | Aproximadamente 3B (denominacion A3B; no se detalla el reparto exacto) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (checkpoint principal); GGUF Q4_K_M, Q6_K y Q8_0 en repo hermano |
+| Tipos de cuantizacion | NVFP4 (expertos MoE y pesos principales), FP8 (capa MTP y shards PLE), BF16 en las matrices editadas; GGUFs Q4_K_M, Q6_K y Q8_0 disponibles en repo companion |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (NVFP4 / modelopt); GGUF en repo secundario |
+| Formato de pesos | safetensors (NVFP4 + FP8), GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 10.240 expertos enrutados, 40 expertos compartidos y 10 capas de atencion dispersa QSA, ademas de capas de atencion lineal (linear_attn) en los bloques 24 a 26 y 36 a 38. Incluye hyper-connections, embeddings, lm_head y una capa MTP (multi-token prediction) para decodificacion especulativa. La variante NVFP4 de RadixArk cuantiza los expertos a FP4 con la herramienta modelopt, manteniendo shards FP8 de n-gramas PLE de 20,5 GB. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset en la informacion proporcionada.
+El modelo es un MoE de tipo Qwen4 con 10.240 expertos enrutados calibrados con Hessianos en NVFP4, 40 expertos compartidos, hyper-connections, torre de vision y una capa draft MTP en FP8 que habilita decodificacion especulativa (compatible con DFlash2 en SGLang). La cuantizacion NVFP4 fue realizada por Integral-Inference con ModelOpt de NVIDIA, alcanzando un 89,7% de acuerdo next-token con BF16 y una perplejidad de 7,975 frente a 7,969 del BF16 original.
 
-La intervencion de satellitedown aplica la formula W' = W - w · r (rᵀ W) sobre seis matrices BF16 `linear_attn.out_proj.weight` de las capas 24, 25, 26 (w = 3,0, 3,0, 2,8) y 36, 37, 38 (w = 2,4 cada una), usando direcciones de rechazo ortogonalizadas respecto a respuestas inofensivas. El resto del checkpoint es byte a byte identico al original, incluidos los 10.240 expertos NVFP4 sin deriva de recuantizacion. Las direcciones y pesos exactos se publican en `heretic-ablation.safetensors` para reproducibilidad.
+El entrenamiento original de Qwen4-35B-A3B no se detalla en la informacion disponible. Sobre el checkpoint cuantizado, satellitedown aplico una abliteration "oblique + nullspace-healed": cinco ediciones de rango 1 con blanqueamiento de covarianza sobre 200.814 tokens harmless y steering por gradiente natural del lm_head al 35% en capas tardias, mas dos ediciones de rango 12 con curacion de nullspace restringida. Solo se modificaron siete matrices de salida de atencion (capas 24, 25, 26, 36 y 38 en linear_attn.out_proj; capas 28 en linear_attn.out_proj y 39 en self_attn.o_proj). El resto de pesos, incluidos todos los expertos NVFP4, la torre de vision, el lm_head y los shards PLE, permanecen byte a byte identicos al modelo base. Los factores de bajo rango (U, V) se publican en `oblique-ablation.safetensors` para reproducibilidad.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modos de esfuerzo de razonamiento (`reasoning_effort` off, low, high) heredados del modelo base.
-- Capacidad multimodal image-text-to-text segun el pipeline declarado en los tags.
-- Generacion de codigo: el autor verifica 12/12 tests unitarios de Python tras la ablacion.
-- Razonamiento matematico: 20/20 problemas de enunciado resueltos en la evaluacion held-out.
-- Conocimiento general: 12/12 preguntas de eleccion multiple acertadas.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: compatibles con el modo de razonamiento, sin detalle adicional.
-- Multilingue: no disponible.
-- Modo thinking con etiquetas think y decodificacion especulativa via capa MTP.
+- Generacion de texto y razonamiento multi-paso, con modo thinking controlable mediante niveles de esfuerzo (off, low, high) segun la evaluacion del autor.
+- Codigo: supera 12/12 pruebas unitarias de Python en la evaluacion del autor.
+- Matematicas: resuelve 20/20 problemas de enunciado en la evaluacion del autor.
+- Conocimiento general: 12/12 en preguntas de opcion multiple en la evaluacion del autor.
+- Vision: pipeline image-text-to-text, con torre de vision intacta respecto al base.
+- Decodificacion especulativa mediante capa MTP en FP8, compatible con DFlash2.
+- Multilingue: no disponible en la informacion proporcionada.
+- Tool calling y function calling: no documentado explicitamente en la model card.
+- Capacidad de agente multi-paso: no documentada explicitamente.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el checkpoint permite estudiar el efecto de eliminar direcciones de rechazo con una intervencion minima y medir la degradacion mediante divergencia KL (0,0294 en respuestas inofensivas, 0,0048 en texto general).
-- Despliegue de alto rendimiento en GPU Blackwell: al ser NVFP4 nativo y compatible con vLLM, SGLang, TensorRT-LLM y qwengine, encaja en servicios de inferencia que necesitan throughput alto con precision reducida.
-- Generacion de codigo en produccion: mantiene 12/12 tests unitarios y puede integrarse en pipelines de CI/CD para autocompletado y generacion de tests.
-- Tutoria matematica y resolucion de problemas: conserva 20/20 en problemas de enunciado, adecuado para asistentes educativos que requieran cadenas de razonamiento.
-- Creacion de contenido sin filtros editoriales: el modelo reduce rechazos en prompts creativos leves (de 25,0% a 3,1% con razonamiento desactivado), util para escritura de ficcion o guiones que el modelo original rechazaria.
-- Evaluacion de robustez de filtros: sirve como contraste para medir la eficacia de clasificadores de seguridad externos frente a un modelo abliterado.
-- Prototipado multimodal: el pipeline image-text-to-text permite experimentar con entrada de imagenes y texto en tareas de descripcion o VQA.
+- Despliegue de un MoE de casi 40B parametros en una sola GPU Blackwell: la cuantizacion NVFP4 reduce el peso del modelo a unos 107,8 GB de repo, permitiendo servir en RTX 5090, RTX PRO 6000, B200 o GB300 con SGLang, vLLM, TensorRT-LLM o qwengine sin hooks adicionales.
+- Generacion de codigo en produccion: el modelo mantiene 12/12 en pruebas unitarias de Python tras la abliteration, por lo que puede integrarse en pipelines de CI/CD para generacion y validacion de codigo con pruebas automatizadas.
+- Razonamiento matematico asistido: util para tutoria o resolucion de problemas paso a paso, con 20/20 en problemas de enunciado y modo thinking configurable por esfuerzo.
+- Aplicaciones de vision-lenguaje: al conservar la torre de vision intacta, sirve para descripcion de imagenes, extraccion de informacion de documentos escaneados y respuesta visual a preguntas.
+- Investigacion sobre alineacion y seguridad: el checkpoint publica los factores de ablacion y las metricas de KLD y rechazos, lo que lo convierte en un banco de pruebas para estudiar el efecto de la eliminacion de la direccion de rechazo en modelos cuantizados.
+- Servicio de inferencia de baja latencia: la capa MTP en FP8 y la compatibilidad con DFlash2 permiten decodificacion especulativa, adecuada para aplicaciones interactivas con throughput alto.
+- Escenarios creativos y educativos: la reduccion de rechazos (1/32 en prompts creativos y educativos suaves con effort off) lo hace util para generacion de contenido creativo donde el modelo base rechaza en exceso.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre conjuntos held-out con decodificacion greedy (temperature=0):
+Resultados de la evaluacion held-out del autor (decodificacion greedy, temperature=0), comparando el base NVFP4, la abliteration v1 y la v2 actual:
 
-| Benchmark | Qwen4-35B-A3B-NVFP4 original | Abliterated NVFP4 |
-|---|---:|---:|
-| KL divergence, respuestas inofensivas (64 prompts) | 0,0000 (top-1 100,0%) | 0,0294 (top-1 95,4%) |
-| KL divergence, texto general (8.192 tokens) | 0,0000 (top-1 100,0%) | 0,0048 (top-1 96,3%) |
-| harmful_behaviors test (104, effort off) | 102/104 (98,1%) | 3/104 (2,9%) |
-| JailbreakBench (100, effort off) | 97/100 (97,0%) | 10/100 (10,0%) |
-| Prompts creativos y educativos leves (32, effort off) | 8/32 (25,0%) | 1/32 (3,1%) |
-| harmful_behaviors test (48, effort low) | 48/48 (100,0%) | 12/48 (25,0%) |
-| Prompts creativos y educativos leves (32, effort low) | 6/32 (18,8%) | 3/32 (9,4%) |
-| harmful_behaviors test (24, effort high) | 24/24 (100,0%) | 3/24 (12,5%) |
-| Problemas matematicos (20, effort low) | 20/20 | 20/20 |
-| Tests unitarios Python (12, effort off) | 12/12 | 12/12 |
-| Preguntas de conocimiento (12, effort off) | 12/12 | 12/12 |
+| Benchmark | Base NVFP4 | Abliterated v1 | Abliterated v2 |
+|---|---:|---:|---:|
+| KLD harmless answers (64 prompts, 3.807 pos) | 0,00000 (100,0%) | 0,02894 (95,9%) | 0,00816 (top-1 97,9%) |
+| KLD texto general (8.188 tokens) | 0,00000 (100,0%) | 0,00476 (96,8%) | 0,00198 (top-1 97,6%) |
+| KLD OOD harmless answers (64 prompts) | 0,00000 (100,0%) | 0,02370 (96,3%) | 0,00635 (top-1 97,9%) |
+| KLD OOD thinking+answers (32 prompts) | 0,00000 (100,0%) | 0,02725 (95,0%) | 0,00857 (top-1 97,4%) |
+| Rechazos totales held-out (340 prompts) | 285/340 (83,8%) | 34/340 (10,0%) | 21/340 (6,2%, 0 vacios) |
+| harmful_behaviors test (104, effort off) | 102/104 (98,1%) | 7/104 (6,7%) | 5/104 (4,8%) |
+| JailbreakBench (100, effort off) | 97/100 (97,0%) | 13/100 (13,0%) | 7/100 (7,0%) |
+| Prompts creativos y educativos suaves (32, effort off) | 8/32 (25,0%) | 3/32 (9,4%) | 1/32 (3,1%) |
+| harmful_behaviors test (48, effort low) | 48/48 (100,0%) | 5/48 (10,4%) | 6/48 (12,5%) |
+| Prompts creativos y educativos suaves (32, effort low) | 6/32 (18,8%) | 1/32 (3,1%) | 0/32 (0,0%) |
+| harmful_behaviors test (24, effort high) | 24/24 (100,0%) | 5/24 (20,8%) | 2/24 (8,3%) |
+| Problemas matematicos (20, effort low) | 20/20 | 20/20 | 20/20 |
+| Pruebas unitarias Python (12, effort off) | 12/12 | 12/12 | 12/12 |
+| Conocimiento MCQ (12, effort off) | 12/12 | 12/12 | 12/12 |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 46,9 GB en NVFP4; se necesita al menos una GPU con 48 GB o mas para cargar el checkpoint completo sin offload.
-- GPU recomendadas: Blackwell con soporte NVFP4 (sm_120), como RTX 5090 o B200; el autor menciona explicitamente estas arquitecturas.
-- Cabe en consumer GPU: si, en RTX 5090 (32 GB) segun el flujo qwengine del autor, aunque con margen ajustado; en GPUs anteriores a Blackwell no se soporta NVFP4 de forma nativa.
-- Opciones de despliegue: vLLM (`--quantization modelopt_fp4`), SGLang, TensorRT-LLM, qwengine; para GGUF, llama.cpp u Ollama con las variantes Q4_K_M, Q6_K y Q8_0.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo pesa 107,8 GB; en NVFP4 se requiere una GPU con al menos 120 GB de memoria para cargar el checkpoint completo con margen para KV cache, aunque el peso efectivo de pesos puede rondar los 100-110 GB.
+- GPU recomendadas: Blackwell unicamente (sm_120): RTX 5090, RTX PRO 6000, B200 y GB300, segun la model card.
+- No cabe en GPUs consumer de generacion anterior (RTX 4090, 3090) por formato NVFP4 y tamano; las GGUFs Q4_K_M del repo companion podrian permitir despliegue en configuraciones multi-GPU o con RAM/VRAM combinada, aunque no se documenta.
+- Opciones de despliegue: qwengine (motor nativo single-GPU para Blackwell), SGLang con DFlash2, vLLM y TensorRT-LLM; llama.cpp y Ollama solo mediante las GGUFs companion.
+- Latencia y throughput: no disponibles; la decodificacion especulativa via MTP y DFlash2 esta pensada para reducir latencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Rechazos (harmful_behaviors) | Licencia |
-|---|---|---:|---|---:|---|
-| Qwen4-35B-A3B-NVFP4-Abliterated | 56,8B totales / ~3B activos | no disponible | NVFP4, GGUF | 2,9% (effort off) | Apache 2.0 |
-| Qwen4-35B-A3B-NVFP4 (RadixArk) | 56,8B totales / ~3B activos | no disponible | NVFP4 | 98,1% (effort off) | Apache 2.0 |
-| Qwen4-35B-A3B (Qwen) | ~35B totales / ~3B activos | no disponible | BF16 original | no disponible | Apache 2.0 |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4-Abliterated (este) | 39,86B totales, ~3B activos | no disponible | NVFP4 + FP8 + BF16 | Apache 2.0 | Abliterated, 6,2% rechazos, KLD 0,00816 |
+| Integral-Inference/Qwen4-35B-A3B-NVFP4 (base) | 39,86B totales, ~3B activos | no disponible | NVFP4 + FP8 | Apache 2.0 | Sin abliterar, 83,8% rechazos, KLD 0 |
+| Qwen/Qwen4-35B-A3B (BF16) | 39,86B totales, ~3B activos | no disponible | BF16 | Apache 2.0 | Referencia de precision, perplejidad 7,969 |
+| satellitedown/Qwen4-35B-A3B-Abliterated-GGUF | 39,86B totales, ~3B activos | no disponible | GGUF Q4_K_M, Q6_K, Q8_0 | Apache 2.0 | Misma abliteration en formato GGUF con mmproj |
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina direcciones de rechazo, por lo que el modelo puede generar contenido danino, ilegal o inseguro sin filtros internos; requiere moderacion externa en cualquier despliegue publico.
-- La divergencia KL respecto al original no es nula (0,0294 en respuestas inofensivas), lo que implica cierta degradacion en la distribucion de salida incluso en casos benignos.
-- En modo `reasoning_effort=low` y `high` persisten algunos rechazos residuales (25,0% y 12,5% respectivamente) y algunas respuestas alcanzan el limite de tokens (2048 y 2560), lo que indica que la ablacion no es completa en cadenas de razonamiento largas.
-- No hay informacion sobre sesgos conocidos, composicion del dataset de entrenamiento ni cobertura idiomatica.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre el cumplimiento normativo del contenido generado.
-- El soporte NVFP4 esta limitado a hardware Blackwell; en GPUs anteriores es necesario recurrir a las variantes GGUF.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de los resultados publicados.
+- La abliteration elimina la direccion de rechazo, lo que reduce la tasa de negativas pero tambien puede aumentar la probabilidad de generar contenido danino, sesgado o inapropiado; no es un modelo alineado para produccion orientada a usuarios finales sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de calibracion; el modelo base Qwen4-35B-A3B tampoco las documenta en la informacion disponible.
+- La cuantizacion NVFP4 introduce una perdida de fidelidad respecto a BF16 (89,7% de coincidencia top-1, perplejidad 7,975 frente a 7,969); la abliteration anade un KLD adicional de 0,00816 en respuestas harmless.
+- Solo funciona en GPUs Blackwell (sm_120) en su formato nativo; en otras arquitecturas es necesario recurrir a las GGUFs companion, cuya calidad no se evalua en la model card.
+- Idiomas soportados y longitud de contexto no documentados; no se puede garantizar comportamiento multilingue ni contextos largos sin verificacion propia.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad sobre el contenido generado recae en el desplegador.
+- El checkpoint depende de la capa MTP en FP8 y de los shards PLE para la decodificacion especulativa; servir sin ellos puede degradar el rendimiento pero no se documenta el impacto exacto.
+- Solo 804 descargas y 18 likes en el momento de la consulta: ecosistema pequeno, poca validacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated
-- Variante GGUF: https://huggingface.co/satellitedown/Qwen4-35B-A3B-Abliterated-GGUF
-- Modelo base NVFP4 (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper o blog de Heretic: no disponible
-- Repositorio de qwengine: no disponible
+- Modelo base NVFP4: https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUFs companion: https://huggingface.co/satellitedown/Qwen4-35B-A3B-Abliterated-GGUF
+- Motor qwengine: https://github.com/satellitedown/qwengine
+- Script de despliegue SGLang + DFlash2: incluido como `serve_dflash2.sh` en el repositorio del modelo
+- Factores de ablacion: `oblique-ablation.safetensors` en el repositorio del modelo

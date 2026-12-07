@@ -2,105 +2,91 @@
 
 ## Resumen
 
-Orca-4B-Thinking es un modelo de lenguaje causal de 4.022.468.096 parametros (3.600 millones no-embedding), derivado mediante fine-tuning del modelo base Qwen/Qwen3.5-4B. Lo publica el usuario roskosmos19 en Hugging Face, con una model card que atribuye el desarrollo a "Whale AI" y que mezcla referencias a Whale-4B-Thinking y a Qwen3-4B-Thinking-2507. El modelo esta especializado en razonamiento de cadena de pensamiento (chain-of-thought) al estilo DeepSeek-R1: genera trazas de pensamiento largas, estructuradas y con auto-verificacion antes de emitir la respuesta final.
+Orca-4B-Thinking es un modelo de lenguaje de 4.022 millones de parámetros (4,0B, de los cuales 3,6B no pertenecen a los embeddings) publicado por el usuario roskosmos19 en Hugging Face. Se presenta como una variante especializada en razonamiento de tipo chain-of-thought al estilo DeepSeek-R1, construida sobre Qwen3-4B-Thinking-2507 de Alibaba. La arquitectura es un transformer causal con 36 capas y atención GQA (32 cabezas de query, 8 de key/value), con una ventana de contexto nativa de 262.144 tokens.
 
-El problema que aborda es el razonamiento profundo en un presupuesto de parametros muy contenido (4B), lo que permite desplegarlo en hardware modesto manteniendo trazas de pensamiento extensas. Su arquitectura es un transformer decoder-only con 36 capas y atencion GQA (32 cabezas de query, 8 de KV), con una longitud de contexto declarada de 262.144 tokens nativos, pensada para acomodar razonamientos muy largos sin truncar.
+El punto crítico de esta ficha es la corrección publicada por el propio autor el 23 de noviembre de 2026: los pesos del repositorio son byte a byte idénticos a los de Qwen/Qwen3-4B-Thinking-2507 (verificado por SHA-256 de los ficheros safetensors). Solo se han modificado la configuración, la plantilla de chat y la documentación. Por tanto, las afirmaciones de la model card sobre fine-tuning con OpenThoughts-114k y Mixture-of-Thoughts, y sobre mejoras en AIME, GPQA, LiveCodeBench o MATH, no corresponden a unos pesos distintos de los del modelo original.
 
-Es relevante ahora porque combina tres tendencias: destilacion de trazas de razonamiento de modelos mayores (DeepSeek-R1) sobre modelos pequenos, modo "thinking" puro sin modo chat directo, y contexto extremadamente largo en un modelo que cabe en GPUs de consumo. No obstante, la ficha debe leerse con cautela: la model card contiene inconsistencias (nombres de modelo, enlaces y benchmarks estimados en lugar de medidos) que se detallan en las secciones correspondientes.
+En la práctica, Orca-4B-Thinking debe evaluarse como un empaquetado de configuración y plantilla de chat para Qwen3-4B-Thinking-2507 en modo thinking-only, no como un modelo entrenado de forma independiente. Su relevancia es limitada: sirve como ejemplo de cómo la documentación de un modelo puede desalinearse de sus artefactos reales, y como recordatorio de que la verificación de hashes es una práctica necesaria antes de adoptar cualquier fine-tune publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal, GQA (32 query heads, 8 KV heads), 36 capas |
-| Parametros totales | 4.022.468.096 (4.0B; 3.6B no-embedding) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens nativos (segun model card) |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors; no se listan GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en, de, es, fr, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); repo de 8.1 GB |
+| Arquitectura | Transformer causal decoder-only con GQA (32 query heads, 8 KV heads), 36 capas |
+| Parametros totales | 4.022.468.096 (4,0B; 3,6B no-embedding) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no listadas en el repo) |
+| Idiomas soportados | Ingles, aleman, espanol, frances, chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (repo de 8,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only causal con 36 capas, atencion por grupos de consultas (GQA) con 32 cabezas de query y 8 de KV, y 4.000 millones de parametros totales (3.600 millones excluyendo embeddings). Se apoya en la arquitectura de Qwen3.5-4B (referida en la model card como Qwen3-4B-Thinking) y conserva su ventana de contexto nativa de 262.144 tokens. El chat template inyecta automaticamente el bloque de pensamiento, de modo que el modelo opera exclusivamente en modo thinking; la salida final aparece tras el token de cierre `</think>`.
+La arquitectura corresponde a Qwen3-4B-Thinking-2507: un transformer causal decoder-only de 36 capas con atención por grupos de consultas (GQA) de 32 cabezas de query y 8 de key/value, y una ventana de contexto nativa de 262.144 tokens. El modelo opera en modo thinking-only: la plantilla de chat inyecta automáticamente el bloque de razonamiento mediante etiquetas think, y la respuesta final se emite tras el cierre del bloque.
 
-El entrenamiento descrito consiste en SFT continuado mas optimizacion de preferencias sobre dos conjuntos de datos de trazas de razonamiento destiladas de DeepSeek-R1: open-thoughts/OpenThoughts-114k (114.000 trazas de matematicas, ciencia, codigo y puzzles) y open-r1/Mixture-of-Thoughts (350.000 trazas verificadas multidominio). La model card no especifica el numero total de tokens de entrenamiento, la composicion exacta del dataset final, ni los detalles del algoritmo de optimizacion de preferencias (DPO, ORPO u otro). Tampoco documenta tecnicas de decodificacion especulativa ni mecanismos de atencion lineal; la atencion es la estandar de Qwen3 con GQA.
+Según la corrección del autor, no ha habido entrenamiento adicional sobre los pesos publicados. La model card original menciona fine-tuning con open-thoughts/OpenThoughts-114k (114.000 trazas de razonamiento) y open-r1/Mixture-of-Thoughts (350.000 trazas verificadas multidominio), ambas destiladas de DeepSeek-R1, pero el propio autor aclara que esos datos no están implementados en los pesos del repositorio. No se dispone de información sobre la composición del dataset de preentrenamiento ni sobre las etapas de RLHF/DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento explicito: produce cadenas de pensamiento largas con auto-verificacion, reflexion y exploracion profunda antes de la respuesta final.
-- Razonamiento matematico y cientifico de competicion: orientado a problemas tipo AIME, GPQA y MATH, con instruccion recomendada de responder en `\boxed{}`.
-- Generacion y razonamiento sobre codigo: entrenado con trazas de codigo de los datasets de destilacion; la model card menciona LiveCodeBench como benchmark objetivo.
-- Seguimiento de instrucciones y tool use: la model card afirma mejoras en instruction-following, tool-use y alignment, aunque sin detallar el formato de tool calling ni esquemas soportados.
-- Multilinguismo limitado a cinco idiomas declarados: ingles, aleman, espanol, frances y chino.
-- Contexto largo: soporte nativo de hasta 262.144 tokens, adecuado para trazas de razonamiento de decenas de miles de tokens.
-- Modo thinking unico: no dispone de modo chat directo; el template siempre activa el bloque de razonamiento.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto y razonamiento en modo thinking-only, con cadenas de pensamiento largas y estructura de auto-verificación heredadas del modelo base.
+- Razonamiento matemático y científico, incluyendo problemas de competición (la model card cita AIME, GPQA y MATH, aunque los resultados corresponden al modelo base).
+- Generación y razonamiento sobre código (la model card cita LiveCodeBench como referencia del modelo base).
+- Capacidades multilingües declaradas en inglés, alemán, español, francés y chino.
+- Soporte de tool calling y function calling heredado de Qwen3-4B-Thinking-2507 (la model card menciona "Tool-Use" entre las capacidades mejoradas, sin detalles de implementación).
+- Manejo de contextos muy largos (hasta 262.144 tokens), adecuado para trazas de razonamiento extensas o documentos largos.
+- No se declaran capacidades de visión ni de audio.
 
 ## Casos de uso
 
-- Resolucion de problemas matematicos de competicion: el modelo genera trazas de hasta 80.000 tokens con auto-correccion, lo que permite abordar problemas de olimpiada y benchmarks tipo AIME con verificacion paso a paso antes de emitir la respuesta en formato `\boxed{}`.
-- Analisis de codigo y depuracion razonada: con contexto de 262K tokens puede ingerir repositorios o ficheros completos y razonar sobre ellos antes de proponer parches, lo que encaja en pipelines de revision automatizada siempre que se valide la salida.
-- Tutoria y explicaciones pedagogicas: al exponer la traza de pensamiento, resulta util para generar explicaciones detalladas de problemas cientificos y matematicos en entornos educativos, mostrando el proceso y no solo el resultado.
-- Evaluacion de modelos y generacion de datos sinteticos de razonamiento: sus trazas CoT pueden usarse como material para destilacion posterior o para construir datasets de entrenamiento de modelos menores.
-- Razonamiento sobre documentos largos: gracias a la ventana de 262K tokens, puede procesar informes tecnicos, papers o expedientes extensos y razonar sobre ellos de forma integrada, en tareas de analisis documental.
-- Experimentacion en investigacion sobre CoT: al ser un modelo pequeno con thinking puro y licencia Apache 2.0, es un banco de pruebas accesible para estudiar dinamicas de cadenas de pensamiento, longitud de traza y auto-verificacion.
-- Asistentes tecnicos multilingues en cinco idiomas: puede atender consultas en ingles, aleman, espanol, frances y chino, aunque la calidad por idioma no esta documentada con benchmarks.
+- Razonamiento matemático asistido: el modelo puede resolver problemas paso a paso con trazas largas y auto-corrección, útil en herramientas educativas o de verificación de cálculos, aprovechando el modo thinking y el contexto de 262K tokens para problemas con muchos pasos intermedios.
+- Generación de código con explicación: integrado en asistentes de programación que necesitan justificar decisiones de diseño, el modelo produce una traza de razonamiento antes del parche final, lo que facilita la revisión humana en pipelines de CI/CD.
+- Análisis de documentos largos: con 262.144 tokens de contexto puede procesar informes, expedientes o bases de código extensas en una sola pasada, resumiendo y razonando sobre el contenido completo sin troceado.
+- Atención al cliente técnica: conversaciones multi-turno donde el modelo razona sobre el historial completo y las políticas del producto antes de responder, reduciendo respuestas impulsivas en consultas complejas.
+- Investigación y prototipado de técnicas de razonamiento: al ser un empaquetado de configuración sobre Qwen3-4B-Thinking-2507, sirve para experimentar con plantillas de chat, parsers de razonamiento y despliegue en vLLM/SGLang sin modificar los pesos.
+- Evaluación de modelos en entornos con recursos limitados: con 4B parámetros y licencia Apache 2.0, puede desplegarse en una sola GPU para pruebas de razonamiento a escala moderada, aunque conviene usar directamente el modelo base para resultados reproducibles.
+- Generación de trazas de razonamiento para destilación: útil para producir datos de chain-of-thought en varios idiomas (en, de, es, fr, zh) que alimenten el entrenamiento de modelos más pequeños.
 
 ## Benchmarks y rendimiento
 
-La model card presenta una tabla de rendimiento, pero los valores de Orca-4B-Thinking estan marcados explicitamente como "geschatzt" (estimados), no medidos. Se reproducen tal cual, con esa advertencia:
-
-| Benchmark | Qwen3-4B-Thinking | Orca-4B-Thinking (estimado) |
-|---|---|---|
-| AIME25 | 65,6 | 81-83 |
-| GPQA | 55,9 | 65-67 |
-| LiveCodeBench v6 | 48,4 | 55-57 |
-| MATH-500 | no disponible | 90+ |
-| IFEval | 81,9 | 87-89 |
-| WritingBench | 73,5 | 83+ |
-
-No se han publicado resultados de benchmarks medidos de forma independiente en la informacion disponible; los valores del modelo son estimaciones del autor y deben tratarse como no verificados.
+No se han publicado resultados de benchmarks propios en la información disponible. El autor indica explícitamente que no ejecutó mediciones y que, al ser los pesos idénticos a Qwen/Qwen3-4B-Thinking-2507, aplican las puntuaciones oficiales de ese modelo. Esas puntuaciones no se incluyen en la información proporcionada, por lo que no se reproducen aquí.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 8 GB solo para pesos (4.022 millones de parametros), mas cache KV; con contexto completo de 262K tokens la cache KV crece de forma significativa y puede superar ampliamente la VRAM de GPUs de consumo.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 4-5 GB para pesos; en 4 bits, en torno a 2,5-3 GB, aunque no se distribuyen pesos cuantizados en el repo y habria que generarlos.
-- GPU recomendadas: A100 (40/80 GB) o H100 para contexto completo de 262K; RTX 4090 (24 GB) para contexto moderado en BF16; GPUs de 8-16 GB (RTX 4060 Ti, RTX 4070, RTX 4080) viables solo con cuantizacion y contextos reducidos.
-- Cabe en GPU de consumo: si, con cuantizacion y ventanas de contexto moderadas; el contexto nativo completo exige hardware de datacenter.
-- Opciones de despliegue: vLLM (`--enable-reasoning --reasoning-parser deepseek_r1`), SGLang (`--reasoning-parser deepseek-r1`), transformers; llama.cpp y Ollama no estan documentados para este repo al no haber pesos GGUF publicados.
-- Latencia y throughput: no disponibles; la generacion de trazas de hasta 32.768-81.920 tokens implica latencias altas por respuesta, especialmente en hardware de consumo.
+- VRAM estimada para inferencia en BF16: aproximadamente 8 GB solo para pesos, más overhead de KV cache; con contexto completo de 262K tokens el consumo de KV cache crece de forma significativa y requiere GPUs de 40-80 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 4-5 GB para pesos; en 4 bits, alrededor de 2,5-3 GB, aunque estas cuantizaciones no se distribuyen en el repositorio y habría que generarlas.
+- GPU recomendadas: A100 40/80 GB o H100 para contexto largo completo; RTX 4090 (24 GB) para contexto moderado en BF16 o contexto largo con cuantización.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con contexto recortado; en GPUs de 12-16 GB solo con cuantización y ventanas de contexto reducidas.
+- Opciones de despliegue: vLLM (`--enable-reasoning --reasoning-parser deepseek_r1`), SGLang (`--reasoning-parser`), transformers con `AutoModelForCausalLM`. La model card no documenta llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada. Las trazas de razonamiento largas incrementan notablemente los tokens generados por consulta, lo que reduce el throughput efectivo por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Orca-4B-Thinking | 4,0B | 262.144 | Thinking puro, CoT estilo DeepSeek-R1 | Apache 2.0 | Hugging Face (38 descargas) |
-| Qwen3.5-4B (base) | 4,0B | no disponible en la informacion | Modelo base generalista | no disponible en la informacion | Hugging Face |
-| DeepSeek-R1-Distill-Qwen (familia) | 1,5B-7B segun variante | no disponible en la informacion | Destilado de R1 sobre Qwen | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Orca-4B-Thinking | 4,0B | 262.144 | Apache 2.0 | Pesos idénticos a Qwen3-4B-Thinking-2507; solo cambia configuración y plantilla |
+| Qwen/Qwen3-4B-Thinking-2507 | 4,0B | 262.144 | Apache 2.0 | Modelo base original; referencia para benchmarks y despliegue en producción |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | 32.768 (según versión) | MIT/Apache 2.0 (según distribución) | Alternativa más pequeña destilada de R1; menor capacidad de razonamiento |
+| DeepSeek-R1-Distill-Llama-8B | 8,0B | 32.768 (según versión) | Licencia Llama | Mayor tamaño y coste; razonamiento destilado de R1 |
 
-La comparacion con alternativas de la misma categoria es limitada porque la informacion proporcionada no incluye especificaciones detalladas de los modelos comparables. Los datos de Qwen3.5-4B y de los destilados de R1 sobre Qwen no estan documentados en el material disponible; la tabla refleja solo lo que consta en la model card y en los metadatos.
+La comparación relevante es directa: para cualquier uso en producción, Qwen3-4B-Thinking-2507 ofrece los mismos pesos con documentación oficial y mantenimiento por parte del equipo Qwen. Los destilados de DeepSeek-R1 son alternativas si se busca una familia distinta o menor tamaño, a costa de contexto más corto y, en el caso de Llama, licencia más restrictiva.
 
 ## Limitaciones y advertencias
 
-- Inconsistencias de identidad en la model card: el titulo y el ejemplo de codigo usan "Whale-AI/Whale-4B-Thinking", el repositorio real es "roskosmos19/Orca-4B-Thinking", y la citacion menciona Qwen3-4B-Thinking-2507 mientras el metadatos indica Qwen/Qwen3.5-4B. Esto dificulta reproducir exactamente el entrenamiento y debe verificarse antes de usarlo en produccion.
-- Benchmarks no medidos: los resultados de rendimiento son estimaciones del autor, no evaluaciones independientes; no deben citarse como cifras verificadas.
-- Modo thinking unico: no hay modo chat directo; cada respuesta genera una traza de pensamiento larga, lo que incrementa latencia y coste de inferencia, y complica su uso en conversaciones de baja latencia.
-- Riesgo de alucinacion: como todo modelo generativo pequeno, puede producir razonamientos plausibles pero incorrectos; la auto-verificacion no garantiza correccion. Requiere validacion externa en tareas criticas.
-- Sesgos: no se documenta ninguna evaluacion de sesgos, toxicidad o seguridad; el modelo hereda sesgos de Qwen3.5-4B y de las trazas destiladas de DeepSeek-R1.
-- Limitaciones de idioma: solo cinco idiomas declarados (en, de, es, fr, zh); no hay datos de calidad por idioma y el espanol no esta evaluado especificamente.
-- Contexto largo: la ventana de 262K tokens es costosa en memoria y latencia; en hardware de consumo sera necesario truncar o cuantizar.
-- Licencia: Apache 2.0 permite uso comercial, pero la model card enlaza a una LICENSE de Whale-AI y la procedencia de los datos de destilacion (trazas de DeepSeek-R1) debe revisarse por posibles condiciones adicionales.
-- Madurez: 38 descargas y 1 like en el momento de la consulta; modelo muy poco validado por la comunidad.
+- Los pesos son byte a byte idénticos a Qwen3-4B-Thinking-2507; no existe entrenamiento adicional. Cualquier afirmación de mejora en benchmarks en la model card no está respaldada por los artefactos publicados.
+- La model card contiene documentación contradictoria: describe fine-tuning con dos datasets que el propio autor reconoce no implementados en los pesos. No debe citarse como evidencia de entrenamiento.
+- Riesgo de alucinación inherente a los modelos de razonamiento: las trazas largas pueden contener pasos plausibles pero incorrectos, y el modelo puede presentar con confianza conclusiones erróneas.
+- Modo thinking-only: no admite respuestas directas sin bloque de razonamiento, lo que incrementa latencia y coste por consulta y complica su uso en aplicaciones de baja latencia.
+- Sesgos: no se documentan evaluaciones de sesgo en la información proporcionada; al heredar los pesos de Qwen3, arrastra los sesgos del modelo base, no auditados aquí.
+- Idiomas: aunque se declaran cinco idiomas, no hay evaluación publicada de calidad por idioma; el rendimiento en español, francés, alemán y chino puede ser inferior al del inglés.
+- Licencia Apache 2.0 permite uso comercial, pero al tratarse de una redistribución de pesos de Qwen conviene verificar las condiciones del modelo base y mantener la atribución.
+- El repositorio tiene un volumen muy bajo de uso (61 descargas, 1 like) y no cuenta con mantenimiento comunitario; no es una dependencia recomendable para producción.
+- El contexto de 262.144 tokens exige hardware de gama alta y aumenta el coste de KV cache; en GPUs de consumo hay que recortar la ventana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/roskosmos19/Orca-4B-Thinking
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de entrenamiento 1: https://huggingface.co/datasets/open-thoughts/OpenThoughts-114k
-- Dataset de entrenamiento 2: https://huggingface.co/datasets/open-r1/Mixture-of-Thoughts
-- Licencia referenciada en la model card: https://huggingface.co/Whale-AI/Whale-4B-Thinking/blob/main/LICENSE
-- Repositorio referenciado en la model card: https://huggingface.co/Whale-AI/Whale-4B-Thinking
-- Paper y blog de DeepSeek-R1: no disponible en la informacion proporcionada
-- Repositorios de vLLM y SGLang: no disponibles como enlaces en la informacion proporcionada
+- Repositorio Hugging Face: https://huggingface.co/roskosmos19/Orca-4B-Thinking
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
+- Dataset OpenThoughts-114k: https://huggingface.co/datasets/open-thoughts/OpenThoughts-114k
+- Dataset Mixture-of-Thoughts: https://huggingface.co/datasets/open-r1/Mixture-of-Thoughts
+- Licencia del repositorio: https://huggingface.co/roskosmos19/Orca-4B-Thinking/blob/main/LICENSE

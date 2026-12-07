@@ -5,7 +5,7 @@
   "author": "SolanaOS",
   "url": "https://huggingface.co/SolanaOS/lean-prover-7b-GGUF",
   "created_at": "2026-12-06T17:13:20.000Z",
-  "updated_at": "2026-12-06T17:15:13.000Z",
+  "updated_at": "2026-12-06T17:44:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

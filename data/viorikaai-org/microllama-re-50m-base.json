@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ViorikaAI-org/microllama-re-50m-base",
+  "slug": "viorikaai-org-microllama-re-50m-base",
+  "author": "ViorikaAI-org",
+  "url": "https://huggingface.co/ViorikaAI-org/microllama-re-50m-base",
+  "created_at": "2026-12-07T05:00:06.000Z",
+  "updated_at": "2026-12-07T05:02:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "from-scratch",
+    "pretrain",
+    "en",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 49299968,
+  "parameters_human": "49.3M",
+  "storage_bytes": 197216000,
+  "storage_human": "197 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,59 +2,52 @@
 
 ## Resumen
 
-Arete-27B-oQ8h-mtp es un checkpoint cuantizado del modelo Arete-27B, publicado por el usuario exalandru en Hugging Face. Se trata de una conversión a formato MLX (Apple Silicon) realizada con la herramienta oQ (oMLX v0.8.4), que aplica cuantización de precisión mixta en lugar de una cuantización uniforme. El resultado es un checkpoint de 9.902 millones de parámetros lógicos almacenados en 29,3 GB, con un promedio efectivo de 23,628 bits por peso. El modelo base pertenece a la familia Qwen 3.5, según la etiqueta `qwen3_5` del repositorio, e incorpora un cabezal MTP (multi-token prediction) y un módulo de visión.
+Arete-27B-oQ8h-mtp es una cuantización mixta del modelo NousResearch/Arete-27B, publicada por el usuario exalandru mediante la herramienta oQ (oMLX v0.8.4). El resultado es un checkpoint en formato MLX pensado para ejecución en Apple Silicon, con un promedio efectivo de 23,628 bits por peso y un tamaño en disco de 29,3 GB. El modelo conserva el cabezal MTP (multi-token prediction) restaurado desde Qwen 3.8 27B, lo que permite decodificación especulativa nativa en el ecosistema MLX.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de cuantización mixta con oQ, una técnica que asigna precisión distinta a cada tensor según su sensibilidad (8 bits afines con grupo 64 para una parte, BF16 para otra y U32 para la mayoría del almacenamiento). Por otro, advierte de una discrepancia importante: el nombre comercial indica 27B, pero el recuento real de safetensors es de 9,9 mil millones de parámetros. Esa diferencia debe tenerse en cuenta antes de planificar el despliegue.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso real de cuantización mixta de precisión: solo el 29,4 % de los pesos lógicos se almacenan en 8 bits afín con grupo de 64, mientras que el 61,5 % permanece en U32 y un 9,1 % en BF16. Por otro, evidencia una discrepancia importante entre el nombre comercial del repositorio ("27B") y el recuento real de parámetros en safetensors (9.902.379.760), dato que cualquier evaluador debe tener en cuenta antes de planificar el despliegue.
 
-La información pública disponible es muy limitada. El autor no ha publicado model card descriptiva, licencia, idiomas soportados ni resultados de benchmarks. Todo lo que sigue se basa en los metadatos del repositorio y en la tabla de cuantización incluida en el README.
+La información disponible es limitada: no hay model card del modelo base, no se publican idiomas, pipeline ni resultados de benchmarks. Todo lo que sigue se limita a lo verificable en los metadatos y en la model card del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen 3.5 (según tag `qwen3_5`); incluye módulo de visión y cabezal MTP. Detalle de capas y atención: no disponible |
-| Parametros totales | 9.902.379.760 (9,902B) según safetensors; el nombre del modelo indica 27B, discrepancia no aclarada por el autor |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con cabezal MTP (multi-token prediction); familia Qwen 3.5 segun tags |
+| Parametros totales | 9.902.379.760 (9,902B) segun safetensors |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantización mixta oQ: affine 8-bit grupo 64 (2,915B pesos, 8,50 bits/peso), BF16 (0,900B pesos, 16,00 bits/peso), U32 (6,088B pesos, 32,00 bits/peso). Promedio efectivo: 23,628 bits/peso |
+| Tipos de cuantizacion | Mixta: affine 8-bit grupo 64 (2,915B pesos), BF16 (0,900B), U32 (6,088B); promedio 23,628 bits/peso |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en formato MLX (`library_name: mlx`); repo de 29,3 GB |
-
-Desglose por componente según el README:
-
-| Componente | Pesos lógicos | Almacenamiento |
-|---|---|---|
-| Modelo de lenguaje | 9,017B | 27,825 GB / 25,914 GiB |
-| Visión | 0,461B | 0,921 GB / 0,858 GiB |
-| Cabezal MTP | 0,425B | 0,500 GB / 0,466 GiB |
-| Total | 9,902B | 29,247 GB / 27,239 GiB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Tamano del repositorio | 29,3 GB (27,239 GiB de pesos) |
+| Modelo base | NousResearch/Arete-27B |
+| Herramienta de cuantizacion | oQ / oMLX v0.8.4 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de un modelo base de la familia Qwen 3.5, según la etiqueta declarada por el autor. La arquitectura es un transformer con tres componentes diferenciados: un modelo de lenguaje de 9,017B parámetros lógicos, un módulo de visión de 0,461B y un cabezal MTP de 0,425B. La presencia de MTP (multi-token prediction) sugiere que el modelo base fue entrenado con un objetivo auxiliar de predicción de varios tokens, técnica habitual para acelerar la decodificación especulativa en inferencia.
+El checkpoint es una cuantizacion, no un entrenamiento nuevo. La model card indica que se aplico cuantizacion mixta de precision con oQ (oMLX v0.8.4) sobre NousResearch/Arete-27B, y que el cabezal MTP se restauro desde Qwen 3.8 27B. Los tags del repositorio incluyen `qwen3_5`, lo que sugiere que la arquitectura subyacente pertenece a la familia Qwen 3.5, aunque no se detalla la configuracion de capas, atencion ni dimensiones ocultas.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se detalla el esquema de atención (si es atención lineal, híbrida o estándar) ni la configuración de capas y cabezales. La única innovación documentada es la cuantización mixta aplicada por oQ: en lugar de reducir todos los pesos a 8 bits, el autor conserva el 61,477% de los pesos lógicos en U32 (32 bits), mantiene un 9,086% en BF16 y cuantiza a 8 bits afines con grupo 64 el 29,438% restante. Este reparto eleva el peso medio a 23,628 bits, muy por encima de una cuantización 8-bit convencional, lo que sugiere que se ha priorizado la fidelidad sobre la compresión.
+El desglose de almacenamiento es el dato tecnico mas relevante. El modelo de lenguaje concentra 9,017B pesos logicos en 27,825 GB (25,914 GiB); la torre de vision aporta 0,461B en 0,921 GB (0,858 GiB); y el cabezal MTP suma 0,425B en 0,500 GB (0,466 GiB). La distribucion por formato muestra que la mayor parte del almacenamiento (22,678 GiB) corresponde a tensores U32 a 32 bits por peso, lo que explica que el checkpoint pese mas que una cuantizacion de 8 bits convencional. No se documentan tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO, ni para el modelo base ni para la cuantizacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidad esperada por herencia de la familia Qwen 3.5, aunque no hay evaluación publicada en este checkpoint.
-- Procesamiento de visión: el checkpoint incluye un módulo de visión de 0,461B parámetros, por lo que se infiere soporte de entrada de imágenes, sin confirmación documental del autor.
-- Predicción multi-token (MTP): el cabezal de 0,425B parámetros permite generar varios tokens por paso, lo que puede acelerar la decodificación especulativa.
-- Tool calling / function calling: no disponible; no se documenta en el repositorio.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el autor no declara idiomas.
-- Modo thinking explícito: no disponible.
-- Audio: no disponible.
+- Generacion de texto y razonamiento: heredadas del modelo base NousResearch/Arete-27B, sin detalle publicado en la informacion disponible.
+- Vision: el checkpoint incluye una torre de vision de 0,461B parametros, por lo que se infiere soporte de entrada de imagenes, aunque la model card no describe la interfaz.
+- Decodificacion especulativa: el cabezal MTP restaurado desde Qwen 3.8 27B habilita prediccion multi-token, orientada a acelerar la generacion en MLX.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato MLX y el tamaño de 29,3 GB permiten ejecutar el modelo en un Mac con memoria unificada de 32 GB o superior, usando la librería MLX y el ecosistema oMLX. Es el caso de uso principal y el único claramente respaldado por el formato del checkpoint.
-- Prototipado de aplicaciones multimodales: al incluir un módulo de visión, puede emplearse para experimentar con pipelines de imagen y texto en local, siempre que se valide empíricamente el comportamiento del módulo.
-- Evaluación de cuantización mixta: sirve como referencia para estudiar el impacto de repartos de precisión no uniformes (8-bit, BF16 y U32) en la calidad de salida frente al modelo base sin cuantizar.
-- Aceleración de decodificación con MTP: el cabezal de predicción multi-token permite probar técnicas de decodificación especulativa en entornos MLX, midiendo la ganancia de throughput frente a la decodificación autorregresiva clásica.
-- Investigación sobre fidelidad de pesos: la conservación de un 61,477% de pesos en U32 lo convierte en un candidato para estudiar cuánta degradación introduce la cuantización selectiva en tareas específicas.
-- Despliegue en estaciones de trabajo con memoria unificada: para equipos con 64 GB o más, el checkpoint cabe holgadamente y deja margen para el contexto y el estado de la KV cache, aunque la longitud de contexto no está documentada.
+- Inferencia local en Apple Silicon: el formato MLX y la cuantizacion mixta permiten ejecutar el modelo en Macs con memoria unificada amplia (a partir de 32 GB), usando la libreria mlx y el runtime oMLX. Es el caso de uso principal del checkpoint.
+- Aceleracion de generacion con MTP: el cabezal de prediccion multi-token permite implementar decodificacion especulativa en pipelines MLX, reduciendo el numero de pasos autorregresivos en tareas de generacion larga.
+- Prototipado de asistentes multimodales: la presencia de torre de vision permite experimentar con entrada de imagenes en local antes de comprometer infraestructura GPU, siempre que se valide el comportamiento real del modelo base.
+- Evaluacion de tecnicas de cuantizacion: el desglose por formatos (8-bit afín, BF16, U32) sirve como referencia para comparar calidad frente a cuantizaciones uniformes de 4 u 8 bits en el mismo modelo base.
+- Investigacion sobre decodificacion especulativa: al conservar el cabezal MTP, el checkpoint es util para medir la tasa de aceptacion de tokens especulados en distintos dominios sin reentrenar el modelo.
+- Despliegue de bajo volumen en estaciones de trabajo macOS: para equipos que ya trabajan en el ecosistema Apple y necesitan un modelo de ~10B parametros con vision y licencia Apache 2.0, sin depender de CUDA.
 
 ## Benchmarks y rendimiento
 
@@ -62,38 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 29,3 GB solo para los pesos; hay que sumar la KV cache y los buffers de inferencia. Para contexto largo se recomienda un mínimo de 36-40 GB de memoria disponible.
-- GPU recomendadas: el formato MLX está diseñado para Apple Silicon (series M1, M2, M3 y M4, especialmente variantes Pro, Max y Ultra). No es un checkpoint pensado para CUDA.
-- Cabe en GPU de consumo: en Apple Silicon, sí, en equipos con 32 GB de memoria unificada o más; en 32 GB el margen es ajustado y obliga a contextos cortos. En GPUs NVIDIA de consumo (RTX 4090 con 24 GB) no cabe sin conversión y cuantización adicional.
-- Opciones de despliegue: MLX (librería oficial de Apple), oMLX (herramienta de cuantización y ejecución del autor de la conversión), mlx-lm para el modelo de lenguaje. vLLM, llama.cpp, Ollama y TGI no son compatibles directamente con este formato sin conversión previa.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM/memoria estimada: 29,3 GB de pesos en disco; en memoria unificada se requiere al menos ese tamano mas overhead de runtime, por lo que se recomienda un minimo de 32 GB y, para contexto largo, 48-64 GB.
+- GPU recomendadas: Apple Silicon con memoria unificada (series M2 Pro/Max/Ultra, M3 Pro/Max/Ultra, M4 Pro/Max). El formato MLX no esta pensado para CUDA.
+- GPU consumer: cabe en Macs con 32 GB o mas de memoria unificada; no es desplegable en GPUs NVIDIA consumer mediante MLX.
+- Opciones de despliegue: libreria mlx y runtime oMLX (oQ); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en el repositorio.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Arete-27B-oQ8h-mtp | 9,902B lógicos (nombre indica 27B) | no disponible | MLX safetensors | no disponible | Hugging Face, 0 descargas |
-| Modelo base Arete-27B (sin cuantizar) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
-| Qwen 3.5 (modelo de referencia de la familia) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Arete-27B-oQ8h-mtp | 9,902B | no disponible | MLX safetensors, cuantizacion mixta | Apache 2.0 | Cabezal MTP y vision incluidos |
+| NousResearch/Arete-27B | no disponible | no disponible | no disponible | no disponible | Modelo base sin cuantizar |
+| Qwen 3.8 27B | no disponible | no disponible | no disponible | no disponible | Origen del cabezal MTP restaurado |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría. La ausencia de benchmarks y de especificaciones del modelo base impide contrastar rendimiento, contexto o licencia.
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de nomenclatura: el nombre indica 27B pero el recuento real de safetensors es de 9,902B parámetros. Cualquier estimación de recursos basada en el nombre será errónea.
-- Licencia no declarada: no se especifica licencia, lo que impide confirmar si el uso comercial está permitido. No debe desplegarse en producción sin aclarar este punto con el autor o con la licencia del modelo base.
-- Idiomas no declarados: no hay garantía de soporte multilingüe ni de calidad en castellano.
-- Contexto desconocido: la longitud máxima de contexto no está documentada, lo que dificulta dimensionar la KV cache y planificar aplicaciones de contexto largo.
-- Riesgo de alucinación: no evaluado; al no haber benchmarks ni evaluaciones publicadas, no puede descartarse un comportamiento deficiente en tareas de razonamiento o factualidad.
-- Sesgos: no documentados; se heredan los del modelo base, que no se describe.
-- Formato restringido: al ser MLX, no es portable a CUDA sin conversión y recuantización, lo que limita su uso a entornos Apple.
-- Cuantización no uniforme: el 61,477% de los pesos lógicos se almacena en U32, lo que reduce la compresión efectiva y eleva el peso del checkpoint a 29,3 GB; no es una opción ligera para hardware con poca memoria.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria del funcionamiento del checkpoint.
+- Discrepancia de nomenclatura: el nombre indica "27B" pero el recuento real de safetensors es de 9,902B parametros logicos; conviene verificar el modelo base antes de asumir capacidades.
+- Cuantizacion no uniforme: el 61,5 % de los pesos logicos se almacenan en U32 (32 bits), lo que eleva el peso del checkpoint a 29,3 GB y reduce la ventaja de memoria frente a una cuantizacion de 8 bits homogenea.
+- Sesgos: no documentados; al no publicarse la composicion del dataset del modelo base, no es posible evaluar sesgos conocidos.
+- Alucinacion: riesgo no cuantificado; no hay benchmarks ni evaluaciones publicadas en el repositorio.
+- Idioma: no se declaran idiomas soportados, por lo que el rendimiento en castellano no esta verificado.
+- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base NousResearch/Arete-27B y del origen del cabezal MTP (Qwen 3.8 27B) antes de produccion.
+- Ecosistema restringido: el checkpoint es exclusivo de MLX; no hay pesos GGUF ni safetensors estandar para CUDA.
+- Madurez: repositorio con 63 descargas, 0 likes y creado y actualizado el mismo dia, sin historial de validacion por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/exalandru/Arete-27B-oQ8h-mtp
-- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
-- Documentación de MLX (Apple): no disponible en la información proporcionada
-- Modelo base Arete-27B: no disponible en la información proporcionada
-- Paper o blog del modelo base: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/exalandru/Arete-27B-oQ8h-mtp
+- Modelo base: https://huggingface.co/NousResearch/Arete-27B
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

@@ -1,0 +1,109 @@
+{
+  "schema": 2,
+  "id": "flitailabs/flitai-one-1.7b-turbo-gguf",
+  "slug": "flitailabs-flitai-one-1-7b-turbo-gguf",
+  "author": "flitailabs",
+  "url": "https://huggingface.co/flitailabs/flitai-one-1.7b-turbo-gguf",
+  "created_at": "2026-12-07T10:13:40.000Z",
+  "updated_at": "2026-12-07T10:22:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "ollama",
+    "lm-studio",
+    "text-classification",
+    "system-one",
+    "decision-engine",
+    "guardrail",
+    "router",
+    "knowledge-distillation",
+    "flitai-one",
+    "text-generation",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2031739904,
+  "parameters_human": "2.03B",
+  "storage_bytes": 3448102842,
+  "storage_human": "3.4 GB",
+  "context_length": 40960,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Zero-Shot Sentiment Classification",
+      "dataset": "SST-2 (200-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 91.5
+    },
+    {
+      "task": "Zero-Shot Sentiment Classification",
+      "dataset": "SST-2 (200-sample subset)",
+      "metric": "ECE",
+      "value": 0.061
+    },
+    {
+      "task": "Zero-Shot Topic Classification",
+      "dataset": "AG News (200-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 80.5
+    },
+    {
+      "task": "Zero-Shot Topic Classification",
+      "dataset": "AG News (200-sample subset)",
+      "metric": "ECE",
+      "value": 0.123
+    },
+    {
+      "task": "Zero-Shot Natural Language Inference",
+      "dataset": "MNLI (200-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 71.5
+    },
+    {
+      "task": "Zero-Shot Natural Language Inference",
+      "dataset": "MNLI (200-sample subset)",
+      "metric": "ECE",
+      "value": 0.0886
+    },
+    {
+      "task": "Zero-Shot Boolean QA",
+      "dataset": "BoolQ (200-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 79.5
+    },
+    {
+      "task": "Zero-Shot Boolean QA",
+      "dataset": "BoolQ (200-sample subset)",
+      "metric": "ECE",
+      "value": 0.1457
+    }
+  ],
+  "sources": []
+}

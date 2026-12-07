@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 61,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 299637760,
   "parameters_human": "299.6M",
@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Enter Air Spółka Akcyjna (ENTER) - Notowania GPW - Bankier.pl",
-      "url": "https://www.bankier.pl/inwestowanie/profile/quote.html?symbol=ENTER",
-      "snippet": "Mar 2, 2026 · Enter Air Spółka Akcyjna (ENTER) - najnowsze wiadomości, aktualne notowania, forum dyskusyjne, komunikaty espi, …"
-    },
-    {
-      "title": "Podstawowe informacje - Enter Air Spółka Akcyjna (ENTER) - Giełda ...",
-      "url": "https://www.bankier.pl/gielda/notowania/akcje/ENTER/podstawowe-dane",
-      "snippet": "1 day ago · Enter Air Spółka Akcyjna (ENTER) - najnowsze wiadomości, aktualne notowania, forum dyskusyjne, komunikaty espi, …"
-    },
-    {
-      "title": "Enter Air Spółka Akcyjna (ENTER) - Giełda - Bankier.pl",
-      "url": "https://www.bankier.pl/gielda/notowania/akcje/ENTER/dywidendy",
-      "snippet": "12 hours ago · Enter Air Spółka Akcyjna (ENTER) - najnowsze wiadomości, aktualne notowania, forum dyskusyjne, komunikaty espi, …"
-    },
-    {
-      "title": "ENTR Investments sprzedał w ABB 7,02 proc. akcji Enter Air, po 48 zł za ...",
-      "url": "https://www.bankier.pl/wiadomosc/ENTR-Investments-sprzedal-w-ABB-7-02-proc-akcji-Enter-Air-po-48-zl-za-sztuke-9157413.html",
-      "snippet": "Jun 24, 2026 · ENTR Investments sprzedał w procesie przyspieszonej budowy księgi popytu łącznie 1.231.022 akcje Enter Air, …"
-    },
-    {
-      "title": "Enter Air Spółka Akcyjna (ENTER) - Giełda - Bankier.pl",
-      "url": "https://www.bankier.pl/gielda/notowania/akcje/ENTER/wyniki-finansowe",
-      "snippet": "Enter Air Spółka Akcyjna (ENTER) - najnowsze wiadomości, aktualne notowania, forum dyskusyjne, komunikaty espi, wyniki …"
-    }
-  ]
+  "sources": []
 }

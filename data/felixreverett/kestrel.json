@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 55,
+  "downloads_30d": 731,
   "trending_score": 0,
   "parameters": 3402836480,
   "parameters_human": "3.40B",
@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Pravda",
-      "url": "https://www.pravda.sk/",
-      "snippet": "www.pravda.sk - správy, ktorým môžete veriť. Prehľad aktuálnych správ a udalostí online. Z domova, zo zahraničia, politika, šport, …"
-    },
-    {
-      "title": "Správy - pravda.sk",
-      "url": "https://www.pravda.sk/spravy",
-      "snippet": "Prehľad aktuálnych správ a udalostí online. Z domova, zo zahraničia, politika, šport, Slovensko, Česko, Európska únia."
-    },
-    {
-      "title": "Blog - Pravda",
-      "url": "https://blog.pravda.sk/",
-      "snippet": "1 day ago · Hlavná stránka blogov na portáli Pravda.sk"
-    },
-    {
-      "title": "Varecha.sk - recepty a videá o varení",
-      "url": "https://varecha.pravda.sk/",
-      "snippet": "Varecha.sk - najväčší slovenský receptový web. Recepty, fotorecepty, videorecepty. Skvelé domáce recepty i exotické jedlá."
-    },
-    {
-      "title": "SUDOKU - Správy - Pravda.sk",
-      "url": "http://sudoku.pravda.sk/",
-      "snippet": "1 day ago · Pravidlá: Myšou klikajte na prázdne políčka a vpíšte do nich správne čísla (1 až 9). Pritom v každom riadku, stĺpci a …"
-    }
-  ]
+  "sources": []
 }

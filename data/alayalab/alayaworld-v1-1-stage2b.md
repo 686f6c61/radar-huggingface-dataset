@@ -2,79 +2,92 @@
 
 ## Resumen
 
-AlayaWorld v1.1 Stage2b es un modelo de generación de video autoregresivo desarrollado por AlayaLab, presentado como el componente "teacher" de la etapa 2b dentro del pipeline de entrenamiento de AlayaWorld. Se trata de un fine-tuning del modelo LTX-2.3-22B, un Diffusion Transformer (DiT) de 22 000 millones de parámetros, especializado en síntesis de video condicionada por imagen (image-to-video) con memoria espacial de historial comprimido (ViGeo). El modelo está diseñado para servir como base de destilación en la etapa 3 del pipeline, permitiendo inferencia en 30 pasos.
+AlayaWorld v1.1-stage2b es un checkpoint intermedio del modelo generativo de vídeo AlayaWorld, desarrollado por AlayaLab. Se trata del profesor autorregresivo (AR teacher) obtenido tras un ajuste fino supervisado (SFT) sobre LTX-2.3-22B, y sirve como base para la destilación de la etapa 3 que produce el modelo final de inferencia en 30 pasos. No es, por tanto, un modelo listo para uso directo en producción, sino una pieza de una cadena de entrenamiento publicada para reproducibilidad e investigación.
 
-La relevancia de este modelo radica en su enfoque híbrido: combina generación autoregresiva con difusión para producir secuencias de video coherentes y de alta calidad, incorporando un codificador de historial de frames que permite mantener consistencia temporal en secuencias largas. Está publicado bajo la licencia LTX-2 Community License, que restringe el uso comercial para entidades con ingresos anuales superiores a 10 millones de dólares.
+El modelo se enmarca en la categoría de world models de vídeo: genera vídeo condicionado por imagen (image-to-video) manteniendo coherencia temporal y memoria espacial a lo largo de la secuencia. Incorpora un mecanismo denominado ViGeo de memoria espacial, junto con un codificador comprimido de historial de fotogramas que aporta contexto a la generación autorregresiva.
 
-El repositorio de Hugging Face contiene dos archivos: `transformer.pt` (25 GB) con los pesos del DiT fine-tuneado y `history_encoder.pt` (33 MB) para el codificador de historial. No se proporcionan datos sobre la longitud de contexto, idiomas soportados ni cuantizaciones disponibles, ya que el modelo se distribuye únicamente en formato de pesos completos (FP16 presumiblemente).
+La relevancia actual reside en su enfoque autorregresivo para vídeo de largo horizonte, una alternativa a los modelos de difusión puramente bidireccionales, y en su publicación abierta bajo la licencia comunitaria de LTX-2. El repositorio ocupa 26,3 GB y contiene los pesos completos del DiT ajustado más el codificador de historial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) autoregresivo con memoria espacial ViGeo |
-| Parametros totales | 22 000 millones (22B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo pesos completos, presumiblemente FP16) |
-| Idiomas soportados | no disponible |
-| Licencia | LTX-2 Community License (academica y no comercial; uso comercial con restricciones) |
-| Formato de pesos | `transformer.pt` (25 GB) y `history_encoder.pt` (33 MB), formato PyTorch |
+| Arquitectura | DiT (Diffusion Transformer) autorregresivo con memoria espacial ViGeo, derivado de LTX-2.3-22B |
+| Parametros totales | aproximadamente 22B (heredados de LTX-2.3-22B; no se detalla el recuento exacto del checkpoint) |
+| Parametros activos | no disponible (no es un modelo MoE según la informacion proporcionada) |
+| Longitud de contexto | no disponible (depende del historial de fotogramas codificado por `history_encoder.pt`) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en `transformer.pt` de 26,2 GB, presumiblemente fp16/bf16) |
+| Idiomas soportados | no disponible (modelo de vídeo; no se documenta soporte lingüístico) |
+| Licencia | LTX-2 Community License Agreement (académico y no comercial; uso comercial por entidades con ingresos anuales ≥ 10 M USD requiere licencia de Lightricks) |
+| Formato de pesos | PyTorch `.pt` (`transformer.pt`, `history_encoder.pt`); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en LTX-2.3-22B, un Diffusion Transformer de 22 000 millones de parámetros, fine-tuneado mediante supervisión (SFT) en la etapa 2b del pipeline AlayaWorld. La arquitectura incorpora un codificador de historial de frames comprimido (33 MB) que permite mantener coherencia temporal durante la generación autoregresiva de video. Segun la model card, el modelo actua como "teacher" para la destilacion de la etapa 3, lo que sugiere que fue entrenado para producir resultados de alta calidad que luego se transfieren a un modelo mas pequeño y rapido.
+El modelo es un Diffusion Transformer (DiT) de aproximadamente 22B parámetros, inicializado desde LTX-2.3-22B y sometido a un ajuste fino completo (full fine-tuning) en la etapa 2b del pipeline de AlayaWorld. La innovación principal es el componente ViGeo de memoria espacial, que dota al modelo de un mecanismo de retención de información geométrica y espacial entre fotogramas, y un codificador de historial de fotogramas comprimido (`history_encoder.pt`, 33 MB) que resume el contexto pasado para la generación autorregresiva. El modo de inferencia objetivo es de 30 pasos, y este checkpoint actúa como profesor en la destilación de la etapa 3.
 
-No se proporcionan detalles sobre la cantidad de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal reside en el uso de memoria espacial ViGeo, que comprime el historial de frames para permitir generacion de secuencias largas sin explosion de memoria. El modelo soporta tres rutas de inferencia segun el repositorio de AlayaLab, aunque los detalles tecnicos completos estan en los informes arxiv citados.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El pipeline documentado abarca las etapas 0 a 3 de entrenamiento y tres rutas de inferencia distintas, descritas en el repositorio del proyecto y en los informes técnicos asociados.
 
 ## Capacidades
 
-- Generacion de video a partir de una imagen inicial (image-to-video) con movimiento de camara controlable.
-- Generacion autoregresiva de secuencias de video con consistencia temporal gracias al history encoder.
-- Modelado de mundo (world model): el modelo puede simular evoluciones plausibles de una escena a partir de un frame dado.
-- Inferencia en 30 pasos (gracias a la destilacion de la etapa 3, aunque este checkpoint es el teacher).
-- Soporte de tres rutas de inferencia documentadas en el repositorio AlayaWorld (configuraciones de camara y autoregresion).
-- No se mencionan capacidades de texto, audio, tool calling ni agentes, ya que el modelo esta especializado exclusivamente en video.
+- Generación de vídeo condicionada por imagen (image-to-video) con coherencia temporal.
+- Generación autorregresiva de secuencias de vídeo con memoria espacial ViGeo.
+- Mantenimiento de contexto mediante codificador de historial de fotogramas comprimido.
+- Generación en 30 pasos de inferencia (configuración objetivo del pipeline).
+- Actúa como profesor para destilación (etapa 3) hacia modelos de inferencia más rápidos.
+- Integración con la librería `diffusers` mediante `AlayaWorldPipeline`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible (el modelo es exclusivamente de generación de vídeo).
 
 ## Casos de uso
 
-- Generacion de clips de video para produccion audiovisual: a partir de una imagen fija (por ejemplo, un storyboard), el modelo puede generar una secuencia animada con movimiento de camara, util para previsualizacion en cine o publicidad.
-- Simulacion de entornos para robotica: al ser un world model, puede predecir la evolucion de una escena a partir de un frame, permitiendo entrenar politicas de control en entornos simulados.
-- Aumento de datos para entrenamiento de modelos de vision: generar variaciones realistas de videos de entrenamiento para mejorar la robustez de sistemas de deteccion o seguimiento.
-- Creacion de contenido educativo y cientifico: generar animaciones de fenomenos fisicos o biologicos a partir de una imagen inicial, facilitando la visualizacion de conceptos complejos.
-- Desarrollo de videojuegos: generar cinemáticas procedurales o fondos animados a partir de arte conceptual, reduciendo costes de produccion.
-- Investigacion en generacion de video: servir como modelo teacher para destilacion de modelos mas eficientes, como se plantea en la etapa 3 del pipeline AlayaWorld.
+- Investigación en world models de vídeo: el checkpoint permite reproducir la etapa 2b del pipeline y analizar el efecto del profesor autorregresivo en la destilación posterior, usando los scripts de entrenamiento del repositorio.
+- Prototipado de image-to-video con memoria espacial: útil para experimentar con la coherencia geométrica entre fotogramas en secuencias sintéticas, ejecutando `infer_i2v_camera_ar.yaml` en modo validación.
+- Generación de vídeo con control de cámara: la configuración de inferencia incluye control de cámara (`infer_i2v_camera_ar`), adecuada para previsualizaciones cinematográficas o de previsualización de escenas.
+- Destilación de modelos de vídeo: sirve como base para entrenar variantes de menos pasos, aprovechando su rol de profesor en la etapa 3.
+- Evaluación comparativa de arquitecturas AR frente a difusión bidireccional: permite medir diferencias de calidad y consistencia temporal en un mismo dataset.
+- Reproducción académica de resultados: al estar publicados los pesos y los informes técnicos, facilita la verificación de resultados en entornos de investigación con licencia académica.
+- Desarrollo de extensiones del pipeline: el codificador de historial separado permite experimentar con estrategias de compresión de contexto sin reentrenar el DiT completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como FVD, IS o comparaciones con otros modelos de generacion de video. Se recomienda consultar los informes tecnicos en arxiv (referencias en la seccion de enlaces) para obtener datos de evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo `transformer.pt` pesa 25 GB, por lo que en FP16 se requieren al menos 25 GB de VRAM solo para los pesos, mas overhead de activaciones y optimizador durante entrenamiento. Para inferencia, se estima un minimo de 40 GB de VRAM.
-- GPU recomendadas: NVIDIA A100 (40 GB o 80 GB), H100 (80 GB) o RTX 4090 (24 GB, aunque probablemente insuficiente para los 22B en FP16; seria necesario cuantizacion, no disponible). Se recomienda al menos una GPU con 40 GB de memoria.
-- No cabe en GPUs de consumo estandar (RTX 3090/4090 de 24 GB) sin cuantizacion, que no se proporciona oficialmente.
-- Opciones de despliegue: el repositorio AlayaWorld proporciona scripts de inferencia y entrenamiento basados en PyTorch. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es un LLM sino un generador de video.
-- Latencia y throughput: no disponibles. La inferencia se realiza en 30 pasos de difusion, pero no se especifican tiempos por clip.
+- VRAM estimada para inferencia: los pesos del DiT ocupan 26,2 GB en el formato distribuido; en fp16/bf16 se requiere al menos ~30 GB de VRAM solo para pesos, más memoria para activaciones y el codificador de historial. Con cuantización a 8 bits podría reducirse a ~15-20 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: A100 80 GB, H100 80 GB o GPUs con 48 GB o más para inferencia sin cuantizar; A6000 48 GB como mínimo práctico.
+- Cabe en GPU de consumo: improbable en RTX 4090 (24 GB) sin cuantización agresiva; no se documenta soporte para cuantización en el repositorio.
+- Opciones de despliegue: el pipeline oficial usa scripts propios (`scripts/finetune/train.sh`) con `diffusers`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a difusión de vídeo).
+- Latencia y throughput estimados: no disponible; la inferencia se realiza en 30 pasos, pero no se publican tiempos por fotograma ni resolución.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa rigurosa con otros modelos de generacion de video. El modelo base LTX-2 (Lightricks) es el unico punto de referencia directo, pero no se ofrecen metricas comparativas. Otros modelos de la categoria (como Sora de OpenAI, Gen-3 de Runway o Stable Video Diffusion) no tienen datos publicados en la informacion proporcionada. Se recomienda consultar los informes arxiv para una comparativa detallada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AlayaWorld v1.1-stage2b | ~22B | no disponible | DiT autorregresivo con memoria espacial | LTX-2 Community (académico/no comercial) | Pesos abiertos en HF |
+| LTX-2.3-22B | ~22B | no disponible | DiT de difusión para vídeo | LTX-2 Community | Pesos abiertos |
+| Otros modelos image-to-video open source | no disponible | no disponible | difusión / AR | variable | variable |
+
+La comparación se limita al modelo base del que deriva, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la LTX-2 Community License permite uso academico y no comercial, pero el uso comercial por entidades con ingresos anuales superiores a 10 millones de dolares requiere una licencia adicional de Lightricks. Esto limita su adopcion en entornos empresariales grandes.
-- Sin cuantizaciones oficiales: el modelo se distribuye solo en pesos completos (25 GB), lo que dificulta su despliegue en hardware con menos de 40 GB de VRAM.
-- Idiomas no especificados: no se indica si el modelo soporta prompts en multiples idiomas o si solo trabaja con entradas visuales.
-- Riesgo de alucinacion visual: como todo modelo generativo, puede producir artefactos o inconsistencias en escenas complejas, especialmente en secuencias largas.
-- Dependencia del pipeline AlayaWorld: el checkpoint esta disenado para usarse con los configs y scripts del repositorio AlayaLab/AlayaWorld; su uso fuera de ese ecosistema puede requerir adaptaciones no documentadas.
-- Tamaño del repositorio: el repositorio de Hugging Face muestra un tamano de 0.0 GB, lo que sugiere que los archivos pueden estar alojados externamente o que la metrica no se ha actualizado correctamente.
+- Checkpoint intermedio: no es un modelo final de inferencia; está pensado como profesor para destilación y requiere el pipeline completo de AlayaWorld para funcionar.
+- Licencia restrictiva: uso académico y no comercial; las entidades con ingresos anuales ≥ 10 M USD necesitan licencia comercial de Lightricks.
+- No se documentan sesgos específicos, pero al ser un modelo de vídeo entrenado con datos no especificados, puede reproducir sesgos visuales y demográficos del dataset.
+- Riesgo de alucinación visual: como modelo generativo, puede producir contenido incoherente o no fiel a la imagen de entrada, especialmente en secuencias largas.
+- Sin datos de benchmarks: no es posible evaluar su calidad objetiva frente a alternativas.
+- Formato de pesos propietario (`.pt`) y ausencia de cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
+- No se documenta soporte multilingüe ni de texto; el modelo es exclusivamente de vídeo.
+- La fecha de creación (2026-08-17) y los identificadores arXiv (2607.06291, 2607.18367, 2608.13492) deben verificarse en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AlayaLab/AlayaWorld-v1.1-stage2b
-- Repositorio GitHub AlayaWorld: https://github.com/AlayaLab/AlayaWorld
-- Informe introductorio (arxiv 2607.06291): https://arxiv.org/abs/2607.06291
-- Informe completo (arxiv 2607.18367): https://arxiv.org/abs/2607.18367
-- Informe v1.1 (arxiv 2608.13492): https://arxiv.org/abs/2608.13492
+- Hugging Face: https://huggingface.co/AlayaLab/AlayaWorld-v1.1-stage2b
+- Repositorio GitHub: https://github.com/AlayaLab/AlayaWorld
 - Licencia LTX-2: https://github.com/Lightricks/LTX-2/blob/main/LICENSE
+- Informe introductorio: https://arxiv.org/abs/2607.06291
+- Informe completo: https://arxiv.org/abs/2607.18367
+- Informe v1.1: https://arxiv.org/abs/2608.13492

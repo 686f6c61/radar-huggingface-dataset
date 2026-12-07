@@ -2,107 +2,87 @@
 
 ## Resumen
 
-Pluto-0.5 es un modelo de lenguaje publicado por el usuario Wolkyen en Hugging Face, descrito por su autor como "el modelo de 350M parámetros más rápido" y con la afirmación de superar a modelos de 500M parámetros en matemáticas y preguntas generales. El repositorio ocupa 0,2 GB y está etiquetado con los términos `gguf`, `fast`, `math` y `general`, lo que indica que se distribuye ya cuantizado en formato GGUF y orientado a inferencia de baja latencia en hardware modesto.
+Pluto 0.5 es un modelo de lenguaje de 350 millones de parametros desarrollado por Wolkyen, ajustado para seguir instrucciones y publicado con pesos abiertos bajo licencia Apache 2.0. Se presenta como el primer miembro de la familia Pluto y como la base sobre la que el autor planea construir generaciones posteriores de mayor tamano. Su propuesta de valor es la eficiencia: un modelo conversacional pensado para inferencia rapida en hardware muy limitado, incluidos dispositivos de placa unica como Raspberry Pi.
 
-La información pública disponible es muy escasa: la model card se limita a tres líneas de texto promocional y un enlace a una página externa (`https://wolkyen.grok.me/pluto`). No se documentan arquitectura, número de tokens de entrenamiento, composición del dataset, longitud de contexto ni proceso de alineación. El modelo se declara únicamente en inglés y se publica bajo licencia Apache-2.0.
+El modelo se distribuye en formato GGUF (el repositorio ocupa aproximadamente 0,2 GB), lo que facilita su despliegue con llama.cpp y herramientas compatibles. Esta etiquetado como `instruct`, `conversational` y `small-language-model`, y declara soporte unicamente para ingles.
 
-Por su tamaño (350M parámetros, según el autor) y su formato GGUF, Pluto-0.5 encaja en la categoría de modelos pequeños para ejecución en CPU o GPU de gama baja, un nicho donde compiten alternativas como Qwen2.5-0.5B o SmolLM2-360M. Sin embargo, en el momento de redactar esta ficha no hay benchmarks, demos ni documentación técnica que respalden las afirmaciones de rendimiento de la model card.
+La relevancia de Pluto 0.5 es acotada: compite en la franja de modelos por debajo de 500 millones de parametros, un segmento donde abundan alternativas consolidadas (Qwen2.5-0.5B, SmolLM2-360M, Gemma-2-270M). No se han publicado especificaciones detalladas de arquitectura, datos de entrenamiento ni resultados de benchmarks en la informacion disponible, por lo que su evaluacion practica exige pruebas directas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se especifica en la model card) |
-| Parametros totales | 350M (según la model card del autor) |
-| Parametros activos | no aplica / no disponible |
+| Arquitectura | no disponible (modelo transformer de lenguaje, inferido por la pipeline `text-generation`) |
+| Parametros totales | 350 millones |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio está etiquetado como `gguf`, sin detallar los niveles (Q4_K_M, Q8_0, etc.) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache-2.0 |
+| Tipos de cuantizacion | no disponible (distribucion en GGUF; niveles concretos no especificados) |
+| Idiomas soportados | ingles |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
-
-Datos adicionales del repositorio: 0 descargas y 1 like en el momento de la consulta, fecha de creación 2026-09-26 y última actualización 2026-09-26, tamaño del repositorio 0,2 GB.
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura del modelo (no se indica si es un transformer decoder-only, un MoE, un modelo híbrido con SSM ni ninguna otra variante), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF, DPO o SFT.
+No se dispone de informacion publica sobre la arquitectura interna (numero de capas, dimension del modelo, tipo de atencion, tokenizador) ni sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, tecnicas de alineacion (SFT, RLHF, DPO) o datos de ajuste por instrucciones. La model card unicamente indica que se trata de un modelo ajustado para instrucciones y orientado a eficiencia en inferencia.
 
-La única referencia técnica es la mención a velocidad ("10x the speed") y a matemáticas y preguntas generales como áreas de especialización, sin ninguna cifra ni metodología asociada. Tampoco se documenta el proceso de cuantización empleado para generar los pesos GGUF, ni la herramienta utilizada (llama.cpp, etc.).
+Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, destilacion desde un modelo mayor, etc.). Cualquier afirmacion sobre estos puntos requeriria consultar al autor o inspeccionar los metadatos del GGUF.
 
 ## Capacidades
 
-- Generación de texto en inglés: es la única capacidad confirmada implícitamente por los datos del repositorio (idioma `en`).
-- Razonamiento matemático: la model card afirma un rendimiento superior a modelos de 500M parámetros en matemáticas, aunque no se aportan métricas.
-- Preguntas de conocimiento general: misma afirmación sin respaldo numérico.
-- Optimización para velocidad: las etiquetas `fast` y el texto de la model card apuntan a baja latencia como característica principal.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el modelo se declara solo en inglés.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo de razonamiento explícito (thinking mode): no disponible.
+- Generacion de texto conversacional en ingles con ajuste por instrucciones.
+- Seguimiento de instrucciones en lenguaje natural de complejidad baja o media, coherente con su tamano.
+- Inferencia de baja latencia en CPU y dispositivos de recursos limitados.
+- Despliegue local sin dependencia de servicios en la nube.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento explicito (etiquetas think) ni capacidades multimodales (vision, audio).
+- Multilingue: limitado a ingles segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Inferencia en el borde (edge) y dispositivos sin GPU dedicada: con 350M parámetros y formato GGUF, el modelo puede ejecutarse en CPU mediante llama.cpp u Ollama, lo que lo hace candidato para prototipos locales en portátiles o mini-PC, siempre que se validen antes sus resultados reales.
-- Clasificación y etiquetado de texto en inglés: tareas de categorización de tickets, moderación básica o extracción de intención que no requieren razonamiento profundo y donde la latencia es crítica.
-- Autocompletado y asistencia de escritura en inglés: generación de sugerencias cortas en editores o formularios, aprovechando el tamaño reducido para dar respuestas en milisegundos.
-- Filtrado previo en pipelines de RAG: uso como modelo de cribado para descartar consultas irrelevantes o reformular preguntas antes de llamar a un modelo mayor, reduciendo coste por consulta.
-- Aprendizaje e investigación educativa: al ser un modelo pequeño y con licencia Apache-2.0, sirve para estudiar técnicas de cuantización, evaluación de modelos pequeños o experimentos de destilación en entornos académicos.
-- Pruebas de concepto de asistentes conversacionales: dado su bajo coste de ejecución, permite validar una arquitectura de producto conversacional antes de migrar a un modelo mayor.
-- Evaluación comparativa de modelos pequeños: puede incluirse como baseline en estudios internos que comparen modelos de 300M a 600M parámetros en tareas de matemáticas y conocimiento general.
-
-Advertencia: ninguno de estos casos debe darse por válido en producción sin una evaluación propia, ya que no existen benchmarks publicados ni documentación de entrenamiento.
+- Asistentes conversacionales embebidos: el modelo puede gestionar dialogos simples en ingles dentro de aplicaciones de escritorio o moviles, ejecutandose en local con llama.cpp y sin coste de API.
+- Prototipado rapido de interfaces de chat: util para validar productos conversacionales antes de migrar a modelos mayores, gracias a su tamano reducido y a la licencia Apache 2.0.
+- Despliegue en dispositivos edge: adecuado para Raspberry Pi u otros equipos con poca memoria, donde un modelo de 350M en GGUF cabe holgadamente y permite respuestas interactivas.
+- Generacion de texto auxiliar: resumenes cortos, reescritura de frases o clasificacion ligera de texto en ingles dentro de pipelines que no requieren alta precision.
+- Educacion y experimentacion: sirve como modelo de referencia para estudiar ajuste por instrucciones y tecnicas de cuantizacion en un tamano manejable.
+- Filtrado y preprocesado de datos: tareas de etiquetado o normalizacion de texto a gran escala donde el coste por token es determinante y la precision exigida es moderada.
+- Base para fine-tuning: al ser Apache 2.0 y pequeno, es un punto de partida economico para adaptar el modelo a dominios concretos con recursos de GPU modestos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card afirma que el modelo "beats 500M models at math and general questions", pero no incluye cifras de MMLU, GSM8K, HumanEval, ARC, HellaSwag ni de ningún otro conjunto de evaluación, ni define qué modelos de 500M se usaron como referencia. La afirmación no es verificable con la información aportada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos, pese a mencionar de forma generica que compite con los mejores modelos por debajo de 500M de parametros.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones basadas en el recuento de 350M parámetros declarado y en el tamaño del repositorio (0,2 GB); no proceden de documentación oficial del modelo.
-
-- VRAM estimada en cuantización de 4 bits: aproximadamente 0,25-0,4 GB de pesos, más overhead de contexto y runtime (típicamente 0,5-1 GB totales).
-- VRAM estimada en FP16: aproximadamente 0,7 GB solo de pesos, más overhead.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, T4). También es viable en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 4 GB de VRAM, e incluso en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp y Ollama son las opciones más directas al distribuirse en GGUF; también podría servirse con vLLM o TGI si se dispone de pesos en safetensors, algo que no se confirma en el repositorio.
-- Latencia y throughput estimados: no disponibles. El autor menciona "10x the speed" sin especificar frente a qué modelo, en qué hardware ni con qué configuración de decodificación.
+- VRAM estimada: no disponible de forma oficial. Por tamano, un modelo de 350M en cuantizacion de 4 bits ocupa en torno a 0,2-0,3 GB de pesos; en FP16 rondaria los 0,7 GB. Estas cifras son estimaciones por parametros, no datos del autor.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) puede ejecutarlo con holgura; tambien cabe en GPUs integradas y en CPU.
+- Consumer GPU: si, cabe en practicamente cualquier GPU consumer e incluso en placas como Raspberry Pi segun la model card.
+- Opciones de despliegue: llama.cpp y herramientas basadas en GGUF (Ollama, LM Studio, llama-cpp-python). No se confirma soporte de vLLM o TGI, que requieren pesos en safetensors no incluidos en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos comparados corresponden a especificaciones públicas habituales de sus respectivas model cards y no han sido verificados en la información proporcionada para esta ficha. Los de Pluto-0.5 provienen de su propia model card.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Pluto-0.5 | 350M (según el autor) | no disponible | Apache-2.0 | GGUF | sin benchmarks |
-| Qwen2.5-0.5B | ~0,49B | 32.768 tokens | Apache-2.0 | safetensors, GGUF | benchmarks publicados en su model card |
-| SmolLM2-360M | ~0,36B | 8.192 tokens | Apache-2.0 | safetensors, GGUF | benchmarks publicados en su model card |
-| TinyLlama-1.1B | ~1,1B | 2.048 tokens | Apache-2.0 | safetensors, GGUF | benchmarks publicados en su model card |
+| Pluto 0.5 | 350M | no disponible | Apache 2.0 | GGUF en Hugging Face | Ajustado a instrucciones, solo ingles |
+| Qwen2.5-0.5B-Instruct | 500M | 32K (segun documentacion del modelo) | Apache 2.0 | safetensors, GGUF | Multilingue, ampliamente evaluado |
+| SmolLM2-360M-Instruct | 360M | 8K (segun documentacion del modelo) | Apache 2.0 | safetensors, GGUF | Entrenado sobre corpus publico documentado |
+| Gemma-2-270M | 270M | no disponible en esta ficha | Gemma license | safetensors, GGUF | Requiere aceptar terminos de uso |
 
-La diferencia principal no está en el tamaño, sino en la trazabilidad: las alternativas documentan arquitectura, dataset, contexto y resultados, mientras que Pluto-0.5 no publica ninguno de esos datos.
+Los datos de contexto y licencia de los modelos comparados provienen de su documentacion publica; los benchmarks de Pluto 0.5 no estan disponibles para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay arquitectura, dataset, hiperparámetros ni proceso de alineación descritos, lo que impide evaluar riesgos de sesgo o de contaminación de datos.
-- Rendimiento no verificado: la afirmación de superar a modelos de 500M parámetros carece de benchmarks, tablas comparativas o reproducibilidad.
-- Riesgo elevado de alucinación: en modelos de este tamaño, sin datos de entrenamiento ni evaluación, la fiabilidad factual es baja y debe asumirse que las respuestas pueden ser incorrectas.
-- Sesgos: no disponibles, pero al no documentarse la composición del corpus no es posible descartar sesgos de género, raza, religión u otros.
-- Limitación de idioma: solo se declara inglés, por lo que su uso en castellano no está soportado ni evaluado.
-- Longitud de contexto desconocida: no se puede planificar su uso en conversaciones multi-turno o documentos largos.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero al no haber información sobre el origen de los datos de entrenamiento no se puede garantizar que el modelo esté libre de reclamaciones de terceros.
-- Señales de poca madurez del proyecto: 0 descargas, 1 like, repositorio de 0,2 GB y fechas de creación y actualización de 2026-09-26, inconsistentes con la fecha de consulta; además, la model card enlaza a un dominio externo sin documentación técnica.
-- Sin pipeline declarado en Hugging Face, lo que dificulta la integración automática con librerías como `transformers`.
-- La búsqueda web realizada no ha devuelto ninguna fuente relevante sobre el modelo; los resultados obtenidos eran completamente ajenos al proyecto y no se han utilizado.
+- Solo soporta ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Con 350M de parametros, la capacidad de razonamiento, matematicas y codigo es limitada en comparacion con modelos de mayor escala.
+- Riesgo elevado de alucinacion en preguntas factuales; no debe usarse como fuente de verdad sin verificacion.
+- No se documentan sesgos; al no publicarse la composicion del dataset, no es posible evaluar sesgos de entrenamiento.
+- No se documenta longitud de contexto, lo que impide planificar casos de uso con entradas largas.
+- No se confirma soporte de tool calling, agentes ni modos de razonamiento; no asumir estas capacidades en produccion.
+- La licencia Apache 2.0 permite uso comercial, modificacion y redistribucion, pero no exime de responsabilidad sobre el contenido generado.
+- El modelo tiene muy poca traccion (17 descargas, 1 like en el momento de la consulta) y documentacion minima; conviene validarlo con pruebas propias antes de integrarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Wolkyen/Pluto-0.5
-- Página externa citada en la model card: https://wolkyen.grok.me/pluto (no verificada; el autor no aporta documentación técnica adicional en el repositorio)
-- Paper: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
-- Blog o anuncio oficial: no disponible
-
-No se han encontrado enlaces relevantes adicionales en la búsqueda web.
+- Hugging Face: https://huggingface.co/Wolkyen/Pluto-0.5
+- Web del autor: https://wolkyen.grok.me

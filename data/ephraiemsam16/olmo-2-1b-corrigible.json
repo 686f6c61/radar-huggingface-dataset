@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 92,
   "trending_score": 0,
   "parameters": 1484916736,
   "parameters_human": "1.48B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "epsarabamoun/OLMo-2-1B-corrigible",
+  "renamed_at": "2026-12-07T08:07:00.628Z",
   "benchmarks": [],
   "sources": []
 }

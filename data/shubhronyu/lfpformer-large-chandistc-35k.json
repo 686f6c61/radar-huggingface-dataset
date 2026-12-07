@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shubhronyu (SUBHRAJIT DEY) - Hugging Face",
-      "url": "https://huggingface.co/Shubhronyu",
-      "snippet": "Interested VLMS and LLM reasoning and agentic behavior."
-    }
-  ]
+  "sources": []
 }

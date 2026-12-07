@@ -2,96 +2,98 @@
 
 ## Resumen
 
-kirime (切り目) es un detector de fin de turno (end-of-turn) en streaming para diálogo hablado en japonés, desarrollado por el autor independiente Yakimask. No procesa audio en bruto: consume la salida de un modelo de reconocimiento de voz en hiragana (kikimimi-hiragana-9m) junto con la energía RMS de cada trama, y emite cada 40 ms la probabilidad de que el interlocutor haya terminado su turno. Su función es decidir cuándo un sistema de conversación full-duplex debe empezar a responder.
+Kirime (切り目) es un detector de fin de turno (end-of-turn) en streaming para diálogo hablado en japonés, desarrollado por el usuario Yakimask. No procesa audio en bruto: consume la salida por fotograma de un modelo de reconocimiento de voz en hiragana (kikimimi-hiragana-9m) junto con la energía de la señal, y emite cada 40 ms la probabilidad de que el interlocutor haya terminado su turno. Con aproximadamente 463 000 parámetros y un fichero de pesos de unos 1,8 MB, está diseñado como componente de decisión en sistemas de conversación full-duplex.
 
-El modelo es extremadamente pequeño: 463.233 parámetros según los pesos en safetensors (el autor indica aproximadamente 460 mil y un archivo de unos 1,8 MB). Se trata de un modelo recurrente de tipo streaming: en cada paso de 40 ms reutiliza el estado de la computación anterior para emitir una única probabilidad, sin mirar hacia delante (sin look-ahead), lo que lo hace apto para inferencia en tiempo real con latencia mínima.
+El problema que resuelve es concreto: en un sistema de voz conversacional hay que decidir cuándo empezar a responder. La heurística clásica de "esperar N segundos de silencio" impone un compromiso fijo entre latencia y falsos positivos. Kirime sustituye esa regla por una estimación probabilística incremental, con un umbral ajustable que permite elegir el punto de equilibrio entre rapidez de respuesta y tasa de interrupciones prematuras.
 
-Su relevancia práctica está en el problema del *turn-taking*: los sistemas de voz por turnos suelen usar umbrales fijos de silencio, lo que provoca respuestas prematuras o lentas. kirime aprende a partir de la evolución del texto reconocido y de la energía acústica, y permite ajustar el compromiso entre rapidez y falsos positivos mediante un umbral de probabilidad. Está entrenado sobre el corpus japonés YODAS2 y se distribuye con licencia CC BY 4.0.
+Es relevante por su planteamiento minimalista: un modelo causal (sin mirar al futuro), entrenado de forma automática sobre 308 horas de YODAS2 en japonés, que demuestra que una señal auxiliar muy ligera puede mejorar sustancialmente la latencia de respuesta frente a la detección por silencio, con un coste computacional despreciable. La licencia CC BY 4.0 facilita su integración en productos comerciales con atribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo recurrente de streaming con estado (procesa una trama cada 40 ms; detalles internos de capas no disponibles) |
-| Parametros totales | 463.233 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento incremental por tramas de 40 ms con estado persistente) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, aproximadamente 1,8 MB) |
-| Idiomas soportados | ja (japonés) |
+| Arquitectura | no disponible (modelo secuencial causal en streaming, paso de 40 ms) |
+| Parámetros totales | 463 233 (aprox. 0,46 M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (estado recurrente por paso de 40 ms; sin ventana fija documentada) |
+| Tipos de cuantización | no disponible (pesos safetensors; el tamaño de 1,8 MB hace innecesaria la cuantización) |
+| Idiomas soportados | japonés (ja) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (más código Python de inferencia) |
 
 ## Arquitectura y entrenamiento
 
-kirime es un modelo de streaming con estado: cada 40 ms recibe dos entradas —el nuevo token de hiragana emitido por kikimimi (o 0 si no hay carácter nuevo) y la energía RMS de esa trama— y actualiza su estado interno para producir la probabilidad de fin de turno. No utiliza look-ahead: la decisión en cada instante solo depende del pasado. El autor no detalla en la model card el número de capas ni el tipo exacto de celda recurrente, por lo que esa información no está disponible.
+La model card no detalla la arquitectura interna (capas, dimensiones ocultas, tipo de celda recurrente o atención). Lo que sí especifica es su comportamiento funcional: un modelo causal que procesa un paso cada 40 ms, arrastrando el estado de los cálculos anteriores y emitiendo en cada paso una probabilidad entre 0 y 1 de que el hablante haya concluido su turno. Las entradas por paso son dos: el identificador del carácter hiragana recién emitido por kikimimi (0 si no hay carácter nuevo) y el RMS de energía de audio de esa ventana de 40 ms.
 
-El entrenamiento se realizó sobre aproximadamente 308 horas de japonés del corpus YODAS2 (subconjunto ja100, 1.940 vídeos), pasadas por el ASR kikimimi para obtener las secuencias de entrada; se separaron unas 279 horas para entrenamiento y unas 30 horas para validación, dividiendo por vídeo. No se usaron anotaciones manuales ni distinción de hablantes: las etiquetas se generaron automáticamente a partir de la salida de kikimimi. Se aplicó parada temprana cuando la métrica de validación no mejoró durante 10 comprobaciones consecutivas y se promediaron los 5 mejores checkpoints.
+El entrenamiento se construyó de forma automática, sin anotación humana ni distinción de hablantes, a partir de las 308 horas de japonés (ja100, 1 940 vídeos) del corpus YODAS2, pasadas por el ASR kikimimi. El reparto fue de aproximadamente 279 horas para entrenamiento y 30 horas para validación, separadas por vídeo. Se aplicó parada temprana tras 10 épocas sin mejora en validación y se promediaron los 5 mejores checkpoints. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Detección de fin de turno en tiempo real: emite una probabilidad entre 0 y 1 cada 40 ms indicando si el hablante ha terminado.
-- Procesamiento incremental con estado: no requiere ventanas de audio completas ni recálculo del pasado.
-- Entrada multimodal ligera: combina la secuencia de caracteres reconocidos por el ASR con la energía acústica de la trama.
-- Umbral configurable: permite ajustar el punto de corte (por ejemplo 0,6 o 0,7) para priorizar rapidez o reducir falsos positivos.
-- Integración en sistemas full-duplex: pensado como componente de decisión de turno dentro de pipelines de diálogo hablado.
-- No realiza generación de texto, razonamiento, código, matemáticas, visión ni tool calling; su única salida es la probabilidad de fin de turno.
-- Capacidad multilingüe: no disponible; solo japonés.
+- Detección de fin de turno en tiempo real: emite una probabilidad cada 40 ms sobre si el interlocutor ha terminado de hablar.
+- Procesamiento causal en streaming: no requiere look-ahead ni buffering de audio futuro.
+- Umbral configurable (por ejemplo 0,6 o 0,7) para ajustar el compromiso entre latencia y falsos positivos.
+- Integración con ASR en hiragana: consume directamente la salida de kikimimi-hiragana-9m.
+- Uso de energía de señal como señal auxiliar complementaria al texto reconocido.
+- Fusión de caracteres tardíos: el script de referencia agrupa los caracteres que llegan hasta ~0,5 s después de una detección como continuación de la misma emisión.
+- Modo micrófono y modo fichero en el script de ejemplo (`--mic`, ruta a WAV).
+- API programática mínima (`KirimeStream`, `load`, `step(tok, rms)`).
+- No soporta tool calling, agentes, visión, audio en bruto ni generación de texto.
 
 ## Casos de uso
 
-- Asistentes de voz conversacionales en japonés: el modelo decide cuándo el usuario ha terminado de hablar para que el sistema inicie la respuesta; con umbral 0,6 la mediana de latencia tras el fin de turno es de 0,28 s, frente a 0,52 s con un simple temporizador de silencio.
-- Agentes telefónicos y atención al cliente: sustituye el umbral fijo de silencio por una señal aprendida, reduciendo respuestas prematuras (2,9 % con umbral 0,6 frente a 4,1 % con 0,52 s de silencio) en conversaciones con pausas naturales.
-- Sistemas de diálogo full-duplex con barge-in: al evaluar cada trama de 40 ms, permite reaccionar a pausas breves y gestionar interrupciones sin esperar un silencio prolongado.
-- Transcripción con segmentación de turnos: combinado con kikimimi, permite trocear el flujo de reconocimiento en intervenciones coherentes para subtitulado o actas de reuniones en japonés.
-- Robots sociales y kioscos interactivos: al ser un modelo de 463 mil parámetros y 1,8 MB, puede ejecutarse en el propio dispositivo (edge) junto al ASR, sin depender de la nube.
-- Investigación en turn-taking: sirve como línea base ligera y reproducible para comparar estrategias de detección de fin de turno con métricas de prematurez y latencia mediana.
-- Evaluación de pipelines ASR + diálogo: permite medir el impacto del error del ASR en la decisión de turno, ya que el modelo consume directamente la salida de kikimimi.
+- Atención al cliente por voz: el detector decide cuándo el cliente ha terminado de formular su consulta, permitiendo al agente virtual responder con una mediana de 0,28 s en lugar de esperar 0,52 s de silencio, sin disparar la tasa de interrupciones prematuras por encima del 3 %.
+- Asistentes de voz full-duplex: integrado en un bucle de conversación continua, permite alternar turnos de forma natural al estimar el final de cada intervención con granularidad de 40 ms.
+- Subtitulado y transcripción en directo con segmentación de intervenciones: la probabilidad de fin de turno sirve para cerrar segmentos de transcripción de forma semántica, no solo por pausas acústicas.
+- Sistemas de toma de notas automáticas en reuniones: al detectar el final de cada intervención se pueden marcar límites de habla y estructurar el acta sin depender de umbrales de silencio rígidos.
+- Interfaces de voz para personas con movilidad reducida: reduce la latencia percibida en la respuesta y evita cortes cuando el usuario hace pausas de duda a mitad de frase.
+- Telefonía IVR con detección de habla: sustituye la espera fija de silencio por una decisión probabilística, mejorando el tiempo medio de atención y reduciendo la sensación de que el sistema "no escucha".
+- Investigación en diálogo hablado: componente ligero y reproducible para experimentar con políticas de turn-taking en pipelines de ASR + LLM + TTS.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre unas 30 horas de vídeo no usadas en entrenamiento (aproximadamente 320 mil pausas, de las cuales unas 15 mil son fines de turno), comparando con la regla de responder tras un silencio fijo:
+Evaluación sobre unas 30 horas de vídeo no vistas en entrenamiento, con aproximadamente 320 000 pausas, de las cuales unas 15 000 son finales de turno reales. La comparación es contra la regla de "responder tras N segundos de silencio".
 
-| Metodo | Tasa de respuestas prematuras | Latencia mediana tras fin de turno |
+| Método | Tasa de adelantamiento (falso fin de turno) | Mediana hasta decidir tras el fin real |
 |---|---|---|
-| Silencio de 0,52 s | 4,1 % | 0,52 s |
-| Silencio de 0,80 s | 1,2 % | 0,80 s |
-| kirime (umbral 0,6) | 2,9 % | 0,28 s |
-| kirime (umbral 0,7) | 1,5 % | 0,72 s |
+| Silencio 0,52 s | 4,1 % | 0,52 s |
+| Silencio 0,80 s | 1,2 % | 0,80 s |
+| Kirime (umbral 0,6) | 2,9 % | 0,28 s |
+| Kirime (umbral 0,7) | 1,5 % | 0,72 s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible, lo cual es esperable dado que el modelo no es un LLM.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el modelo no es de propósito general y no aplica esa batería.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB; los pesos ocupan aproximadamente 1,8 MB y el estado recurrente es mínimo.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente para inferir cada 40 ms. Una GPU consumer (por ejemplo, RTX 4090) solo tendría sentido si se comparte con el ASR kikimimi en el mismo pipeline.
-- Cabe en cualquier GPU consumer e incluso en dispositivos embebidos; el cuello de botella real será el ASR de entrada, no kirime.
-- Opciones de despliegue: el repositorio incluye código Python (`kirime.KirimeStream`, `load`) y un script `run_with_kikimimi.py` con soporte de micrófono y de archivo WAV; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: la decisión se emite cada 40 ms por diseño; la latencia mediana de detección tras el fin de turno es de 0,28 s con umbral 0,6 y 0,72 s con umbral 0,7. No se publican cifras de throughput.
+- VRAM estimada para inferencia: despreciable; los pesos ocupan aproximadamente 1,8 MB en safetensors.
+- GPU recomendadas: no requiere GPU; funciona en CPU sin problema por su tamaño (0,46 M de parámetros).
+- Cabe en cualquier GPU de consumo e incluso en dispositivos embebidos; no necesita aceleración dedicada.
+- Opciones de despliegue: el repositorio incluye código Python de inferencia (`run_with_kikimimi.py`, clase `KirimeStream`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: el coste por paso es mínimo; la latencia dominante del sistema vendrá del ASR kikimimi, no de kirime. La decisión se emite cada 40 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kirime | 463.233 | por trama de 40 ms, con estado | Detección de fin de turno en japonés | CC BY 4.0 | Hugging Face (Yakimask/kirime) |
-| kikimimi-hiragana-9m | no disponible (nombre sugiere ~9M) | no disponible | ASR en hiragana para japonés | CC BY 4.0 | Hugging Face (yakimask/kikimimi-hiragana-9m) |
-| Regla de silencio fijo (línea base) | 0 | no aplica | Detección de fin de turno por temporizador | no aplica | Implementación trivial |
+No se dispone en la información proporcionada de modelos comparables de detección de fin de turno con los que establecer una comparación cuantitativa. La referencia más directa en el propio ecosistema es la heurística de silencio fijo, ya recogida en la tabla de benchmarks.
 
-No se dispone de información sobre otros detectores de fin de turno comparables en la documentación proporcionada; la comparativa con alternativas específicas de la misma categoría queda como no disponible.
+| Modelo | Parámetros | Entrada | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kirime | 0,46 M | Caracteres ASR + RMS | Estado por paso de 40 ms | CC BY 4.0 | Hugging Face |
+| Heurística de silencio | 0 | Audio | No aplica | No aplica | Cualquiera |
+| kikimimi-hiragana-9m | no disponible | Audio | no disponible | CC BY 4.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No distingue hablantes: se entrenó sin separación por interlocutor, por lo que no diferencia entre una pausa larga del mismo hablante y el cambio de turno a otra persona.
-- Dependencia del ASR: hereda los errores de kikimimi y se degrada con ruido, música o sonidos que el ASR no reconoce bien.
-- Desfase del último carácter: kikimimi puede emitir el último carácter de un segmento con retraso; el script de ejemplo agrupa los caracteres que llegan hasta 0,5 s después de la detección como continuación de la misma emisión.
-- Dominio de entrenamiento: los datos provienen de vídeos de YouTube, mayoritariamente monólogo, no de conversaciones reales entre dos personas, lo que puede limitar la generalización a diálogos interactivos.
-- Sesgos: no se documentan análisis de sesgos demográficos, de género o de acento; el corpus YODAS2 condiciona la distribución de hablantes y estilos.
-- Riesgo de falsos positivos y negativos: con umbral 0,6 la tasa de respuestas prematuras es del 2,9 %; con umbral 0,7 baja al 1,5 % a costa de una latencia mediana de 0,72 s.
-- Licencia: CC BY 4.0 permite uso comercial con atribución; debe citarse al autor, el corpus YODAS2 (CC BY 3.0, Li et al., ASRU 2023) y kikimimi (CC BY 4.0).
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- No distingue hablantes: no diferencia entre "la misma persona hace una pausa larga" y "el turno pasa al interlocutor", lo que puede generar falsos positivos en conversaciones con pausas deliberadas.
+- Dependencia total del ASR kikimimi: los errores de reconocimiento y los sonidos que kikimimi maneja mal (ruido, música) degradan la detección.
+- Retraso del último carácter: kikimimi puede emitir el último carácter de un segmento con cierto retardo; el script de referencia lo mitiga agrupando caracteres hasta ~0,5 s después de la detección, pero es un parche heurístico.
+- Entrenado mayoritariamente con vídeos de una sola persona hablando (YouTube), no con diálogos reales de dos interlocutores; el rendimiento en conversación natural puede diferir del reportado.
+- Solo japonés: no hay soporte multilingüe.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos y negativos en la clasificación de fin de turno.
+- Licencia CC BY 4.0: permite uso comercial con atribución; hay que citar al autor y respetar la atribución de YODAS2 (CC BY 3.0) y de kikimimi (CC BY 4.0).
+- Para producción conviene calibrar el umbral sobre el dominio concreto (call center, asistente doméstico, etc.), ya que el 0,6 y el 0,7 documentados se obtuvieron sobre YODAS2.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yakimask/kirime
 - ASR de entrada kikimimi-hiragana-9m: https://huggingface.co/yakimask/kikimimi-hiragana-9m
 - Dataset YODAS2: https://huggingface.co/datasets/espnet/yodas2
-- Paper de YODAS (Li et al., ASRU 2023): no disponible como enlace directo en la información proporcionada
+- Paper de YODAS (Li et al., ASRU 2023): no disponible como enlace directo en la información proporcionada.

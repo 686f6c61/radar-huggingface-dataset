@@ -2,50 +2,47 @@
 
 ## Resumen
 
-Bassarki-X2.6-4B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Bassarki-X2.6-4B, publicado originalmente por el usuario nassimjp en Hugging Face. La ficha corresponde al repositorio de cuantizaciones generado por mradermacher, un autor habitual en la comunidad de publicacion de pesos cuantizados para llama.cpp y Ollama. El modelo subyacente tiene 4 mil millones de parametros y esta pensado para inferencia local en hardware de consumo.
+Bassarki-X2.6-4B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo base nassimjp/Bassarki-X2.6-4B, un modelo de lenguaje de 4.112.079.360 parametros (aproximadamente 4,1 mil millones) publicado bajo licencia Apache 2.0. Las cuantizaciones han sido generadas por mradermacher, un autor habitual en el ecosistema de cuantizacion GGUF, y estan pensadas para su uso con llama.cpp y herramientas compatibles como Ollama o LM Studio.
 
-El repositorio no incluye model card descriptiva: la unica informacion tecnica disponible son los metadatos del proceso de cuantizacion (version 2 del script de cuantizacion, conversion desde formato Hugging Face y lista de cuantizaciones generadas). No se dispone de datos sobre arquitectura, datos de entrenamiento, licencia o idiomas soportados mas alla de lo que se puede inferir del nombre y del tamano del modelo.
+El modelo base aparece etiquetado con los identificadores "spark2_5" y "unsloth", lo que sugiere que fue entrenado o afinado con la libreria Unsloth y posiblemente deriva de la familia Spark. La model card declara soporte para pastun (ps) e ingles (en), lo que lo situa como un modelo de nicho orientado a una comunidad linguistica concreta y poco representada en el ecosistema open source.
 
-La relevancia de este repositorio es practica: permite ejecutar un modelo de 4B en CPU o GPU de gama media mediante llama.cpp, Ollama o cualquier runtime compatible con GGUF, con opciones de cuantizacion que van desde Q2_K (maxima compresion) hasta F16 (precision completa). Al no haber descargas ni likes registrados, se trata de una publicacion reciente y sin validacion comunitaria.
+Este repositorio resulta relevante porque ofrece el modelo en un rango amplio de cuantizaciones (desde Q2_K de 1,9 GB hasta f16 de 8,3 GB), lo que permite ejecutarlo en hardware muy modesto, incluidos equipos de consumo sin GPU dedicada. La informacion tecnica detallada sobre arquitectura, entrenamiento y rendimiento del modelo base no esta disponible en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4B (aproximado, segun el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base etiquetado como transformer via libreria transformers) |
+| Parametros totales | 4.112.079.360 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas desde safetensors en formato Hugging Face) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | pastun (ps), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Bassarki-X2.6-4B. El nombre sugiere un modelo de 4B parametros, pero no se confirma si es un transformer denso, un modelo con mezcla de expertos o una arquitectura hibrida. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base nassimjp/Bassarki-X2.6-4B. La libreria declarada es transformers y la etiqueta "spark2_5" sugiere vinculacion con la familia de modelos Spark, mientras que "unsloth" indica que el entrenamiento o afinado pudo realizarse con esa libreria de optimizacion. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-Lo unico verificable es el proceso de cuantizacion: los metadatos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que las cuantizaciones se generaron con la version 2 del script de cuantizacion de llama.cpp a partir de pesos en formato Hugging Face. El repositorio incluye tanto cuantizaciones K-quant (Q2_K a Q6_K) como una cuantizacion IQ4_XS (importancia-based, 4 bits) y una version F16 sin cuantizar.
+El repositorio que nos ocupa es exclusivamente una coleccion de cuantizaciones estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf) generadas por mradermacher a partir del modelo base. El autor indica que las cuantizaciones ponderadas o con imatrix no estan disponibles en el momento de la publicacion, y que podrian solicitarse mediante una discusion en la comunidad.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada en cualquier modelo de lenguaje de 4B, aunque no hay documentacion que lo confirme.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible (no se menciona componente multimodal ni se incluye fichero mmproj en la lista de cuantizaciones).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking: no disponible.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
+- Soporte declarado de pastun e ingles, lo que cubre generacion y comprension en ambos idiomas.
+- Compatibilidad con text-generation-inference y transformers en el modelo base.
+- Ejecucion en llama.cpp y derivados (Ollama, LM Studio, servidores GGUF) gracias al formato de pesos.
+- No se documentan capacidades de vision, audio, tool calling, agentes ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en CPU: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de 4B en equipos sin GPU dedicada mediante llama.cpp, con un consumo de RAM estimado de 2,5 a 3 GB.
-- Despliegue en GPU de consumo: la version Q4_K_S o IQ4_XS cabe en GPUs con 4-6 GB de VRAM, lo que permite prototipado rapido en tarjetas de gama media.
-- Pruebas de integracion con Ollama: el formato GGUF es directamente compatible con Ollama, lo que facilita levantar un endpoint local para experimentar con la API antes de migrar a un modelo mayor.
-- Evaluacion comparativa de cuantizaciones: al ofrecer 12 variantes, el repositorio sirve para medir la degradacion de calidad entre Q2_K y F16 en tareas concretas.
-- Fine-tuning ligero sobre pesos cuantizados: la version F16 permite servir como base para tecnicas de adaptacion de bajo rango (LoRA) en entornos con recursos limitados.
-- Educacion e investigacion: modelo de tamano manejable para estudiar el comportamiento de un LLM de 4B en tareas de generacion y analisis de sesgos, siempre que se valide su calidad previamente.
+- Asistentes conversacionales en pastun: el modelo puede mantener dialogos multi-turno en pastun, un idioma con escasa representacion en modelos abiertos, lo que lo hace util para aplicaciones de atencion al usuario en esa comunidad linguistica.
+- Traduccion pastun-ingles: dado el soporte bilingue declarado, puede emplearse como motor de traduccion en pipelines de documentacion o comunicacion interna.
+- Despliegue en hardware de consumo: con cuantizaciones Q4_K_M de 2,7 GB, cabe en portatiles con 8 GB de RAM y permite prototipado local sin GPU dedicada.
+- Educacion y preservacion linguistica: generacion de material didactico, ejercicios o textos de practica en pastun para plataformas de aprendizaje de idiomas.
+- Procesamiento de texto en entornos con recursos limitados: al poder ejecutarse en CPU mediante llama.cpp, es adecuado para dispositivos edge o servidores sin aceleracion grafica.
+- Investigacion sobre modelos de baja资源 para idiomas de bajos recursos: sirve como punto de partida para estudiar el rendimiento de modelos de 4B en pastun y comparar con alternativas multilingues de mayor tamano.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +50,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (aproximada, segun tamano de 4B y cuantizacion):
-  - Q2_K: ~1,5-2 GB
-  - Q3_K_M: ~2-2,5 GB
-  - Q4_K_M: ~2,5-3 GB
-  - Q5_K_M: ~3-3,5 GB
-  - Q6_K: ~3,5-4 GB
-  - Q8_0: ~4,5-5 GB
-  - F16: ~8-9 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para las variantes de mayor precision; A100 o H100 no son necesarias para un modelo de este tamano.
-- Cabe en GPU de consumo: si, desde una GTX 1660 6 GB (Q4_K_M) hasta una RTX 4090 (F16).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este caso.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada para inferencia segun cuantizacion: Q2_K ~1,9 GB, Q4_K_M ~2,7 GB, Q6_K ~3,5 GB, Q8_0 ~4,5 GB, f16 ~8,3 GB (mas overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; una RTX 3060 de 12 GB o superior permite cargar Q8_0 o f16 con contexto amplio. Para f16 completo, se recomienda una RTX 4090, A100 o H100 si se busca maxima velocidad.
+- Cabe en GPU de consumo: si, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores para cuantizaciones Q4 y Q5. Tambien funciona en CPU pura con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference (para el modelo base en safetensors) y servidores compatibles con GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el modelo base ni sobre alternativas comparables de la misma categoria para establecer una comparacion fiable.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Bassarki-X2.6-4B (este) | 4,1B | no disponible | Apache 2.0 | GGUF y safetensors |
+| Qwen2.5-3B | 3,1B | 32K (tipico) | Apache 2.0 | GGUF y safetensors |
+| Llama-3.2-3B | 3,2B | 128K (tipico) | Llama 3.2 Community | GGUF y safetensors |
+| Gemma-2-2B | 2,6B | 8K (tipico) | Gemma Terms | GGUF y safetensors |
+
+Los datos de contexto y rendimiento de los modelos comparables son orientativos y pueden variar; no se dispone de benchmarks del modelo Bassarki para una comparacion cuantitativa rigurosa. La principal diferencia frente a las alternativas es su enfoque bilingue pastun-ingles, ausente en los modelos generalistas citados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, licencia ni limitaciones declaradas por el autor original.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor original (nassimjp) antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: inherente a cualquier LLM de 4B, agravado por la falta de documentacion sobre alineacion.
-- Idiomas no confirmados: no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que impide contrastar la calidad del modelo.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S) pueden degradar notablemente la coherencia; se recomienda Q4_K_M o superior para uso real.
-- Fecha de publicacion futura en los metadatos (2026-12-04): conviene verificar la integridad y procedencia del repositorio antes de descargarlo.
+- No se dispone de informacion sobre sesgos conocidos del modelo base; al entrenarse con datos de pastun e ingles, puede heredar sesgos de esos corpus.
+- Riesgo de alucinacion no cuantificado: no hay evaluaciones publicadas de fidelidad factual.
+- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones con ventanas largas.
+- El soporte linguistico se limita a pastun e ingles segun la model card; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base nassimjp/Bassarki-X2.6-4B antes de un uso comercial, ya que podria incorporar datos o componentes con restricciones adicionales.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) degradan notablemente la coherencia; para produccion se recomienda Q4_K_M o superior.
+- El autor advierte que las cuantizaciones con imatrix no estan disponibles, lo que puede afectar a la calidad en comparacion con versiones ponderadas de otros repositorios.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Bassarki-X2.6-4B-GGUF
 - Modelo base: https://huggingface.co/nassimjp/Bassarki-X2.6-4B
+- Pagina de descargas del autor: https://hf.tst.eu/model#Bassarki-X2.6-4B-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

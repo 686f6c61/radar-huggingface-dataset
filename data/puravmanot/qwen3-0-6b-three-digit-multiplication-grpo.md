@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Qwen3-0.6B three-digit multiplication (GRPO) es un ajuste fino del modelo Qwen3-0.6B de Alibaba Qwen, publicado por el usuario puravmanot en Hugging Face. El modelo parte de la arquitectura transformer densa de Qwen3-0.6B (596.049.920 parametros) y se especializa en una unica tarea: multiplicar dos enteros de tres cifras (operandos entre 100 y 999) y devolver el producto dentro de un bloque `\boxed{}`.
+Este modelo es un ajuste fino por aprendizaje por refuerzo (GRPO) del modelo base Qwen/Qwen3-0.6B, desarrollado por el usuario puravmanot y publicado en Hugging Face. Su proposito es muy concreto: multiplicar correctamente dos numeros enteros de tres cifras (operandos entre 100 y 999) y devolver el resultado dentro de un bloque LaTeX `\boxed{}`. Parte de una arquitectura transformer densa de Qwen3 con 596.049.920 parametros totales y licencia Apache 2.0.
 
-El ajuste se realiza mediante aprendizaje por refuerzo con recompensa verificable (GRPO, Group Relative Policy Optimization) usando la libreria TRL 0.24.0. La recompensa es binaria: 1 si el ultimo `\boxed{}` no vacio contiene el producto correcto, 0 en caso contrario. El objetivo es corregir el deficit aritmetico del modelo base en esta tarea concreta, que acierta el 62,6% de las veces, elevandolo hasta el 94,9% en el conjunto de validacion.
+El problema que resuelve es la fiabilidad aritmetica en un modelo pequeno: el Qwen3-0.6B base acierta aproximadamente el 61,7% de las multiplicaciones de tres cifras en el split de test, mientras que este ajuste alcanza el 94,9% sobre las mismas 999 preguntas. El entrenamiento no solo mejora la tasa de acierto, sino que cambia el procedimiento: el modelo pasa de usar columnas LaTeX (21,5% de las respuestas en el base, con solo 11% de acierto) a descomponer un operando en valores posicionales (97% de las respuestas, con 94% de acierto).
 
-El modelo es relevante como ejemplo reproducible y de bajo coste de como el RL con recompensa verificable puede modificar estrategias de razonamiento en modelos pequenos: no solo mejora la precision, sino que cambia el metodo (el modelo pasa de usar columnas LaTeX en un 21,5% de las respuestas a usar descomposicion en valores posicionales en el 97%). El entrenamiento completo cabe en una sola GPU NVIDIA L40S en unos 75 minutos. La licencia es Apache 2.0.
+Es relevante como ejemplo reproducible y de bajo coste de como el RL con recompensa verificable (GRPO con TRL) puede especializar un modelo de menos de 600 millones de parametros en una tarea aritmetica acotada, entrenando en una sola GPU NVIDIA L40S durante unos 75 minutos. No es un modelo de proposito general: es una especializacion deliberada sobre una unica tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), ajustado con GRPO |
+| Arquitectura | Transformer denso (familia Qwen3), ajustado con GRPO |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del Qwen3-0.6B base) |
+| Tipos de cuantizacion | pesos publicados en bfloat16; no se documentan otras cuantizaciones en el repo |
+| Idiomas soportados | no disponible (la model card no los declara; prompts de entrenamiento en ingles) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen3-0.6B, con 596 millones de parametros y pesos finales convertidos a bfloat16 (el entrenamiento se hizo con pesos en float32 y computo en bfloat16). Sobre esa base se aplica un ajuste con GRPO mediante TRL 0.24.0, con `loss_type="dapo"`, ventajas normalizadas dentro de cada grupo y sin penalizacion KL. En cada paso se muestrean 8 respuestas para cada uno de 16 prompts de entrenamiento, con temperatura 0.7, top-p 0.8, top-k 20 y un maximo de 512 tokens nuevos.
+El modelo hereda la arquitectura transformer densa del Qwen3-0.6B. El ajuste se realizo con GRPO (Group Relative Policy Optimization) mediante TRL 0.24.0, con `loss_type="dapo"`, ventajas normalizadas dentro de cada grupo y sin penalizacion KL. La recompensa es binaria y verificable: 1 si el ultimo bloque `\boxed{}` no vacio contiene el entero A × B, y 0 en caso contrario.
 
-Los datos de entrenamiento son productos de 3 cifras por 3 cifras con operandos entre 100 y 999. De los 810.000 pares ordenados posibles se muestrearon uniformemente 9.996 (semilla 42), divididos en 7.998 de entrenamiento, 999 de validacion y 999 de test; un par y su inverso siempre comparten particion. Los prompts tienen la forma `What is A * B? Put your final answer inside \boxed{}.`. El entrenamiento consta de 100 pasos (1.600 prompts), tasa de aprendizaje 1e-6 constante tras un calentamiento de 10 pasos y recorte de la norma del gradiente a 1.0. Se ejecuto en una unica NVIDIA L40S durante aproximadamente 75 minutos.
+Los datos de entrenamiento son productos de 3 × 3 cifras con operandos entre 100 y 999. De los 810.000 pares ordenados posibles se muestrearon uniformemente 9.996 (semilla 42), divididos en 7.998 de entrenamiento, 999 de validacion y 999 de test; un par y su inverso siempre comparten split. El entrenamiento duro 100 pasos (1.600 prompts de entrenamiento), con 8 respuestas muestreadas por cada uno de 16 prompts por paso, learning rate 1e-6 constante tras un calentamiento de 10 pasos y recorte de norma de gradiente a 1.0. Se ejecuto en una NVIDIA L40S durante unos 75 minutos, con pesos en float32 y computo en bfloat16; los pesos publicados son el checkpoint final convertido a bfloat16. El muestreo de entrenamiento y evaluacion uso modo no-thinking, temperatura 0.7, top-p 0.8, top-k 20 y hasta 512 tokens nuevos.
 
 ## Capacidades
 
-- Multiplicacion de dos enteros de tres cifras con formato de respuesta verificado (`\boxed{}`).
-- Razonamiento aritmetico paso a paso mediante descomposicion en valores posicionales (por ejemplo, `467 × (900 + 20 + 4)`), estrategia que usa en el 97% de las respuestas.
-- Generacion de texto conversacional mediante el chat template de Qwen3 en modo no-thinking (`enable_thinking=False`).
-- Formato de prompt especifico: mensaje de sistema que pide el resultado en un `\boxed{}` y mensaje de usuario con la operacion.
-- No hay evidencia publicada de soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues especificas; las demas habilidades del modelo base no se midieron tras el ajuste.
+- Multiplicacion de dos enteros de tres cifras (100-999) con respuesta final en `\boxed{}`.
+- Razonamiento aritmetico por descomposicion posicional: el 97% de las respuestas descompone un operando, por ejemplo `467 × (900 + 20 + 4)`.
+- Generacion de texto conversacional mediante plantilla de chat (roles system/user), en modo no-thinking.
+- Formato de salida controlado: entero final dentro de un bloque `\boxed{}`.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking en la informacion disponible; el modelo se entreno y evaluo exclusivamente en modo no-thinking.
+- Las capacidades multilingues y generales del modelo base no se midieron tras el ajuste y pueden haber cambiado.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de RL con recompensa verificable: el modelo sirve como caso de estudio reproducible y de bajo coste (una L40S, 75 minutos) para medir como GRPO altera la estrategia de razonamiento de un modelo pequeno en una tarea con verificacion automatica.
-- Generacion de datos sinteticos de aritmetica: puede producir trazas de multiplicacion con descomposicion posicional que sirvan como ejemplos de entrenamiento o para destilar el comportamiento en modelos mayores.
-- Pruebas de pipelines de grading: util para validar parsers que extraen el ultimo `\boxed{}` de una respuesta, incluyendo el caso conocido de respuestas que repiten la instruccion de formato despues del resultado.
-- Benchmark interno de aritmetica: como referencia de linea base especializada frente a modelos generalistas del mismo tamano en tareas de multiplicacion de tres cifras.
-- Educacion y demostraciones: ilustra de forma tangible la diferencia entre el razonamiento aritmetico del modelo base (62,6%) y el de un modelo ajustado con RL (94,9%) sobre el mismo conjunto de validacion.
-- Investigacion sobre formatos de respuesta: permite estudiar la preferencia del modelo por determinadas representaciones (descomposicion posicional frente a columnas LaTeX) y su efecto en la precision.
+- Verificacion aritmetica en pipelines de datos: usar el modelo como comprobador barato de productos de tres cifras dentro de un pipeline de validacion o generacion de datasets sinteticos, dado su 94,9% de acierto en test.
+- Generacion de ejercicios con solucion: producir pares pregunta-respuesta de multiplicaciones con la respuesta ya en formato `\boxed{}`, util para construir material didactico o datasets de entrenamiento.
+- Componente especializado en un sistema multi-modelo: enrutar consultas de multiplicacion de tres cifras a este modelo de 0,6B en lugar de a un modelo grande, reduciendo coste de inferencia por consulta.
+- Evaluacion de tecnicas de RL: servir como referencia reproducible de GRPO con recompensa verificable sobre un modelo pequeno, con splits y metricas publicadas.
+- Prototipado en hardware modesto: al tener menos de 600 millones de parametros, permite experimentar con ajuste fino e inferencia en una sola GPU de gama profesional o consumer con VRAM suficiente.
+- Pruebas de robustez de parsers: el fallo documentado de repetir la instruccion de formato tras la respuesta (`\boxed{233748} (put inside \boxed{} as specified)`) sirve para validar extractores que leen solo el ultimo bloque `\boxed{}`.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el split de validacion (999 preguntas, una respuesta muestreada por pregunta, modo no-thinking). El split de test no se ha evaluado.
+Evaluacion sobre 999 preguntas de validacion y 999 de test, una respuesta muestreada por pregunta, modo no-thinking:
 
-| Modelo | Correctas | Precision |
+| Modelo | Validacion | Test |
 |---|---|---|
-| Qwen3-0.6B (base) | 625 / 999 | 62,6% |
-| Este modelo | 948 / 999 | 94,9% |
+| Qwen3-0.6B (base) | 625 / 999 (62,6%) | 616 / 999 (61,7%) |
+| Este modelo | 948 / 999 (94,9%) | 948 / 999 (94,9%) |
 
-Analisis del cambio de estrategia sobre las mismas 999 preguntas:
+En test, este modelo acierta 354 preguntas que el base falla y falla 22 que el base acierta. Cambios de comportamiento medidos sobre las mismas 999 preguntas:
 
 | Metrica | Qwen3-0.6B | Este modelo |
 |---|---|---|
-| Descompone el operando en valores posicionales (`467 × (900 + 20 + 4)`) | 69% de respuestas, 80% correctas | 97% de respuestas, 94% correctas |
-| Usa disposicion en columnas LaTeX | 21,5% de respuestas, 11% correctas | 0% |
+| Descompone un operando en valores posicionales | 69% de respuestas, 80% correctas | 97% de respuestas, 94% correctas |
+| Usa disposicion LaTeX en columnas | 21,5% de respuestas, 11% correctas | 0% |
 | Longitud mediana de respuesta | 341 caracteres | 517 caracteres |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los errores restantes son mayoritariamente fallos de una sola cifra en productos parciales. No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 596 millones de parametros, en bfloat16 los pesos ocupan aproximadamente 1,2 GB; en float32, unos 2,4 GB. A ello hay que sumar la cache KV, que depende del contexto (no publicado) y de los 512 tokens nuevos maximos.
-- GPU recomendadas: el autor entreno en una NVIDIA L40S. Para inferencia, cualquier GPU con al menos 4-8 GB de VRAM libre deberia ser suficiente en bfloat16 o cuantizacion de 8 bits, aunque no se han publicado mediciones.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, dado el tamano reducido del modelo; no hay cifras oficiales de latencia ni throughput.
-- Opciones de despliegue: transformers (metodo documentado por el autor), text-generation-inference (el modelo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`). No se documentan recetas para vLLM, llama.cpp u Ollama, y no se publican pesos GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en bfloat16, los 596 millones de parametros ocupan aproximadamente 1,2 GB de pesos; con cache KV y overhead de runtime, el consumo tipico se situa en torno a 2-4 GB. En cuantizacion de 8 bits o 4 bits (no publicada en el repo, pero aplicable con herramientas estandar) el peso baja a aproximadamente 0,6 GB y 0,3 GB respectivamente.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para bfloat16; el entrenamiento se realizo en una NVIDIA L40S.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4090 y similares.
+- Opciones de despliegue: transformers (metodo documentado en la model card), text-generation-inference (el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`), y herramientas compatibles con safetensors o conversiones a GGUF como llama.cpp u Ollama (no documentadas por el autor).
+- Latencia y throughput: no disponibles en la informacion proporcionada. El limite de 512 tokens nuevos por respuesta y la longitud mediana de 517 caracteres dan una idea del coste por consulta, pero no se publican medidas de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Acierto en multiplicacion 3x3 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Qwen3-0.6B + GRPO) | 596 M | no disponible | 94,9% (validacion, 999 preguntas) | Apache 2.0 | Hugging Face |
-| Qwen3-0.6B (base) | 596 M | no disponible | 62,6% (misma validacion) | Apache 2.0 | Hugging Face |
-| Alternativas especializadas en aritmetica de 3 cifras | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este modelo (Qwen3-0.6B + GRPO) | 596 M | no disponible | 94,9% (test, 999 preguntas) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B (base) | 596 M | no disponible | 61,7% (test, 999 preguntas) | Apache 2.0 | Hugging Face |
+| Alternativas especializadas en aritmetica de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion con datos publicados es frente al modelo base del que deriva. No se dispone de informacion sobre otros ajustes especializados comparables.
+La unica comparacion con datos publicados en la informacion disponible es contra el modelo base. No se dispone de resultados de otros ajustes especializados en la misma tarea para establecer una comparativa adicional.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado unicamente con prompts de multiplicacion de tres cifras en el formato descrito; el resto de capacidades del modelo base no se midio y pueden haberse degradado.
-- Alrededor del 5% de las respuestas siguen siendo incorrectas; los errores restantes son en su mayoria deslices de una cifra en productos parciales.
-- A veces repite la instruccion de formato despues de la respuesta, por ejemplo `\boxed{233748} (put inside \boxed{} as specified)`. Los evaluadores que lean solo el ultimo `\boxed{}` pueden descartar respuestas correctas.
-- El split de test no se ha evaluado, por lo que la cifra del 94,9% corresponde a validacion.
-- Requiere usar el formato de prompt y los parametros de muestreo con los que se entreno y evaluo (modo no-thinking, temperatura 0.7, top-p 0.8, top-k 20, hasta 512 tokens nuevos); otros ajustes pueden degradar el rendimiento.
-- No hay informacion publicada sobre sesgos, idiomas soportados ni comportamiento fuera del dominio aritmetico.
-- La licencia Apache 2.0 permite uso comercial, pero no se han publicado evaluaciones de robustez en produccion ni de seguridad.
+- Entrenado y evaluado solo con prompts de multiplicacion de tres cifras en el formato documentado; otras capacidades del modelo base no se midieron y pueden haber cambiado.
+- Alrededor del 5% de las respuestas siguen siendo incorrectas, principalmente por errores de una cifra en productos parciales.
+- A veces repite la instruccion de formato tras la respuesta, por ejemplo `\boxed{233748} (put inside \boxed{} as specified)`; los evaluadores que leen solo el ultimo bloque `\boxed{}` pueden descartar respuestas correctas.
+- Requiere el formato de prompt y los ajustes de muestreo del entrenamiento (modo no-thinking, temperatura 0.7, top-p 0.8, top-k 20, maximo 512 tokens nuevos); otros ajustes pueden degradar el rendimiento.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos, pero al ser un ajuste de un modelo de lenguaje general, conserva la posibilidad de generar texto fuera de la tarea.
+- No se declaran idiomas soportados; los prompts de entrenamiento estan en ingles.
+- Licencia Apache 2.0, que permite uso comercial, pero sin garantias del autor sobre el rendimiento en dominios distintos al entrenado.
+- El modelo tiene 58 descargas y 0 likes en el momento de la consulta; es un artefacto de investigacion con validacion externa limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/puravmanot/qwen3-0.6b-three-digit-multiplication-grpo
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Libreria TRL (usada para el entrenamiento GRPO): no se proporciona enlace en la informacion disponible
-- Paper o blog del autor: no disponible
-- Repositorio de codigo o demo: no disponible
+- Dataset de entrenamiento: https://huggingface.co/datasets/puravmanot/three-digit-multiplication

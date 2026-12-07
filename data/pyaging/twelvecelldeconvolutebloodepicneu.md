@@ -2,81 +2,86 @@
 
 ## Resumen
 
-El modelo `twelvecelldeconvolutebloodepicneu`, publicado por el usuario `pyaging`, es un modelo de deconvolución celular basado en metilación de ADN, diseñado para estimar la proporción de neutrófilos en sangre periférica a partir de datos de microarrays EPIC (Illumina MethylationEPIC). Se trata de una herramienta de biología computacional, no de un modelo de lenguaje, y se integra en la librería `pyaging`, un catálogo de relojes de envejecimiento y modelos de deconvolución celular.
+twelvecelldeconvolutebloodepicneu es un modelo de deconvolucion celular basada en referencias, distribuido a traves de la libreria pyaging. No es un modelo de lenguaje ni una red neuronal generativa: estima la proporcion de neutrofilos en muestras de sangre a partir de datos de metilacion de ADN obtenidos con arrays EPIC. El modelo procede del trabajo de Salas, Zhang, Koestler y colaboradores publicado en Nature Communications en 2022, centrado en la deconvolucion inmunitaria de alta resolucion en sangre periferica.
 
-El modelo resuelve un problema clásico en epigenética: a partir de la metilación de ADN de una muestra de sangre, inferir la composición celular (en este caso, la fracción de neutrófilos) sin necesidad de citometría de flujo. La relevancia actual radica en su uso en estudios de envejecimiento, inmunología y biomedicina, donde la proporción de células inmunitarias es un biomarcador clave. A diferencia del método publicado IDOL-Ext, que usa 1.200 CpGs, este modelo emplea una selección de 240 CpGs heredada de la librería Biolearn, con contrastes de metilación específicos para cada subtipo celular.
+La implementacion de pyaging no reproduce exactamente la libreria original EPIC IDOL-Ext, que empleaba 1200 CpGs optimizados para recuperar proporciones conocidas en mezclas artificiales. En su lugar, hereda la sustitucion de 240 CpGs de Biolearn, cuyas filas se componen de forma reproducible por 10 contrastes positivos y 10 negativos de metilacion maxima celula frente a resto por subtipo, y que no constituyen un subconjunto de los 1200 sondas publicados. Esta diferencia es relevante para quien pretenda replicar resultados del articulo original.
 
-El modelo está pensado para ser usado con la función `pya.pred.predict_age` de `pyaging`, y su licencia es BSD-3-Clause, lo que permite uso comercial con atribución.
+El modelo resulta de interes para investigadores en envejecimiento, inmunologia y epigenetica que trabajen con datos de metilacion sanguinea y necesiten estimar composicion leucocitaria como variable de ajuste o como fenotipo intermedio. Su integracion en pyaging permite invocarlo junto al resto de relojes epigeneticos del catalogo con una unica llamada de API.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Deconvolución celular basada en referencia con restricción de no negatividad (constrained deconvolution) |
-| Parametros totales | No aplica (modelo estadístico con 240 CpGs seleccionados) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (entrada: vector de metilación de 240 CpGs) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No aplica |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (integrado en la librería `pyaging` como objeto Python) |
+| Arquitectura | Deconvolucion restringida basada en referencias (regresion sobre CpGs de referencia) |
+| Parametros totales | no disponible (no es una red neuronal; coeficientes de referencia) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | no aplica (entrada: datos de metilacion de ADN) |
+| Licencia | MIT (software pyaging); los pesos retienen los terminos de los autores originales |
+| Formato de pesos | no disponible (repositorio de 0.0 GB, integrado en pyaging) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una deconvolución celular basada en referencia, un método matemático que estima las proporciones de tipos celulares a partir de un perfil de metilación observado, utilizando una matriz de referencia de perfiles de metilación específicos de cada tipo celular. La técnica emplea una regresión restringida (constrained least squares) que impone que las proporciones sean no negativas y sumen 1. El modelo concreto aquí usa una selección de 240 CpGs, heredada de la librería Biolearn, que no es un subconjunto de los 1.200 CpGs del método IDOL-Ext publicado por Salas et al. (2022). Según la descripción, estos 240 CpGs se eligieron para maximizar los contrastes de metilación entre cada tipo celular y el resto, con 10 CpGs positivos y 10 negativos por subtipo.
+El metodo subyacente es una deconvolucion celular restringida basada en referencias. A partir de un conjunto de CpGs con perfiles de metilacion diferencial entre tipos celulares, se resuelve un sistema de estimacion que devuelve la proporcion de neutrofilos en la muestra. La version publicada por Salas et al. utilizo 1200 CpGs seleccionados mediante la libreria IDOL-Ext para optimizar la recuperacion de proporciones conocidas en mezclas artificiales de leucocitos purificados.
 
-No se dispone de detalles sobre el conjunto de entrenamiento exacto, el número de muestras ni el procedimiento de validación, más allá de que se basa en el artículo de Salas et al. (2022), que describe el desarrollo de IDOL-Ext. El modelo está diseñado para datos de microarrays EPIC y para sangre periférica purificada (leucocitos). No se menciona el uso de RLHF, DPO u otras técnicas de ajuste, ya que no es un modelo generativo.
+La variante empaquetada en pyaging incorpora la sustitucion de 240 CpGs procedente de Biolearn, documentada de forma incompleta por el autor original. Segun la model card, esas 240 filas corresponden a 10 contrastes positivos y 10 negativos de metilacion maxima celula frente a resto por subtipo, y no son un subconjunto de las 1200 sondas publicadas. No se dispone de informacion sobre el proceso de entrenamiento, el numero de muestras ni la composicion exacta del dataset en la informacion proporcionada.
 
 ## Capacidades
 
-- Predicción de la proporción de neutrófilos en sangre periférica a partir de datos de metilación de ADN (microarrays EPIC).
-- Integración con la librería `pyaging` para el cálculo de relojes de envejecimiento y otros biomarcadores epigenéticos.
-- Funciona como un componente en pipelines de análisis de metilación, permitiendo ajustar por composición celular en estudios de asociación.
-- No es un modelo de lenguaje: no genera texto, código ni realiza razonamiento simbólico.
-- No soporta tool calling, agentes ni capacidades multimodales.
+- Estimacion de la proporcion de neutrofilos en sangre periferica a partir de metilacion de ADN con array EPIC.
+- Especifico para Homo sapiens y tejido de leucocitos sanguineos purificados.
+- Integracion con el ecosistema pyaging mediante `pya.pred.predict_age(adata, ["twelvecelldeconvolutebloodepicneu"])`.
+- Uso como covariable en modelos de envejecimiento epigenetico y en estudios de inmunologia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No procesa texto, imagen ni audio.
 
 ## Casos de uso
 
-- Investigación en envejecimiento: ajustar la proporción de neutrófilos en estudios de relojes epigenéticos para aislar el efecto de la edad biológica de la composición inmune.
-- Estudios de inmunología clínica: estimar la fracción de neutrófilos en muestras de sangre de pacientes sin necesidad de citometría de flujo, reduciendo costes y tiempo.
-- Control de calidad en biobancos: verificar la integridad de muestras de ADN metilado comprobando que las proporciones celulares estimadas son plausibles.
-- Análisis de datos de microarrays EPIC en estudios de cohortes: corregir por heterogeneidad celular en análisis diferenciales de metilación.
-- Desarrollo de biomarcadores: combinar la proporción de neutrófilos con otras variables clínicas para predecir riesgo de enfermedades inflamatorias o infecciosas.
-- Educación y formación en epigenética computacional: como ejemplo práctico de deconvolución celular en la librería `pyaging`.
+- Ajuste de relojes epigeneticos: estimar la proporcion de neutrofilos para incluirla como covariable en modelos de edad epigenetica, ya que la composicion leucocitaria confunde las estimaciones de edad biologica.
+- Estudios de inmunosenescencia: cuantificar neutrofilos en cohortes longitudinales de metilacion sanguinea para correlacionar su variacion con fenotipos de envejecimiento.
+- Control de calidad en biobancos: detectar desviaciones en la composicion celular de muestras de sangre que puedan indicar problemas de procesamiento o estratificacion de cohortes.
+- Analisis de asociacion epigenetica: usar la proporcion estimada como variable de ajuste en estudios EWAS para reducir falsos positivos derivados de la heterogeneidad celular.
+- Reproduccion de pipelines pyaging: ejecutar el modelo junto al resto de relojes del catalogo en flujos ya existentes basados en AnnData.
+- Investigacion traslacional en enfermedades inflamatorias: relacionar la fraccion de neutrofilos estimada por metilacion con marcadores clinicos en estudios de caso-control.
+- Docencia y prototipado: ilustrar tecnicas de deconvolucion restringida con datos publicos de metilacion sin necesidad de infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo de referencia (Salas et al., 2022) describe la validación del método IDOL-Ext con 1.200 CpGs, pero este modelo usa una selección diferente de 240 CpGs y no se aportan métricas específicas (correlación, error absoluto medio, etc.) en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo es extremadamente ligero: solo requiere una matriz de 240 CpGs y una regresión lineal restringida, por lo que se ejecuta en CPU sin necesidad de GPU.
-- Memoria RAM mínima: menos de 1 GB para la inferencia de una muestra.
-- GPU recomendada: ninguna.
-- Compatible con cualquier ordenador portátil o servidor estándar.
-- Despliegue: se usa como función de Python dentro de la librería `pyaging`. No se proporcionan contenedores ni servicios de inferencia específicos.
+- Inferencia en CPU: el modelo resuelve un sistema de regresion sobre 240 CpGs, por lo que no requiere GPU.
+- VRAM estimada: no aplica; consumo de memoria despreciable (orden de kilobytes para los coeficientes).
+- GPU recomendadas: ninguna necesaria; cualquier CPU moderna es suficiente.
+- Cabe en cualquier equipo consumer, incluidos portatiles de gama baja y entornos en la nube con recursos minimos.
+- Opciones de despliegue: pyaging sobre Python con AnnData; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma publicada; por la naturaleza del calculo, la latencia por muestra es del orden de milisegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | CpGs | Método | Licencia | Disponibilidad |
+| Modelo | CpGs | Enfoque | Prediccion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `twelvecelldeconvolutebloodepicneu` (pyaging) | Deconvolución basada en referencia | 240 | Constrained least squares | BSD-3-Clause | Hugging Face / pyaging |
-| IDOL-Ext (Salas et al., 2022) | Deconvolución basada en referencia | 1.200 | Constrained least squares | No especificada | Código del artículo |
-| CIBERSORTx | Deconvolución basada en firma | Variable (depende del set) | Support vector regression | No libre para uso comercial | Plataforma web |
+| twelvecelldeconvolutebloodepicneu (pyaging) | 240 (sustitucion Biolearn) | Deconvolucion restringida basada en referencias | Proporcion de neutrofilos | MIT (software); pesos con terminos originales | Hugging Face via pyaging |
+| EPIC IDOL-Ext (Salas et al., 2022) | 1200 | Deconvolucion restringida basada en referencias | Proporciones de multiples tipos leucocitarios | Terminos de los autores originales | Libreria publicada por los autores |
+| Biolearn (variante de referencia) | 240 | Deconvolucion restringida basada en referencias | Proporcion de neutrofilos | no disponible | Paquete Biolearn |
 
-Nota: la comparación se basa en características generales; no se dispone de datos de rendimiento directos para este modelo concreto.
+La diferencia principal frente a la libreria original es el numero de CpGs y la seleccion de sondas, lo que puede afectar a la concordancia con las proporciones de referencia en mezclas artificiales. No se dispone de datos comparativos de rendimiento entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está validado únicamente para sangre periférica (leucocitos purificados) y datos de microarrays EPIC. Su aplicación a otros tejidos o tecnologías (por ejemplo, secuenciación de metilación) no está garantizada.
-- La selección de 240 CpGs no es un subconjunto de los 1.200 CpGs publicados por Salas et al., lo que puede implicar diferencias en la reproducibilidad entre laboratorios y plataformas.
-- No se han publicado métricas de rendimiento (correlación, error, sesgo) para este modelo específico, por lo que su precisión clínica es incierta.
-- La deconvolución asume que la matriz de referencia es representativa de la población estudiada; puede haber sesgos en poblaciones no europeas o con condiciones patológicas que alteren la metilación.
-- La licencia BSD-3-Clause permite uso comercial, pero exige mantener el aviso de copyright y no usar los nombres de los contribuyentes para promocionar productos derivados sin permiso.
-- El modelo no es un reloj de envejecimiento en sí mismo; solo estima la proporción de neutrófilos. Debe usarse como componente en pipelines más amplios.
+- La seleccion de 240 CpGs de Biolearn no esta documentada por el autor original y no es un subconjunto de las 1200 sondas publicadas, lo que compromete la replicabilidad exacta del articulo de 2022.
+- El modelo solo predice la proporcion de neutrofilos; no devuelve el resto de tipos leucocitarios que si cubre la libreria IDOL-Ext completa.
+- Entrenado exclusivamente para Homo sapiens y tejido de leucocitos sanguineos purificados; no es aplicable a otros tejidos ni especies.
+- Requiere datos de metilacion en formato de array EPIC; no admite otras plataformas sin validacion previa.
+- Los pesos retienen los terminos de los autores originales; la licencia MIT de pyaging no relicencia los pesos, por lo que el uso comercial debe revisarse con la licencia del trabajo original.
+- Riesgo de sesgo derivado de la composicion de las cohortes de referencia utilizadas para construir los perfiles de metilacion celular.
+- No debe interpretarse la salida como un recuento celular absoluto, sino como una proporcion relativa estimada.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
 
 ## Enlaces
 
-- [Hugging Face - pyaging/twelvecelldeconvolutebloodepicneu](https://huggingface.co/pyaging/twelvecelldeconvolutebloodepicneu)
-- [Documentación de pyaging (Clock Catalogue)](https://pyaging.readthedocs.io)
-- [Artículo original: Salas et al., Nature Communications 13, 761 (2022)](https://doi.org/10.1038/s41467-021-27864-7)
+- Modelo en Hugging Face: https://huggingface.co/pyaging/twelvecelldeconvolutebloodepicneu
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io
+- Articulo de referencia (Salas et al., 2022): https://doi.org/10.1038/s41467-021-27864-7

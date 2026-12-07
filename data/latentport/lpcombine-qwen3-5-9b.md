@@ -2,106 +2,95 @@
 
 ## Resumen
 
-LPCombine-Qwen3.5-9B es un artefacto de investigación publicado por latentport (Simon P. Villani) que implementa una operación de combinación de estados de caché sobre el modelo base Qwen/Qwen3.5-9B. No es un modelo de lenguaje entrenado de forma convencional: el repositorio contiene un readout denso en FP32 (8.392.704 parámetros según safetensors) que se acopla al modelo base congelado para fusionar dos contextos previamente capturados en una única caché resumible. La operación concatena el contexto derecho a la caché izquierda y el readout propone tokens a partir de las claves y valores de la primera capa de atención completa, verificándose los candidatos contra la caché temprana.
+LPCombine-Qwen3.5-9B es un artefacto publicado por latentport (Simon P. Villani) que no constituye un modelo de lenguaje completo, sino un adaptador de estado (state-combination) para el modelo base Qwen/Qwen3.5-9B. Su funcion es combinar dos contextos capturados de forma independiente en un unico estado reanudable, anadiendo el contexto derecho a la cache izquierda en ese orden. El repositorio contiene un unico fichero `model.safetensors` con un readout FP32 de 8.392.704 parametros, entrenado sobre 18.432 tokens sinteticos con el modelo base congelado en NF4.
 
-El interés técnico reside en que permite combinar estados de contexto independientes sin re-prefijar el texto completo, algo relevante para pipelines con prompts largos, agentes que acumulan contexto de fuentes distintas o sistemas que necesitan reanudar sesiones. El modelo base Qwen3.5-9B aporta la arquitectura y los pesos, mientras que LPCombine añade la lógica de combinación a través de la librería `latentport` (versión 0.4.9 o superior).
+El problema que resuelve es la fusion de sesiones o contextos en inferencia con cache de atencion: permite prefillar dos contextos por separado y unirlos sin reenviar el texto completo al modelo. Con LatentPort 0.4.11 los snapshots almacenan activaciones de embedding de entrada, de modo que el modo cache-only recupera el contexto derecho comparando activaciones contra la tabla de embeddings del modelo activo y lo reproduce. Es relevante para pipelines que gestionan multiples ramas de contexto (agentes, sesiones paralelas) y quieren evitar el coste de un prefill completo.
 
-La relevancia es limitada y experimental: el repositorio tiene 0 descargas y 0 likes, el tamaño del repo es 0.0 GB (solo se publican los artefactos del readout, no los pesos base) y la evaluación reportada es mínima (4 ensayos de coincidencia de token greedy y una muestra de HumanEval/GSM8K con puntuaciones de 1/4). Debe tratarse como una prueba de concepto reproducible, no como un modelo listo para producción.
+La relevancia practica es limitada y muy especifica: requiere la libreria latentport (version 0.4.11 o superior), el mismo modelo, pesos, tokenizer, backend y politica de posiciones en ambos estados, y no aporta capacidades generativas propias. Los datos de descargas (64) y likes (0) indican una adopcion muy temprana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-9B) con readout denso de combinación de caché |
-| Parametros totales | 8.392.704 (readout en safetensors); pesos base no incluidos en el repo |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B) |
-| Tipos de cuantizacion | BF16, NF4, GGUF (Q4_K_M probado) |
+| Arquitectura | adaptador de combinacion de estados (state-combination) sobre Qwen/Qwen3.5-9B; readout FP32 |
+| Parametros totales | 8.392.704 (readout del artefacto); el modelo base Qwen3.5-9B no se incluye en el repo |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada de Qwen3.5-9B, no especificada en la informacion) |
+| Tipos de cuantizacion | compatibilidad declarada con BF16, NF4 y GGUF (Q4_K_M verificado) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (pesos base sujetos a sus términos upstream) |
-| Formato de pesos | safetensors (readout); GGUF disponible vía runtime LatentPort |
+| Licencia | apache-2.0 (pesos del modelo base sujetos a sus terminos upstream) |
+| Formato de pesos | safetensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El componente entrenado es un readout denso en FP32 ajustado sobre 18.432 tokens sintéticos con el modelo Qwen3.5-9B congelado en NF4. La operación `combine` añade el contexto derecho a la caché izquierda en ese orden; el readout propone tokens a partir de las claves y valores de la primera capa de atención completa y el modelo verifica los candidatos contra su caché temprana antes de actualizar la sesión. El readout utiliza una caché derecha densa y posiciones de texto nativas.
+El artefacto no es un transformer generativo, sino un modulo de combinacion de estados que opera sobre la cache de atencion del modelo base. El mecanismo `combine()` concatena el contexto derecho a la cache izquierda respetando el orden, y en modo cache-only recupera el contexto derecho mapeando las activaciones de embedding almacenadas contra la tabla de embeddings del checkpoint activo. El readout FP32 se ajusto sobre 18.432 tokens sinteticos con el modelo Qwen3.5-9B congelado en NF4; los pines de perfil y checkpoint quedan registrados en `config.json`, junto con la revision del modelo base (c202236235762e1c871ad0ccb60c8ee5ba337b9a).
 
-No se documenta el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF/DPO, ya que esos datos corresponden a Qwen/Qwen3.5-9B y no se incluyen en la información disponible. La innovación destacable es la combinación de estados de caché sin re-prefijar, con soporte de decodificación cache-only en backends compatibles (BF16 y NF4) y replay de tokens retenidos mediante `model.live(retain_replay=True)`.
+La innovacion tecnica es la captura de activaciones de embedding de entrada en los snapshots (a partir de LatentPort 0.4.11), que habilita la decodificacion cache-only sin conservar los tokens del contexto derecho. El modo con tokens retenidos (`model.live(retain_replay=True)`) sigue disponible para replay. No se documentan datos de RLHF, DPO ni composicion de dataset mas alla de los tokens sinteticos del readout.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen3.5-9B (no evaluados de forma independiente en esta ficha).
-- Combinación de dos contextos previamente capturados en una única caché resumible (`left.combine(right, model=model, method="cache")`).
-- Decodificación cache-only en backends BF16 y NF4; GGUF soporta tokens retenidos pero no cache-only.
-- Replay de tokens residentes mediante `retain_replay=True`.
-- Instalación del resultado en una sesión activa (`session.combine(right)`).
-- Combinación de estados guardados desde CLI (`latentport combine LEFT RIGHT OUTPUT`).
-- Guardado y carga de snapshots de estado (validado en BF16, NF4 y GGUF).
-- Tool calling, agentes, multilingüismo, visión o audio: no disponible en la información proporcionada.
+- Combinacion de dos contextos capturados independientemente en un unico estado reanudable, con orden izquierda-derecha.
+- Decodificacion cache-only en BF16, NF4 y GGUF, con recuperacion exacta del contexto derecho sin metadatos de tokens ni texto.
+- Replay con tokens retenidos mediante `model.live(retain_replay=True)`.
+- Instalacion del estado combinado en una sesion activa con `session.combine(right)`.
+- Operacion por linea de comandos: `latentport combine LEFT RIGHT OUTPUT --method cache` sobre estados guardados.
+- Guardado y carga de snapshots verificados en los tres backends.
+- No aporta generacion, razonamiento, codigo, vision, tool calling ni capacidades multilingues propias: todas ellas dependen del modelo base Qwen3.5-9B.
 
 ## Casos de uso
 
-- Agentes con contexto de fuentes distintas: fusionar el estado de una conversación con el de un documento recuperado sin re-prefijar ambos textos, usando `combine()` sobre cachés previamente capturadas.
-- Reanudación de sesiones largas: guardar snapshots de estado y recombinarlos al retomar una sesión, aprovechando el soporte de save/load validado en BF16, NF4 y GGUF.
-- Pipelines de prompts largos: reducir el coste de prefill combinando contextos ya procesados en lugar de reinyectar el texto completo en cada turno.
-- Investigación sobre caché de atención: reproducir los ensayos de coincidencia de token greedy y extender la evaluación a otros dominios (el repo incluye `runtime-validation.json` con los recuentos por ensayo).
-- Despliegue en GPU de consumo: usar el backend NF4 o el archivo GGUF Q4_K_M para ejecutar la combinación en hardware limitado.
-- Evaluación comparativa de métodos de combinación: contrastar `combine()` frente a prefill nativo en tareas HumanEval/GSM8K, tal como hace la muestra del autor (1/4 en ambos casos).
-- Integración en herramientas CLI: automatizar la combinación de estados guardados en scripts de procesamiento por lotes con `latentport combine`.
+- Fusion de ramas de contexto en agentes: cuando un agente explora dos lineas de razonamiento en paralelo, cada una se prefillar por separado y se combinan con `combine()` para continuar en una sola sesion sin reenviar ambos textos completos al modelo.
+- Sesiones multi-turno con contexto compartido: un contexto comun (por ejemplo, instrucciones de sistema o datos de cliente) capturado una vez se combina con el contexto especifico de cada conversacion, reduciendo el coste de prefill repetido.
+- Recuperacion de estado en produccion: guardar snapshots de contexto y reanudarlos posteriormente en otro proceso o nodo, siempre que se use el mismo modelo, tokenizer, backend y politica de posiciones.
+- Evaluacion de prompts divididos: repartir un prompt de HumanEval o GSM8K entre dos estados y comparar la salida combinada con el prefill nativo, util para validar la fidelidad del mecanismo antes de desplegarlo.
+- Orquestacion de pipelines con LatentPort: integrar `combine` en flujos existentes que ya usan la libreria para gestionar caches de atencion entre etapas.
+- Experimentacion con decodificacion cache-only: estudiar el comportamiento del modelo cuando el contexto derecho se recupera solo a partir de activaciones de embedding, sin tokens ni texto asociados.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son pruebas de coincidencia de token greedy y una muestra reducida de tareas. No hay resultados de MMLU, HumanEval completo ni GSM8K completo.
+Los resultados publicados en la model card son pruebas de validacion del mecanismo, no benchmarks de capacidad del modelo:
 
-| Prueba | Backend | Resultado |
-|---|---|---|
-| Coincidencia de siguiente token greedy vs. append nativo | BF16 | 4/4 |
-| Coincidencia de siguiente token greedy vs. append nativo | NF4 | 4/4 |
-| Coincidencia de siguiente token greedy vs. append nativo | GGUF | 4/4 |
-| Snapshot save/load | BF16, NF4, GGUF | superado |
-| Completions greedy nativas en muestra HumanEval/GSM8K | GGUF | 4/4 |
-| Puntuación de tarea con `combine()` | GGUF | 1/4 |
-| Puntuación de tarea con prefill nativo (control) | GGUF | 1/4 |
+| Prueba | BF16 | NF4 | GGUF |
+|---|---|---|---|
+| Siguiente token greedy igual a append nativo | 4/4 | 4/4 | 4/4 |
+| Guardado y carga de snapshot | superado | superado | superado |
+| HumanEval/GSM8K: completions nativas coincidentes | no disponible | 4/4 | 4/4 |
+| HumanEval/GSM8K: puntuacion de tarea con `combine()` | no disponible | 1/4 | 1/4 |
+| HumanEval/GSM8K: puntuacion de tarea con prefill nativo | no disponible | 1/4 | 1/4 |
+
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) del modelo base en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; depende del modelo base Qwen3.5-9B y del backend. En NF4 el modelo base cabe presumiblemente en GPUs de consumo de 8-12 GB, pero no se confirma en la información.
-- GPU recomendadas: no disponible. La prueba GGUF se realizó con el archivo Q4_K_M de LM Studio, sin especificar GPU.
-- GPU de consumo: el backend NF4 y el GGUF Q4_K_M sugieren viabilidad en GPUs de consumo, sin cifras confirmadas.
-- Opciones de despliegue: librería `latentport` (pip install "latentport[nf4]>=0.4.9"), runtime nativo LatentPort para GGUF con `model_path` local, y CLI `latentport combine`.
-- Latencia y throughput: no disponible.
+- El artefacto en si ocupa 0.0 GB en el repositorio y contiene un readout de 8,39 M de parametros; el coste real de VRAM lo determina el modelo base Qwen3.5-9B.
+- Para Qwen3.5-9B en BF16 se requiere aproximadamente 18 GB de VRAM solo para pesos, mas cache y overhead; en NF4 el requisito baja a la horquilla de 6-8 GB, y en GGUF Q4_K_M a unos 5-6 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para BF16 con contextos largos; RTX 4090 (24 GB) para BF16 ajustado o NF4; GPUs consumer de 8-12 GB para NF4 o GGUF Q4_K_M.
+- Cabe en GPU consumer: si, con cuantizacion NF4 o GGUF Q4_K_M; el archivo GGUF verificado es el de LM Studio Q4_K_M.
+- Despliegue: la libreria latentport (extras `bf16`, `nf4` o `gguf`) es el unico runtime documentado; el backend GGUF usa el runtime nativo de LatentPort y un `model_path` local. No se documenta integracion con vLLM, TGI, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de combinación de estados de caché. Como referencia del componente base:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LPCombine-Qwen3.5-9B (readout) | 8.392.704 | no disponible | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-9B (base) | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de combinación de caché | no disponible | no disponible | no disponible | no disponible |
+No disponible. LPCombine-Qwen3.5-9B no es un modelo generativo comparable a otros LLM, sino un adaptador de estado especifico de la libreria LatentPort y del checkpoint Qwen3.5-9B; no se han identificado en la informacion proporcionada alternativas equivalentes de combinacion de caches.
 
 ## Limitaciones y advertencias
 
-- La operación replica el contexto derecho y verifica los tokens recuperados antes de actualizar la sesión; no es una fusión semántica libre de errores.
-- El readout se entrenó con solo 18.432 tokens sintéticos, lo que limita la generalización fuera de las condiciones de ajuste.
-- Requiere LatentPort 0.4.9 o superior y que ambos estados de entrada compartan modelo, pesos, tokenizador, backend y política de posiciones.
-- GGUF no soporta decodificación cache-only; solo tokens retenidos.
-- La evaluación es mínima: 4 ensayos de coincidencia de token y una muestra de HumanEval/GSM8K con puntuación 1/4 tanto en `combine()` como en prefill nativo, por lo que no demuestra superioridad frente al prefill convencional.
-- Repositorio con 0 descargas y 0 likes: sin validación por parte de la comunidad.
-- El repo no incluye los pesos base; el tamaño de 0.0 GB corresponde solo a los artefactos del readout.
-- Sesgos, riesgo de alucinación y limitaciones idiomáticas del modelo base: no disponibles en la información proporcionada.
-- Licencia Apache-2.0 para LPCombine, pero los pesos base quedan sujetos a los términos upstream de Qwen, que no se detallan.
-- No apto para producción sin una evaluación propia y exhaustiva.
+- La operacion reproduce el contexto derecho; cada activacion almacenada debe mapear a un token unico en el checkpoint activo.
+- Los snapshots antiguos deben recapturarse para obtener la cache de embeddings.
+- Cualquier separador deseado debe insertarse antes de la captura.
+- Requiere LatentPort 0.4.11 o superior y coincidencia exacta de modelo, pesos, tokenizer, backend y politica de posiciones entre ambos estados.
+- En las pruebas de HumanEval/GSM8K con prompts divididos, la puntuacion de tarea fue 1/4 tanto con `combine()` como con prefill nativo, lo que sugiere que la division del prompt degrada el rendimiento con independencia del mecanismo.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones de idioma del artefacto; los sesgos y alucinaciones del modelo base Qwen3.5-9B siguen aplicando.
+- La licencia del artefacto es Apache-2.0, pero los pesos del modelo base quedan sujetos a sus terminos upstream, que deben verificarse antes de uso comercial.
+- La adopcion es muy baja (64 descargas, 0 likes) y la documentacion de validacion es limitada; conviene tratar el artefacto como experimental.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/latentport/LPCombine-Qwen3.5-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Revisión base fijada: https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a
+- Revision del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a
 - Web del autor: https://latentport.com
-- Repositorio fuente: https://github.com/LatentPort/latentport
-- PyPI: https://pypi.org/project/latentport/
+- Codigo fuente: https://github.com/LatentPort/latentport
+- Paquete PyPI: https://pypi.org/project/latentport/
 - Perfil del autor: https://au.linkedin.com/in/simon-villani
-- Archivo GGUF de referencia: https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF/blob/1379f25c6b505a3fc737bd7818cb09389cf807c1/Qwen3.5-9B-Q4_K_M.gguf
-- Validación de runtime: runtime-validation.json (en el repositorio del modelo)
-- Pins de perfil y checkpoint: lpcombine.json (en el repositorio del modelo)
+- GGUF verificado (LM Studio Q4_K_M): https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF/blob/1379f25c6b505a3fc737bd7818cb09389cf807c1/Qwen3.5-9B-Q4_K_M.gguf

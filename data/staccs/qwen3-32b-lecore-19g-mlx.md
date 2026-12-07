@@ -2,72 +2,74 @@
 
 ## Resumen
 
-Qwen3-32B-lecore-19g-mlx es una cuantización de precisión mixta (en la práctica, uniforme a 4 bits) del modelo Qwen3-32B de Alibaba Qwen, publicada por el usuario staccs bajo el paraguas del proyecto leCore. El objetivo declarado es reducir el peso de un modelo denso de 32.762 millones de parámetros hasta unos 18,62 GB de pesos para que pueda ejecutarse en Apple Silicon mediante la librería MLX. La selección de bits se realizó con la herramienta `requantize` de leCore Unicron, que mide el daño de cada tensor lineal mediante la divergencia KL entre la distribución de siguiente token en fp16 y la cuantizada, sobre un conjunto de calibración con texto de WikiText-2, código Python y sondas estructuradas (prosa, SQL, markdown).
+Qwen3-32B-lecore-19g-mlx es una cuantización mixta del modelo Qwen/Qwen3-32B realizada por el usuario staccs mediante la herramienta leCore Unicron `requantize`. El objetivo es reducir el peso del modelo de 32.762 millones de parámetros desde un tamaño en bf16 hasta 18,62 GB de pesos cuantizados, manteniendo la fidelidad de las distribuciones de siguiente token. El resultado es un export para la librería MLX de Apple, pensado para ejecutarse en Apple Silicon.
 
-La particularidad del export es que, con el presupuesto de tamaño elegido, el asignador no rebajó ningún tensor lineal por debajo de 4 bits: todos los tensores lineales quedaron a 4 bits con grupo de 64, los embeddings a 4 bits y el `lm_head` a 6 bits. El propio autor lo advierte en la model card: no es una mezcla de precisiones real, y la comparación justa es contra una cuantización MLX estándar a 4 bits, no contra una de 3 bits. El resultado medido en perplejidad es bueno (11,4757 en WikiText-2 frente a 9,7287 del bf16), pero los benchmarks de razonamiento matemático muestran una regresión severa que el autor atribuye a los pesos MLP cuantizados a 4 bits.
+El modelo base Qwen3-32B es un transformer denso de 32.762 millones de parámetros desarrollado por el equipo Qwen de Alibaba, con licencia Apache 2.0 y capacidades de generación de texto, razonamiento y código. Esta versión cuantizada conserva esa arquitectura y añade un sistema de "circuitos" criptográficos residentes en los pesos (Qwencoin SHA-256 + QWork/1 y Leanify/1 Lean 4) que el autor emplea para verificar la integridad del export.
 
-Es relevante ahora porque permite ejecutar un modelo denso de 32B en equipos Apple Silicon de gama alta (Mac con 36 GB o más de memoria unificada) con una pérdida de perplejidad moderada, aunque con caveats importantes en tareas de matemáticas con formato few-shot. La licencia Apache 2.0 del modelo base se mantiene.
+La relevancia de esta ficha radica en que el autor documenta de forma inusualmente honesta el proceso de asignación de bits y sus resultados medidos: aunque la herramienta se presenta como cuantización de precisión mixta, el presupuesto de tamaño acabó manteniendo todos los tensores lineales a 4 bits, por lo que en la práctica es una cuantización uniforme de 4 bits (grupo 64) con embeddings de 4 bits y lm_head de 6 bits. Además, el autor diagnostica una regresión severa en GSM8K atribuible a los pesos MLP cuantizados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), cuantizado para MLX |
-| Parámetros totales | 32.762.123.264 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | 4 bits con grupo de 64 en tensores lineales y embeddings; 6 bits en `lm_head` |
-| Idiomas soportados | Inglés (según la model card; no se detallan más idiomas) |
+| Arquitectura | Transformer denso (Qwen3) |
+| Parametros totales | 32.762.123.264 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits uniforme en tensores lineales (grupo 64), embeddings 4 bits, lm_head 6 bits; bpw efectivo 4,547 |
+| Idiomas soportados | Ingles (segun model card); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (4 shards), librería MLX |
+| Formato de pesos | safetensors (4 shards), libreria MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-32B, un transformer denso de la familia Qwen3. Esta publicación no entrena ni ajusta el modelo: solo aplica cuantización post-entrenamiento. El proceso de selección de bits consistió en cuantizar cada tensor lineal del decodificador de forma aislada (MLX affine, grupo 64) a 2, 3 y 4 bits, medir el daño como divergencia KL entre la distribución de siguiente token en fp16 y la cuantizada sobre un mix de calibración (3066 tokens de entrenamiento de WikiText-2, 1022 tokens de código Python y una sonda estructurada de leCore con prosa, código, SQL y markdown), y asignar bits de forma voraz empezando por 4 bits en todo y rebajando la opción con menor daño por byte ahorrado hasta encajar en el presupuesto. El histograma final de tensores lineales es `{'2': 0, '3': 0, '4': 448, '8': 0, '16': 0}`, es decir, uniforme a 4 bits.
+La arquitectura subyacente es la del Qwen3-32B original: un transformer denso de 32.762 millones de parámetros. Esta ficha no dispone de los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF o DPO), por lo que se remite al autor original. Lo que sí documenta esta versión es el proceso de cuantización.
 
-La conversión se realizó con `mlx_lm.convert` y un `quant_predicate` por capa. No hay datos sobre el entrenamiento original de Qwen3-32B en la información proporcionada (número de tokens, composición del dataset, RLHF/DPO), más allá de que es el modelo base oficial de Qwen. El autor reporta que el modelo cuantizado tiende a razonar en un estilo de "thinking" largo, lo que afecta a la evaluación con límites de generación cortos.
+El autor cuantizó cada tensor lineal del decodificador de forma aislada con MLX affine (grupo 64) a 2, 3 y 4 bits, y midió el daño como divergencia KL entre la distribución fp16 y la cuantizada sobre una mezcla de calibración: 3066 tokens de WikiText-2 de entrenamiento, 1022 tokens de código Python y una sonda estructurada de leCore (prosa, código, SQL, markdown). La asignación de bits fue voraz: partir de 4 bits en todo y aplicar la degradación con menor daño medido por byte ahorrado hasta encajar en el presupuesto. El histograma final de tensores lineales es {'2': 0, '3': 0, '4': 448, '8': 0, '16': 0}, es decir, ningún tensor bajó de 4 bits: el export es uniforme de 4 bits, no una mezcla real. La conversión se hizo con `mlx_lm.convert` y un `quant_predicate` por capa. El autor incorpora además circuitos criptográficos residentes en los pesos (Qwencoin SHA-256 + QWork/1 y Leanify/1 Lean 4) para verificación de integridad.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, heredadas del modelo base Qwen3-32B.
-- Razonamiento en estilo "thinking" largo: el autor observa que el modelo cuantizado razona correctamente pero se extiende antes de emitir la respuesta final.
-- Generación de código: la model card incluye evaluación de perplejidad sobre código Python y la calibración incluye código y SQL.
-- Matemáticas: capacidad presente en el modelo base, pero degradada en este export en formato few-shot (ver benchmarks).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada (se heredaría del base, pero no se documenta aquí).
+- Generación de texto conversacional en inglés.
+- Razonamiento de varios pasos en estilo "thinking" largo (el autor observa que el modelo cuantizado razona correctamente pero se extiende en la fase de pensamiento).
+- Generación de código Python (evaluado en perplejidad sobre código fuente).
+- Capacidades matemáticas de resolución de problemas (con la salvedad de la regresión en GSM8K descrita más abajo).
+- Razonamiento de conocimiento general (MMLU).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: la model card declara únicamente inglés; no se detallan otros idiomas.
-- Capacidades especiales (visión, audio, thinking mode explícito): no disponible en la información proporcionada.
+- Capacidades multilingües: la model card solo declara inglés.
+- Capacidades de visión o audio: no disponibles.
+- Verificación de integridad de pesos mediante circuitos criptográficos residentes (Qwencoin y Leanify).
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo cabe en 18,62 GB de pesos y puede ejecutarse con `mlx-lm` en equipos Apple Silicon con 36 GB o más de memoria unificada, lo que permite tener un asistente de 32B sin conexión a la nube.
-- Generación y revisión de código en local: la perplejidad sobre código Python medida (3,9427 frente a 3,5031 en bf16) indica una degradación moderada, suficiente para autocompletado y explicación de código en un entorno de desarrollo con Apple Silicon.
-- Procesamiento de documentación técnica y markdown: la sonda de calibración incluye prosa, SQL y markdown, por lo que el export está ajustado implícitamente a ese tipo de contenido, útil para resumir y transformar documentación.
-- Prototipado de pipelines de razonamiento con contexto largo: usando `--max-kv-size 8192` en `mlx_lm.generate`, se puede trabajar con ventanas de hasta 8K tokens en las pruebas del autor, adecuado para análisis de documentos medianos.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de la cuantización MLX a 4 bits frente a bf16 en perplejidad y en benchmarks, dado que el autor publica los números exactos.
-- Despliegue en entornos con requisitos de licencia permisiva: al conservar Apache 2.0, puede integrarse en productos comerciales sin las restricciones de licencias copyleft, siempre que se respete la atribución.
-- Tareas de chat de formato libre con generación larga: el autor señala que la regresión en GSM8K se debe al límite de 320 tokens de generación, por lo que en chat con límites mayores el impacto sería menor (aunque no medido).
+- Inferencia local en Apple Silicon: el export está pensado para MLX y 18,62 GB de pesos permiten ejecutarlo en Macs con memoria unificada de 24 GB o más, usando `mlx_lm.generate` con `--max-kv-size` ajustado.
+- Generación de texto conversacional en inglés: adecuado para asistentes y chatbots de uso personal o interno donde el inglés sea el idioma principal y se priorice ejecución local sin dependencia de la nube.
+- Exploración e investigación de cuantización: el repositorio documenta el método de asignación de bits y las métricas de perplejidad, lo que lo convierte en un caso de estudio útil para quienes investigan técnicas de cuantización mixta y su impacto medido.
+- Verificación de integridad de artefactos: los circuitos Qwencoin y Leanify permiten comprobar que los pesos no han sido alterados, útil en pipelines que distribuyen modelos entre equipos.
+- Prototipado de aplicaciones de código en local: la perplejidad sobre código Python (3,9427 frente a 3,5031 en bf16) se mantiene razonablemente cerca de la referencia, lo que permite usar el modelo para autocompletado o asistencia de código en entornos de desarrollo con Mac.
+- Despliegue con API compatible con OpenAI: el autor ofrece un comando `uvx qwencoin run` que levanta un endpoint `/v1`, útil para integrar el modelo en herramientas que ya hablan el protocolo de OpenAI.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para comparar stock MLX 3-bit frente a este export de 4 bits en tareas de perplejidad y conocimiento general.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre los pesos enviados, dequantizados a bf16 y ejecutados en GPU. Perplejidad sobre held-out (WikiText-2 test y una porción distinta de código Python, secuencia 512):
+Perplejidad medida sobre los pesos enviados (tensores MLX dequantizados con `mx.dequantize`, ejecutados en bf16 en GPU), secuencia 512:
 
-| Modelo | Tamaño (GB) | bpw | WikiText-2 ppl (32704 tok) | Python-code ppl (8176 tok) |
+| Modelo | Tamano (GB, pesos) | bpw | WikiText-2 ppl (32704 tok) | Python-code ppl (8176 tok) |
 |---|---|---|---|---|
-| bf16 referencia | – | 16 | 9,7287 | 3,5031 |
+| Referencia bf16 | – | 16 | 9,7287 | 3,5031 |
 | Este repo (leCore Unicron mix) | 18,62 | 4,547 | 11,4757 | 3,9427 |
-| MLX 3-bit estándar, grupo 64 | 14,33 | 3,500 | 39,0780 | 7,4644 |
+| Stock MLX 3-bit, grupo 64 | 14,33 | 3,500 | 39,0780 | 7,4644 |
 
-Benchmarks con lm-eval-harness 0.4.9 (MMLU 5-shot sobre las 10 primeras preguntas de cada una de las 57 materias; GSM8K 5-shot sobre los 100 primeros problemas de test, greedy, 320 tokens nuevos, sin chat template). Son subconjuntos, con ruido de muestreo estimado de ±2–4 puntos:
+Benchmarks con lm-eval-harness 0.4.9 sobre los pesos enviados dequantizados a bf16 en GPU. MMLU 5-shot sobre las primeras 10 preguntas de cada una de las 57 materias; GSM8K 5-shot sobre los primeros 100 problemas de test (greedy, 320 tokens nuevos, sin plantilla de chat). Son subconjuntos, con un ruido de muestreo esperado de ±2 a 4 puntos:
 
 | Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
 |---|---|---|---|
 | leCore mix (este repo) | 85,3% | 27,0% | 34,0% |
-| 3-bit affine estándar, grupo 64 (simulado) | 80,9% | 83,0% | 78,0% |
+| Stock 3-bit affine, grupo 64 (simulado) | 80,9% | 83,0% | 78,0% |
 
-Diagnóstico de la regresión en GSM8K sobre los 20 primeros problemas:
+Diagnóstico de la regresión en GSM8K sobre los primeros 20 problemas:
 
-| Configuración | strict | flexible |
+| Configuracion | strict | flexible |
 |---|---|---|
 | bf16 | 70% | 80% |
 | Este export | 25% | 30% |
@@ -75,46 +77,40 @@ Diagnóstico de la regresión en GSM8K sobre los 20 primeros problemas:
 | Este export con embeddings en bf16 | 25% | 25% |
 | Este export con lm_head en bf16 | 20% | 15% |
 
-El autor concluye que la deriva proviene de los pesos MLP a 4 bits y que el modelo razona correctamente pero en estilo "thinking" largo, superando el límite de 320 tokens antes de escribir la línea `#### answer`.
-
 ## Requisitos de hardware
 
-- VRAM/memoria: los pesos ocupan 18,62 GB; en Apple Silicon se comparte memoria unificada. El autor indica que en un Mac de 36 GB puede ser necesario elevar el límite de memoria cableada de la GPU con `sudo sysctl iogpu.wired_limit_mb=30000`.
-- GPU recomendadas: Apple Silicon (M-series) con al menos 36 GB de memoria unificada; no se documenta soporte para GPU NVIDIA o AMD en este export (la librería es MLX).
-- ¿Cabe en GPU consumer? En el contexto de Apple Silicon, sí en modelos con 36 GB o más. No hay datos para GPUs consumer de NVIDIA/AMD con este formato.
-- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este repositorio concreto; el autor ofrece variantes GGUF en repos separados.
+- VRAM/RAM mínima: 24 GB o más según la model card; el footprint base de safetensors es de 17,35 GiB y los pesos cuantizados suman 18,62 GB.
+- GPU recomendadas: el export es para MLX, es decir, Apple Silicon con memoria unificada. No está pensado para GPUs NVIDIA, aunque el autor menciona `vllm serve` para servir los safetensors en crudo, lo que requeriría hardware compatible con vLLM y capacidad suficiente.
+- Cabe en GPU de consumo: en el ecosistema Apple, sí, en equipos con 24 GB o más de memoria unificada; en NVIDIA consumer (por ejemplo RTX 4090 con 24 GB) el margen es muy ajustado y la librería MLX no es aplicable.
+- Opciones de despliegue: `mlx_lm.generate` (MLX), `uvx qwencoin run` (con API `/v1` compatible con OpenAI), `vllm serve` para safetensors en crudo, y el servicio web aichat.fyi para prueba en navegador.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Tamaño | Licencia | Rendimiento |
-|---|---|---|---|---|---|---|
-| Qwen3-32B-lecore-19g-mlx (este repo) | 32,76B | no disponible | MLX safetensors | 18,62 GB | Apache 2.0 | MMLU 85,3%; GSM8K strict 27,0% |
-| Qwen3-32B-lecore-mlx (mismo autor) | 32,76B | no disponible | MLX | 13,01 GB | Apache 2.0 | no disponible |
-| Qwen3-32B-lecore-19g-GGUF (mismo autor) | 32,76B | no disponible | GGUF | 38,40 GB | Apache 2.0 | no disponible |
-| Qwen3-32B-lecore-GGUF (mismo autor) | 32,76B | no disponible | GGUF | 32,88 GB | Apache 2.0 | no disponible |
-| Qwen3-32B bf16 (base) | 32,76B | no disponible | safetensors | ~65 GB (implícito) | Apache 2.0 | ppl WikiText-2 9,7287 |
+| Modelo | Parametros | Contexto | Cuantizacion | MMLU | GSM8K strict | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Qwen3-32B-lecore-19g-mlx (este repo) | 32,76 B | No disponible | 4 bits uniforme, grupo 64 | 85,3% | 27,0% | Apache 2.0 | Hugging Face, MLX |
+| Qwen/Qwen3-32B (bf16) | 32,76 B | No disponible | bf16 | No disponible en esta ficha | 70% (muestra de 20) | Apache 2.0 | Hugging Face |
+| Stock MLX 3-bit, grupo 64 | 32,76 B | No disponible | 3 bits affine, grupo 64 | 80,9% (simulado) | 83,0% | Apache 2.0 | Hugging Face, MLX |
 
-No se dispone de datos de benchmarks de las variantes GGUF ni del export MLX de 13,01 GB en la información proporcionada.
+La comparación directa con el bf16 original en MMLU no está disponible en la información proporcionada; solo se dispone del 70% strict en la muestra de 20 problemas de GSM8K del diagnóstico. El stock 3-bit supera a este export en GSM8K pese a tener peor perplejidad, lo que el autor atribuye a que el modelo cuantizado razona en un estilo largo que agota el límite de 320 tokens antes de escribir la respuesta.
 
 ## Limitaciones y advertencias
 
-- No es una cuantización de precisión mixta real: el asignador mantuvo todos los tensores lineales a 4 bits, por lo que la comparación justa es contra MLX 4-bit estándar, no contra 3-bit.
-- Regresión severa en GSM8K: 27,0% strict frente a 83,0% del 3-bit estándar simulado y 70% del bf16 en el diagnóstico de 20 problemas. El autor atribuye la causa a los pesos MLP a 4 bits y recomienda usar cuantizaciones estándar o mayor presupuesto si se necesita matemáticas few-shot en ese formato.
-- El modelo tiende a razonar en estilo "thinking" largo, lo que puede agotar límites de generación cortos antes de emitir la respuesta final.
-- La perplejidad baja no garantiza calidad: el propio autor advierte que la perplejidad de contexto corto no lo dice todo y recomienda verificar salidas en el caso de uso propio.
-- Idiomas: solo se declara inglés; no se documentan capacidades multilingües.
-- Longitud de contexto: no documentada en la model card; el ejemplo de uso emplea `--max-kv-size 8192`.
-- Dependencia de Apple Silicon y MLX: no es desplegable directamente en stacks estándar de GPU NVIDIA sin reconversión.
-- Riesgo de sesgos y alucinaciones: no documentado específicamente para este export; se heredan los del modelo base Qwen3-32B, no evaluados aquí.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribución y cumplir los términos del modelo base.
+- La regresión en GSM8K es severa: 27,0% strict frente al 83,0% del stock 3-bit simulado y al 70% del bf16 en la muestra de 20. El autor la atribuye a los pesos MLP cuantizados; dejar el MLP en bf16 recupera el 75% strict en esa muestra.
+- Aunque se presenta como cuantización de precisión mixta, el export es en la práctica uniforme de 4 bits; la comparación justa es contra stock MLX 4-bit, no contra 3-bit.
+- El modelo cuantizado tiende a razonar en estilo "thinking" largo, lo que puede agotar límites de generación cortos antes de producir la respuesta final.
+- La model card solo declara inglés; no hay información sobre otros idiomas.
+- No hay datos publicados sobre sesgos, alucinación o comportamiento en tool calling y agentes para esta versión.
+- Los benchmarks de MMLU y GSM8K son subconjuntos con ruido de muestreo de ±2 a 4 puntos; la perplejidad de contexto corto no predice del todo la calidad en tareas downstream.
+- El repositorio incluye circuitos criptográficos propietarios (Qwencoin, Leanify) cuyo propósito y funcionamiento no están detallados más allá de la verificación de integridad; conviene evaluar si su presencia es aceptable en el entorno de producción.
+- La licencia Apache 2.0 del modelo base se mantiene, pero el autor no aclara si los circuitos añadidos imponen condiciones adicionales.
+- El despliegue está orientado a MLX y Apple Silicon; el uso en GPUs NVIDIA requiere servir los safetensors con vLLM y no está validado por el autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3-32B-lecore-19g-mlx
+- Hugging Face: https://huggingface.co/staccs/Qwen3-32B-lecore-19g-mlx
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-32B/blob/main/LICENSE
-- Variante GGUF 19g: https://huggingface.co/staccs/Qwen3-32B-lecore-19g-GGUF
-- Variante GGUF: https://huggingface.co/staccs/Qwen3-32B-lecore-GGUF
-- Variante HRR: https://huggingface.co/staccs/Qwen3-32B-lecore-hrr
-- Variante MLX: https://huggingface.co/staccs/Qwen3-32B-lecore-mlx
+- Chat en navegador: https://aichat.fyi/?model=staccs/Qwen3-32B-lecore-19g-mlx
+- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/Qwen3-32B-lecore-19g-mlx
+- Script de arranque: https://aichat.fyi/run.sh

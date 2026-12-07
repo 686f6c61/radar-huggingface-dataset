@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Sstriker6767/iii-bert-wongnai-reviews",
+  "slug": "sstriker6767-iii-bert-wongnai-reviews",
+  "author": "Sstriker6767",
+  "url": "https://huggingface.co/Sstriker6767/iii-bert-wongnai-reviews",
+  "created_at": "2026-12-07T05:01:52.000Z",
+  "updated_at": "2026-12-07T05:11:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "safetensors",
+    "iii_bert",
+    "custom_code",
+    "th",
+    "dataset:Highgroundbkk/wongnai_reviews",
+    "base_model:KordAI/III-BERT",
+    "base_model:finetune:KordAI/III-BERT",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 28036549,
+  "parameters_human": "28.0M",
+  "storage_bytes": 112151276,
+  "storage_human": "112 MB",
+  "context_length": null,
+  "base_model": "KordAI/III-BERT",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

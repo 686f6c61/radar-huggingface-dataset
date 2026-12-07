@@ -2,98 +2,107 @@
 
 ## Resumen
 
-Hemmingway-1-oQ8e-mtp es una version cuantizada del modelo base identificado por el autor con el tipo de modelo `qwen3_5`, publicado por el usuario sixstringzen en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos a formato MLX safetensors en 8 bits, realizada con la herramienta oQ (oMLX v0.7.0.dev2) mediante cuantizacion de precision mixta. El repositorio contiene 27.320.697.856 parametros reales en safetensors y ocupa 29,1 GB.
+Hemmingway-1-oQ8e-mtp es una cuantización de 8 bits del modelo Hemmingway-1, desarrollado originalmente por Altworld y convertido por sixstringzen para su uso con MLX y oMLX en Apple Silicon. El modelo base es un transformer de 27.320.697.856 parámetros orientado a generación de texto y escritura creativa, identificado internamente con la arquitectura `qwen3_5_text` (etiquetada como `qwen3_5` en el artefacto convertido). Esta versión concreta preserva los tensores de predicción multi-token (MTP) del modelo original, lo que permite decodificación especulativa nativa en el runtime oMLX.
 
-El principal valor de esta publicacion es la propia cuantizacion: el autor indica que subio los pesos el 2026-09-20 y que reemplazan una version anterior, por lo que quien hubiera descargado el modelo antes de esa fecha debe volver a descargarlo. La model card es minima y no documenta el checkpoint base exacto, el proceso de entrenamiento original ni las capacidades del modelo.
+La relevancia de esta ficha radica en que documenta una de las pocas alternativas de cuantización de alta precisión (8 bits) para un modelo de casi 27.3B parámetros ejecutable en hardware de Apple Silicon, con un tamaño de salida de 27,10 GiB y una licencia Apache 2.0 que permite uso comercial. El proceso de cuantización se realizó con oMLX 0.7.0.dev2 mediante cuantización afín con cobertura de sensibilidad oQe, grupo de tamaño 64, dtype no cuantizado `bfloat16`, y calibración sobre `oqe_code_multilingual` (128 muestras de 512 tokens, 504 entradas de imatrix).
 
-La relevancia es limitada y muy especifica: es un artefacto util unicamente para usuarios de Apple Silicon que trabajen con el ecosistema MLX y quieran ejecutar un modelo de ~27.000 millones de parametros en 8 bits sin salir de ese stack. No hay descargas ni likes registrados, no se declara licencia y no se han publicado resultados de benchmarks.
+No se dispone de información sobre la longitud de contexto del modelo base ni sobre su composición de datos de entrenamiento en la información proporcionada. El autor de la cuantización documenta explícitamente que no se ha registrado una prueba de humo de generación para este artefacto y que las comprobaciones realizadas no establecen paridad de calidad con el modelo BF16 de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor solo declara el tipo de modelo `qwen3_5`, sin detallar la arquitectura) |
+| Arquitectura | Transformer, identificada como `qwen3_5_text` en el modelo base y `qwen3_5` en el artefacto convertido; incluye tensores MTP |
 | Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica si es un modelo MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits, group size 64, precision mixta (oQ / oMLX v0.7.0.dev2) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | MLX safetensors |
-| Tamano del repositorio | 29,1 GB |
-| Libreria | mlx |
-| Fecha de publicacion | 2026-09-20 |
-| Ultima actualizacion | 2026-09-20 |
+| Tipos de cuantizacion | oQ8e (8 bits, cuantización afín con cobertura de sensibilidad oQe, grupo 64, dtype no cuantizado `bfloat16`) |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (6 shards, 1.876 tensores indexados, 29 tensores MTP); no es GGUF |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna del modelo base. La unica etiqueta tecnica aportada es `qwen3_5`, que el autor usa como identificador de tipo de modelo, y la etiqueta `quantized`, que indica que los pesos publicados son una conversion de un checkpoint previo. No se especifica si la arquitectura es un transformer denso, un transformer con mezcla de expertos (MoE), un modelo de espacio de estados o un diseno hibrido, ni si incorpora mecanicas como decodificacion especulativa o atencion lineal. Tampoco se indica si el sufijo `mtp` de nombre del repositorio corresponde a multi-token prediction u otra caracteristica, ya que el autor no lo explica.
+El modelo base Hemmingway-1 es un transformer de 27.320.697.856 parámetros cuya arquitectura el autor identifica como `qwen3_5_text`, lo que sugiere una variante de la familia Qwen 3.5 adaptada para generación de texto. La innovación técnica destacable de esta versión es la preservación de 29 tensores de predicción multi-token (MTP), que habilitan decodificación especulativa en el runtime oMLX y pueden mejorar el throughput en Apple Silicon. El artefacto contiene 1.876 tensores indexados distribuidos en seis shards de safetensors, sin shards faltantes según la verificación estructural del 20 de septiembre de 2026.
 
-Respecto al entrenamiento, no se aporta ningun dato: ni numero de tokens, ni composicion del dataset, ni si hubo ajuste por instrucciones con RLHF, DPO u otra tecnica. Lo unico documentado es el proceso de cuantizacion posterior: se aplico oQ (oMLX v0.7.0.dev2) con cuantizacion de precision mixta a 8 bits y group size 64, y se generaron pesos en formato MLX safetensors. La model card advierte que estos pesos reemplazan a una version anterior subida antes del 2026-09-20.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. La cuantización se realizó con oMLX 0.7.0.dev2 sobre la revisión `4d711aac0f0043075ae334d2a3de3db3e10135c9` del modelo fuente, con calibración sobre el dataset `oqe_code_multilingual` (128 muestras de 512 tokens) y 504 entradas de imatrix reutilizadas de la pasada de sensibilidad del modelo fuente. En este nivel de 8 bits, la precisión base y la máxima cuantizada coinciden, por lo que la pasada de sensibilidad no promueve tensores por encima de la precisión base; `language_model.lm_head` utiliza el fallback de 8 bits.
 
 ## Capacidades
 
-- No disponible. La model card no documenta ninguna capacidad concreta del modelo.
-- No se confirma soporte de tool calling ni de function calling.
-- No se confirma soporte para agentes ni para razonamiento multi-paso.
-- No se confirma capacidad multilingue ni lista de idiomas.
-- No se confirma ningun modo especial (thinking mode, vision, audio, decodificacion especulativa).
-- Lo unico verificable es que se trata de un modelo de generacion de texto de ~27.300 millones de parametros en formato MLX, presumiblemente heredero de las capacidades del checkpoint base, que no se identifica.
+- Generación de texto en inglés, con orientación declarada a escritura creativa (`creative-writing`).
+- Generación conversacional multi-turno (`conversational`).
+- Decodificación especulativa mediante tensores MTP preservados (29 tensores), soportada por el runtime oMLX.
+- Modo de razonamiento controlable: la model card indica establecer `enable_thinking` a `false` para obtener prosa directa sin planificación visible (etiquetas think).
+- Compatibilidad con el ecosistema MLX y oMLX en Apple Silicon.
+- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
+- No se documentan capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-Los casos de uso que se pueden plantear son estructurales, derivados de las caracteristicas tecnicas del artefacto y no de capacidades verificadas del modelo. Se indican como escenarios plausibles, no como usos validados.
-
-- Inferencia local en Apple Silicon: al estar en formato MLX safetensors con 8 bits y group size 64, el modelo esta pensado para ejecutarse con la libreria MLX sobre chips de la serie M de Apple, aprovechando la memoria unificada en lugar de VRAM dedicada.
-- Prototipado e investigacion en portatiles o equipos de sobremesa de gama alta: un modelo de ~27.300 millones de parametros en 8 bits ocupa del orden de 27-29 GB de pesos, lo que permite trabajar con el sin clúster de GPU siempre que el equipo disponga de memoria unificada suficiente.
-- Evaluacion comparativa de tecnicas de cuantizacion: el modelo sirve como muestra de la cuantizacion de precision mixta de oQ con group size 64, util para medir degradacion frente al checkpoint sin cuantizar.
-- Reproduccion de pipelines MLX: para desarrolladores que ya tengan codigo con `mlx-lm`, este repositorio se integra como cualquier otro modelo MLX safetensors de su tamano.
-- Generacion de texto general offline: si el modelo base es competente en generacion de texto, el uso en entornos sin conectividad es viable al ejecutarse localmente, sin llamadas a API.
-- Base para cuantizaciones posteriores: los pesos en 8 bits pueden servir de punto de partida para experimentos con otros esquemas de cuantizacion dentro del ecosistema oQ.
+- Escritura creativa asistida en local: el modelo está etiquetado explícitamente para `creative-writing`, por lo que puede emplearse para generar narrativa, diálogos y borradores literarios en un flujo de trabajo sobre Apple Silicon, con la ventaja de privacidad de ejecución local y sin dependencia de API externa.
+- Generación de prosa directa sin planificación visible: configurando `enable_thinking` a `false`, el modelo produce texto directo, adecuado para pipelines de generación de contenido donde no se desea que el modelo emita trazas de razonamiento intermedias.
+- Prototipado de aplicaciones conversacionales en Mac: gracias a la integración con oMLX y al formato MLX safetensors, se puede cargar como LLM en el navegador de modelos de oMLX para desarrollar y probar asistentes conversacionales en inglés sobre hardware Apple.
+- Investigación en cuantización: el repositorio incluye `oq_imatrix_report.json` con la pasada de sensibilidad, ajustes de calibración, cobertura de tensores y fallbacks, lo que lo convierte en un artefacto útil para estudiar el impacto de la cuantización de 8 bits en modelos de ~27B parámetros.
+- Evaluación comparativa de precisión de cuantización: al formar parte de una colección con builds de 2, 3, 3.5, 4, 6 y 8 bits del mismo modelo fuente, permite comparar calidad frente al BF16 de referencia en un mismo conjunto de prompts y jueces.
+- Decodificación especulativa en local: los 29 tensores MTP preservados permiten aprovechar la decodificación multi-token en oMLX, útil para reducir la latencia en generación de texto largo sobre Apple Silicon.
+- Despliegue de un modelo de 27.3B parámetros en estaciones de trabajo Mac: con 27,10 GiB de pesos en 8 bits, es viable en equipos con memoria unificada suficiente, sin necesidad de GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una evaluación de calidad de la cuantización (v1, análisis corregido revisión 2) que compara cada build con la referencia BF16 local sobre 15 prompts, con tres carriles de jueces y ambos órdenes de respuesta, produciendo 90 valoraciones por cuantización. Los jueces puntuaron adherencia a instrucciones, ajuste a la tarea, claridad y control, y criterio de escritura en escala 0-4. Los resultados publicados parcialmente en la información disponible son:
 
-La model card no incluye ninguna metrica (MMLU, HumanEval, GSM8K, MT-Bench u otras), no se aportan comparaciones con el checkpoint sin cuantizar y la busqueda web asociada no devolvio ningun resultado relacionado con el modelo. Los unicos resultados recuperados en la busqueda fueron paginas sobre la region alemana de Mecklenburg-Vorpommern, sin relacion alguna con el repositorio.
+| Condicion | Victorias | Derrotas | Empates | Valoraciones | % victorias | % derrotas | % empates |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| oQ2e | 31 | 58 | 1 | 90 | 34,4 | 64,4 | 1,1 |
+| oQ3.5e | 44 | 42 | 4 | 90 | 48,9 | 46,7 | 4,4 |
+| oQ3e | 54 | 35 | 1 | 90 | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) |
+
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para este modelo ni para su base. El autor advierte que las valoraciones describen una única salida congelada por condición y prompt, que múltiples jueces y órdenes intercambiados no generan muestras de generación independientes, y que no se reportan intervalos de confianza ni significación estadística.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: 29,1 GB de repositorio, coherente con 27.320.697.856 parametros a 8 bits. La memoria necesaria para cargar el modelo es del orden de 28-30 GB solo en pesos.
-- Memoria total estimada para inferencia: aproximadamente 30-36 GB, sumando pesos y cache KV, aunque el consumo de la cache depende de una longitud de contexto que no esta documentada.
-- GPU dedicadas: con 24 GB de VRAM (RTX 4090, RTX 3090) los pesos no entran en 8 bits; harian falta GPUs de 48 GB o mas (A6000, L40S, A100 80 GB, H100). No obstante, al ser un modelo en formato MLX, su uso previsto no es CUDA.
-- Apple Silicon: es la plataforma objetivo. Requiere equipos con memoria unificada superior a 32 GB; un Mac con 36 GB, 48 GB, 64 GB o 96 GB es el escenario natural. En configuraciones de 32 GB o menos el modelo no cargaria completo.
-- GPU de consumo: no cabe en una GPU de consumo de 24 GB en 8 bits.
-- Opciones de despliegue: MLX y `mlx-lm` son las opciones coherentes con el formato. vLLM, TGI, llama.cpp y Ollama no son compatibles directamente con MLX safetensors, salvo conversion previa a otro formato, que el autor no documenta.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada para inferencia: 27,10 GiB de pesos en 8 bits (29.100.362.375 bytes), más overhead de activaciones y KV cache; se recomienda al menos 32 GiB de memoria unificada en Apple Silicon.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada suficiente; el artefacto está diseñado para MLX y oMLX, no para CUDA.
+- Cabe en consumer GPU: no aplica en el sentido habitual; está pensado para Mac con memoria unificada. No se documenta compatibilidad con GPUs NVIDIA consumer.
+- Opciones de despliegue: oMLX 0.7.0.dev2 (runtime de referencia), cargándolo como LLM desde el navegador de modelos de oMLX. No se ha verificado compatibilidad con otros runtimes MLX ni con versiones anteriores de oMLX. No es compatible con llama.cpp, Ollama ni TGI al no ser GGUF.
+- Latencia y throughput: no disponibles. La preservación de tensores MTP sugiere soporte de decodificación especulativa, pero no se publican cifras de rendimiento.
+- Alternativas de menor huella en la misma colección: oQ2e (10,14 GiB), oQ3e (12,22 GiB), oQ3.5e (13,19 GiB), oQ4e (15,21 GiB) y oQ6e (21,39 GiB).
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable, ya que no se identifica el modelo base exacto ni se publican metricas. La unica comparacion posible es contra el propio checkpoint sin cuantizar.
-
-| Modelo | Parametros | Formato | Cuantizacion | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Hemmingway-1-oQ8e-mtp | 27.320.697.856 | MLX safetensors | 8 bits, group size 64 | no disponible | no disponible | publicado, 0 descargas |
-| Checkpoint base (sin cuantizar) | no disponible | no disponible | sin cuantizar | no disponible | no disponible | no identificado en la ficha |
-| Alternativas de ~27-32B en 8 bits | no disponible | no disponible | 8 bits | no disponible | no disponible | no disponibles en la informacion proporcionada |
+| Hemmingway-1-oQ8e-mtp (este) | 27,32B | no disponible | 8 bits oQ8e | Apache 2.0 | MLX safetensors | Hugging Face, 61 descargas |
+| Hemmingway-1-oQ4e-mtp | 27,32B (mismo origen) | no disponible | 4 bits oQ4e (15,21 GiB) | Apache 2.0 | MLX safetensors | Hugging Face |
+| Hemmingway-1-oQ6e-mtp | 27,32B (mismo origen) | no disponible | 6 bits oQ6e (21,39 GiB) | Apache 2.0 | MLX safetensors | Hugging Face |
+| Altworld/Hemmingway-1 (BF16) | 27,32B | no disponible | BF16 | Apache 2.0 | safetensors | Hugging Face |
+
+No se dispone de información sobre modelos de otras familias comparables en parámetros, contexto o rendimiento en la documentación proporcionada. La comparación más directa es con los demás builds de la colección de cuantizaciones del mismo modelo fuente, que comparten revisión, grupo, dtype no cuantizado, calibración y política de preservación de MTP.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia. Sin licencia explicita, no hay autorizacion clara para uso comercial ni para redistribucion; conviene contactar con el autor antes de cualquier uso en produccion.
-- No se identifica el checkpoint base, por lo que no se pueden heredar ni verificar las condiciones de licencia del modelo original, que podrian ser distintas y mas restrictivas.
-- No hay datos de sesgos, alucinacion ni robustez. Al ser un modelo de ~27.300 millones de parametros, es razonable esperar alucinaciones en tareas de conocimiento factual, pero no hay evaluacion publicada que lo cuantifique.
-- No se documenta la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas y calcular el consumo de cache KV.
-- No se documentan los idiomas soportados; no se puede asumir un buen rendimiento en castellano.
-- Al ser una cuantizacion a 8 bits, es esperable cierta degradacion frente al checkpoint original, especialmente en tareas sensibles a la precision numerica (matematicas, codigo). No se publica ninguna medicion de esa perdida.
-- Los pesos fueron reemplazados el 2026-09-20. Cualquier copia descargada antes de esa fecha esta obsoleta y debe volver a descargarse.
-- El formato MLX limita el despliegue al ecosistema Apple Silicon y a `mlx-lm`; no es portable directamente a vLLM, TGI, Ollama o llama.cpp.
-- El repositorio tiene 0 descargas y 0 likes, y no cuenta con pipeline declarado, lo que reduce la trazabilidad y el soporte de la comunidad.
-- La busqueda web no devolvio ningun resultado relevante sobre el modelo, por lo que no existe documentacion externa, paper ni discusion tecnica que permita contrastar la informacion de la model card.
+- No se ha registrado una prueba de humo de generación para esta cuantización; las comprobaciones estructurales no establecen paridad de calidad con el modelo BF16 de origen.
+- La evaluación de calidad publicada es limitada: 15 prompts, una salida congelada por condición, sin intervalos de confianza ni significación estadística, y con una corrección posterior por errores en la decodificación A/B y el emparejamiento de prompts.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos generativos de ~27B parámetros.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Limitaciones de idioma: el modelo declara únicamente inglés (`en`); no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Limitaciones de contexto: la longitud de contexto no está disponible, lo que impide planificar casos de uso con ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribuirse tanto a Altworld (modelo fuente) como a sixstringzen (conversión).
+- Compatibilidad restringida: solo verificada con oMLX 0.7.0.dev2; no se ha comprobado con otros runtimes MLX ni versiones anteriores. No es un archivo GGUF, por lo que no funciona en llama.cpp, Ollama ni TGI.
+- El identificador de modelo registrado y los valores por defecto del runtime pueden variar según la instalación local de oMLX.
+- El fallback conocido en `language_model.lm_head` (8 bits) está documentado y la cobertura estricta de imatrix se desactivó para ese tensor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sixstringzen/Hemmingway-1-oQ8e-mtp
-- Repositorio de la herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
-- Paper, blog o demo del modelo: no disponible
-- Documentacion adicional del autor: no disponible
-- Resultados de busqueda web relevantes: no disponibles (los unicos resultados recuperados corresponden a Mecklenburg-Vorpommern y no guardan relacion con el modelo)
+- Repositorio de la cuantización: https://huggingface.co/sixstringzen/Hemmingway-1-oQ8e-mtp
+- Modelo base: https://huggingface.co/Altworld/Hemmingway-1
+- Colección de cuantizaciones oMLX oQe: https://huggingface.co/collections/sixstringzen/hemmingway-1-omlx-oqe-quantizations-apple-silicon-evidence-6ab06103552bc3c7e9ad8afa
+- Build oQ2e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ2e-mtp
+- Build oQ3e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ3e-mtp
+- Build oQ3.5e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ3.5e-mtp
+- Build oQ4e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ4e-mtp
+- Build oQ6e: https://huggingface.co/sixstringzen/Hemmingway-1-oQ6e-mtp
+- Informe de imatrix: https://huggingface.co/sixstringzen/Hemmingway-1-oQ8e-mtp/blob/main/oq_imatrix_report.json
+- Dataset de benchmark de cuantización: https://huggingface.co/datasets/sixstringzen/hemmingway-1-omlx-quantization-benchmark-v1
+- Registro de corrección del benchmark: https://huggingface.co/datasets/sixstringzen/hemmingway-1-omlx-quantization-benchmark-v1/blob/main/CORRECTION.md
+- Repositorio de oMLX: https://github.com/jundot/omlx

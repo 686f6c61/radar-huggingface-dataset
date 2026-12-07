@@ -5,7 +5,7 @@
   "author": "Velandris",
   "url": "https://huggingface.co/Velandris/Velandris-Qwen3.8-27B-Honesty-RBuild",
   "created_at": "2026-11-20T11:22:19.000Z",
-  "updated_at": "2026-11-21T04:29:24.000Z",
+  "updated_at": "2026-12-06T05:51:08.000Z",
   "license": "velandris",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 92,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": 28457897716,
   "parameters_human": "28.46B",

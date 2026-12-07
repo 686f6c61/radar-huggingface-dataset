@@ -2,91 +2,100 @@
 
 ## Resumen
 
-Qwen2.5-1.5B-MuSiQue-Self-Rewrite-2K-SFT es un ajuste fino (SFT) del modelo Qwen2.5-1.5B-Instruct, desarrollado por el usuario lugman y publicado en Hugging Face. El modelo parte del checkpoint base de Unsloth (unsloth/Qwen2.5-1.5B-Instruct) y ha sido entrenado con la librería Unsloth junto con TRL de Hugging Face, lo que según el autor permitió un entrenamiento aproximadamente dos veces más rápido. El nombre sugiere un ajuste orientado a tareas de reescritura con contexto de 2K tokens, aunque la model card no detalla la composición del dataset de entrenamiento.
+Qwen2.5-1.5B-MuSiQue-Self-Rewrite-2K-SFT es un ajuste fino (SFT) del modelo Qwen2.5-1.5B-Instruct, desarrollado por el usuario lugman. El modelo se entrena sobre 2.000 preguntas multi-salto (multi-hop) del dataset MuSiQue, con 2 y 3 saltos de razonamiento, cuyas soluciones del profesor (generadas por GPT-OSS-120B) fueron reescritas por el propio modelo estudiante. Cuando el estudiante no produjo una reescritura válida, se conservó la solución original del profesor.
 
-Se trata de un transformer decoder-only de la familia Qwen2, con 1.543.714.304 parámetros totales (aproximadamente 1,5 mil millones) y pesos en formato safetensors. El repositorio ocupa 3,1 GB. Es un modelo compacto pensado para generación de texto conversacional, con licencia Apache 2.0 y declarado únicamente para inglés.
+El objetivo es mejorar la capacidad de razonamiento multi-salto y de reescritura de consultas en un modelo pequeño de 1.500 millones de parámetros, un escenario relevante para pipelines de recuperación aumentada (RAG) donde se necesita descomponer preguntas complejas en subpreguntas. La relevancia actual radica en que demuestra una técnica de destilación auto-generada (self-rewrite) sobre un modelo compacto que cabe en hardware de consumo.
 
-Su relevancia práctica radica en que es un modelo pequeño y de licencia permisiva, adecuado para experimentación en hardware de consumo y para tareas de generación de texto donde no se requiere un modelo de gran escala. Al ser un ajuste fino sobre Qwen2.5-1.5B-Instruct, hereda las capacidades del modelo base, aunque la model card no aporta detalles sobre el dataset ni sobre los objetivos concretos del ajuste.
+El modelo mantiene la arquitectura transformer de Qwen2.5, con licencia Apache 2.0 y formato safetensors, entrenado únicamente en inglés. Es un experimento de investigación más que un modelo de propósito general, con descargas moderadas (129) y sin likes, lo que sugiere un uso académico o exploratorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parámetros totales | 1.543.714.304 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el nombre sugiere 2K, no confirmado en la model card) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; el ecosistema Qwen2 admite cuantizaciones GGUF/AWQ/BnB, pero no se documentan en la card) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen2.5) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) sobre unsloth/Qwen2.5-1.5B-Instruct, que a su vez desciende de Qwen2.5-1.5B-Instruct de Alibaba. La arquitectura es la de Qwen2: un transformer decoder-only con atención causal estándar, sin mecanismos híbridos ni atención lineal. El número exacto de capas, dimensiones ocultas y cabezas de atención no se especifica en la información disponible, aunque corresponden a la configuración estándar de Qwen2.5-1.5B.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.543 millones de parametros con atencion causal estandar. El ajuste fino se realiza sobre 2.000 preguntas de MuSiQue (2 y 3 saltos), un dataset de razonamiento multi-salto que requiere encadenar evidencia de multiples pasajes. La innovacion principal es el esquema "self-rewrite": las soluciones del profesor (GPT-OSS-120B) fueron reescritas por el propio estudiante Qwen2.5-1.5B; cuando el estudiante no genero una reescritura valida, se uso la solucion del profesor. Esto produce un dataset de destilacion parcialmente auto-generado, con semilla de entrenamiento 3407.
 
-El entrenamiento se realizó con Unsloth y TRL, según indica el autor, con una aceleración aproximada de 2x respecto al entrenamiento convencional. No se detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El nombre del modelo ("MuSiQue-Self-Rewrite-2K-SFT") sugiere un ajuste orientado a tareas de reescritura sobre el dataset MuSiQue con ventanas de 2K tokens, pero esta interpretación no está confirmada en la model card.
+El dataset de entrenamiento es `lugman/MuSiQue-Qwen2.5-1.5B-GPT-OSS-120B-Rewrites`, configuracion `self-rewrite`. El entrenamiento duro tres epocas; las ramas `epoch-1` y `epoch-2` contienen los pesos tras la primera y segunda epoca. No se especifica si hubo RLHF o DPO adicional, ni el numero total de tokens de entrenamiento. No se mencionan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento básico y respuesta a instrucciones, según las capacidades del checkpoint Instruct original.
-- Posible especialización en tareas de reescritura y reformulación de texto, a juzgar por el nombre del modelo (no confirmado en la card).
-- Soporte de tool calling y function calling: no documentado en esta ficha; el modelo base Qwen2.5-Instruct lo soporta, pero no se confirma que se conserve tras el ajuste.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este ajuste.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma declarada.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de texto y razonamiento multi-salto (2 y 3 saltos) sobre preguntas de MuSiQue.
+- Reescritura de consultas (query rewriting) para descomposicion de preguntas complejas.
+- Razonamiento matematico basico (MATH accuracy 42,1 %).
+- Generacion de codigo (MBPP pass rate 42,7 %).
+- Seguimiento de instrucciones (IFEval accuracy 34,4 %).
+- Razonamiento cientifico (ARC-Challenge accuracy 69,9 %).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcial, orientado a multi-hop de QA.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: no se documentan modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Reescritura y paráfrasis de textos cortos: el nombre del modelo sugiere un ajuste específico para reformular contenido en inglés; útil para normalizar textos, resumir o adaptar tono en pipelines de preprocesamiento.
-- Generación de texto en prototipos y demos: al ser un modelo de 1,5B con licencia Apache 2.0, permite iterar rápidamente en aplicaciones de chat o generación sin costes de licencia.
-- Chatbots ligeros en inglés: puede gestionar conversaciones multi-turno simples en entornos con recursos limitados, aunque la ventana de contexto efectiva no está confirmada.
-- Ajuste fino posterior (fine-tuning) como base: al ser un checkpoint SFT pequeño, sirve como punto de partida para especializaciones adicionales en tareas concretas con datasets propios.
-- Evaluación de técnicas de entrenamiento: útil para investigadores que quieran reproducir o comparar pipelines de SFT con Unsloth y TRL sobre modelos Qwen2.
-- Despliegue en hardware de consumo para pruebas: con 1,5B parámetros, cabe en GPUs de gama media y permite experimentar con cuantizaciones y servidores de inferencia locales.
-- Generación de datos sintéticos a pequeña escala: puede emplearse para producir textos de entrenamiento o aumentación de datos en inglés, siempre con revisión humana.
+- Descomposicion de preguntas en pipelines RAG: el modelo reescribe una pregunta multi-salto en subpreguntas, lo que permite recuperar pasajes independientes y encadenar respuestas; su entrenamiento especifico en MuSiQue lo hace adecuado para esta tarea.
+- Investigacion academica sobre destilacion auto-generada: sirve como referencia para estudiar el esquema self-rewrite con un profesor grande (GPT-OSS-120B) y un estudiante de 1,5B.
+- Evaluacion de razonamiento multi-salto en entornos con recursos limitados: al caber en GPU de consumo, permite reproducir experimentos de MuSiQue sin infraestructura de datacenter.
+- Generacion de codigo en prototipos: con un pass rate de 42,7 % en MBPP, es util para tareas de autocompletado sencillas, no para produccion critica.
+- Filtrado y anotacion de datasets de QA: puede generar reescrituras de preguntas para aumentar datos de entrenamiento de otros modelos.
+- Educacion y tutoria automatizada en ingles: responde preguntas de matematicas y ciencia con una accuracy moderada (42,1 % en MATH, 69,9 % en ARC-Challenge), adecuado para ejercicios de nivel basico-medio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Media de tres ejecuciones de evaluacion, en porcentaje.
+
+| Benchmark | Puntuacion |
+|---|---|
+| MuSiQue (F1) | 39,0 |
+| MuSiQue (exact match) | 30,2 |
+| MATH (accuracy) | 42,1 |
+| IFEval (accuracy) | 34,4 |
+| ARC-Challenge (accuracy) | 69,9 |
+| MBPP (pass rate) | 42,7 |
+
+No se proporcionan resultados comparativos con el modelo base Qwen2.5-1.5B-Instruct ni con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 4-6 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 1,6-2 GB para pesos.
-- VRAM estimada en cuantización de 4 bits: alrededor de 1-1,5 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4070); A100/H100 no son necesarias para este tamaño, aunque pueden usarse para servir muchas peticiones concurrentes.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 6 GB o más; también puede ejecutarse en CPU con llama.cpp u Ollama si se dispone de pesos GGUF (no publicados en este repo).
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM; para CPU o GPUs pequeñas sería necesario convertir los pesos a GGUF para llama.cpp u Ollama, ya que el repo solo contiene safetensors.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para pesos (1.543 M parametros x 2 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 1,6 GB; en 4 bits: aproximadamente 0,8 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100, H100.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas (RTX 3060 6GB, RTX 4060 8GB, etc.).
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp (requiere conversion a GGUF), Ollama (requiere conversion).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen2.5-1.5B-MuSiQue-Self-Rewrite-2K-SFT | 1,54B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct (modelo base) | 1,54B | 32.768 tokens (según especificación de Qwen2.5) | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B Instruct | 1,24B | 128K tokens | Llama 3.2 Community License | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7B | 8K tokens | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-MuSiQue-Self-Rewrite-2K-SFT | 1.543 M | No disponible | Apache 2.0 | Ajuste fino especifico en MuSiQue |
+| Qwen2.5-1.5B-Instruct | 1.543 M | No disponible | Apache 2.0 | Modelo base, uso general |
+| Qwen2.5-1.5B | 1.543 M | No disponible | Apache 2.0 | Modelo preentrenado base |
 
-La comparación con el modelo base es la más directa: este ajuste parte de Qwen2.5-1.5B-Instruct y no documenta mejoras medibles sobre él. Frente a Llama 3.2 1B o SmolLM2-1.7B, comparte categoría de tamaño y licencia permisiva (salvo la licencia comunitaria de Llama), pero carece de benchmarks publicados que permitan situarlo.
+No se dispone de datos de rendimiento del modelo base ni de alternativas en la informacion proporcionada para una comparativa cuantitativa. La comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni evaluaciones que permitan verificar la calidad del ajuste frente al modelo base.
-- La model card es mínima: no detalla el dataset de entrenamiento, el número de tokens, la composición de MuSiQue ni el objetivo exacto del ajuste.
-- Riesgo de alucinación inherente a los modelos de 1,5B, especialmente en tareas de razonamiento complejo o conocimiento factual.
-- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Ventana de contexto: no confirmada; el nombre sugiere 2K tokens, lo que limitaría conversaciones largas y documentos extensos.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un ajuste fino sobre Qwen2.5 conviene revisar también las condiciones del modelo base original.
-- Al ser un ajuste de un usuario individual con 0 descargas y 0 likes, no hay evidencia de uso en producción ni validación por la comunidad.
-- No se documenta soporte de tool calling ni de agentes tras el ajuste; no asumir que se conservan las capacidades del modelo base.
-- Para producción, se recomienda evaluar el modelo frente al base Qwen2.5-1.5B-Instruct y considerar el uso del checkpoint original si no se necesita la especialización en reescritura.
+- Entrenado exclusivamente en ingles; no soporta castellano ni otros idiomas de forma fiable.
+- Especializado en MuSiQue y razonamiento multi-salto; su rendimiento en tareas generales puede degradarse respecto al modelo base.
+- Riesgo de alucinacion inherente a modelos de 1,5B, especialmente en matematicas y codigo (accuracy 42,1 % en MATH, 42,7 % en MBPP).
+- IFEval bajo (34,4 %), lo que indica seguimiento de instrucciones limitado.
+- Sesgos conocidos: no documentados en la informacion proporcionada; hereda los sesgos de Qwen2.5-1.5B-Instruct y de los datos de MuSiQue.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo es un experimento de investigacion sin garantias de calidad en produccion.
+- El esquema self-rewrite puede introducir errores propagados del estudiante en el dataset de entrenamiento.
+- No se documentan restricciones adicionales de uso ni caveats de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-MuSiQue-Self-Rewrite-2K-SFT
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Librería TRL de Hugging Face: https://github.com/huggingface/trl
+- Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-MuSiQue-Self-Rewrite-2K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/MuSiQue-Qwen2.5-1.5B-GPT-OSS-120B-Rewrites
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

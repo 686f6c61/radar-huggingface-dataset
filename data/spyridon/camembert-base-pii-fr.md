@@ -2,115 +2,110 @@
 
 ## Resumen
 
-CamemBERT French PII NER es un modelo de clasificación de tokens (token classification) afinado a partir de `almanach/camembert-base`, un transformer de estilo RoBERTa con arquitectura encoder-only y aproximadamente 111 millones de parámetros, especializado en francés. Su propósito es detectar información personal identificable (PII) en texto en francés, cubriendo 56 tipos de entidad que se traducen en 113 etiquetas en formato BIO. Lo desarrolla el usuario Spyridon y se distribuye bajo licencia MIT.
+CamemBERT French PII NER es un modelo de clasificación de tokens (reconocimiento de entidades nombradas, NER) especializado en la detección de información personal identificable (PII) en textos en francés. Lo desarrolla el usuario Spyridon y se obtiene mediante ajuste fino del modelo base `almanach/camembert-base`, un transformer de estilo RoBERTa con 111 millones de parámetros entrenado originalmente sobre corpus franceses. El modelo resuelve un problema concreto: localizar y etiquetar 56 tipos de entidades sensibles (nombres, correos, teléfonos, IBAN, tarjetas de crédito, direcciones, identificadores cripto, etc.) para permitir la anonimización y el redactado automático de documentos.
 
-El problema que resuelve es la anonimización y el redactado automático de documentos: en lugar de depender de expresiones regulares frágiles, el modelo identifica entidades como nombres, correos, teléfonos, direcciones, IBAN, números de tarjeta, criptodirecciones y atributos personales de forma contextual. Esto lo hace relevante para pipelines de cumplimiento normativo (RGPD), tratamiento de documentos legales, sanitarios o financieros, y preprocesado de datos antes de alimentar otros sistemas.
+La relevancia práctica del modelo radica en su taxonomía amplia y en su orientación deliberada hacia el recall: prefiere sobrerredactar antes que dejar escapar PII, un sesgo conservador adecuado para flujos de cumplimiento normativo (RGPD). Frente a los modelos NER genéricos, aquí las etiquetas están diseñadas específicamente para tareas de privacidad, con 113 etiquetas BIO derivadas de 56 tipos de entidad.
 
-El modelo se entrenó sobre el subconjunto en francés del dataset `ai4privacy/pii-masking-200k` (61.958 ejemplos) durante 3 épocas en una única GPU NVIDIA A10G, con una longitud máxima de secuencia de 128 tokens. En evaluación dentro de la misma distribución sintética alcanza un F1 de 0.94, mientras que en un conjunto fuera de distribución (`TheoDB/french-pii-eval`) cae a un F1 de 0.65, con un sesgo deliberado hacia el recall (0.87) frente a la precisión (0.51).
+Se trata de un modelo pequeño (110 millones de parámetros, repositorio de 0,4 GB), ligero y desplegable en hardware modesto, con licencia MIT, lo que facilita su integración en pipelines de anonimización en producción. Su limitación principal es que solo cubre francés y que su rendimiento fuera de la distribución sintética de entrenamiento cae de forma notable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only estilo RoBERTa (CamemBERT) |
-| Parametros totales | 110.118.257 (segun safetensors); 111M segun model card |
+| Arquitectura | Transformer encoder de estilo RoBERTa (CamemBERT base) |
+| Parametros totales | 110.118.257 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens maximos del modelo base; entrenado con max_seq_length 128 |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en safetensors) |
-| Idiomas soportados | frances (fr) |
+| Longitud de contexto | 128 tokens (max sequence length usada en entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; admite cuantización estándar vía herramientas externas) |
+| Idiomas soportados | francés (fr) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tarea | token-classification (NER, esquema BIO) |
-| Numero de etiquetas | 56 tipos de entidad, 113 etiquetas BIO |
-| Modelo base | almanach/camembert-base |
-| Pipeline HF | token-classification |
-| Tamano del repo | 0.4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base CamemBERT, un transformer encoder-only con atención bidireccional completa, equivalente en diseño a RoBERTa pero preentrenado sobre corpus en francés. Sobre esa base se añadió una cabeza de clasificación de tokens para resolver una tarea de NER supervisada con esquema BIO, con 113 etiquetas correspondientes a 56 tipos de entidad. Al ser un encoder puro, no dispone de generación autoregresiva; su salida es una etiqueta por token.
+El modelo parte de `almanach/camembert-base`, un encoder transformer de tipo RoBERTa adaptado al francés con 111 millones de parámetros. Sobre esa base se aplica una cabeza de clasificación de tokens para resolver una tarea NER con esquema BIO: 56 tipos de entidad que se traducen en 113 etiquetas BIO. La taxonomía cubre nombres, datos de contacto, direcciones, identificadores financieros y fiscales, fechas, direcciones cripto, atributos personales y credenciales.
 
-El afinado se realizó sobre el subconjunto en francés de `ai4privacy/pii-masking-200k`, con 61.958 ejemplos sintéticos. Los hiperparámetros fueron: 3 épocas, batch size 16 con acumulación de gradiente de 2, learning rate 5e-5, weight decay 0.01 y longitud máxima de secuencia de 128 tokens, sobre una sola GPU NVIDIA A10G. La model card no menciona el uso de RLHF, DPO ni ninguna innovación arquitectónica adicional más allá del propio afinado supervisado. La innovación práctica reside en la amplitud de la taxonomía de PII (criptomonedas, credenciales de tarjeta, BIC/IBAN, MAC/IP, atributos físicos, etc.) y en el sesgo explícito hacia el recall para priorizar la seguridad del redactado.
+El ajuste fino se realizó sobre el subconjunto francés del dataset `ai4privacy/pii-masking-200k`, con 61.958 ejemplos. Los hiperparámetros fueron 3 épocas, batch size 16 con acumulación de gradiente de 2, learning rate 5e-5, weight decay 0,01 y longitud máxima de secuencia de 128 tokens. El entrenamiento se ejecutó en una única GPU NVIDIA A10G. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa; es un ajuste fino supervisado convencional de clasificación de tokens.
 
 ## Capacidades
 
-- Detección de entidades PII en francés sobre 56 tipos, agrupados en: nombres, contacto, dirección, identificadores y números, fechas, criptomonedas, atributos personales y otros (contraseñas, importes, divisas).
-- Etiquetado a nivel de token con esquema BIO y agregación de spans mediante `aggregation_strategy="simple"` en el pipeline de Hugging Face.
-- Reconocimiento de entidades sensibles como `IBAN`, `CREDITCARDNUMBER`, `CREDITCARDCVV`, `SSN`, `PASSWORD`, `PIN`, `BITCOINADDRESS`, `ETHEREUMADDRESS`, `LITECOINADDRESS`, `VEHICLEVIN`, `MAC`, `IPV4`, `IPV6`.
-- Atributos personales: `AGE`, `GENDER`, `SEX`, `EYECOLOR`, `HEIGHT`, `JOBTITLE`, `JOBAREA`, `JOBTYPE`, `COMPANYNAME`.
-- Integración con pipelines de redacción de PDF: la model card menciona un pipeline complementario que mapea los spans detectados de vuelta a las cajas de palabra del PDF y aplica anotaciones de redacción.
-- No soporta generación de texto, tool calling, function calling, agentes ni razonamiento multi-paso, ya que es un modelo discriminativo encoder-only.
-- No dispone de capacidades multimodales (visión, audio) ni de modo de razonamiento ("thinking mode").
-- Capacidad multilingüe: solo francés.
+- Detección de PII en francés con 56 tipos de entidad y 113 etiquetas BIO.
+- Reconocimiento de nombres (nombre, apellido, segundo nombre, prefijo, nombre de usuario).
+- Detección de datos de contacto (email, teléfono, IMEI, URL, IP, IPv4, IPv6, MAC, user agent).
+- Detección de direcciones (calle, ciudad, región, código postal, número de edificio, condado, dirección secundaria, coordenadas GPS, dirección ordinal).
+- Identificadores y números sensibles (número de cuenta, IBAN, SSN, tarjeta de crédito, CVV, emisor de tarjeta, VIN, matrícula, BIC, número enmascarado, PIN).
+- Fechas y horas (fecha, fecha de nacimiento, hora).
+- Direcciones cripto (Bitcoin, Ethereum, Litecoin).
+- Atributos personales (edad, género, sexo, color de ojos, altura, puesto de trabajo, área y tipo de empleo, empresa).
+- Otras entidades (contraseña, importe, moneda y símbolos de moneda).
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades multimodales: es un modelo exclusivamente de clasificación de tokens.
 
 ## Casos de uso
 
-- Anonimización de documentos legales: el modelo etiqueta nombres, direcciones, IBAN y números de identificación en contratos y expedientes antes de archivarlos o compartirlos, reduciendo el riesgo de incumplimiento del RGPD.
-- Redacción de PDF: combinado con el pipeline de mapeo de spans a cajas de palabra, permite enmascarar automáticamente PII en documentos escaneados o nativos antes de su publicación.
-- Preprocesado de datos sanitarios: detección de `DOB`, `PHONENUMBER`, `EMAIL` y `SSN` para desidentificar historiales clínicos en francés antes de usarlos en investigación.
-- Filtrado en atención al cliente: identificación de datos personales en transcripciones o correos entrantes para redactarlos antes de enviarlos a sistemas externos o a proveedores.
-- Cumplimiento en servicios financieros: detección de `CREDITCARDNUMBER`, `IBAN`, `BIC` y `ACCOUNTNUMBER` en logs y documentos, utiles para auditorías de fuga de datos.
-- Enriquecimiento de pipelines de datos: extracción de entidades estructuradas (fechas, importes, divisas, ubicaciones) para alimentar bases de datos o motores de búsqueda a partir de texto libre.
-- Moderación o saneado de contenido generado por usuarios: marcado de datos personales antes de almacenar o mostrar comentarios en plataformas en francés.
-- Análisis forense de documentos: localización de criptodirecciones y credenciales en material incautado o investigado.
+- Anonimización de documentos PDF y ofimáticos: el modelo detecta spans de PII que un pipeline complementario mapea a las cajas de palabras del PDF y aplica anotaciones de redacción, tal como describe el autor en su pipeline asociado.
+- Cumplimiento del RGPD en atención al cliente: procesar transcripciones o correos entrantes para localizar datos personales antes de almacenarlos o compartirlos con terceros, aprovechando el sesgo hacia el recall para minimizar fugas.
+- Limpieza de datasets para entrenamiento: filtrar o enmascarar PII en corpus franceses antes de usarlos en el entrenamiento de modelos, con la ventaja de una taxonomía granular que distingue entre email, teléfono, IBAN o direcciones cripto.
+- Redacción de registros financieros: detectar IBAN, números de tarjeta, BIC, CVV y PIN en extractos o tickets para su publicación o compartición segura.
+- Enmascaramiento en logs y telemetría: identificar IP, MAC, user agent y credenciales en registros de aplicaciones antes de enviarlos a sistemas de observabilidad o almacenamiento a largo plazo.
+- Preprocesado para revisión legal o sanitaria: localizar nombres, fechas de nacimiento y datos de contacto en expedientes antes de la revisión por terceros, reduciendo la exposición de información sensible.
+- Enriquecimiento de herramientas DLP: integrar el modelo como componente de un sistema de prevención de pérdida de datos para clasificar y etiquetar contenido francés en tiempo real, dado su bajo coste computacional.
 
 ## Benchmarks y rendimiento
 
+Datos publicados por el autor en la model card:
+
 | Conjunto de evaluacion | Precision | Recall | F1 |
 |---|---|---|---|
-| Held-out interno (misma distribucion sintetica) | 0.94 | 0.95 | 0.94 |
-| Out-of-distribution `TheoDB/french-pii-eval` (8 clases, span exact match) | 0.51 | 0.87 | 0.65 |
+| Split held-out (misma distribucion sintetica) | 0,94 | 0,95 | 0,94 |
+| Out-of-distribution (`TheoDB/french-pii-eval`, taxonomia de 8 clases, span exact match) | 0,51 | 0,87 | 0,65 |
 
-F1 por clase en `TheoDB/french-pii-eval`:
+F1 por clase en el conjunto out-of-distribution:
 
 | Clase | F1 |
 |---|---|
-| private_email | 0.93 |
-| private_date | 0.82 |
-| private_phone | 0.76 |
-| private_address | 0.72 |
-| account_number | 0.68 |
-| private_person | 0.63 |
-| private_url | 0.37 |
-| secret | 0.33 |
+| private_email | 0,93 |
+| private_date | 0,82 |
+| private_phone | 0,76 |
+| private_address | 0,72 |
+| account_number | 0,68 |
+| private_person | 0,63 |
+| private_url | 0,37 |
+| secret | 0,33 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no son aplicables a un modelo NER.
 
 ## Requisitos de hardware
 
-- Inferencia en FP32: aproximadamente 440 MB de pesos (110M parametros), mas activaciones; cabe en CPU.
-- Inferencia en FP16: aproximadamente 220 MB; apto para cualquier GPU consumer.
-- Inferencia en INT8: aproximadamente 110 MB; ejecutable en CPU y en GPUs integradas.
-- GPUs recomendadas: cualquier GPU con al menos 2 GB de VRAM; probado por el autor en NVIDIA A10G para entrenamiento, lo que no implica requisitos similares en inferencia.
-- Cabe en GPU consumer: si, en cualquier modelo moderno (GTX 1060 6GB, RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: pipeline `transformers` de Hugging Face; compatible con exportaciones a ONNX y TorchScript; desplegable vía Text Embeddings Inference no aplica (no es embedding), pero si mediante inferencia generica con `transformers`, ONNX Runtime o TorchServe. No se documenta soporte especifico de vLLM (modelo encoder-only) ni de llama.cpp/Ollama (requieren formato GGUF no publicado).
-- Latencia y throughput estimados: no disponible. Se desconoce cualquier cifra publicada de latencia o tokens por segundo.
+- VRAM estimada para inferencia: en torno a 0,5 GB en fp32 para los 110 millones de parámetros; menos de 0,3 GB en fp16 o int8.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el entrenamiento se realizó en una NVIDIA A10G. Para inferencia, una T4, L4 o incluso CPU son suficientes.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4060, GTX 1650, etc.) e incluso en CPU con latencias aceptables para lotes pequeños.
+- Opciones de despliegue: pipeline de `transformers`, servidores de inferencia como TGI o vLLM (soporte de clasificación de tokens), y exportación a ONNX para entornos ligeros.
+- Latencia y throughput: no se han publicado datos concretos en la información disponible; por el tamaño del modelo, se espera un throughput alto en GPU y decenas de milisegundos por secuencia de 128 tokens en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de benchmarks ni datos comparativos publicados para modelos equivalentes de deteccion de PII en frances en la informacion proporcionada. Como referencia de categoria, podrian considerarse variantes de CamemBERT afinadas para NER general o modelos multilinguales tipo XLM-R, pero no hay datos verificables en la informacion disponible para establecer la comparacion.
+| Modelo | Parametros | Contexto | Idiomas | Tarea | Licencia |
+|---|---|---|---|---|---|
+| Spyridon/camembert-base-pii-fr | 110 M | 128 | fr | NER PII (56 tipos) | MIT |
+| almanach/camembert-base | 111 M | no disponible en la informacion | fr | Modelo base (MLM) | MIT |
+| Modelos NER multilingues genericos (p. ej. XLM-R base) | ~278 M | 512 | multilingue | NER generico | MIT |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Spyridon/camembert-base-pii-fr | 110M | 128 (entrenado) / 512 (base) | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparación con alternativas concretas de NER PII en francés no está disponible en la información proporcionada. Frente al modelo base, este ajuste añade la cabeza de clasificación y la taxonomía específica de privacidad; frente a un NER genérico multilingüe, ofrece etiquetas mucho más granulares para PII pero limita el idioma al francés.
 
 ## Limitaciones y advertencias
 
-- Sesgo hacia el recall: en distribuciones fuera del entrenamiento, la precision cae a 0.51, lo que implica un numero elevado de falsos positivos. Es intencionado para tareas de anonimizacion, pero inadecuado si se busca extraccion precisa.
-- Degradacion fuera de distribucion: el F1 pasa de 0.94 en el held-out sintetico a 0.65 en `TheoDB/french-pii-eval`, con clases especialmente debiles como `private_url` (0.37) y `secret` (0.33).
-- Dependencia de datos sinteticos: el entrenamiento se realizo sobre PII generada sinteticamente, lo que puede no reflejar la distribucion real de documentos franceses (formatos de direccion, numeros de telefono o IBAN reales).
-- Longitud de contexto efectiva limitada: aunque el modelo base soporta hasta 512 tokens, el entrenamiento se hizo con max_seq_length 128; no se documenta el comportamiento en secuencias mas largas.
-- Solo frances: no cubre otros idiomas ni variantes regionales fuera del frances.
-- Riesgo de alucinacion: al ser un modelo de clasificacion de tokens no genera texto, por lo que el riesgo de alucinacion se manifiesta como etiquetado incorrecto de spans (falsos positivos o negativos), no como contenido inventado.
-- Sesgos potenciales: no se documenta analisis de sesgos por genero, origen o edad en la deteccion de entidades como `GENDER`, `SEX` o nombres propios.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias ni soporte.
-- Sin garantias de produccion: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, con fecha de creacion y actualizacion en 2026; no hay evidencia de uso en produccion ni de validacion externa.
-- Redaccion de PDF: la funcionalidad de redaccion depende de un pipeline complementario no incluido en el repositorio del modelo, por lo que no es utilizable de forma autonoma para ese fin.
+- Solo soporta francés; no está entrenado ni evaluado para otros idiomas.
+- La caída de rendimiento out-of-distribution es significativa: F1 de 0,65 frente a 0,94 en distribución, con clases débiles como `secret` (0,33) y `private_url` (0,37).
+- El modelo sobrerredacta (recall 0,87 frente a precision 0,51 fuera de distribución), lo que puede generar falsos positivos y requerir revisión humana en flujos sensibles a la precisión.
+- Entrenado sobre datos sintéticos (`ai4privacy/pii-masking-200k`), lo que puede introducir sesgos de distribución y limitar la generalización a texto real.
+- Riesgo de alucinación de entidades: puede etiquetar como PII fragmentos que no lo son, especialmente en dominios alejados del corpus de entrenamiento.
+- Longitud máxima de secuencia de 128 tokens en entrenamiento; documentos largos deben dividirse en fragmentos, con el riesgo de perder entidades a caballo entre fragmentos.
+- Licencia MIT: permite uso comercial sin restricciones adicionales, pero no exime del cumplimiento del RGPD ni de validar el modelo en el dominio concreto de producción.
+- No es un modelo generativo: no puede explicar sus decisiones ni razonar sobre el contexto; su salida es únicamente un etiquetado de spans.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/Spyridon/camembert-base-pii-fr
+- Modelo en Hugging Face: https://huggingface.co/Spyridon/camembert-base-pii-fr
 - Modelo base: https://huggingface.co/almanach/camembert-base
 - Dataset de entrenamiento: https://huggingface.co/datasets/ai4privacy/pii-masking-200k
-- Dataset de evaluacion out-of-distribution: https://huggingface.co/datasets/TheoDB/french-pii-eval
+- Dataset de evaluación out-of-distribution: https://huggingface.co/datasets/TheoDB/french-pii-eval

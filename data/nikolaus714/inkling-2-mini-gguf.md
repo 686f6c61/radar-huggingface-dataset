@@ -2,90 +2,104 @@
 
 ## Resumen
 
-Inkling 2 Mini GGUF es una distribución cuantizada del modelo multimodal Inkling 2 Mini desarrollado por Thinking Machines. Se trata de un modelo de mezcla de expertos (MoE) con 26.400 millones de parámetros totales que incorpora una innovación arquitectónica poco habitual: las capas intermedias se ejecutan tres veces por token (denominada internamente `inkling2_loop`). El modelo acepta entradas de imagen y texto, lo que lo sitúa en la categoría image-text-to-text.
+Inkling 2 Mini GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal Inkling 2 Mini, desarrollado por Thinking Machines. Se trata de un modelo de mezcla de expertos (MoE) con 26.070.385.152 parametros totales y una arquitectura poco habitual denominada "looped mixture of experts": las capas intermedias se ejecutan tres veces por cada token procesado, lo que incrementa la profundidad efectiva del calculo sin aumentar el numero de parametros. El modelo acepta entrada de texto e imagen (pipeline image-text-to-text) y esta pensado para conversacion y uso general.
 
-Esta ficha concreta, publicada por el usuario nikolaus714, ofrece dos cuantizaciones GGUF del modelo base (Q2_K de 10,86 GB y Q4_K_M de 17,48 GB) más un proyector de visión F16 independiente de 639 MB. El objetivo es permitir la ejecución del modelo en hardware de consumo mediante llama.cpp, algo imposible con los pesos originales en NVFP4/MXFP8.
+Esta distribucion concreta, publicada por el usuario nikolaus714, ofrece dos cuantizaciones del modelo de lenguaje (Q2_K y Q4_K_M) mas un proyector de vision independiente en F16, lo que permite ejecutar el modelo con llama.cpp y Ollama en hardware de consumo. Es relevante porque pone al alcance de equipos con GPU de gama alta consumer un modelo MoE multimodal de 26.000 millones de parametros que, en su version original, requiere formatos de pesos NVFP4/MXFP8.
 
-La relevancia actual radica en que Thinking Machines apuesta por arquitecturas con cómputo recurrente en lugar de escalar únicamente el número de parámetros, y esta distribución facilita la evaluación práctica de dicha arquitectura en equipos locales con GPU NVIDIA. La licencia Apache 2.0 elimina restricciones de uso comercial.
+La licencia Apache 2.0 del modelo base y de esta distribucion facilita el uso comercial, y la disponibilidad de tags listos para Ollama reduce la friccion de despliegue. El autor verifico ambas cuantizaciones con una prueba sintetica de 24 comprobaciones sobre una NVIDIA L4, cubriendo generacion de codigo, llamadas a herramientas, preguntas cortas y lectura de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con bucle en capas intermedias (`inkling2_loop`), transformer multimodal |
-| Parametros totales | 26.070.385.152 (26,4B) |
+| Arquitectura | Mezcla de expertos (MoE) con capas intermedias en bucle ("looped MoE"), transformer multimodal con proyector de vision |
+| Parametros totales | 26.070.385.152 (26,07 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `-c 4096`) |
-| Tipos de cuantizacion | Q2_K (10,86 GB), Q4_K_M (17,48 GB); proyector de visión F16 (639 MB) |
+| Longitud de contexto | no disponible en la model card (la prueba de referencia uso 4.096 tokens) |
+| Tipos de cuantizacion | Q2_K (10,86 GB) y Q4_K_M (17,48 GB); proyector de vision en F16 (639 MB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); origen BF16 derivado de checkpoint mixto NVFP4/MXFP8 |
+| Formato de pesos | GGUF (llama.cpp); modelo base original en NVFP4/MXFP8 mixto |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 26,4B parámetros totales en el que las capas centrales se ejecutan tres veces por token, un esquema de cómputo recurrente que incrementa la profundidad efectiva sin aumentar el número de parámetros. Incorpora además un codificador de visión y proyector para entrada de imágenes, empaquetado por separado en el GGUF (`mmproj-Inkling-2-Mini-F16.gguf`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo base es un MoE multimodal de 26,07 mil millones de parametros en el que las capas intermedias se ejecutan tres veces por token, un esquema de "looping" que repite bloques del transformer para aumentar la capacidad de razonamiento sin escalar el numero de parametros. La parte de vision se implementa mediante un proyector independiente que se distribuye como archivo F16 separado (mmproj) y que debe cargarse junto al modelo de lenguaje para procesar imagenes. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La cadena de cuantización es relevante para evaluar la fidelidad de estos pesos: los GGUF de este repositorio se generaron con `llama-quantize` a partir del BF16 publicado por ggml-org (revisión `db61c5b492a6a034d986328d28274af0a439aa6c`), que a su vez es un upcast del checkpoint original mixto NVFP4/MXFP8, no una versión en precisión completa. Se usaron presets estándar sin matriz de importancia; Q2_K mantiene algunos tensores en mayor precisión, con 24 tensores que requirieron cuantización de respaldo. El proyector F16 proviene de InterpreticAI (revisión `0aba1d7193f6bf28fd24c68b0628166f7e2ddbe8`) y no fue generado por el proceso de cuantización del modelo de lenguaje.
+La cadena de cuantizacion es relevante para interpretar la calidad: los GGUF de este repositorio se generaron con `llama-quantize` a partir del GGUF BF16 publicado por ggml-org, que a su vez es una conversion ascendente del checkpoint original mixto NVFP4/MXFP8, no de un original en precision completa. Se usaron presets estandar Q2_K y Q4_K_M sin matriz de importancia; en Q2_K, 24 tensores requirieron cuantizacion de respaldo a mayor precision. El proyector F16 proviene de otra distribucion (InterpreticAI) y no del proceso de cuantizacion del modelo de lenguaje. Los metadatos y el listado de tensores se verificaron con llama.cpp b12612.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (etiqueta `conversational`).
-- Comprensión de imágenes y respuesta en texto (pipeline image-text-to-text).
-- Razonamiento y respuesta a instrucciones mediante plantilla Jinja (`--jinja` en llama.cpp).
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su exposición como API.
-- Soporte de tool calling: no validado en esta distribución según el autor.
-- Capacidades de agente y razonamiento multi-paso: no validadas en esta distribución.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Entrada de imagen (image-text-to-text) mediante el proyector F16: descripcion de imagenes y lectura de contenido visual, incluida la lectura de digitos en capturas de pantalla segun la prueba del autor.
+- Llamada a herramientas / function calling: la prueba de referencia evaluo nombre de funcion y argumentos parseados en tareas de consulta de facturas.
+- Razonamiento de varios pasos y uso como agente conversacional, aunque sin datos publicados de rendimiento en tareas agenticas complejas.
+- Generacion de codigo: la prueba sintetica incluyo prediccion de salida de Python con 6/6 aciertos en ambas cuantizaciones.
+- Capacidades multilingues: no disponible.
+- No se documentan modos especiales como thinking mode, audio u otras modalidades mas alla de texto e imagen.
 
 ## Casos de uso
 
-- Asistente visual local: desplegar el modelo con `llama-server` y el proyector F16 para responder preguntas sobre capturas de pantalla, diagramas o fotografías sin enviar datos a la nube, usando Q4_K_M en una GPU de 24 GB con offload parcial.
-- Procesamiento de documentos con imágenes: extraer información de facturas, gráficos o formularios escaneados combinando entrada visual y contexto textual en una única llamada.
-- Prototipado de agentes con tool calling: aunque no validado, la plantilla Jinja y la compatibilidad con endpoints permiten experimentar con function calling en un servidor OpenAI-compatible local antes de migrar a producción.
-- Evaluación de arquitecturas recurrentes: investigadores pueden comparar el comportamiento de las capas con bucle triple frente a transformers convencionales del mismo tamaño usando las cuantizaciones Q2_K y Q4_K_M como referencia de coste-calidad.
-- Despliegue en estaciones de trabajo con GPU de consumo: Q2_K (10,86 GB) más el proyector permite intentar carga completa en GPUs de 16 GB, con la advertencia de que el autor no garantiza el offload total.
-- Chat multimodal conversacional: servir una interfaz web local en `http://127.0.0.1:8080` con llama.cpp para conversaciones que alternan texto e imágenes adjuntas.
-- Integración en pipelines de CI/CD para pruebas de regresión multimodal: usar el servidor local como endpoint determinista en tests de aplicaciones que consumen modelos vision-language.
+- Asistente conversacional local con soporte de imagenes: desplegado con llama.cpp u Ollama, el modelo puede mantener conversaciones multi-turno y responder sobre capturas o fotografias adjuntas gracias al proyector F16, sin enviar datos a la nube.
+- Automatizacion de consultas con function calling: la prueba del autor valida la generacion de nombre de funcion y argumentos para busquedas de facturas, lo que permite integrarlo en flujos de back-office que resuelven consultas estructuradas contra APIs internas.
+- Extraccion de datos de documentos visuales: lectura de digitos y contenido en capturas de pantalla, util para digitalizar comprobantes, tickets o paneles de monitorizacion en entornos con requisitos de privacidad.
+- Generacion y asistencia de codigo en estaciones de trabajo: con Q4_K_M y offload parcial en una GPU de 12 GB, sirve como copiloto local para prediccion de salidas y fragmentos de Python, integrable en editores mediante un servidor compatible con la API de llama.cpp.
+- Prototipado rapido de aplicaciones multimodales: los tags de Ollama permiten levantar un endpoint de texto e imagen en minutos, adecuado para validar ideas antes de invertir en infraestructura mayor.
+- Procesamiento por lotes en GPU de gama media: con Q2_K (10,86 GB) y offload completo en una GPU de 16 GB, se pueden ejecutar tareas de clasificacion o resumen de texto e imagen en pipelines internos, aceptando el coste de calidad de la cuantizacion agresiva.
+- Despliegue en entornos Windows con CUDA: el autor documenta el procedimiento con binarios CUDA 12 de llama.cpp b12612, lo que facilita su uso en equipos de desarrollo Windows con NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la calidad de texto, la inferencia de imagen, el tool calling y el rendimiento no han sido validados para estas subidas, y que la calidad de Q2_K no ha sido medida.
+Los unicos datos publicados son la prueba sintetica de 24 comprobaciones ejecutada por el autor en una NVIDIA L4 con llama.cpp b12612, contexto de 4.096 tokens, una peticion a la vez, temperatura 0 y el mismo proyector F16. No son benchmarks estandar y no permiten comparacion directa con otros modelos.
+
+| Comprobacion | Q2_K | Q4_K_M |
+|---|---:|---:|
+| Prediccion de salida Python | 6/6 | 6/6 |
+| Nombre y argumentos de herramienta (facturas) | 6/6 | 6/6 |
+| Preguntas cortas de libro mayor | 6/6 | 6/6 |
+| Lectura de captura de cuatro digitos | 6/6 | 6/6 |
+| Tasa de generacion mediana | 48,0 tokens/s | 39,7 tokens/s |
+| Tiempo mediano por peticion | 2,75 s | 2,41 s |
+| Memoria GPU tras inicializacion | 12.104 MiB | 18.308 MiB |
+
+El empate en aciertos no demuestra calidad equivalente en tareas mas dificiles, y los tiempos corresponden exclusivamente al entorno L4 descrito. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M requiere 17,48 GB solo para los pesos del lenguaje, más el proyector F16 (639 MB), contexto KV y overhead del runtime; Q2_K parte de 10,86 GB con las mismas adiciones.
-- GPU recomendadas: el autor cita una RTX 4070 de 12 GB como insuficiente para cargar Q4_K_M completo en VRAM; se necesita offload parcial a RAM del sistema. Para carga completa de Q4_K_M se requiere al menos una GPU de 24 GB (RTX 4090, A100 40 GB, H100).
-- GPU de consumo: Q2_K más proyector puede intentar caber en 16 GB, pero el autor advierte que el offload total no está garantizado y recomienda reducir `-ngl` si es necesario.
-- Opciones de despliegue: llama.cpp (build b12612 o posterior con soporte `inkling2_loop`), con binarios CUDA 12 para Windows; Ollama 0.40.17 solo soporta el modelo en Apple Silicon y en Windows devuelve `unknown model architecture: inkling2_loop`; vLLM y TGI no están mencionados como compatibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: Q2_K ocupa 10,86 GB de pesos y, con proyector, contexto y runtime, supera los 12.104 MiB medidos en L4; Q4_K_M ocupa 17,48 GB y midio 18.308 MiB tras inicializacion.
+- Una RTX 4070 de 12 GB no puede alojar Q4_K_M completo en VRAM; requiere offload parcial a RAM del sistema.
+- Q2_K tampoco garantiza offload completo en 12 GB, ya que el proyector F16, el contexto y el runtime consumen memoria adicional; conviene reducir `-ngl` si es necesario.
+- GPU recomendadas: NVIDIA L4 (validada por el autor), RTX 4090 (24 GB) para Q4_K_M completo, A100 o H100 para despliegues de mayor concurrencia; en gama consumer, RTX 4080/4090 o GPUs de 16 GB o mas para Q2_K.
+- Opciones de despliegue: llama.cpp (build con soporte `inkling2_loop`, verificado con b12612), llama-server con `--jinja` y `--mmproj`, y Ollama mediante los tags `nikspence/inkling-2-mini:q2_k` y `:q4_k_m`.
+- Throughput medido en L4: 48,0 tokens/s con Q2_K y 39,7 tokens/s con Q4_K_M, con tiempos medianos de peticion de 2,75 s y 2,41 s respectivamente. No hay datos de latencia en otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling 2 Mini (esta ficha) | 26,4B MoE con bucle triple | no disponible | Apache 2.0 | GGUF Q2_K/Q4_K_M | Visión integrada, requiere llama.cpp reciente |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B MoE | no disponible | Apache 2.0 | NVFP4/MXFP8 original | Pesos de referencia sin cuantizar |
-| ggml-org/Inkling-2-Mini-GGUF | 26,4B MoE | no disponible | Apache 2.0 | GGUF BF16 | Upcast del checkpoint original, mayor tamaño |
-| InterpreticAI/Inkling-2-Mini-GGUF | 26,4B MoE | no disponible | Apache 2.0 | GGUF | Origen del proyector F16 usado aquí |
+No se dispone de datos de benchmarks estandar del modelo base ni de sus alternativas en la informacion proporcionada, por lo que una comparacion de rendimiento seria especulativa. A continuacion se comparan solo caracteristicas verificables.
 
-No se dispone de datos de benchmark para establecer comparaciones de rendimiento con alternativas de otros desarrolladores.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+|---|---|---|---|---|---|
+| Inkling 2 Mini (este GGUF) | 26,07 mil millones (MoE) | no disponible | Texto e imagen | Apache 2.0 | GGUF Q2_K / Q4_K_M |
+| Modelo base Inkling 2 Mini | 26,07 mil millones (MoE) | no disponible | Texto e imagen | Apache 2.0 | NVFP4/MXFP8 |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los pesos GGUF derivan de un upcast BF16 de un checkpoint mixto NVFP4/MXFP8, no de precisión completa; la fidelidad respecto al modelo original es limitada por construcción.
-- Q2_K usa presets sin matriz de importancia y 24 tensores con cuantización de respaldo; su calidad no ha sido medida y el autor advierte de mayor pérdida.
-- Ninguna capacidad (texto, imagen, tool calling, rendimiento) ha sido validada en esta distribución; úsese con cautela en producción.
-- Ollama en Windows no soporta la arquitectura `inkling2_loop` en la versión 0.40.17; solo Apple Silicon está soportado en esa release.
-- Se requiere un build de llama.cpp con soporte `inkling2_loop` (b12612 verificado); versiones anteriores fallarán al cargar el modelo.
-- El contexto de ejemplo es de 4096 tokens y no se documenta la longitud máxima soportada; contextos mayores incrementan el consumo de memoria.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; aplican los del modelo base, cuya model card debe consultarse.
-- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el autor remite a la model card original para usos previstos y limitaciones.
+- La cuantizacion parte de un BF16 derivado de un checkpoint NVFP4/MXFP8, no de pesos en precision completa; la calidad puede diferir del modelo original.
+- Q2_K usa cuantizacion agresiva y 24 tensores con cuantizacion de respaldo; es esperable una perdida de calidad frente a Q4_K_M en tareas dificiles, aunque la prueba sintetica no la detecte.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni comportamiento multilingue; se desconoce la cobertura de idiomas distinta del ingles.
+- La prueba de referencia es sintetica, con 24 comprobaciones cortas y plantillas; no valida el rendimiento en razonamiento complejo, agentes de varios pasos ni contextos largos.
+- El contexto maximo no esta documentado en la model card; la prueba uso 4.096 tokens y contextos mayores incrementan el consumo de memoria.
+- El rendimiento medido corresponde a una unica NVIDIA L4 con una peticion concurrente; no predice velocidad ni memoria en portatiles u otros aceleradores.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card del modelo base para usos previstos y limitaciones adicionales.
+- El soporte depende de builds recientes de llama.cpp con la arquitectura `inkling2_loop`; versiones antiguas no cargaran el modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nikolaus714/Inkling-2-Mini-GGUF
+- Repositorio GGUF: https://huggingface.co/nikolaus714/Inkling-2-Mini-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - GGUF BF16 de ggml-org: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Proyector de visión (InterpreticAI): https://huggingface.co/InterpreticAI/Inkling-2-Mini-GGUF
+- Proyector de vision de InterpreticAI: https://huggingface.co/InterpreticAI/Inkling-2-Mini-GGUF
+- Job de benchmark en Hugging Face: https://huggingface.co/jobs/nikolaus714/6b160a4b5f905d9800639f36
 - Release de llama.cpp b12612: https://github.com/ggml-org/llama.cpp/releases/tag/b12612
-- Notas de Ollama 0.40.17: https://github.com/ollama/ollama/releases/tag/v0.40.17
+- Tags de Ollama: https://ollama.com/nikspence/inkling-2-mini/tags
+- Descarga de Ollama: https://ollama.com/download

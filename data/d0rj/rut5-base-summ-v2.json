@@ -1,0 +1,376 @@
+{
+  "schema": 2,
+  "id": "d0rj/rut5-base-summ-v2",
+  "slug": "d0rj-rut5-base-summ-v2",
+  "author": "d0rj",
+  "url": "https://huggingface.co/d0rj/rut5-base-summ-v2",
+  "created_at": "2026-12-07T08:57:52.000Z",
+  "updated_at": "2026-12-07T09:00:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "summarization",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "transformers",
+    "tensorboard",
+    "safetensors",
+    "t5",
+    "text2text-generation",
+    "dialogue-summarization",
+    "summarization",
+    "en",
+    "ru",
+    "dataset:EdinburghNLP/xsum",
+    "dataset:FiscalNote/billsum",
+    "dataset:GEM/wiki_lingua",
+    "dataset:IlyaGusev/gazeta",
+    "dataset:abisee/cnn_dailymail",
+    "dataset:allenai/SciTLDR",
+    "dataset:csebuetnlp/xlsum",
+    "dataset:d0rj/curation-corpus",
+    "dataset:d0rj/curation-corpus-ru",
+    "dataset:d0rj/samsum-ru",
+    "dataset:databricks/databricks-dolly-15k",
+    "dataset:dim/databricks_dolly_15k_ru",
+    "dataset:knkarthick/dialogsum",
+    "dataset:knkarthick/samsum",
+    "dataset:pszemraj/qmsum-cleaned",
+    "dataset:rcp-meetings/rudialogsum_v2",
+    "dataset:reciTAL/mlsum",
+    "dataset:trixdade/reviews_russian",
+    "dataset:zjkarina/matreshka",
+    "base_model:ai-forever/ruT5-base",
+    "base_model:finetune:ai-forever/ruT5-base",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 222903552,
+  "parameters_human": "222.9M",
+  "storage_bytes": 892044514,
+  "storage_human": "892 MB",
+  "context_length": null,
+  "base_model": "ai-forever/ruT5-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Summarization",
+      "dataset": "WikiLingua (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 15.973782603160958
+    },
+    {
+      "task": "Summarization",
+      "dataset": "WikiLingua (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 4.830067867875514
+    },
+    {
+      "task": "Summarization",
+      "dataset": "WikiLingua (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 14.392238076675804
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Gazeta (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 24.843788037203574
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Gazeta (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 9.103928191829146
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Gazeta (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 18.42596620474818
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Mixed Summarization (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 18.72784574545347
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Mixed Summarization (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 7.417227958316767
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Mixed Summarization (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 15.00173667953696
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XL-Sum (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 21.75545688463091
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XL-Sum (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 7.795922746630741
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XL-Sum (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 18.104045921328424
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Curation Corpus RU (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 26.463438612886822
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Curation Corpus RU (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 11.506173470420046
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Curation Corpus RU (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 20.339838773386663
+    },
+    {
+      "task": "Summarization",
+      "dataset": "SAMSum RU (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 33.491005317819734
+    },
+    {
+      "task": "Summarization",
+      "dataset": "SAMSum RU (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 13.093993095173667
+    },
+    {
+      "task": "Summarization",
+      "dataset": "SAMSum RU (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 28.96769452416325
+    },
+    {
+      "task": "Summarization",
+      "dataset": "RuDialogSum (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 34.117554117370545
+    },
+    {
+      "task": "Summarization",
+      "dataset": "RuDialogSum (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 13.3354641338218
+    },
+    {
+      "task": "Summarization",
+      "dataset": "RuDialogSum (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 29.457619755424105
+    },
+    {
+      "task": "Summarization",
+      "dataset": "MLSUM (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 8.953286848626652
+    },
+    {
+      "task": "Summarization",
+      "dataset": "MLSUM (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 1.69557554555324
+    },
+    {
+      "task": "Summarization",
+      "dataset": "MLSUM (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 8.335110048293847
+    },
+    {
+      "task": "Summarization",
+      "dataset": "HumArticles (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 27.15788849221528
+    },
+    {
+      "task": "Summarization",
+      "dataset": "HumArticles (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 22.46687788018433
+    },
+    {
+      "task": "Summarization",
+      "dataset": "HumArticles (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 26.400312734639524
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Reviews Russian (RU, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 9.77522266399655
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Reviews Russian (RU, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 2.0244865028898595
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Reviews Russian (RU, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 8.457137596108177
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XSum (EN, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 25.980830406372018
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XSum (EN, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 6.652019212855477
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XSum (EN, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 20.305420660690192
+    },
+    {
+      "task": "Summarization",
+      "dataset": "BillSum (EN, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 21.969725354286535
+    },
+    {
+      "task": "Summarization",
+      "dataset": "BillSum (EN, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 9.179739572582177
+    },
+    {
+      "task": "Summarization",
+      "dataset": "BillSum (EN, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 16.64182672354723
+    },
+    {
+      "task": "Summarization",
+      "dataset": "WikiLingua (EN, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 22.563074825256493
+    },
+    {
+      "task": "Summarization",
+      "dataset": "WikiLingua (EN, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 7.0058496900566976
+    },
+    {
+      "task": "Summarization",
+      "dataset": "WikiLingua (EN, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 19.515497637825998
+    },
+    {
+      "task": "Summarization",
+      "dataset": "CNN/DailyMail (EN, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 32.67283628845201
+    },
+    {
+      "task": "Summarization",
+      "dataset": "CNN/DailyMail (EN, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 13.306041604813647
+    },
+    {
+      "task": "Summarization",
+      "dataset": "CNN/DailyMail (EN, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 23.870846032391878
+    },
+    {
+      "task": "Summarization",
+      "dataset": "SciTLDR (EN, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 35.54063084190719
+    },
+    {
+      "task": "Summarization",
+      "dataset": "SciTLDR (EN, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 17.108469713482556
+    },
+    {
+      "task": "Summarization",
+      "dataset": "SciTLDR (EN, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 30.50993201483751
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XL-Sum (EN, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 26.16782868053057
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XL-Sum (EN, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 6.421573227952054
+    },
+    {
+      "task": "Summarization",
+      "dataset": "XL-Sum (EN, local test-compare)",
+      "metric": "ROUGE-L",
+      "value": 20.055927717520397
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Curation Corpus (EN, local test-compare)",
+      "metric": "ROUGE-1",
+      "value": 29.368126322304054
+    },
+    {
+      "task": "Summarization",
+      "dataset": "Curation Corpus (EN, local test-compare)",
+      "metric": "ROUGE-2",
+      "value": 10.732463229897487
+    }
+  ],
+  "sources": []
+}

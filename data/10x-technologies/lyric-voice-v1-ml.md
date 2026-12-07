@@ -2,50 +2,60 @@
 
 ## Resumen
 
-Lyric Voice v1 ML es un modelo de síntesis de voz (text-to-speech) desarrollado por 10X-Technologies, especializado en el idioma malabar (malayalam) y diseñado para inferencia en dispositivo (on-device). Se trata de un ajuste fino (finetune) del modelo base kyutai/pocket-tts, del que hereda la arquitectura y sobre el que se ha especializado la síntesis fonética y prosódica para el malabar. Con 336.068.290 parámetros (aproximadamente 336 M) y un repositorio de 1,3 GB, está pensado para entornos con recursos limitados donde no se puede depender de servicios TTS en la nube.
+Lyric Voice — Malayalam es un modelo de síntesis de voz (text-to-speech) monolingüe desarrollado por 10X Technologies, un equipo de dos personas, y publicado bajo la Lyric Community License. El modelo convierte texto en malabar escrito en malabar a audio de 24 kHz con una única voz predefinida llamada "Ahana". Está construido sobre Kyutai Pocket TTS, un transformer causal que genera audio fotograma a fotograma (80 ms) mediante una cabeza de muestreo por flujo y el códec Mimi.
 
-El modelo forma parte del ecosistema de producto Lyric de 10X-Technologies, una capa de gobernanza de voz orientada a mantener una identidad de marca consistente en agentes conversacionales. Esta versión concreta cubre el malabar, un idioma con cobertura TTS comparativamente escasa en el ecosistema open source, lo que le da un valor específico para aplicaciones regionales de la India.
+El modelo cuenta con 336,1 millones de parámetros totales (316,0 M entrenados más el códec Mimi de 20,1 M) y está diseñado explícitamente para inferencia en dispositivo (on-device), incluyendo CPU. Se trata de un ajuste fino completo del modelo base inglés de 24 capas de Kyutai Pocket TTS, al que se le sustituyó el tokenizador por uno SentencePiece unigram de 4.000 tokens entrenado específicamente para malabar, junto con un nuevo embedding de texto.
 
-La relevancia actual del modelo reside en tres factores: su tamaño reducido, que permite despliegue en hardware de consumo; su enfoque en un idioma de bajos recursos; y su licencia comunitaria específica (lyric-community-license) con acceso restringido en Hugging Face, que exige aceptar condiciones antes de la descarga. No se dispone de información pública sobre benchmarks, composición del dataset de entrenamiento ni detalles del proceso de ajuste.
+Su relevancia actual radica en dos factores: por un lado, cubre una lengua con recursos limitados (malabar) con un modelo abierto y ligero; por otro, su licencia comunitaria permite uso comercial gratuito para organizaciones con ingresos anuales inferiores al millón de dólares, lo que lo hace atractivo para pymes y desarrolladores independientes que despliegan TTS local sin depender de APIs en la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: kyutai/pocket-tts) |
-| Parametros totales | 336.068.290 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | malabar (ml) |
-| Licencia | lyric-community-license (acceso restringido, gated) |
-| Formato de pesos | safetensors |
+| Arquitectura | Kyutai Pocket TTS: transformer causal con cabeza de muestreo por flujo y códec Mimi |
+| Parámetros totales | 336.068.290 (316,0 M entrenados + 20,1 M códec Mimi) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Malabar (ml) |
+| Licencia | Lyric Community License |
+| Formato de pesos | Safetensors |
+| Backbone | 24 capas, anchura 1024, 16 cabezas de atención (302,1 M parámetros) |
+| Cabeza de flujo | 9,8 M parámetros |
+| Embedding de texto | 4,1 M parámetros |
+| Tokenizador | SentencePiece unigram, 4.000 tokens, entrenado para malabar |
+| Códec de audio | Kyutai Mimi, 20,1 M parámetros, incluido sin modificar |
+| Frecuencia de salida | 24 kHz |
+| Voces | Una voz ("Ahana") |
+| Modelo base | kyutai/pocket-tts (24 capas, inglés) |
+| Tamaño del repo | 1,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura interna del modelo en la información disponible. El modelo es un ajuste fino del base kyutai/pocket-tts, un sistema TTS de Kyutai orientado a despliegue ligero, del que hereda presumiblemente el diseño de síntesis neuronal. El número de parámetros (336 M) es coherente con un modelo TTS compacto apto para inferencia en dispositivo.
+El modelo emplea la arquitectura Kyutai Pocket TTS, un transformer causal que genera habla de forma autorregresiva en fotogramas de 80 ms. La salida del backbone pasa por una cabeza de muestreo por flujo (flow sampling head) de 9,8 M de parámetros que produce los tokens de audio, los cuales se decodifican con el códec neuronal Mimi de Kyutai (20,1 M de parámetros, incluido sin modificaciones). El backbone tiene 24 capas, anchura 1024 y 16 cabezas de atención, sumando 302,1 M de parámetros. El embedding de texto aporta 4,1 M adicionales y utiliza un tokenizador SentencePiece unigram de 4.000 tokens entrenado específicamente para malabar por 10X Technologies.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento: número de horas de audio, composición del dataset, hablantes, calidad de las grabaciones ni si se aplicaron técnicas de alineamiento forzado, normalización textual o ajuste prosódico específico para el malabar. Se desconoce igualmente si hubo etapas de RLHF, DPO o cualquier otro tipo de optimización por preferencias, algo poco habitual en modelos TTS puros. Cualquier afirmación sobre innovaciones técnicas (decodificación especulativa, atención lineal, vocoder concreto) sería especulativa y no se incluye.
+El entrenamiento consistió en un ajuste fino completo (full fine-tuning) sobre el modelo base inglés Kyutai Pocket TTS de 24 capas, reemplazando el tokenizador y el embedding de texto. Los datos de entrenamiento son aproximadamente 988 horas de habla sintética en malabar, generada con Maya 2 Native (Maya Research) en la voz "Ahana". El ajuste se ejecutó en 2 GPUs NVIDIA A100 de 40 GB. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en malabar.
-- Generación de audio orientada a inferencia en dispositivo, sin dependencia de servicios en la nube.
-- Especialización monolingüe en malabar; no consta soporte multilingüe ni cambio de idioma.
-- No consta soporte de clonación de voz, control de estilo, emoción ni marcas prosódicas explícitas.
-- No consta soporte de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje generativo general).
-- No consta capacidad de visión, audio de entrada ni modo thinking.
-- Integración prevista en el ecosistema Lyric de gobernanza de voz para agentes conversacionales, según la documentación del producto.
+- Síntesis de voz a partir de texto en malabar, con salida de audio a 24 kHz.
+- Generación de habla en dispositivo (on-device), incluyendo ejecución en CPU.
+- Estilo de lectura en voz alta (read-aloud), no conversacional.
+- Manejo de texto en escritura malabar, incluyendo palabras inglesas transcritas en caracteres malabares.
+- Una única voz predefinida ("Ahana"); no soporta clonación de voz ni otros prompts de hablante.
+- No soporta dígitos numéricos en la entrada (deben escribirse como palabras).
+- No soporta inglés en alfabeto latino.
+- No se documentan capacidades de tool calling, agentes, razonamiento multietapa, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Atención al cliente en malabar: el modelo puede generar respuestas habladas en malabar dentro de agentes conversacionales, manteniendo una voz consistente entre llamadas gracias a su encaje en la capa de gobernanza Lyric.
-- Sistemas de megafonía y avisos automatizados: anuncios en estaciones, aeropuertos o comercios para población malabarófona, con generación local que evita latencia de red y costes por petición.
-- Lectura de contenido para accesibilidad: conversión de texto a voz para personas con discapacidad visual en aplicaciones dirigidas al estado de Kerala y comunidades malabarófonas, ejecutándose en el propio dispositivo.
-- Asistentes de voz embebidos: integración en dispositivos de consumo o industriales con recursos limitados, donde el tamaño de 336 M parámetros y la inferencia on-device permiten funcionar sin conexión.
-- Educación y aprendizaje de idiomas: generación de material auditivo en malabar para aplicaciones de aprendizaje, con pronunciación sintética controlada y reproducible.
-- Automatización de IVR telefónico: respuestas de voz pregrabadas dinámicamente para sistemas de atención telefónica en malabar, reduciendo la necesidad de actores de doblaje y permitiendo actualizaciones de guion sin regrabar.
-- Lokalización de contenido multimedia: doblaje o sustitución de pistas de audio en malabar para vídeos corporativos y materiales formativos, siempre que la licencia comunitaria lo permita.
+- Lectura de contenido editorial en malabar: el modelo puede narrar artículos, libros o noticias en malabar con una voz natural, adecuado para publicaciones digitales que quieran ofrecer versión audio sin depender de servicios en la nube.
+- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla o aplicaciones de accesibilidad para usuarios malabarófonos, aprovechando que el modelo corre en CPU y no requiere GPU dedicada.
+- Asistentes de voz locales en dispositivos: dado su tamaño contenido (1,3 GB de pesos) y su capacidad de ejecución en CPU, puede embeberse en aplicaciones de escritorio o dispositivos de gama media para respuestas habladas sin conexión.
+- Aprendizaje de idiomas: generación de audios de pronunciación para estudiantes de malabar, con la limitación de que solo hay una voz y el estilo es de lectura.
+- Sistemas de anuncios y señalización: lectura automatizada de avisos en estaciones, aeropuertos o comercios donde se requiera TTS en malabar con despliegue local y bajo coste operativo.
+- Prototipado de productos de voz para el mercado malabar: equipos que necesiten validar experiencias de voz en malabar antes de invertir en modelos propietarios, gracias a la licencia comunitaria gratuita por debajo del umbral de ingresos.
+- Investigación en TTS para lenguas de bajos recursos: el modelo sirve como referencia reproducible (ajuste fino sobre Pocket TTS con tokenizador propio) para estudiar adaptación de modelos multilingües a lenguas específicas.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +63,46 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 336 M parámetros en precisión completa (fp32) el modelo ocuparía aproximadamente 1,3 GB solo en pesos; en fp16 alrededor de 0,7 GB, y en cuantizaciones de 8 bits en torno a 0,35 GB, sin contar el búfer del vocoder y el audio generado. Son estimaciones por tamaño, no cifras publicadas.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 2-4 GB de VRAM libre debería poder alojarlo en fp16, incluyendo GTX 1650, RTX 3050 y superiores; A100 y H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas gráficas modernas e incluso en CPU, dado el reducido número de parámetros, aunque no hay cifras oficiales de latencia.
-- Opciones de despliegue: no disponible. Al ser un modelo TTS con pesos safetensors, requeriría el código de inferencia específico de kyutai/pocket-tts o del ecosistema Lyric; no consta soporte en vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no se especifica; el modelo corre en CPU y carga aproximadamente 1,3 GB de pesos en el primer arranque.
+- GPU recomendadas: el autor indica ejecución en CPU; el entrenamiento se realizó en 2× NVIDIA A100 de 40 GB, pero no se documentan requisitos de GPU para inferencia.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2 GB de memoria, aunque no se confirma oficialmente.
+- Opciones de despliegue: el repositorio incluye `inference.py` y `requirements.txt` con la librería Pocket TTS instalada desde GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para Lyric Voice; el autor menciona que Lyric Lite (modelo distinto, 418 MB) corre 3,2 veces más rápido que tiempo real en un smartphone Android de gama baja, pero no se aportan cifras para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parámetros | Idioma | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lyric Voice v1 ML | 336 M | no disponible | malabar | lyric-community-license | Restringido (gated) |
-| kyutai/pocket-tts (base) | no disponible | no disponible | no disponible | no disponible | Público en Hugging Face |
-| Alternativas TTS multilingües open source (p. ej. familia XTTS, Bark) | no disponible en esta ficha | no disponible | multilingüe | varía según modelo | Público |
+| Lyric Voice — Malayalam | 336,1 M | Malabar | No disponible | Lyric Community License | Hugging Face |
+| Lyric Lite — Malayalam | No disponible (418 MB) | Malabar | No disponible | No disponible | Hugging Face |
+| Lyric Voice — Telugu | No disponible | Telugu | No disponible | Lyric Community License | Hugging Face |
+| Lyric Voice — Hindi | No disponible | Hindi | No disponible | Lyric Community License | Hugging Face |
+| Kyutai Pocket TTS (base) | No disponible | Inglés | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, idioma, licencia y disponibilidad; no se han verificado cifras de calidad (MOS, WER) para ninguno de ellos.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo entre estos modelos. La comparación se limita a parámetros, idioma y licencia según la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated en Hugging Face y requiere aceptar las condiciones de la lyric-community-license antes de la descarga.
-- Licencia no estándar: la lyric-community-license no es OSI; es imprescindible revisar sus términos antes de cualquier uso comercial, redistribución o integración en producto.
-- Monolingüe: solo se declara soporte de malabar; no hay evidencia de robustez ante texto mixto con inglés u otros idiomas, algo frecuente en contenido real malabarófono.
-- Sin datos de calidad: no hay benchmarks, métricas MOS ni evaluaciones publicadas, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinación acústica: como todo modelo TTS, puede producir pronunciaciones incorrectas, prosodia antinatural o artefactos en palabras poco frecuentes, nombres propios y números.
-- Sesgos de hablante: al desconocerse el corpus de entrenamiento, no se puede evaluar la representatividad de acentos, géneros o registros del malabar.
-- Sin información sobre clonación, control emocional ni marcas prosódicas, lo que limita su uso en aplicaciones expresivas.
-- Modelo de nicho con cero descargas y cero likes en el momento de la consulta: ecosistema y soporte comunitario muy limitados.
-- Fecha de creación en el repositorio (2026-11-06) posterior a la consulta; conviene verificar la vigencia y posibles actualizaciones.
+- Una sola voz: no soporta clonación de voz ni otros prompts de hablante; el modelo ignora prompts distintos al de "Ahana".
+- No admite dígitos numéricos ni inglés en alfabeto latino; los números deben escribirse como palabras y el inglés debe transcribirse en caracteres malabares.
+- Las frases largas sin comas pueden perder palabras; se recomienda dividirlas en pausas naturales.
+- Puede producir ocasionalmente un primer sonido suave, una palabra mal pronunciada o una palabra repetida en pasajes largos.
+- La prosodia es de estilo lectura en voz alta, no conversacional.
+- Riesgo de alucinación no aplica en el sentido habitual de generación de texto, pero sí existe riesgo de pronunciación incorrecta o de omisión de contenido.
+- Licencia restrictiva: requiere licencia comercial para empresas con ingresos anuales iguales o superiores a 1 millón de USD, para cualquiera que ofrezca el modelo o una versión modificada como modelo, API o servicio alojado, y para instituciones educativas y empresas de edtech que lo usen en productos o servicios (solo permitido para investigación y pilotos de hasta 90 días y 100 usuarios).
+- Prohibida la destilación y el uso del modelo o sus salidas para entrenar otros modelos.
+- Obligación de atribución: los productos deben mostrar "Powered by Lyric by 10X Technologies".
+- Uso responsable: no debe emplearse para suplantar a personas reales sin consentimiento, engañar, defraudar ni presentar habla sintética como grabación real.
+- El resumen de la licencia no es jurídicamente vinculante; el texto completo de la licencia prevalece.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/10X-Technologies/lyric-voice-v1-ml
-- Modelo base: https://huggingface.co/kyutai/pocket-tts
-- Sitio del producto Lyric: https://www.lyricvoices.ai/about
+- Modelo en Hugging Face: https://huggingface.co/10X-Technologies/lyric-voice-v1-ml
+- Lyric Lite — Malayalam: https://huggingface.co/10X-Technologies/lyric-lite-tts-ml
+- Lyric Voice — Telugu: https://huggingface.co/10X-Technologies/lyric-voice-tts-te
+- Lyric Voice — Hindi: https://huggingface.co/10X-Technologies/lyric-voice-tts-hi
+- Lyric Voice — Tamil: https://huggingface.co/10X-Technologies/lyric-voice-tts-ta
+- Lyric Voice — Kannada: https://huggingface.co/10X-Technologies/lyric-voice-tts-kn
+- Modelo base Kyutai Pocket TTS: https://huggingface.co/kyutai/pocket-tts
+- Muestras de audio: https://huggingface.co/datasets/10X-Technologies/lyric-voice-samples
+- Contacto para licencia comercial: manibhavan@10xtechnologies.tech

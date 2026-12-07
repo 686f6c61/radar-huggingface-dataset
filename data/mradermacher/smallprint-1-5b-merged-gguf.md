@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Smallprint-1.5b-merged-GGUF es una conversión a formato GGUF del modelo smallprint-1.5b-merged, publicado por el usuario mradermacher en Hugging Face. Se trata de una cuantización estática del checkpoint original alojado en el repositorio trojan0x/smallprint-1.5b-merged, que a su vez parece ser una fusión (merge) de modelos previos. El resultado es un modelo conversacional de aproximadamente 1.540 millones de parámetros, empaquetado en múltiples niveles de cuantización para facilitar su despliegue en hardware de consumo mediante llama.cpp y herramientas compatibles.
+smallprint-1.5b-merged-GGUF es la version cuantizada en formato GGUF del modelo trojan0x/smallprint-1.5b-merged, un modelo de lenguaje de 1.543.714.304 parametros (aproximadamente 1,5 mil millones) construido sobre arquitectura Qwen segun indican las etiquetas del repositorio. Lo publica mradermacher, un conocido generador de cuantizaciones GGUF de la comunidad open source, y esta pensado para tareas de generacion de texto, resumen y compresion de texto. El modelo base deriva de la familia Qwen, aunque el autor no detalla la version concreta.
 
-La relevancia de esta ficha es acotada: el repositorio no incluye model card sustantiva, no declara licencia, idiomas ni pipeline, y no se han publicado resultados de benchmarks. El valor práctico del artefacto reside en la disponibilidad de cuantizaciones listas para usar (desde Q2_K hasta F16, incluyendo IQ4_XS), lo que permite ejecutar un modelo de 1.5B en GPUs consumer modestas o incluso en CPU.
+La relevancia de esta publicacion radica en que ofrece el modelo en una bateria completa de cuantizaciones estaticas (desde Q2_K hasta f16), lo que permite ejecutarlo en hardware muy modesto: la variante Q4_K_M ocupa aproximadamente 1,1 GB y cabe holgadamente en GPUs de consumo o incluso en CPU. Esta orientado a tareas de resumen y compresion, lo que lo hace util para pipelines de procesamiento de documentos donde el coste por token y la latencia importan mas que el razonamiento complejo.
 
-Por tanto, esta ficha documenta lo que se puede verificar objetivamente: arquitectura de transformer decoder-only de ~1.5B parámetros inferida del recuento de safetensors, el conjunto de cuantizaciones ofrecidas y las precauciones que implica desplegar un modelo sin model card, sin licencia declarada y sin evaluación publicada.
+Se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. La informacion disponible sobre datos de entrenamiento, contexto y rendimiento es escasa: la model card del cuantizador se limita a listar los ficheros GGUF y no incluye detalles tecnicos del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (inferida del recuento de parametros; no declarada explicitamente) |
-| Parametros totales | 1.543.714.304 (~1,54 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE segun los datos disponibles) |
+| Arquitectura | Transformer (familia Qwen, segun etiquetas del repo) |
+| Parametros totales | 1.543.714.304 (1,5 B aprox.) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el checkpoint origen se distribuye en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (segun campo `language: en` de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna mas alla de lo inferible del recuento de parametros (1.543.714.304), que corresponde a un transformer decoder-only de escala 1.5B. El nombre del repositorio indica que se trata de un modelo "merged", es decir, el resultado de una fusion de pesos (probablemente mediante tecnicas de model merging como SLERP, TIES o DARE), pero la model card no especifica que modelos se fusionaron, con que metodo ni con que hiperparametros.
+El modelo base es trojan0x/smallprint-1.5b-merged, del que no se dispone de model card detallada en la informacion proporcionada. Por las etiquetas (`qwen`) y el tamano (1,5 B), se trata de un transformer decoder-only de la familia Qwen. El sufijo "merged" sugiere que el autor combino pesos de varios modelos o checkpoints mediante alguna tecnica de merge, practica habitual en la comunidad para fusionar capacidades de distintos fine-tunes.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron fases de RLHF, DPO o instruccion tuning. La unica etiqueta funcional presente es "conversational", lo que sugiere un ajuste para dialogos, pero sin especificar el formato de plantilla de chat. La conversion a GGUF se realizo con quantize_version 2 y convert_type hf, con tensor de salida cuantizado, lo que indica un pipeline estandar de llama.cpp sobre un checkpoint en formato Hugging Face.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplicaron tecnicas de RLHF o DPO, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.). Las cuantizaciones son estaticas, generadas por mradermacher con su pipeline habitual (convert_type hf, quantize_version 2); no se ofrecen variantes con imatrix en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio apunta a un uso orientado a dialogo multi-turno, aunque no se detalla el formato de prompt ni la plantilla de chat.
-- Razonamiento y conocimiento general: no disponible; no hay benchmarks ni evaluaciones publicadas que confirmen capacidades de razonamiento, matematicas o codigo.
-- Tool calling / function calling: no disponible; no se declara soporte.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponible; no se declaran.
+- Generacion de texto conversacional en ingles.
+- Resumen de documentos y textos largos (pipeline declarado: summarization).
+- Compresion de texto (etiqueta `compression`), orientada a condensar contenido preservando informacion clave.
+- Formato conversacional (etiqueta `conversational`), apto para dialogos multi-turno.
+- Compatible con endpoints de inferencia (`endpoints_compatible`).
+- No hay evidencia de soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en una GPU consumer de 8 GB o en CPU para validar flujos de chat antes de migrar a un modelo mayor con model card y licencia verificables.
-- Experimentacion con model merging: al ser un artefacto derivado de una fusion, sirve para estudiar el comportamiento de merges de 1.5B en tareas de dialogo, comparando las distintas cuantizaciones para medir la degradacion por cuantizacion.
-- Despliegue en entornos con recursos muy limitados: la cuantizacion Q2_K o IQ4_XS permite ejecutar inferencia en dispositivos con 2-4 GB de RAM/VRAM, util para demos offline o entornos embebidos.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes, lo que facilita medir el impacto de cada nivel (de Q2_K a F16) en perplejidad y calidad de respuesta sobre el mismo checkpoint.
-- Generacion de texto de bajo coste en batch: para tareas de reescritura, resumen corto o clasificacion ligera donde no se requiera alta precision y se priorice el throughput en hardware modesto.
-- Base para fine-tuning posterior: el checkpoint original en safetensors puede servir como punto de partida para ajuste supervisado en dominios concretos, siempre que se resuelva previamente la ambiguedad de licencia.
+- Resumen automatico de articulos y documentos: el modelo esta declarado explicitamente para summarization, por lo que puede condensar noticias, informes o actas en parrafos breves ejecutandose en local con la cuantizacion Q4_K_M (1,1 GB).
+- Compresion de contenido en pipelines editoriales: util para reducir la longitud de textos manteniendo la informacion esencial antes de almacenarlos o indexarlos.
+- Preprocesamiento para RAG: resumir fragmentos recuperados antes de pasarlos a un modelo mayor, reduciendo el consumo de contexto y el coste del pipeline.
+- Procesamiento por lotes en CPU: con la variante Q2_K (0,8 GB) puede ejecutarse en servidores sin GPU para tareas de resumen masivo de baja criticidad.
+- Prototipado rapido de aplicaciones de resumen: al caber en cualquier portatil, permite validar flujos conversacionales y de resumen antes de invertir en modelos mayores.
+- Generacion de resumenes en entornos con restricciones de privacidad: al ejecutarse localmente con llama.cpp u Ollama, los datos no salen del dispositivo, adecuado para documentos sensibles.
+- Educacion e investigacion: modelo pequeno para experimentar con tecnicas de cuantizacion y comparar calidad entre Q2_K, Q4_K_M y Q8_0 sobre la misma tarea.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: F16 ~3,1 GB de pesos; Q8_0 ~1,6 GB; Q5_K_M ~1,1 GB; Q4_K_M ~0,9 GB; Q2_K ~0,6 GB. A estas cifras hay que sumar el overhead de contexto KV cache, que depende de la longitud de contexto (no declarada).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para cuantizaciones bajas (GTX 1650, RTX 3050, RTX 4060); para F16 se recomienda 6-8 GB (RTX 3060, RTX 4060 Ti). En el extremo alto, A100/H100 no aportan ventaja significativa por el tamano reducido del modelo.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas con 4 GB o mas, e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo Hugging Face Inference Endpoints, aunque no se detalla configuracion.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia (solo pesos): entre 0,8 GB (Q2_K) y 3,2 GB (f16); la recomendada Q4_K_M requiere unos 1,1 GB. Hay que anadir overhead de contexto KV cache, tipicamente unos cientos de MB adicionales.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090). En GPUs de datacenter (A100, H100) el modelo esta sobredimensionado en hardware y quedaria limitado por latencia, no por memoria.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; tambien es posible servir el modelo base en safetensors con vLLM o TGI, aunque el repo GGUF esta pensado para llama.cpp.
+- Latencia y throughput estimados: no disponibles de forma oficial; por tamano, en una RTX 4090 se espera un throughput alto (decenas o cientos de tokens por segundo) y en CPU un rendimiento de pocos a decenas de tokens por segundo segun nucleos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| smallprint-1.5b-merged-GGUF | ~1,54B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct | ~1,54B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| SmolLM2-1.7B-Instruct | ~1,7B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| Llama-3.2-1B-Instruct | ~1,24B | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, Ollama |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| smallprint-1.5b-merged (este) | 1,5 B | no disponible | Apache 2.0 | Especializado en resumen/compresion; solo ingles |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | Base probable de la familia; soporte multilingue amplio |
+| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 tokens (segun documentacion publica) | Apache 2.0 | Alternativa pequena de Hugging Face para tareas generales |
+| TinyLlama-1.1B-Chat | 1,1 B | 2.048 tokens (segun documentacion publica) | Apache 2.0 | Referencia clasica en el segmento sub-2B |
 
-La comparativa es estructural: los tres modelos de referencia tienen model card completa, licencia declarada, contexto documentado y evaluaciones publicadas, mientras que smallprint-1.5b-merged carece de todos esos datos. En terminos de rendimiento no es posible comparar sin benchmarks.
+La comparativa se limita a parametros, contexto y licencia: no hay datos de rendimiento publicados para smallprint-1.5b-merged que permitan una comparacion cuantitativa fiable con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card sustantiva: no se documenta el proceso de entrenamiento, los datos, la plantilla de chat ni el contexto maximo, lo que impide garantizar un comportamiento correcto en produccion.
-- Licencia no declarada: sin licencia explicita no se puede asumir permiso para uso comercial; hay que contactar con el autor o tratar el modelo como no apto para produccion.
-- Idiomas no declarados: no se puede confirmar el soporte de castellano ni de otros idiomas; el rendimiento multilingue es desconocido.
-- Riesgo de alucinacion: sin evaluaciones publicadas no hay evidencia sobre la tasa de alucinacion; en un modelo de 1.5B fusionado, el riesgo es presumiblemente alto en tareas factuales.
-- Origen "merged": las fusiones de pesos pueden producir degradaciones sutiles (perdida de coherencia, colapso en contextos largos) que no se detectan sin evaluacion especifica.
-- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni de calidad conversacional que permitan validar el modelo frente a alternativas.
-- Cero descargas y cero likes en el momento de la consulta: no hay senal de uso comunitario ni de validacion por terceros.
-- Contexto desconocido: planificar despliegues con ventanas largas es arriesgado; conviene asumir un contexto corto (2K-4K) hasta verificar el config del checkpoint original.
+- Modelo de 1,5 B parametros: capacidad de razonamiento y conocimiento factual limitados en comparacion con modelos de 7 B o superiores; propenso a errores en tareas complejas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente alto en tareas de resumen cuando el texto de entrada es largo o ambiguo.
+- Idiomas: la model card declara solo ingles; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada: no se debe asumir una ventana amplia; conviene verificar el limite real antes de usarlo con documentos largos.
+- El modelo base es un "merge" del que no se detalla la procedencia de los pesos ni los datos de entrenamiento, lo que dificulta auditar sesgos o contaminacion del dataset.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado conviene revisar tambien las condiciones del modelo base original.
+- Sin garantias de soporte: publicado por un cuantizador de la comunidad, no por el equipo original del modelo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/smallprint-1.5b-merged-GGUF
-- Checkpoint origen: https://huggingface.co/trojan0x/smallprint-1.5b-merged
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/trojan0x/smallprint-1.5b-merged
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#smallprint-1.5b-merged-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

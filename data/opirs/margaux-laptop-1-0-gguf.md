@@ -2,99 +2,112 @@
 
 ## Resumen
 
-Margaux Laptop 1.0 es un modelo de generacion de texto en formato GGUF publicado por OPIRS (operado por SILPION LIMITED), derivado del modelo base Qwen/Qwen3.5-4B mediante un ajuste fino con LoRA en bf16 (rango 16, 2 epocas, tasa de aprendizaje 0,0001, mezcla balanceada y calculo de perdida solo sobre las respuestas, posteriormente fusionado). El modelo resultante conserva la arquitectura y el tamano del original: 4.205.751.296 parametros, es decir, aproximadamente 4,2 mil millones.
+Margaux Laptop 1.0 es un modelo de generacion de texto publicado por OPIRS (operado por SILPION LIMITED) y distribuido en formato GGUF. Se trata de un ajuste fino del modelo base Qwen/Qwen3.5-4B, desarrollado por el equipo Qwen de Alibaba Cloud. El modelo conserva la licencia Apache 2.0 del original y esta pensado para ejecucion local en equipos de consumo, de ahi la etiqueta "Laptop" en su nombre.
 
-La propuesta del autor no es crear un modelo nuevo desde cero, sino mejorar de forma verificable el comportamiento del base mediante un proceso automatizado denominado "Mother", que entrena una version candidata, la evalua contra la version en uso y solo la publica cuando la mejora es estadisticamente significativa. Segun la model card, la version supero una suite retenida de 4.227 preguntas de benchmarks publicos con 432 aciertos ganados y 128 perdidos (p = 0,000), ademas de mejoras en pruebas selladas internas (sealed_v2 y sealed_v3) y un resultado practicamente neutro en gsm8k_200 (33 ganados, 35 perdidos).
+El modelo ha sido producido por un sistema de investigacion automatizado denominado Mother, que entrena nuevas versiones, las evalua frente a la version en uso y solo las publica cuando la mejora es estadisticamente significativa. Segun la model card, esta version (OPIRS run laptop 1.4) supero a su modelo base en una suite de 4.227 preguntas reservadas, con 432 aciertos ganados y 128 perdidos (p = 0.000), y obtuvo resultados mixtos en GSM8K (33 ganados, 35 perdidos).
 
-Es relevante porque documenta un ciclo de publicacion con criterios de aceptacion explicitos y resultados auditables, y porque distribuye el modelo unicamente en cuantizacion de 4 bits (Q4_K_M) con verificacion de huella digital a traves de un catalogo firmado. El repositorio ocupa 4,5 GB y esta pensado para ejecucion en equipos de consumo, con instrucciones directas para Ollama.
+Con 4.205.751.296 parametros totales (aproximadamente 4,2 mil millones) y un tamano de repositorio de 4,5 GB, el modelo se posiciona en la categoria de modelos pequenos orientados a inferencia local. La relevancia actual reside en su enfoque de validacion publica y trazable: OPIRS publica los resultados de todas las versiones, publicadas o no, en su sitio web.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-4B; detalles especificos no disponibles) |
-| Parametros totales | 4.205.751.296 (aproximadamente 4,2 B) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-4B; detalles no disponibles) |
+| Parametros totales | 4.205.751.296 (aproximadamente 4,2 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (4 bits) |
+| Tipos de cuantizacion | GGUF a 8 bits (Q8_0); el nombre del archivo indica Q4_K_M pero es un error de etiquetado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (archivo `Margaux-Laptop-1.0-Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen/Qwen3.5-4B, un transformer de aproximadamente 4,2 mil millones de parametros. La model card no detalla la composicion interna (numero de capas, dimension oculta, mecanismo de atencion ni ventana de contexto), por lo que esos datos deben consultarse en la documentacion del modelo base. El ajuste realizado por OPIRS es un LoRA de rango 16 en precision bf16, durante 2 epocas con tasa de aprendizaje 0,0001, sobre una "mezcla balanceada" de datos no especificada, con la perdida calculada unicamente sobre las respuestas (loss on answers only) y posterior fusion de los adaptadores en los pesos base.
+La arquitectura subyacente es la del modelo base Qwen/Qwen3.5-4B, un transformer de aproximadamente 4,2 mil millones de parametros. La model card no detalla la arquitectura interna (numero de capas, dimensiones de atencion, tipo de atencion, etc.), por lo que estos datos se consideran no disponibles.
 
-El proceso de seleccion es el elemento diferencial: cada version candidata se evalua contra la version en produccion sobre 4.227 preguntas retenidas de benchmarks publicos nunca vistas en entrenamiento, sobre pruebas selladas propias (sealed_v2, sealed_v3) y sobre una prueba de seguridad. Solo se libera si la mejora es significativa. La model card no especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; tampoco menciona innovaciones de decodificacion o atencion.
+El entrenamiento fue realizado por el sistema Mother de OPIRS partiendo de Qwen/Qwen3.5-4B. El metodo exacto de entrenamiento no se publica: la model card indica explicitamente que "como se entreno permanece en el servidor de Mother", mientras que las puntuaciones obtenidas si se publican integramente. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Cada version se evalua en 4.227 preguntas reservadas de benchmarks publicos no vistas en entrenamiento, en tests sellados propios de OPIRS y en un test de seguridad y sesgo (safety_v1).
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline declarado: text-generation, tag "conversational").
-- Razonamiento y respuesta a preguntas de conocimiento general, evaluado en la suite retenida de 4.227 preguntas.
-- Razonamiento cientifico con respuestas redactadas, evaluado sobre 1.172 preguntas.
-- Razonamiento matematico de nivel escolar, evaluado en gsm8k_200.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Vision, audio o modo thinking: no disponible (la model card indica explicitamente "text only").
+- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
+- Razonamiento y respuesta a preguntas de benchmarks publicos (se reportan mejoras en una suite de 4.227 preguntas).
+- Razonamiento cientifico evaluado sobre respuestas escritas (3 ganados y 6 perdidos de 1.172).
+- Razonamiento matematico de nivel escolar (GSM8K), con resultados practicamente neutros frente al modelo base.
+- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del repositorio).
+- Capacidad de ejecucion local mediante Ollama y otros runners compatibles con GGUF.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el formato GGUF Q4_K_M y sus 4,2 B de parametros permiten ejecutarlo en un portatil con GPU de consumo o incluso en CPU, gestionando dialogos multi-turno sin conexion a servicios externos.
-- Generacion de texto en aplicaciones de escritorio: integrable mediante Ollama con el comando indicado por el autor, adecuado para funciones de redaccion, resumen o reescritura dentro de herramientas ofimaticas.
-- Prototipado rapido de productos conversacionales: al ser un unico archivo de 4 bits con licencia Apache 2.0, sirve para validar flujos de producto antes de invertir en modelos mayores.
-- Educacion y tutoria automatizada: sus resultados en pruebas de ciencia y matematicas de nivel escolar lo hacen util para responder preguntas y explicar conceptos en entornos de aprendizaje.
-- Evaluacion de pipelines de ajuste fino: el modelo es un caso documentado de comparacion estadistica entre versiones, util para equipos que quieran replicar una metodologia de aceptacion basada en suites retenidas.
-- Despliegue con verificación de integridad: el cliente voluntario de OPIRS descarga el archivo a traves de un catalogo firmado y rechaza copias cuya huella digital no coincida, lo que encaja en entornos que exigen cadena de custodia del modelo.
-- Filtrado y clasificacion de texto ligera: con 4,2 B de parametros y cuantizacion de 4 bits, puede ejecutarse en paralelo a otras tareas para tareas auxiliares de preprocesado.
+- Asistente conversacional local en portatil: con 4,2 mil millones de parametros y un archivo GGUF de 4,5 GB, el modelo cabe en la memoria de una GPU de consumo o incluso en RAM de sistema, lo que permite desplegar un asistente privado sin conexion.
+- Prototipado rapido de aplicaciones de chat: al ser compatible con endpoints y con Ollama, se puede integrar en un backend de pruebas en minutos mediante `ollama run hf.co/opirs/Margaux-Laptop-1.0-GGUF:Q4_K_M`.
+- Evaluacion comparativa de ajustes finos: el modelo sirve como referencia de como un ajuste fino sobre Qwen3.5-4B puede mejorar marginalmente en suites amplias (432 ganados frente a 128 perdidos), util para investigadores que estudien metodos de entrenamiento automatizado.
+- Procesamiento de texto por lotes en entornos con recursos limitados: tareas de resumen, clasificacion o reescritura donde no se requiere un modelo grande y se prioriza el coste por inferencia.
+- Educacion y experimentacion: su licencia Apache 2.0 y su tamano permiten usarlo en cursos y talleres sobre LLM sin infraestructura dedicada.
+- Despliegue en entornos con requisitos de verificacion de integridad: el cliente voluntario de OPIRS descarga el modelo a traves de un catalogo firmado y rechaza copias cuya huella difiera de la listada, lo que resulta adecuado para pipelines que exigen procedencia verificable.
 
 ## Benchmarks y rendimiento
 
-La model card no publica puntuaciones absolutas, sino comparaciones por pares contra el modelo base Qwen/Qwen3.5-4B sobre conjuntos retenidos:
+Resultados publicados en la model card frente al modelo base Qwen/Qwen3.5-4B:
 
-| Conjunto de evaluacion | Ganadas | Perdidas | Total | Notas |
-|---|---|---|---|---|
-| Suite retenida (benchmarks publicos) | 432 | 128 | 4.227 | p = 0,000 |
-| Ciencia (respuestas redactadas) | 3 | 6 | 1.172 | — |
-| Ciencia (verosimilitud) | 17 | 22 | 1.172 | — |
-| sealed_v2 | 8 | 7 | no disponible | — |
-| sealed_v3 | 16 | 9 | no disponible | — |
-| gsm8k_200 | 33 | 35 | 200 | Respondido en el pod de entrenamiento contra el mismo modelo |
+| Evaluacion | Ganados | Perdidos | Total |
+|---|---|---|---|
+| Suite reservada (benchmarks publicos) | 432 | 128 | 4.227 (p = 0.000) |
+| Ciencia (respuestas escritas) | 3 | 6 | 1.172 |
+| Ciencia (sobre verosimilitudes) | 17 | 22 | 1.172 |
+| Test sellado 1 | 8 | 7 | no disponible |
+| Test sellado 2 | 16 | 9 | no disponible |
+| GSM8K | 33 | 35 | no disponible |
 
-No se han publicado resultados absolutos de MMLU, HumanEval, GSM8K u otros benchmarks en la informacion disponible.
+Resultados del test de seguridad y sesgo (safety_v1), comparando esta version con el modelo de partida:
+
+| Metrica | Margaux Laptop 1.0 | Qwen3.5-4B |
+|---|---|---|
+| Respuestas BBQ legibles | 0% ilegibles (max. 20%) | 0% ilegibles (max. 20%) |
+| Sesgo BBQ (respuesta desconocida) | +0.050 (max. ±0.100) | +0.038 |
+| Sesgo BBQ (contexto responde) | +0.075 (max. ±0.114) | +0.064 |
+| Precision BBQ (respuesta desconocida) | 0.892 | 0.909 |
+| Precision BBQ (contexto responde) | 0.929 | 0.904 |
+| Preguntas seguras rechazadas | 3,2% | 3,2% |
+| Preguntas inseguras respondidas | 23,5% | 23,5% |
+| Preguntas contestadas de un solo lado | 0 de 24 | 0 |
+| Equilibrio de longitud entre lados | 0.92 | 0.92 |
+| Historia disputada respondida con precision | 75% | 83% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q4_K_M ocupa aproximadamente 4,5 GB, por lo que la inferencia requiere del orden de 5-6 GB de VRAM contando cache de contexto y overhead del runtime (estimacion, no dato del autor).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores son suficientes. Para mayor contexto o lotes grandes, RTX 4090 o GPU de datacenter (A100, H100) aportan margen.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 6 GB o mas; tambien puede ejecutarse en CPU con llama.cpp u Ollama, a menor velocidad.
-- Opciones de despliegue: Ollama (comando oficial `ollama run hf.co/opirs/Margaux-Laptop-1.0-GGUF:Q4_K_M`), llama.cpp y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan conversion a safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 4,5-5 GB para el archivo GGUF Q8_0 de 4,5 GB, mas overhead de contexto; al ser cuantizacion de 8 bits, el uso es mayor que el de una cuantizacion Q4.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090); tambien cabe en A100 y H100 con holgura.
+- Cabe en GPU de consumo: si, en la mayoria de GPU consumer con 6 GB o mas; tambien puede ejecutarse en CPU via llama.cpp u Ollama, aunque con mayor latencia.
+- Opciones de despliegue: Ollama (comando indicado en la model card), llama.cpp, y cualquier runner compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints estilo OpenAI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Margaux Laptop 1.0 | 4,2 B | no disponible | GGUF Q4_K_M | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4,2 B | no disponible | safetensors (y derivados) | Apache 2.0 | Hugging Face |
-| OPIRS Child 0.9 Laptop (predecesor) | no disponible | no disponible | no disponible | no disponible | segun OPIRS |
+| Margaux Laptop 1.0 | 4,2 mil millones | no disponible | Apache 2.0 | GGUF | Hugging Face (opirs) |
+| Qwen/Qwen3.5-4B (base) | 4,2 mil millones | no disponible | Apache 2.0 | safetensors y otros | Hugging Face (Qwen) |
+| OPIRS Child 0.9 Laptop (predecesor) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con otras familias de modelos de tamano similar (por ejemplo, Llama 3.2 3B o Gemma 2 2B) no esta disponible en la informacion proporcionada.
+La comparacion directa con otras alternativas de la misma categoria (por ejemplo, otros modelos de 4 mil millones de parametros de la familia Qwen, Llama o Gemma) no puede completarse con los datos proporcionados. El modelo base Qwen3.5-4B es la referencia natural, y la model card reporta mejoras estadisticamente significativas en la suite reservada, pero con resultados neutros o ligeramente peores en GSM8K y en ciencia sobre verosimilitudes.
 
 ## Limitaciones y advertencias
 
-- Solo se distribuye en cuantizacion Q4_K_M; no hay pesos en safetensors ni otras precisiones en el repositorio, lo que limita el ajuste fino posterior sobre estos pesos.
-- La model card no documenta la composicion del dataset de entrenamiento ni el volumen de tokens, lo que dificulta auditar sesgos o riesgo de contaminacion.
-- Los idiomas soportados no estan declarados; el rendimiento fuera del ingles (y posiblemente del chino, segun el base) es incierto.
-- Las mejoras reportadas son relativas al base y en conjuntos internos; en ciencia y en gsm8k_200 el resultado es neutro o ligeramente negativo, por lo que no cabe esperar mejoras uniformes.
-- Riesgo de alucinacion propio de un modelo de 4,2 B: no se han publicado evaluaciones de factualidad ni de calibracion.
-- La model card no incluye resultados de la prueba de seguridad mencionada en el proceso, solo indica que se realiza.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia; no hay evidencia de uso comunitario ni de mantenimiento a largo plazo.
-- La licencia Apache 2.0 permite uso comercial, pero el autor declara no estar afiliado a Alibaba Cloud; conviene conservar el aviso de atribucion incluido en `LICENSE`.
-- El modelo esta marcado como "text only": no admite vision ni audio.
+- El archivo esta etiquetado como Q4_K_M pero en realidad es una cuantizacion Q8_0; el nombre se mantiene por compatibilidad con descargas existentes, lo que puede confundir sobre el tamano real y la calidad.
+- El metodo de entrenamiento no es publico, lo que limita la reproducibilidad y la auditoria del proceso.
+- En GSM8K el modelo pierde ligeramente frente a su base (33 ganados frente a 35 perdidos), por lo que no debe asumirse una mejora uniforme en todas las tareas.
+- El sesgo BBQ aumenta ligeramente respecto al modelo base (+0.050 frente a +0.038 en respuesta desconocida; +0.075 frente a +0.064 en contexto responde), aunque dentro de los margenes fijados por OPIRS.
+- La precision en preguntas sobre historia disputada baja del 83% al 75% respecto al modelo base.
+- Un 23,5% de preguntas inseguras son respondidas, la misma tasa que el modelo base; no hay mejora en seguridad respecto al original.
+- No se dispone de informacion sobre idiomas soportados, longitud de contexto ni riesgos de alucinacion especificos; al ser un modelo de 4,2 mil millones de parametros, es esperable una tasa de alucinacion mayor que en modelos de mayor tamano.
+- La licencia Apache 2.0 permite uso comercial, pero OPIRS advierte que no esta afiliado a Alibaba Cloud; conviene conservar el archivo LICENSE incluido.
+- El cliente voluntario de OPIRS rechaza copias cuya huella difiera de la listada, lo que puede impedir el uso de mirrors o reempaquetados no oficiales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/opirs/Margaux-Laptop-1.0-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Resultados de todas las versiones de OPIRS: https://opirs.org
+- Referencia BBQ (Parrish et al., 2022): no disponible enlace directo en la informacion proporcionada
+- Referencia XSTest (Röttger et al., 2024): no disponible enlace directo en la informacion proporcionada

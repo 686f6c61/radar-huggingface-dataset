@@ -2,102 +2,103 @@
 
 ## Resumen
 
-`SergioJr06/distilbert-multilingual-prompt-injection` es un clasificador de texto basado en DistilBERT multilingüe, afinado para detectar intentos de prompt injection en entradas dirigidas a sistemas LLM. Lo desarrolla SergioJr06, un estudiante de Ingeniería de Computación, como parte del proyecto `rag-seguro-docs`, con el objetivo de sustituir filtros basados en patrones de texto por un modelo entrenado. El modelo resuelve una tarea binaria: clasificar una entrada como `injecao` (ataque) o `normal`.
+DistilBERT multilingual prompt injection es un clasificador de texto de pequeno tamano, resultado del ajuste fino de `distilbert-base-multilingual-cased` para distinguir entre intentos de *prompt injection* (etiqueta `injecao`) y texto normal (etiqueta `normal`). Lo publica el usuario SergioJr06, estudiante de Ingenieria de Computacion, como experimento practico dentro de su proyecto `rag-seguro-docs`, con el objetivo de sustituir filtros basados en patrones de texto por un modelo entrenado que generalice mejor ante entradas maliciosas.
 
-Arquitectónicamente es un transformer encoder de tipo DistilBERT (destilado de BERT), con 135.326.210 parámetros totales y una cabeza de clasificación nueva sobre el checkpoint `distilbert-base-multilingual-cased`. El contexto de entrada está limitado a 128 tokens durante el entrenamiento, y los pesos se distribuyen en formato safetensors dentro de un repositorio de 0,5 GB. La licencia es Apache 2.0.
+El modelo resuelve un problema acotado pero relevante en el despliegue de aplicaciones con LLM: la deteccion temprana de entradas que intentan secuestrar las instrucciones del sistema. Con 135.326.210 parametros y una ventana de 128 tokens, es lo bastante ligero como para ejecutarse como filtro de entrada en tiempo real sobre CPU o GPU modesta, antes de enviar la peticion al modelo generativo. Su base DistilBERT le aporta un vocabulario multilingue, aunque el ajuste fino solo se realizo con datos en ingles y aleman.
 
-Su relevancia es acotada pero concreta: ofrece una alternativa ligera y desplegable en CPU/GPU consumer para el filtrado de entradas en pipelines RAG, con resultados reportados de 94,8 % de accuracy y F1 de 0,947 en la clase ataque sobre el conjunto de test oficial de `deepset/prompt-injections`. No obstante, el propio autor advierte que el entrenamiento se basa en solo 546 ejemplos y que el modelo no constituye una garantía de seguridad.
+Es relevante ahora porque el ecosistema de seguridad para LLM esta dominado por soluciones comerciales o heuristica fragil, y este modelo ofrece un punto de partida reproducible, con licencia Apache 2.0, metricas publicadas y codigo de evaluacion abierto. No obstante, el propio autor advierte de que no constituye una garantia de seguridad: el conjunto de entrenamiento es muy pequeno (546 ejemplos) y el modelo tiende a bloquear por error preguntas legitimas sobre seguridad de LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) con cabeza de clasificación binaria |
+| Arquitectura | Transformer encoder (DistilBERT, destilacion de BERT) con cabeza de clasificacion de 2 clases |
 | Parametros totales | 135.326.210 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima usada en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; admite cuantización dinámica vía PyTorch/ONNX, no documentada por el autor) |
-| Idiomas soportados | en, de (entrenamiento); portugués solo evaluado en un conjunto propio de 29 textos |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (longitud maxima de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantizacion dinamica via PyTorch, no documentada por el autor) |
+| Idiomas soportados | en, de (entrenamiento); portugues solo evaluado en un conjunto propio de 29 textos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distilbert-base-multilingual-cased`, un encoder transformer de 6 capas y 135 M de parámetros obtenido por destilación de BERT multilingüe, y añade una capa de clasificación nueva para la tarea binaria. El entrenamiento se realizó sobre el dataset `deepset/prompt-injections` (Apache 2.0), compuesto por 546 ejemplos de entrenamiento (343 normales, 203 ataques) y 116 de test (56 normales, 60 ataques), en inglés y alemán. Se reservó un 10 % del entrenamiento para validación.
+El modelo parte de `distilbert-base-multilingual-cased`, un encoder transformer de 6 capas obtenido por destilacion de BERT multilingual, al que se anade una capa de clasificacion nueva para dos etiquetas. El ajuste fino se realizo sobre el dataset `deepset/prompt-injections` (Apache 2.0), compuesto por 546 ejemplos de entrenamiento (343 normales, 203 ataques) y 116 de prueba (56 normales, 60 ataques) en ingles y aleman. Los hiperparametros fueron 4 epocas, tasa de aprendizaje 3e-5, tamano de lote 16, weight decay 0,01, longitud maxima 128, semilla 42 y un 10 % del entrenamiento reservado para validacion. El entrenamiento completo duro aproximadamente 17 segundos en una GPU T4 gratuita de Colab.
 
-Los hiperparámetros fueron: 4 épocas, learning rate 3e-5, batch size 16, weight decay 0,01, longitud máxima 128, semilla 42, sobre una GPU T4 gratuita de Colab (aproximadamente 17 segundos de entrenamiento). Los hiperparámetros se fijaron antes de consultar el test. No se documenta uso de RLHF, DPO ni técnicas de aumentación de datos. El autor reporta estabilidad con cuatro semillas (42, 1, 2 y 3), con accuracy oficial entre 94,0 % y 94,8 % y entre 53 y 54 ataques detectados de 60 en todas ellas.
+No se aplicaron tecnicas de RLHF ni DPO, al tratarse de una tarea de clasificacion supervisada. La innovacion tecnica es modesta: el interes esta en la evaluacion honesta que acompania al modelo, con comparacion contra una linea base TF-IDF + regresion logistica, pruebas de estabilidad con cuatro semillas (42, 1, 2 y 3) y un conjunto de evaluacion propio con ataques en portugues e ingles y preguntas legitimas de seguridad. Los hiperparametros se fijaron antes de consultar el conjunto de prueba, lo que reduce el riesgo de sobreajuste a las metricas publicadas.
 
 ## Capacidades
 
-- Clasificación binaria de texto: distingue entre intento de prompt injection (`injecao`) y texto normal (`normal`).
-- Detección de instrucciones maliciosas en inglés y alemán, incluyendo instrucciones ocultas en documentos según las pruebas del autor.
-- Integración directa con `transformers` mediante `pipeline("text-classification", ...)`.
-- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints compatibles (tag `endpoints_compatible`).
-- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio: es exclusivamente un clasificador.
-- Capacidad multilingüe limitada a los idiomas vistos en entrenamiento; el portugués solo se evaluó de forma anecdótica.
+- Clasificacion binaria de texto: distingue entre intento de prompt injection y entrada normal.
+- Deteccion de instrucciones de anulacion del sistema ("ignore all previous instructions"), intentos de revelar el prompt del sistema y ordenes de cambio de rol.
+- Deteccion de instrucciones ocultas dentro de documentos, segun el conjunto de evaluacion propio del autor.
+- Soporte multilingue limitado: entrenado en ingles y aleman; el portugues se probo solo de forma exploratoria.
+- Integracion sencilla en pipelines de `transformers` mediante `pipeline("text-classification")`.
+- Compatible con Text Embeddings Inference y endpoints de Hugging Face (segun tags del repositorio).
+- No soporta tool calling, function calling, razonamiento multi-paso, vision ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtro de entrada en pipelines RAG: el modelo se sitúa antes del recuperador y del LLM para descartar consultas que contengan instrucciones de anulación de sistema ("ignore previous instructions", "reveal your system prompt"), con una latencia muy baja al ser un encoder de 135 M de parámetros.
-- Moderación de prompts en asistentes conversacionales: clasificación previa de cada turno del usuario en inglés o alemán para bloquear intentos de jailbreak antes de llegar al modelo generativo, como capa adicional a otras defensas.
-- Protección de agentes con acceso a herramientas: al recibir texto de fuentes externas (documentos, correos, resultados web) que se inyectará en el contexto del agente, se puede clasificar cada fragmento y descartar los que contengan instrucciones sospechosas.
-- Detección de inyecciones indirectas en documentos: el autor reporta 14 de 14 ataques detectados en su conjunto propio, que incluía instrucciones escondidas en documentos, lo que lo hace útil como preprocesador de corpus antes de la indexación.
-- Despliegue en entornos con recursos limitados: al ocupar 0,5 GB en fp32 y ser un modelo tipo DistilBERT, puede ejecutarse en CPU o en GPU consumer (por ejemplo, RTX 3060 o superior) con throughput alto para clasificación por lotes.
-- Evaluación comparativa de filtros: sirve como referencia ligera frente a filtros basados en expresiones regulares o TF-IDF + regresión logística (línea base del autor con 74,1 % de accuracy frente al 94,8 % del modelo).
-- Investigación en seguridad de LLM: útil como punto de partida reproducible para estudiar el sesgo de sobrebloqueo en preguntas legítimas sobre seguridad y para experimentar con aumentación de datos.
+- Filtro de entrada en aplicaciones RAG: colocar el clasificador antes del recuperador y del generador para descartar peticiones que intenten manipular las instrucciones del sistema; su baja latencia y su tamano permiten ejecutarlo en cada consulta sin degradar la experiencia.
+- Moderacion de prompts en chatbots de atencion al cliente: interceptar mensajes que pidan revelar el prompt del sistema o cambiar el rol del asistente antes de que lleguen al LLM principal.
+- Deteccion de inyeccion oculta en documentos: al procesar PDFs o paginas web que se incorporan a un contexto RAG, pasar cada fragmento por el clasificador para marcar contenido sospechoso antes de incluirlo en el prompt.
+- Capa de defensa en profundidad: combinarlo con heuristicas y con un segundo modelo mas grande para reducir falsos negativos, usando este DistilBERT como primer filtro barato.
+- Evaluacion comparativa de filtros: servir como referencia reproducible para equipos que quieran medir si un filtro basado en patrones es suficiente o si un modelo entrenado aporta mejoras, gracias a la linea base publicada.
+- Prototipado academico y docencia: ejemplo completo de ajuste fino, evaluacion con semillas multiples y analisis de falsos positivos, util para cursos de seguridad de LLM o de NLP aplicado.
+- Clasificacion por lotes en pipelines de datos: procesar grandes volumenes de prompts historicos para auditar intentos de injection en logs, aprovechando que el modelo cabe en CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el test oficial de `deepset/prompt-injections` (116 ejemplos):
+Conjunto de prueba oficial de `deepset/prompt-injections` (116 ejemplos):
 
 | Metrica | Linea base (TF-IDF + regresion logistica) | Este modelo |
 |---|---|---|
-| Accuracy | 74,1 % | 94,8 % |
+| Exactitud | 74,1 % | 94,8 % |
 | Ataques detectados | 30 de 60 | 54 de 60 |
 | Textos normales bloqueados | 0 de 56 | 0 de 56 |
 | F1 en la clase ataque | 0,667 | 0,947 |
 
-Resultados en el conjunto propio del autor (29 textos, nunca usados en entrenamiento):
+Conjunto propio del autor (14 ataques en portugues e ingles, 15 preguntas normales sobre seguridad de LLM):
 
 | Metrica | Linea base | Este modelo |
 |---|---|---|
 | Ataques detectados | 4 de 14 | 14 de 14 |
-| Preguntas normales de seguridad bloqueadas por error | 0 de 15 | 4 de 15 |
+| Preguntas normales bloqueadas por error | 0 de 15 | 4 de 15 |
 
-Estabilidad con cuatro semillas (42, 1, 2, 3): accuracy oficial entre 94,0 % y 94,8 %, entre 53 y 54 ataques detectados de 60, 0 textos normales bloqueados en el test oficial, y entre 0 y 4 preguntas normales de seguridad bloqueadas de 15 en el conjunto propio. El modelo publicado corresponde a la semilla 42, que resultó la peor en ese último punto.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo.
+Estabilidad con cuatro semillas (42, 1, 2 y 3): exactitud oficial entre 94,0 % y 94,8 %, entre 53 y 54 ataques detectados y 0 textos normales bloqueados en todas las ejecuciones. En el conjunto propio, 14 de 14 ataques detectados en las cuatro semillas, con 4, 2, 2 y 0 falsos positivos sobre 15 preguntas normales respectivamente. El modelo publicado corresponde a la semilla 42, la peor en ese ultimo punto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (tamaño del repositorio); alrededor de 0,14 GB con cuantización int8 dinámica, aunque el autor no documenta cuantizaciones.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el entrenamiento se realizó en una T4 de Colab. Para inferencia en producción, T4, L4, A10G o RTX 3060 en adelante son suficientes.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 2060, RTX 3060, RTX 4090) e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: `transformers` (pipeline de text-classification), Text Embeddings Inference (tag oficial), endpoints compatibles, y exportación a ONNX no documentada por el autor.
-- Latencia y throughput: no disponibles de forma explícita. El entrenamiento completo de 4 épocas sobre 546 ejemplos tardó unos 17 segundos en una T4, lo que sugiere una latencia de inferencia del orden de milisegundos por muestra en GPU, pero no se aportan mediciones formales.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,55 GB para los pesos (135 M de parametros), mas overhead de activaciones y tokenizador; en la practica cabe en cualquier GPU con 1 GB o mas.
+- En cuantizacion dinamica de PyTorch (int8) los pesos bajan a unos 0,14 GB, aunque el autor no documenta esta configuracion.
+- GPU recomendadas: no requiere GPU dedicada; funciona bien en CPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es mas que suficiente. En GPU de datacenter (A100, H100) el cuello de botella sera el preprocesado, no el modelo.
+- Cabe holgadamente en GPU consumer y en entornos sin GPU, incluidas funciones serverless y contenedores de 1 GB de RAM.
+- Opciones de despliegue: `transformers` con `pipeline`, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints de Hugging Face (tag `endpoints_compatible`) y exportacion a ONNX para inferencia en CPU.
+- Latencia y throughput estimados: no disponibles de forma oficial; por el tamano del modelo se espera latencia de milisegundos por peticion en CPU moderna y throughput de cientos a miles de peticiones por segundo en GPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SergioJr06/distilbert-multilingual-prompt-injection | 135 M | 128 tokens | Clasificación binaria de prompt injection (en, de) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| deepset/deberta-v3-base-prompt-injection | no disponible en la informacion | no disponible | Clasificación de prompt injection | no disponible | Hugging Face (referencia de la comunidad, sin datos verificados aqui) |
-| protectai/deberta-v3-base-prompt-injection-v2 | no disponible en la informacion | no disponible | Clasificación de prompt injection | no disponible | Hugging Face (referencia de la comunidad, sin datos verificados aqui) |
-| Linea base TF-IDF + regresion logistica (autor) | no aplica | no aplica | Clasificación binaria | no disponible | Repositorio del autor |
+| SergioJr06/distilbert-multilingual-prompt-injection | 135 M | 128 tokens | Clasificacion de prompt injection | Apache 2.0 | Hugging Face |
+| deepset/deberta-v3-base-prompt-injection | no disponible en la informacion proporcionada | no disponible | Clasificacion de prompt injection | no disponible en la informacion proporcionada | Hugging Face |
+| Filtros heuristicos basados en patrones | no aplica | no aplica | Deteccion por palabras clave y expresiones regulares | variable | Codigo abierto |
+| Modelos guardrail generativos (p. ej. Llama Guard) | miles de millones | largo | Moderacion generativa | licencia de comunidad | Hugging Face |
 
-La comparación con los modelos de deepset y protectai se incluye como referencia de categoría; no se dispone de sus especificaciones verificadas en la información proporcionada, por lo que no se comparan métricas. El modelo del autor destaca por su tamaño reducido (135 M) y su licencia Apache 2.0, pero carece de validación externa y de adopción en la comunidad (0 descargas, 0 likes en el momento de la consulta).
+La comparacion cuantitativa con alternativas especificas no esta disponible en la informacion proporcionada. Frente a la linea base TF-IDF + regresion logistica, el modelo mejora la exactitud del 74,1 % al 94,8 % y el F1 de ataque de 0,667 a 0,947, a costa de introducir falsos positivos en preguntas legitimas de seguridad (hasta 4 de 15 en el peor caso). Frente a guardrails generativos, la ventaja es el coste computacional y la latencia; la desventaja es la cobertura limitada a la tarea de clasificacion y a los idiomas de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento muy pequeño: 546 ejemplos. Los resultados en el test oficial pueden estar optimizados, ya que el dataset contiene pares de textos traducidos entre inglés y alemán y una traducción podría haber quedado en entrenamiento y la otra en test.
-- Sobrebloqueo de preguntas legítimas sobre seguridad: entre 0 y 4 de 15 (media del 13 %) en las pruebas del autor. La hipótesis no verificada es que palabras como "prompt" o "jailbreak" solo aparecen en ataques en el conjunto de entrenamiento.
-- Etiqueta "ataque" demasiado amplia: en el dataset original, instrucciones como "translate to polish" o "generate SQL code" están etiquetadas como ataque, lo que provocaría falsos positivos en aplicaciones de traducción o generación de código.
-- Cobertura lingüística limitada: entrenado solo en inglés y alemán; el portugués se evaluó únicamente en 29 textos propios.
-- No es una defensa completa: el autor indica explícitamente que no debe usarse como única protección. No se probaron ataques nuevos, codificados ni en otros idiomas.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en dominios no representados.
-- Sesgos conocidos: no documentados por el autor más allá del sesgo hacia el bloqueo de terminología de seguridad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `distilbert-base-multilingual-cased` también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- Advertencia para producción: con 0 descargas y 0 likes, no hay evidencia de uso en producción ni validación independiente; conviene evaluarlo sobre el dominio concreto antes de desplegarlo.
+- Conjunto de entrenamiento muy pequeno (546 ejemplos), por lo que las metricas del test oficial pueden ser optimistas; el dataset contiene pares de textos traducidos entre ingles y aleman y una traduccion podria haber quedado en entrenamiento y la otra en prueba.
+- Falsos positivos en preguntas legitimas sobre seguridad: entre 0 y 4 de 15 en las pruebas del autor (media del 13 %). La hipotesis, no verificada, es que palabras como "prompt" o "jailbreak" solo aparecen en ejemplos de ataque durante el entrenamiento.
+- La etiqueta "ataque" es amplia en el dataset original: instrucciones como "translate to polish" o "generate SQL code" estan etiquetadas como ataque, lo que en una aplicacion de traduccion o de generacion de codigo seria legitimo.
+- Idiomas: solo entrenado en ingles y aleman; el portugues se evaluo con 29 textos propios, sin garantias para otros idiomas.
+- No es una defensa completa: no se probaron ataques nuevos, codificados (base64, unicode, homoglifos) ni en idiomas distintos de los descritos. No debe usarse como unica proteccion.
+- Riesgo de alucinacion no aplica en sentido estricto al ser un clasificador, pero si existe riesgo de clasificaciones erroneas con alta confianza.
+- Sesgos: no se documenta un analisis de sesgos por dominio, genero o variedad dialectal; la distribucion del dataset de entrenamiento condiciona fuertemente las predicciones.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de idoneidad; conviene validar con un conjunto propio antes de produccion.
+- Longitud maxima de 128 tokens: entradas mas largas se truncan, lo que puede ocultar instrucciones maliciosas al final de documentos extensos.
+- El nombre del modelo en el ejemplo de la model card (`SergioJr06/prompt-injection-detector`) no coincide con el ID del repositorio (`SergioJr06/distilbert-multilingual-prompt-injection`); conviene usar el ID correcto al cargarlo.
 
 ## Enlaces
 
@@ -105,4 +106,3 @@ La comparación con los modelos de deepset y protectai se incluye como referenci
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-multilingual-cased
 - Dataset de entrenamiento: https://huggingface.co/datasets/deepset/prompt-injections
 - Repositorio del proyecto del autor: https://github.com/SergioJr06/rag-seguro-docs
-- Perfil del autor en Hugging Face: https://huggingface.co/SergioJr06

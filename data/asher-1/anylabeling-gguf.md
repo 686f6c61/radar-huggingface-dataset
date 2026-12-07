@@ -2,91 +2,87 @@
 
 ## Resumen
 
-AnyLabeling-GGUF es un repositorio de artefactos de pesos en formato GGUF publicados por el usuario Asher-1 para su uso con AICore, un servicio de assets asociado al ecosistema de ACloudViewer y X-AnyLabeling. No se trata de un modelo de lenguaje único, sino de una colección de 161 ficheros GGUF que cubren 167 registros del catálogo de tareas de AICore, orientados a visión por computador: detección de objetos, segmentación, grounding, clasificación, atributos y captioning. Los pesos provienen de arquitecturas conocidas como YOLO, D-FINE, DEIMv2, RT-DETR, RF-DETR, GroundingDINO, Florence-2 y modelos de atributos PULC, convertidos a GGUF mediante el conversor ultralytics-ggml.
+AnyLabeling-GGUF es un repositorio de artefactos publicado por Asher-1 que contiene 161 archivos GGUF destinados a cubrir 167 registros del catálogo de tareas de AICore (el motor de inferencia de ACloudViewer). No es un modelo de lenguaje ni un modelo único: es un paquete de pesos convertidos a formato GGUF para tareas de visión por computador (detección de objetos, segmentación, grounding, atributos, clasificación y ReID), empaquetados con un manifiesto que registra tamaños, hashes SHA-256, checkpoints de origen y licencias por archivo.
 
-El repositorio no contiene un modelo entrenado por el autor: es una publicación de artefactos convertidos desde checkpoints originales, con manifiesto de tamaños, hashes SHA-256 y licencias por fichero. El dato de 1.715.827 parámetros que aparece en metadatos no es representativo del conjunto, ya que el repositorio ocupa 22,7 GB y agrupa decenas de modelos de distinto tamaño y familia. La relevancia de esta publicación es operativa: permite a AICore descargar de forma explícita y verificable los pesos de inferencia de visión sin empaquetarlos en la rueda de Python.
+El repositorio resuelve un problema de distribución: consolidar en un único punto de descarga los pesos convertidos que el servicio de assets de AICore descarga explícitamente en tiempo de ejecución, en lugar de incrustarlos en la rueda de Python. La conversión se realizó desde configuraciones de X-AnyLabeling (revisión `52017c623014d5c8f23bce90761d9f1df9a8a9e1`) usando el escritor de grafos YOLO de ultralytics-ggml (commit `7c3e610a2a1f05c2be533e63a6f91e547bd17398`). Las familias incluidas abarcan DFINE, RT-DETR/RT-DETRv2, RF-DETR, GroundingDINO, Florence-2, PULC y variantes DEIMv2 con DINOv3.
 
-La licencia es mixta (mixed-model-licenses) y depende de cada familia incluida; algunas variantes DEIMv2 tienen términos no comerciales y DINOv3 añade condiciones upstream adicionales. No hay información sobre idiomas soportados ni sobre pipeline declarado, y el repositorio no presenta descargas ni likes en el momento de la consulta.
+Es relevante para quien despliegue ACloudViewer o AICore y necesite los pesos en formato GGUF con trazabilidad de procedencia y licencia. El dato de "parámetros totales" de 1.715.827 corresponde a un único tensor safetensors detectado, no al conjunto del repositorio, que ocupa 24,6 GB y contiene decenas de modelos independientes con arquitecturas y tamaños muy distintos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Colección heterogénea: YOLO, D-FINE, DEIMv2 (con DINOv3 o HGNetv2), RT-DETR, RT-DETRv2, RF-DETR, GroundingDINO, Florence-2, PULC |
-| Parametros totales | no disponible (el metadato 1.715.827 no representa el conjunto; repo de 22,7 GB) |
+| Arquitectura | Conjunto heterogeneo de modelos de vision: detectores DETR-like (DFINE, RT-DETR, RT-DETRv2, RF-DETR), detector abierto GroundingDINO, modelo vision-lenguaje Florence-2, clasificadores de atributos PULC y encoders YOLO para ReID |
+| Parametros totales | no disponible por archivo; el unico tensor safetensors detectado suma 1.715.827 parametros (no representativo del conjunto) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelos de visión, no de lenguaje) |
-| Tipos de cuantizacion | f32, f16 y q8 según fichero (p. ej. groundingdino-swinb-source-q8-f32) |
+| Longitud de contexto | no aplica (modelos de vision, sin ventana de texto) |
+| Tipos de cuantizacion | f32 y f16 en los nombres de archivo; algunos checkpoints de origen cuantizados a q8 antes de la conversion (groundingdino-swinb-source-q8, groundingdino-swint-source-q8) |
 | Idiomas soportados | no disponible |
-| Licencia | mixed-model-licenses (por fichero: Apache-2.0, MIT, AGPL-3.0, DEIMv2 no comercial, DINOv3) |
-| Formato de pesos | GGUF |
+| Licencia | mixta (mixed-model-licenses); ver LICENSES.md y cada entrada del manifiesto: Apache-2.0, MIT, AGPL-3.0, GPL, DEIMv2 (no comercial) y DINOv3 (terminos adicionales) |
+| Formato de pesos | GGUF (161 archivos) mas manifest.json y SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: agrupa pesos convertidos a GGUF desde checkpoints originales de terceros. Las familias incluidas cubren detectores en tiempo real (D-FINE, DEIMv2, RT-DETR, RT-DETRv2, RF-DETR), detectores abiertos por texto (GroundingDINO en variantes Swin-B y Swin-T, más un modelo fused y openvision-countgd), modelos de atributos (PULC person y vehicle), captioning y visión-lenguaje (Florence-2 large fine-tuned en f16 y f32) y clasificadores YOLO que también se consumen para ReID.
+El repositorio no entrena ningún modelo: agrega y convierte checkpoints preexistentes a GGUF. Las familias representadas incluyen detectores DETR-like con decodificador de consultas (DFINE en escalas n/s/m/l/x, RT-DETR y RT-DETRv2 en escalas l/m/s/x y variantes 7x, RF-DETR en nano/small/base/medium/large y una variante de segmentación preview), el detector de objetos abierto GroundingDINO en variantes Swin-T y Swin-B (con checkpoints de origen cuantizados a q8), Florence-2 large fine-tuned en f16 y f32, clasificadores de atributos PULC para persona y vehículo, y tres variantes DEIMv2 (con backbone HGNetv2 y con DINOv3 en escalas s y m).
 
-La conversión se realizó con el conversor ultralytics-ggml en el commit 7c3e610a2a1f05c2be533e63a6f91e547bd17398, tomando como referencia la revisión de configuración de X-AnyLabeling 52017c623014d5c8f23bce90761d9f1df9a8a9e1. Los snapshots de conversión se conservan en sources/ACloudViewer y el manifiesto manifest.json registra tamaños exactos, SHA-256, checkpoints y configuraciones de origen, identidades de conversión y licencia por fichero; SHA256SUMS permite verificar la integridad de todos los payloads. La model card advierte explícitamente que la publicación acredita disponibilidad e identidad, pero que la exactitud numérica, la estabilidad y la cualificación por backend quedan como puertas de aceptación separadas.
+La innovación técnica del paquete es de ingeniería de distribución, no de modelado: un manifiesto `manifest.json` que registra tamaños exactos, SHA-256, checkpoints y configuraciones de origen, identidades de conversión y licencia por archivo, más un `SHA256SUMS` para verificar la integridad de todos los payloads. La model card advierte explícitamente que la publicación establece disponibilidad e identidad, pero que la precisión numérica completa, la estabilidad y la cualificación del backend quedan como puertas de aceptación separadas. No se documentan datos de entrenamiento, número de tokens ni procesos de RLHF/DPO, porque cada modelo subyacente tiene su propio origen.
 
 ## Capacidades
 
-- Detección de objetos en tiempo real con familias D-FINE, DEIMv2, RT-DETR, RT-DETRv2 y RF-DETR, en variantes nano, small, medium, large y xlarge según familia.
-- Segmentación de instancias con las variantes dfine_seg (n, s, m, l, x) sobre COCO.
-- Detección abierta guiada por texto con GroundingDINO (Swin-B y Swin-T) y openvision-countgd.
-- Clasificación de imágenes mediante encoders YOLO, reutilizados también para tareas de ReID.
-- Atributos de persona y vehículo con los modelos PULC (pulc-person y pulc-vehicle).
-- Captioning y descripción visual con Florence-2 large fine-tuned en f16 y f32.
-- Conversión y ejecución en formato GGUF, apta para backends compatibles con GGML.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural generativo.
+- Detección de objetos en imágenes con múltiples familias de detectores (DFINE, RT-DETR, RT-DETRv2, RF-DETR) en distintas escalas de precisión y coste.
+- Segmentación de instancias con las variantes `dfine_seg_*` y `rfdetr-seg-preview`.
+- Detección de objetos abiertos mediante texto (open-vocabulary) con GroundingDINO, incluida una variante de conteo (`openvision-countgd`).
+- Descripción y comprensión de imagen mediante Florence-2 large fine-tuned (tareas vision-lenguaje).
+- Clasificación de atributos de persona y vehículo con los modelos PULC.
+- Reutilización de encoders de clasificación YOLO para tareas de ReID (re-identificación), almacenados una sola vez.
+- Conversión de checkpoints a GGUF con trazabilidad de origen y licencia por archivo.
+- No soporta tool calling, agentes, razonamiento multi-step ni generación de texto libre; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Etiquetado asistido de imágenes: integración en X-AnyLabeling para preanotar bounding boxes con D-FINE o RF-DETR y reducir el trabajo manual en flujos de anotación.
-- Detección en producción con requisitos de latencia: los modelos RT-DETR y RF-DETR en variantes nano/small permiten inferencia en tiempo real sobre vídeo o cámaras IP en entornos con GPU modesta.
-- Búsqueda visual por texto: GroundingDINO permite localizar objetos descritos en lenguaje natural sin catálogo cerrado de clases, útil en inspección industrial o análisis de escenas abiertas.
-- Segmentación de instancias para pipelines de visión: las variantes dfine_seg generan máscaras por objeto para conteo, medición de áreas o seguimiento.
-- Atribución de personas y vehículos: los modelos PULC aportan clasificación de atributos (por ejemplo, tipo de vehículo o características de persona) para analítica de vídeo y control de accesos.
-- Descripción automática de imágenes: Florence-2 large fine-tuned permite generar captions y descripciones estructuradas para indexación de archivos multimedia o accesibilidad.
-- Reidentificación: los encoders YOLO de clasificación almacenados una sola vez se reutilizan para tareas de ReID en sistemas de seguimiento multi-cámara.
+- Anotación asistida en X-AnyLabeling: los pesos GGUF alimentan el etiquetado automático de imágenes dentro de la herramienta, de modo que el usuario preanota bounding boxes y máscaras antes de la revisión manual.
+- Detección de objetos en pipelines de ACloudViewer: AICore descarga los assets explícitamente desde este repositorio y los sirve como motor de inferencia para tareas de detección en producción.
+- Segmentación de instancias en flujos de visión industrial: las variantes `dfine_seg_*` y `rfdetr-seg-preview` permiten obtener máscaras por objeto para conteo, medición o control de calidad.
+- Detección guiada por texto: GroundingDINO permite localizar objetos descritos en lenguaje natural sin reentrenar, útil en catálogos cambiantes o inspección visual ad hoc.
+- Descripción de imágenes y extracción de información visual: Florence-2 large cubre tareas de captioning y comprensión de imagen dentro del mismo ecosistema de assets.
+- Analítica de personas y vehículos: los clasificadores PULC aportan atributos (por ejemplo, categoría de persona o vehículo) que se combinan con detección y ReID para análisis de aforo o tráfico.
+- Re-identificación en videovigilancia: los encoders YOLO reutilizados para ReID permiten comparar apariencias entre cámaras sin duplicar pesos en el repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la exactitud numérica, la estabilidad y la cualificación por backend quedan como puertas de aceptación separadas y no se aportan métricas (mAP, latencia, throughput) en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la precisión numérica completa, la estabilidad y la cualificación del backend quedan como puertas de aceptación separadas y no se afirman en la publicación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; depende del fichero. Los pesos f32 de detectores grandes (D-FINE L/X, RT-DETR L/X, Florence-2 large) requieren más memoria que las variantes nano/small, y los ficheros q8 y f16 reducen la huella.
-- GPU recomendadas: no especificadas por el autor. Por el tamaño típico de estas familias, las variantes nano/small son aptas para GPU de consumo (RTX 3060/4060 en adelante) y las variantes large/xlarge se benefician de A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: previsiblemente sí para las variantes pequeñas y cuantizadas; no confirmado para las variantes grandes en f32.
-- Opciones de despliegue: backend GGML/GGUF compatible con el conversor ultralytics-ggml; el servicio de assets de AICore descarga los ficheros explícitamente. No se documentan integraciones con vLLM, TGI ni Ollama, que no aplican a modelos de visión.
+- VRAM estimada: no disponible por archivo; el repositorio completo ocupa 24,6 GB, pero cada GGUF se carga de forma independiente y los detectores pequeños (nano, small, tiny) son mucho más ligeros que los grandes (large, x).
+- GPU recomendadas: no disponible en la información proporcionada; los modelos f32 requieren más memoria que sus equivalentes f16, y los checkpoints GroundingDINO con origen q8 reducen el coste del backbone Swin.
+- Cabe en GPU de consumo: probable para las variantes nano/small/tiny en f16, pero no hay datos publicados que lo confirmen; las variantes large/x en f32 pueden superar la VRAM de GPUs de consumo.
+- Opciones de despliegue: el runtime previsto es AICore/ACloudViewer, que descarga los assets mediante su servicio de assets; el formato GGUF es compatible con el ecosistema ggml/llama.cpp a nivel de contenedor, pero la model card no documenta un backend de inferencia alternativo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AnyLabeling-GGUF (este repo) | Colección de detectores y segmentadores en GGUF | no disponible (161 ficheros, 22,7 GB) | no aplica | Mixta por fichero | Hugging Face |
-| Ultralytics YOLO (referencia) | Detección y clasificación | variable por variante | no aplica | AGPL-3.0 / comercial | PyTorch, ampliamente disponible |
-| RT-DETR oficial | Detección en tiempo real | variable (L, X) | no aplica | Apache-2.0 | Repo oficial y pesos PyTorch |
-| GroundingDINO oficial | Detección abierta por texto | Swin-T / Swin-B | no aplica | Apache-2.0 | Repo oficial y pesos PyTorch |
+| AnyLabeling-GGUF (este repo) | Heterogeneo, por archivo | No aplica | No publicado | Mixta (Apache-2.0, MIT, AGPL-3.0, no comercial) | Hugging Face, 3751 descargas |
+| Repositorios GGUF de un solo detector (p. ej. conversiones YOLO/RT-DETR) | Por archivo | No aplica | Depende del checkpoint original | Segun el modelo origen | Multiples en Hugging Face |
+| Checkpoints originales de X-AnyLabeling | Por archivo | No aplica | Los del modelo origen | Las del modelo origen | Repositorios upstream |
 
-La comparativa es aproximada: este repositorio no innova en arquitectura, sino que redistribuye pesos convertidos de esas mismas familias en GGUF. Su ventaja es la verificación por manifiesto y la integración con AICore; su desventaja es la fragmentación de licencias y la ausencia de métricas propias.
+No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo único: evaluar "el modelo" requiere seleccionar un fichero concreto del manifiesto.
-- Licencia mixta: los tres ficheros DEIMv2 tienen términos no comerciales y las variantes DINOv3 añaden condiciones upstream; no se afirma permiso comercial global.
-- Los ficheros RT-DETR L y X figuran como AGPL-3.0, lo que impone obligaciones de copyleft en despliegues de red.
-- La model card no garantiza exactitud numérica ni estabilidad: la publicación acredita disponibilidad e identidad, no calidad de inferencia.
-- Sin datos de benchmarks, sesgos, idiomas ni latencia; no hay evidencia publicada de rendimiento en producción.
-- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí de falsos positivos/negativos en detección y atribución.
-- Posible desalineación entre los catálogos de runtime de ACloudViewer y los ficheros publicados; el manifiesto es un recibo de publicación, no la fuente de verdad de inferencia.
-- Repositorio sin descargas ni likes en el momento de la consulta: madurez y soporte comunitario no verificables.
+- No es un modelo único ni un modelo de lenguaje: es un paquete de assets de visión; no genera texto, no razona y no soporta tool calling.
+- La licencia es mixta y no se afirma permiso comercial global: los tres archivos DEIMv2 tienen términos no comerciales y las variantes DINOv3 añaden términos upstream adicionales; es obligatorio leer LICENSES.md y cada entrada del manifiesto antes de usar.
+- Varios archivos heredan licencias AGPL-3.0 (rtdetr_l, rtdetr_x) o GPL, con las obligaciones que ello implica en despliegues de red.
+- La publicación no garantiza precisión numérica, estabilidad ni cualificación del backend; esos controles quedan como puertas de aceptación separadas.
+- El dato de parámetros totales de 1.715.827 corresponde a un único tensor safetensors y no debe interpretarse como el tamaño de un modelo del repositorio.
+- No hay información sobre sesgos, idiomas soportados ni tasas de error por tarea.
+- Posible riesgo de alucinación en el componente vision-lenguaje (Florence-2) al describir imágenes fuera de su distribución de entrenamiento.
+- El repositorio tiene 0 likes y fue creado y actualizado en diciembre de 2026, por lo que la validación comunitaria es mínima.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Asher-1/AnyLabeling-GGUF
-- Licencias por fichero: https://huggingface.co/Asher-1/AnyLabeling-GGUF/blob/main/LICENSES.md
-- Conversor ultralytics-ggml (commit referenciado): https://github.com/Asher-1/ultralytics-ggml/tree/7c3e610a2a1f05c2be533e63a6f91e547bd17398
-- X-AnyLabeling (revisión de configuración 52017c623014d5c8f23bce90761d9f1df9a8a9e1): no disponible como URL directa en la información proporcionada
-- ACloudViewer: no disponible como URL directa en la información proporcionada
-- Manifiesto manifest.json y SHA256SUMS: incluidos en el repositorio, sin URL directa en la información proporcionada
+- Licencias del repositorio: https://huggingface.co/Asher-1/AnyLabeling-GGUF/blob/main/LICENSES.md
+- ultralytics-ggml (escritor de grafos YOLO): https://github.com/Asher-1/ultralytics-ggml/tree/7c3e610a2a1f05c2be533e63a6f91e547bd17398

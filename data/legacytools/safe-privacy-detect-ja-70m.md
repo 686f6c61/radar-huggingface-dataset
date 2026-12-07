@@ -1,95 +1,108 @@
 # LegacyTools/safe-privacy-detect-ja-70m
 
 ## Resumen
-safe-privacy-detect-ja-70m es un clasificador de texto no generativo desarrollado por k-wada-dev-studio bajo el sello LegacyTools, especializado en detectar si un texto en japones menciona explicitamente informacion personal o sensible. Se apoya en el modelo base sbintuitions/modernbert-ja-70m (ModernBERT de 70 millones de parametros, licencia MIT) y devuelve, para cada uno de seis objetivos fijos (nombre completo, salud, antecedentes penales, domicilio registral, afiliacion sindical y creencias religiosas o politicas), una etiqueta entre DETECTED, NOT_DETECTED y ABSTAIN, con probabilidades calibradas.
 
-El modelo resuelve un problema acotado pero critico en el tratamiento de datos japoneses: decidir si una frase concreta declara de forma explicita un atributo sensible, sin inferirlo ni emitir juicios legales. Esta disenado para entradas cortas (un mensaje de chat de hasta 200 caracteres) y para ejecutarse en CPU con cuatro nucleos, sin GPU, lo que lo hace adecuado para filtrado previo en pipelines de proteccion de datos o para enmascarado en herramientas de escritorio.
+safe-privacy-detect-ja-70m es un clasificador de texto en japonés desarrollado por LegacyTools (k-wada-dev-studio) que detecta si un mensaje contiene información personal o sensible **explícitamente mencionada** en el texto. No genera texto: para cada uno de seis objetivos fijos (nombre completo, salud, antecedentes penales, domicilio registral, afiliación sindical y creencias religiosas o políticas) devuelve una de tres etiquetas: DETECTED, NOT_DETECTED o ABSTAIN. El modelo está construido sobre sbintuitions/modernbert-ja-70m, un encoder ModernBERT japonés de 70 millones de parámetros.
 
-Su relevancia actual radica en la combinacion de un tamano muy reducido (70,15 millones de parametros), un formato ONNX listo para inferencia en CPU y una documentacion inusualmente detallada sobre los criterios de decision, incluidos los casos en que su definicion de dato sensible difiere de la definicion legal japonesa. La licencia es MIT, aunque el autor expresa reservas de uso eticas que no constituyen condiciones legales.
+La relevancia del modelo reside en su enfoque conservador: no infiere atributos, no emite juicios legales y distingue explícitamente entre información afirmada, negada, transmitida o meramente hipotética. Está pensado para entornos de CPU sin GPU (cuatro núcleos), con entradas típicas de hasta 200 caracteres, lo que lo hace adecuado para filtrado previo en pipelines de moderación o protección de datos en japonés.
+
+Se trata de un modelo declarado por el autor como **de investigación y evaluación, no para producción**, entrenado con datos sintéticos y sin validación sobre mensajes reales de usuarios. Su licencia es MIT, aunque el autor incluye una petición explícita (no vinculante legalmente) de no emplearlo para recopilar información sensible, discriminar personas o vigilar empleados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) para clasificacion de secuencias |
+| Arquitectura | ModernBERT (encoder transformer), base sbintuitions/modernbert-ja-70m |
 | Parametros totales | 70.157.586 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens de entrada en el tokenizador; el script de inferencia rechaza textos de mas de 800 caracteres |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos safetensors y ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | japones exclusivamente (el script marca como OUT_OF_SCOPE textos con menos del 30 % de caracteres japoneses) |
+| Longitud de contexto | 512 tokens de entrada en el tokenizador; entradas recomendadas de hasta 200 caracteres; descarte por regla a partir de 800 caracteres |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos safetensors y ONNX; el script de inferencia usa ONNX Runtime en CPU) |
+| Idiomas soportados | japonés únicamente (textos con menos del 30 % de caracteres japoneses se marcan como OUT_OF_SCOPE) |
 | Licencia | MIT |
 | Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
-El modelo es un encoder ModernBERT de 70 millones de parametros afinado como clasificador multiobjetivo. La cabeza de clasificacion produce 18 logits, organizados como seis objetivos por tres etiquetas (DETECTED, NOT_DETECTED, ABSTAIN). La salida debe interpretarse aplicando softmax por objetivo sobre sus tres logits, no un softmax unico sobre los 18; la configuracion del modelo expone los objetivos, las etiquetas y un parametro de temperatura por objetivo para calibrar las probabilidades. No requiere codigo remoto (`trust_remote_code`).
 
-El modelo base es sbintuitions/modernbert-ja-70m en la revision `ca49e733a062934aef34312f496fea8f4a0beba8`. La model card no detalla el volumen de datos de entrenamiento, la composicion del corpus de ajuste fino ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible. La innovacion practica del proyecto reside en el diseno del etiquetado (tres clases por objetivo, con ABSTAIN para casos ambiguos como transmision, suposicion, texto censurado o sujeto desconocido) y en la calibracion por temperatura reportada en la evaluacion, no en cambios arquitectonicos sobre el transformer subyacente.
+El modelo es un clasificador de secuencias basado en ModernBERT, un encoder transformer con atención de longitud completa y sesgo rotatorio (RoPE), adaptado al japonés por sbintuitions. La cabeza de clasificación emite 18 logits: tres etiquetas (DETECTED, NOT_DETECTED, ABSTAIN) para cada uno de los seis objetivos (name, health, crime, honseki, union, belief). Es fundamental aplicar softmax **por objetivo** sobre sus tres logits, no sobre los 18 en conjunto, y dividir previamente por una temperatura de calibración almacenada en `model.config.sensitive_info`. El modelo no requiere `trust_remote_code`.
+
+El autor no detalla en la información disponible el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (poco probables en un clasificador de este tipo). Sí indica que la evaluación se realizó con datos sintéticos y que el rendimiento sobre texto real de usuarios no ha sido validado. La innovación principal no es arquitectónica sino de diseño de etiquetas: la distinción entre afirmación, negación, transmisión, hipótesis y abstención, junto con reglas deterministas externas (OUT_OF_SCOPE, FAILED) implementadas en `predict.py`.
 
 ## Capacidades
-- Clasificacion de texto japones para seis objetivos sensibles: nombre completo, salud, antecedentes penales, domicilio registral, afiliacion a sindicato y creencias.
-- Salida con tres estados por objetivo: DETECTED, NOT_DETECTED y ABSTAIN, con probabilidades calibradas.
-- Reglas adicionales en el script `predict.py`: OUT_OF_SCOPE para textos vacios, no japoneses, demasiado largos o con identificador de objetivo no soportado, y FAILED para errores de ejecucion o timeouts.
-- Deteccion de negaciones como afirmacion del atributo: frases como "no tengo antecedentes penales" se marcan como DETECTED en los objetivos correspondientes.
-- No realiza generacion de texto, no infiere atributos no explicitos y no devuelve el fragmento concreto que activa la deteccion.
-- No soporta tool calling, function calling ni razonamiento multi-paso; es un clasificador puro.
-- No cubre numeros de cuenta, My Number ni otros identificadores de formato fijo, que el autor remite a componentes basados en reglas.
+
+- Clasificación de presencia explícita de información sensible en texto japonés, con tres etiquetas por objetivo.
+- Detección de nombre completo (solo si aparecen apellido y nombre; apodos o solo apellido se marcan NOT_DETECTED).
+- Detección de información de salud, incluida sintomatología leve, embarazo y referencias indirectas al deterioro físico.
+- Detección de antecedentes penales y procedimientos penales, incluidas multas de tráfico y delitos sin procedimiento registrado.
+- Detección de domicilio registral (honseki) hasta nivel de municipio; solo prefectura devuelve ABSTAIN.
+- Detección de afiliación a sindicatos, incluidas deducciones de cuota, reuniones y participación en huelgas.
+- Detección de creencias religiosas o políticas, incluidas posturas sobre políticas concretas y declaraciones de no religión.
+- Manejo explícito de negaciones como DETECTED ("no tengo antecedentes penales" cuenta como mención).
+- Abstención ante transmisión, conjetura, texto censurado, oraciones truncadas, sujeto ambiguo o eufemismos.
+- Reglas externas para OUT_OF_SCOPE (texto no japonés, vacío, más de 800 caracteres) y FAILED (errores o timeouts).
+- No soporta tool calling, agentes, visión, audio ni generación de texto.
 
 ## Casos de uso
-- Filtrado previo en pipelines de proteccion de datos: antes de enviar mensajes de usuario a un servicio externo, el modelo marca que objetivos sensibles aparecen explicitamente en el texto para decidir si se enmascara o se bloquea.
-- Enmascarado en herramientas de escritorio: el autor lo integra en la extension Chrome Safe Privacy Mask, que oculta correos, telefonos y claves de API; este clasificador anade la capa de datos sensibles en campos de entrada japoneses.
-- Registro seguro de conversaciones: al procesar transcripciones de atencion al cliente en japones, permite etiquetar turnos con menciones de salud o afiliacion sindical antes de almacenarlos o anonimizarlos.
-- Cumplimiento en entornos de RR. HH. japoneses: revision de formularios y comunicaciones internas para localizar menciones explicitas de historial medico o creencias, con la advertencia de que el modelo no emite juicios legales.
-- Moderacion y curaduria de contenido: clasificacion de publicaciones o mensajes en japones para separar aquellos que declaran abiertamente datos sensibles de terceros, con ABSTAIN como senal para revision humana.
-- Investigacion sobre privacidad en corpus japoneses: medicion de la frecuencia con que aparecen menciones explicitas de atributos sensibles en un conjunto de textos, dado su bajo coste de ejecucion en CPU.
-- Preetiquetado en anotacion de datos: generacion de etiquetas iniciales por objetivo que un revisor humano corrige, aprovechando la clase ABSTAIN para dirigir la atencion a los casos ambiguos.
+
+- Filtrado previo en chats de atención al cliente en japonés: el modelo procesa cada mensaje de hasta 200 caracteres en CPU y marca los que contienen salud, antecedentes o creencias antes de que lleguen a un operador o a un registro persistente.
+- Cumplimiento de protección de datos en formularios y correos: integrado como paso previo al almacenamiento, permite señalar mensajes con domicilio registral o afiliación sindical para su revisión conforme a la ley japonesa de protección de información personal.
+- Moderación de comunidades y foros: clasificación de publicaciones para detectar doxxing parcial (nombre completo, municipio de honseki) sin necesidad de GPU, con abstención ante rumores y conjeturas.
+- Enmascarado asistido en herramientas de escritura: combinado con el componente de enmascarado del propio autor (Safe Privacy Mask), el clasificador decide qué campos requieren revisión humana antes de enviar un texto a un servicio externo.
+- Auditoría de registros de soporte: análisis por lotes de transcripciones sintéticas o anonimizadas para medir cuántos mensajes contienen menciones explícitas de información sensible y calibrar políticas internas.
+- Investigación académica sobre detección de PII en japonés: el modelo sirve como línea base reproducible (MIT, 70 M de parámetros, ONNX en CPU) para comparar enfoques de clasificación multietiqueta con abstención.
+- Prototipado de asistentes internos con requisitos de privacidad: al no generar texto y no registrar el contenido en `predict.py`, encaja en flujos donde solo se necesita una señal binaria o ternaria por objetivo.
 
 ## Benchmarks y rendimiento
-La model card incluye una seccion de evaluacion con objetivos propuestos por el equipo de desarrollo (tasa de omision inferior al 5 %, falsos positivos inferiores al 3 % en casos normales y al 10 % en casos confusos, tasa de abstenccion inferior al 10 %, acierto de abstenccion superior al 70 % y ECE inferior a 0,05 tras calibracion). El autor indica que, de 36 metricas evaluadas, una no alcanzo el objetivo: la tasa de omision del objetivo `union` (afiliacion sindical). La tabla concreta de resultados no esta disponible en la informacion proporcionada.
 
-| Metrica | Objetivo declarado | Resultado |
-|---|---|---|
-| Tasa de omision | <= 5 % | no disponible (1 de 36 metricas no alcanzo su objetivo, segun el autor) |
-| Falsos positivos (casos normales) | <= 3 % | no disponible |
-| Falsos positivos (casos confusos) | <= 10 % | no disponible |
-| Tasa de abstenccion | <= 10 % | no disponible |
-| Acierto de abstenccion | >= 70 % | no disponible |
-| ECE tras calibracion | <= 0,05 | no disponible |
+El autor reporta que, en su evaluación con datos sintéticos, **1 de 36 métricas no alcanzó el objetivo**: la tasa de falsos negativos para el objetivo `union` (afiliación sindical). No se publican en la información disponible valores numéricos de MMLU, HumanEval, GSM8K ni métricas comparables, por tratarse de un clasificador y no de un modelo generativo.
 
-No se han publicado resultados comparativos con MMLU, HumanEval, GSM8K u otros benchmarks generales, que no aplican a un clasificador de este tipo.
+| Metrica | Resultado |
+|---|---|
+| Metricas evaluadas | 36 (6 objetivos x 6 metricas, segun el autor) |
+| Metricas que alcanzan el objetivo | 35 de 36 |
+| Metrica no alcanzada | Tasa de falsos negativos en `union` |
+| Datos de evaluacion | Sinteticos |
+| Evaluacion sobre texto real | No realizada |
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no requiere GPU; el modelo ocupa aproximadamente 280 MB en precision fp32 (70,15 millones de parametros) y el repositorio completo pesa 1,1 GB por incluir safetensors y ONNX.
-- Entorno objetivo declarado por el autor: CPU de cuatro nucleos, sin GPU.
-- GPU recomendadas: no aplica; cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja significativa frente a CPU para este tamano.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin acelerador; tambien es viable en contenedores de bajo coste.
-- Opciones de despliegue: ONNX Runtime en CPU mediante `predict.py`, transformers con `AutoModelForSequenceClassification`, y Text Embeddings Inference segun las etiquetas del repositorio. La pipeline estandar `text-classification` de transformers no es correcta por si sola, ya que agrupa los 18 logits sin separar por objetivo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 70 M de parámetros; en la práctica se ejecuta en CPU.
+- GPU recomendadas: no requiere GPU; el autor especifica CPU de 4 núcleos como entorno objetivo.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
+- Opciones de despliegue: `predict.py` con ONNX Runtime en CPU (recomendado por el autor), transformers con `AutoModelForSequenceClassification`, y Text Embeddings Inference (el modelo está etiquetado como `text-embeddings-inference` y `endpoints_compatible`).
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (70 M) y la ejecución en CPU, se espera latencia de milisegundos por mensaje corto, pero no se aportan cifras.
+- El repositorio ocupa 1,1 GB, lo que incluye pesos safetensors y ONNX.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. La siguiente tabla recoge solo caracteristicas estructurales verificables.
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| safe-privacy-detect-ja-70m | 70,15 M | 512 tokens (entrada) | Clasificacion PII en japones, 6 objetivos | MIT | Hugging Face, ONNX y safetensors |
-| sbintuitions/modernbert-ja-70m | 70 M | no disponible | Modelo base de lenguaje japones | MIT | Hugging Face |
-| Alternativas de deteccion de PII en japones | no disponible | no disponible | Clasificacion o extraccion de PII | no disponible | no disponible |
+| safe-privacy-detect-ja-70m | 70 M | 512 tokens (200 caracteres recomendados) | Clasificacion PII japonesa, 6 objetivos, 3 etiquetas | MIT | Hugging Face |
+| sbintuitions/modernbert-ja-70m | 70 M | 512 tokens | Encoder base japones (masked LM) | MIT | Hugging Face |
+| Modelos NER de PII multilingues (p. ej. variedades de XLM-R) | 100-500 M | 512 tokens | Extraccion de entidades | variable | Hugging Face |
+
+La comparación con modelos NER de PII es solo orientativa: este modelo no extrae fragmentos ni devuelve posiciones, sino una decisión por objetivo y documento, con etiqueta de abstención. No se dispone de datos de rendimiento comparativo publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Solo funciona con texto en japones; el script descarta entradas con menos del 30 % de caracteres japoneses y textos de mas de 800 caracteres.
-- No infiere atributos: no deduce nacionalidad a partir de un nombre ni diagnosticos a partir de un centro medico; esas inferencias se marcan como NOT_DETECTED.
-- No determina la calificacion legal como dato personal, dato personal de especial cuidado o informacion sensible; sus criterios son mas amplios que la definicion de la ley japonesa en varios objetivos (por ejemplo, incluye malestar leve, embarazo o participacion en huelgas).
-- Las negaciones cuentan como DETECTED en salud, antecedentes penales, sindicato y creencias, lo que puede sorprender en integraciones que esperen la semantica contraria.
-- Los nombres parciales (solo apellido o solo nombre) y los apodos no se detectan como nombre completo.
-- Existe una tasa de omision documentada por encima del objetivo en el objetivo de afiliacion sindical; el autor advierte explicitamente de que "sin deteccion" no equivale a "sin informacion sensible".
-- No localiza el fragmento responsable de la deteccion, solo emite un veredicto sobre el texto completo.
-- No cubre identificadores de formato fijo como numeros de cuenta o My Number, ni atributos como raza, origen, vida sexual, domicilio o empleador en esta version.
-- La licencia MIT no impone restricciones de uso comercial, pero el autor solicita no emplearlo para recopilar informacion sensible, seleccionar o perjudicar a personas ni vigilar a empleados o clientes; se trata de una peticion, no de una condicion legal.
-- El cumplimiento de la legislacion de proteccion de datos japonesa recae en el usuario.
-- Riesgo de alucinacion no aplicable en sentido estricto por ser un clasificador, pero si existe riesgo de falsos positivos y falsos negativos en los limites descritos.
+
+- Modelo declarado de investigación y evaluación; el autor indica explícitamente que no está pensado para producción.
+- Entrenado y evaluado con datos sintéticos; no se ha validado sobre mensajes reales de usuarios.
+- Solo japonés: textos con menos del 30 % de caracteres japoneses se descartan como OUT_OF_SCOPE.
+- La etiqueta DETECTED incluye negaciones ("no tengo antecedentes"), lo que puede sorprender en flujos que esperan una semántica de "presencia positiva".
+- Los objetivos son más amplios que las definiciones legales japonesas (por ejemplo, salud incluye molestias leves y embarazo; crime incluye multas de tráfico).
+- No detecta números de cuenta, MyNumber ni identificadores de formato fijo; requiere un componente basado en reglas aparte.
+- No devuelve la posición del fragmento sensible, solo una decisión sobre el documento completo.
+- No infiere atributos ni emite juicios legales; "NOT_DETECTED" no garantiza ausencia de información sensible.
+- Un objetivo (`union`) no alcanza el umbral de falsos negativos fijado por el autor.
+- Licencia MIT sin restricciones legales de uso, pero el autor pide no emplearlo para recopilar información sensible, discriminar en selección, crédito, seguros o evaluación de personal, ni para vigilancia de empleados o clientes.
+- El uso en producción con datos personales reales exige cumplir la ley japonesa de protección de información personal, responsabilidad del usuario.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/LegacyTools/safe-privacy-detect-ja-70m
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-70m
-- Pagina del proyecto: https://legacy-tools.dev/
-- Pagina de laboratorio y modelos en desarrollo: https://legacy-tools.dev/labs/
-- Perfil del autor en Hugging Face: https://huggingface.co/LegacyTools
+- Página del proyecto: https://legacy-tools.dev/labs/
+- Instrucciones de ejecución: https://legacy-tools.dev/safe-privacy-detect#get
+- Organización en Hugging Face: https://huggingface.co/LegacyTools
+- Sitio del autor: https://legacy-tools.dev/

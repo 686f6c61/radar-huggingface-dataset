@@ -1,90 +1,95 @@
 # webmp3/Sakura-Qwen4-35B-A3B-GGUF
 
 ## Resumen
+Sakura-Qwen4-35B-A3B-GGUF es una cuantizacion comunitaria en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario webmp3 bajo licencia Apache 2.0. No se trata de un modelo original, sino de una conversion a cuantizaciones de 2, 3, 4 y 5 bits pensada para ejecucion local con llama.cpp, LM Studio y Ollama, reduciendo el peso original en BF16 (112,8 GB) hasta un 64-78 % segun la variante.
 
-Sakura-Qwen4-35B-A3B-GGUF es una cuantización comunitaria en formato GGUF del modelo Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen (Alibaba). El autor de esta ficha de cuantización es el usuario independiente webmp3, que no tiene relación oficial con el autor upstream. El modelo base emplea una arquitectura de mezcla de expertos (MoE) denominada `qwen4_moe`, con 56.376.690.560 parámetros totales y una designación comercial de 35B con 3B activos.
+El modelo base es un transformer de tipo mezcla de expertos (arquitectura `qwen4_moe`) con 56.376.690.560 parametros totales y un esquema A3B (aproximadamente 3 mil millones de parametros activos por token), desarrollado por el equipo Qwen de Alibaba. Esta orientado a cargas conversacionales y de razonamiento con soporte multilingue en ingles y chino, e incluye un proyector de vision (`mmproj-F16.gguf`) que habilita entrada de imagenes.
 
-El propósito de esta release es ofrecer una versión comprimida del checkpoint original (112,8 GB en BF16 GGUF) reducida a 28,9 GB mediante cuantización Q3_K_M, lo que representa un 74 % menos de tamaño. Esto permite desplegar el modelo en hardware más modesto usando llama.cpp, LM Studio u Ollama, manteniendo la estructura válida del archivo GGUF y habiendo superado una prueba real de inferencia.
-
-La relevancia de esta ficha reside en que permite a desarrolladores e investigadores evaluar el modelo sin necesidad de descargar el checkpoint completo en BF16. No obstante, el autor no aporta benchmarks de calidad, perplejidad ni puntuaciones de código, por lo que cualquier evaluación de rendimiento debe realizarse de forma empírica por parte del usuario.
+La relevancia de esta publicacion radica en que permite desplegar un MoE de gran tamano en hardware de consumo: gracias a la tabla n-gram por capa `per_layer_token_embd`, que llama.cpp mantiene en disco y no carga en VRAM, la variante Q2_K puede ejecutarse en una GPU de 16 GB y la Q4_K_M en una de 24 GB. Es una opcion practica para investigadores y desarrolladores que quieren probar el modelo sin infraestructura de centro de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4_moe` (mezcla de expertos, transformer) |
-| Parametros totales | 56.376.690.560 (56,8 B) |
-| Parametros activos | 3 B (según designación A3B del nombre) |
-| Longitud de contexto | no disponible (el ejemplo de servidor usa `-c 8192`, pero no se especifica el máximo) |
-| Tipos de cuantizacion | Q3_K_M (único publicado en esta release) |
+| Arquitectura | qwen4_moe (transformer MoE) |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | aproximadamente 3 mil millones (esquema A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M; proyector de vision en F16 |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF (safetensors como formato fuente del modelo original) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (`qwen4_moe`) con 56,8 mil millones de parametros totales y activacion dispersa de aproximadamente 3 mil millones por token. Una particularidad tecnica destacable es la presencia de una tabla n-gram por capa (`per_layer_token_embd`) que ocupa entre 11,5 y 15,4 GB segun la cuantizacion; llama.cpp la lee directamente del archivo en disco mediante mapeo de memoria (`--lazy-mode auto` para tensores de mas de 4 GiB) en lugar de cargarla en RAM o VRAM, lo que reduce drasticamente los requisitos de memoria grafica.
 
-El modelo base Qwen4-35B-A3B utiliza una arquitectura de mezcla de expertos (`qwen4_moe`) con 56,8 B de parámetros totales y aproximadamente 3 B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. El checkpoint original se distribuye en safetensors y en BF16 GGUF (112,8 GB).
-
-Esta release concreta no entrena ningún modelo: realiza una **requantización de un GGUF existente**. Parte del archivo `Qwen4-35B-A3B-BF16.gguf` del repositorio `unsloth/Qwen4-35B-A3B-GGUF` (commit `3ef64303abd0e81681d257437fc35d1ab0d49519`, SHA-256 verificado) y aplica el preset Q3_K_M de llama.cpp. No se ejecutó calibración con matriz de importancia. Como es habitual en llama.cpp, algunos tensores se conservan en mayor precisión: el archivo contiene 22 tensores BF16, 1 F16, 335 F32, 377 Q3_K, 1 Q4_0, 167 Q4_K, 8 Q5_K y 1 Q6_K. La prueba de inferencia se realizó con el build `b12973-59b716523` de llama.cpp.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original empleó RLHF o DPO, ya que la model card de esta cuantización no los detalla.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original dentro de la informacion proporcionada. La cuantizacion se realizo a partir del archivo `Qwen4-35B-A3B-BF16.gguf` del repositorio `unsloth/Qwen4-35B-A3B-GGUF`, con procedencia verificada y hashes SHA-256 publicados para cada archivo. El autor declara que todos los archivos han sido cargados y usados para generar texto al menos una vez con llama.cpp, pero no se aportan metricas de perplexidad ni puntuaciones de calidad propias de las cuantizaciones.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento y respuesta multi-turno (etiqueta `conversational` en los tags).
-- Entrada de imágenes mediante el proyector visual `mmproj-F16.gguf` (0,9 GB), copiado sin cambios del repositorio de unsloth; el autor advierte que la entrada de imágenes **no ha sido probada** en esta release.
-- Compatibilidad con endpoints de tipo OpenAI a través de `llama-server` (`/v1`).
-- Ejecución local mediante llama.cpp, LM Studio y Ollama.
-- No se documentan capacidades de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
-- No se documentan modos especiales de pensamiento (thinking mode), audio ni otras modalidades.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento y respuesta a instrucciones, segun las capacidades del modelo base Qwen4-35B-A3B.
+- Procesamiento de imagenes mediante el proyector de vision `mmproj-F16.gguf` (entrada multimodal; el autor indica que no ha sido probada en esta release).
+- Compatibilidad con la API compatible con OpenAI que expone `llama-server` en `/v1`, lo que facilita la integracion en pipelines existentes.
+- Ejecucion local mediante llama.cpp, LM Studio y Ollama.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- **Despliegue local en estaciones de trabajo con GPU de gama alta de consumo**: el archivo Q3_K_M de 28,9 GB puede cargarse con llama.cpp en equipos con suficiente VRAM o mediante offloading parcial a RAM, permitiendo experimentar con un MoE de 56,8 B sin infraestructura de centro de datos.
-- **Prototipado de asistentes conversacionales bilingües inglés-chino**: el modelo declara soporte para `en` y `zh`, por lo que encaja en productos de atención al cliente o chat que operen en esos dos idiomas.
-- **Servicio compatible con la API de OpenAI en local**: mediante `llama-server -hf webmp3/Sakura-Qwen4-35B-A3B-GGUF:Q3_K_M -c 8192 --port 8080` se expone un endpoint `/v1` que permite conectar herramientas existentes sin reescribir la integración.
-- **Evaluación comparativa de cuantizaciones**: investigadores que quieran medir la degradación de calidad de Q3_K_M frente al BF16 original pueden usar esta release como punto de partida, sabiendo que el autor no aporta métricas de referencia.
-- **Procesamiento de documentos con imágenes en local**: usando `llama-mtmd-cli` con el proyector `mmproj-F16.gguf` se puede intentar descripción de imágenes, aunque el autor no garantiza resultados al no haber probado esa ruta.
-- **Integración en LM Studio u Ollama para pruebas de usuario final**: al estar disponible en el catálogo de Hugging Face, se puede descargar y cargar desde estas herramientas gráficas para demos internas, siempre que la versión incluya un llama.cpp que soporte `qwen4_moe`.
+- Prototipado local de asistentes conversacionales: con la variante Q3_K_M (28,9 GB) o Q4_K_M (36,1 GB) se puede levantar un servidor `llama-server` con API compatible con OpenAI y probar flujos de chat sin depender de la nube, usando una unica GPU de 24 GB.
+- Evaluacion de modelos MoE de gran tamano en hardware de consumo: la variante Q2_K (25,0 GB) cabe en una GPU de 16 GB dejando unos 3,6 GiB para contexto y buffers, lo que permite a investigadores comparar el comportamiento del modelo base con recursos limitados.
+- Despliegue en estaciones de trabajo con NVMe rapido: al mantenerse la tabla n-gram en SSD, equipos con 32 GB de VRAM pueden ejecutar Q5_K_M (41,0 GB) con 8,4 GiB libres para cache KV, adecuado para tareas de generacion de texto de larga duracion.
+- Procesamiento de documentos con imagenes: usando `llama-mtmd-cli` con el proyector `mmproj-F16.gguf` se pueden describir o analizar imagenes localmente, util para clasificacion de capturas o extraccion de informacion visual en entornos con requisitos de privacidad.
+- Integracion en entornos de desarrollo con LM Studio u Ollama: al estar disponible en el Hub con esos formatos, un equipo puede descargar la cuantizacion y exponer el modelo como servicio local para pruebas de aplicaciones sin escribir codigo de servidor.
+- Escenarios multilingues ingles-chino: el soporte nativo de ambos idiomas lo hace util para traduccion asistida, atencion al cliente bilingue o generacion de contenido para mercados de habla china e inglesa.
+- Fine-tuning o experimentacion con adaptadores: aunque la cuantizacion GGUF no es el formato ideal para reentrenar, sirve para validar rapidamente el comportamiento del modelo base antes de invertir en infraestructura con los safetensors originales.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no reclama ninguna puntuación de código, perplejidad ni calidad salvo que se liste un valor medido, y no lista ninguno. La única verificación aportada es que la estructura GGUF es válida y que cada archivo se cargó en llama.cpp y generó texto al menos una vez.
+La model card incluye una imagen con los resultados publicados por el equipo Qwen para el modelo original en precision completa, pero no se proporcionan los valores numericos en texto y el autor indica explicitamente que no se midieron sobre estos archivos cuantizados. No se han publicado resultados de benchmarks en la informacion disponible para las versiones GGUF.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el archivo Q3_K_M ocupa 28,9 GB en disco; para carga completa en GPU se necesitan al menos ~29-30 GB de VRAM, más overhead de contexto (el ejemplo usa 8192 tokens).
-- **GPU recomendadas**: A100 40 GB, H100, RTX A6000 48 GB o configuraciones multi-GPU. En GPUs de 24 GB (RTX 4090, 3090) no cabe completo y requiere offloading parcial a RAM del sistema.
-- **Consumer GPU**: no cabe en una sola GPU de consumo de 24 GB sin offloading; sí es viable en equipos con 32 GB o más de VRAM (por ejemplo, RTX 5090 si el soporte de llama.cpp está actualizado).
-- **Opciones de despliegue**: llama.cpp (`llama-cli`, `llama-server`, `llama-mtmd-cli`), LM Studio y Ollama. No se documenta soporte para vLLM ni TGI en esta release.
-- **Latencia y throughput**: no disponibles. Al ser un MoE con ~3 B activos, la inferencia debería ser más rápida que un denso de 56,8 B, pero no se aportan cifras medidas.
+| Cuantizacion | Tamano del archivo | Tabla n-gram (SSD) | Embedding (RAM) | Parte en GPU | GPU minima | VRAM libre restante |
+|---|---:|---:|---:|---:|---|---:|
+| Q2_K | 25,0 GB | 11,5 GB | 0,2 GB | 13,3 GB (12,4 GiB) | 16 GB | 3,6 GiB |
+| Q3_K_M | 28,9 GB | 11,5 GB | 0,2 GB | 17,2 GB (16,0 GiB) | 24 GB | 8,0 GiB |
+| Q4_K_M | 36,1 GB | 14,1 GB | 0,3 GB | 21,7 GB (20,2 GiB) | 24 GB | 3,8 GiB |
+| Q5_K_M | 41,0 GB | 15,4 GB | 0,3 GB | 25,3 GB (23,6 GiB) | 32 GB | 8,4 GiB |
+
+- VRAM estimada: entre 13,3 GB (Q2_K) y 25,3 GB (Q5_K_M) para los pesos, mas el espacio para cache KV y buffers de computo.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para Q3_K_M y Q4_K_M; A100 40 GB, H100 o RTX A6000 (48 GB) para Q5_K_M con margen amplio; GPUs de 16 GB como RTX 4080 o RTX 4070 Ti Super para Q2_K.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 para Q3_K_M y Q4_K_M, y en GPUs de 16 GB para Q2_K.
+- Opciones de despliegue: llama.cpp (build b12973 o superior, necesario para la arquitectura `qwen4_moe`), `llama-server`, `llama-mtmd-cli` para vision, LM Studio y Ollama.
+- Almacenamiento: se recomienda SSD NVMe rapido, ya que la tabla n-gram se lee desde disco; el sistema operativo usa la RAM libre como cache.
+- Latencia y throughput: no disponibles; el autor no midio la velocidad de lectura de la tabla desde el SSD ni el rendimiento de inferencia.
+- Alternativa para GPUs mas pequenas: `--n-cpu-moe N` mantiene los expertos de N capas en RAM del sistema (mas lento, no probado por el autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización disponible | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Sakura-Qwen4-35B-A3B-GGUF (esta ficha) | 56,8 B totales / ~3 B activos | no disponible | Q3_K_M (28,9 GB) | apache-2.0 | Requantización comunitaria, sin benchmarks |
-| Qwen/Qwen4-35B-A3B (original) | 56,8 B totales / ~3 B activos | no disponible | safetensors, BF16 GGUF (112,8 GB) | apache-2.0 | Checkpoint oficial upstream |
-| unsloth/Qwen4-35B-A3B-GGUF | 56,8 B totales / ~3 B activos | no disponible | BF16 y presumiblemente otras | apache-2.0 | Fuente del GGUF requantizado; incluye `mmproj-F16.gguf` |
+| Sakura-Qwen4-35B-A3B-GGUF | 56,4 B (MoE, ~3 B activos) | no disponible | apache-2.0 | GGUF | Cuantizacion comunitaria; tabla n-gram en disco |
+| Qwen/Qwen4-35B-A3B | 56,4 B (MoE, ~3 B activos) | no disponible | apache-2.0 | safetensors, GGUF | Modelo original en BF16 (112,8 GB) |
+| unsloth/Qwen4-35B-A3B-GGUF | 56,4 B (MoE, ~3 B activos) | no disponible | apache-2.0 | GGUF | Repositorio fuente del que se parte; incluye el proyector de vision |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada. La diferencia principal entre Sakura y el repositorio de unsloth es la seleccion de cuantizaciones (Q2_K a Q5_K_M) y la documentacion detallada del reparto de memoria entre SSD, RAM y VRAM.
 
 ## Limitaciones y advertencias
-
-- **Sin métricas de calidad**: el autor no aporta benchmarks, perplejidad ni evaluaciones de código; no se puede afirmar que Q3_K_M preserve la calidad del BF16 original.
-- **Cuantización agresiva**: Q3_K_M es una cuantización de 3 bits con mezcla de tipos; es esperable cierta degradación respecto al BF16, especialmente en tareas de razonamiento y código.
-- **Sin calibración por matriz de importancia**: el proceso no usó importance matrix, lo que puede afectar más a la calidad que una cuantización calibrada.
-- **Entrada de imágenes no probada**: el proyector visual se copia sin cambios, pero el autor no ha validado la ruta multimodal en esta release.
-- **Idiomas limitados**: solo se declaran inglés y chino; no hay soporte documentado de castellano.
-- **Sesgos y alucinaciones**: no se documentan sesgos conocidos ni tasas de alucinación; al ser una cuantización sin evaluación, estos riesgos heredan los del modelo base, que no se detallan aquí.
-- **Compatibilidad de herramientas**: requiere versiones de llama.cpp, LM Studio u Ollama que soporten la arquitectura `qwen4_moe`; versiones antiguas fallarán al cargar.
-- **Licencia**: apache-2.0 permite uso comercial y redistribución con atribución, pero el autor recuerda que los autores upstream conservan su licencia y atribución.
-- **Release incompleta**: no se incluyen Q2_K, Q4_K_M ni Q5_K_M en esta instantánea.
+- Cuantizacion comunitaria no oficial: el autor indica explicitamente que no es una release oficial del equipo Qwen; para produccion critica conviene validar contra el modelo original.
+- Sin metricas de calidad: no se aportan perplexidad ni puntuaciones de benchmarks de las versiones cuantizadas; las perdidas por cuantizacion a 2 y 3 bits pueden ser significativas en tareas de razonamiento.
+- Entrada de imagenes no probada: el proyector de vision se copia sin cambios, pero el autor declara que la entrada multimodal no ha sido testeada en esta release.
+- Dependencia de version de llama.cpp: requiere un build que soporte la arquitectura `qwen4_moe` (b12973 o superior); versiones antiguas de LM Studio u Ollama pueden no cargar el modelo.
+- Rendimiento dependiente del SSD: la tabla n-gram se lee desde disco, por lo que un almacenamiento lento degradara la latencia; no se han publicado mediciones al respecto.
+- Idiomas limitados: solo ingles y chino declarados; el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad para estas cuantizaciones.
+- Sesgos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero se deben mantener la atribucion y los avisos de licencia del modelo original y del repositorio fuente.
 
 ## Enlaces
-
-- Repositorio de esta cuantización: https://huggingface.co/webmp3/Sakura-Qwen4-35B-A3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-Qwen4-35B-A3B-GGUF
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Model card del modelo original en el commit referenciado: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8db0d4537b7c6731738147378729d8920/README.md
-- Repositorio GGUF de unsloth (fuente del BF16 y del proyector visual): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Model card del modelo original en el commit de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8db0d4537b7c6731738147378729d8920/README.md
+- Repositorio GGUF fuente (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp
+- LM Studio: https://lmstudio.ai
+- Ollama: https://ollama.com

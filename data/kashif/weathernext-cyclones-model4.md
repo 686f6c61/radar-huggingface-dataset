@@ -2,94 +2,99 @@
 
 ## Resumen
 
-WeatherNext Cyclones (model4) es la variante especializada en ciclones tropicales de WeatherNext 2, el sistema de predicción meteorológica desarrollado por Google DeepMind. El modelo ejecutado en producción durante la temporada de huracanes del Atlántico de 2025 (conocido públicamente como FNV3, y como GDMI en la versión postprocesada del NHC) avanza el estado de la atmósfera en pasos de 6 horas sobre una rejilla de 0,25° de latitud/longitud, prediciendo 13 niveles de presión de temperatura, geopotencial, viento y humedad, además de campos de superficie, precipitación y 17 diagnósticos de ciclones tropicales.
+WeatherNext Cyclones (model4) es la variante especializada en ciclones tropicales de WeatherNext 2, el sistema de predicción meteorológica desarrollado por Google DeepMind. Este checkpoint concreto es el que se ejecutó de forma operativa durante la temporada de huracanes del Atlántico de 2025 (denominado públicamente FNV3, y GDMI en la versión postprocesada del NHC). El modelo avanza el estado de la atmósfera en pasos de 6 horas sobre una rejilla de 0,25° de latitud/longitud, prediciendo 13 niveles de presión de temperatura, geopotencial, viento y humedad, además de campos de superficie, precipitación y 17 diagnósticos de ciclón tropical.
 
-Se trata de una Functional Generative Network (FGN): en lugar de inyectar ruido en la entrada o ejecutar un muestreador de difusión, el modelo extrae un único vector de ruido de 32 dimensiones por miembro del ensemble y lo utiliza para modular la escala y el desplazamiento de cada capa de normalización. Una extracción produce una predicción autoconsistente, y un ensemble es simplemente varias extracciones, lo que en la práctica se reduce a la dimensión de batch.
+Técnicamente es una Functional Generative Network (FGN): en lugar de inyectar ruido en la entrada o ejecutar un muestreador de difusión, el modelo extrae un único vector de ruido de 32 dimensiones por miembro del ensemble y lo usa para modular la escala y el desplazamiento de todas las capas de normalización. Una extracción produce una predicción autoconsistente, y un ensemble es simplemente varias extracciones, lo que en la práctica se reduce a la dimensión de batch. La arquitectura es idéntica a WeatherNext 2; ambos difieren solo en sus ejecuciones de entrenamiento y en que WeatherNext 2 predice además vientos a 100 m.
 
-La arquitectura es idéntica a la de WeatherNext2; ambos difieren únicamente en sus ejecuciones de entrenamiento y en que WeatherNext 2 predice además vientos a 100 m. El modelo tiene 215 millones de parámetros, emplea una red neuronal de grafos (graph neural network) y se distribuye bajo licencia CC-BY-4.0. Es relevante ahora porque representa uno de los primeros sistemas de predicción de ciclones tropicales de código abierto con capacidad operativa demostrada, permitiendo a investigadores evaluar y reproducir resultados sobre años no vistos mediante las distintas revisiones.
+El modelo tiene 215,4 millones de parámetros y un tamaño de repositorio de 4,0 GB. Es relevante para investigadores y equipos de meteorología que necesitan evaluar predicciones de ciclones tropicales con ensembles probabilísticos, con la posibilidad de elegir revisiones entrenadas hasta distintos años (2022, 2023, 2024) para validar sobre años no vistos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Functional Generative Network (FGN) con graph neural network |
-| Parámetros totales | 215.419.937 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (predicción autoregresiva en pasos de 6 h) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo meteorológico, no lingüístico) |
-| Licencia | CC-BY-4.0 |
+| Arquitectura | Functional Generative Network (FGN) sobre arquitectura identica a WeatherNext2; grafo neuronal (graph-neural-network) segun tags |
+| Parametros totales | 215.419.937 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de dos fotogramas HRES separados 6 horas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de prediccion numerica, no linguistico) |
+| Licencia | cc-by-4.0 |
 | Formato de pesos | safetensors |
+| Rejilla espacial | 0,25° latitud/longitud (721 x 1440) |
+| Paso temporal | 6 horas por pase hacia delante |
+| Niveles de presion | 13 |
+| Miembros de ensemble | configurable (por defecto 8 en ejemplos) |
+| Dimension del vector de ruido | 32 |
+| Version de Transformers requerida | >= 5.26.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una Functional Generative Network que, a diferencia de los modelos generativos basados en difusión, no inyecta un campo de ruido en la entrada ni ejecuta un muestreador iterativo. En su lugar, extrae un vector de ruido de 32 dimensiones por miembro del ensemble y lo emplea para modular la escala y el desplazamiento de todas las capas de normalización. La arquitectura subyacente es una red neuronal de grafos sobre una rejilla de 0,25° de latitud/longitud, idéntica a la de WeatherNext2, con la diferencia de que WeatherNext 2 predice además vientos a 100 m.
+El modelo es una Functional Generative Network (FGN). A diferencia de los modelos generativos que inyectan un campo de ruido en la entrada o ejecutan un muestreador de difusión iterativo, la FGN extrae un vector de ruido de 32 dimensiones por miembro y lo utiliza para modular la escala y el desplazamiento de cada capa de normalización de la red. Esto permite que una sola extracción genere una predicción autoconsistente y que un ensemble se obtenga simplemente incrementando la dimensión de batch, sin necesidad de un proceso de muestreo separado. La arquitectura subyacente es idéntica a la de WeatherNext 2, con la diferencia de que WeatherNext Cyclones no predice vientos a 100 m.
 
-El modelo se entrena sobre análisis HRES y genera predicciones en pasos de 6 horas. Predice 13 niveles de presión de temperatura, geopotencial, viento y humedad, además de campos de superficie, precipitación y 17 diagnósticos de ciclones tropicales (existencia, velocidad del viento, radios de vientos de 34/50/64 nudos por cuadrante, radio de viento máximo y presión central). El repositorio ofrece tres revisiones entrenadas hasta distintos cortes temporales: `main` (entrenada hasta 2024, operativa para la temporada 2025), `<2024` (hasta 2023, reproduce los resultados de 2024 del paper) y `<2023` (hasta 2022, reproduce los resultados de 2023). El paper asociado es arXiv:2506.10772. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
+El modelo se entrena con datos hasta un año de corte determinado, y el repositorio ofrece tres revisiones: `main` (entrenada hasta 2024, operativa en la temporada 2025), `<2024` (entrenada hasta 2023, reproduce los resultados de 2024 del paper) y `<2023` (entrenada hasta 2022, reproduce los resultados de 2023 del paper). Esto permite evaluar sobre años que el modelo no ha visto. La model card no detalla el número de tokens ni la composición exacta del dataset de entrenamiento, ni si se emplearon técnicas de RLHF o DPO (no aplicables en este dominio). El paper asociado es arXiv:2506.10772.
 
 ## Capacidades
 
-- Predicción meteorológica a 6 horas sobre rejilla global de 0,25° de latitud/longitud.
+- Predicción meteorológica determinista y probabilística: un pase hacia delante avanza el estado de la atmósfera 6 horas.
 - Predicción de 13 niveles de presión de temperatura, geopotencial, viento y humedad.
 - Predicción de campos de superficie y precipitación.
-- Predicción de 17 diagnósticos de ciclones tropicales: existencia, velocidad del viento, radios de vientos de 34/50/64 nudos por cuadrante, radio de viento máximo y presión central.
-- Generación de ensembles mediante ruido independiente por miembro, con los miembros ejecutados a lo largo del eje de batch.
-- Despliegue autoregresivo multi-paso mediante `generate()`, con muestreo de ruido nuevo en cada paso de 6 horas.
-- Soporte de múltiples condiciones iniciales con indexación determinista de miembros (`i * num_members + m`).
-- Evaluación sobre años no vistos mediante las revisiones `<2024` y `<2023`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso en lenguaje natural ni capacidades multilingües.
+- Predicción de 17 diagnósticos de ciclón tropical: existencia, velocidad del viento, radios de vientos de 34/50/64 nudos por cuadrante, radio de viento máximo y presión central.
+- Generación de ensembles mediante ruido: cada miembro recibe un vector de ruido independiente, compartiendo pesos.
+- Rollout autorregresivo: `generate()` prepara las entradas, avanza cada miembro con su propio estado predicho y muestrea ruido nuevo en cada paso de 6 horas (por ejemplo, 20 pasos = 5 días).
+- Soporte de múltiples condiciones iniciales y ensembles multimodelo (los cuatro checkpoints entrenados de forma independiente).
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso en el sentido de LLM.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Predicción operativa de trayectoria e intensidad de ciclones tropicales: el modelo genera diagnósticos de existencia, velocidad del viento y presión central que alimentan sistemas de alerta temprana, como demuestra su uso operativo durante la temporada atlántica de 2025.
-- Generación de ensembles probabilísticos de ciclones: mediante `generate(num_members=8)` se obtienen múltiples escenarios autoconsistentes que permiten estimar la incertidumbre de la trayectoria e intensidad, útil para la gestión de riesgos y la comunicación de probabilidades.
-- Predicción de vientos por cuadrante para evaluación de daños: los radios de vientos de 34/50/64 nudos por cuadrante permiten a aseguradoras y gestores de emergencias estimar la extensión del área afectada por vientos destructivos.
-- Investigación y reproducción de resultados: las revisiones `<2024` y `<2023` permiten evaluar el modelo sobre años no vistos y reproducir los resultados publicados en el paper, facilitando la validación independiente y la comparación con modelos numéricos tradicionales.
-- Predicción de precipitación asociada a ciclones: el campo de precipitación predicho sobre la rejilla de 0,25° permite anticipar inundaciones y deslizamientos en zonas costeras.
-- Simulación de escenarios de temporada de huracanes: la capacidad de ejecutar rollouts autoregresivos de varios días (por ejemplo, 20 pasos = 5 días) permite generar escenarios sintéticos para planificación de infraestructuras y análisis de riesgo climático.
-- Integración en pipelines de investigación meteorológica: al usar la librería `transformers` y safetensors, el modelo puede integrarse en flujos existentes de PyTorch y acelerarse con `accelerate` y `device_map="auto"`.
+- Predicción operativa de trayectoria e intensidad de ciclones tropicales: el modelo genera diagnósticos de existencia, velocidad del viento, radios de vientos por cuadrante y presión central en cada paso de 6 horas, lo que permite alimentar sistemas de alerta temprana con ensembles probabilísticos.
+- Evaluación retrospectiva de temporadas de huracanes: usando las revisiones `<2024` y `<2023`, un investigador puede validar el modelo sobre años no vistos (2023 y 2022 respectivamente) y comparar con los resultados publicados en el paper.
+- Generación de ensembles probabilísticos para análisis de incertidumbre: con `num_members=8` o superior, se obtienen múltiples predicciones autoconsistentes que permiten estimar la dispersión de la trayectoria y la intensidad del ciclón.
+- Rollout de pronóstico a medio plazo: `generate(num_steps=20)` produce 5 días de predicción autorregresiva, útil para estudiar la evolución de un sistema tropical más allá de las 24-48 horas.
+- Investigación en modelos generativos funcionales aplicados a ciencias de la Tierra: la FGN con modulación de capas de normalización por ruido es un caso de estudio para quien investigue alternativas a la difusión en predicción meteorológica.
+- Integración en pipelines de investigación con Transformers: al ser compatible con la librería `transformers` (>= 5.26.0) y usar safetensors, se puede cargar con `from_pretrained`, usar `device_map="auto"` y ejecutar en GPU de forma estándar.
+- Comparación multimodelo: los cuatro checkpoints independientes permiten construir ensembles multimodelo para estudiar la diversidad entre ejecuciones de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 215 millones de parámetros, el peso en precisión completa (fp32) sería de aproximadamente 0,86 GB, y en fp16/bf16 de aproximadamente 0,43 GB; sin embargo, el consumo real depende de las activaciones de la rejilla de 721×1440 y del tamaño del batch y del ensemble.
-- GPU recomendadas: no disponible en la información proporcionada. El ejemplo de la model card usa `device_map="auto"`, lo que permite despliegue en GPU con memoria suficiente o reparto entre dispositivos.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el tamaño de parámetros sugiere que podría caber en GPU de consumo, pero las activaciones de la rejilla global pueden requerir memoria adicional.
-- Opciones de despliegue: `transformers` (rama `add-weathernext2` de kashif hasta que se fusione huggingface/transformers#47874), `torch`, `accelerate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: el modelo tiene 215,4 millones de parámetros. En fp32 (4 bytes por parámetro) serían aproximadamente 0,86 GB solo de pesos; en fp16/bf16, unos 0,43 GB. A esto hay que sumar el estado de la rejilla (721 x 1440 x 13 niveles x varios campos) y el batch del ensemble, que puede incrementar la memoria de forma significativa. No se dispone de cifras oficiales de VRAM.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño de parámetros, cualquier GPU consumer moderna (RTX 3060 en adelante) debería poder alojar los pesos; la limitación real vendrá del tamaño de las activaciones y del batch del ensemble.
+- Cabe en GPU consumer: probablemente sí por tamaño de pesos, pero no confirmado para ensembles grandes o rollouts largos.
+- Opciones de despliegue: la model card solo documenta el uso mediante `transformers` (>= 5.26.0) con `torch` y `accelerate`, y `device_map="auto"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / rejilla | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeatherNext Cyclones model4 | 215.419.937 | no disponible | CC-BY-4.0 | Hugging Face | Variante de ciclones tropicales, operativa en 2025 |
-| WeatherNext2 | no disponible en la información | no disponible | no disponible | Hugging Face (kashif/weathernext2) | Arquitectura idéntica; predice además vientos a 100 m |
-| Modelos numéricos tradicionales (HRES, GFS) | no aplica | no aplica | varía | operativa | No disponibles datos comparativos en la información |
+| WeatherNext Cyclones model4 | 215,4 M | 0,25°, paso de 6 h | Ciclones tropicales (17 diagnosticos) | cc-by-4.0 | Hugging Face (kashif/weathernext-cyclones-model4) |
+| WeatherNext 2 | no disponible | 0,25°, paso de 6 h | Prediccion general + vientos a 100 m | no disponible | Hugging Face (weathernext-community/weathernext2) |
+| WeatherNext Cyclones (otras revisiones) | 215,4 M | 0,25°, paso de 6 h | Ciclones tropicales, entrenadas hasta 2022/2023 | cc-by-4.0 | Mismo repo, revisiones `<2023` y `<2024` |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de WeatherNext2 en la información proporcionada para una comparación cuantitativa.
+La comparativa con modelos de otras familias (por ejemplo, GraphCast o Pangu-Weather) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo predice diagnósticos de ciclones en rejilla, no trayectorias; la extracción de tracks sigue siendo un paso separado en el repositorio original.
-- El soporte de WeatherNext 2 no está en una versión publicada de Transformers; hasta que se fusione huggingface/transformers#47874 es necesario instalar una rama específica, lo que supone un riesgo para producción.
-- El ruido lo muestrea el procesador, no el forward del modelo; pasar un segundo argumento `noise` o repetir la máscara sobre los miembros del ensemble provoca errores de uso.
-- El modelo predice campos normalizados; es imprescindible usar `WeatherNext2FeatureExtractor` para la normalización, los forzamientos de reloj y la conversión a unidades físicas.
-- Requiere inicialización desde dos fotogramas cronológicos de análisis HRES separados 6 horas, con latitud ascendente, los niveles de presión del checkpoint y todos los campos de entrada configurados, incluidos los estáticos.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; al ser un modelo meteorológico, los errores se manifiestan como predicciones físicamente inconsistentes o deriva en rollouts largos.
-- Limitaciones de idioma: no aplica, ya que no es un modelo lingüístico.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; deben respetarse las condiciones de la licencia.
-- Solo se ha validado operativamente en la temporada atlántica de 2025; el rendimiento en otras cuencas y temporadas no está documentado en la información disponible.
+- Los diagnósticos de ciclón son campos en rejilla, no trayectorias: la extracción de trayectorias sigue siendo un paso separado en el repositorio original.
+- El modelo requiere Transformers 5.26.0 o superior; versiones anteriores no son compatibles.
+- La entrada debe prepararse con dos fotogramas HRES cronológicos separados 6 horas, con latitud ascendente, los niveles de presión del checkpoint y todos los campos de entrada configurados, incluidos los estáticos. Un error en la preparación invalida la predicción.
+- El ruido lo muestrea el procesador, no el pase hacia delante del modelo; no se debe pasar un segundo argumento `noise` ni repetir la máscara de atención sobre los miembros del ensemble.
+- `seconds_since_epoch` debe ser el tiempo válido del primer pronóstico, no el del último fotograma de condicionamiento.
+- Las revisiones están entrenadas hasta años de corte distintos; usar la revisión `main` para evaluar sobre 2024 o 2025 constituiría fuga de datos.
+- No se dispone de información sobre sesgos, riesgo de alucinación en el sentido de LLM, ni limitaciones idiomáticas (no aplica).
+- Licencia cc-by-4.0: permite uso comercial con atribución, pero conviene verificar los términos completos antes de un despliegue en producción.
+- No hay datos publicados de benchmarks en la información disponible, por lo que no se puede confirmar su rendimiento relativo frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kashif/weathernext-cyclones-model4
-- WeatherNext2 (arquitectura base): https://huggingface.co/kashif/weathernext2
+- Hugging Face: https://huggingface.co/kashif/weathernext-cyclones-model4
+- WeatherNext 2 (modelo base): https://huggingface.co/weathernext-community/weathernext2
 - Paper: https://arxiv.org/abs/2506.10772
-- Pull request de Transformers: https://github.com/huggingface/transformers/pull/47874
-- Rama de Transformers con soporte: https://github.com/kashif/transformers/tree/add-weathernext2
-- Documentación del modelo: https://github.com/kashif/transformers/blob/add-weathernext2/docs/source/en/model_doc/weathernext2.md
+- Documentación del modelo en Transformers: https://huggingface.co/docs/transformers/main/en/model_doc/weathernext2
 - Demo oficial: https://github.com/google-deepmind/weathernext/blob/main/docs/weathernext2/wn2_demo.ipynb
-- Repositorio oficial de WeatherNext: https://github.com/google-deepmind/weathernext
+- Repositorio GitHub: https://github.com/google-deepmind/weathernext

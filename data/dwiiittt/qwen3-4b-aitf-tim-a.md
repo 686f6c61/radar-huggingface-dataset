@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Qwen3-4B AITF Tim A es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario dwiiittt. El modelo ha sido especializado mediante LoRA en bf16 (3 épocas, 13.480 filas de entrenamiento) y posteriormente fusionado, para una tarea muy concreta: evaluar grupos de ítems de un checklist de revisión de Términos de Referencia (TOR) en el marco del AITF (presumiblemente un marco de auditoría o evaluación de proyectos en Indonesia).
+Qwen3-4B AITF Tim A es un ajuste fino mediante LoRA fusionado (lora-merged) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario dwiiittt en Hugging Face. El modelo está especializado en una tarea muy concreta: la evaluación automática de ítems de una checklist de revisión de TOR (Términos de Referencia) conforme a un marco denominado AITF, en el contexto administrativo de Indonesia. No es un modelo de propósito general, sino un clasificador-evaluador de ítems que produce salidas JSON estructuradas.
 
-El modelo recibe como entrada un system prompt por grupo de ítems y un user prompt con formato fijo (actividad, resultado, volumen, ítem evaluado, sección del TOR y datos comparativos de RAB), y devuelve un JSON con la estructura `{"<código>": {"logis": bool, "alasan": str, "saran": str}, ...}`. Cubre los grupos Latar Belakang (I.M), Penerima Manfaat (I.N), Strategi Pencapaian Keluaran (I.O), Kurun Waktu (I.P), Biaya yang Diperlukan (I.Q) y Manajemen Risiko (I.R).
+El modelo recibe como entrada un system prompt por grupo de ítems y un user prompt con formato fijo (actividad, detalle de output, volumen, ítem evaluado y contenido de la sección del TOR), y devuelve un JSON con un booleano `logis`, una justificación (`alasan`) y una sugerencia (`saran`) para cada código de ítem. La arquitectura subyacente es la de Qwen3-4B-Instruct-2507, un transformer denso de 4.022.468.096 parámetros con licencia Apache 2.0.
 
-Su relevancia es acotada: no es un modelo de propósito general, sino una herramienta de nicho para automatizar la pre-revisión documental de TOR, con resultados reportados de F1 0,980 en el conjunto de test completo y 0,949 en TOR reales, siempre con revisión humana obligatoria. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia es acotada: se trata de un artefacto de nicho, con 66 descargas y sin likes, orientado a un flujo de trabajo interno de revisión documental. El idioma declarado es únicamente indonesio (`id`), y el autor advierte explícitamente que los resultados deben ser revisados por humanos y que el modelo no sustituye al revisor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507), ajuste LoRA fusionado |
+| Arquitectura | Transformer denso (base Qwen3-4B-Instruct-2507) con LoRA fusionado |
 | Parametros totales | 4.022.468.096 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B-Instruct-2507; no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | id (indonesio) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente bf16) |
+| Idiomas soportados | indonesio (`id`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.022 millones de parámetros. Sobre esa base se aplicó un ajuste fino supervisado (SFT) con LoRA en precisión bf16 durante 3 épocas sobre 13.480 filas, tras lo cual el adaptador se fusionó en los pesos base (tag `lora-merged`). No se documentan detalles sobre la composición exacta del dataset, la proporción de ejemplos sintéticos frente a reales, ni si hubo etapas de RLHF o DPO adicionales.
+El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parámetros. Sobre esa base se aplicó un ajuste fino supervisado (SFT) mediante LoRA en precisión bf16, con 2 épocas y 13.480 filas de un dataset denominado `iq3`, y posteriormente se fusionaron los adaptadores en los pesos base. El resultado es un checkpoint único en safetensors de 16,1 GB de repositorio.
 
-La innovación técnica no está en la arquitectura sino en el diseño de la tarea: el modelo está condicionado a un system prompt por grupo de ítems (`sysprompts_kelompok.json`) y a un user prompt con formato fijo que incluye datos comparativos de RAB (presupuesto) para el ítem I.Q. La salida es JSON estructurado con tres campos por ítem (logis, alasan, saran), lo que facilita su integración en pipelines de revisión. El autor recomienda `temperature=0` y menciona que existe una API envoltorio en el paquete de serving del equipo que compone el prompt y aplica las reglas de RAB.
+El entrenamiento está orientado a una tarea de evaluación estructurada: dado un ítem de checklist (códigos I.M a I.R) y el contenido relevante del TOR, el modelo debe emitir un juicio lógico/no lógico con justificación y sugerencia. La model card documenta una regla específica para el criterio I.Q (coste necesario): se considera lógico solo si existe un valor TOTAL de coste en el TOR, está disponible el Total de Coste del RAB y ambos coinciden; la mera mención "RAB adjunto" no basta, y la ausencia de RAB implica no lógico. Se menciona una versión anterior de la regla I.Q en la revisión `v2-iq`. No se detalla la composición completa del dataset ni si hubo RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Evaluación binaria de lógica (campo `logis`) de ítems de checklist de revisión de TOR, agrupados por secciones I.M a I.R.
-- Generación de justificación textual (`alasan`) y sugerencia de mejora (`saran`) por ítem evaluado.
-- Salida en JSON estructurado con claves por código de ítem, apta para consumo programático.
-- Comparación de la sección de costes del TOR con el total del RAB extraído (solo para el grupo I.Q).
-- Detección de defectos documentales específicos: HAPUS_VOLUME, TUKAR_DOKUMEN, TANPA_TOTAL_BIAYA (con rendimiento desigual, ver limitaciones).
-- Operación determinista con `temperature=0`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso general.
+- Evaluación estructurada de ítems de checklist TOR según el marco AITF, con salida JSON por código (`logis`, `alasan`, `saran`).
+- Clasificación binaria con justificación textual (juicio lógico/no lógico más razonamiento).
+- Generación de sugerencias de mejora por ítem evaluado.
+- Procesamiento de contenido de secciones de TOR y de datos comparativos de RAB (presupuesto) inyectados en el prompt.
+- Soporte de system prompts por grupo de ítems (Latar Belakang, Penerima Manfaat, Strategi Pencapaian Keluaran, Kurun Waktu, Biaya, Manajemen Risiko).
+- Capacidad multilingüe limitada al indonesio según la model card.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- No se documenta modo de razonamiento extendido (thinking mode) más allá de la herencia del modelo base.
 
 ## Casos de uso
 
-- Pre-revisión automatizada de TOR en auditoría interna: el modelo evalúa cada ítem del checklist y devuelve un JSON con lógica, justificación y sugerencia, que el revisor humano valida después. Adecuado porque la salida estructurada se integra directamente en un panel de revisión.
-- Triaje de documentación entrante: procesar lotes de TOR y clasificar automáticamente qué ítems requieren revisión manual, reduciendo el volumen de lectura inicial del equipo auditor.
-- Detección de inconsistencias presupuestarias: para el grupo I.Q, comparar la sección de costes del TOR con el total del RAB y marcar discrepancias antes de la aprobación.
-- Control de calidad de plantillas: usar el modelo como verificador de que los TOR cumplen los apartados mínimos (Latar Belakang, Penerima Manfaat, Strategi, Kurun Waktu, Biaya, Manajemen Risiko).
-- Integración en un servicio de revisión vía API: el envoltorio del equipo compone el prompt y aplica las reglas de RAB; el modelo actúa como motor de decisión por ítem con `temperature=0` para reproducibilidad.
-- Generación de borradores de observaciones: el campo `saran` sirve como punto de partida para redactar comentarios de revisión, que el auditor edita y firma.
-- Validación de TOR sintéticos en fase de pruebas: el modelo rinde casi perfecto en TOR sintéticos, útil para pruebas de regresión del pipeline, aunque el autor advierte que no debe usarse como referencia de calidad real.
+- Revisión automatizada de TOR en procesos de contratación pública: el modelo evalúa cada ítem de la checklist I.M–I.R contra el contenido del TOR y devuelve un JSON con el juicio y la justificación, lo que permite preclasificar expedientes antes de la revisión humana.
+- Verificación de coherencia presupuestaria (criterio I.Q): comparando el Total de Coste del TOR con el Total del RAB inyectado en el prompt, el modelo detecta discrepancias o ausencia de RAB y emite el juicio correspondiente.
+- Generación de borradores de observaciones: la salida `saran` proporciona sugerencias de subsanación por ítem, que el revisor puede adoptar o descartar.
+- Triaje de documentación: con 1.682 filas de test sin solapamiento con train, el modelo sirve para priorizar qué expedientes requieren atención inmediata según los ítems fallidos.
+- Integración en pipelines de serving internos: el autor menciona un paquete de serving con una API envolvente que compone el prompt y aplica las reglas de RAB, lo que permite desplegar el modelo como servicio de evaluación por lotes.
+- Control de calidad con temperatura 0: al recomendar `temperature=0`, el modelo es adecuado para evaluaciones deterministas y reproducibles dentro de un flujo de auditoría documental.
+- Extracción de justificaciones auditables: cada salida incluye `alasan` y `saran`, lo que facilita trazar por qué un ítem se marcó como no lógico en informes de revisión.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor sobre 1.682 filas de test sin solapamiento con el entrenamiento:
+Datos publicados por el autor sobre un conjunto de test de 1.682 filas sin solapamiento con el conjunto de entrenamiento:
 
-| Subconjunto | Accuracy por ítem (F1) | Balanced accuracy por documento |
+| Subconjunto | F1 por ítem | Balanced accuracy por documento |
 |---|---|---|
-| Todos | 0,980 | 97,1% |
-| TOR reales | 0,949 | 89,7% (LOLOS 25/31) |
-| TOR sintéticos | ≈1,00 | ≈100% (el autor indica que es demasiado fácil y no debe tomarse como referencia) |
+| Todos | 0,978 | 94,4% |
+| TOR original | 0,949 | 88,7% (LOLOS correcto 53/68) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Pérdida de validación final: 0,195. El autor indica que la puntuación sobre TOR sintético no se toma como referencia por ser demasiado fácil de identificar. No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 8-9 GB solo para pesos, más overhead de contexto y KV cache; en la práctica, 10-12 GB en una GPU de 12 GB o superior.
-- En cuantización de 8 bits: alrededor de 4-5 GB de pesos; en 4 bits, alrededor de 2,5-3 GB, aunque el autor no publica versiones cuantizadas y habría que generarlas a partir de los safetensors.
-- GPU recomendadas: A100, H100 o L40S para serving concurrente; RTX 4090 (24 GB) o RTX 3090 (24 GB) para uso individual con margen amplio.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB) e incluso en GPUs de 12 GB en bf16 con contexto moderado; en 8 bits cabría en 8 GB.
-- Opciones de despliegue: vLLM, TGI o llama.cpp/Ollama si se generan cuantizaciones GGUF; el autor menciona un paquete de serving propio con envoltorio de prompt y reglas de RAB.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo denso de 4.000 millones de parámetros en bf16 se requiere en torno a 8 GB de VRAM solo para pesos, más overhead de contexto y KV cache.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cabría en GPUs de consumo con al menos 8-12 GB (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) para serving por lotes.
+- Cabe en GPU de consumo: sí, previsiblemente en modelos con 8 GB o más, aunque el dato no está confirmado en la información proporcionada.
+- Opciones de despliegue: el autor menciona un paquete de serving propio con API envolvente; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-4B AITF Tim A | 4.022 M | no disponible | Checklist TOR (indonesio) | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4.000 M | no disponible en esta ficha | Propósito general, multilingüe | apache-2.0 | Hugging Face, ampliamente usado |
-| Qwen3-4B (versión original) | ~4.000 M | no disponible en esta ficha | Propósito general con modo thinking | apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Especialización |
+|---|---|---|---|---|
+| Qwen3-4B AITF Tim A (este) | 4.022.468.096 | no disponible | Apache 2.0 | Evaluación de checklist TOR (indonesio) |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4.000 millones | no disponible | Apache 2.0 | Propósito general, instrucciones |
+| Otros ajustes de nicho sobre Qwen3-4B | no disponible | no disponible | variable | no disponible |
 
-La comparación con alternativas especializadas en revisión documental en indonesio no está disponible: no se conocen modelos públicos equivalentes para esta tarea concreta.
+No se dispone de datos de benchmarks comparativos con modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Nicho muy estrecho: solo está entrenado para evaluar ítems de checklist TOR en indonesio; su uso fuera de ese dominio no está validado.
-- Recall bajo en ítems concretos sobre TOR reales: I.M.3 con 0,679; defecto HAPUS_VOLUME detectado en 1 de 8 casos; TUKAR_DOKUMEN en 8 de 12; TANPA_TOTAL_BIAYA en 1 de 3.
-- Sesgo hacia la severidad: en TOR reales que sí pasaban la revisión (LOLOS), el modelo marcó 6 de 31 como REVISIÓN, generando falsos positivos.
-- Los resultados en TOR sintéticos (≈100%) no son representativos; el propio autor advierte de que no deben usarse como referencia.
-- Requiere revisión humana obligatoria; no sustituye al revisor.
-- Dependencia del formato de prompt: el rendimiento depende de usar el system prompt por grupo y el formato de user prompt exactos, además de `temperature=0`.
-- Idioma limitado al indonesio; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
-- Riesgo de alucinación en las justificaciones (`alasan`) y sugerencias (`saran`): son texto generado y deben verificarse contra el documento original.
-- Repositorio con 0 descargas y 0 likes: sin validación por parte de la comunidad, sin issues ni discusión pública.
-- Licencia apache-2.0 permite uso comercial, pero la responsabilidad sobre las decisiones derivadas del modelo recae en el integrador.
+- El modelo está especializado en una única tarea (evaluación de ítems de checklist TOR bajo el marco AITF) y no debe usarse como modelo de propósito general.
+- Idioma limitado al indonesio; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Riesgo de alucinación en las justificaciones (`alasan`) y sugerencias (`saran`), que deben verificarse contra el TOR real.
+- El autor advierte explícitamente de que los resultados deben ser revisados por humanos y que el modelo no sustituye al revisor.
+- Las reglas de negocio (especialmente I.Q) están codificadas en el prompt y en el paquete de serving; cambios en la regla requieren actualizar el envoltorio, y la model card señala que el `sysprompts_kelompok.json` del repo ya no coincide con el usado en el entrenamiento (fue sustituido por la versión iq4).
+- La puntuación sobre TOR sintético no es representativa según el propio autor.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad y adecuación para producción no están validadas más allá del conjunto de test interno.
+- No se documentan sesgos específicos, longitud de contexto ni cuantizaciones disponibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dwiiittt/qwen3-4b-aitf-tim-a
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Revisión `v2-iq` (regla I.Q anterior): no disponible como enlace directo en la información proporcionada
+- Paquete de serving del equipo: no disponible como enlace en la información proporcionada

@@ -2,89 +2,91 @@
 
 ## Resumen
 
-wayfinder-qwen-eff es un ajuste fino de Qwen3.6-35B-A3B (35.951.822.704 parámetros totales, 3B activos por token) especializado como subagente de búsqueda de código. Lo desarrolla el usuario hweller1 sobre el modelo base de Qwen, y su propósito es concreto: localizar los ficheros relevantes de un repositorio a partir de una petición en lenguaje natural, gastando menos turnos y menos tokens que su punto de partida supervisado. Es, por tanto, un modelo de infraestructura para agentes de programación, no un generador de código generalista.
+wayfinder-qwen-eff es un ajuste fino de Qwen3.6-35B-A3B (35.951.822.704 parámetros totales, 3B activos por token) orientado a actuar como subagente de búsqueda de código. Lo publica el usuario hweller1 y parte del modelo base de Alibaba Qwen, un transformer MoE con arquitectura `qwen3_5_moe` y capacidad image-text-to-text. El modelo no es un asistente general: está post-entrenado específicamente para recorrer repositorios, lanzar búsquedas híbridas y devolver una lista corta de ficheros relevantes para una petición dada.
 
-Técnicamente es un transformer de mezcla de expertos (MoE) con 35B de parámetros y unos 3B activos por token, en precisión bf16 con safetensors, y conserva sin cambios el config, el tokenizer y la plantilla de chat de Qwen3.6-35B-A3B. El ajuste se hizo en dos fases: un LoRA de rango 64 sobre transcripciones de búsqueda, fusionado en el modelo base, seguido de 10 pasos de aprendizaje por refuerzo con una recompensa que prima el recall y penaliza el coste (turnos y tokens).
+La propuesta técnica es la eficiencia. Frente a su punto de partida supervisado (wayfinder-qwen), mantiene el mismo recall en tareas con briefs largos (120-165 palabras) pero consume aproximadamente la mitad de tokens (106k frente a 213k) y realiza unas 2,6 vueltas menos por búsqueda (5,3 frente a 7,9). Esa reducción se traduce en un coste por búsqueda de 0,026 dólares frente a 0,047 según los precios de lista de Tinker.
 
-Su relevancia actual es la eficiencia: en 200 tareas retenidas con briefs largos alcanza el mismo Recall@12 que su predecesor (0.743 frente a 0.744) con aproximadamente la mitad de tokens (106k frente a 213k) y 2,6 turnos menos por búsqueda. Es un lanzamiento de pesos, sin datos de entrenamiento ni trayectorias, y su licencia efectiva es derivada (Apache-2.0 más Muse Model License), lo que condiciona su uso comercial.
+Es relevante ahora porque los pipelines agénticos de ingeniería de software gastan la mayor parte del presupuesto en exploración de código: un subagente que localice ficheros con menos turnos y menos tokens abarata directamente el coste de los agentes de codificación que lo invocan. El repositorio es una release de pesos (71,9 GB en safetensors bf16) y no contiene datos de entrenamiento ni trayectorias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), clase `qwen3_5_moe` |
-| Parámetros totales | 35.951.822.704 |
-| Parámetros activos | 3B por token (según model card) |
+| Arquitectura | Transformer MoE (`qwen3_5_moe`), multimodal image-text-to-text |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | 3B por token (según model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache-2.0 y Muse Model License (licencia derivada, `other`) |
-| Formato de pesos | safetensors (bf16) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0-and-muse-model-license (Derivative bajo Muse Model License) |
+| Formato de pesos | safetensors (bf16), con config, tokenizer y chat template de Qwen3.6-35B-A3B |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen3.6-35B-A3B, un transformer con mezcla de expertos en el que solo se activan unos 3B de parámetros por token, lo que abarata la inferencia frente a un denso de 35B. El post-entrenamiento se ejecutó en dos etapas. Primero, un ajuste LoRA de rango 64 sobre las mismas transcripciones de búsqueda empleadas en wayfinder-qwen, con los adaptadores fusionados en el modelo base. Después, 10 pasos de aprendizaje por refuerzo partiendo de ese checkpoint, sobre un conjunto de 1.046 tareas con briefs largos. Los pesos publicados corresponden al checkpoint del paso 10.
+El modelo hereda la arquitectura del Qwen3.6-35B-A3B: un transformer con mezcla de expertos en el que se activan 3B parámetros por token sobre un total de 35,9B. Conserva sin cambios el config, el tokenizer y el chat template del base, lo que facilita el reemplazo directo en infraestructuras que ya sirven el modelo original. La modalidad declarada incluye image-text-to-text, aunque el ajuste se centra en búsqueda de código.
 
-La innovación está en la función de recompensa: 0,7 veces el recall más 0,3 veces un recall ponderado por rango, multiplicado por un factor de eficiencia igual a 1 menos el coste dividido por un techo fijo, donde el coste es la mitad de los turnos sobre 20 más la mitad de los tokens sobre 400k. Es decir, el modelo aprende explícitamente a encontrar los mismos ficheros con menos interacciones y menos consumo. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni el uso de DPO.
+El post-entrenamiento tiene dos fases. Primero, un ajuste LoRA de rango 64 sobre los mismos transcripts de búsqueda empleados en wayfinder-qwen, fusionado después en los pesos base. Segundo, 10 pasos de reinforcement learning sobre un pool de 1.046 tareas con briefs largos, con una recompensa compuesta: 0,7 veces recall más 0,3 veces recall ponderado por rango, multiplicado por un factor de eficiencia de 1 menos coste sobre un techo fijo, donde el coste combina la mitad de las vueltas sobre 20 más la mitad de los tokens sobre 400k. Los pesos publicados corresponden al checkpoint del paso 10. La innovación no está en la arquitectura sino en la función de recompensa, que penaliza explícitamente el gasto de turnos y tokens.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno orientado a tareas de búsqueda.
-- Búsqueda de código agéntica: ejecuta un bucle de herramientas (búsqueda híbrida, fusión de listas, reranking) hasta emitir un informe final con un máximo de 12 ficheros.
-- Uso de herramientas (tool calling) dentro del conjunto de herramientas definido en la model card de wayfinder-qwen.
-- Comportamiento de subagente: está pensado para ser invocado por un agente orquestador como paso de localización de ficheros.
-- Entrada image-text-to-text según los tags del repositorio (capacidad heredada del pipeline declarado), aunque no se detalla su uso en la model card.
-- Capacidad multilingüe limitada: solo se declara inglés.
-- No se documentan modo thinking, audio ni otras capacidades especiales.
+- Búsqueda de código como subagente: recibe una petición en lenguaje natural y devuelve una lista de como máximo 12 ficheros relevantes.
+- Uso de herramientas (tool calling): ejecuta búsqueda híbrida y otras herramientas definidas en la model card de wayfinder-qwen.
+- Razonamiento multi-paso: encadena varias vueltas de búsqueda hasta cerrar el informe final.
+- Generación de informes finales: en las 400 ejecuciones del benchmark, todas las del modelo eff presentaron informe final.
+- Eficiencia controlada: hábito entrenado de reducir turnos y tokens sin sacrificar recall en briefs largos.
+- Capacidad multimodal heredada del base (image-text-to-text), no evaluada en el ajuste.
+- Multilingüe: no disponible; el modelo declara únicamente inglés.
 
 ## Casos de uso
 
-- Localización de ficheros en un repositorio grande: dado un brief de 120 a 165 palabras, el modelo recorre el árbol de código con herramientas de búsqueda y devuelve una lista corta de ficheros candidatos, lo que reduce el trabajo del agente que después editará el código.
-- Paso previo en pipelines de reparación de bugs: un orquestador recibe el informe de error, genera un brief y delega en wayfinder-qwen-eff la identificación de los módulos afectados antes de invocar a un modelo de edición.
-- Reducción de coste en agentes de CI/CD: al necesitar unos 106k tokens y 5,3 turnos por búsqueda frente a 213k y 7,9 del modelo supervisado, baja el coste por búsqueda de 0,047 a 0,026 dólares con precios de lista de Tinker.
-- Onboarding sobre bases de código desconocidas: el modelo explora repositorios no vistos en entrenamiento y produce un informe de ficheros relevantes, útil para generar documentación de navegación.
-- Enrutado de consultas en asistentes de código: actúa como subagente especializado al que un agente mayor delega la fase de retrieval, manteniendo el contexto del agente principal libre.
-- Evaluación de cambios en ramas: con el asunto de un commit como consulta, localiza los ficheros tocados (recall 0.527 en el benchmark), aunque con menor precisión que con briefs largos.
+- Agentes de codificación con subagente de búsqueda: un agente principal delega la localización de ficheros en wayfinder-qwen-eff, que con unas 5,3 vueltas y 106k tokens devuelve la lista corta, reduciendo el coste total del pipeline.
+- Revisión de pull requests a gran escala: dado un brief del cambio, el modelo identifica los ficheros afectados y sus dependencias para que el revisor priorice la lectura.
+- Enrutado de incidencias a equipos: a partir de la descripción de un bug, localiza los módulos implicados en repositorios grandes y entrega la lista al sistema de tickets.
+- Onboarding en bases de código desconocidas: responde a peticiones del tipo "dónde se gestiona la autenticación" con los ficheros concretos, útil para nuevos integrantes del equipo.
+- Indexación y catalogación de monorepos: ejecutado en lote sobre briefs generados, produce mapas de ficheros por funcionalidad que alimentan sistemas de documentación interna.
+- Automatización de tareas de mantenimiento: localiza los puntos de cambio para refactors mecánicos (renombrados, migraciones de API) antes de invocar al agente que aplica las modificaciones.
+- Evaluación comparativa de buscadores de código: sirve como referencia interna para medir recall y coste de otras soluciones sobre los mismos briefs.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 200 tareas retenidas de repositorios no vistos, briefs de 120 a 165 palabras (mediana 155), 2 muestras por tarea (400 ejecuciones por modelo), temperatura 0,85, top-p 0,95, top-k 20. Recall@12 es la proporción de ficheros correctos en la lista final de como máximo 12, tras la cascada de retrieval.
+Resultados sobre 200 tareas held-out de repositorios no vistos en entrenamiento, con briefs largos (120-165 palabras, mediana 155), 2 muestras por tarea (400 ejecuciones por modelo), temperatura 0,85, top-p 0,95, top-k 20. Recall@12 mide la proporción de ficheros correctos en la lista final de hasta 12 tras la cascada de recuperación.
 
 | Modelo | Recall@12 | Turnos por búsqueda | Tokens por búsqueda | Coste por búsqueda |
 |---|---|---|---|---|
-| wayfinder-qwen (inicio supervisado) | 0.744 | 7.9 | 213k | $0.047 |
-| wayfinder-qwen-eff | 0.743 | 5.3 | 106k | $0.026 |
-| Diferencia | -0.001 (±0.010) | -2.6 (±0.2) | -107k (±11k) | -$0.021 (±0.003) |
+| wayfinder-qwen (inicio supervisado) | 0,744 | 7,9 | 213k | 0,047 USD |
+| wayfinder-qwen-eff | 0,743 | 5,3 | 106k | 0,026 USD |
+| Diferencia | -0,001 (±0,010) | -2,6 (±0,2) | -107k (±11k) | -0,021 USD (±0,003) |
 
-Con consultas de una línea (asunto de commit) sobre las mismas 200 tareas: recall 0.527 frente a 0.544 del modelo supervisado (diferencia -0.017, intervalo -0.030 a -0.003), con 105k frente a 240k tokens. En una comprobación de 20 tareas y una semilla servida con vLLM, los turnos y tokens coincidieron con el modelo servido en Tinker (5,2 frente a 5,15 turnos; 91k frente a 93k tokens) y el recall fue 0.81 frente a 0.84, dentro del ruido de 20 tareas. El modelo eff presentó informe final en las 400 ejecuciones; wayfinder-qwen no lo hizo en el 1,3% de las suyas.
+En consultas cortas (asunto de commit de una línea) el recall baja a 0,527 frente a 0,544 del modelo supervisado (diferencia -0,017, intervalo -0,030 a -0,003), con 105k frente a 240k tokens. En una comprobación de 20 tareas con vLLM, los turnos y tokens coincidieron con el modelo servido en Tinker (5,2 frente a 5,15 turnos; 91k frente a 93k tokens) y el recall fue 0,81 frente a 0,84, dentro del ruido de 20 tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 35.951.822.704 parámetros en bf16, los pesos ocupan aproximadamente 71,9 GB (tamaño del repositorio), a lo que hay que sumar caché KV y overhead del runtime.
-- GPU recomendadas: no se especifican en la model card. Por tamaño de pesos, un despliegue en bf16 requiere GPUs de 80 GB (A100, H100) o reparto multi-GPU; en consumer GPU solo cabría con cuantización, cuyos ficheros no se publican en este repositorio.
-- Opciones de despliegue: se ha validado el servicio con vLLM (comprobación de 20 tareas) y es compatible con `transformers`. No se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Solo se reporta el consumo por búsqueda (5,3 turnos y 106k tokens de media) y el coste con precios de lista de Tinker.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 35,9B parámetros en bf16 los pesos ocupan aproximadamente 72 GB, por lo que la inferencia en precisión completa requiere múltiples GPU.
+- GPU recomendadas: no disponible de forma explícita; el benchmark se sirvió con vLLM y el modelo base se asocia a despliegues en H100 según la base de coste de la model card.
+- Cabe en consumer GPU: no en bf16; requeriría cuantización a 4 bits (no publicada en el repositorio) para acercarse a 24 GB de VRAM.
+- Opciones de despliegue: vLLM (verificado en la comprobación de 20 tareas) y transformers; llama.cpp, Ollama y TGI no se mencionan.
+- Latencia y throughput: no disponibles; solo se reportan turnos y tokens por búsqueda (5,3 turnos, 106k tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Recall@12 (briefs largos) | Turnos | Tokens | Licencia |
-|---|---|---|---|---|---|---|
-| wayfinder-qwen-eff | 35B totales / 3B activos | no disponible | 0.743 | 5.3 | 106k | Apache-2.0 + Muse Model License |
-| wayfinder-qwen | 35B totales / 3B activos | no disponible | 0.744 | 7.9 | 213k | no disponible en la información proporcionada |
-| Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | no disponible | no disponible | Apache-2.0 |
+| Modelo | Parámetros | Contexto | Recall@12 (briefs largos) | Tokens por búsqueda | Licencia |
+|---|---|---|---|---|---|
+| wayfinder-qwen-eff | 35,9B totales / 3B activos | no disponible | 0,743 | 106k | Apache-2.0 + Muse Model License |
+| wayfinder-qwen | 35,9B totales / 3B activos | no disponible | 0,744 | 213k | Apache-2.0 + Muse Model License |
+| Qwen3.6-35B-A3B (base) | 35,9B totales / 3B activos | no disponible | no disponible | no disponible | Apache-2.0 |
 
-La comparación relevante es contra su predecesor supervisado: misma familia y mismo conjunto de herramientas, con una reducción de turnos y tokens a cambio de una pérdida de recall dentro del intervalo en briefs largos y de 0,017 puntos en consultas de una línea. Frente al modelo base Qwen3.6-35B-A3B no hay cifras publicadas de la tarea de búsqueda.
+La model card menciona comparaciones con "frontier searchers", Agents-A1 y puntos agrupados, pero los valores concretos no se incluyen en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Un solo entrenamiento y una sola semilla: la diferencia de recall frente a wayfinder-qwen está dentro del intervalo, pero otra ejecución podría dar otro resultado.
-- No medido: la tasa de acierto de codificación de extremo a extremo usando este buscador, ni tareas fuera de los repositorios y lenguajes del conjunto retenido.
-- El hábito de eficiencia penaliza el recall en consultas cortas de una línea (0.527 frente a 0.544); conviene usar briefs largos.
-- Solo se declara inglés, lo que limita su uso con peticiones en castellano u otros idiomas.
-- Licencia derivada: los pesos son un Derivative bajo la Muse Model License además de Apache-2.0; deben acompañarse `LICENSE-MUSE-SPARK-OPEN.md` y `USE_POLICY-MUSE-SPARK-OPEN.md`, y la atribución debe aparecer en cualquier producto o servicio que los use. Revisar las restricciones de uso comercial antes de desplegar.
-- Riesgo de alucinación en la lista final de ficheros: el modelo puede citar rutas inexistentes; el benchmark aplica una cascada de retrieval con reranking que conviene replicar en producción.
-- El repositorio no incluye datos de entrenamiento, trayectorias ni texto de las tareas, lo que dificulta auditar el sesgo del ajuste.
-- El coste reportado usa precios de lista de Tinker, no el coste de autohospedaje.
+- Un solo run de entrenamiento y una sola semilla: la diferencia de recall frente a wayfinder-qwen está dentro del intervalo, pero otra ejecución podría dar resultados distintos.
+- Sin medir: la tasa de éxito end-to-end en tareas de codificación con este buscador, y el comportamiento en repositorios y lenguajes fuera del conjunto held-out.
+- El hábito de eficiencia cuesta recall en consultas cortas de una línea; el uso previsto son briefs largos.
+- Idiomas: solo inglés declarado.
+- Licencia: los pesos son un Derivative bajo la Muse Model License; deben acompañarse `LICENSE-MUSE-SPARK-OPEN.md` y `USE_POLICY-MUSE-SPARK-OPEN.md`, y la atribución debe aparecer en cualquier producto o servicio que los use. Revisar el fichero `NOTICE` con las tres obras de las que deriva.
+- Riesgo de alucinación: no cuantificado en la información disponible; el modelo emite informes finales y podría listar ficheros inexistentes, por lo que conviene validar la salida contra el repositorio.
+- El repositorio no incluye datos de entrenamiento ni trayectorias, lo que limita la auditoría del comportamiento aprendido.
+- El coste por búsqueda reportado usa precios de Tinker, no coste de autoalojamiento; la posición en la figura de Pareto es una estimación escalada, no una medición directa.
 
 ## Enlaces
 

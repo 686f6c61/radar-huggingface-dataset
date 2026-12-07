@@ -23,9 +23,9 @@
     "base_model:finetune:Qwen/Qwen4-35B-A3B",
     "region:us"
   ],
-  "likes": 104,
+  "likes": 114,
   "downloads_30d": 22604,
-  "trending_score": 33.5,
+  "trending_score": 38.5,
   "parameters": 395158784,
   "parameters_human": "395.2M",
   "storage_bytes": 790326352,

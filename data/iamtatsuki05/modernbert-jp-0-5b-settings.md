@@ -2,93 +2,89 @@
 
 ## Resumen
 
-ModernBERT-JP-0.5B-settings es un repositorio de configuracion, no un modelo con pesos entrenados, publicado por el desarrollador independiente iamtatsuki05 dentro del proyecto MIREI. Define una arquitectura ModernBERT a escala de 0,5B de parametros, alineada en tamano con sbintuitions/sarashina2.2-0.5b y reutilizando su tokenizador SentencePiece con un vocabulario de 102.400 tokens. Su proposito es servir como punto de partida reproducible para inicializar modelos enmascarados (masked-LM) en japones, concretamente el modelo derivado iamtatsuki05/ModernBERT-JP-0.5B-init.
+ModernBERT-JP-0.5B-settings es un repositorio de configuracion, sin pesos entrenados, publicado por iamtatsuki05. Define una arquitectura ModernBERT a escala de 0,5 mil millones de parametros, alineada con el modelo sarashina2.2-0.5b de SB Intuitions, y reutiliza su tokenizer SentencePiece con un vocabulario de 102.400 entradas. Su proposito es servir como plantilla para instanciar el modelo iamtatsuki05/ModernBERT-JP-0.5B-init, que se inicializa aleatoriamente a partir de esta configuracion.
 
-El interes tecnico radica en la combinacion de una arquitectura encoder-only moderna (ModernBERT, con RoPE, atencion alterna local/global y Flash Attention) con una longitud de contexto de 8.192 tokens y un vocabulario japones amplio, algo poco habitual en modelos BERT japoneses. Al ser solo configuracion, no contiene pesos: cualquier uso real requiere entrenamiento o carga de un checkpoint derivado. El repositorio es relevante para investigadores que quieran reproducir o extender la linea MIREI de analisis comparativo entre arquitecturas encoder y decoder para embeddings de frases en japones.
+El modelo emplea la arquitectura ModernBERT, un transformer encoder con codificacion posicional rotatoria (RoPE), atencion con soporte para FlashAttention y una longitud maxima de secuencia de 8.192 tokens. La dimension de embedding es de 1.280. Esta pensado exclusivamente para japones y para la tarea de masked language modeling (fill-mask), dentro del proyecto MIREI, orientado al analisis comparativo de arquitecturas encoder y decoder para embeddings de frases.
 
-La licencia MIT y el formato estandar de transformers (compatible con AutoConfig y AutoModelForMaskedLM) facilitan la integracion en pipelines existentes, aunque el valor practico inmediato es limitado al no incluir parametros entrenados.
+Es relevante ahora porque el repositorio acompana a una publicacion academica (arXiv 2611.41554) sobre que hace fuertes a los embeddings de frases basados en decoder, y proporciona una configuracion reproducible para experimentar con encoders ModernBERT de escala 0,5B en japones. Al no contener pesos, no es utilizable para inferencia directa: su valor es como especificacion tecnica y punto de partida para entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder-only, masked-LM) |
-| Parametros totales | aproximadamente 0,5B (escala alineada con sarashina2.2-0.5b; recuento exacto no disponible) |
+| Arquitectura | ModernBERT (transformer encoder) |
+| Parametros totales | aproximadamente 0,5B (escala de sarashina2.2-0.5b; el numero exacto depende de la inicializacion) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible (repositorio solo de configuracion, sin pesos que cuantizar) |
+| Tipos de cuantizacion | no disponible (repositorio de configuracion sin pesos) |
 | Idiomas soportados | japones (ja) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no contiene pesos; la configuracion es en formato transformers/JSON) |
-
-Datos adicionales de la configuracion: dimension de embedding 1280, tokenizador SentencePiece con vocabulario de 102.400 tokens, codificacion posicional RoPE.
+| Formato de pesos | no disponible; el repositorio no contiene pesos (solo configuracion) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es ModernBERT, un transformer encoder-only que incorpora mejoras sobre BERT clasico: codificacion posicional rotatoria (RoPE) en lugar de embeddings posicionales absolutos, atencion con alternancia entre capas locales y globales para manejar contextos largos de forma eficiente, y soporte de Flash Attention. La configuracion fija una longitud maxima de secuencia de 8.192 tokens y una dimension de embedding de 1.280, con un tokenizador SentencePiece de 102.400 entradas compatible con el de sarashina2.2-0.5b.
+La arquitectura es ModernBERT, un encoder transformer con mejoras sobre BERT clasico: codificacion posicional RoPE, atencion compatible con FlashAttention 2 y soporte para secuencias largas de hasta 8.192 tokens. La dimension de embedding es 1.280 y el tokenizer es SentencePiece con vocabulario de 102.400 tokens, heredado de sarashina2.2-0.5b. El pipeline declarado es fill-mask, es decir, masked language modeling.
 
-Este repositorio no contiene datos de entrenamiento ni pesos: es unicamente la definicion de hiperparametros. El modelo derivado iamtatsuki05/ModernBERT-JP-0.5B-init se genera a partir de esta configuracion con pesos inicializados aleatoriamente, segun el codigo de ejemplo de la model card (`AutoModelForMaskedLM.from_config(config)`). No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF/DPO o ajuste supervisado para el modelo derivado. El contexto de investigacion es el articulo MIREI presentado en NLP2026, centrado en el analisis comparativo de embeddings de frases entre arquitecturas encoder y decoder bajo condiciones identicas.
+Este repositorio concreto no contiene pesos ni ha sido entrenado: la model card indica explicitamente que es una configuracion y que los pesos se inicializan de forma aleatoria. Se usa para crear iamtatsuki05/ModernBERT-JP-0.5B-init. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset, ni sobre fases de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de representaciones enmascaradas (masked language modeling) una vez entrenado el modelo derivado; el repositorio en si no produce predicciones utiles por tener pesos aleatorios.
-- Relleno de mascaras (fill-mask) en japones, pipeline declarado en la model card.
-- Procesamiento de secuencias largas de hasta 8.192 tokens, adecuado para documentos y parrafos extensos en japones.
-- Tokenizacion japonesa mediante SentencePiece con vocabulario de 102.400 tokens, alineada con el ecosistema sarashina2.2.
-- Base para extraccion de embeddings de frases (el proyecto MIREI evalua precisamente embeddings encoder vs decoder).
-- No soporta tool calling ni function calling de forma nativa (es un encoder masked-LM, no un modelo instruido).
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision ni audio.
-- Capacidad multilingue limitada al japones segun la model card.
+- Generacion de representaciones contextuales de texto japones mediante masked language modeling (prediccion de tokens enmascarados).
+- Produccion de embeddings de frases y tokens, en el marco del proyecto MIREI sobre embeddings encoder frente a decoder.
+- Procesamiento de secuencias largas de hasta 8.192 tokens gracias a RoPE y FlashAttention.
+- Manejo de un vocabulario amplio de 102.400 entradas para japones.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al japones.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Investigacion en representaciones de frases en japones: usar la configuracion como base reproducible para entrenar un encoder ModernBERT y comparar sus embeddings con los de un decoder de igual escala, tal como plantea el articulo MIREI.
-- Experimentos de ablacion arquitectonica: partir de esta configuracion para estudiar el efecto de RoPE, atencion local/global y contexto de 8.192 tokens frente a BERT japones clasico.
-- Clasificacion de textos japoneses largos: tras el entrenamiento supervisado del checkpoint derivado, aplicar el encoder a tareas de clasificacion de documentos con contexto extenso.
-- Sistemas de recuperacion de informacion (retrieval) en japones: entrenar el encoder para generar embeddings densos de pasajes y consultas en un motor de busqueda semantica.
-- Relleno de huecos y correccion asistida en japones: aprovechar la cabeza masked-LM para tareas de prediccion de tokens en edicion o aumento de datos.
-- Base para destilacion o ajuste fino: servir como esqueleto de inicializacion en pipelines de investigacion que necesiten un encoder japones de 0,5B con vocabulario sarashina2.2.
-- Reproducibilidad academica: publicar configuraciones exactas que permitan a otros grupos regenerar el modelo init sin ambiguedades de hiperparametros.
+- Investigacion en embeddings de frases: servir como configuracion base para entrenar un encoder ModernBERT en japones y comparar su rendimiento frente a arquitecturas decoder en tareas de similitud semantica, en linea con el paper asociado.
+- Reproducibilidad experimental: permite instanciar exactamente la misma arquitectura que ModernBERT-JP-0.5B-init para replicar resultados o auditar hiperparametros.
+- Clasificacion de texto japones: tras el entrenamiento, el encoder puede ajustarse para tareas de clasificacion (sentimiento, topicos) con secuencias largas de hasta 8.192 tokens.
+- Busqueda semantica y recuperacion: los embeddings derivados pueden alimentar indices vectoriales para busqueda en corpus japoneses extensos.
+- Extraccion de caracteristicas para pipelines NLP: usar las representaciones del encoder como entrada a modelos posteriores en tareas de etiquetado o reranking.
+- Desarrollo de tokenizers y vocabularios: el repositorio documenta la integracion del tokenizer de sarashina2.2 con ModernBERT, util para quien disene modelos japoneses con arquitecturas encoder.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un repositorio solo de configuracion sin pesos entrenados, no existen metricas de rendimiento asociadas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplicable directamente, ya que no hay pesos publicados. Para el modelo derivado de aproximadamente 0,5B parametros, una estimacion orientativa en fp16 seria de unos 1 GB de pesos, mas overhead de activaciones; en fp32, unos 2 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada; para un modelo de este tamano bastaria una GPU consumer moderna, aunque no se confirma en la model card.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de 0,5B, pero no se documenta oficialmente.
-- Opciones de despliegue: transformers (version >= 4.51.0), accelerate (>= 1.6.0), sentencepiece (>= 0.2.0) y flash-attn (>= 2.7.3), segun los requisitos de la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible, ya que el repositorio no contiene pesos. Para un modelo de aproximadamente 0,5B parametros en fp16 se requeririan del orden de 1-2 GB de VRAM, pero este dato no procede de la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible (depende de la inicializacion y del entrenamiento posterior).
+- Opciones de despliegue: la model card indica transformers>=4.51.0, accelerate>=1.6.0, sentencepiece>=0.2.0 y flash-attn>=2.7.3. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ModernBERT-JP-0.5B-settings | aproximadamente 0,5B | 8.192 | ModernBERT encoder | MIT | Solo configuracion, sin pesos |
-| sbintuitions/sarashina2.2-0.5b | aproximadamente 0,5B | no disponible | Decoder (LLM) | no disponible | Pesos publicados en Hugging Face |
-| iamtatsuki05/ModernBERT-JP-0.5B-init | aproximadamente 0,5B | 8.192 | ModernBERT encoder | MIT (segun coleccion MIREI) | Pesos inicializados aleatoriamente |
+| ModernBERT-JP-0.5B-settings | ~0,5B | 8.192 | fill-mask (configuracion) | MIT | Hugging Face (sin pesos) |
+| sbintuitions/sarashina2.2-0.5b | ~0,5B | no disponible | generacion de texto | no disponible en la informacion | Hugging Face |
+| iamtatsuki05/ModernBERT-JP-0.5B-init | ~0,5B | 8.192 | fill-mask (inicializado) | MIT | Hugging Face |
 
-La comparacion con sarashina2.2-0.5b es directa en escala y tokenizador, pero difiere en proposito: sarashina2.2 es un modelo generativo decoder, mientras que esta configuracion define un encoder masked-LM. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparativa se limita a los modelos mencionados en la informacion disponible; no se dispone de datos de rendimiento para contrastar.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: cargarlo con `from_config` produce un modelo con parametros aleatorios, inutil para inferencia real sin entrenamiento previo.
-- Solo soporta japones; no hay capacidades multilingues declaradas.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni calidad del modelo derivado, ya que no se han publicado evaluaciones.
-- Al ser un masked-LM, no esta disenado para generacion abierta, tool calling ni tareas de agente; su uso esta restringido a tareas encoder (clasificacion, embeddings, fill-mask).
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el modelo derivado ni sobre los datos de entrenamiento que se le anadan.
-- Dependencia de versiones concretas de transformers, accelerate, sentencepiece y flash-attn, lo que puede complicar la reproducibilidad en entornos con restricciones de version.
-- El tokenizador reutiliza el de sarashina2.2 con 102.400 entradas, lo que incrementa el tamano de la matriz de embeddings respecto a vocabularios mas pequenos y puede afectar al rendimiento en tareas con poco vocabulario efectivo.
+- El repositorio no contiene pesos: no es utilizable para inferencia ni para produccion tal cual.
+- Los pesos que se generan a partir de esta configuracion son aleatorios; cualquier uso requiere entrenamiento previo.
+- Idiomas: solo japones.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no aplica a un repositorio de configuracion sin pesos; en un modelo entrenado a partir de el, el riesgo dependeria de los datos de entrenamiento, no documentados.
+- Restricciones de licencia: MIT permite uso comercial, pero debe verificarse la licencia del tokenizer de sarashina2.2 reutilizado.
+- Caveat para produccion: al ser una configuracion de investigacion, no hay garantias de estabilidad ni de soporte.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/iamtatsuki05/ModernBERT-JP-0.5B-settings
-- Modelo derivado: https://huggingface.co/iamtatsuki05/ModernBERT-JP-0.5B-init
+- Hugging Face: https://huggingface.co/iamtatsuki05/ModernBERT-JP-0.5B-settings
+- Modelo inicializado: https://huggingface.co/iamtatsuki05/ModernBERT-JP-0.5B-init
 - Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
-- Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
-- Modelo de referencia de escala: https://huggingface.co/sbintuitions/sarashina2.2-0.5b
+- GitHub: https://github.com/iamtatsuki05/MIREI
+- Modelo de referencia sarashina2.2-0.5b: https://huggingface.co/sbintuitions/sarashina2.2-0.5b
+- Paper arXiv: https://arxiv.org/abs/2611.41554
 - Licencia MIT: https://opensource.org/license/mit/
-- Cita academica: articulo MIREI, NLP2026 (referencia bibliografica en la model card; enlace al paper no disponible)

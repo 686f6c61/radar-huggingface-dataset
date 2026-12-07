@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.fr/mapfiles/home3.html",
-      "snippet": "Explore and navigate the world with Google Maps, offering directions, local business information, and street views."
-    },
-    {
-      "title": "Visualiser les données sur une carte personnalisée à l ... - Google Maps",
-      "url": "https://maps.google.fr/intl/fr_ALL/earth/outreach/learn/visualize-your-data-on-a-custom-map-using-google-my-maps/",
-      "snippet": "Apprenez à créer rapidement une carte à partir des données d'une feuille de calcul, à appliquer un style aux points et aux formes, et …"
-    },
-    {
-      "title": "Indoor – Google Maps",
-      "url": "https://maps.google.fr/help/maps/indoormaps/",
-      "snippet": "Indoor Google Maps create a more convenient and enjoyable visitor experience at no cost! Your visitors can spend more time …"
-    },
-    {
-      "title": "Transit – Google Maps",
-      "url": "https://maps.google.fr/intl/fr/landing/transit/",
-      "snippet": "If you provide a transportation service that is open to the public, and operates with fixed schedules and routes, we welcome your …"
-    },
-    {
-      "title": "Plans d'étages pour Google Maps",
-      "url": "https://maps.google.fr/help/maps/floorplans/",
-      "snippet": "Ajoutez les plans vous-même Trouvez le bâtiment sur la carte. Transférez une image de votre plan d'étage ou d'orientation. Alignez …"
-    }
-  ]
+  "sources": []
 }

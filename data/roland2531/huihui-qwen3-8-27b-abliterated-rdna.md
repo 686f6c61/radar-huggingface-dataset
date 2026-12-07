@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Huihui-Qwen3.8-27B-abliterated-RDNA es una distribucion de pesos cuantizados en formato GGUF personalizado para el modelo base Huihui-Qwen3.8-27B-abliterated, una variante "abliterated" (con los rechazos de seguridad atenuados) de la familia Qwen3.8 de 27B parametros. El autor de la publicacion es el usuario Roland2531, que distribuye los pesos ya calibrados y empaquetados para su motor de inferencia propio, RDNA-QuantKit v2.15.0, orientado a GPUs AMD con arquitectura RDNA (en particular RDNA4 y RX 9070).
+Huihui-Qwen3.8-27B-abliterated-RDNA es una distribucion de pesos cuantizados en formato GGUF del modelo Huihui-Qwen3.8-27B-abliterated, una variante "abliterated" (con los mecanismos de rechazo atenuados) del Qwen3.8 de 27B. La publica el usuario Roland2531 y esta especificamente calibrada para inferencia nativa sobre GPUs AMD con arquitectura RDNA mediante el motor propietario RDNA-QuantKit, no para llama.cpp estandar.
 
-El interes de esta ficha no reside en un modelo nuevo, sino en el pipeline de cuantizacion: ofrece dos variantes calibradas sobre cuatro dominios (WikiText-2, multi-dominio, PyDoc y OOD-Tech) con metricas KLD explicitas frente a la referencia BF16, ademas de un sidecar de decodificacion especulativa MTP3 con FR-Spec. Esto permite ejecutar un modelo de ~27B parametros en GPUs de consumo de 8-16 GB de VRAM con perdidas de perplejidad acotadas y medibles.
+El repositorio incluye dos cuantizaciones calibradas sobre cuatro dominios (WikiText-2, multi-dominio, PyDoc y OOD-Tech): Q3G-PERM de 3 bits (9,88 GiB, 3,206 bpw, KLD medio de 0,1396) y S4-8b de 2 bits con vector quantization 4D (7,05 GiB, 2,305 bpw, KLD de 0,3200). Ademas incorpora un sidecar MTP-Q4I de 208,9 MiB para decodificacion especulativa sin perdida (MTP3 + FR-Spec).
 
-Los pesos cuantizados no son compatibles con llama.cpp estandar ni con otras herramientas convencionales: requieren el motor RDNA-QuantKit, que implementa el formato de tensores propio. La licencia declarada es Apache 2.0, heredada del modelo upstream.
+El modelo base tiene 26.895.998.464 parametros (unos 26,9 mil millones) y esta pensado para ejecutarse en GPUs de consumo AMD RDNA4 como la RX 9070, con presupuestos de VRAM de 8 a 16 GB. Su relevancia radica en ofrecer una via practica para correr un modelo de ~27B en hardware AMD de gama alta sin depender de CUDA ni de llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.8); detalles de capas y atencion no disponibles |
-| Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 64K segun la model card (ejemplo de servidor con MaxCtx 16384) |
-| Tipos de cuantizacion | Q3G-PERM (3,206 bpw, 9,88 GiB) y S4-8b (2,305 bpw, 7,05 GiB); sidecar MTP-Q4I (208,9 MiB) |
-| Idiomas soportados | zh, en, ja |
+| Arquitectura | Transformer denso (modelo base Qwen3.8); cuantizacion RDNA-GGUF v3 con codebook gaussiano permutado y vector quantization 4D |
+| Parametros totales | 26.895.998.464 (~26,9 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 64K (mencionado para el formato S4-8b); el ejemplo de servidor usa MaxCtx 16384 |
+| Tipos de cuantizacion | Q3G-PERM (3 bits, 3,206 bpw) y S4-8b (2 bits, 2,305 bpw); sidecar MTP-Q4I |
+| Idiomas soportados | chino (zh), ingles (en), japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF personalizado (tensores RDNA-GGUF v3, no compatible con llama.cpp estandar) |
+| Formato de pesos | GGUF personalizado (requiere RDNA-QuantKit v2.18.2+; no compatible con llama.cpp estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de la familia Qwen3.8 con aproximadamente 26,9 mil millones de parametros. La model card no detalla el numero de capas, dimensiones ocultas, tipo de atencion ni el volumen o composicion de los datos de entrenamiento originales. Tampoco se documenta si el modelo upstream empleo RLHF, DPO u otras tecnicas de alineamiento. La variante "abliterated" implica que se ha modificado el comportamiento de rechazo del modelo original, pero no se especifica la metodologia exacta de esa modificacion.
+El modelo base es un transformer denso de aproximadamente 27B parametros, derivado de Qwen3.8 y sometido a un proceso de "abliteration" que elimina o atenua las capas de rechazo del modelo original. Sobre esa base, el autor aplica una cuantizacion calibrada en cuatro dominios con un codebook gaussiano permutado para el formato Q3G-PERM y vector quantization 4D de 2 bits para S4-8b. El proceso de calibracion busca minimizar la divergencia KL respecto a la referencia BF16, con resultados de KLD medio de 0,1396 y 0,3200 respectivamente.
 
-La innovacion tecnica de esta publicacion esta en la cuantizacion: se emplea un codebook gaussiano con permutacion de 4 dimensiones (Q3G-PERM) para el formato de 3 bits y una cuantizacion vectorial 4D `S_4` (S4-8b) para el de 2 bits, con calibracion sobre cuatro dominios y evaluacion KLD frente a BF16. Adicionalmente se incluye un sidecar de decodificacion especulativa MTP3 con FR-Spec descrito como lossless con K=3, que acelera la generacion sin alterar la distribucion de salida.
+La innovacion tecnica principal es el sidecar MTP-Q4I, que implementa decodificacion especulativa multi-token (MTP3) junto con FR-Spec, descrita como sin perdida (lossless) con K=3. Esto permite acelerar la generacion sin degradar la calidad. El motor de inferencia RDNA-QuantKit esta escrito especificamente para HIP/ROCm sobre RDNA y soporta KV cache con copy-on-write de memoria fija y seleccion automatica de GPU discreta con `--device auto`. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset del modelo base.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en chino, ingles y japones.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3.8.
-- Generacion de codigo y matematicas (capacidades del modelo base, no verificadas de forma independiente en esta distribucion).
-- Decodificacion especulativa mediante el sidecar MTP-Q4I (K=3, lossless segun el autor).
-- Compatibilidad con contexto largo de hasta 64K tokens en la variante S4-8b.
-- Comportamiento "abliterated": menor tendencia a rechazar peticiones, lo que afecta a la utilidad pero tambien a la seguridad.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Razonamiento y respuesta a instrucciones (modelo de tipo chat).
+- Generacion de codigo y matematicas (capacidades heredadas del Qwen3.8 base, aunque no se detallan en la model card).
+- Modo "abliterated": menor tendencia a rechazar peticiones, lo que afecta al comportamiento en dominios sensibles.
+- Decodificacion especulativa acelerada mediante el sidecar MTP-Q4I.
+- Soporte de contexto largo (hasta 64K en el formato S4-8b).
+- No se documenta soporte explicito de tool calling, function calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPUs AMD RDNA4: el formato S4-8b (7,05 GiB) permite ejecutar un modelo de ~27B en tarjetas de 8-12 GB de VRAM, util para laboratorios con hardware AMD y sin acceso a CUDA.
-- Despliegue en estaciones de trabajo con RX 9070: el motor RDNA-QuantKit y el binario `rdna9070.exe` estan especificamente orientados a esta GPU, lo que simplifica la puesta en marcha en entornos Windows.
-- Conversacion multilingue zh/en/ja: adecuado para prototipos de asistentes en esos tres idiomas, con contexto de hasta 64K tokens para conversaciones largas o documentos extensos.
-- Experimentacion con decodificacion especulativa: el sidecar MTP-Q4I permite medir el impacto de MTP3 + FR-Spec sobre throughput en un modelo de 27B sin reentrenar.
-- Investigacion sobre cuantizacion de bajo bit: las metricas KLD por dominio permiten comparar el impacto de 2 vs 3 bits en tareas de codigo (PyDoc) y tecnicas (OOD-Tech), util para estudiar el trade-off tamano/calidad.
-- Evaluacion de modelos "abliterated": interes para estudiar el efecto de la atenuacion de rechazos en la calidad y seguridad de las respuestas, siempre en entornos controlados.
-- Servicio local de generacion de texto en un equipo de desarrollo con GPU AMD: el servidor `start_rdna_server.ps1` expone el modelo por HTTP en un puerto configurable, integrable en herramientas internas.
+- Inferencia local en GPUs AMD RDNA4 (RX 9070 y similares): el formato S4-8b de 7,05 GiB cabe en GPUs de 8-12 GB de VRAM, permitiendo correr un modelo de ~27B en hardware de consumo AMD sin CUDA.
+- Despliegue con contexto largo: el formato S4-8b esta pensado para contextos de hasta 64K, util para analisis de documentos extensos o conversaciones prolongadas.
+- Servidor de chat local: el script `start_rdna_server.ps1` levanta un servidor en el puerto 8090 con contexto configurable, adecuado para prototipos y uso personal.
+- Aceleracion de generacion en produccion ligera: el sidecar MTP-Q4I reduce la latencia mediante decodificacion especulativa lossless con K=3.
+- Experimentacion con modelos sin censura: la variante abliterated permite estudiar comportamiento del modelo en dominios donde el original rechazaria peticiones.
+- Evaluacion de tecnicas de cuantizacion: los formatos Q3G-PERM y S4-8b con metricas KLD publicadas sirven para comparar estrategias de compresion en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las metricas de cuantizacion frente a la referencia BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.), que no estan disponibles.
-
-| Formato | Tamano | bpw | KLD medio 4 dominios | WikiText-2 PPL (BF16 5,19) | Multi-Domain PPL (BF16 8,34) | PyDoc PPL (BF16 1,70) | OOD-Tech PPL (BF16 2,78) |
+| Formato | Tamano | bpw | KLD medio (4 dominios) | WikiText-2 PPL (BF16 5,19) | Multi-Dominio PPL (BF16 8,34) | PyDoc PPL (BF16 1,70) | OOD-Tech PPL (BF16 2,78) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Q3G-PERM | 9,88 GiB | 3,206 | 0,1396 | 5,56 | 8,89 | 2,01 | 3,02 |
 | S4-8b | 7,05 GiB | 2,305 | 0,3200 | 6,79 | 10,11 | 2,45 | 3,50 |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q3G-PERM requiere 16 GB o mas (9,88 GiB de pesos mas overhead de contexto y KV cache); S4-8b esta pensado para GPUs de 8-12 GB (7,05 GiB de pesos) y contexto de 64K.
-- GPU recomendadas: AMD RDNA4, en particular RX 9070, para la que existe binario dedicado (`rdna9070.exe`); el motor es nativo HIP/ROCm y no usa CUDA.
-- GPU de consumo: si, el formato S4-8b cabe en GPUs de 8 GB o mas; Q3G-PERM encaja en el segmento de 16 GB.
-- Opciones de despliegue: exclusivamente RDNA-QuantKit v2.15.0 (Windows x64). No es compatible con llama.cpp, Ollama, vLLM ni TGI en su formato actual.
-- Latencia y throughput: no disponibles; el sidecar MTP-Q4I esta disenado para mejorar la velocidad de decodificacion, pero el autor no publica cifras de tokens por segundo.
+- VRAM estimada: Q3G-PERM requiere 16 GB o mas; S4-8b cabe en GPUs de 8-12 GB.
+- GPU recomendadas: AMD RDNA4, en particular RX 9070; el motor usa HIP/ROCm y `--device auto` para seleccionar la GPU discreta.
+- No compatible con GPUs NVIDIA/CUDA ni con llama.cpp estandar; requiere RDNA-QuantKit v2.18.2+ (Windows x64) y ROCm7-Comgr-DLL para uso offline.
+- Opciones de despliegue: RDNA-QuantKit con `start_rdna_server.ps1`; soporta `--cpu-embd` para descargar embeddings a CPU y liberar VRAM.
+- Latencia y throughput: no disponibles; el sidecar MTP-Q4I ofrece aceleracion por decodificacion especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Huihui-Qwen3.8-27B-abliterated-RDNA (esta ficha) | ~26,9B | hasta 64K | GGUF RDNA v3 (2-3 bits) | Apache 2.0 | Hugging Face, motor propio |
-| Qwen3.8-27B (upstream, referencia) | ~27B | no disponible | BF16 y formatos estandar | Apache 2.0 | Hugging Face |
-| Quantizaciones GGUF convencionales de Qwen de ~27B | ~27B | segun formato | Q4_K_M, Q5_K_M, etc. | Apache 2.0 | Hugging Face, llama.cpp |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Huihui-Qwen3.8-27B-abliterated-RDNA | ~26,9 B | hasta 64K | Apache 2.0 | GGUF personalizado, solo RDNA-QuantKit |
+| Qwen3.8-27B (base) | ~27 B | no disponible | Apache 2.0 | safetensors, ampliamente disponible |
+| Huihui-Qwen3.8-27B-abliterated (sin cuantizar) | ~27 B | no disponible | Apache 2.0 | pesos originales, requiere hardware mayor |
 
-La comparativa con alternativas de cuantizacion convencional no puede completarse con datos de rendimiento porque no se dispone de benchmarks de tareas para esta distribucion. La diferencia principal frente a las cuantizaciones GGUF estandar es la incompatibilidad de formato y la dependencia del motor RDNA-QuantKit.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato de pesos es propietario y solo lo lee RDNA-QuantKit v2.15.0; no funciona con llama.cpp, Ollama, vLLM ni TGI, lo que limita la portabilidad y crea dependencia de un unico motor.
-- El motor solo se distribuye para Windows x64 segun los enlaces de la model card; no se menciona soporte Linux.
-- La variante "abliterated" reduce los rechazos de seguridad, lo que incrementa el riesgo de contenido inapropiado o danoso en produccion; no es recomendable para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones de factualidad para esta cuantizacion.
-- El modelo solo declara soporte para chino, ingles y japones; el rendimiento en castellano no esta verificado.
-- La cuantizacion a 2 bits (S4-8b) degrada la perplejidad de forma notable (KLD 0,3200 frente a 0,1396 del 3 bits); para tareas sensibles a la calidad conviene Q3G-PERM.
-- La model card no documenta sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base upstream y del motor RDNA-QuantKit antes de un uso comercial.
-- El repositorio tiene 0 likes y 820 descargas, con actualizacion reciente; no hay evidencia de validacion independiente de las metricas declaradas.
+- El formato GGUF es personalizado y no se puede cargar con llama.cpp, Ollama ni vLLM estandar; requiere el motor RDNA-QuantKit, lo que limita la portabilidad.
+- Solo funciona en GPUs AMD RDNA con ROCm/HIP; no hay soporte CUDA.
+- La variante abliterated reduce los rechazos del modelo, lo que puede producir contenido inapropiado o inseguro en produccion.
+- Riesgo de alucinacion inherente al modelo base, agravado por la cuantizacion agresiva (especialmente en S4-8b con KLD 0,3200).
+- Idiomas limitados a chino, ingles y japones; no se garantiza calidad en castellano.
+- El sidecar MTP-Q4I debe descargarse y configurarse por separado para obtener la aceleracion.
+- La licencia Apache 2.0 permite uso comercial, pero el motor RDNA-QuantKit tiene su propio repositorio y condiciones que conviene revisar.
+- No hay informacion sobre sesgos especificos ni evaluaciones de seguridad del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Roland2531/Huihui-Qwen3.8-27B-abliterated-RDNA
-- Motor RDNA-QuantKit v2.15.0: https://github.com/ruina37520198-a11y/RDNA-QuantKit/releases/tag/v2.15.0
-- Repositorio RDNA-QuantKit: https://github.com/ruina37520198-a11y/RDNA-QuantKit
+- Hugging Face: https://huggingface.co/Roland2531/Huihui-Qwen3.8-27B-abliterated-RDNA
+- Repositorio del motor: https://github.com/ruina37520198-a11y/RDNA-QuantKit
+- Releases del motor (v2.18.2+): https://github.com/ruina37520198-a11y/RDNA-QuantKit/releases/latest
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GGUF-5GB es una distribucion de pesos en formato GGUF publicada por el usuario inference-snaps en Hugging Face. Por la nomenclatura del repositorio, se trata de una cuantizacion del modelo Qwen4-35B-A3B, un modelo de lenguaje de la familia Qwen con 35.000 millones de parametros totales y 3.000 millones de parametros activos, lo que sugiere una arquitectura de mezcla de expertos (MoE). El sufijo "5GB" indica que el autor ha generado una version cuantizada cuyo peso en disco ronda los 5 GB, presumiblemente en 4 bits o inferior, pensada para ejecucion en hardware de consumo.
+Qwen4-35B-A3B-GGUF-5GB es una redistribución del modelo Qwen4-35B-A3B en formato GGUF, publicada por el usuario inference-snaps. No se trata de un modelo nuevo ni de un fine-tuning: es una partición del repositorio unsloth/Qwen4-35B-A3B-GGUF en ficheros de aproximadamente 5 GB, pensada para facilitar la descarga y el despliegue en entornos con límites de tamaño por fichero o conexiones inestables. La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de 35.896.231.808 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según la nomenclatura A3B del nombre.
 
-La relevancia de esta ficha es limitada por la escasez de informacion disponible: la model card del repositorio solo contiene la declaracion de licencia Apache 2.0, sin descripcion tecnica, sin datos de entrenamiento y sin especificaciones. No se han publicado resultados de benchmarks, no se declaran idiomas soportados y el repositorio registra cero descargas y cero likes en el momento de la consulta. Todo lo que sigue se basa en la inferencia a partir del nombre del modelo y en las convenciones habituales de la familia Qwen, y se marca explicitamente como no disponible cuando no hay dato verificable.
+El interés de esta publicación es puramente operativo: quien quiera ejecutar el modelo con llama.cpp u Ollama puede descargar fragmentos manejables en lugar de un único fichero de decenas de gigabytes. La model card documenta el proceso de partición mediante `llama-gguf-split` (build b12977) con `--split-max-size 5G`, además de la división del fichero engram asociado con `split` en bloques de 4 GB.
 
-El modelo subyacente (Qwen4-35B-A3B) no ha sido verificado en la informacion proporcionada; no se dispone de su model card oficial, de su paper ni de sus especificaciones. Cualquier uso en produccion deberia contrastarse con la documentacion oficial del modelo base antes de adoptar esta cuantizacion.
+La licencia declarada es Apache 2.0, heredada del modelo base, y el repositorio ocupa 36,2 GB, coherente con una cuantización Q4_K_XL de un modelo de 35B más el fichero engram auxiliar. No se proporcionan datos sobre idiomas soportados, pipeline ni resultados de evaluación en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nomenclatura, transformer MoE con 35B totales y 3B activos) |
-| Parametros totales | 35.000 millones (segun nombre del repositorio) |
-| Parametros activos | 3.000 millones (segun nombre del repositorio) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el sufijo "5GB" sugiere cuantizacion de ~4 bits o inferior; nivel exacto no disponible) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), inferida del sufijo A3B del nombre; no confirmada en la model card |
+| Parametros totales | 35.896.231.808 |
+| Parametros activos | Aproximadamente 3.000 millones (según nomenclatura A3B; no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_XL (unsloth dynamic quant) e IQ4_NL para el fichero engram |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF, dividido en ficheros de 5 GB (modelo) y 4 GB (engram) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El nombre "35B-A3B" sigue la convencion de la familia Qwen para modelos de mezcla de expertos, donde el primer numero indica los parametros totales y el segundo los parametros activos por token. Esto implicaria un transformer con capas MoE en las que solo se activa una fraccion de los expertos en cada paso, reduciendo el coste computacional de inferencia respecto a un modelo denso de 35.000 millones de parametros.
+La información disponible no detalla la arquitectura interna más allá de lo que se deduce del identificador Qwen4-35B-A3B: un modelo de la familia Qwen 4 con 35.900 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que implica un diseño de mezcla de expertos con enrutamiento disperso. Esta configuración busca reducir el coste computacional por token frente a un modelo denso del mismo tamaño, manteniendo una capacidad de representación elevada.
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento). Tampoco se documenta el proceso de cuantizacion aplicado por inference-snaps: no se indica la herramienta utilizada (llama.cpp, imatrix, etc.), el tipo exacto de cuantizacion ni si se han preservado todas las capas en el proceso.
+No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. El elemento técnico diferencial de esta publicación es la partición de los pesos con `llama-gguf-split` y la división del fichero engram en bloques de 4 GB, un artefacto auxiliar asociado a las cuantizaciones dinámicas de unsloth.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje, si bien no verificada en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto conversacional: la etiqueta `conversational` del repositorio indica un ajuste orientado a diálogo multi-turno.
+- Razonamiento y conocimiento general: capacidades esperables en un modelo de 35B de la familia Qwen 4, aunque no se documentan evaluaciones específicas.
+- Generación de código y matemáticas: no confirmado explícitamente en la información disponible.
+- Soporte de tool calling y function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la model card no declara idiomas.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Vision o audio: no disponible; el nombre del repositorio no sugiere modalidad adicional.
+- Capacidades multilingües: no disponibles; el repositorio no declara idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere uso en infraestructuras de inferencia gestionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: una cuantizacion GGUF de aproximadamente 5 GB puede cargarse en GPU con 8 GB de VRAM o en CPU con suficiente RAM, lo que permite probar el modelo en portatiles y estaciones de trabajo sin aceleradores dedicados. Es el caso de uso mas plausible dada la naturaleza del repositorio.
-- Prototipado rapido de aplicaciones de chat: al ejecutarse con llama.cpp u Ollama, el modelo puede integrarse en un script de prueba para validar flujos conversacionales antes de migrar a una version de mayor precision.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de una cuantizacion agresiva (~5 GB para 35B totales) frente a versiones en 8 bits o en precision completa, siempre que se disponga de un conjunto de evaluacion propio.
-- Despliegue en entornos con memoria limitada: si el modelo base mantiene los 3.000 millones de parametros activos, la cuantizacion permite servir peticiones con requisitos de VRAM muy inferiores a los de un modelo denso equivalente.
-- Educacion e investigacion: permite a estudiantes y grupos con presupuesto reducido experimentar con un modelo de escala media-alta sin infraestructura de datacenter.
-- Pruebas de integracion con herramientas locales: si el modelo base soporta tool calling, esta cuantizacion puede usarse para validar pipelines de agentes en local antes de pasar a produccion.
+- Despliegue en local con llama.cpp: los ficheros de 5 GB permiten descargar y cargar el modelo por partes en estaciones de trabajo con espacio en disco limitado o conexiones intermitentes, usando `llama-gguf-split --merge` para reconstruir el GGUF completo antes de la inferencia.
+- Servicio de chat en Ollama: al estar en formato GGUF y con licencia Apache 2.0, puede importarse como modelo personalizado para asistentes conversacionales de uso interno, aprovechando la etiqueta `conversational`.
+- Distribución en entornos con límites de tamaño por fichero: repositorios internos, sistemas de control de versiones de artefactos o pasarelas de descarga que rechazan ficheros de más de 5 GB se benefician directamente de esta partición.
+- Pruebas de integración en pipelines de CI: descargar únicamente los fragmentos necesarios para pruebas de humo reduce el tiempo de arranque en comparación con un único fichero de 36 GB.
+- Evaluación comparativa de cuantizaciones: al conservar la cuantización Q4_K_XL de unsloth y el engram IQ4_NL, sirve para medir la degradación de calidad frente a pesos en safetensors en tareas de generación y razonamiento.
+- Inferencia en servidores con GPU de 24 GB: una cuantización Q4 de un MoE con 3B activos puede ejecutarse con offloading parcial de expertos a CPU, lo que hace viable el despliegue en una RTX 4090 o A10G para cargas de baja concurrencia.
+- Réplica de entornos de producción: al fijar una revisión concreta del repositorio, se garantiza que el artefacto desplegado coincide byte a byte con el validado en pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB para los pesos en la cuantizacion de ~5 GB, mas overhead de contexto KV (dependiente de la longitud de contexto, no disponible).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; GPUs de datacenter (A100, H100) no necesarias para esta cuantizacion.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 8 GB o mas de VRAM; tambien puede ejecutarse en CPU con 8-16 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; vLLM y TGI solo si soportan el formato GGUF y la arquitectura concreta (no verificado).
-- Latencia y throughput: no disponibles. Dependeran del hardware y de si la ejecucion es total o parcialmente en CPU.
+- VRAM estimada para inferencia: con cuantización Q4_K_XL, los pesos ocupan del orden de 20-22 GB; el fichero engram añade varios gigabytes adicionales. La VRAM necesaria depende del número de capas descargadas a GPU y del tamaño de la caché KV, que no se especifica.
+- GPU recomendadas: A100 40/80 GB o H100 para carga completa en GPU; RTX 4090 (24 GB) o A10G (24 GB) para despliegue con offloading parcial de expertos a CPU.
+- ¿Cabe en GPU de consumo? Parcialmente: en una RTX 4090 de 24 GB es posible mantener la mayoría de capas en VRAM y delegar el resto a RAM del sistema, con penalización de latencia. En GPUs de 12-16 GB el offloading sería mayoritario.
+- Opciones de despliegue: llama.cpp (incluida la reconstrucción con `llama-gguf-split --merge`), Ollama, y servidores compatibles con GGUF. vLLM y TGI no consumen GGUF de forma nativa en todas sus versiones, por lo que requerirían convertir a safetensors.
+- Latencia y throughput: no disponibles. Al tratarse de un MoE con unos 3B parámetros activos, el throughput por token debería ser sustancialmente mayor que el de un modelo denso de 35B, pero no hay mediciones publicadas en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-GGUF-5GB (esta ficha) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Hugging Face, 0 descargas |
-| Qwen3-30B-A3B (referencia de familia) | 30B totales / 3B activos | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | ampliamente distribuido |
-| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32k | Apache 2.0 | safetensors, GGUF | ampliamente distribuido |
-| Llama 3.1 8B | 8B densos | 128k | Llama 3.1 Community License | safetensors, GGUF | ampliamente distribuido |
+| inference-snaps/Qwen4-35B-A3B-GGUF-5GB | 35,9B | ~3B (A3B) | No disponible | Apache 2.0 | GGUF particionado |
+| unsloth/Qwen4-35B-A3B-GGUF | 35,9B | ~3B (A3B) | No disponible | Apache 2.0 | GGUF |
+| Modelos densos de ~30-35B de la familia Qwen | ~30-35B | Denso | No disponible | Apache 2.0 en variantes abiertas | Safetensors, GGUF |
 
-Nota: los datos de los modelos comparativos provienen del conocimiento general y no de la informacion proporcionada en esta busqueda; deben verificarse en sus model cards oficiales. No se dispone de datos de rendimiento del modelo de esta ficha para comparar benchmarks.
+La comparativa relevante es contra el repositorio original de unsloth: misma arquitectura, mismos pesos y misma licencia, con la única diferencia del particionado. Frente a un modelo denso de tamaño similar, la ventaja teórica del MoE es un coste por token mucho menor al activar solo unos 3B parámetros, a cambio de una huella de memoria total similar.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica: no hay descripcion del proceso de cuantizacion, del dataset ni de las capacidades, lo que impide validar la calidad de la version publicada.
-- El repositorio registra cero descargas y cero likes, y fue creado y actualizado en la misma fecha; no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Una cuantizacion de ~5 GB para un modelo de 35.000 millones de parametros totales implica una compresion muy agresiva (por debajo de 4 bits por parametro en promedio), con riesgo de degradacion notable en tareas de razonamiento, matematicas y codigo.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no cuantificado para esta version.
-- Sesgos: no documentados; dependen del dataset de entrenamiento del modelo base, no disponible.
-- Idiomas: no declarados; no se puede garantizar el soporte del castellano ni de otros idiomas.
-- Licencia Apache 2.0 declarada, lo que en principio permite uso comercial, pero la licencia del modelo base debe confirmarse de forma independiente.
-- No se especifica la longitud de contexto soportada; el uso con contextos largos puede fallar o degradarse.
-- Antes de usar en produccion, verificar la procedencia del modelo base y la integridad de los pesos publicados.
+- Esta publicación no es un modelo original: cualquier corrección, actualización o parche de seguridad debe rastrearse hasta unsloth/Qwen4-35B-A3B-GGUF y, en última instancia, hasta el modelo Qwen 4 original.
+- La model card no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad; no hay base para afirmar nada sobre alineación o toxicidad.
+- Riesgo de alucinación: no cuantificado en la información disponible; es esperable en modelos generativos de esta escala, pero no hay mediciones.
+- Idiomas soportados no declarados: no se puede garantizar un rendimiento aceptable fuera de los idiomas mayoritarios del modelo base.
+- La cuantización Q4_K_XL introduce pérdida de precisión respecto a los pesos originales; para tareas sensibles a la fidelidad numérica conviene validar contra safetensors.
+- El fichero engram dividido en bloques de 4 GB requiere reconstrucción manual antes de su uso; un ensamblaje incorrecto puede producir fallos silenciosos en la carga.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original de Qwen, que pueden incluir cláusulas adicionales no reflejadas aquí.
+- El repositorio tiene 914 descargas y 1 like en el momento de la consulta: es un artefacto de nicho sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/inference-snaps/Qwen4-35B-A3B-GGUF-5GB
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

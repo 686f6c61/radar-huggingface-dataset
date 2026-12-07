@@ -56,6 +56,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Security decision (boolean / choice / score)",
+      "dataset": "security pack test split (188 rows)",
+      "metric": "accuracy",
+      "value": 0.8777
+    },
+    {
+      "task": "Security decision (boolean / choice / score)",
+      "dataset": "security pack test split (188 rows)",
+      "metric": "ece",
+      "value": 0.0353
+    },
+    {
+      "task": "Security decision (boolean / choice / score)",
+      "dataset": "security pack test split (188 rows)",
+      "metric": "brier",
+      "value": 0.0845
+    }
+  ],
   "sources": []
 }

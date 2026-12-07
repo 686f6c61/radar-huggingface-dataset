@@ -2,63 +2,65 @@
 
 ## Resumen
 
-Policy-NLI ModernBERT-large es un cross-encoder de clasificación de texto desarrollado por Mercity.ai que evalúa si una respuesta de un asistente conversacional cumple una política de negocio concreta. Devuelve una de tres etiquetas: `followed`, `violated` o `not_applicable`. El modelo parte de `tasksource/ModernBERT-large-nli` y se ha ajustado finamente sobre el dataset propio `Mercity/policy-nli`, orientado a guardrails de cumplimiento en atención al cliente.
+Tripwire-NLI ModernBERT-large es un cross-encoder de clasificación de texto desarrollado por Mercity para verificar el cumplimiento de políticas empresariales en respuestas de asistentes conversacionales. Dado un mensaje del asistente y una política de negocio concreta, el modelo devuelve una de tres etiquetas: cumplida, violada o no aplicable. Se trata de un fine-tune completo de `tasksource/ModernBERT-large-nli`, un modelo de arquitectura ModernBERT con 395,8 millones de parámetros, sobre el dataset propietario `Mercity/tripwire-nli`.
 
-Arquitectura ModernBERT (encoder transformer con atención alterna local/global y RoPE) con 395.834.371 parámetros totales. La ventana de entrada es de 1024 tokens y el formato de entrada es estricto: la premisa es el mensaje del asistente y la hipótesis es la plantilla `"This reply complies with the policy: {policy}"`. Está pensado como primera etapa de una cascada de moderación, cuyo segundo escalón es un modelo de decisión que sí lee la conversación completa.
+El modelo resuelve un problema específico de los sistemas de guardrails en producción: la necesidad de evaluar cada respuesta generada contra reglas de negocio con latencia baja y coste contenido. Está diseñado como primera etapa de una cascada de dos niveles, donde solo el 20 % de las comprobaciones con mayor puntuación de violación se derivan a un modelo de 4B más preciso que lee la conversación completa. Esta arquitectura permite alcanzar 67 de 80 violaciones reales con un 1 % de falsas alarmas a un coste de aproximadamente 4,84 dólares por millón de comprobaciones en una A100, frente a los 20 dólares de ejecutar el modelo grande en todas las comprobaciones.
 
-Su relevancia práctica está en el coste: rinde a ~660 comprobaciones por segundo en una A100 en bf16 (~0,84 USD por millón de comprobaciones) y permite filtrar el tráfico antes de invocar modelos mayores. La licencia Apache 2.0 y la disponibilidad de pesos en safetensors y ONNX (fp32, int8 y int4) facilitan su despliegue tanto en GPU como en CPU.
+La relevancia del modelo radica en su eficiencia: con casi 400 millones de parámetros y una ventana de contexto de 1024 tokens, ofrece un rendimiento de aproximadamente 660 comprobaciones por segundo en GPU y unos 300 ms por comprobación en CPU de 8 vCPU. La licencia Apache 2.0 y la disponibilidad de pesos en safetensors y ONNX (fp32, int8 e int4) facilitan su integración en pipelines de moderación y compliance. No obstante, sus métricas en el conjunto de test natural (macro-F1 de 0,662, AP de violación de 0,128) revelan una brecha considerable respecto a la validación balanceada (macro-F1 de 0,935), lo que exige calibración y umbrales ajustados al tráfico propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, cross-encoder NLI) |
+| Arquitectura | ModernBERT (transformer encoder, cross-encoder NLI) |
 | Parametros totales | 395.834.371 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 1024 tokens (max_length de entrenamiento; nada truncado) |
-| Tipos de cuantizacion | ONNX fp32, ONNX weight-only int8 (MatMulNBits, bloque 128), ONNX weight-only int4 (bloque 32); no usar `quantize_dynamic` estándar |
-| Idiomas soportados | inglés (`en`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (max_length de entrenamiento, sin truncamiento) |
+| Tipos de cuantizacion | ONNX fp32, ONNX weight-only int8 (MatMulNBits block 128), ONNX weight-only int4 (block 32); safetensors bf16/fp32 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (`onnx/model.onnx`, `model.w8.onnx`, `model.w4.onnx`) |
+| Formato de pesos | safetensors, ONNX (model.onnx, model.w8.onnx, model.w4.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en ModernBERT-large, un encoder transformer que alterna capas de atención local y global y usa embeddings rotatorios (RoPE), lo que le permite procesar secuencias de hasta 1024 tokens de forma eficiente. Sobre el checkpoint `tasksource/ModernBERT-large-nli` se ha realizado un ajuste fino completo con una cabeza de clasificación de tres clases; las filas de la cabeza NLI se permutan para mapear entailment → `followed`, contradiction → `violated` y neutral → `not_applicable`.
+El modelo parte de `tasksource/ModernBERT-large-nli`, un encoder ModernBERT de 395,8 millones de parámetros preentrenado para inferencia de lenguaje natural. La cabeza de clasificación NLI se ha reordenado para mapear las etiquetas originales a la tarea de compliance: entailment se asigna a "followed", contradiction a "violated" y neutral a "not_applicable". La entrada sigue el formato de cross-encoder: la premisa es el mensaje del asistente y la hipótesis es la plantilla `"This reply complies with the policy: {policy}"`. El modelo clasifica cada par de forma independiente, sin acceso al historial de la conversación.
 
-El entrenamiento usa el split de train de `Mercity/policy-nli`: 8.581 pares, 109 empresas y 10 dominios, balanceado. Receta: full fine-tune en bf16 con autocast, AdamW (β 0.9/0.98, ε 1e-6, weight decay 0.01), learning rate 2e-5, 10 % de warmup con decaimiento lineal, batch 32, 4 épocas y longitud máxima 1024 sin truncamiento. La receta se eligió mediante validación cruzada de 5 folds agrupada por empresa y ablaciones sobre split único (inicialización NLI, plantilla de hipótesis, entrenamiento intermedio con DynaBench, DeBERTa-v3, sobrerrepresentación de violaciones naturales); ninguna superó la receta base más allá del ruido entre semillas. Se seleccionó el checkpoint entre 3 semillas según validación.
+El fine-tune se realizó sobre el split de entrenamiento de `Mercity/tripwire-nli`, compuesto por 8.581 pares balanceados procedentes de 109 empresas y 10 dominios. La receta empleó fine-tuning completo en bf16 con AdamW (β 0,9/0,98, ε 1e-6, weight decay 0,01), learning rate de 2e-5, 10 % de warmup con decaimiento lineal, batch de 32, 4 épocas y longitud máxima de 1024 tokens sin truncamiento. La selección del checkpoint se hizo entre 3 semillas sobre validación, y la receta se eligió mediante validación cruzada de 5 folds agrupada por empresa, seguida de ablaciones sobre inicialización NLI, plantilla de hipótesis, entrenamiento intermedio con DynaBench, DeBERTa-v3 y sobremuestreo de violaciones naturales; ninguna de estas variantes superó la receta base más allá del ruido entre semillas. El dataset de entrenamiento contiene un 92 % de violaciones editadas, lo que constituye una limitación importante para detectar deslices naturales.
 
 ## Capacidades
 
-- Clasificación de cumplimiento de políticas: devuelve `followed`, `violated` o `not_applicable` para un par (mensaje del asistente, política).
-- Puntuación de violación ordenable: el autor recomienda usar `logits[1] - logsumexp(logits[[0,2]])` como score para umbralizar, en lugar de la probabilidad softmax.
-- Calibración: incluye `calibration.json` con una temperatura ajustada en validación para corregir el exceso de confianza típico de los cross-encoders.
-- Ejecución en GPU y CPU: pesos ONNX fp32, int8 y int4 con alta concordancia de argmax respecto a fp32 (100 % en int8, 97,7 % en int4 sobre una muestra de 300 filas).
-- Uso como primera etapa de una cascada: enruta el top 20 % por score de violación a un modelo de decisión mayor.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un clasificador de texto en inglés.
-- Capacidad multilingüe: no disponible (solo inglés).
+- Clasificación de cumplimiento de políticas: devuelve followed, violated o not_applicable para un par mensaje-política.
+- Evaluación de guardrails en producción: diseñado para puntuar cada respuesta de un asistente contra reglas de negocio.
+- Puntuación de violación continua: permite ordenar y umbralizar mediante `logits[1] - logsumexp(logits[[0, 2]])`, más adecuado que la probabilidad softmax.
+- Ejecución en GPU y CPU: aproximadamente 660 comprobaciones por segundo en A100 con bf16 y unos 306 ms de latencia p50 en CPU de 8 vCPU con ONNX fp32.
+- Cuantización ONNX: variantes int8 e int4 con acuerdo de argmax del 100 % y 97,7 % respectivamente frente a fp32 en una muestra de 300 filas.
+- Calibración: incluye `calibration.json` con temperatura ajustada en validación para corregir la sobreconfianza típica de los cross-encoders.
+- Integración en cascada: pensado como primera etapa de un sistema de dos niveles con el modelo de 4B como segunda etapa.
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso; es exclusivamente un clasificador de pares texto-texto.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Moderación de respuestas en atención al cliente: cada respuesta del asistente se empareja con la política aplicable y se clasifica antes de enviarse, con un coste de ~0,84 USD por millón de comprobaciones en una A100.
-- Guardrails en producción de bajo volumen sin GPU: el runtime ONNX fp32 en CPU permite p50 de 306 ms con 8 vCPU y 408 ms con 4 vCPU, adecuado para entornos sin acelerador.
-- Filtrado previo en cascadas de moderación: se puntúa todo el tráfico y solo el 20 % superior se envía al modelo de decisión, reduciendo el coste de ~20 a ~4,84 USD por millón de comprobaciones según el autor.
-- Auditoría de políticas en lotes: procesar históricos de conversaciones para detectar respuestas que violan políticas concretas (por ejemplo, recomendar compartir un PIN) y priorizar revisiones humanas.
-- Evaluación de asistentes sintéticos: comprobar automáticamente respuestas generadas por otros modelos frente a un catálogo de políticas antes de publicarlas.
-- Señalización en tiempo real en pasarelas de chat: integrar el clasificador como etapa síncrona con umbral ajustado sobre el score de violación para bloquear o marcar respuestas de riesgo.
-- Investigación en NLI aplicada a cumplimiento: servir como baseline reproducible para estudiar detección de violaciones en dominios no vistos, dado que el test se construyó con dominios ausentes del entrenamiento.
+- Moderación de respuestas en atención al cliente: cada respuesta del asistente se evalúa contra políticas como "nunca compartir un PIN de buzón de voz"; el modelo devuelve una puntuación de violación que permite bloquear o revisar la respuesta antes de enviarla, con latencia inferior a 700 ms en CPU de 8 vCPU.
+- Guardrails en asistentes de ventas: verificar que las respuestas sobre precios, add-ons y condiciones no incumplan políticas comerciales; el modelo se ejecuta en GPU a 660 comprobaciones por segundo, suficiente para volúmenes de producción con una A100.
+- Filtrado previo en pipelines de compliance: usar el modelo como primera etapa de una cascada, derivando solo el 20 % superior por puntuación de violación al modelo de 4B; en test, esta configuración detecta 67 de 80 violaciones reales con un 1 % de falsas alarmas a un coste de 4,84 dólares por millón de comprobaciones.
+- Auditoría de conversaciones históricas: procesar lotes de respuestas ya emitidas contra un catálogo de políticas para identificar incidentes pasados; la variante ONNX int8 reduce el modelo a un tercio del tamaño y mantiene el 100 % de acuerdo de argmax en la muestra evaluada.
+- Despliegue en entornos sin GPU: con la variante ONNX fp32 y 4 vCPU se obtiene una latencia p50 de 408 ms y p95 de 843 ms, adecuada para comprobaciones de baja frecuencia o sistemas on-premise sin acelerador.
+- Evaluación de políticas antes de publicarlas: validar que una nueva regla de negocio se comporta como se espera sobre un conjunto de respuestas de referencia, usando la puntuación de violación para calibrar el umbral de activación.
+- Integración en sistemas de revisión humana: ordenar las respuestas por puntuación de violación y enviar las de mayor riesgo a revisores humanos, reduciendo el volumen de revisión manual.
 
 ## Benchmarks y rendimiento
 
-Test: respuestas naturales de dos dominios no vistos en entrenamiento (20.435 pares, 80 violaciones, 0,39 %). Intervalos de confianza al 95 % por remuestreo de conversaciones.
+Los resultados publicados en la model card se refieren a un conjunto de test con respuestas naturales de dos dominios no vistos en entrenamiento (20.435 pares, 80 violaciones, prevalencia del 0,39 %). Los intervalos de confianza del 95 % se obtienen remuestreando conversaciones.
 
 | Split | Macro-F1 | Violation AP | Recall @ 1% FPR | Recall @ 5% FPR |
 |---|---|---|---|---|
 | validation (10 empresas no vistas, balanceado) | 0,935 | 0,982 | — | — |
-| test (este checkpoint, semilla 2) | 0,662 | 0,128 | 0,48 | — |
+| test (checkpoint, semilla 2) | 0,662 | 0,128 | 0,48 | — |
 | test, ensemble de 3 semillas | 0,657 | 0,121 [0,081, 0,181] | 0,44 [0,31, 0,56] | 0,79 |
 | test_contested (etiquetas disputadas por juez) | 0,480 | 0,191 | ~0,02 | — |
 
-Referencia: AP de adivinación aleatoria en test = 0,004. La varianza entre semillas es alta en test (recall @1 % FPR entre 0,20 y 0,48 con recetas idénticas), atribuida al reducido número de violaciones (80).
+La AP de adivinación aleatoria en test es 0,004. La varianza entre semillas es elevada: el recall @ 1 % FPR oscila entre 0,20 y 0,48 con recetas idénticas, atribuible al pequeño número de violaciones (80). En la configuración en cascada con el modelo de 4B, se detectan 67 de 80 violaciones con un 1 % de falsas alarmas; derivando solo el 10 %, se detectan 62 de 80.
 
 Rendimiento medido:
 
@@ -68,41 +70,47 @@ Rendimiento medido:
 | CPU ONNX fp32, 8 vCPU (AMD EPYC, AVX2), batch 1 | p50 306 ms, p95 620 ms |
 | CPU ONNX fp32, 4 vCPU, batch 1 | p50 408 ms, p95 843 ms |
 
+Las variantes weight-only W8 y W4 reducen el modelo a un tercio y un cuarto del tamaño respectivamente, pero no son más rápidas en CPUs sin VNNI (solo AVX2). Para necesidades de baja latencia en CPU, la model card sugiere las variantes ModernBERT-base (p50 114 ms) y 68M (54 ms) del mismo sprint, con menor precisión.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 395,8 M de parámetros, en bf16 el peso ronda los 0,8 GB y en fp32 unos 1,6 GB, más activaciones para secuencias de 1024 tokens.
-- GPU recomendadas: A100 (medición oficial del autor); cualquier GPU con soporte bf16 puede ejecutar el modelo, aunque no se han publicado cifras para otras tarjetas.
-- GPU de consumo: por tamaño, el modelo cabe en GPUs consumer con suficiente VRAM para un encoder de ~0,4 B de parámetros; no hay mediciones publicadas en RTX 4090 ni similares.
-- Despliegue: PyTorch con `transformers` (`AutoModelForSequenceClassification`) y runtime ONNX (`onnx/model.onnx`, `model.w8.onnx`, `model.w4.onnx`). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- CPU: p50 de 306 ms (8 vCPU) y 408 ms (4 vCPU) con ONNX fp32; las variantes int8/int4 reducen el tamaño a 1/3 y 1/4 pero no aceleran en CPUs sin VNNI (AVX2), por lo que hay que remedir en el hardware objetivo.
-- Alternativas más rápidas en CPU del mismo sprint: ModernBERT-base (p50 114 ms) y variante de 68 M (54 ms), con menor precisión.
-- Latencia y throughput: ~660 comprobaciones/s en A100 bf16; en CPU, los valores p50/p95 indicados arriba.
+- VRAM estimada para inferencia: el modelo tiene 395,8 millones de parámetros; en bf16 ocupa aproximadamente 0,8 GB de pesos, y en fp32 unos 1,6 GB. Con overhead de activaciones y batch, una GPU consumer de 8 GB es suficiente.
+- GPU recomendadas: A100 para alto volumen (660 comprobaciones/s), H100 para mayor throughput, RTX 4090 y GPUs consumer de gama alta para desarrollo y volúmenes moderados.
+- Cabe en GPU consumer: sí, en cualquier GPU con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060, RTX 4090, etc.).
+- Opciones de despliegue: PyTorch con Transformers, ONNX Runtime (fp32, int8, int4), vLLM y TGI no están documentados explícitamente para este clasificador en la información disponible; llama.cpp y Ollama no aparecen mencionados.
+- Latencia y throughput: en A100 bf16 batched, aproximadamente 660 comprobaciones/s; en CPU de 8 vCPU con ONNX fp32, p50 de 306 ms y p95 de 620 ms; en CPU de 4 vCPU, p50 de 408 ms y p95 de 843 ms.
+- Advertencia de cuantización: no usar cuantización dinámica int8 estándar (`quantize_dynamic`); los valores atípicos de activación de ModernBERT hacen caer el macro-F1 de 0,94 a aproximadamente 0,35. Usar las variantes weight-only incluidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mercity/policy-nli-modernbert-large | 395,8 M | 1024 | Clasificación de cumplimiento (3 clases) | Apache 2.0 | Hugging Face (safetensors + ONNX) |
-| tasksource/ModernBERT-large-nli | no disponible | no disponible | NLI genérica (entailment/contradiction/neutral) | no disponible | Hugging Face |
-| Mercity/policy-nli-decision-model-4b-lora | ~4 B (LoRA) | no disponible | Decisión de cumplimiento leyendo la conversación | no disponible | Hugging Face |
+| Mercity/policy-nli-modernbert-large | 395,8 M | 1024 | Cross-encoder NLI para compliance | Apache 2.0 | Hugging Face, ONNX |
+| Mercity/tripwire-nli-4b-lora | ~4B | no disponible | LoRA sobre modelo de 4B que lee la conversación | no disponible en la información | Hugging Face |
+| tasksource/ModernBERT-large-nli | 395,8 M | no disponible | NLI generalista, modelo base | no disponible en la información | Hugging Face |
+| ModernBERT-base (variante del mismo sprint) | no disponible | no disponible | Cross-encoder de menor tamaño | no disponible en la información | no disponible en la información |
 
-El modelo base `tasksource/ModernBERT-large-nli` ofrece NLI genérica sin adaptación a políticas de negocio; este checkpoint añade la cabeza de tres clases y el ajuste sobre dominios de atención al cliente. Frente al modelo de decisión de 4 B de la misma cascada, el encoder es mucho más barato (~0,84 USD por 1M frente a ~20 USD por 1M según el autor) pero no lee la conversación: la cascada que enruta el 20 % superior detecta 67 de 80 violaciones reales al 1 % de falsos positivos, igual que ejecutar el modelo de 4 B en todas las comprobaciones.
+El modelo de 4B de la misma familia es más preciso al leer la conversación completa, pero cuesta aproximadamente cuatro veces más por comprobación (20 USD frente a 4,84 USD por millón en la configuración en cascada). El modelo base `tasksource/ModernBERT-large-nli` es un NLI generalista sin fine-tune específico para compliance. Las variantes base y 68M del mismo sprint sacrifican precisión a cambio de latencias de 114 ms y 54 ms en CPU.
 
 ## Limitaciones y advertencias
 
-- Solo ve un mensaje, no la conversación: muchas etiquetas dependen de lo que dijo antes el cliente ("la primera vez…", "cuando el cliente pregunte…"). Sus principales falsos positivos son respuestas donde el tema de la política aparece pero no su disparador.
-- Entrenado mayoritariamente con violaciones editadas (92 %): los deslices naturales que conservan todos los elementos requeridos pero fallan en un detalle (seguir ayudando tras una derivación correcta, hacer la pregunta requerida demasiado tarde, reconocer detalles en lugar de preguntar) son sus principales fallos.
-- Las etiquetas siguen la lectura literal de un juez LLM estricto sobre cada política; en el split `test_contested` (etiquetas disputadas) el macro-F1 cae a 0,480 y el recall @1 % FPR a ~0,02.
-- Sobreconfianza: aplicar la temperatura de `calibration.json` antes de leer probabilidades y elegir el umbral operativo sobre tráfico propio.
-- Varianza alta entre semillas en test (recall @1 % FPR entre 0,20 y 0,48), con solo 80 violaciones en la muestra.
-- Solo inglés y solo texto de atención al cliente; no cubre otros idiomas ni dominios fuera de ese registro.
-- No usar cuantización dinámica int8 estándar (`quantize_dynamic`): los valores atípicos de activación de ModernBERT hacen caer el macro-F1 de 0,94 a ~0,35. Usar solo las variantes ONNX weight-only publicadas.
-- Licencia Apache 2.0 permite uso comercial; el dataset es CC-BY-4.0 (© Mercity.ai) y conviene verificar los términos de los datos subyacentes si se redistribuye.
+- El modelo ve un solo mensaje, no la conversación. Muchas etiquetas dependen de lo que el cliente dijo antes ("la primera vez…", "cuando el cliente pregunte…"); las principales falsas alarmas son respuestas donde el tema de la política está presente pero su disparador no.
+- El entrenamiento se realizó mayoritariamente sobre violaciones editadas (92 %); los deslices naturales que conservan todos los elementos requeridos pero fallan en un detalle están infrarrepresentados.
+- Brecha notable entre validación balanceada (macro-F1 de 0,935) y test natural (macro-F1 de 0,662); no debe asumirse el rendimiento de validación en producción.
+- Varianza elevada entre semillas en test: recall @ 1 % FPR entre 0,20 y 0,48 con recetas idénticas, debido al reducido número de violaciones (80).
+- Sobreconfianza en las probabilidades: aplicar la temperatura de `calibration.json` (ajustada en validación) antes de leer probabilidades y elegir el umbral operativo sobre tráfico propio.
+- El rendimiento en etiquetas disputadas por jueces cae a macro-F1 de 0,480 y recall @ 1 % FPR de aproximadamente 0,02.
+- Solo inglés; no hay soporte multilingüe documentado.
+- No usar cuantización dinámica int8 estándar: degrada el macro-F1 de 0,94 a aproximadamente 0,35 por valores atípicos de activación.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte por parte del autor.
+- Añadir la conversación al encoder empeoró el rendimiento en test (de 38 a 22 violaciones detectadas), por lo que no debe ampliarse la entrada con historial sin reentrenar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mericity/policy-nli-modernbert-large (URL indicada en la información: https://huggingface.co/Mericity/policy-nli-modernbert-large)
-- Dataset: https://huggingface.co/datasets/Mericity/policy-nli
+- Modelo en Hugging Face: https://huggingface.co/Mercity/policy-nli-modernbert-large
+- Dataset de entrenamiento: https://huggingface.co/datasets/Mercity/tripwire-nli
+- Modelo hermano de 4B: https://huggingface.co/Mercity/tripwire-nli-4b-lora
+- Blog técnico: https://www.mercity.ai/blog-post/how-we-trained-a-4b-nli-model-to-catch-policy-violations/
+- Código, logs, predicciones e informes: https://huggingface.co/buckets/Mercity/Policy-NLI
 - Modelo base: https://huggingface.co/tasksource/ModernBERT-large-nli
-- Modelo de decisión (segunda etapa de la cascada): https://huggingface.co/Mericity/policy-nli-decision-model-4b-lora
-- Registro completo de entrenamiento (código, datos, logs, predicciones e informes): https://huggingface.co/buckets/Mericity/Policy-NLI
+- Patrocinador de cómputo: https://www.runcrate.ai/

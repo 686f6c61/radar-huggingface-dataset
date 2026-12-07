@@ -2,70 +2,87 @@
 
 ## Resumen
 
-El modelo `twelvecelldeconvolutebloodepicbmem` es un modelo de deconvolución celular basado en referencia, desarrollado por el equipo de pyaging, que estima la proporción de células B de memoria en sangre periférica a partir de datos de metilación de ADN obtenidos con arrays EPIC. A diferencia de los modelos de lenguaje, no es un modelo generativo, sino un método estadístico de regresión restringida que utiliza una librería de 240 CpGs (heredada de Biolearn) para calcular la fracción de un subtipo celular concreto. Su relevancia radica en su aplicación en estudios de envejecimiento e inmunología, donde la composición celular sanguínea es un biomarcador clave.
+`twelvecelldeconvolutebloodepicbmem` es un modelo de deconvolución celular basado en referencias, publicado por el proyecto pyaging, que estima la proporción de células B de memoria en muestras de sangre a partir de datos de metilación de ADN obtenidos con arrays EPIC. No es un modelo de lenguaje ni una red neuronal generativa: es un estimador estadístico de mezclas (constrained deconvolution) con coeficientes fijos, empaquetado en el formato de la librería pyaging para su uso dentro de pipelines de relojes epigenéticos.
 
-El modelo se distribuye a través de la librería `pyaging`, que permite integrarlo fácilmente en pipelines de análisis de datos de metilación. Está basado en el trabajo de Salas et al. (2022) publicado en Nature Communications, aunque la implementación actual difiere en el conjunto de sondas utilizado. No requiere hardware especializado y puede ejecutarse en CPU convencional.
+El modelo deriva del trabajo de Salas et al. (2022) en *Nature Communications*, que presentó la librería IDOL-Ext para inmunoperfilado de alta resolución mediante metilación. La implementación de pyaging, sin embargo, no usa los 1.200 CpGs publicados originalmente, sino una sustitución de 240 CpGs heredada de Biolearn y no documentada: 10 contrastes positivos y 10 negativos de máxima diferencia de metilación entre el subtipo celular y el resto, por subtipo, que no constituyen un subconjunto de los 1.200 sondas publicadas. Esta discrepancia es relevante para la reproducibilidad.
+
+El modelo es relevante para investigadores que trabajan en inmunología y envejecimiento epigenético y necesitan descomponer la composición leucocitaria de muestras de sangre dentro de flujos de trabajo ya basados en pyaging. Su utilidad práctica es acotada: una sola salida (proporción de células B de memoria), una especie (Homo sapiens) y un tipo de tejido (leucocitos de sangre purificados).
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Deconvolución restringida basada en referencia (no red neuronal) |
-| Parametros totales | No aplicable (modelo estadístico con 240 CpGs) |
-| Parametros activos | No aplicable |
-| Longitud de contexto | No aplicable |
-| Tipos de cuantizacion | No aplicable |
-| Idiomas soportados | No aplicable (datos biológicos) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No aplicable (integrado en librería pyaging) |
+| Arquitectura | Deconvolución restringida basada en referencias (constrained deconvolution), coeficientes fijos |
+| Parametros totales | no disponible (modelo no neuronal; 240 CpGs de entrada, 1 salida) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | MIT (software pyaging); los pesos retienen los términos de los autores originales |
+| Formato de pesos | no disponible (repo de 0.0 GB; integrado en la librería pyaging) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una deconvolución celular restringida basada en referencia. Este enfoque utiliza una matriz de referencia que contiene perfiles de metilación de distintos tipos celulares (en este caso, leucocitos de sangre purificada) y resuelve las proporciones celulares mediante optimización con restricciones (por ejemplo, que las proporciones sumen 1 y sean no negativas). La selección de las 240 CpGs no corresponde a las 1.200 sondas publicadas originalmente por Salas et al. (2022), sino que se hereda de la implementación interna de Biolearn; según la descripción, estas sondas presentan 10 contrastes positivos y 10 negativos de metilación máximos por subtipo celular frente al resto, y no son un subconjunto de las 1.200 publicadas. No se dispone de detalles adicionales sobre el proceso de entrenamiento, como el número de muestras o el método de validación.
+La deconvolución restringida basada en referencias estima la fracción de un tipo celular resolviendo un sistema de ecuaciones lineales sobre valores de metilación de CpGs, con la restricción de que las proporciones estimadas sean no negativas y sumen uno. El modelo usa una matriz de referencia de 240 CpGs, seleccionados como los 10 contrastes positivos y 10 negativos de máxima diferencia entre el subtipo (células B de memoria) y el resto de tipos celulares, para cada subtipo considerado. Esta matriz proviene de la implementación de Biolearn y no está documentada en la publicación original.
+
+No hay entrenamiento en el sentido de optimización de pesos de una red: los coeficientes se derivan de la matriz de referencia y del procedimiento de mínimos cuadrados restringidos. La publicación de referencia (Salas et al., 2022) describe la construcción de la librería IDOL-Ext con 1.200 CpGs optimizados para recuperar proporciones conocidas en mezclas artificiales; la implementación de pyaging sustituye esa selección por la de 240 CpGs, lo que puede alterar la calibración respecto a los resultados publicados.
 
 ## Capacidades
 
-- Estima la proporción de células B de memoria en muestras de sangre periférica a partir de datos de metilación de ADN de arrays EPIC.
-- Integrable en flujos de trabajo de análisis de envejecimiento mediante la librería `pyaging`, que ofrece una API unificada para múltiples relojes epigenéticos.
-- Funciona como un componente de perfilado inmune de alta resolución, complementando otros relojes de envejecimiento.
-- No es un modelo generativo ni de lenguaje; su salida es un valor numérico (proporción celular).
-- No requiere GPU ni hardware especializado; se ejecuta en CPU.
+- Estimación de la proporción de células B de memoria en muestras de sangre a partir de metilación de ADN con array EPIC.
+- Integración directa en el ecosistema pyaging mediante `pya.pred.predict_age(adata, ["twelvecelldeconvolutebloodepicbmem"])`.
+- Salida única y acotada (fracción celular), apta para su uso como covariable en modelos de edad epigenética.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni procesamiento de texto.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en envejecimiento: estudiar cómo cambia la proporción de células B de memoria con la edad, integrando el modelo en pipelines de análisis de metilación para correlacionar con otros biomarcadores.
-- Estudios de inmunosenescencia: evaluar la composición del sistema inmune en cohortes de ancianos o pacientes con enfermedades relacionadas con la edad.
-- Análisis de biomarcadores epigenéticos: combinar la deconvolución celular con relojes de envejecimiento para ajustar por composición celular en estudios de asociación.
-- Control de calidad en datos de metilación: verificar que las proporciones celulares estimadas son plausibles en muestras con composición conocida.
-- Investigación traslacional: explorar la relación entre la proporción de células B de memoria y enfermedades autoinmunes o inmunodeficiencias, usando datos de sangre periférica.
-- Docencia y formación: servir como ejemplo práctico de deconvolución celular basada en metilación en cursos de bioinformática.
+- Inmunoperfilado en estudios de cohortes: estimar la fracción de células B de memoria en cientos de muestras de sangre ya perfiladas con EPIC, para correlacionarla con fenotipos de envejecimiento o enfermedad.
+- Corrección de composición celular en relojes epigenéticos: usar la proporción estimada como covariable para separar el efecto del envejecimiento del cambio en composición leucocitaria.
+- Análisis de inmunosenescencia: comparar la fracción de células B de memoria entre grupos de edad o condiciones clínicas, dado que este subtipo varía con la edad y la exposición antigénica.
+- Control de calidad de biobancos: detectar muestras con composición leucocitaria anómala antes de incluirlas en análisis downstream.
+- Reproducción de pipelines Biolearn/pyaging: ejecutar el mismo estimador que usan flujos existentes para mantener consistencia en análisis ya publicados.
+- Estudios de asociación de metilación (EWAS): ajustar por composición celular para reducir falsos positivos derivados de la heterogeneidad de la sangre.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas de precisión, correlación con proporciones reales o comparación con otros métodos de deconvolución en este repositorio.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de error (MAE, correlación con mezclas artificiales) ni comparaciones con la implementación original de 1.200 CpGs.
 
 ## Requisitos de hardware
 
-- No requiere GPU; el modelo se ejecuta en CPU.
-- Consumo de memoria mínimo, al tratarse de una regresión lineal con 240 características.
-- Depende de la librería `pyaging`, que requiere Python y paquetes estándar de análisis de datos (numpy, pandas, etc.).
-- Despliegue sencillo en entornos de investigación o producción ligera, sin necesidad de infraestructura especializada.
+- No requiere GPU: la inferencia es una resolución de mínimos cuadrados restringidos sobre 240 valores por muestra.
+- Ejecutable en CPU convencional; el coste dominante es la carga de la matriz de datos de metilación.
+- VRAM estimada: 0 GB.
+- Cabe en cualquier equipo consumer, incluidos portátiles sin GPU dedicada.
+- Despliegue mediante la librería pyaging (Python) sobre objetos AnnData; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: no disponible; depende del tamaño del conjunto de muestras y de la implementación de la librería.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas directas con otros métodos de deconvolución celular en la información proporcionada. Se pueden mencionar alternativas conocidas como IDOL-Ext (publicado en el mismo trabajo de Salas et al.) o CIBERSORT, pero no hay datos cuantitativos para comparar en esta ficha.
+| Modelo | Tipo | CpGs de entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| twelvecelldeconvolutebloodepicbmem (pyaging) | Deconvolución restringida | 240 (Biolearn) | Proporción de células B de memoria | MIT (software); pesos con términos de los autores | Hugging Face, librería pyaging |
+| IDOL-Ext (Salas et al., 2022) | Deconvolución con referencias | 1.200 | Proporciones de múltiples subtipos leucocitarios | Términos de los autores originales | Publicación y recursos del autor |
+| Implementación Biolearn equivalente | Deconvolución restringida | 240 | Proporción de células B de memoria | Según Biolearn | Librería Biolearn |
+
+La diferencia principal frente a IDOL-Ext es la matriz de referencia: 240 CpGs no documentados frente a 1.200 CpGs optimizados y publicados. Frente a la implementación de Biolearn, el modelo de pyaging es funcionalmente equivalente, con el mismo conjunto de sondas.
 
 ## Limitaciones y advertencias
 
-- La selección de 240 CpGs no corresponde a la librería publicada de 1.200 sondas; esto puede afectar a la reproducibilidad y al rendimiento en diferentes cohortes.
-- El modelo está diseñado específicamente para datos de arrays EPIC de metilación de sangre; su uso con otras plataformas o tejidos puede dar resultados inválidos.
-- No se han publicado métricas de validación en la información del repositorio, por lo que se desconoce su precisión real.
-- Como cualquier método de deconvolución, asume que la matriz de referencia es representativa de la población estudiada; puede haber sesgos en poblaciones no caucásicas o con condiciones patológicas.
-- La licencia BSD-3-Clause permite uso comercial y modificación, pero se recomienda citar el trabajo original de Salas et al. (2022) en publicaciones.
-- El modelo no es un predictor de edad biológica, sino un componente auxiliar para ajustar por composición celular en análisis de envejecimiento.
+- La matriz de 240 CpGs no está documentada en la publicación original y no es un subconjunto de los 1.200 CpGs publicados; los resultados pueden no ser comparables con los de IDOL-Ext.
+- Específico de Homo sapiens y de leucocitos de sangre purificados; no es aplicable a otros tejidos ni especies.
+- Requiere datos de metilación en array EPIC; no acepta otras plataformas sin verificación previa de las sondas.
+- Salida única: no proporciona el resto de subtipos leucocitarios que sí ofrece la librería completa.
+- Riesgo de estimaciones sesgadas en muestras con composición celular extrema o con calidad de metilación deficiente.
+- La licencia MIT cubre el software pyaging, pero los pesos retienen los términos de los autores originales; verificar condiciones para uso comercial.
+- Sin métricas de validación publicadas en la model card; se recomienda validar contra mezclas artificiales o citometría antes de usar en producción.
+- El repositorio tiene 0.0 GB y 57 descargas: ecosistema muy pequeño, con soporte comunitario limitado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/pyaging/twelvecelldeconvolutebloodepicbmem
-- Documentación de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
-- Publicación original: Salas, L.A., Zhang, Z., Koestler, D.C. et al. Enhanced cell deconvolution of peripheral blood using DNA methylation for high-resolution immune profiling. Nature Communications 13, 761 (2022). DOI: https://doi.org/10.1038/s41467-021-27864-7
+- Modelo en Hugging Face: https://huggingface.co/pyaging/twelvecelldeconvolutebloodepicbmem
+- Catálogo de relojes pyaging: https://pyaging.readthedocs.io
+- Publicación de referencia: https://doi.org/10.1038/s41467-021-27864-7
+- Artículo en Nature Communications: Salas, L.A., Zhang, Z., Koestler, D.C. et al. *Enhanced cell deconvolution of peripheral blood using DNA methylation for high-resolution immune profiling*. Nature Communications 13, 761 (2022).

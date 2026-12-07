@@ -2,49 +2,48 @@
 
 ## Resumen
 
-El modelo `nepalienglish-codemix-model-small` es un ajuste fino de `openai/whisper-small` desarrollado por el equipo DOAI x ILPRL-KU, orientado especificamente al reconocimiento automatico del habla (ASR) en escenarios de cambio de codigo intraoracional entre nepalí e inglés. Resuelve un problema concreto: los sistemas ASR multilingues convencionales rinden mal cuando un hablante alterna entre dos idiomas dentro de la misma frase, algo comun en comunidades bilingues nepalíes donde el inglés aparece como prestamo linguistico o frase insertada.
+El modelo `nepalienglish-codemix-model-small` es un ajuste fino (fine-tuning) de `openai/whisper-small` especializado en reconocimiento automático del habla (ASR) para conversaciones con code-switching entre nepalí (`ne`) e inglés (`en`). Lo desarrolla el grupo DOAIxILPRL-KU, y su relevancia radica en que aborda un escenario lingüístico poco cubierto por los modelos ASR generalistas: el habla mezclada de dos idiomas dentro de una misma frase, algo muy habitual en contextos urbanos y educativos de Nepal, pero que degrada notablemente el rendimiento de Whisper estándar.
 
-Arquitectura encoder-decoder Transformer propia de la familia Whisper Small, con 241.734.912 parametros totales y pesos en formato SafeTensors (aproximadamente 922 MB, repo de 1.0 GB). El modelo se distribuye bajo licencia MIT, lo que facilita su uso comercial y su integracion en productos.
+Con 241.734.912 parámetros (aproximadamente 242 millones), se sitúa en la gama "small" de la familia Whisper, lo que lo hace viable para inferencia en hardware modesto. El modelo se distribuye con pesos en formato safetensors, licencia MIT, y su acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-Es relevante ahora porque el ASR code-mixed para lenguas de bajos recursos sigue siendo un nicho poco cubierto por los modelos generalistas, y este checkpoint ofrece una alternativa ligera (small) y abierta frente a soluciones propietarias o modelos mucho mas grandes. El modelo esta pensado para dominio conversacional y de redes sociales.
+Aunque el número de descargas (58) y de "likes" (2) es reducido, el modelo resulta interesante como referencia para quien necesite transcribir audio bilingüe nepalí-inglés o como punto de partida para fine-tunings similares en otros pares de idiomas con code-mixing.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper Small (encoder-decoder Transformer) |
+| Arquitectura | Transformer encoder-decoder (Whisper, variante small) |
 | Parametros totales | 241.734.912 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | nepalí (ne), inglés (en), con cambio de codigo intraoracional |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (Whisper small procesa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | nepalí (ne), inglés (en), con code-switching ne-en |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint `openai/whisper-small`, que emplea una arquitectura encoder-decoder Transformer con entrada de espectrograma log-Mel y decodificacion autoregresiva. El ajuste se realizo sobre el mejor checkpoint de validacion (`best_checkpoint`) segun la model card, orientado a dominio conversacional y de redes sociales con habla code-switched nepalí-inglés.
+El modelo parte de `openai/whisper-small`, un transformer encoder-decoder con atención estándar diseñado para ASR y traducción de voz. Whisper procesa el audio como espectrogramas log-Mel de 80 canales en ventanas de 30 segundos y genera texto de forma autorregresiva. El ajuste fino conserva esta arquitectura y modifica los pesos para adaptarse al dominio bilingüe nepalí-inglés.
 
-No se especifican en la informacion disponible el numero de tokens de audio de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF/DPO o decodificacion especulativa. Tampoco se detalla la estrategia de tokenizacion para el cambio de codigo ni el tratamiento del vocabulario compartido entre ambos idiomas.
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento (número de horas de audio, composición, proporción de cada idioma, presencia de etiquetas de cambio de código), ni sobre si se aplicaron técnicas de aumento de datos, especificación de idioma forzada o entrenamiento con tokens de cambio de código explícitos. Tampoco se documentan innovaciones técnicas adicionales más allá del propio fine-tuning supervisado sobre el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion) en audio de 16 kHz mono.
-- Transcripcion de habla con cambio de codigo intraoracional nepalí-inglés, incluyendo prestamos y frases insertadas.
-- Salida en texto con mezcla de Devanagari y caracteres latinos segun el contenido.
-- Soporte de seleccion de idioma en la generacion (`language="ne"` en el ejemplo de la model card).
-- Uso con la libreria `transformers` (WhisperProcessor y WhisperForConditionalGeneration).
-- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo thinking.
+- Reconocimiento automático del habla (ASR) en audio con mezcla de nepalí e inglés.
+- Transcripción de conversaciones donde el hablante alterna entre ambos idiomas dentro de una misma intervención.
+- Manejo de audio en formato estándar compatible con la pipeline de Whisper (16 kHz, mono).
+- Capacidad multilingüe limitada a los dos idiomas del ajuste (ne, en); no se documenta soporte para otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo puramente ASR).
+- No se documenta modo "thinking", visión ni audio-to-audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripcion de conversaciones bilingues nepalí-inglés: el modelo esta entrenado para frases donde el hablante alterna idiomas, por lo que puede transcribir reuniones o llamadas de comunidades nepalíes en el extranjero sin segmentar manualmente por idioma.
-- Subtitulado de contenido en redes sociales: util para videos y podcasts donde los creadores nepalíes mezclan inglés y nepalí de forma natural, generando subtitulos en un unico pase.
-- Atencion al cliente en centros de contacto: permite transcribir llamadas de soporte donde el agente o el cliente alternan idiomas, facilitando el analisis posterior y el cumplimiento de calidad.
-- Documentacion clinica o legal dictada: transcripcion de notas donde el profesional usa terminologia inglesa dentro de una frase en nepalí, reduciendo errores frente a modelos monoidioma.
-- Investigacion linguistica y sociolinguistica: generacion de corpus transcritos de habla code-switched para estudiar patrones de cambio de codigo y prestamos lexicos.
-- Accesibilidad y actas automaticas: transcripcion de clases, seminarios o asambleas comunitarias con hablantes bilingues, con coste de inferencia bajo gracias al tamano small.
-- Prototipado rapido en pipelines ASR: al ser un modelo de 241 M de parametros y licencia MIT, sirve como base para experimentar con ajustes adicionales o para desplegar en entornos con recursos limitados.
+- Transcripción de reuniones bilingües en Nepal: el modelo puede procesar audio donde los participantes alternan nepalí e inglés, algo frecuente en entornos académicos y empresariales, y generar una transcripción unificada sin necesidad de segmentar manualmente por idioma.
+- Subtitulado de contenido audiovisual: para vídeos, pódcasts o clases grabadas en nepalí con préstamos e incisos en inglés, el ajuste fino permite generar subtítulos más fieles que Whisper small estándar.
+- Atención al cliente en centros de llamadas: permite transcribir conversaciones de soporte donde el agente habla inglés y el cliente nepalí (o viceversa), facilitando el análisis de calidad y la generación de actas.
+- Documentación clínica o legal dictada: en contextos donde profesionales nepalíes dictan informes mezclando terminología inglesa con estructura nepalí, el modelo puede reducir errores de transcripción respecto al modelo base.
+- Investigación lingüística sobre code-switching: sirve como herramienta para generar corpus transcritos de habla mezclada y estudiar patrones de cambio de código en nepalí-inglés.
+- Prototipado de asistentes de voz locales: al tener solo ~242 M de parámetros y licencia MIT, puede desplegarse en entornos con recursos limitados para aplicaciones de dictado o búsqueda por voz en nepalí-inglés.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 1 GB de pesos mas overhead de activaciones; en la practica cabe en GPUs consumer con 4-6 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp32; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Tambien puede ejecutarse en CPU para audio corto.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna consumer.
-- Opciones de despliegue: `transformers` (referencia en la model card), y por compatibilidad con Whisper Small cabria esperar soporte en `whisper.cpp`, `faster-whisper`, `vLLM` (si soporta la arquitectura) y `Ollama` mediante conversion, aunque no se confirma en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~242 M de parámetros, en precisión FP16 requiere aproximadamente 0,5 GB de VRAM para los pesos, más overhead de activaciones y buffers de audio; en la práctica cabe holgadamente en GPUs con 4 GB o más.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU con latencia mayor.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 4 GB de VRAM; incluso en iGPU o CPU puede ejecutarse con tiempos de inferencia aceptables para audio corto.
+- Opciones de despliegue: pipeline `automatic-speech-recognition` de Transformers, servidores de inferencia compatibles con Whisper (por ejemplo, implementaciones basadas en Faster-Whisper o Whisper.cpp si se convierte el modelo), y despliegue vía Hugging Face Inference Endpoints.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del hardware y de la duración del audio (Whisper procesa en ventanas de 30 s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto audio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nepalienglish-codemix-model-small | 241,7 M | ne, en (code-mixed) | ventanas de 30 s (Whisper) | MIT | Hugging Face |
-| openai/whisper-small | 244 M | multilingue (99 idiomas) | ventanas de 30 s | MIT | Hugging Face |
-| openai/whisper-base | 74 M | multilingue | ventanas de 30 s | MIT | Hugging Face |
-| openai/whisper-medium | 769 M | multilingue | ventanas de 30 s | MIT | Hugging Face |
+| DOAIxILPRL-KU/nepalienglish-codemix-model-small | 241.734.912 | ventanas de 30 s (Whisper) | ne, en (code-mixing) | MIT | gated en Hugging Face |
+| openai/whisper-small | ~244 M | ventanas de 30 s | multilingüe (~99 idiomas) | MIT | abierto en Hugging Face |
+| openai/whisper-base | ~74 M | ventanas de 30 s | multilingüe | MIT | abierto en Hugging Face |
+| openai/whisper-medium | ~769 M | ventanas de 30 s | multilingüe | MIT | abierto en Hugging Face |
 
-La ventaja del modelo ajustado es su especializacion en cambio de codigo nepalí-inglés frente a Whisper Small generico, a igualdad de tamano y licencia. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+El modelo se diferencia de Whisper small estándar por su especialización en code-switching nepalí-inglés, a costa de perder la cobertura multilingüe amplia del original. Frente a Whisper base o medium, la comparación relevante es de tamaño y recursos: este ajuste mantiene el coste de whisper-small pero con un dominio mucho más estrecho.
 
 ## Limitaciones y advertencias
 
-- No se han publicado metricas (WER, CER) ni evaluaciones comparativas; el rendimiento real es desconocido.
-- El modelo esta especializado en nepalí-inglés code-mixed; su rendimiento en habla monolingue o en otros pares de idiomas puede degradarse respecto al Whisper Small original.
-- Riesgo de alucinacion en audio ruidoso o con habla solapada, comun en modelos Whisper.
-- Sesgos potenciales derivados del dataset de ajuste, no documentado: posible infrarepresentacion de acentos, generos o registros.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre exactitud ni idoneidad para dominios criticos.
-- No se documentan limitaciones de contexto mas alla de la ventana estandar de 30 s de Whisper.
-- Modelo con 0 descargas y 1 like en el momento de la ficha: ecosistema y validacion externa muy limitados.
-- No se especifican requisitos de normalizacion de audio mas alla de 16 kHz mono.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatización en pipelines de CI/CD.
+- Dominio limitado: solo se ha ajustado para nepalí e inglés con code-switching; su rendimiento en otros idiomas o en audio monolingüe no está documentado y probablemente sea inferior al de Whisper small original.
+- Riesgo de alucinación: como todo modelo generativo de ASR, puede producir transcripciones plausibles pero incorrectas, especialmente en audio con ruido, acentos marcados o segmentos de baja calidad.
+- Sesgos: no se documentan análisis de sesgo por género, edad, dialecto o región; el dataset de ajuste podría sobrerrepresentar ciertos registros del nepalí o del inglés.
+- Sin datos de evaluación: la ausencia de benchmarks publicados impide cuantificar la mejora frente al modelo base; conviene validar con un conjunto propio antes de usarlo en producción.
+- Licencia MIT: permite uso comercial, pero al derivar de Whisper conviene revisar las condiciones del modelo base y del acceso gated.
+- Limitaciones de contexto: Whisper procesa audio en ventanas de 30 s; para audio largo es necesario segmentar y gestionar la continuidad entre ventanas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DOAIxILPRL-KU/nepalienglish-codemix-model-small
+- Modelo en Hugging Face: https://huggingface.co/DOAIxILPRL-KU/nepalienglish-codemix-model-small
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Paper de Whisper (referencia del base model): https://arxiv.org/abs/2212.04356
+- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Repositorio oficial de Whisper en OpenAI: https://github.com/openai/whisper

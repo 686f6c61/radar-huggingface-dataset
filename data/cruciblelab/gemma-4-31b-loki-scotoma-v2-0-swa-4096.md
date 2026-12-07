@@ -2,83 +2,88 @@
 
 ## Resumen
 
-El modelo Gemma-4-31B-Loki-Scotoma-V2.0-Swa-4096 es un fine-tune de la familia Gemma 4 de Google, desarrollado por CrucibleLab sobre la base de ReadyArt/gemma-4-31B-it-scotoma-2. Este último es un ajuste del modelo instructivo Gemma-4-31B-it (de 31 000 millones de parámetros) mediante una técnica denominada γ-fold y DPO, que elimina una región acotada de la activación para reducir la cautela excesiva del modelo base, produciendo respuestas más variadas, directas y creativas sin llegar a ser un modelo sin censura.
+Gemma-4-31B-Loki-Scotoma-V2.0-Swa-4096 es un ajuste fino (fine-tune) del modelo ReadyArt/gemma-4-31B-it-scotoma-2, publicado por el usuario independiente CrucibleLab en Hugging Face. Se trata de un modelo derivado de la familia Gemma 4 de Google, con 31.273.086.512 parámetros totales (aproximadamente 31,3 mil millones), orientado específicamente a la escritura creativa: roleplay, narrativa y storywriting. El identificador incluye la referencia "Swa-4096", que sugiere una ventana de atención deslizante (sliding window attention) de 4096 tokens, aunque el autor no detalla este aspecto en la documentación disponible.
 
-Sobre esta base, CrucibleLab ha aplicado un entrenamiento adicional con el dataset Loki V2, orientado a roleplay y escritura creativa, y ha incorporado una extensión de atención por ventana deslizante (SWA) de 4096 tokens, como indica el sufijo del nombre. El modelo se distribuye bajo licencia Apache 2.0 y está disponible en formato safetensors, con un tamaño de repositorio de 62,6 GB. Su relevancia actual radica en ofrecer una alternativa especializada para narrativa y juegos de rol sobre una arquitectura de última generación, con una ventana de contexto reducida pero suficiente para escenas de diálogo y desarrollo de personajes.
+El modelo parte de un checkpoint intermedio ("scotoma-2") ya ajustado por ReadyArt, sobre el cual CrucibleLab aplica una segunda fase de ajuste con el alias "Loki". La ficha del repositorio no incluye información sobre el dataset de entrenamiento, hiperparámetros, metodología (LoRA, full fine-tune, DPO) ni resultados de evaluación. La model card consiste fundamentalmente en una plantilla HTML con temática visual y no aporta datos técnicos verificables más allá de las etiquetas y la licencia.
 
-## Especificaciones técnicas
+Su relevancia actual es limitada pero concreta: cubre el nicho de modelos de gran tamaño (31B) especializados en generación creativa en inglés, con licencia Apache 2.0, lo que facilita su uso comercial. Con 58 descargas y 15 "likes" desde su creación en agosto de 2026, es un modelo de nicho, no un lanzamiento mainstream, y debe evaluarse con cautela por la ausencia de benchmarks publicados.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basado en Gemma 4 31B) |
-| Parametros totales | 31.273.086.512 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (ventana SWA, según el nombre; no se especifica el contexto total) |
-| Tipos de cuantizacion | No disponible (existe una versión GGUF en otro repositorio, pero sin detalles) |
-| Idiomas soportados | No disponible (el modelo base Gemma 4 soporta más de 140 idiomas, pero no se confirma para este fine-tune) |
+| Arquitectura | Transformer decoder-only (familia Gemma 4); detalles específicos no disponibles |
+| Parametros totales | 31.273.086.512 (≈31,3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible oficialmente; el nombre sugiere ventana deslizante de 4096 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | no disponibles (la model card está en inglés y el enfoque es creativo en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 62,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-31B-it, una arquitectura transformer densa de 31 000 millones de parámetros con atención global. Sobre ella, ReadyArt aplicó la técnica scotoma mediante γ-fold y DPO, que modifica una región acotada de los pesos para atenuar el "reflejo cauteloso" del modelo base, manteniendo el resto de la red intacta. El resultado es un comportamiento menos rígido y más creativo, aunque no exento de límites éticos.
+La información disponible no permite detallar la arquitectura interna más allá de lo inferible del nombre y del modelo base. Se trata de un transformer decoder-only de la familia Gemma 4, con aproximadamente 31,3 mil millones de parámetros, derivado mediante ajuste fino de ReadyArt/gemma-4-31B-it-scotoma-2. El sufijo "Swa-4096" apunta a una configuración de atención con ventana deslizante de 4096 tokens, técnica habitual en modelos Gemma para reducir el coste computacional en contextos largos, pero el autor no confirma ni documenta este extremo.
 
-Posteriormente, CrucibleLab entrenó el modelo con el dataset Loki V2, especializado en roleplay y escritura narrativa, y añadió una extensión de atención por ventana deslizante de 4096 tokens (SWA-4096). Esta técnica limita el campo de atención a una ventana fija, lo que reduce el coste computacional y permite procesar secuencias largas con menor uso de memoria, aunque sacrifica la capacidad de atender a contextos muy extensos. No se han publicado detalles sobre el número de tokens de entrenamiento ni la composición exacta del dataset.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO, ni la técnica de ajuste empleada (LoRA, QLoRA o fine-tuning completo). Tampoco hay información sobre innovaciones técnicas adicionales. El tamaño del repositorio (62,6 GB) es coherente con pesos en precisión bf16/fp16 para 31,3B parámetros, lo que sugiere que se distribuyen los pesos completos y no solo adaptadores.
 
 ## Capacidades
 
-- Generación de texto creativo: produce narrativa, diálogos y descripciones con un estilo más directo y variado que el modelo base, según la descripción del autor.
-- Roleplay: está específicamente entrenado para mantener personajes, escenas y tramas en conversaciones multi-turno.
-- Escritura de historias: adecuado para cuentos, novelas o guiones, con capacidad para mantener coherencia dentro de la ventana de 4096 tokens.
-- Reducción de la cautela del asistente: responde con menos evasivas y menos rigidez de "asistente estándar", lo que facilita un tono más natural en contextos creativos.
-- No se documenta soporte para tool calling, agentes, visión o audio. Tampoco se especifican capacidades multilingües específicas más allá de las heredadas del modelo base.
+- Generación de texto creativo: roleplay, narrativa, storywriting y ficción, según las etiquetas del autor.
+- Conversación multi-turno orientada a personajes y escenarios narrativos.
+- Generación de prosa en inglés (idioma principal inferido de la model card y las etiquetas; no confirmado).
+- Razonamiento general y código: capacidades heredadas del modelo base Gemma 4, aunque no verificadas ni documentadas para este fine-tune.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingües: no disponibles (no documentadas).
+- Modo thinking, visión o audio: no disponible (no documentado).
 
 ## Casos de uso
 
-- Creación de personajes para juegos de rol: el modelo puede generar fichas de personaje, historias de fondo y diálogos coherentes con la personalidad definida, gracias a su entrenamiento en roleplay.
-- Escritura de diálogos para guiones o novelas: su estilo menos cauteloso permite producir intercambios más naturales y dramáticos, con menos repeticiones de fórmulas de asistente.
-- Generación de narrativa interactiva: en aplicaciones de ficción interactiva o juegos de texto, el modelo puede mantener el hilo de la historia dentro de la ventana de 4096 tokens.
-- Prototipado de contenido creativo: escritores pueden usarlo para generar borradores de escenas, descripciones de ambientes o giros argumentales.
-- Entrenamiento de modelos de roleplay más pequeños: al ser un modelo de 31B con licencia Apache 2.0, puede servir como profesor para destilar conocimiento en modelos más ligeros.
-- Experimentación con técnicas de alineación: su enfoque scotoma (eliminación de una región acotada) es un caso de estudio interesante para investigar cómo modificar el comportamiento de modelos grandes sin reentrenamiento completo.
+- Escritura de ficción interactiva: el modelo puede mantener personajes consistentes y tramas multi-turno en sesiones de roleplay, aprovechando su ajuste específico sobre datos creativos.
+- Generación de borradores narrativos: útil para autores que necesitan producir capítulos, diálogos o descripciones con un tono literario concreto, dado el enfoque declarado en storywriting.
+- Motores de rol por chat: integrable en aplicaciones de rol conversacional donde se requiere coherencia de personaje a lo largo de sesiones largas.
+- Prototipado de videojuegos narrativos: generación dinámica de diálogos y descripciones de escenas para juegos de rol o aventuras textuales.
+- Asistencia a guionistas: generación de variantes de escenas y diálogos para explorar opciones creativas antes de la escritura final.
+- Fine-tuning posterior especializado: al tener licencia Apache 2.0 y pesos completos, sirve como base para ajustes adicionales en dominios creativos concretos (fantasía, ciencia ficción, etc.).
+- Experimentación en investigación sobre estilos narrativos: permite estudiar cómo el ajuste fino sobre un checkpoint intermedio ("scotoma-2") altera el estilo generativo respecto al modelo Gemma 4 original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni otras métricas estándar para este fine-tune específico.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Con 31 273 millones de parámetros y pesos en FP16, el modelo ocupa aproximadamente 62,6 GB en memoria. Para inferencia en FP16 se necesitan al menos 64 GB de VRAM, lo que requiere GPUs como A100 80GB, H100 80GB o múltiples GPUs.
-- Con cuantización a 8 bits, la VRAM estimada es de unos 32 GB, permitiendo su uso en GPUs como RTX 4090 (24 GB no es suficiente, pero sí una A6000 de 48 GB o una RTX 6000 Ada).
-- Con cuantización a 4 bits, la VRAM estimada baja a unos 16 GB, lo que permite ejecutarlo en GPUs de consumo como RTX 3090 o RTX 4090 con suficiente memoria.
-- Opciones de despliegue: al estar disponible en safetensors, puede servirse con vLLM, TensorRT-LLM o TGI. También existe una versión GGUF en un repositorio separado, lo que permite usarlo con llama.cpp u Ollama.
-- La latencia y el throughput dependen del hardware y la cuantización; no se han publicado cifras oficiales.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 62-63 GB solo para pesos, más overhead de KV cache y activaciones; se recomienda al menos 80 GB para contexto moderado.
+- VRAM estimada en cuantización de 8 bits: ~32 GB; en 4 bits: ~16-18 GB (estimaciones teóricas, no verificadas con este modelo).
+- GPU recomendadas: A100 80 GB, H100 80 GB, o múltiples GPU de 24 GB (RTX 4090, L40S) con tensor parallelism.
+- GPU de consumo: no cabe en una sola RTX 4090 (24 GB) en bf16; en cuantización 4 bits podría intentarse, pero no hay cuantizaciones publicadas por el autor.
+- Opciones de despliegue: vLLM, TGI o transformers con sharding para bf16; llama.cpp/Ollama requerirían conversión a GGUF no publicada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Gemma-4-31B-Loki-Scotoma-V2.0-Swa-4096 | 31B | 4096 (SWA) | Apache 2.0 | Roleplay, escritura creativa |
-| google/gemma-4-31B-it | 31B | hasta 256K | Gemma Terms (uso comercial permitido) | Instructivo general |
-| ReadyArt/gemma-4-31B-it-scotoma-2 | 31B | no especificado | Apache 2.0 | Creatividad, menos cautela |
-| Mistral-7B-Instruct (alternativa ligera) | 7B | 32K | Apache 2.0 | Instructivo general |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma-4-31B-Loki-Scotoma-V2.0-Swa-4096 | 31,3B | no disponible (posible SWA 4096) | Roleplay y escritura creativa | Apache 2.0 | Hugging Face, 58 descargas |
+| ReadyArt/gemma-4-31B-it-scotoma-2 (modelo base) | ~31,3B | no disponible | Ajuste creativo intermedio | no disponible | Hugging Face |
+| Gemma 4 31B IT (modelo original de Google) | ~31,3B | no disponible | Instrucciones generales | Gemma license | Hugging Face / Google |
 
-La comparación se basa en características declaradas; no hay benchmarks comunes para evaluar rendimiento. El modelo se distingue por su especialización en narrativa y roleplay, mientras que el base de Google ofrece mayor contexto y versatilidad general.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo sin censura: la técnica scotoma reduce la cautela pero no elimina los límites de seguridad del modelo base.
-- La ventana de contexto de 4096 tokens es limitada para tareas que requieran recordar información a lo largo de documentos extensos.
-- No se han publicado benchmarks, por lo que su rendimiento en tareas estándar es desconocido.
-- El dataset de entrenamiento (Loki V2) no está documentado públicamente, lo que dificulta evaluar posibles sesgos o contaminación.
-- Puede heredar sesgos del modelo base Gemma 4, aunque no se han realizado auditorías específicas para este fine-tune.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base original de Google, que pueden tener condiciones adicionales.
-- Al ser un modelo relativamente nuevo y con pocas descargas (14), su robustez en producción no está probada.
+- Ausencia total de documentación técnica: la model card es una plantilla HTML sin datos de entrenamiento, evaluación ni uso previsto.
+- Riesgo de alucinación: no evaluado; los modelos creativos de este tipo pueden generar contenido plausible pero falso, especialmente fuera del dominio narrativo.
+- Sesgos conocidos: no documentados; los sesgos del modelo base Gemma 4 y del checkpoint intermedio se heredan sin cuantificar.
+- Idiomas: solo se infiere inglés por la model card; el soporte multilingüe no está confirmado.
+- Contexto: la ventana efectiva no está confirmada; el sufijo "Swa-4096" sugiere limitaciones en la atención de largo alcance si se aplica ventana deslizante de 4096 tokens.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base ReadyArt/gemma-4-31B-it-scotoma-2 y Gemma 4 original no impongan restricciones adicionales (la licencia Gemma de Google tiene términos de uso propios).
+- Producción: sin benchmarks, sin cuantizaciones oficiales y con un único autor independiente, no se recomienda su despliegue en producción sin una evaluación propia exhaustiva.
+- Reproducibilidad: no se especifican hiperparámetros ni datos, por lo que el ajuste no es reproducible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CrucibleLab/Gemma-4-31B-Loki-Scotoma-V2.0-Swa-4096
-- Versión GGUF: https://huggingface.co/CrucibleLab/Gemma-4-31B-Loki-Scotoma-V2.0-Swa-4096-GGUF
-- Modelo base de ReadyArt: https://huggingface.co/ReadyArt/gemma-4-31B-it-scotoma
-- Página oficial de Gemma 4 de Google DeepMind: https://deepmind.google/models/gemma/gemma-4/
-- Model card de Gemma 4 (Google AI): https://ai.google.dev/gemma/docs/core/model_card_4
+- Modelo base: https://huggingface.co/ReadyArt/gemma-4-31B-it-scotoma-2
+- Perfil del autor: https://huggingface.co/CrucibleLab

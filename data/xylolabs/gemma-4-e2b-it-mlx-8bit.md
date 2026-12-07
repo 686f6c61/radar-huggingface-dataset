@@ -2,57 +2,57 @@
 
 ## Resumen
 
-Gemma 4 E2B IT MLX 8-bit es una cuantización de 8 bits del modelo multimodal google/gemma-4-E2B-it, publicada por Xylolabs y empaquetada en formato MLX para su ejecución en Apple Silicon. El modelo base es la variante "E2B" de la familia Gemma 4 de Google, orientada a instrucciones (IT) y con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text). Esta versión cuantizada emplea cuantización afín de 8 bits con grupos de 64 y escalas y normas en bfloat16, lo que reduce el peso del repositorio a 5,0 GB frente a los aproximadamente 9,3 GB que ocuparían los pesos en bfloat16.
+Gemma-4-E2B-it-MLX-8bit es una cuantizacion a 8 bits del modelo multimodal google/gemma-4-E2B-it, publicada por Xylolabs y empaquetada especificamente para el framework MLX de Apple. El modelo base es un modelo de Google capaz de procesar imagen y texto (pipeline image-text-to-text) con fines conversacionales, y esta version cuantizada reduce el peso de los pesos para ejecutarse de forma eficiente sobre silicio de Apple con memoria unificada. El repositorio ocupa 5,0 GB y contiene 4.628.569.379 parametros segun los safetensors.
 
-El modelo cuenta con 4.628.569.379 parámetros totales según los safetensors publicados. La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de casi 4,6 mil millones de parámetros en hardware de consumo Apple (Mac con chip M-series) con una degradación de calidad muy contenida: la divergencia KL frente a BF16 es de 0,007957 en WikiText-2 y el acuerdo top-1 es del 96,74%, según los datos de la model card.
+La relevancia de esta ficha radica en que permite ejecutar localmente un modelo multimodal conversacional de aproximadamente 4,6 mil millones de parametros en equipos Apple silicon, manteniendo una fidelidad muy alta respecto a la referencia BF16. Segun la model card, la cuantizacion 8-bit conserva un top-1 del 96,74% en WikiText-2 y del 98,22% en el conjunto de chat, con divergencias KL muy bajas (0,007957 y 0,006385 respectivamente), lo que la situa como una opcion practica para despliegue en local sin renunciar apenas a calidad.
 
-La licencia declarada es Apache 2.0, aunque la model card remite a la licencia del modelo base. Esta ficha se limita a los datos disponibles en la información proporcionada; los detalles sobre arquitectura interna, datos de entrenamiento y benchmarks del modelo base no están incluidos en la documentación consultada.
+Se distribuye bajo licencia Apache 2.0, la misma que el modelo base, y esta pensada para flujos de trabajo con `mlx-lm`. La model card indica una ventana de contexto de 32K para los escenarios de hardware listados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4; transformer multimodal imagen-texto, detalles no especificados) |
+| Arquitectura | no disponible (modelo base google/gemma-4-E2B-it; transformer multimodal imagen-texto) |
 | Parametros totales | 4.628.569.379 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine (group 64), escalas y normas en bfloat16; existe variante MLX 4-bit del mismo autor |
+| Longitud de contexto | 32K (segun model card) |
+| Tipos de cuantizacion | 8-bit (esta version); existe variante 4-bit del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (la model card remite a la licencia de google/gemma-4-E2B-it) |
-| Formato de pesos | safetensors (MLX), librería mlx |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Los metadatos indican que se trata de un modelo multimodal de tipo image-text-to-text de la familia Gemma 4, en su variante E2B orientada a instrucciones. El pipeline declarado es image-text-to-text, lo que confirma capacidad de entrada de imagen junto con texto.
+Esta publicacion es una cuantizacion del modelo google/gemma-4-E2B-it, no un entrenamiento propio. La model card no detalla la arquitectura interna del modelo base mas alla de su caracter multimodal (entrada imagen-texto) y conversacional. El proceso aplicado por Xylolabs es una cuantizacion a 8 bits de los pesos originales en BF16, empaquetada para MLX, con el objetivo de reducir el tamano (de la referencia BF16 a 4,92 GB) manteniendo la fidelidad numerica.
 
-El proceso de cuantización sí está documentado: se aplica cuantización afín de 8 bits con tamaño de grupo 64, manteniendo escalas y normas en bfloat16. El autor publica métricas de fidelidad frente a la versión BF16 (referencia google/gemma-4-E2B-it@4adf1574): divergencia KL de 0,007957 y acuerdo top-1 del 96,74% en WikiText-2; KL de 0,006385 y top-1 del 98,22% en un conjunto de chat; y KL de 0,006573 y top-1 del 97,10% en un conjunto held-out. No se especifican en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO).
+La model card aporta metricas de degradacion respecto a la referencia BF16: divergencia KL de 0,007957 y top-1 del 96,74% en WikiText-2; 0,006385 y 98,22% en el conjunto de chat; y 0,006573 y 97,10% en held-out. No se especifican datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del modelo base en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo instrucciones (variante IT).
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
-- Conversación multi-turno (tag conversational).
-- Ejecución local en Apple Silicon mediante mlx-lm, con comandos de generación y chat.
-- Cuantización de 8 bits con alta fidelidad respecto a BF16 (acuerdo top-1 superior al 96% en las tres evaluaciones publicadas).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, modo thinking, audio ni detalles sobre cobertura multilingüe.
+- Generacion de texto y conversacion multi-turno (pipeline conversational).
+- Procesamiento de imagen y texto combinados (image-text-to-text), lo que habilita tareas de descripcion de imagenes y preguntas sobre imagenes.
+- Razonamiento y respuesta a instrucciones, heredado del modelo base -it (instruction-tuned).
+- Ejecucion local en Apple silicon mediante `mlx-lm` (`mlx_lm.generate` y `mlx_lm.chat`).
+- Ventana de contexto de 32K segun la model card, adecuada para conversaciones y documentos extensos.
+- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac: ejecutar un modelo multimodal de 4,6 mil millones de parámetros en un equipo Apple Silicon usando mlx-lm, sin depender de servicios en la nube, gracias al formato MLX y a los 5,0 GB del repositorio.
-- Asistente conversacional de escritorio: usar mlx_lm.chat para mantener conversaciones multi-turno con el modelo en local, aprovechando el modo instrucciones y la fidelidad del 98,22% de acuerdo top-1 en el conjunto de chat.
-- Descripción y análisis de imágenes: al ser un modelo image-text-to-text, puede emplearse para tareas de comprensión de imagen combinada con texto en aplicaciones locales de accesibilidad, catalogación o análisis documental.
-- Prototipado rápido de aplicaciones multimodales: el formato MLX y la instalación mediante pip de mlx-lm permiten integrar el modelo en prototipos de macOS/iOS con un coste de infraestructura mínimo.
-- Evaluación comparativa de cuantizaciones: el autor publica métricas KL y top-1 frente a BF16 y frente a su variante 4-bit, lo que permite usar este modelo como referencia para estudiar el impacto de la cuantización de 8 bits en tareas de texto y chat.
-- Procesamiento por lotes en local: usar mlx_lm.generate para generar texto sobre lotes de prompts en un Mac, con un equilibrio entre calidad (8 bits) y tamaño (5,0 GB) adecuado para flujos de trabajo sin GPU dedicada.
-- Educación e investigación: servir como modelo de referencia reproducible para experimentos de cuantización y evaluación de fidelidad en hardware de consumo.
+- Asistente conversacional local en Mac: usar `mlx_lm.chat` para mantener conversaciones multi-turno con contexto de hasta 32K tokens, aprovechando la memoria unificada de los equipos Apple silicon (128-512 GB) sin depender de la nube.
+- Analisis de imagenes en escritorio: al ser un modelo image-text-to-text, permite describir capturas, diagramas o fotografias y responder preguntas sobre ellas en flujos locales, util para prototipado de herramientas de accesibilidad o documentacion.
+- Prototipado rapido de aplicaciones con MLX: integrar el modelo en scripts Python mediante `mlx_lm.generate` para validar ideas de producto antes de invertir en infraestructura GPU dedicada.
+- Procesamiento de documentos largos: con 32K de contexto, resumir o extraer informacion de informes y articulos en local, manteniendo los datos en el dispositivo.
+- Educacion y experimentacion: ejecutar un modelo multimodal de ~4,6B parametros en un portatil Apple para practicas de IA sin coste de API, con calidad cercana a BF16 (top-1 del 98,22% en chat).
+- Desarrollo offline y entornos con privacidad estricta: al correr integramente en local, es apto para escenarios donde no se permite enviar datos a servicios externos.
+- Evaluacion de cuantizaciones: servir como referencia 8-bit frente a la variante 4-bit del mismo autor para medir el equilibrio calidad/tamano en pipelines propios.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son las métricas de fidelidad de la cuantización frente a BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+Datos de fidelidad de la cuantizacion respecto a la referencia BF16, segun la model card:
 
-| Metrica | MLX 8-bit | MLX 4-bit |
-|---|---|---|
-| Tamano | 4,92 GB | 3,16 GB |
+| Metrica | MLX 8-bit (4,92 GB) | MLX 4-bit (3,16 GB) |
+|---|---:|---:|
 | WikiText-2 KL | 0,007957 | 0,064472 |
 | WikiText-2 top-1 | 96,74% | 90,20% |
 | Chat KL | 0,006385 | 0,049181 |
@@ -60,42 +60,40 @@ Los únicos datos publicados en la información disponible son las métricas de 
 | Held-out KL | 0,006573 | 0,061667 |
 | Held-out top-1 | 97,10% | 91,91% |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/espacio estimado: el repositorio ocupa 5,0 GB; la model card indica 4,92 GB para los pesos MLX 8-bit. En Apple Silicon la memoria unificada debe cubrir los pesos más el estado de inferencia y el contexto.
-- GPU recomendadas: hardware Apple Silicon (chips M-series) con memoria unificada suficiente; no se documenta soporte para GPU NVIDIA en esta versión MLX.
-- GPU de consumo: al estar empaquetado para MLX, el objetivo son equipos Mac con memoria unificada; no se especifican requisitos mínimos de memoria por modelo de chip.
-- Opciones de despliegue: mlx-lm (comandos mlx_lm.generate y mlx_lm.chat). No se documentan vLLM, llama.cpp, Ollama ni TGI para estos pesos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria: el archivo 8-bit ocupa 4,92 GB; el repositorio completo son 5,0 GB. Se recomienda disponer de memoria suficiente para pesos mas cache KV segun el contexto usado.
+- Hardware recomendado segun la model card: Apple silicon con memoria unificada de 128 GB, 256 GB o 512 GB, con contexto de 32K.
+- GPU consumer: no se documenta soporte en GPUs NVIDIA/AMD; el formato es MLX, orientado a Apple silicon. No disponible para RTX 4090 u otras GPU discretas en la informacion proporcionada.
+- Despliegue: `mlx-lm` (comandos `mlx_lm.generate` y `mlx_lm.chat`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/gemma-4-E2B-it-MLX-8bit | 4.628.569.379 | no disponible | safetensors MLX 8-bit | apache-2.0 | Hugging Face, 44 descargas |
-| Xylolabs/gemma-4-E2B-it-MLX-4bit | no disponible | no disponible | safetensors MLX 4-bit | no disponible | Hugging Face |
-| google/gemma-4-E2B-it | no disponible | no disponible | no disponible | no disponible (la model card remite a ella) | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---:|---|---|---|
+| Xylolabs/gemma-4-E2B-it-MLX-8bit | 4,63B | 32K | safetensors (MLX) | Apache 2.0 | Top-1 chat 98,22% vs BF16; 4,92 GB |
+| Xylolabs/gemma-4-E2B-it-MLX-4bit | 4,63B | 32K (segun model card del autor) | safetensors (MLX) | Apache 2.0 | Top-1 chat 94,24% vs BF16; 3,16 GB |
+| google/gemma-4-E2B-it | 4,63B | no disponible | safetensors (BF16) | Apache 2.0 | Referencia sin cuantizar |
 
-La comparación se limita a las variantes y al modelo base citados en la información disponible; no se dispone de datos de benchmarks de tareas para comparar con alternativas de otros fabricantes.
+Otras alternativas de la misma categoria no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce una degradación medible: acuerdo top-1 del 96,74% en WikiText-2 y del 97,10% en held-out frente a BF16; no es equivalente exacto al modelo original.
-- El formato MLX limita la ejecución a entornos Apple Silicon con mlx-lm; no es portable directamente a ecosistemas CUDA o a motores como vLLM o llama.cpp.
-- No se documentan los idiomas soportados, por lo que no puede garantizarse cobertura multilingüe.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni evaluación de seguridad del modelo base en la documentación consultada.
-- La licencia declarada es Apache 2.0, pero la model card remite a la licencia de google/gemma-4-E2B-it; conviene verificar los términos del modelo base antes de un uso comercial.
-- El autor indica que los cambios respecto al modelo base se listan en el fichero NOTICE, que no se incluye en la información proporcionada.
-- El repositorio tiene un volumen de descargas muy bajo (44) y ninguna valoración, por lo que la validación comunitaria es escasa.
-- No se documentan capacidades de tool calling, agentes ni modo thinking; no deben asumirse.
+- Al ser una cuantizacion, introduce una degradacion numerica respecto a BF16 (top-1 del 96,74% en WikiText-2, no 100%), aunque pequena en 8 bits.
+- Solo es ejecutable con MLX; no es compatible directamente con stacks CUDA, vLLM o llama.cpp.
+- La model card no documenta sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones especificas del modelo base.
+- El modelo base es multimodal imagen-texto; las capacidades exactas de vision (resolucion, tipos de imagen) no estan detalladas.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar el archivo NOTICE y la licencia del modelo base google/gemma-4-E2B-it para confirmar obligaciones de atribucion.
+- Uso en produccion: verificar la calidad de la cuantizacion en el dominio concreto antes de desplegar, dado que las metricas publicadas son de fidelidad respecto a BF16 y no de tareas finales.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-8bit
+- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-8bit
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-4bit
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante 4-bit del mismo autor: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-4bit
 - MLX: https://github.com/ml-explore/mlx
-- CSV de precisión por tamaño: ./accuracy-by-size.csv (relativo al repositorio del modelo)
+- Repositorio del autor (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md y accuracy-by-size.csv: referenciados en la model card dentro del repositorio de Hugging Face.

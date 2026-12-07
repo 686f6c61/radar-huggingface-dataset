@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hongyanaipro/BlueMeow-LLM-Models",
+  "renamed_at": "2026-12-07T08:45:43.170Z",
   "benchmarks": [],
   "sources": []
 }

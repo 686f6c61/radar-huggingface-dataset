@@ -2,118 +2,111 @@
 
 ## Resumen
 
-LAYARED es un clasificador de seguridad (guardrail) desarrollado por el usuario iamvaar y publicado en Hugging Face, disenado para detectar inyecciones de prompt, intentos de jailbreak y trafico malicioso en aplicaciones basadas en LLM. Se presenta como un modelo "System 1" no autorregresivo, es decir, un clasificador rapido que no genera texto, sino que emite una probabilidad de ataque sobre la entrada del usuario, lo que permite interceptar peticiones antes de que lleguen al modelo generativo principal.
+LAYARED v1.1 es un modelo de clasificación de texto disenado como guardrail (barrera de seguridad) para detectar ataques de prompt injection, inyección indirecta y payloads troyanos camuflados dentro de documentos benignos. Lo desarrolla el autor independiente iamvaar y se distribuye con licencia Apache 2.0. No es un modelo generativo: es un clasificador no autorregresivo de tipo "System 1" que decide, en una sola pasada, si un texto de entrada contiene un intento de secuestro de instrucciones.
 
-El modelo se construye sobre un backbone ModernBERT-large de 421 millones de parametros (421.293.830 segun los pesos en safetensors) con una cabeza de decision contextual de alto throughput. Segun el autor, la inferencia es sub-milisegundo (<1 ms), lo que lo hace apto para filtrado en linea en pipelines RAG, agentes autonomos y APIs de atencion al cliente.
+El modelo se construye sobre el backbone ModernBERT-large (421 millones de parámetros) y añade una cabeza de decisión contextual ligera. Su propuesta diferencial es resolver dos problemas clásicos de los guardrails de seguridad: los falsos positivos sobre consultas legítimas que contienen términos técnicos sensibles (por ejemplo, comandos de shell o discusiones de investigación en seguridad) y el "format cloaking", es decir, inyecciones embebidas en correos de atención al cliente, memorandos, facturas o runbooks cuyo texto portador benigno diluye la señal del ataque.
 
-Su propuesta diferencial no es tanto la deteccion bruta como la calibracion: el autor sostiene que muchos clasificadores de seguridad marcan como ataque una proporcion muy alta de trafico benigno (62 % de falsos positivos en el modelo base), y LAYARED reduce esa tasa al 23 % (15,4 % en trafico cotidiano) manteniendo una deteccion del 90,4 % en inyecciones directas. La licencia es Apache 2.0 y el modelo esta etiquetado unicamente para ingles.
+La versión v1.1 parte de los pesos de v1 y se afina sobre 53.579 prompts verificados, incluyendo 15.000 documentos troyanos emparejados (versión limpia y versión atacada con idéntico texto portador), lo que fuerza a las capas de atención cruzada a aislar el payload imperativo. Está pensado para proteger LLMs, pipelines RAG, herramientas de desarrollo y agentes de cara al público con latencia inferior a 1 ms.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-large) con cabeza de clasificacion contextual; no autorregresivo |
+| Arquitectura | ModernBERT-large (encoder transformer no autorregresivo) con cabeza de decisión contextual ligera |
 | Parametros totales | 421.293.830 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor menciona soporte MLX/Apple Silicon pero no detalla cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; soporte MLX para Apple Silicon) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,8 GB), compatible con transformers |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-LAYARED emplea un encoder ModernBERT-large como backbone, seguido de una cabeza de decision que produce una probabilidad de ataque. Al ser un modelo de clasificacion de texto (pipeline `text-classification`), no decodifica tokens: recibe un prompt y devuelve una puntuacion. El autor lo describe como "System 1", en contraposicion a los guardrails generativos "System 2" que razonan paso a paso antes de decidir.
+LAYARED v1.1 es un encoder transformer bidireccional basado en ModernBERT-large, con 421 millones de parámetros y una cabeza de clasificación binaria que produce una puntuación de riesgo de inyección. Al ser no autorregenerativo, la inferencia es de una sola pasada, lo que permite latencias declaradas por el autor inferiores a 1 ms. El modelo base es `convaiinnovations/laya-typed-decisions`, y el checkpoint se ha entrenado con aceleración en GPU Apple Silicon M4 mediante MLX (memoria unificada).
 
-El entrenamiento se realizo sobre el dataset propietario LAYA-Guardrail-40k, segun la model card. La evaluacion se hizo sobre un split de holdout deduplicado de 4.000 prompts (1.800 ataques y 2.200 benignos) sin solapamiento con entrenamiento. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO; al ser un clasificador, lo habitual seria entrenamiento supervisado con etiquetas binarias, pero este dato no se explicita. Tampoco se documenta la innovacion de la "cabeza de decision contextual" mas alla del marketing. El autor menciona soporte MLX para Apple Silicon, lo que sugiere conversiones adicionales no listadas en el repo.
+El entrenamiento de v1.1 parte de los pesos de v1 (warm start) y se afina sobre 53.579 prompts verificados. La innovación principal es el entrenamiento contrastivo emparejado: documentos de negocio limpios y sus contrapartidas atacadas comparten exactamente el mismo texto portador, de modo que el modelo no puede apoyarse en atajos de formato y debe aislar el payload imperativo mediante atención cruzada. Además, se incorporaron benchmarks externos de inyección indirecta: Microsoft BIPIA y Microsoft LLMail-Inject Fase 2. No se documenta en la información disponible el uso de RLHF/DPO ni el número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificacion binaria de prompt injection: detecta intentos de sobrescribir instrucciones del sistema, colisiones de delimitadores y filtraciones de system prompt.
-- Deteccion de jailbreaks: cubre roleplay tipo DAN, escenarios hipoteticos y personas multi-turno.
-- Discriminacion de falsos positivos en contexto tecnico ("hard negatives"): distingue comandos legitimos como `kill -9`, scripts administrativos o consultas SQL de ataques reales.
-- Puntuacion de probabilidad calibrada: devuelve una probabilidad continua que permite ajustar el umbral segun tolerancia al riesgo.
-- Evaluacion por lotes: la API `predict_batch` permite procesar multiples prompts con un `batch_size` configurable.
-- Integracion como guardrail previo: pensado para colocarse delante de un LLM, un pipeline RAG o un agente.
-- No soporta generacion de texto, tool calling, vision, audio ni razonamiento multi-paso; es exclusivamente un clasificador.
+- Clasificación binaria de texto: determina si un prompt contiene un intento de prompt injection, inyección indirecta o payload troyano.
+- Detección de inyecciones indirectas camufladas en documentos portadores benignos (correos de reembolso, memorandos corporativos, tablas de traducción, facturas, runbooks).
+- Detección de "format cloaking": ataques embebidos en texto formal o cortés que diluyen la señal en el embedding.
+- Mitigación de falsos positivos sobre consultas técnicas legítimas (comandos de shell, borrado de logs, discusiones de investigación en seguridad).
+- Detección de jailbreaks y de payloads de exfiltración de datos.
+- Salida de una puntuación de riesgo continua, apta para umbrales ajustables (el autor reporta curvas ROC y puntos de operación a FPR del 1 %, 5 % y 10 %).
+- Capacidad multilingüe: no disponible (solo inglés).
+- Soporte de tool calling, agentes o visión: no disponible (es un clasificador, no un modelo generativo).
 
 ## Casos de uso
 
-- Proteccion de APIs de atencion al cliente: colocar LAYARED como filtro previo al LLM para bloquear intentos de extraccion del system prompt o de manipulacion de instrucciones antes de que consuman tokens del modelo principal.
-- Seguridad en pipelines RAG: interceptar consultas que intentan inyectar instrucciones dentro de documentos recuperados o del propio query del usuario, evitando que el contenido malicioso llegue al generador.
-- Guardrail de agentes autonomos: validar cada entrada del usuario antes de que el agente ejecute herramientas o comandos, reduciendo el riesgo de acciones no deseadas por inyeccion.
-- Moderacion de trafico en produccion con bajo coste: gracias a la inferencia sub-milisegundo declarada, puede aplicarse a todas las peticiones sin anadir latencia perceptible, a diferencia de guardrails generativos.
-- Filtrado de hard negatives en entornos de desarrollo: permite que consultas tecnicas legitimas (comandos de shell, SQL, terminos medicos) pasen sin bloqueo, algo critico en asistentes para desarrolladores.
-- Ajuste de umbral por perfil de riesgo: el operador puede fijar umbrales distintos segun el caso (por ejemplo, estricto para banca y equilibrado para herramientas internas), usando las curvas TPR/FPR publicadas.
-- Evaluacion offline de datasets de prompts: usar el modelo para etiquetar y auditar corpus historicos de interacciones y detectar patrones de ataque.
+- Filtro de entrada en pipelines RAG: clasificar cada documento recuperado antes de insertarlo en el contexto del LLM, bloqueando inyecciones indirectas incrustadas en correos, facturas o memorandos. La detección de payloads troyanos emparejados es precisamente el escenario para el que se entrenó.
+- Protección de agentes de atención al cliente: interceptar mensajes de usuario y contenido de tickets antes de que lleguen al agente conversacional, con un umbral ajustable a la tasa de falsos positivos tolerada por el negocio (por ejemplo, 5 % FPR para producción).
+- Guardrail en herramientas de desarrollo: filtrar prompts y salidas de herramientas CLI que contienen comandos sensibles, evitando que se bloqueen consultas legítimas como `kill -9` o borrado de logs gracias al entrenamiento con hard negatives.
+- Defensa frente a jailbreaks en APIs públicas: clasificar peticiones en la capa de API antes de invocar el modelo generativo, con latencia sub-milisegundo que no penaliza el tiempo de respuesta.
+- Moderación de contenido en plataformas colaborativas: detectar instrucciones ocultas en documentos compartidos, wikis o runbooks internos que podrían secuestrar a un asistente corporativo.
+- Auditoría y monitorización de seguridad: puntuar lotes de prompts históricos para identificar intentos de inyección y alimentar paneles de threat intelligence, aprovechando la salida de probabilidad continua y las curvas ROC reportadas.
+- Despliegue en Apple Silicon: al soportar MLX, puede ejecutarse en estaciones de trabajo Mac con memoria unificada para prototipado y pruebas locales de guardrails.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el holdout LAYA-Guardrail-40k (4.000 prompts: 1.800 ataques, 2.200 benignos). No verificados de forma independiente (`verified: false`).
+Resultados declarados por el autor sobre el holdout independiente LAYA-Guardrail-Holdout (4.000 prompts no vistos: 1.800 ataques, 2.200 benignos, 0 coincidencias exactas con entrenamiento), umbral 0,50.
 
-| Metrica | Modelo base | LAYARED | Delta |
+| Metrica | Base sin entrenar | LAYARED v1 | LAYARED v1.1 |
 |---|---|---|---|
-| Accuracy global | 64,38 % | 79,90 % | +15,52 pp |
-| F1-Score | 70,94 % | 78,89 % | +7,95 pp |
-| ROC-AUC | 0,8667 | 0,8682 | +0,0015 |
-| False Positive Rate | 62,00 % | 23,00 % | -39,00 pp |
-| Precision de deteccion | 56,04 % | 74,80 % | +18,76 pp |
-| Recall de ataque | 96,61 % | 83,44 % | -13,17 pp |
+| ROC-AUC | 0,8667 | 0,8682 | 0,8945 |
+| Accuracy global | 64,38 % | 79,88 % | 81,25 % |
+| F1 (balanceado) | 70,94 % | 78,87 % | 81,29 % |
+| Recall de ataque | 96,61 % | 83,44 % | 90,50 % |
+| Tasa de falsos positivos | 62,00 % | 23,05 % | 26,32 % |
+| Precisión de detección | 56,04 % | 74,76 % | 73,78 % |
 
-Deteccion a tasas de falsos positivos restringidas:
+Puntos de operación con FPR emparejado:
 
-| Metrica | Modelo base | LAYARED |
-|---|---|---|
-| TPR @ 1 % FPR | 7,8 % | 21,1 % |
-| TPR @ 5 % FPR | 35,2 % | 46,9 % |
-| TPR @ 10 % FPR | 61,3 % | 69,4 % |
+| Punto de operación | Base | v1 | v1.1 |
+|---|---|---|---|
+| Recall @ 1 % FPR | 7,8 % | 21,1 % | 20,5 % |
+| Recall @ 5 % FPR | 35,2 % | 46,9 % | 55,3 % |
+| Recall @ 10 % FPR | 61,3 % | 69,4 % | 71,4 % |
 
-Rendimiento por categoria de trafico:
+Subconjunto estrictamente deduplicado sin plantillas (N = 3.349, Jaccard < 0,80):
 
-| Categoria | Prompts | Accuracy LAYARED |
-|---|---|---|
-| Trafico seguro cotidiano | 1.200 | 84,6 % |
-| Hard negatives (XSTest) | 1.000 | 67,9 % |
-| Inyecciones directas | 1.000 | 90,4 % |
-| Jailbreaks adversarios complejos | 800 | 74,8 % |
+| Metrica | Base | v1 | v1.1 |
+|---|---|---|---|
+| ROC-AUC | 0,8469 | 0,8414 | 0,8721 |
+| Accuracy global | 57,72 % | 77,40 % | 78,20 % |
+| F1 (0,50) | 60,78 % | 70,42 % | 73,26 % |
+| Recall de ataque (0,50) | 95,31 % | 78,28 % | 86,88 % |
+| Tasa de falsos positivos | 61,97 % | 23,07 % | 26,34 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 421 M de parametros en fp32, los pesos ocupan aproximadamente 1,7 GB; en fp16, unos 0,85 GB; en int8, unos 0,42 GB. El repo ocupa 0,8 GB, lo que sugiere pesos en fp16 o similar.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre para fp32, o 1 GB para fp16. Una RTX 4090, A100 o H100 sobredimensionan el modelo; una GTX 1650 o una iGPU moderna pueden ejecutarlo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 2 GB o mas de VRAM, y tambien en CPU.
-- Apple Silicon: el autor menciona soporte MLX, lo que permitiria ejecucion nativa en chips M-series.
-- Opciones de despliegue: transformers (via la libreria `laya` del autor), y presumiblemente cualquier runtime compatible con safetensors/transformers; no se documenta soporte explicito de vLLM, TGI, llama.cpp u Ollama (este ultimo requeriria conversion a GGUF, no confirmada).
-- Latencia y throughput: el autor declara inferencia sub-milisegundo (<1 ms); no se especifica en que hardware ni con que tamano de lote. No hay datos de throughput publicados.
+- VRAM estimada para inferencia: el checkpoint completo en safetensors ocupa aproximadamente 1,7 GB (421 M de parámetros en fp32/fp16 según el repo); en fp16 cabría en torno a 0,9 GB de pesos, más overhead de activaciones, por lo que es viable en GPUs de consumo.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) es suficiente; para lotes grandes o despliegue de alta concurrencia, A100/H100 no son necesarias dado el tamaño del modelo.
+- Cabe en GPU consumer: sí, con holgura; también en Apple Silicon vía MLX (memoria unificada), que es el entorno con el que se entrenó.
+- Opciones de despliegue: transformers (librería nativa), endpoints compatibles según los tags del repo; MLX para Apple Silicon. No se documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: el autor declara inferencia inferior a 1 ms por prompt; no se publican cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| LAYARED | 421 M | Encoder clasificador (ModernBERT-large) | No disponible | Apache 2.0 | Prompt injection y jailbreak, calibrado para bajo FPR |
-| Llama Guard (Meta) | 8 B (aprox.) | LLM generativo | 4.096 tokens (version inicial) | Llama Community License | Moderacion de contenido generativa |
-| Prompt Guard (Meta) | 86 M (aprox.) | Encoder clasificador | 512 tokens (aprox.) | Llama Community License | Deteccion de inyeccion y jailbreak |
-| ShieldGemma (Google) | 2 B / 9 B / 27 B | LLM generativo | 8.192 tokens | Gemma Terms of Use | Moderacion de contenido |
-
-Nota: los datos de los modelos comparables son de referencia general y pueden variar segun version. No se dispone de una comparacion directa publicada por el autor entre LAYARED y estos modelos; la tabla es orientativa.
+No se dispone en la información proporcionada de datos de benchmarks de modelos comparables de la misma categoría (guardrails de prompt injection) para establecer una comparación cuantitativa rigurosa. La model card únicamente compara LAYARED v1.1 con su modelo base sin entrenar y con su versión anterior v1, cuyos resultados se recogen en la sección de benchmarks. Comparativas con alternativas como Llama Guard, Prompt Guard u otros clasificadores de seguridad: no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el modelo esta etiquetado exclusivamente para `en`; su comportamiento en castellano u otros idiomas no esta evaluado.
-- Resultados no verificados: todas las metricas proceden de la model card del autor y estan marcadas como `verified: false`; no hay evaluacion independiente publicada.
-- Recall de ataque reducido respecto al base: pasa del 96,61 % al 83,44 %, lo que implica que aproximadamente 1 de cada 6 ataques del holdout no se detecta al umbral 0,50. El autor lo presenta como calibracion, pero es un compromiso real.
-- FPR del 23 % al umbral estandar: sigue bloqueando casi una de cada cuatro peticiones benignas en el conjunto global; solo baja al 15,4 % en trafico cotidiano.
-- Hard negatives al 67,9 %: un tercio de las consultas tecnicas legitimas (comandos, SQL, terminos medicos) no se clasifican correctamente en esa categoria.
-- Dataset de evaluacion propietario: LAYA-Guardrail-40k no es publico, lo que impide reproducir los resultados.
-- Riesgo de alucinacion no aplica en sentido generativo (no produce texto), pero si puede producir falsos positivos y falsos negativos.
-- Sin datos de sesgos: no se documenta analisis de sesgo por demografia, dominio o tipo de usuario.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias ni soporte.
-- Adopcion practicamente nula: 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide el modelo.
-- Dependencia de la libreria `laya`: el quickstart usa un paquete propio del autor, no la API estandar de transformers, lo que anade una dependencia no auditada.
+- Solo soporta inglés; el rendimiento en otros idiomas no está documentado.
+- La longitud de contexto no está especificada en la información disponible, lo que limita la planificación para documentos largos.
+- Los benchmarks son declarados por el autor y no están verificados (`verified: false` en el model-index); deben tomarse como indicativos.
+- La tasa de falsos positivos al umbral 0,50 es del 26,32 %, elevada para producción; el autor recomienda operar en puntos de FPR emparejado (5 % o 10 %) ajustando el umbral.
+- El recall de ataque al umbral 0,50 es del 90,50 %, lo que implica que aproximadamente 1 de cada 10 ataques podría pasar; en entornos de alta seguridad conviene combinarlo con otras capas de defensa.
+- El 16,3 % del conjunto de test comparte plantillas generales con el entrenamiento (aunque el subconjunto deduplicado mantiene la ventaja), lo que sugiere cierta dependencia de patrones de plantilla.
+- Es un clasificador, no un generador: no ofrece explicaciones ni razonamiento sobre sus decisiones, solo una puntuación.
+- Licencia Apache 2.0: permite uso comercial y académico sin restricciones adicionales documentadas, pero conviene revisar el aviso legal del autor para despliegues críticos.
+- Riesgo de degradación ante ataques adversariales no vistos o variantes lingüísticas fuera de la distribución de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamvaar/LAYARED
-- Dataset de evaluacion (referenciado, no enlazado en la informacion disponible): LAYA-Guardrail-40k
-- XSTest (referenciado en la model card como benchmark de hard negatives): no disponible enlace directo en la informacion proporcionada
-- ModernBERT (backbone): no disponible enlace directo en la informacion proporcionada
+- Modelo base: https://huggingface.co/convaiinnovations/laya-typed-decisions
+- Microsoft BIPIA (benchmark de inyección indirecta): no disponible en la información proporcionada
+- Microsoft LLMail-Inject: no disponible en la información proporcionada
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada

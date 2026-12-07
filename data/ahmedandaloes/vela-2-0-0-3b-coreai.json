@@ -20,7 +20,7 @@
     "en",
     "ar",
     "base_model:vllm-sr/Vela-2.0-0.3B",
-    "base_model:finetune:vllm-sr/Vela-2.0-0.3B",
+    "base_model:quantized:vllm-sr/Vela-2.0-0.3B",
     "license:apache-2.0",
     "region:us"
   ],

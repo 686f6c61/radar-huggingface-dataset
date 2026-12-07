@@ -2,83 +2,90 @@
 
 ## Resumen
 
-Nigeria_History_Q_and_A_Instruct es un modelo de lenguaje publicado por el usuario Cyber-Maphian en Hugging Face, orientado a la respuesta de preguntas sobre historia de Nigeria en formato instructivo. Se trata de un ajuste fino de la familia Qwen2, según la etiqueta `qwen2` del repositorio, con un total de 494.032.768 parámetros reales declarados en los pesos safetensors (aproximadamente 0,5 mil millones), lo que lo sitúa en la categoría de modelos pequeños.
+Nigeria_History_Q_and_A_Instruct es un modelo de lenguaje causal derivado de Qwen2.5-0.5B, desarrollado por el usuario independiente Cyber-Maphian y especializado en historia de Nigeria. El modelo se construyo en dos etapas: un preentrenamiento continuado (CPT) sobre un corpus centrado en historia nigeriana y un ajuste supervisado posterior mediante LoRA sobre un conjunto de 5.175 pares pregunta-respuesta. Su proposito es mejorar la familiaridad del modelo base con eventos, reinos, figuras historicas y desarrollos politicos de Nigeria, un dominio escasamente representado en los corpus generalistas.
 
-El modelo resuelve un nicho muy concreto: la generación de respuestas instructivas sobre historia nigeriana. No hay información publicada sobre el conjunto de datos de entrenamiento, el proceso de ajuste ni los idiomas soportados más allá de la licencia Apache 2.0. El repositorio ocupa 1,0 GB y no registra descargas ni interacciones en el momento de la consulta.
+Con 494.032.768 parametros reales (algo menos de los 0,5 mil millones nominales de Qwen2.5-0.5B), es un modelo muy pequeno orientado a tareas de question answering y generacion de texto sobre un unico dominio. No incorpora innovaciones arquitectonicas propias: hereda la arquitectura transformer densa de Qwen2.5 y solo modifica los pesos mediante adaptacion de dominio.
 
-Su relevancia es limitada fuera del nicho: se trata de un experimento de ajuste fino de un modelo base pequeño, sin benchmarks publicados, sin model card descriptiva y sin pipeline declarado. Resulta útil como referencia para quien quiera evaluar ajustes finos de Qwen2 en dominios regionales, pero no como modelo de propósito general.
+Su relevancia es acotada pero clara: sirve como ejemplo reproducible de adaptacion de dominio sobre un modelo pequeno, y como base para aplicaciones educativas o de divulgacion centradas en historia nigeriana. La licencia figura como "other", sin terminos comerciales explicitados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, según etiqueta del repositorio) |
+| Arquitectura | Transformer causal denso (Qwen2) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan versiones GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (principal); otros idiomas no evaluados |
+| Licencia | other (terminos no especificados) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta `qwen2` del repositorio indica que el modelo parte de la arquitectura Qwen2, un transformer decoder-only con atención causal estándar. El número de parámetros (494.032.768) es coherente con un modelo de la familia Qwen2 de tamaño pequeño, aunque el autor no especifica la variante exacta ni la configuración de capas y dimensiones.
+El modelo hereda la arquitectura Qwen2 de Qwen2.5-0.5B: un transformer causal denso con atencion por grupos de consultas (GQA) y normalizacion RMSNorm, aunque la model card no detalla la configuracion exacta de capas, cabezas ni dimension oculta. El entrenamiento se realizo en dos fases. La primera consistio en un preentrenamiento continuado sobre un corpus de historia de Nigeria para reforzar el conocimiento terminologico y factual del dominio. La segunda aplico LoRA (Low-Rank Adaptation) sobre el modelo resultante para ajustarlo al formato de pregunta-respuesta, sin actualizar todos los parametros.
 
-No se ha publicado información sobre el proceso de entrenamiento: ni el número de tokens utilizados, ni la composición del dataset, ni si hubo ajuste supervisado, RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. La model card se limita a declarar la licencia Apache 2.0.
+El conjunto de ajuste supervisado, Cyber-Maphian/Nigerian-History-Question-Answering-Dataset, contiene 5.175 ejemplos repartidos en 4.657 de entrenamiento, 259 de validacion y 259 de prueba, con tres campos: instruccion, respuesta y categoria tematica. La model card no indica el volumen de tokens del corpus de CPT, la composicion del dataset de preentrenamiento, el rango y alpha de LoRA, la tasa de aprendizaje ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto instructivo en formato pregunta-respuesta, presumiblemente centrado en historia de Nigeria.
-- Ajuste fino sobre un modelo base Qwen2, por lo que hereda las capacidades generales de generación de texto de dicha familia, aunque no están documentadas.
+- Generacion de texto y respuesta a preguntas sobre historia de Nigeria: eventos, reinos, figuras historicas, instituciones y desarrollos politicos.
+- Formato de instruccion orientado a question answering, gracias al ajuste supervisado con LoRA.
+- Generacion de texto libre dentro del dominio historico nigeriano.
+- Uso educativo y de divulgacion: explicaciones de contexto historico.
+- Capacidades multilingues: no establecidas; el ingles es el unico idioma declarado.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Consulta educativa sobre historia nigeriana: el modelo puede responder preguntas concretas sobre eventos, periodos y figuras históricas de Nigeria en formato instructivo, aprovechando el ajuste específico del autor.
-- Material de apoyo para docencia: serviría como generador de borradores de preguntas y respuestas para profesores que preparen materiales sobre historia regional, siempre con revisión humana.
-- Prototipado de asistentes conversacionales de nicho: por su tamaño reducido (0,5 mil millones de parámetros), puede desplegarse en entornos con recursos limitados para experimentar con asistentes temáticos.
-- Evaluación de ajustes finos regionales: útil como caso de estudio para investigar cómo se comporta un ajuste fino de Qwen2 en un dominio histórico concreto frente al modelo base.
-- Generación de contenido divulgativo: puede producir textos introductorios sobre historia de Nigeria que sirvan como punto de partida para redacción posterior.
-- Investigación sobre sesgos en dominios regionales: permite analizar qué sesgos introduce un ajuste fino con datos no documentados sobre un tema histórico específico.
+- Asistente educativo sobre historia de Nigeria: el modelo responde preguntas de estudiantes sobre reinos, eventos y figuras, aprovechando el ajuste especifico de dominio para ofrecer respuestas mas centradas que el modelo base.
+- Prototipado de chatbots tematicos: sirve como nucleo de un asistente conversacional de bajo coste para portales de divulgacion historica, dado su reducido tamano y su formato de instruccion.
+- Generacion de material didactico: produce borradores de preguntas y respuestas para cuestionarios de historia nigeriana que un docente revisa y valida.
+- Investigacion sobre adaptacion de dominio: permite reproducir y estudiar el efecto del CPT mas LoRA sobre un modelo de 0,5B, comparando con el Qwen2.5-0.5B original.
+- Filtrado y clasificacion de contenido historico: puede emplearse para etiquetar o resumir textos sobre historia de Nigeria en pipelines de curacion documental, con supervision humana.
+- Despliegue en entornos con recursos limitados: al tener menos de 500 millones de parametros, puede ejecutarse en CPU o en GPU de gama baja para demos y pruebas internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1 GB para los pesos (494 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,5 GB para los pesos; en 4 bits, alrededor de 0,25 GB, aunque no se publican versiones cuantizadas oficiales.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente por capacidad de memoria; también cabe en CPU.
-- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño reducido del modelo.
-- Opciones de despliegue: al publicarse solo en safetensors, requiere frameworks como Transformers, vLLM o TGI; para llama.cpp u Ollama sería necesario convertir los pesos a GGUF, conversión no documentada por el autor.
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y del framework, pero por el tamaño del modelo se esperan latencias bajas en GPU consumer.
+- VRAM estimada para inferencia en FP16: aproximadamente 1 GB para los pesos (0,494 mil millones de parametros x 2 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 0,5-0,6 GB; en 4 bits, aproximadamente 0,3-0,4 GB (estimaciones teoricas, no verificadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna con 4 GB o mas de VRAM es suficiente; tambien resulta viable en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer actual (GTX 1650, RTX 3060, RTX 4090, etc.), asi como en placas integradas con suficiente memoria.
+- Opciones de despliegue: transformers con PyTorch, llama.cpp y Ollama tras conversion a GGUF, y vLLM o TGI para servir en produccion (compatibilidad no verificada en la informacion disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nigeria_History_Q_and_A_Instruct | 494.032.768 | no disponible | Apache 2.0 | Hugging Face, sin descargas registradas |
-| Qwen2 de tamaño pequeño (modelo base de referencia) | ~500 millones (variante no confirmada) | no disponible en esta ficha | Apache 2.0 (según familia) | Ampliamente disponible |
-| Ajustes finos regionales de Qwen2 de tamaño similar | ~500 millones | no disponible | variable | Variable, generalmente con poca documentación |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nigeria_History_Q_and_A_Instruct | 494 M | no disponible | Historia de Nigeria | other | Hugging Face |
+| Qwen2.5-0.5B (base) | 494 M | 32.768 tokens (segun documentacion publica de Qwen) | Generalista | Apache 2.0 (segun Qwen) | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens (segun documentacion publica de Qwen) | Generalista con instrucciones | Apache 2.0 (segun Qwen) | Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible: no hay benchmarks publicados ni datos de contexto del modelo evaluado, y no se dispone de información verificada sobre los modelos comparables en esta consulta.
+El modelo se diferencia de sus alternativas por la especializacion de dominio, no por capacidad bruta: al derivar de Qwen2.5-0.5B, su rendimiento general sera inferior al de modelos mas grandes, pero puede superar al base en preguntas especificas de historia nigeriana. Los datos de contexto y licencia del modelo base se citan segun la documentacion publica de Qwen y no han sido verificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe datos de entrenamiento, proceso de ajuste ni evaluación, lo que impide validar la calidad y la cobertura del conocimiento histórico.
-- Riesgo elevado de alucinación: al ser un ajuste fino de un modelo pequeño sin evaluación publicada, puede generar afirmaciones históricas incorrectas con apariencia de veracidad.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no es posible evaluar sesgos políticos, étnicos o regionales en un tema tan sensible como la historia de Nigeria.
-- Idiomas no especificados: se desconoce si el modelo responde correctamente en inglés, en lenguas nigerianas o en otros idiomas.
-- Contexto no documentado: se desconoce la ventana de contexto efectiva, lo que limita el diseño de aplicaciones que requieran conversaciones largas.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías sobre el contenido generado ni sobre la procedencia de los datos de entrenamiento.
-- Sin tracción comunitaria: cero descargas y cero likes en el momento de la consulta, sin issues ni discusiones que permitan contrastar su comportamiento real.
-- No apto para producción sin evaluación previa: cualquier despliegue debería ir precedido de una batería de pruebas propia sobre el dominio histórico objetivo.
+- Puede generar informacion historicamente inexacta o incompleta; el autor recomienda verificar las afirmaciones con fuentes fiables.
+- La calidad depende de la cobertura y calidad del corpus de entrenamiento, no documentado en detalle.
+- Algunos eventos y relatos historicos son contestados o interpretados de forma diversa; el modelo puede reflejar una unica perspectiva.
+- No debe tratarse como referencia historica autoritativa.
+- El ingles es el idioma principal; el rendimiento en otros idiomas no esta establecido.
+- La licencia "other" no especifica condiciones de uso comercial; es necesario contactar con el autor antes de un uso en produccion.
+- Riesgo de alucinacion elevado por el reducido tamano del modelo y el ajuste sobre un dataset pequeno (5.175 ejemplos).
+- Sesgos conocidos: no documentados por el autor; el corpus de CPT podria introducir sesgos de seleccion o de perspectiva historica.
+- El repositorio tiene un volumen muy bajo de descargas (60) y ninguna validacion externa, por lo que no hay evidencia independiente de su calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Cyber-Maphian/Nigeria_History_Q_and_A_Instruct
+- Dataset de ajuste supervisado: https://huggingface.co/datasets/Cyber-Maphian/Nigerian-History-Question-Answering-Dataset
+- Modelo base (CPT fusionado): https://huggingface.co/Cyber-Maphian/Qwen2.5-0.5B-MERGED-History-of-Nigeria-CPT-Adapter
+- Dataset de preentrenamiento continuado: https://huggingface.co/datasets/Cyber-Maphian/History_of_Nigeria
+- Modelo original Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B

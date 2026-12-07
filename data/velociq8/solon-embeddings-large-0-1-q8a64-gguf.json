@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 56,
   "trending_score": 0,
   "parameters": 833661760,
   "parameters_human": "833.7M",
@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "VelociQ8/Solon-embeddings-large-0.1-Q8A64-GGUF · Hugging Face",
-      "url": "https://huggingface.co/VelociQ8/Solon-embeddings-large-0.1-Q8A64-GGUF",
-      "snippet": "This repository holds Solon Embeddings large 0.1 converted to Q8A64, the 8-bit weight format of VelociQ8, to run on the CPU. It is a French embedding model that turns text into vectors for retrieval, reranking, similarity and classification, with a short prefix on queries. velociq8-1.1-linux-arm64 ..."
-    },
-    {
-      "title": "VelociQ8/Solon-embeddings-large-0.1-Q8A64-GGUF · Discussions",
-      "url": "https://huggingface.co/VelociQ8/Solon-embeddings-large-0.1-Q8A64-GGUF/discussions",
-      "snippet": "Instructions to use VelociQ8/Solon-embeddings-large-.1-Q8A64-GGUF with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Solon Embeddings Large 0.1 Q8a64 Gguf - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/velociq8/solon-embeddings-large-0.1-q8a64-gguf",
-      "snippet": "Registry entry for model Solon Embeddings Large 0.1 Q8a64 Gguf; source metadata pending."
-    },
-    {
-      "title": "Solon-embeddings-large-0.1: Benchmarks, Pricing and Specs | llmboard.ai",
-      "url": "https://www.llmboard.ai/models/ordalietech-solon-embeddings-large-0-1",
-      "snippet": "Solon-embeddings-large-.1 Capability Profile This profile uses the model&#x27;s current scored version. Arena ratings and prices are shown separately."
-    },
-    {
-      "title": "Solon-embeddings-large-0.1: Text-to-Text model — overview, use cases ...",
-      "url": "https://www.aimodels.fyi/models/huggingFace/solon-embeddings-large-01-ordalietech",
-      "snippet": "Overview Solon-embeddings-large-.1 is a French-language text embedding model developed by OrdalieTech that achieves state-of-the-art performance on French text similarity tasks. The model generates dense vector representations of text for semantic search, classification, and ranking applications. It uses the transformers library for loading and inference and operates under the MIT license ..."
-    }
-  ]
+  "sources": []
 }

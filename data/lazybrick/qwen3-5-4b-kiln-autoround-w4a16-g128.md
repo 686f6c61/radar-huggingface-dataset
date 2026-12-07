@@ -2,135 +2,112 @@
 
 ## Resumen
 
-Qwen3.5-4B-Kiln-AutoRound-W4A16-g128 es una compresion cuantizada del modelo multimodal Qwen/Qwen3.5-4B, publicada por el usuario lazybrick dentro de la coleccion "Kiln". El checkpoint aplica cuantizacion de pesos a INT4 con el algoritmo AutoRound, manteniendo las activaciones en BF16 (esquema W4A16) y un tamano de grupo de 128. El resultado es un repositorio de 3,80 GB frente a los 9,32 GB del modelo base en BF16, es decir, 2,45 veces mas pequeno, con 4.539.265.536 parametros totales.
+Qwen3.5-4B-Kiln-AutoRound-W4A16-g128 es una versión cuantizada a 4 bits del modelo multimodal Qwen3.5-4B desarrollado por el equipo Qwen (Alibaba). La compresión la firma el usuario lazybrick dentro del conjunto "Kiln", una serie de variantes cuantizadas del mismo modelo base evaluadas bajo un protocolo fijo contra la referencia en BF16. El objetivo es reducir el coste de despliegue manteniendo el máximo de calidad: el checkpoint pasa de 9,32 GB en BF16 a 3,80 GB, un factor de 2,45×.
 
-Se trata de un modelo de tipo image-text-to-text: la pipeline declarada es multimodal con vision, y la receta de cuantizacion excluye explicitamente el codificador de vision (patron `re:.*visual.*`), los embeddings de tokens y la cabeza `lm_head`, que permanecen en BF16. El interes practico para un desarrollador es que permite desplegar un modelo multimodal de ~4,5B en GPUs de gama consumer o en una sola GPU de datacenter con margen para cache KV, usando kernels cuantizados nativos en vLLM sin pasos de conversion adicionales.
+El modelo base Qwen3.5-4B es un transformer multimodal de tipo image-text-to-text con 4.539 millones de parámetros, pensado para tareas de razonamiento, código, matemáticas y comprensión de imágenes y documentos. Esta variante conserva íntegro el codificador visual, los embeddings de tokens y la cabeza `lm_head` en BF16, y solo cuantiza el cuerpo del modelo de lenguaje con AutoRound en esquema W4A16 (pesos INT4 simétricos con grupo de 128, activaciones en BF16).
 
-El estado del artefacto es de trabajo en curso: el autor declara que los resultados de benchmark de esta variante se estan finalizando. La model card publica las referencias del modelo base BF16 bajo un protocolo fijo de evaluacion, pero las celdas correspondientes a la variante cuantizada aparecen como "WIP". El repositorio no tiene descargas ni likes en el momento de redactar esta ficha, y no se dispone de informacion sobre idiomas soportados ni sobre arquitectura interna mas alla de lo indicado.
+La relevancia práctica está en que el resultado se carga directamente en vLLM con kernels cuantizados compatibles y conserva la licencia Apache 2.0 del original. El autor publica además una evaluación comparativa completa frente al BF16, lo que permite cuantificar con precisión el coste en calidad de la cuantización antes de adoptarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en detalle; modelo multimodal image-text-to-text de la familia Qwen3.5, con codificador de vision diferenciado del modelo de lenguaje |
-| Parametros totales | 4.539.265.536 (4,54B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible; el ejemplo de despliegue de vLLM usa `--max-model-len 32768` |
-| Tipos de cuantizacion | W4A16: pesos INT4 simetricos con group size 128, activaciones BF16 (sin cuantizar) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (heredada de Qwen/Qwen3.5-4B) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con cuantización compressed-tensors; arquitectura interna del base no detallada en la información disponible |
+| Parametros totales | 4.539.265.536 (4,54 mil millones) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | Hasta 32.768 tokens en el ejemplo de despliegue con vLLM (`--max-model-len 32768`); el base se evaluó con presupuestos de 32.768–81.920 tokens en modo thinking |
+| Tipos de cuantizacion | INT4 simétrico, group size 128, activaciones BF16 (W4A16); `lm_head`, embeddings y codificador visual en BF16 |
+| Idiomas soportados | No disponible en la información proporcionada |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3.5-4B) |
 | Formato de pesos | safetensors con formato `compressed-tensors` |
-
-Datos adicionales del artefacto:
-
-| Parametro | Valor |
-|---|---|
-| Identificador | lazybrick/Qwen3.5-4B-Kiln-AutoRound-W4A16-g128 |
-| Modelo base | Qwen/Qwen3.5-4B (revision `851bf6e`) |
-| Relacion con el base | quantized |
-| Biblioteca | transformers |
-| Tamano del repositorio | 3,8 GB (checkpoint 3,80 GB; BF16: 9,32 GB) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-10-03 |
-| Ultima actualizacion | 2026-10-03 |
-| Componentes no cuantizados | `lm_head`, embeddings de tokens, codificador de vision (`re:.*visual.*`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base Qwen3.5-4B en la documentacion proporcionada, mas alla de su caracter multimodal (pipeline `image-text-to-text`) y de la presencia de un codificador de vision que la receta de cuantizacion deja intacto. El toolkit declarado por el autor incluye `flash-linear-attention` 0.5.2, lo que sugiere componentes de atencion lineal en el modelo, pero la model card no lo confirma ni detalla. Tampoco se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esta ficha no inventa esos datos.
+El modelo base es un transformer multimodal que procesa texto e imágenes (pipeline image-text-to-text), con un codificador visual separado del cuerpo del lenguaje. Esta variante no reentrena el modelo: aplica cuantización post-entrenamiento con AutoRound, un método que ajusta por descenso de gradiente con signo los parámetros de redondeo y recorte de cada bloque (200 pasos, batch de 8) en lugar de usar redondeo uniforme. Los pesos quedan en INT4 simétrico con grupo de 128 y las activaciones se mantienen en BF16.
 
-Lo que si esta documentado con precision es el proceso de cuantizacion. Se aplico el modificador `AutoRoundModifier(scheme="W4A16", group_size=128, iters=200, ignore=[...])`, de modo que cada bloque ajusta sus parametros de redondeo y recorte mediante descenso de gradiente con signo durante 200 iteraciones con batch 8. El conjunto de calibracion son las mismas 512 conversaciones empleadas en el resto de variantes Kiln, extraidas de `HuggingFaceH4/ultrachat_200k` (`train_sft`, revision `8049631`, semilla 42, con la plantilla de chat aplicada), concatenadas en orden y cortadas en bloques de 2.048 tokens; AutoRound consume los primeros 128 bloques, su propio numero de muestras por defecto. Las herramientas empleadas fueron `llm-compressor` 0.13.0, `compressed-tensors` 0.18.0, `auto-round` 0.14.2 y `flash-linear-attention` 0.5.2.
+La calibración usa 512 conversaciones de HuggingFaceH4/ultrachat_200k (`train_sft`, revisión 8049631, semilla 42, plantilla de chat aplicada), concatenadas y cortadas en bloques de 2.048 tokens; AutoRound consume los primeros 128 bloques. El toolkit empleado es llm-compressor 0.13.0, compressed-tensors 0.18.0, auto-round 0.14.2 y flash-linear-attention 0.5.2. La receta exacta es `AutoRoundModifier(scheme="W4A16", group_size=128, iters=200, ignore=[...])`, con exclusión del codificador visual (`re:.*visual.*`), embeddings y `lm_head`. No se detalla en la información disponible el número de tokens de preentrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct, con la posibilidad de desactivar la traza de razonamiento mediante `chat_template_kwargs={"enable_thinking": false}`.
-- Procesamiento de imagen y texto de forma conjunta (pipeline `image-text-to-text`), incluyendo tareas evaluadas por el autor como document VQA, OCR, TextVQA, MMBench, MMMU y MathVista sobre el modelo base.
-- Razonamiento matematico y resolucion de problemas, segun las tareas GSM8K y MATH-500 del protocolo de evaluacion del modelo base.
-- Seguimiento de instrucciones, medido con IFEval en el protocolo del autor.
-- Capacidades de codigo: no documentadas explicitamente en la informacion proporcionada.
-- Tool calling / function calling: no documentado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada; el titulo del articulo citado del equipo Qwen es "Towards Native Multimodal Agents", pero no hay detalles tecnicos en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales: vision (imagen a texto) confirmada por la pipeline y por la preservacion del codificador visual en BF16; modo thinking disponible en el modelo base, desactivado en el protocolo de evaluacion del autor.
+- Generación de texto conversacional en modo instruct, con opción de desactivar el rastro de razonamiento mediante `enable_thinking=False`.
+- Razonamiento matemático y resolución de problemas (evaluado en GSM8K y MATH-500).
+- Comprensión de imágenes: descripción, respuesta a preguntas visuales y razonamiento multimodal (MMBench, MMMU, MathVista).
+- Lectura de documentos y OCR (DocVQA, TextVQA, OCRBench).
+- Cumplimiento de instrucciones con formato estricto (IFEval).
+- Conocimiento general y razonamiento académico (MMLU-Pro, ARC-Challenge, HellaSwag).
+- Capacidad de seguir la plantilla de chat de Qwen y operar en modo thinking con presupuesto de tokens, según el modelo base.
+- Soporte de tool calling y comportamiento agéntico: no confirmado explícitamente en la información disponible para esta variante, aunque el título del paper del base ("Towards Native Multimodal Agents") sugiere orientación agéntica.
 
 ## Casos de uso
 
-- Extraccion de datos de documentos escaneados: el modelo puede recibir una imagen de factura, formulario o albaran y devolver campos estructurados, aprovechando que el codificador de vision se mantiene en BF16 y por tanto no sufre la perdida de precision de la cuantizacion aplicada al modelo de lenguaje.
-- Digitalizacion de archivos historicos o prensa: uso de las capacidades de OCR y DocVQA para transcribir texto en imagenes con layout complejo, con un coste de VRAM que permite ejecutar el modelo en una sola GPU de 8-12 GB.
-- Asistente de soporte tecnico con capturas de pantalla: el modelo puede interpretar una captura de error enviada por el usuario y generar una respuesta textual, en un despliegue vLLM con batching continuo para atender varias conversaciones simultaneas.
-- Analisis de graficos y tablas en informes: dado que el modelo base obtiene 81,0 en MathVista (mini) y 95,3 de ANLS en DocVQA segun el protocolo del autor, es adecuado para extraer valores numericos de graficos y responder preguntas cuantitativas sobre ellos.
-- Clasificacion y enrutado de tickets con imagen adjunta: integrado como servicio HTTP en vLLM, el modelo puede etiquetar tickets que incluyen fotos de producto o capturas y derivarlos al equipo correspondiente, reduciendo el consumo de VRAM frente a alternativas de mayor tamano.
-- Generacion de descripciones de producto a partir de fotografias: catalogos de e-commerce donde se necesita texto descriptivo en varios idiomas; conviene validar antes el soporte multilingue, que no esta documentado.
-- Prototipado en portatil con GPU consumer: escenarios de investigacion o demos donde el presupuesto de VRAM es limitado y se prefiere un checkpoint de 3,80 GB a los 9,32 GB del modelo en BF16.
-- Evaluacion comparativa de tecnicas de cuantizacion: al formar parte de la coleccion Kiln, sirve como referencia para medir el impacto de AutoRound W4A16 frente a otras recetas sobre el mismo modelo base.
+- Extracción de datos de documentos escaneados: el modelo mantiene DocVQA en 95,3 ANLS tras la cuantización, por lo que sirve para digitalizar facturas, formularios y contratos con OCR y respuesta a preguntas sobre el contenido.
+- Asistente de atención al cliente multimodal: admite conversaciones multi-turno con contexto de hasta 32.768 tokens y puede procesar capturas de pantalla o fotos que envíe el usuario para diagnosticar incidencias.
+- Verificación de calidad en pipelines de OCR: con OCRBench en 87,2 (incluso superior al BF16), encaja como segundo paso que valida y corrige el texto extraído por un motor OCR clásico.
+- Tutoría y resolución de problemas matemáticos con apoyo visual: útil para explicar ejercicios a partir de una foto del enunciado, aunque conviene revisar los resultados por la caída de 10,2 puntos en MATH-500.
+- Despliegue en hardware modesto para prototipos: con 3,80 GB de pesos, cabe en GPUs de consumo y permite iterar en local con vLLM antes de escalar a la versión completa.
+- Clasificación y enrutamiento de tickets con imágenes adjuntas: el modelo puede etiquetar y priorizar solicitudes a partir de texto e imagen en una sola pasada, reduciendo la latencia frente a pipelines separados.
+- Generación asistida de documentación técnica a partir de diagramas: la capacidad de razonamiento visual (MMMU 66,9) permite describir arquitecturas o esquemas en texto estructurado.
 
 ## Benchmarks y rendimiento
 
-El autor publica la tabla de referencia del modelo base BF16, pero las celdas de la variante AutoRound W4A16 figuran como "WIP" (trabajo en curso). No se han publicado resultados de benchmarks de esta variante en la informacion disponible.
+Resultados publicados por el autor, comparando la variante cuantizada con el modelo base en BF16 bajo el mismo protocolo (modo instruct, decodificación greedy, hasta 8.192 tokens generados):
 
-| Tarea | Metrica | BF16 (referencia) | AutoRound W4A16 |
-|---|---|---:|---:|
-| MMLU-Pro | exact match | 74,6 | WIP |
-| GSM8K | exact match, extraccion flexible | 83,2 | WIP |
-| MATH-500 | math_verify | 83,4 | WIP |
-| IFEval | prompt-level strict | 82,3 | WIP |
-| HellaSwag | acc_norm | 65,4 | WIP |
-| ARC-Challenge | acc_norm | 51,1 | WIP |
-| WikiText-2 | perplejidad de palabra (menor es mejor) | 10,95 | WIP |
-| MMBench-EN dev v1.1 | accuracy | 85,4 | WIP |
-| MMMU (val) | accuracy | 69,6 | WIP |
-| MathVista (mini) | accuracy | 81,0 | WIP |
-| OCRBench | score | 86,3 | WIP |
-| DocVQA (val) | ANLS | 95,3 | WIP |
-| TextVQA (val) | accuracy | 82,8 | WIP |
+| Tarea | Métrica | BF16 (referencia) | AutoRound W4A16 | Δ |
+|---|---|---:|---:|---:|
+| MMLU-Pro | exact match | 74,6 | 72,8 | -1,8 |
+| GSM8K | exact match, extract flexible | 83,2 | 82,3 | -0,9 |
+| MATH-500 | math_verify | 83,4 | 73,2 | -10,2 |
+| IFEval | prompt-level strict | 82,3 | 80,6 | -1,7 |
+| HellaSwag | acc_norm | 65,4 | 64,8 | -0,6 |
+| ARC-Challenge | acc_norm | 51,1 | 50,0 | -1,1 |
+| WikiText-2 | perplejidad de palabra ↓ | 10,95 | 11,45 | +0,50 |
+| MMBench-EN dev v1.1 | accuracy | 85,4 | 84,7 | -0,7 |
+| MMMU (val) | accuracy | 69,6 | 66,9 | -2,7 |
+| MathVista (mini) | accuracy | 81,0 | 80,3 | -0,7 |
+| OCRBench | score | 86,3 | 87,2 | +0,9 |
+| DocVQA (val) | ANLS | 95,3 | 95,3 | 0,0 |
+| TextVQA (val) | accuracy | 82,8 | 82,5 | -0,3 |
 
-Notas sobre el protocolo, segun el autor: modo instruct con `enable_thinking=False`, decodificacion greedy y hasta 8.192 tokens generados. Las tareas de texto se evaluaron con lm-evaluation-harness 0.4.13 (0-shot, plantilla de chat) sobre vLLM 0.29.0; las tareas de vision, con VLMEvalKit (revision `34a64e6`) contra un servidor vLLM. Para MMBench, MMMU y MathVista se emplea un extractor de respuestas fijo (`gpt-4o-mini`) identico para todos los modelos. El autor advierte que estas cifras no son comparables con las de la model card oficial de Qwen3.5-4B, que reporta modo thinking con sampling y presupuestos de 32.768 a 81.920 tokens.
+Protocolo: lm-evaluation-harness 0.4.13 (0-shot, plantilla de chat) sobre vLLM 0.29.0 para texto, y VLMEvalKit (revisión 34a64e6) contra servidor vLLM para visión. En MMBench, MMMU y MathVista un extractor fijo (gpt-4o-mini) lee la opción elegida. Revisión del modelo base: 851bf6e. Estas cifras no son comparables con las de la model card oficial de Qwen3.5-4B, que usa modo thinking con sampling y presupuestos de 32.768–81.920 tokens.
 
 ## Requisitos de hardware
 
-- Pesos en disco: 3,80 GB (INT4). El modelo base en BF16 ocupa 9,32 GB.
-- VRAM estimada para inferencia: aproximadamente 4,5-5 GB solo para pesos y overhead de runtime; con cache KV en BF16 hay que sumar la memoria del contexto. A 32.768 tokens de contexto la estimacion se situa en el rango de 8-12 GB, dependiendo del numero de capas KV y de la configuracion del servidor. Son estimaciones derivadas del tamano del checkpoint, no cifras publicadas por el autor.
-- GPU consumer: cabe con holgura en RTX 3060 12 GB, RTX 4070 / 4070 Ti, RTX 4080, RTX 4090 y RTX 5090. En GPUs de 8 GB es viable con contextos cortos y `--max-model-len` reducido.
-- GPU de datacenter: una A100 40 GB, L40S, H100 o similar permite servir varias replicas o contextos largos con margen amplio.
-- Opciones de despliegue: vLLM es la via documentada por el autor (`vllm serve lazybrick/Qwen3.5-4B-Kiln-AutoRound-W4A16-g128 --max-model-len 32768`), ya que detecta el formato `compressed-tensors` y selecciona los kernels cuantizados correspondientes. No se mencionan otros motores.
-- GGUF / llama.cpp / Ollama: no disponibles. El repositorio solo contiene safetensors en formato `compressed-tensors`; usarlo con llama.cpp requeriria una conversion adicional que el autor no documenta.
-- Latencia y throughput: no disponibles. El autor no publica mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: el checkpoint ocupa 3,80 GB; con overhead de KV cache y activaciones, un despliegue con contexto de 32.768 tokens requiere aproximadamente 8–12 GB de VRAM según el tamaño de lote.
+- GPU recomendadas: A100, H100 o L40S para producción con lotes grandes; RTX 4090 o RTX 3090 para desarrollo y cargas medias.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 8–12 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) para contextos moderados.
+- Opciones de despliegue: vLLM es la vía documentada (`vllm serve ... --max-model-len 32768`), con selección automática de kernels cuantizados. La compatibilidad con llama.cpp, Ollama o TGI no está confirmada en la información disponible; el formato compressed-tensors apunta a vLLM como ruta principal.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de la variante cuantizada, por lo que la comparacion de rendimiento con alternativas no puede cuantificarse. La comparacion con el modelo base si puede hacerse en terminos de peso y licencia.
-
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lazybrick/Qwen3.5-4B-Kiln-AutoRound-W4A16-g128 | 4,54B | no disponible (ejemplo con 32.768) | safetensors compressed-tensors, W4A16 INT4 g128 | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-4B (base) | 4,54B | no disponible | BF16 safetensors, 9,32 GB | apache-2.0 | Hugging Face |
-| Otras variantes de la coleccion Kiln (Qwen3.5-4B) | 4,54B | no disponible | no disponible en detalle | apache-2.0 (presumiblemente) | Hugging Face |
-| Otras cuantizaciones de terceros del mismo base (GPTQ, AWQ, GGUF) | 4,54B | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| Qwen3.5-4B-Kiln-AutoRound-W4A16-g128 | 4,54 mil M | 32.768 (despliegue) | INT4 W4A16, group 128 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base BF16) | 4,54 mil M | 32.768–81.920 (thinking) | BF16 | Apache 2.0 | Hugging Face |
+| Otras variantes Kiln del mismo base | 4,54 mil M | No disponible | No disponible | Apache 2.0 | Colección lazybrick |
 
-La ventaja medible de esta variante es el tamano: 3,80 GB frente a 9,32 GB, un factor de 2,45. El coste en calidad esta pendiente de publicacion por parte del autor.
+La comparación más directa es contra el base BF16: misma arquitectura y capacidades, con 2,45× menos tamaño y una pérdida media moderada en texto y visión, pero una caída notable en MATH-500 (-10,2). Frente a otras variantes Kiln, la información disponible no detalla sus esquemas de cuantización ni sus resultados, por lo que no se puede establecer una comparativa numérica.
 
 ## Limitaciones y advertencias
 
-- Estado "work in progress": el propio autor indica que los resultados de benchmark de esta variante se estan finalizando. No hay evidencia publicada de la degradacion real introducida por la cuantizacion W4A16 frente al BF16.
-- Riesgo de alucinacion: no se han publicado tasas de alucinacion para esta variante ni para el modelo base en la informacion disponible. Es un riesgo inherente a los modelos generativos y debe mitigarse con verificacion externa en produccion.
-- La cuantizacion de pesos a INT4 puede degradar tareas sensibles a la precision, como razonamiento matematico de varios pasos o extraccion exacta de texto en imagenes. El autor no ha publicado todavia la comparacion por tarea.
-- Idiomas soportados: no disponibles. No hay confirmacion de cobertura multilingue, por lo que no conviene asumirla sin evaluacion previa.
-- Longitud de contexto: no disponible en la documentacion. El valor de 32.768 del ejemplo de vLLM es una recomendacion de despliegue, no una especificacion confirmada del modelo.
-- Tool calling, function calling y comportamiento agentico: no documentados. Los tags de Hugging Face incluyen `conversational`, pero no hay evidencia de soporte estructurado de herramientas.
-- Restricciones de licencia: apache-2.0, heredada del modelo base, lo que permite uso comercial. Se debe conservar la atribucion al equipo Qwen y citar su trabajo. Conviene revisar la licencia del modelo base en el enlace indicado por el autor antes de un despliegue comercial.
-- Artefacto sin traccion: 0 descargas y 0 likes. No hay comunidad que haya validado el checkpoint, ni issues publicos que documenten problemas de carga o de kernels.
-- Compatibilidad de motores limitada al ecosistema vLLM + compressed-tensors segun la documentacion disponible; no hay GGUF, por lo que queda fuera del ecosistema llama.cpp/Ollama sin conversion previa.
-- La calibracion se realizo solo con 128 bloques de 2.048 tokens procedentes de `ultrachat_200k`, un dataset de conversacion en ingles mayoritariamente. El comportamiento fuera de ese dominio (documentos largos, codigo, idiomas distintos) no esta validado.
+- Pérdida de calidad significativa en matemáticas: MATH-500 cae 10,2 puntos (de 83,4 a 73,2), lo que desaconseja esta variante para tareas de razonamiento matemático exigente sin validación adicional.
+- Degradación moderada en razonamiento multimodal (MMMU -2,7) y en conocimiento (MMLU-Pro -1,8); aceptable para muchas aplicaciones, pero a tener en cuenta en dominios de alta precisión.
+- La cuantización se calibró con 512 conversaciones de ultrachat_200k, un dataset general de chat; dominios muy alejados (código, documentos técnicos, idiomas no cubiertos) pueden sufrir una degradación mayor que la reportada.
+- Riesgo de alucinación inherente al modelo base: no se han publicado métricas de fidelidad específicas en la información disponible.
+- Idiomas soportados no documentados en esta ficha; conviene verificar el rendimiento en castellano antes de usarlo en producción.
+- Sesgos conocidos del modelo base no detallados en la información disponible.
+- Uso comercial permitido por la licencia Apache 2.0, pero al ser un derivado conviene citar al equipo Qwen según indica el autor.
+- Solo 64 descargas y 0 likes en el momento de la consulta: ecosistema pequeño, sin validación independiente de los resultados publicados.
+- El pipeline declarado es image-text-to-text; el uso puramente textual requiere pasar `chat_template_kwargs={"enable_thinking": false}` para obtener respuestas directas sin rastro de razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lazybrick/Qwen3.5-4B-Kiln-AutoRound-W4A16-g128
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Coleccion Kiln de compresiones de Qwen3.5-4B: https://huggingface.co/collections/lazybrick/kiln-qwen35-4b-fired-small-6ac04982f4f1ce50a97da56d
-- Dataset de evaluacion con predicciones y puntuaciones: https://huggingface.co/datasets/lazybrick/kiln-evals
-- Dataset de calibracion: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+- Colección Kiln Qwen3.5-4B: https://huggingface.co/collections/lazybrick/kiln-qwen35-4b-fired-small-6ac04982f4f1ce50a97da56d
+- Dataset de evaluaciones: https://huggingface.co/datasets/lazybrick/kiln-evals
+- Dataset de calibración: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
 - lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
 - VLMEvalKit: https://github.com/open-compass/VLMEvalKit
 - Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Resultados de busqueda web: no se han encontrado enlaces relevantes; los resultados devueltos tratan sobre funciones de busqueda visual de navegadores y no guardan relacion con el modelo.

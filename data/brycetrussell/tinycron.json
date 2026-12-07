@@ -61,43 +61,61 @@
       "task": "Text to cron",
       "dataset": "Template requests (held out)",
       "metric": "Exact match",
-      "value": 0.96
+      "value": 0.987
     },
     {
       "task": "Text to cron",
-      "dataset": "Requests written by an AI model (held out)",
+      "dataset": "Harder template requests, new in 1.4.0 (held out)",
       "metric": "Exact match",
-      "value": 0.901
+      "value": 0.745
+    },
+    {
+      "task": "Text to cron",
+      "dataset": "Requests written by an AI model (not trained on; errors guided training data)",
+      "metric": "Exact match",
+      "value": 0.976
     },
     {
       "task": "Text to cron",
       "dataset": "TOPv2 alarm and reminder requests (test)",
       "metric": "Exact match",
-      "value": 0.964
+      "value": 0.966
     },
     {
       "task": "Text to cron",
       "dataset": "Real assistant requests from five datasets (held out)",
       "metric": "Exact match",
+      "value": 0.957
+    },
+    {
+      "task": "Text to cron",
+      "dataset": "Fresh requests written by an AI model (held out; helped choose the model)",
+      "metric": "Exact match",
       "value": 0.945
     },
     {
       "task": "Text to cron",
-      "dataset": "Hand-written tricky requests",
+      "dataset": "Long requests with several clauses (held out; helped choose the model)",
       "metric": "Exact match",
-      "value": 0.961
+      "value": 0.782
+    },
+    {
+      "task": "Text to cron",
+      "dataset": "Hand-written tricky requests (not trained on; errors guided training data)",
+      "metric": "Exact match",
+      "value": 0.968
     },
     {
       "task": "Text to cron",
       "dataset": "Real text from code, forums and Q&A sites (held out)",
       "metric": "Exact match",
-      "value": 0.865
+      "value": 0.881
     },
     {
       "task": "Text to cron",
-      "dataset": "GitHub issue sentences (never trained on)",
+      "dataset": "GitHub issue sentences (never trained on; errors guided training data)",
       "metric": "Exact match",
-      "value": 0.748
+      "value": 0.781
     }
   ],
   "sources": []

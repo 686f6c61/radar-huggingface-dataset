@@ -2,86 +2,105 @@
 
 ## Resumen
 
-El modelo `lugman/Qwen2.5-1.5B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT` es un ajuste fino (SFT, supervised fine-tuning) del modelo base `unsloth/Qwen2.5-1.5B-Instruct`, desarrollado por el usuario lugman y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de generacion de texto de pequeno tamano, con 1.543.714.304 parametros (aproximadamente 1,5 mil millones), construido sobre la arquitectura Qwen2 de Alibaba.
+Qwen2.5-1.5B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT es un ajuste fino (SFT) del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario lugman en Hugging Face. El modelo está especializado en la resolución de puzles lógicos de tipo "caballeros y bribones" (Knights and Knaves), un problema clásico de razonamiento deductivo en el que cada personaje miente siempre o dice siempre la verdad. El autor entrenó sobre 3.000 puzles de entre 3 y 5 personas cuyas soluciones fueron reescritas por DeepSeek v4.1 Flash mediante una técnica denominada Exemplar-Guided Rewriting (EGR), que reformula cada solución en el estilo de las respuestas del propio estudiante.
 
-El modelo parte del checkpoint instructivo de Qwen2.5-1.5B, un transformer decoder-only denso ampliamente utilizado por su eficiencia en entornos con recursos limitados. El ajuste fino se realizo empleando Unsloth, una libreria de entrenamiento optimizado que acelera el proceso y reduce el consumo de memoria, junto con la libreria TRL de Hugging Face, lo que sugiere un entrenamiento de tipo supervisado sobre un conjunto de datos de aproximadamente 3.000 muestras (segun se deduce del sufijo "3K-SFT" del nombre).
+El modelo conserva la arquitectura transformer decoder-only de Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros y una ventana de contexto de 32.768 tokens (heredada del modelo base). La relevancia de esta ficha es acotada: se trata de un experimento de investigación sobre destilación de razonamiento y reescritura guiada por ejemplos, no de un modelo de propósito general. Su rendimiento en tareas generales (MATH 29,9 %, IFEval 33,6 %) es bajo en términos absolutos, pero el interés reside en el efecto del entrenamiento EGR sobre el razonamiento lógico acotado.
 
-La relevancia de este modelo es limitada pero concreta: se trata de una publicacion de bajo perfil, sin descargas ni interacciones registradas en el momento de la ficha, orientada a un caso de uso especifico de ajuste fino. Su interes principal radica en servir como ejemplo de pipeline de fine-tuning ligero reproducible con Unsloth sobre un modelo base pequeno y de licencia permisiva.
+El modelo se distribuye bajo licencia Apache 2.0, en formato safetensors, y está pensado para experimentación con transformers y text-generation-inference. No se han publicado detalles sobre la composición exacta del dataset más allá de su nombre y configuración, ni sobre hiperparámetros de entrenamiento más allá de la semilla (3407) y las tres épocas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Qwen2) |
-| Parametros totales | 1.543.714.304 (aprox. 1,5 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, aunque no se confirma para este ajuste) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; pesos publicados en safetensors en precision de entrenamiento |
-| Idiomas soportados | en (ingles, segun la model card) |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino supervisado (SFT) |
+| Parámetros totales | 1.543.714.304 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantización | no disponible (el repo solo contiene safetensors en precisión original) |
+| Idiomas soportados | inglés (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen2 del checkpoint base: un transformer decoder-only denso con atencion por causalidad, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). Con aproximadamente 1,5 mil millones de parametros, se situa en la gama de modelos pequenos optimizados para inferencia en hardware modesto.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atención de causalidad estándar, 1.500 millones de parámetros y contexto de 32.768 tokens. Sobre esa base se aplicó un ajuste fino supervisado (SFT) con 3.000 puzles de Knights and Knaves de 3 a 5 personas. Las soluciones objetivo no son las originales del dataset, sino reescrituras generadas por DeepSeek v4.1 Flash mediante Exemplar-Guided Rewriting (EGR): cada solución se reformula imitando el estilo de las respuestas del propio estudiante al mismo tipo de tarea. El entrenamiento se realizó durante tres épocas con semilla 3407, y el repositorio incluye las ramas `epoch-1` y `epoch-2` con los pesos tras la primera y la segunda época respectivamente.
 
-El entrenamiento consistio en un ajuste fino supervisado (SFT) sobre el checkpoint instructivo de Qwen2.5-1.5B. Segun la model card, el proceso se realizo con Unsloth, que aplica kernels optimizados y tecnicas de ahorro de memoria (como LoRA/QLoRA o entrenamiento acelerado), junto con la libreria TRL de Hugging Face. El sufijo del nombre ("3K-SFT") sugiere un conjunto de datos de aproximadamente 3.000 ejemplos, y "KK-EGR-DeepSeek-V4.1-Flash" apunta a un dataset derivado o destilado de un modelo DeepSeek, aunque no se aporta documentacion adicional sobre la composicion del dataset, el numero de tokens de entrenamiento, ni si se aplicaron fases de RLHF o DPO. No se han publicado detalles sobre hiperparametros, epocas o estrategia de enmascaramiento de perdida.
+No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset (proporción de puzles por número de personas, longitud media de las soluciones) ni si se aplicaron técnicas de RLHF o DPO posteriores al SFT. Tampoco se detalla si se usó decodificación especulativa, atención lineal u otra innovación arquitectónica; se asume que la arquitectura es idéntica a la del modelo base. La innovación metodológica destacable es el propio EGR, una variante de destilación de estilo que busca alinear la distribución de las respuestas del estudiante con la del profesor.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo instructivo base Qwen2.5-1.5B.
-- Razonamiento basico y respuesta a instrucciones, condicionado por el ajuste fino SFT.
-- Generacion de codigo y resolucion de problemas matematicos sencillos, dentro de las capacidades del modelo base de 1,5 B.
-- Soporte de conversaciones multi-turno mediante plantilla de chat de Qwen2.
-- Compatibilidad con text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), lo que facilita su despliegue como endpoint.
-- Capacidades multilingues limitadas: la model card declara unicamente ingles.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think) de forma especifica para este ajuste.
+- Generación de texto conversacional en inglés, heredada del modelo base.
+- Razonamiento deductivo específico sobre puzles de Knights and Knaves de 3 a 5 personas (69,4 % de acierto reportado).
+- Razonamiento lógico extendido a 6-8 personas con rendimiento limitado (33,2 % de acierto).
+- Resolución de problemas matemáticos básicos (MATH, 29,9 % de acierto).
+- Seguimiento de instrucciones (IFEval, 33,6 % de acierto).
+- Razonamiento científico de nivel escolar (ARC-Challenge, 63,9 % de acierto).
+- Generación de código Python sencillo (MBPP, 36,7 % de pass rate).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en ingles: el modelo puede desplegarse como endpoint compatible con TGI para validar flujos de chat multi-turno con un coste de inferencia muy bajo, gracias a sus 1,5 B de parametros.
-- Generacion de texto en entornos con GPU de consumo: al ser un modelo pequeno, cabe en tarjetas de gama media y permite iterar rapidamente en local con transformers o llama.cpp.
-- Base para nuevos ajustes finos: sirve como punto de partida para experimentos de SFT con Unsloth sobre dominios especificos, dado su bajo coste de entrenamiento y su licencia Apache 2.0.
-- Tareas de clasificacion o extraccion de informacion mediante prompting: el modelo puede reformularse para tareas de etiquetado o resumen de textos cortos en ingles.
-- Educacion e investigacion: util como ejemplo reproducible de pipeline de fine-tuning con Unsloth y TRL para quienes estudian tecnicas de entrenamiento eficiente.
-- Generacion de codigo asistida en entornos de desarrollo integrado con recursos limitados: puede emplearse para autocompletado o explicacion de fragmentos de codigo en ingles, aunque con menor fiabilidad que modelos mayores.
-- Filtrado o preprocesado en pipelines de datos: por su tamano, puede ejecutarse en lote para tareas de normalizacion o generacion de datos sinteticos a gran escala.
+- Investigación sobre destilación de razonamiento: el modelo sirve como caso de estudio para medir el efecto de EGR frente a SFT convencional en una tarea lógica acotada, comparando las ramas `epoch-1` y `epoch-2` para analizar la evolución del aprendizaje.
+- Evaluación de generalización lógica: permite medir cuánto del razonamiento adquirido en puzles de 3-5 personas se transfiere a puzles de 6-8 personas (33,2 % de acierto), un experimento útil para estudiar sesgos de longitud en entrenamiento.
+- Generación de datos sintéticos de razonamiento: el modelo puede emplearse para producir cadenas de razonamiento estilo "caballeros y bribones" que sirvan como material de entrenamiento para modelos mayores.
+- Docencia y divulgación: sirve para demostrar en talleres cómo un modelo pequeño especializado resuelve problemas de lógica proposicional, con la ventaja de que cabe en hardware modesto.
+- Pruebas de robustez y alucinación: al ser un modelo pequeño y muy especializado, es útil para estudiar cómo falla en dominios fuera de distribución (MATH, IFEval) y calibrar detectores de alucinación.
+- Prototipado rápido en entornos con recursos limitados: con 1.500 millones de parámetros y licencia Apache 2.0, puede desplegarse en una sola GPU consumer para validar pipelines de inferencia antes de escalar a modelos mayores.
+- Benchmarking de técnicas de reescritura: permite comparar EGR con otras variantes de destilación de estilo sobre la misma base Qwen2.5-1.5B-Instruct.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Media de tres ejecuciones de evaluación, en porcentaje.
+
+| Benchmark | Puntuación |
+|---|---|
+| Knights and Knaves, 3-5 personas (accuracy) | 69,4 |
+| Knights and Knaves, 6-8 personas (accuracy) | 33,2 |
+| MATH (accuracy) | 29,9 |
+| IFEval (accuracy) | 33,6 |
+| ARC-Challenge (accuracy) | 63,9 |
+| MBPP (pass rate) | 36,7 |
+
+No se han publicado en la información disponible resultados comparativos con el modelo base Qwen2.5-1.5B-Instruct ni con otras variantes, por lo que no es posible cuantificar la mejora atribuible al ajuste EGR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y cache KV (en torno a 4-5 GB en la practica).
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 1,6 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits (GGUF Q4): aproximadamente 1 GB para pesos, lo que permite ejecucion en GPU de consumo con 4 GB o incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para fp16 (RTX 3060, RTX 4060, T4); para cuantizacion 4 bits basta con GTX 1650 o superior; tambien puede ejecutarse en CPU con llama.cpp.
-- Cabe en GPU de consumo: si, practicamente en cualquier tarjeta moderna con 4-8 GB de VRAM.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), llama.cpp, Ollama (previa conversion a GGUF), vLLM.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6 GB de pesos; en 4 bits, alrededor de 0,8-1 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090, A10, L4). Para cuantización 4/8 bits basta con 4-6 GB (GTX 1660 Super, RTX 3050).
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 6 GB o más en cuantización, y con 8 GB o más en precisión completa.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles. No se confirma soporte de llama.cpp, Ollama o vLLM en la información disponible, aunque al ser un modelo Qwen2 es probable que las herramientas compatibles con esa familia funcionen.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lugman/Qwen2.5-1.5B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT | 1,54 B | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Ajuste fino SFT especifico, sin benchmarks publicados |
-| Qwen2.5-1.5B-Instruct (unsloth) | 1,54 B | 32.768 tokens (segun modelo base) | Apache 2.0 | Hugging Face, ampliamente utilizado | Modelo base instructivo, con evaluaciones publicadas por Alibaba |
-| Llama 3.2 1B Instruct | 1,24 B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ampliamente utilizado | Modelo comparable en tamano, con licencia mas restrictiva |
-| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 tokens | Apache 2.0 | Hugging Face | Alternativa ligera de Hugging Face para tareas similares |
+| Qwen2.5-1.5B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT | 1.543.714.304 | 32.768 | Knights and Knaves 3-5 personas | Apache 2.0 | Hugging Face (297 descargas) |
+| Qwen2.5-1.5B-Instruct (base) | 1.543.714.304 | 32.768 | Propósito general, instrucciones | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B (base preentrenado) | 1.543.714.304 | 32.768 | Generación de texto general | Apache 2.0 | Hugging Face |
+| DeepSeek v4.1 Flash (profesor) | no disponible | no disponible | Profesor de reescritura | no disponible | no disponible |
+
+La comparación directa con el modelo base es la más relevante, pero no se han publicado en la información disponible las puntuaciones del base en los mismos benchmarks, por lo que no puede cuantificarse la ganancia neta del ajuste.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al derivar de Qwen2.5-1.5B-Instruct, puede heredar sesgos presentes en los datos de entrenamiento originales y en el dataset de ajuste fino, que no esta documentado.
-- Riesgo de alucinacion: elevado en un modelo de 1,5 B, especialmente en tareas de conocimiento factual o razonamiento complejo; no debe usarse como fuente de verdad sin verificacion.
-- Limitaciones de contexto e idioma: la model card solo declara ingles; el contexto maximo no esta confirmado para este ajuste y podria diferir del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no documenta la procedencia del dataset de ajuste fino ni posibles restricciones derivadas de este.
-- Caveats para produccion: no hay benchmarks publicados, ni evaluaciones de seguridad, ni documentacion sobre el dataset; el modelo tiene 0 descargas y 0 likes, por lo que no cuenta con validacion de la comunidad. No se recomienda su uso en produccion sin una evaluacion previa exhaustiva.
-- El nombre del modelo sugiere una relacion con DeepSeek que no esta documentada en la model card; no debe asumirse ninguna capacidad derivada de dicha mencion.
+- Especialización muy estrecha: el modelo está entrenado exclusivamente en puzles de Knights and Knaves de 3 a 5 personas; su rendimiento fuera de ese dominio es bajo (MATH 29,9 %, IFEval 33,6 %, MBPP 36,7 %).
+- Degradación con la longitud: el acierto cae del 69,4 % en puzles de 3-5 personas al 33,2 % en puzles de 6-8, lo que sugiere sobreajuste al rango de entrenamiento.
+- Riesgo de alucinación: al ser un modelo pequeño y ajustado con SFT sobre una tarea acotada, es probable que genere razonamientos plausibles pero incorrectos fuera de distribución; no se han publicado evaluaciones de calibración.
+- Idiomas: solo se declara inglés; no hay evidencia de capacidades en castellano u otros idiomas.
+- Sesgos conocidos: no disponible en la información proporcionada; no se documentan evaluaciones de sesgo.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo hereda las limitaciones del base Qwen2.5-1.5B-Instruct y no se ofrece garantía alguna.
+- Datos de entrenamiento limitados: solo 3.000 ejemplos, tres épocas y semilla única (3407); no se reportan intervalos de confianza ni evaluaciones con múltiples semillas, lo que limita la reproducibilidad estadística.
+- Contexto: aunque hereda 32.768 tokens, el entrenamiento se realizó sobre puzles cortos; no hay evidencia de que el modelo use bien contextos largos.
+- Formato: el repo pesa 9,3 GB, lo que sugiere que incluye múltiples ramas (`epoch-1`, `epoch-2`) además de los pesos finales; conviene verificar qué rama se descarga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://github.com/huggingface/trl
+- Modelo en Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/KK-Qwen2.5-1.5B-DeepSeek-V4.1-Flash-Rewrites
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada.

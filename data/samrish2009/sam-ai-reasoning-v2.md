@@ -2,110 +2,93 @@
 
 ## Resumen
 
-Samrish2009/SAM-AI-Reasoning-v2 es un modelo publicado en Hugging Face por el usuario Samrish2009 bajo la libreria `transformers` y con pesos en formato `safetensors`. El repositorio ocupa 0,7 GB y las etiquetas declaradas son `transformers`, `safetensors`, `endpoints_compatible` y `region:us`. El nombre sugiere una orientacion a tareas de razonamiento y una segunda iteracion respecto a una version previa, pero esta orientacion no esta confirmada por ninguna documentacion del autor.
+Nexis-v2 (publicado en Hugging Face como `Samrish2009/SAM-AI-Reasoning-v2`) es un ajuste fino por refuerzo del modelo destilado `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, desarrollado por Samrish bajo la etiqueta Parallax. El modelo se presenta como un motor de razonamiento "autoentrenado" mediante Group Relative Policy Optimization (GRPO) con recompensas verificables (RLVR) sobre ocho dominios procedimentales: matemáticas de Vieta, código con análisis AST, rejillas ARC, lógica SMT con Z3, cálculo simbólico con SymPy, memoria de C con AddressSanitizer y recuperación de contexto largo tipo BABILong.
 
-La model card incluida en el repositorio es la plantilla autogenerada por Hugging Face y no ha sido rellenada: todos los campos relevantes (desarrollador real, tipo de modelo, idiomas, licencia, datos de entrenamiento, hiperparametros, resultados de evaluacion y uso previsto) aparecen como `[More Information Needed]`. En consecuencia, no es posible verificar arquitectura, tamano, contexto, regimen de entrenamiento ni capacidades reales del modelo a partir de la informacion publicada.
+El objetivo declarado es reducir la alucinación en tareas de razonamiento formal mediante verificadores deterministas que puntúan cada trayectoria paso a paso, en lugar de depender de un modelo juez. Se distribuye como adaptador PEFT sobre el modelo base, con pesos en safetensors y un tamaño de repositorio de 1,3 GB.
 
-La relevancia de esta ficha es, por tanto, fundamentalmente cautelar: se trata de un artefacto sin documentacion, sin descargas ni valoraciones registradas (0 descargas, 0 likes en el momento de la consulta) y sin resultados de benchmarks. Cualquier evaluacion o uso en produccion deberia ir precedido de una inspeccion directa de los pesos, la configuracion (`config.json`) y pruebas controladas por parte del usuario.
+Por su tamaño (1.500 millones de parámetros) y su licencia Apache 2.0, es un candidato para experimentación en entornos con recursos limitados, aunque su adopción real es todavía muy baja (62 descargas y ningún "like" en el momento de la consulta) y no hay resultados de benchmarks publicados que respalden las capacidades que declara el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no documentada en la model card) |
-| Parametros totales | no disponible; estimacion derivada del tamano del repositorio (0,7 GB en `safetensors`): del orden de 150-350 millones de parametros si los pesos estan en fp32/fp16 respectivamente, sin confirmar |
-| Parametros activos | no aplica / no disponible (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo distribuye pesos en `safetensors`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria declarada | transformers |
-| Tamano del repositorio | 0,7 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-09-27 (segun metadatos de Hugging Face) |
-| Ultima actualizacion | 2026-09-28 (segun metadatos de Hugging Face) |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B vía DeepSeek-R1-Distill-Qwen-1.5B), ajuste fino con GRPO/RLVR |
+| Parametros totales | 1.500 millones (modelo base); el repositorio contiene un adaptador PEFT |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base Qwen2.5-1.5B soporta 32.768 tokens, dato no confirmado para este ajuste) |
+| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors del adaptador) |
+| Idiomas soportados | inglés (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT, librería `peft`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido, ni tampoco el numero de capas, dimensiones ocultas, numero de cabezas de atencion o tipo de tokenizador. El unico dato estructural disponible es que los pesos se distribuyen en `safetensors` y que el modelo es cargable mediante la libreria `transformers`, lo que implica compatibilidad con el ecosistema estandar de Hugging Face, pero no aporta informacion sobre el diseno interno.
+El modelo parte de `DeepSeek-R1-Distill-Qwen-1.5B`, un destilado de DeepSeek-R1 sobre la base Qwen2.5-1.5B, por lo que conserva la arquitectura transformer decoder-only de Qwen2.5 con atención de múltiples cabezas, RoPE y normalización RMSNorm. Sobre esa base, el autor aplica un entrenamiento de refuerzo con GRPO (Group Relative Policy Optimization) y recompensas verificables, sin indicar el número de tokens de entrenamiento, la composición exacta del dataset ni los hiperparámetros del proceso.
 
-Tampoco hay datos sobre el procedimiento de entrenamiento: se desconoce el volumen de tokens, la composicion del corpus, si hubo fases de ajuste supervisado, RLHF, DPO u otras tecnicas de alineamiento, asi como los hiperparametros utilizados. La etiqueta `arxiv:1910.09700` que aparece en los tags corresponde al articulo de Lacoste et al. (2019) sobre estimacion de emisiones de carbono, citado en la plantilla por defecto de Hugging Face; no es un paper asociado al modelo. No se identifica ninguna innovacion tecnica documentada.
+La innovación declarada es el uso de ocho "fronteras verificables" como fuente de recompensa: problemas de matemáticas con identidades de Vieta, generación de código evaluada mediante árboles sintácticos (AST), rejillas de ARC, demostraciones de lógica SMT con Z3, cálculo simbólico con SymPy, análisis de memoria en C con AddressSanitizer y tareas de recuperación de contexto largo inspiradas en BABILong. El entrenamiento se realizó, según la model card, en dos GPU Tesla T4 alquiladas por API. No se documenta si hubo una fase previa de SFT, DPO o RLHF adicional, ni se detalla la metodología de filtrado de trayectorias.
 
 ## Capacidades
 
-No hay ninguna capacidad documentada por el autor. La model card no describe tareas soportadas, y no se han publicado evaluaciones que permitan verificarlas. A partir de la informacion disponible solo puede afirmarse lo siguiente:
-
-- Generacion de texto: plausible por el tipo de artefacto (modelo `transformers`), pero no verificado ni documentado.
-- Razonamiento: el nombre del repositorio incluye "Reasoning", pero no existe ninguna evidencia publicada que respalde capacidades de razonamiento multi-paso.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declara ninguna lista de idiomas).
-- Capacidades especiales (modo thinking, vision, audio, decodificacion especulativa): no disponible.
-
-Se recomienda tratar cualquier capacidad como no confirmada hasta realizar pruebas propias sobre los pesos.
+- Generación de texto conversacional en inglés con modo de razonamiento paso a paso (etiquetas think heredadas del destilado de R1).
+- Razonamiento matemático orientado a problemas algebraicos y simbólicos (Vieta, SymPy).
+- Generación y verificación de código, con énfasis declarado en análisis estático mediante AST.
+- Razonamiento lógico formal con verificación SMT (Z3).
+- Resolución de tareas de tipo ARC-AGI (razonamiento abstracto sobre rejillas).
+- Recuperación de información en contextos largos (BABILong).
+- Corrección autónoma de errores a nivel de paso, según el autor.
+- Soporte de tool calling y function calling: no disponible (no se menciona en la model card).
+- Soporte de agentes multi-paso: el autor menciona integración con Lean 4, scaffolds de SWE-bench y entornos interactivos ARC-AGI-3, sin detalles técnicos.
+- Capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no existe documentacion funcional, los siguientes escenarios son hipoteticos y estan condicionados a que las pruebas de validacion confirmen las capacidades correspondientes. No deben presentarse como usos recomendados por el autor.
-
-- Prototipado de razonamiento en local: si el modelo resulta ser de menos de 400 millones de parametros (coherente con el tamano del repositorio), podria ejecutarse en CPU o en una GPU de gama media para experimentar con cadenas de razonamiento cortas, siempre tras verificar la calidad de las salidas.
-- Clasificacion y extraccion de informacion: un modelo pequeno de este tipo podria emplearse en tareas de etiquetado de texto o extraccion de campos estructurados, con validacion humana del resultado.
-- Generacion de texto auxiliar en aplicaciones de bajo riesgo: borradores, resumentes cortos o reformulaciones, con revision posterior.
-- Investigacion sobre alineamiento y evaluacion de modelos: el artefacto puede servir como caso de estudio de repositorios publicados sin model card ni evaluacion, para analizar riesgos de trazabilidad.
-- Filtrado previo en pipelines de datos: uso como clasificador ligero para descartar contenido antes de procesarlo con un modelo mayor.
-- Educacion y experimentacion con Hugging Face: carga mediante `transformers` para practicar tecnicas de inferencia, cuantizacion y despliegue.
-
-En todos los casos, la ausencia de licencia declarada impide asumir permisos de uso comercial.
+- Tutoría de matemáticas simbólicas: el modelo puede resolver y explicar paso a paso problemas algebraicos y de cálculo, aprovechando el entrenamiento con verificadores SymPy y Vieta para reducir errores de cálculo intermedio.
+- Generación de código con revisión estática: integrado en un pipeline que valide la salida con un analizador AST, puede producir funciones y comprobar su estructura sintáctica antes de fusionarlas en un repositorio.
+- Asistente de depuración de C: dado su entrenamiento con AddressSanitizer, puede emplearse para proponer correcciones a errores de memoria en fragmentos de código C, siempre con validación humana posterior.
+- Razonamiento lógico formal: útil como generador de borradores de demostraciones o restricciones que luego se validan con Z3 o Lean 4 en un flujo híbrido.
+- Experimentación académica con RLVR: por su tamaño reducido y licencia permisiva, sirve como banco de pruebas para estudiar técnicas de refuerzo con recompensas verificables en una sola GPU.
+- Procesamiento de documentos largos: su herencia de Qwen2.5 permite manejar contextos de decenas de miles de tokens para tareas de resumen o extracción, aunque la ventana efectiva de este ajuste no está documentada.
+- Prototipado de agentes en entornos de bajo presupuesto: al caber en GPU de consumo, permite iterar sobre scaffolds de agentes sin costes de infraestructura elevados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye la seccion de evaluacion rellenada (aparece como `[More Information Needed]`) y la busqueda web realizada no ha devuelto ningun resultado relevante sobre el modelo: los enlaces devueltos corresponden a paginas genericas de YouTube y no guardan relacion con el artefacto.
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| Cualquier otra evaluacion | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las siguientes estimaciones son orientativas y se derivan exclusivamente del tamano del repositorio (0,7 GB), no de especificaciones confirmadas:
-
-- VRAM para inferencia: si los pesos estan en fp16/bf16, la carga del modelo ocuparia aproximadamente 0,7 GB; a ello habria que sumar la cache KV, cuyo tamano depende de una longitud de contexto desconocida. En cuantizacion de 4 bits, el peso podria reducirse a unos 200-350 MB, estimacion no confirmada.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM deberia ser suficiente para un modelo de esta clase; una RTX 3060, RTX 4060 o superior seria mas que adecuada. Para lotes grandes o contextos largos, una RTX 4090 o una A100 aportarian margen adicional.
-- Compatibilidad con GPU de consumo: probable en practicamente cualquier GPU de consumo moderna e incluso en CPU, siempre que el tamano real de parametros coincida con la estimacion.
-- Opciones de despliegue: al distribuirse en `safetensors` con libreria `transformers`, el modelo es cargable con la propia libreria y, previsiblemente, convertible a GGUF para llama.cpp u Ollama, o servir con vLLM o TGI. La etiqueta `endpoints_compatible` sugiere compatibilidad con los Inference Endpoints de Hugging Face. Ninguna de estas opciones ha sido verificada por el autor.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 3 GB en FP16 para los pesos del modelo base de 1.500 millones de parámetros, más el adaptador PEFT (1,3 GB en el repositorio, que incluye optimizador y estados de entrenamiento). En cuantización de 4 bits se puede reducir a unos 1-1,5 GB, aunque no se publican GGUF oficiales.
+- GPU recomendadas: Tesla T4 (la usada en el entrenamiento), RTX 3060 12 GB, RTX 4090, A100. Cabe holgadamente en cualquier GPU de consumo con 6 GB o más.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060 Ti, RTX 4090 y similares.
+- Opciones de despliegue: `transformers` con `peft` para cargar el adaptador sobre el modelo base; conversión manual a GGUF para llama.cpp u Ollama; vLLM y TGI son compatibles tras fusionar el adaptador con el modelo base (`merge_and_unload`).
+- Latencia y throughput estimados: no disponibles. En una T4, un modelo de 1.500 millones en FP16 suele generar del orden de 20-40 tokens por segundo, pero es una estimación genérica no verificada para este ajuste.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen los parametros, la longitud de contexto, el rendimiento y la licencia del modelo evaluado. A continuacion se incluye una tabla de referencia con modelos pequenos de proposito general ampliamente utilizados, que podrian ser alternativas si se confirma que SAM-AI-Reasoning-v2 pertenece a esa clase de tamano. Los datos de la columna del modelo evaluado figuran como no disponibles.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Samrish2009/SAM-AI-Reasoning-v2 | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 0 likes) |
-| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens | Apache 2.0 | Hugging Face, Ollama, vLLM |
-| Llama-3.2-1B-Instruct | 1,2 B | 128.000 tokens | Licencia comunitaria Llama 3.2 | Hugging Face, Ollama |
-| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 tokens | Apache 2.0 | Hugging Face, llama.cpp |
-
-La comparacion de rendimiento entre estos modelos y SAM-AI-Reasoning-v2 no puede realizarse con la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Nexis-v2 (SAM-AI-Reasoning-v2) | 1.500 M | no disponible | Apache 2.0 | Hugging Face, 62 descargas | Adaptador PEFT con GRPO/RLVR, sin benchmarks |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.500 M | 32.768 tokens | MIT | Hugging Face, ampliamente usado | Modelo base; benchmarks publicados por DeepSeek |
+| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens | Apache 2.0 | Hugging Face, muy popular | Base original, sin entrenamiento RL específico |
+| DeepSeek-R1-Distill-Qwen-7B | 7.000 M | 32.768 tokens | MIT | Hugging Face | Misma familia, mayor capacidad a costa de más VRAM |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla por defecto sin rellenar, por lo que no hay informacion verificable sobre arquitectura, datos de entrenamiento ni uso previsto.
-- Sesgos conocidos: no disponible. Al desconocerse la composicion del dataset, no puede evaluarse el sesgo, pero debe asumirse un riesgo no cuantificado.
-- Riesgo de alucinacion: no evaluado. En modelos pequenos sin ajuste por instrucciones documentado, la tasa de alucinacion y de salidas incoherentes suele ser elevada; se recomienda validacion humana en cualquier flujo de produccion.
-- Limitaciones de contexto e idioma: no disponible. No se declara ninguna lista de idiomas soportados ni longitud de contexto maxima.
-- Licencia: no disponible. La ausencia de licencia explicita implica que no puede asumirse permiso de uso comercial ni de redistribucion; conviene contactar con el autor antes de cualquier uso productivo.
-- Ausencia de traccion: 0 descargas y 0 likes en el momento de la consulta, sin comunidades de usuarios que hayan validado el artefacto.
-- Trazabilidad: el autor no ha publicado repositorio, paper ni demo, y la busqueda web no ha encontrado referencias externas al modelo.
-- Riesgo de seguridad: los pesos en `safetensors` conllevan menor riesgo de ejecucion de codigo arbitrario que los formatos basados en pickle, pero persiste el riesgo de contenido sesgado o inapropiado en las salidas.
-- Fechas de metadatos anomalas: los campos de creacion y actualizacion indican 2026, lo que dificulta situar temporalmente el artefacto.
+- No hay benchmarks publicados: las capacidades declaradas (verificación formal, cero alucinación) no están respaldadas por evaluaciones independientes.
+- El modelo solo declara inglés; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- Riesgo de alucinación persistente: aunque el entrenamiento use verificadores deterministas, en inferencia no se ejecutan esos verificadores, por lo que la salida puede contener errores no detectados.
+- La afirmación de "zero hallucination" de la model card es una declaración de marketing, no un resultado medido.
+- El repositorio contiene un adaptador PEFT, no pesos completos: requiere cargar el modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` por separado.
+- La model card mezcla nombres (Nexis-v2, SAM-AI-Reasoning-v2, Parallax) y menciona integraciones (Lean 4, SWE-bench, ARC-AGI-3) sin documentación técnica que las respalde.
+- Adopción muy baja (62 descargas, 0 likes): no hay evidencia de la comunidad sobre su calidad o estabilidad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base tiene licencia MIT, compatible; conviene revisar los términos del destilado de DeepSeek antes de desplegar en producción.
+- El entrenamiento en dos T4 con alquiler por API sugiere un presupuesto limitado; es probable que el ajuste sea superficial respecto al modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Samrish2009/SAM-AI-Reasoning-v2
-- Referencia citada en los tags (plantilla de Hu
+- Hugging Face: https://huggingface.co/Samrish2009/SAM-AI-Reasoning-v2
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- Modelo original Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Repositorio DeepSeek-R1: https://github.com/deepseek-ai/DeepSeek-R1
+- Paper de DeepSeek-R1: https://arxiv.org/abs/2501.12948
+- Documentación de PEFT: https://huggingface.co/docs/peft
+- Paper de GRPO (DeepSeekMath): https://arxiv.org/abs/2402.03300

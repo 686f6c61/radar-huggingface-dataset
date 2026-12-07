@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Parakeet Ultra es un modelo de reconocimiento automático del habla (ASR) desarrollado por Moondream, obtenido mediante post-entrenamiento sobre el modelo NVIDIA parakeet-tdt-0.6b-v3. Mantiene la misma arquitectura TDT (Token-and-Duration Transducer), el mismo tokenizador y el mismo conjunto de 25 idiomas europeos, pero con tasas de error inferiores según su autor. Esta ficha describe concretamente la conversión a formato ggml publicada por el usuario s1lvrn0, pensada para ejecutarse con el runtime Parakeet de whisper.cpp en CPU y dispositivos móviles sin dependencias de Python.
+Parakeet Ultra GGML es una conversión al formato ggml del modelo de reconocimiento automático del habla Parakeet Ultra, desarrollado por Moondream como un post-entrenamiento de NVIDIA parakeet-tdt-0.6b-v3. El modelo mantiene la misma arquitectura TDT (Token-and-Duration Transducer), el mismo tokenizador y las mismas 25 lenguas europeas que su base, pero con tasas de error menores. Esta conversión concreta, publicada por el usuario s1lvrn0, lo empaqueta para el runtime Parakeet de whisper.cpp, lo que permite ejecutarlo en CPU y dispositivos móviles sin dependencias de Python.
 
-El artefacto es un único fichero de 668.757.119 bytes (aproximadamente 0,7 GB) con cuantización q8_0 en las matrices grandes y float32 en el resto. Está diseñado como reemplazo directo del fichero `ggml-parakeet-tdt-0.6b-v3-q8_0.bin` de ggml-org/parakeet-GGUF: mismo diseño de tensores, mismo tamano y misma velocidad. Requiere whisper.cpp v1.9.5 o posterior y se invoca mediante el binario `parakeet-cli`.
+La relevancia de esta ficha radica en que ofrece inferencia de ASR de calidad en hardware modesto: el archivo ggml cuantizado a q8_0 ocupa unos 669 MB y es un reemplazo directo del fichero v3 de ggml-org/parakeet-GGUF, con el mismo diseño, tamano y velocidad. Ademas, el repositorio incluye binarios del encoder compilados para las NPU de Qualcomm Snapdragon y MediaTek Dimensity, lo que habilita aceleración en telefonos de gama alta.
 
-Su relevancia radica en que permite desplegar un modelo ASR multilingüe de calidad en hardware sin GPU, algo poco habitual en la categoría. No obstante, conviene senalar que el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y que las pruebas publicadas por el autor son informales y de muestra reducida; los benchmarks formales deben consultarse en la model card de Moondream.
+El modelo resuelve transcripción multilingüe en 25 idiomas europeos con un encoder de aproximadamente 0,6 mil millones de parametros, y su licencia CC-BY-4.0 permite uso comercial con atribución. Es relevante ahora porque combina un modelo base reciente con un ecosistema de despliegue maduro (whisper.cpp) y soporte de NPU móvil, algo poco habitual en ASR open source.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer), heredada de NVIDIA parakeet-tdt-0.6b-v3 |
-| Parametros totales | aproximadamente 0,6 mil millones (derivado del nombre del modelo base; no confirmado en la informacion disponible) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo ASR; el limite practico lo fija el runtime de whisper.cpp) |
-| Tipos de cuantizacion | q8_0 en matrices grandes, float32 en el resto; unico fichero publicado |
-| Idiomas soportados | en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt (25 idiomas) |
+| Arquitectura | TDT (Token-and-Duration Transducer), encoder + decoder + joint; post-entrenada desde NVIDIA parakeet-tdt-0.6b-v3 |
+| Parametros totales | aproximadamente 0,6 mil millones (heredado de parakeet-tdt-0.6b-v3) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana fija de 1320 frames (13,2 s) en los binarios NPU; en ggml, ventana gestionada por whisper.cpp |
+| Tipos de cuantizacion | q8_0 (matrices grandes) con resto en float32; fp16 en binarios NPU |
+| Idiomas soportados | en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt (25 lenguas europeas) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ggml (`.bin`) para whisper.cpp; el original esta en safetensors (`ParakeetForTDT`) |
-| Tamano del fichero | 668.757.119 bytes |
-| SHA-256 | `0ec111f8124874c0ec43fe263ae84043e3ee7b2049fd37539ab55be6e1cf8b7b` |
-| Runtime | whisper.cpp v1.9.5 o posterior (binario `parakeet-cli`) |
-| Modelo base | moondream/parakeet-ultra (commit `73175eb7aeb0d82f1e2a6b53b3aabc10a90bcd0b`) |
+| Formato de pesos | ggml binario (`.bin`), QNN context binary (`.bin`), LiteRT/TFLite (`.tflite`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la TDT de NVIDIA parakeet-tdt-0.6b-v3, sin cambios estructurales: mismo tokenizador (8.192 de 8.192 piezas verificadas como identicas) y mismo conjunto de hiperparametros. Parakeet Ultra es un modelo post-entrenado por Moondream sobre esa base, con tasas de error inferiores segun su model card. No se dispone en la informacion proporcionada de detalles sobre el volumen de datos, la composicion del dataset ni si se empleo RLHF o DPO en ese post-entrenamiento.
+El modelo sigue la arquitectura TDT de NVIDIA parakeet-tdt-0.6b-v3: un encoder que procesa frames de audio, un decoder autorregresivo y una red joint que predice tokens y duraciones. Parakeet Ultra es un post-entrenamiento de ese modelo base, con la misma arquitectura y tokenizador (8.192 de 8.192 piezas verificadas), pero con tasas de error menores segun el autor. No se dispone de detalles sobre el dataset de post-entrenamiento, el numero de tokens ni si se empleo RLHF o DPO; esa informacion no esta disponible en la model card.
 
-La conversion a ggml no implico reentrenamiento alguno. El script `convert_hf_to_ggml.py` (con `ggml_parakeet.py`, solo numpy) usa el fichero v3 convertido como plantilla: conserva su cabecera (hiperparametros, banco de filtros mel, ventana, duraciones TDT, vocabulario) y sustituye cada tensor por el de Parakeet Ultra, emparejado por nombre y verificado por forma. Ademas, las puertas LSTM de la red de prediccion se reordenan de (i, f, g, o) de PyTorch a (i, f, o, g), que es lo que espera whisper.cpp, y se omite la cabeza de actividad de voz (6 tensores) porque el runtime no la utiliza. Como comprobacion, cada tensor del resultado correlaciona con el de v3 en 0,95 o mas (718 de 721 por encima de 0,99).
+La conversión a ggml reutiliza el fichero v3 como plantilla: conserva la cabecera (hiperparametros, filtro mel, ventana, duraciones TDT, vocabulario) y sustituye cada tensor por el de Parakeet Ultra, verificado por nombre y forma, con una correlación mínima de 0,95 respecto a v3. Las matrices grandes se cuantizan a q8_0 y el resto se mantiene en float32. Las puertas LSTM de la red de predicción se reordenan de (i, f, g, o) a (i, f, o, g) para whisper.cpp, y se omite la cabeza de actividad de voz (6 tensores) porque whisper.cpp no la usa. Los binarios NPU son solo el encoder, exportado a ONNX y compilado a QNN (Snapdragon) o convertido con LiteRT Torch 0.10 y compilado con el plugin de MediaTek (Dimensity), en fp16. En MediaTek, la mascara se pasa como tres entradas float (660, 330 y 165 frames) y LayerNorm normaliza por el valor máximo de cada frame para evitar desbordamiento en fp16. No se reentrenó nada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) en 25 idiomas europeos.
-- Manejo de audio multilingüe y cambios de idioma dentro de una misma grabación, con mejoras notables frente a v3 en las pruebas del autor.
-- Salida con marcas de tiempo y puntuaciones de confianza por palabra (la confianza media reportada sube de 0,84-0,91 en v3 a 0,96-0,98 en Ultra).
-- Ejecución en CPU pura y en dispositivos móviles, sin Python ni GPU.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente ASR.
-- No dispone de modo thinking, visión ni audio generativo; la entrada es audio y la salida es texto.
+- Reconocimiento automático del habla (ASR) en 25 lenguas europeas, incluyendo espanol, ingles, aleman, frances, italiano, portugues, ruso, ucraniano y lenguas eslavas, balticas, nordicas y del sureste europeo.
+- Transcripción de audio con ventana fija de 13,2 s en los binarios NPU; en ggml, la segmentación la gestiona whisper.cpp.
+- Ejecución en CPU sin Python mediante whisper.cpp (v1.9.5 o posterior) con el binario `parakeet-cli`.
+- Aceleración en NPU de Qualcomm Snapdragon 8 Elite (SM8750), 8 Gen 2 (SM8550), 8 Elite Gen 5 (SM8850) y 8 Gen 3 (SM8650), con runtime QNN 2.50 o posterior.
+- Aceleración en NPU de MediaTek Dimensity 9300/9300+ (MT6989) y 9400/9400+ (MT6991) con LiteRT 2.3.0 y su libreria de despacho MediaTek.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente de ASR.
+- No es multimodal mas alla del audio de entrada; no procesa vision ni genera audio.
 
 ## Casos de uso
 
-- Transcripción de notas de voz en movil: el modelo esta pensado para ejecutarse en CPU de telefonos (probado en un Samsung Galaxy S25 con Snapdragon 8 Elite y 6 hilos) y transcribir grabaciones personales sin enviar audio a la nube, lo que reduce latencia y preserva la privacidad.
-- Subtitulado de reuniones multilingües: al soportar 25 idiomas y cambios de idioma dentro de una grabación, puede generar subtítulos de sesiones donde los participantes alternan entre ingles, espanol, frances, aleman o italiano.
-- Actas y resúmenes de entrevistas: la transcripción con marcas de tiempo y confianza por palabra permite alimentar posteriores pipelines de resumen y segmentación por hablante (diarización externa).
-- Atención al cliente con grabaciones: transcripción batch de llamadas para análisis de calidad y cumplimiento, ejecutable en servidores sin GPU gracias a su tamano de 0,7 GB.
-- Investigación lingüística en lenguas europeas de bajos recursos: cubre croata, esloveno, letón, lituano, estonio, maltes y otros idiomas poco representados en modelos ASR de gran tamano.
-- Despliegue en dispositivos embebidos o edge: el formato ggml y la ejecución sin Python permiten integrarlo en aplicaciones de escritorio, kioscos o sistemas empotrados con requisitos mínimos de memoria.
-- Preprocesado de corpus de audio para entrenamiento de otros modelos: transcripción rápida y local de grandes volúmenes de audio antes de anotación humana.
+- Transcripcion de reuniones y notas de voz en movil: el archivo ggml q8_0 de 669 MB cabe en almacenamiento de telefono y se ejecuta en CPU con whisper.cpp, permitiendo transcribir grabaciones sin conexion en cualquiera de las 25 lenguas soportadas.
+- Subtitulado automatico de video en produccion: al ser un reemplazo directo del fichero v3 de ggml-org, se integra en pipelines existentes de whisper.cpp sin cambios de codigo, generando subtitulos en espanol, ingles, aleman, frances, etc.
+- Asistentes de voz en dispositivos embebidos: los binarios NPU para Snapdragon y Dimensity permiten ejecutar el encoder en la NPU del telefono (13,2 s de ventana, fp16) y delegar mel y decoder en el fichero ggml, reduciendo consumo y latencia en comparacion con CPU sola.
+- Transcripcion de llamadas de atencion al cliente: el modelo cubre las principales lenguas europeas, lo que permite un mismo despliegue para mercados de la UE sin cambiar de modelo por idioma.
+- Investigacion en ASR multilingue: al estar bajo CC-BY-4.0 y con pesos abiertos, sirve para evaluar el post-entrenamiento de Moondream frente a la base NVIDIA v3 en las mismas condiciones de hardware.
+- Archivado y busqueda de audio en servidores sin GPU: el formato ggml corre en CPU, lo que permite indexar grandes volumenes de audio en infraestructura sin aceleradores, siempre que se acepte la ventana de 13,2 s por segmento en NPU o la segmentacion de whisper.cpp en CPU.
+- Aplicaciones de accesibilidad: transcripcion en tiempo real de conversaciones para personas con discapacidad auditiva en telefonos de gama alta con NPU compatible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks formales en la informacion disponible. La model card de este repositorio incluye únicamente pruebas informales del autor sobre un Samsung Galaxy S25 (Snapdragon 8 Elite, CPU, 6 hilos), comparando con el fichero v3:
-
-| Metrica | v3 | Parakeet Ultra |
-|---|---|---|
-| Tramos escritos en ingles en lugar de portugues (tres notas de 1:43 a 19 min) | 11, 7, 3 | 0, 0, 0 |
-| Confianza media por palabra | 0,84-0,91 | 0,96-0,98 |
-| Grabaciones multilingües (10, alternando ingles con PT/ES/FR/DE/IT): tramos con 80 % o mas de palabras correctas | 25 de 29 | 29 de 29 |
-| Tiempo para 9,5 / 19 min de audio | 46 / 106 s | 50 / 106 s |
-
-El propio autor advierte que son pruebas pequenas e informales y remite a la model card de Moondream para los benchmarks formales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que Parakeet Ultra tiene "tasas de error menores" que parakeet-tdt-0.6b-v3, pero no proporciona cifras de WER, MMLU, HumanEval ni GSM8K (no aplicables a ASR). No se inventan numeros.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el uso previsto; el modelo esta disenado para CPU. El fichero ocupa aproximadamente 0,7 GB en disco y una cantidad similar de RAM al cargarse.
-- GPU: no se documenta soporte GPU para este runtime; el caso de uso declarado es CPU y moviles.
-- CPU: probado en un Snapdragon 8 Elite con 6 hilos; se espera funcionamiento en CPU x86-64 y ARM modernos, aunque no se publican requisitos mínimos.
-- Cabe en cualquier dispositivo consumer con al menos 1 GB de memoria libre para el modelo, incluyendo telefonos de gama alta y mini-PC.
-- Despliegue: whisper.cpp v1.9.5 o posterior mediante `./build/bin/parakeet-cli -m ggml-parakeet-ultra-q8_0.bin -f speech.wav`. No se mencionan vLLM, TGI, Ollama ni llama.cpp para este artefacto.
-- Latencia y throughput medidos por el autor: 50 s para 9,5 min de audio y 106 s para 19 min en el dispositivo citado, es decir, aproximadamente 10-11x mas rápido que tiempo real en ese hardware.
+- VRAM estimada para inferencia: no aplica en el fichero ggml, que corre en CPU; el archivo q8_0 ocupa 668.757.119 bytes (unos 669 MB) en disco y un consumo de RAM del mismo orden.
+- GPU recomendadas: no se documenta soporte GPU para el runtime Parakeet de whisper.cpp en la informacion disponible; el modelo esta pensado para CPU y NPU movil.
+- Cabe en GPU consumer: no hay datos de despliegue en GPU consumer; el enfasis es CPU y NPU de telefono.
+- Opciones de despliegue: whisper.cpp v1.9.5 o posterior con `parakeet-cli`; runtime QNN 2.50 o posterior para los binarios Snapdragon; LiteRT 2.3.0 con plugin MediaTek para los `.tflite` de Dimensity.
+- Latencia y throughput estimados: no disponibles. El autor afirma que el fichero ggml tiene "la misma velocidad" que el v3 de ggml-org, pero sin cifras concretas.
+- Los binarios NPU son especificos de chip: SM8750, SM8550, SM8850, SM8650, MT6989 y MT6991; no funcionan en otros SoC.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Parakeet Ultra ggml (esta ficha) | aprox. 0,6 B | 25 europeos | ggml / whisper.cpp | CC-BY-4.0 | Post-entrenado por Moondream; q8_0; 0,7 GB |
-| parakeet-tdt-0.6b-v3 (ggml-org) | aprox. 0,6 B | 25 europeos | ggml / whisper.cpp | CC-BY-4.0 | Base de la que deriva; mismas dimensiones y velocidad; peor confianza y mas cambios de idioma en las pruebas del autor |
-| parakeet-tdt-0.6b-v3 (NVIDIA, safetensors) | aprox. 0,6 B | 25 europeos | safetensors / Transformers | CC-BY-4.0 | Requiere Python y `ParakeetForTDT`; sin conversión a ggml |
-| Whisper (variantes de OpenAI) | 0,039 B a 1,55 B | decenas | multiples (incl. ggml) | MIT | Alternativa ampliamente soportada en whisper.cpp; no se dispone de comparación de rendimiento en la informacion proporcionada |
+| Parakeet Ultra GGML (este) | ~0,6 B | 13,2 s por ventana en NPU; gestionada por whisper.cpp en ggml | 25 europeos | CC-BY-4.0 | ggml, QNN, TFLite |
+| NVIDIA parakeet-tdt-0.6b-v3 | ~0,6 B | no disponible | 25 europeos | CC-BY-4.0 | safetensors (Transformers) |
+| Moondream parakeet-ultra | ~0,6 B | no disponible | 25 europeos | CC-BY-4.0 | safetensors |
+| OpenAI Whisper (referencia de categoria) | 0,039 B a 1,55 B segun variante | 30 s por ventana | ~99 idiomas | MIT | multiples |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con Whisper u otros modelos ASR en la informacion proporcionada.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos. Frente a Whisper, Parakeet Ultra cubre menos idiomas pero esta optimizado para lenguas europeas y ofrece despliegue en NPU movil, algo que Whisper no documenta en esta informacion.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente ASR: no genera texto libre, no razona, no usa herramientas y no procesa imágenes.
-- Las pruebas de calidad publicadas son informales, con pocas grabaciones y un solo dispositivo; no sustituyen a una evaluación con WER sobre corpus estándar.
-- El repositorio tiene 0 descargas y 0 likes, y no está afiliado ni respaldado por Moondream ni por NVIDIA; es una conversión de terceros.
-- La cabeza de actividad de voz se ha eliminado en la conversión, por lo que no hay detección de voz integrada en este fichero.
-- La licencia CC-BY-4.0 permite uso comercial, pero exige atribución a Moondream y a NVIDIA y la indicación de los cambios realizados; conviene revisar los términos exactos antes de distribuir derivados.
-- Riesgo de alucinación y de traducción espuria en audio ruidoso o con acentos no cubiertos; el autor documenta precisamente ese fallo (tramos en ingles en audio portugues) en la versión v3.
-- Cobertura limitada a 25 idiomas europeos; no incluye arabe, chino, japones, coreano ni lenguas no europeas.
-- Dependencia de una versión concreta del runtime (whisper.cpp v1.9.5 o posterior); versiones anteriores no reconocerán el formato.
-- No se documentan sesgos demográficos ni lingüísticos específicos en la informacion disponible.
+- Solo cubre 25 lenguas europeas; no soporta idiomas fuera de esa lista, a diferencia de Whisper.
+- Ventana fija de 13,2 s en los binarios NPU; audios mas largos requieren segmentacion externa.
+- Los binarios NPU son especificos de chip y runtime: un archivo SM8750 no funciona en SM8550 ni en MediaTek, y viceversa.
+- Los binarios para SM8850 y SM8650 solo se verificaron en telefonos alojados de Qualcomm AI Hub, no en dispositivos fisicos, segun el autor.
+- La primera subida de los `.tflite` de MediaTek carecia de la libreria de despacho y "no escribia nada util"; hay que usar la version corregida.
+- Riesgo de alucinacion en ASR: como todo modelo de transcripcion, puede generar texto plausible en segmentos con ruido o silencio; no se documentan mitigaciones.
+- Sesgos: no se documentan sesgos conocidos por idioma, acento o dominio en la model card.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion a Moondream y NVIDIA; el repositorio no esta afiliado ni respaldado por ellos.
+- La cabeza de actividad de voz se omite en la conversion ggml, por lo que no hay deteccion de voz integrada en ese fichero.
+- No es un modelo de lenguaje general: no sirve para generacion de texto, codigo, matematicas ni agentes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/s1lvrn0/parakeet-ultra-ggml
-- Modelo base (Moondream): https://huggingface.co/moondream/parakeet-ultra
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Conversión oficial de referencia (ggml-org): https://huggingface.co/ggml-org/parakeet-GGUF
-- whisper.cpp: https://github.com/ggml-org/whisper.cpp
-- Moondream: https://moondream.ai
+- Modelo base Moondream Parakeet Ultra: https://huggingface.co/moondream/parakeet-ultra
+- Modelo NVIDIA parakeet-tdt-0.6b-v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Repositorio whisper.cpp: https://github.com/ggml-org/whisper.cpp
+- Ficheros v3 de referencia ggml-org: https://huggingface.co/ggml-org/parakeet-GGUF
+- Proyecto Whiscribe (herramientas NPU): https://github.com/s1lvrn/Whiscribe
 - Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
+- Web de Moondream: https://moondream.ai

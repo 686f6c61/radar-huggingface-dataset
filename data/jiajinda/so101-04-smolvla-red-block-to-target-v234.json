@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 63,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 450046176,
   "parameters_human": "450.0M",
@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "jiajinda/red-block-to-target-v3 · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/jiajinda/red-block-to-target-v3",
-      "snippet": "Models trained or fine-tuned on jiajinda/red-block-to-target-v3 jiajinda/so101-03-pi05-red-block-to-target-v234 Robotics •Updated about 2 hours ago"
-    },
-    {
-      "title": "JulianRHuggingFace/so101_smolvla_model · Hugging Face",
-      "url": "https://huggingface.co/JulianRHuggingFace/so101_smolvla_model",
-      "snippet": "Model Card for smolvla SmolVLA is a compact, efficient vision-language-action model that achieves competitive performance at reduced computational costs and can be deployed on consumer-grade hardware. This policy has been trained and pushed to the Hub using LeRobot. See the full documentation at LeRobot Docs."
-    }
-  ]
+  "sources": []
 }

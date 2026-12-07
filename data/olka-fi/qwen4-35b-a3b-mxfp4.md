@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MXFP4 es una cuantización de solo pesos (weight-only) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario olka-fi. El modelo base es un transformer disperso de tipo Mixture-of-Experts (MoE) con capacidades de imagen-a-texto, desarrollado por el equipo Qwen de Alibaba. Esta versión reduce el checkpoint de aproximadamente 114 GB en bf16 a unos 66 GB aplicando cuantización MXFP4 únicamente a los expertos enrutados del bloque MoE, manteniendo el resto de los pesos en bf16 sin alteración.
+Qwen4-35B-A3B-MXFP4 es una cuantizacion del modelo multimodal Qwen4-35B-A3B desarrollada por el usuario olka-fi, pensada especificamente para su despliegue en vLLM. El modelo base, de arquitectura MoE con 56.800 millones de parametros totales y aproximadamente 3.000 millones activos por token, es capaz de procesar entradas de imagen y texto (pipeline image-text-to-text) y combina mecanismos de atencion completa, atencion lineal tipo Mamba y tablas de embedding n-gram por capa (PLE).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamaño en hardware con memoria unificada limitada, como una NVIDIA DGX Spark (GB10), manteniendo una calidad cercana al original: el error relativo de pesos medido en los expertos cuantizados es de aproximadamente un 11,5 % (similitud coseno de 0,993). El modelo conserva el pipeline image-text-to-text, por lo que mantiene la torre de visión intacta en bf16.
+La aportacion de esta version es una receta de cuantizacion selectiva: los expertos enrutados del MoE (unos 32.000 millones de parametros distribuidos en 40 capas y 256 expertos) se almacenan en MXFP4 con solo pesos cuantizados (activaciones en 16 bits), mientras que las tablas PLE se toman en FP8 E4M3 directamente del checkpoint oficial FP8 de Qwen. El resto de componentes (atencion, shared experts, routers, torre de vision, lm_head, embeddings) permanece en bf16 sin modificar.
 
-El checkpoint se distribuye en formato compressed-tensors (`mxfp4-pack-quantized`), generado con llm-compressor 0.15.0 y pensado para servirse con vLLM mediante una imagen específica (`vllm/vllm-openai:qwen4`), ya que el soporte de Qwen4 aún no está en una release estable de vLLM. La licencia es Apache 2.0, igual que el modelo base.
+El resultado es un checkpoint de 45,9 GB frente a los 60,2 GB del FP8 oficial y los aproximadamente 114 GB del bf16. En una DGX Spark (GB10) decodifica entre 1,2 y 1,7 veces mas rapido que el FP8 oficial, lo que lo convierte en una opcion atractiva para servir el modelo en hardware con memoria limitada sin renunciar a la ventana de contexto completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con atención completa y lineal (Mamba), hiper-conexiones, torre de visión y cabeza MTP; cuantización MXFP4A16 en expertos enrutados |
-| Parametros totales | 56.823.261.843 (dato real de safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (según denominación A3B del modelo base) |
-| Longitud de contexto | 32.768 tokens en la configuración de servicio recomendada (`--max-model-len 32768`) |
-| Tipos de cuantizacion | MXFP4A16: pesos FP4 (E2M1) en grupos de 32 con escalas E8M0 compartidas; activaciones en 16 bits; solo expertos enrutados cuantizados |
+| Arquitectura | Transformer MoE hibrido (atencion completa + atencion lineal tipo Mamba, hyper-connections, tablas PLE n-gram, torre de vision) |
+| Parametros totales | 56.823.261.843 |
+| Parametros activos | Aproximadamente 3.000 millones (MoE, 40 capas x 256 expertos) |
+| Longitud de contexto | 32.768 tokens en la configuracion de servicio recomendada; capacidad de KV cache de 1,12M tokens en GB10 con `--gpu-memory-utilization 0.90` |
+| Tipos de cuantizacion | MXFP4 (E2M1, grupos de 32, escalas E8M0) en expertos enrutados; FP8 E4M3 en tablas PLE; bf16 en el resto |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato compressed-tensors (`mxfp4-pack-quantized`); repo de 66,4 GB |
+| Formato de pesos | safetensors con formato compressed-tensors (`mxfp4-pack-quantized`); requiere vLLM, no compatible con transformers estandar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina atención completa con atención lineal de tipo Mamba, hiper-conexiones, una torre de visión para entrada de imágenes y una cabeza MTP (multi-token prediction) para decodificación especulativa. La capa MoE contiene 40 capas con 256 expertos enrutados cada una, además de expertos compartidos, routers y tablas de embedding n-gram por capa (PLE) de aproximadamente 41 GB. Esta cuantización afecta exclusivamente a las proyecciones gate, up y down de los expertos enrutados (unos 32B parámetros), dejando en bf16 el `lm_head`, los `embed_tokens`, las tablas PLE, la atención completa y lineal (incluido el indexador QSA), los expertos compartidos, los routers, las hiper-conexiones, las conv1d, la torre de visión y la cabeza MTP.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas y 256 expertos enrutados por capa, combinando atencion completa con atencion lineal tipo Mamba (state blocks), hyper-connections y un cabezal MTP (multi-token prediction) para decodificacion especulativa. Incorpora ademas una torre de vision para entradas image-text-to-text y tablas de embedding n-gram por capa (PLE) con 128 shards de 1,25 millones de filas y 128 dimensiones cada uno.
 
-El proceso de cuantización es data-free (sin conjunto de calibración) mediante redondeo al más cercano, ejecutado con `llmcompressor.model_free_ptq`. No se documenta en la información disponible el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO). La innovación técnica destacable es la preservación bit a bit de todos los pesos sensibles a la calidad y la conversión del almacenamiento de expertos de tensores 3D fusionados a tensores por experto (`experts.{i}.gate_proj`, etc.).
+La cuantizacion de esta version se aplico con llm-compressor mediante `model_free_ptq` y el esquema MXFP4A16, sin datos de calibracion (round-to-nearest). Los expertos enrutados ocupan unos 17 GB y presentan un error relativo de pesos del 11,5% (similitud coseno 0,993). Las tablas PLE se copian byte a byte del checkpoint FP8 oficial de Qwen (error relativo por fila del 2,6%) y se cargan en vLLM mediante la clave de configuracion `text_config.ple_embedding_dtype = "float8_e4m3fn"`. El resto de pesos permanece identico al bf16 original. No se dispone de informacion sobre el volumen de tokens de entrenamiento ni sobre las fases de RLHF o DPO del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto), según el pipeline image-text-to-text.
-- Razonamiento matemático: obtiene 95,5 en GSM8K sin modo thinking, lo que evidencia capacidad de resolución de problemas aritméticos.
-- Modo thinking configurable: el servicio admite `--reasoning-parser qwen4` y el parámetro `reasoning_effort` (la evaluación se hizo con `none`).
-- Tool calling / function calling: soportado vía `--tool-call-parser qwen4` en vLLM.
-- Decodificación especulativa con la cabeza MTP (hasta 3 tokens especulativos, con compartición de índice entre iteraciones).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Procesamiento de imágenes a través de la torre de visión conservada en bf16.
+- Generacion de texto y razonamiento multi-paso, con modo de pensamiento (thinking) configurable via `reasoning_effort`.
+- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text) gracias a la torre de vision integrada.
+- Generacion de codigo y resolucion de problemas matematicos, con soporte de decodificacion especulativa MTP para acelerar la generacion.
+- Tool calling y function calling nativos, con parser dedicado (`--tool-call-parser qwen4`).
+- Soporte de agentes y razonamiento multi-turno con contexto largo (hasta 32.768 tokens en la configuracion recomendada).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Razonamiento con etiquetas think y parser de razonamiento especifico (`--reasoning-parser qwen4`).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32.768 tokens, suficiente para historiales largos e instrucciones de negocio extensas, con tool calling para consultar sistemas internos.
-- Asistente multimodal de documentación: al aceptar imagen y texto, puede extraer información de capturas, diagramas o formularios y responder preguntas sobre ellos, manteniendo la torre de visión intacta en bf16.
-- Razonamiento matemático y financiero: su rendimiento de 95,5 en GSM8K lo hace adecuado para cálculo de presupuestos, validación de facturas o resolución de problemas cuantitativos en pipelines automatizados.
-- Agentes multi-paso con herramientas: la combinación de tool calling, modo thinking y decodificación especulativa permite construir agentes que planifican, invocan APIs y verifican resultados con latencia reducida.
-- Despliegue en hardware de borde o estación de trabajo: con unos 22 GiB de pesos en GPU y 66 GB de repo, puede servirse en una DGX Spark (GB10) o en GPUs con memoria unificada, habilitando inferencia local de un MoE de 35B.
-- Generación de código asistida con contexto largo: la ventana de 32k permite incluir repositorios o módulos completos en el prompt, y el tool calling facilita integraciones con linters o ejecutores de tests.
-- Prototipado de investigación en cuantización: sirve como referencia para estudiar el impacto de MXFP4 en expertos MoE, dado que el resto de pesos permanece en bf16 y permite aislar el efecto de la cuantización.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32.768 tokens y tool calling para consultar sistemas internos (pedidos, incidencias, estado de cuenta) sin perder el hilo de la conversacion.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o explicacion de errores, con la ventaja de que el checkpoint de 45,9 GB cabe en GPUs de gama alta con memoria unificada.
+- Analisis de documentos con imagenes: al ser image-text-to-text, puede extraer informacion de facturas, capturas o diagramas y responder preguntas sobre ellos en un mismo flujo.
+- Razonamiento matematico asistido: con modo thinking activado y decodificacion especulativa MTP, es adecuado para resolver problemas tipo GSM8K en entornos de evaluacion o tutoria automatizada.
+- Despliegue en hardware de borde o estaciones de trabajo: la reduccion a 23,8 GiB de pesos en GPU permite servir el modelo en una DGX Spark (GB10) con KV cache de 1,12M tokens, habilitando asistentes locales con contexto largo.
+- Agentes autonomos multi-paso: la combinacion de tool calling, contexto largo y modo de razonamiento permite construir agentes que planifican, ejecutan herramientas y verifican resultados en dominios como operaciones o soporte tecnico.
+- Procesamiento por lotes de alto rendimiento: con 16 peticiones concurrentes alcanza 380 tok/s de salida total en GB10, adecuado para tareas de sintesis, clasificacion o extraccion a gran escala.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Este modelo |
-|---|---|
-| GSM8K (test completo, 1.319 preguntas, sin thinking, greedy, 0-shot) | 95,5 (1.260/1.319) |
+Rendimiento medido en una DGX Spark (GB10) con `vllm/vllm-openai:qwen4`, MTP activado (3 tokens especulativos), prompts GSM8K y 512 tokens generados por peticion (greedy, thinking off):
 
-Throughput medido en una DGX Spark (GB10) con `vllm/vllm-openai:qwen4`, prompts de GSM8K y 512 tokens generados:
+| Peticiones concurrentes | FP8 oficial: decode por peticion | FP8 oficial: salida total | Este modelo: decode por peticion | Este modelo: salida total | Aceleracion |
+|---|---|---|---|---|---|
+| 1 | 46,8 tok/s | 45 tok/s | 57,4 tok/s | 57 tok/s | 1,23x |
+| 4 | 27,4 tok/s | 106 tok/s | 43,7 tok/s | 163 tok/s | 1,54x |
+| 16 | 14,3 tok/s | 221 tok/s | 24,6 tok/s | 380 tok/s | 1,72x |
 
-| Peticiones concurrentes | Decodificación por petición sin MTP | Salida total sin MTP | Decodificación por petición con MTP (3 tokens) | Salida total con MTP | Aceleración | Tokens aceptados por paso |
-|---|---|---|---|---|---|---|
-| 1 | 34,5 tok/s | 34 tok/s | 59,4 tok/s | 58 tok/s | 1,72× | 2,92 |
-| 4 | 30,3 tok/s | 120 tok/s | 43,6 tok/s | 168 tok/s | 1,39× | 2,93 |
-| 16 | 18,2 tok/s | 289 tok/s | 24,5 tok/s | 372 tok/s | 1,29× | 2,85 |
-
-Tiempo hasta el primer token: 83, 188 y 405 ms sin MTP; 132, 204 y 444 ms con MTP para 1, 4 y 16 peticiones concurrentes. No se han publicado resultados de benchmarks del modelo base en la información disponible.
+- Aceptacion MTP: 2,9 tokens por paso de media.
+- Time to first token (1, 4 y 16 peticiones): 141, 202 y 422 ms para este modelo; 201, 308 y 564 ms para el FP8 oficial.
+- Sin MTP: 34,5 tok/s para una peticion y 289 tok/s totales con 16 peticiones.
+- Evaluacion GSM8K: split de test completo (1.319 preguntas), thinking off, greedy, 0-shot, maximo 1.024 tokens de salida; los resultados numericos no estan disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 22 GiB de pesos en GPU con los expertos en MXFP4 y el resto en bf16; el resto del checkpoint (tablas n-gram PLE, unos 41 GB) se mantiene en memoria host.
-- GPU recomendadas: NVIDIA DGX Spark (GB10) es el hardware de referencia validado; en GPUs discretas se requiere al menos 24 GB de VRAM para pesos más caché KV, aunque no se documenta validación en A100/H100.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 4090, RTX 5090) siempre que se gestione la memoria host para las tablas PLE; no se aportan mediciones en estas GPUs.
-- Opciones de despliegue: vLLM mediante la imagen `vllm/vllm-openai:qwen4` (arm64 y amd64); no se documenta soporte en llama.cpp, Ollama ni TGI.
-- Configuración de memoria en GB10: con `--gpu-memory-utilization 0.80` y MTP quedan ~1,6 GiB para caché KV (41k tokens) y las peticiones se encolan a 16 concurrentes; con 0.90 hay 13,7 GiB de caché KV (341k tokens). `--max-num-seqs 64` es necesario con MTP para no superar los bloques de estado de atención lineal.
-- Latencia y throughput: ver tabla de benchmarks; el mejor rendimiento agregado medido es de 372 tok/s con MTP y 16 peticiones concurrentes.
+- VRAM estimada para inferencia: 23,8 GiB de pesos en GPU segun la model card; el checkpoint en disco ocupa 45,9 GB (incluye tablas PLE en FP8 fijadas en memoria host).
+- GPU recomendadas: NVIDIA DGX Spark (GB10) es el hardware de referencia medido; por tamano, tambien cabe en A100 40/80 GB, H100 y GPUs con al menos 24-32 GB de VRAM efectiva.
+- GPU de consumo: tecnicamente podria caber en RTX 4090 (24 GB) solo si se ajusta la utilizacion de memoria y se reduce la longitud de contexto, ya que los pesos solos ocupan 23,8 GiB; no hay mediciones publicadas en esa GPU.
+- Opciones de despliegue: exclusivamente vLLM mediante la imagen `vllm/vllm-openai:qwen4` (arm64 y amd64); no es compatible con transformers estandar ni con llama.cpp/Ollama por el uso de la clave de configuracion especifica de vLLM para las tablas PLE.
+- Latencia y throughput: 57,4 tok/s por peticion con 1 peticion concurrente y 380 tok/s totales con 16 en GB10; TTFT entre 141 y 422 ms segun concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Formato / tamano | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MXFP4 (este) | 56,8B totales / 3B activos | 32.768 | MXFP4A16 en expertos | Apache 2.0 | Hugging Face, vLLM imagen qwen4 |
-| Qwen/Qwen4-35B-A3B (base) | 56,8B totales / 3B activos | no disponible | bf16 | Apache 2.0 | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-MXFP4 (este) | 56,8B / ~3B | 32.768 tokens (config. recomendada) | MXFP4 + FP8 + bf16, 45,9 GB | Apache 2.0 | vLLM (imagen qwen4) |
+| Qwen4-35B-A3B-FP8 (oficial) | 56,8B / ~3B | 32.768 tokens (config. recomendada) | FP8, 60,2 GB | Apache 2.0 | vLLM |
+| Qwen4-35B-A3B (bf16 original) | 56,8B / ~3B | no disponible | bf16, ~114 GB | Apache 2.0 | transformers / vLLM |
 
-No se dispone en la información proporcionada de datos de otros modelos comparables de la misma familia o tamaño para completar la comparativa con cifras de rendimiento.
+Frente al FP8 oficial, este checkpoint reduce el tamano un 24% y mejora el throughput entre 1,23x y 1,72x segun concurrencia, con un coste de precision en los expertos (error relativo del 11,5%). Frente al bf16 original, la reduccion de memoria es de aproximadamente el 60%, lo que habilita su despliegue en hardware con memoria unificada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce un error relativo de pesos de aproximadamente el 11,5 % en los expertos enrutados; aunque la similitud coseno es alta (0,993), puede haber degradación en tareas sensibles a la precisión numérica.
-- El método es data-free (sin calibración), por lo que no se ha optimizado para dominios específicos.
-- El soporte de Qwen4 no está en una release estable de vLLM; es necesario usar la imagen `vllm/vllm-openai:qwen4`, lo que implica riesgo de cambios de API y menor soporte a largo plazo.
-- En GB10, la memoria es unificada y `--gpu-memory-utilization` cuenta las tablas n-gram en memoria host; una configuración inadecuada deja la caché KV muy reducida y provoca encolado de peticiones.
-- Con MTP activado, el valor por defecto de `--max-num-seqs` (256) supera los bloques de estado de atención lineal y el arranque falla; debe fijarse en 64.
-- El idioma y la cobertura multilingüe no están documentados en la información disponible.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un modelo base de gran tamaño, se recomienda validación humana en producción.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y de los datos de entrenamiento originales.
-- El pipeline image-text-to-text requiere gestión de imágenes; no se documentan límites de resolución o número de imágenes por petición.
+- La cuantizacion MXFP4 de los expertos introduce un error relativo de pesos del 11,5% (similitud coseno 0,993); puede degradar tareas que dependan de matices finos en el conocimiento almacenado en los expertos.
+- No es compatible con transformers estandar: la clave `text_config.ple_embedding_dtype` es especifica de vLLM, lo que limita las opciones de despliegue y herramientas de inspeccion.
+- Requiere una imagen de vLLM no publicada en release estable (`vllm/vllm-openai:qwen4`), lo que implica dependencia de una build concreta y riesgo de divergencia con versiones futuras.
+- Con decodificacion especulativa MTP, `--max-num-seqs` debe fijarse en 64 o menos en GB10; el valor por defecto de 256 provoca fallo de arranque por exceso de bloques de estado de atencion lineal.
+- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad del modelo base en la informacion proporcionada.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones especificas de fidelidad para esta cuantizacion.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen4-35B-A3B por si impusieran restricciones adicionales.
+- El checkpoint tiene solo 86 descargas y 0 likes en el momento de la ficha; no cuenta con validacion comunitaria amplia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/olka-fi/Qwen4-35B-A3B-MXFP4
+- Hugging Face del modelo: https://huggingface.co/olka-fi/Qwen4-35B-A3B-MXFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 - llm-compressor: https://github.com/vllm-project/llm-compressor
 - compressed-tensors: https://github.com/neuralmagic/compressed-tensors
-- README del modelo base incluido en el repo: ./README-base-model.md
-- Licencia: ./LICENSE
+- Model card original del modelo base: https://huggingface.co/olka-fi/Qwen4-35B-A3B-MXFP4/blob/main/README-base-model.md

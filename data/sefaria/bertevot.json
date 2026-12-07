@@ -5,7 +5,7 @@
   "author": "Sefaria",
   "url": "https://huggingface.co/Sefaria/BeRTevot",
   "created_at": "2026-11-20T00:27:01.000Z",
-  "updated_at": "2026-12-05T18:43:13.000Z",
+  "updated_at": "2026-12-06T12:58:46.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "feature-extraction",
@@ -36,8 +36,8 @@
   "trending_score": 0,
   "parameters": 183754752,
   "parameters_human": "183.8M",
-  "storage_bytes": 4950597200,
-  "storage_human": "5.0 GB",
+  "storage_bytes": 6078295360,
+  "storage_human": "6.1 GB",
   "context_length": null,
   "base_model": "dicta-il/BEREL_3.0",
   "formats": [
@@ -61,7 +61,7 @@
     {
       "title": "Tanakh | The Sefaria Library",
       "url": "https://www.sefaria.org/texts/Tanakh",
-      "snippet": "The Tanakh, or Hebrew Bible, is Judaism’s foundational text. “Tanakh” is an acronym for the three sections of the canon, the Torah …Read more"
+      "snippet": "Support Sefaria Sefaria is an open source, nonprofit project. Support us by making a tax-deductible donation. Make a Donation"
     },
     {
       "title": "Sefaria",
@@ -74,9 +74,9 @@
       "snippet": "Sefaria is an online open source, [1] free content, digital library of Jewish scriptural, theological, philosophical, legal, mystical, …Read more"
     },
     {
-      "title": "Log in to Sefaria",
-      "url": "https://voices.sefaria.org/login",
-      "snippet": "Log in to your Sefaria account to make source sheets, write notes, and follow other Sefaria users."
+      "title": "Jewish Texts in English - sefaria.org.il",
+      "url": "https://www.sefaria.org.il/translations/en?set-language-cookie",
+      "snippet": "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, …Read more"
     }
   ]
 }

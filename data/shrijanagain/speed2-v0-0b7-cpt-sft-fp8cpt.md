@@ -2,52 +2,49 @@
 
 ## Resumen
 
-SPEED2-V0-0B7-CPT-SFT-fp8cpt es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el usuario Shrijanagain, distribuido a traves de Hugging Face bajo la libreria transformers. Se trata de un checkpoint resultado de un entrenamiento continuado (continued pretraining) seguido de un ajuste supervisado (SFT), partiendo de una version previa del mismo autor. El modelo emplea cuantizacion FP8 E4M3 durante el entrenamiento para las operaciones GEMM de atencion y expertos, mientras que los pesos finales se guardan en fp16 para garantizar compatibilidad con cualquier dispositivo.
+SPEED2-V0-0B7-CPT-SFT-fp8cpt es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el usuario Shrijanagain, publicado en Hugging Face bajo el pipeline de text-generation. Se trata de un checkpoint resultante de un proceso de continued pretraining (CPT) seguido de un ajuste supervisado (SFT), partiendo de una version anterior del propio modelo. El nombre "0B7" sugiere un tamano nominal en el entorno de los 0,7 mil millones de parametros, aunque el recuento real de pesos en safetensors asciende a 746.280.448 parametros totales.
 
-Con 746.280.448 parametros totales (aproximadamente 0,75 mil millones), el modelo se posiciona en la gama de modelos pequenos, lo que lo hace adecuado para despliegues con recursos limitados. El entrenamiento reportado cubre 1.513.160.704 tokens vistos en 46.178 pasos, con una longitud de secuencia de 2048 tokens. La relevancia actual reside en su enfoque de cuantizacion FP8 en entrenamiento combinada con arquitectura MoE, una combinacion poco frecuente en modelos de este tamano.
+El modelo emplea cuantizacion FP8 E4M3 para las operaciones GEMM de atencion y expertos durante el entrenamiento, manteniendo en bf16/fp16 los embeddings, el router y las capas de normalizacion RMSNorm. Los pesos se guardan de vuelta en fp16, de modo que el checkpoint es ejecutable en cualquier dispositivo sin necesidad de hardware con soporte FP8 nativo. El entrenamiento se realizo sobre el dataset Shrijanagain/Speed-5B-mX-parquet con una longitud de secuencia de 2048 tokens.
 
-El repositorio tiene un tamano de 316,5 GB, lo que sugiere la presencia de multiples checkpoints o artefactos de entrenamiento ademas de los pesos finales. La model card es escueta y no proporciona informacion sobre licencia, idiomas soportados ni resultados de evaluacion, lo que limita la evaluacion rigurosa del modelo.
+La relevancia de este modelo radica en su caracter experimental: combina una arquitectura MoE compacta con un esquema de precision mixta FP8 en entrenamiento, lo que resulta interesante para investigadores que estudian tecnicas de cuantizacion durante el preentrenamiento y su impacto en modelos de baja escala. La informacion publica disponible es muy limitada y no incluye datos sobre licencia, idiomas o resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en transformer, con atencion y expertos en FP8 E4M3 durante entrenamiento |
+| Arquitectura | Transformer Mixture of Experts (MoE) con router y shared experts |
 | Parametros totales | 746.280.448 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2048 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | FP8 E4M3 (entrenamiento), fp16/bf16 (pesos finales), fp32 (momentos del optimizador) |
+| Longitud de contexto | 2048 tokens (longitud de entrenamiento; contexto maximo no confirmado) |
+| Tipos de cuantizacion | FP8 E4M3 (GEMMs en entrenamiento), bf16/fp16 (embeddings, router, RMSNorm), fp32 (momentos del optimizador) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts con componentes de atencion y expertos compartidos. La politica de precision del entrenamiento distingue entre pesos mantenidos en bf16/fp16 (embedding, router, router_bias y pesos de RMSNorm) y operaciones GEMM en FP8 E4M3 para las proyecciones de atencion (q/k/v/o), los expertos (gate/up/down) y los expertos compartidos. Los momentos del optimizador se mantienen en fp32. Esta politica requiere GPUs con capacidad de computo sm89 o superior (arquitecturas Ada Lovelace y posteriores) para aprovechar las GEMM en FP8.
+El modelo sigue una arquitectura de tipo Mixture of Experts con atencion multi-cabeza estandar y una capa de router que dirige los tokens hacia los expertos correspondientes, ademas de contar con shared experts (expertos compartidos) que procesan todos los tokens. La politica de precision es mixta: las proyecciones q/k/v/o de atencion, las proyecciones gate/up/down de los expertos y los shared experts se ejecutan en FP8 E4M3 (requiere sm89 o superior, es decir, GPUs Hopper o Ada Lovelace), mientras que `embed.weight` (atada con `lm_head`), el router, el router_bias y todos los pesos de RMSNorm permanecen en bf16/fp16. Los momentos del optimizador se mantienen en fp32.
 
-El entrenamiento se realizo con precision bfloat16, con 1 GPU en configuracion DDP, 35 shards por rango, longitud de secuencia de 2048, micro batch de 1 y acumulacion de gradientes de 16. Se empleo una tasa de aprendizaje de 5e-05, 100 pasos de warmup y un weight decay de 0.1. El modelo fue entrenado sobre el dataset `Shrijanagain/Speed-5B-mX-parquet` mediante continued pretraining y posterior SFT. No se especifica si hubo RLHF o DPO, ni la composicion detallada del dataset.
-
-La innovacion tecnica principal es el uso de FP8 E4M3 en las GEMM durante el entrenamiento, lo que reduce el uso de memoria y acelera el computo en hardware compatible, mientras que los pesos se guardan de vuelta en fp16 para que el checkpoint funcione en cualquier dispositivo. El modelo requiere `trust_remote_code=True` para su carga, lo que implica codigo personalizado en el repositorio.
+El entrenamiento consistio en un continued pretraining sobre el dataset Shrijanagain/Speed-5B-mX-parquet, alcanzando el paso 50250 con 1.646.592.000 tokens vistos. Se uso precision bfloat16, 35 shards por rango, una unica GPU con DDP, longitud de secuencia de 2048, micro batch de 1, acumulacion de gradientes de 16, learning rate de 5e-05, 100 pasos de warmup y weight decay de 0.1. No se especifican detalles sobre la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales como decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el pipeline `text-generation`.
-- Razonamiento y generacion de codigo: capacidades esperables en un modelo SFT, aunque no documentadas explicitamente.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; la model card no especifica idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Carga mediante `trust_remote_code=True` con la libreria transformers.
+- Generacion de texto autoregresiva en el pipeline text-generation.
+- Razonamiento y generacion de codigo: capacidades esperables en un modelo SFT, aunque no verificadas con benchmarks.
+- Soporte de tool calling / function calling: no disponible en la informacion publicada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Ejecucion con precision FP16 en cualquier dispositivo; el FP8 es solo una optimizacion de entrenamiento.
 
 ## Casos de uso
 
-- Generacion de texto en entornos con recursos limitados: con 0,75 mil millones de parametros, el modelo puede ejecutarse en GPUs de consumo y en CPU, lo que lo hace util para prototipado rapido y aplicaciones de generacion de texto en dispositivos con poca VRAM.
-- Experimentacion academica con arquitecturas MoE: investigadores pueden estudiar el comportamiento de un MoE pequeno entrenado con FP8 y analizar el enrutamiento de expertos sin necesidad de infraestructura de gran escala.
-- Fine-tuning adicional sobre dominios especificos: su tamano reducido permite ajustar el modelo en una sola GPU para tareas de clasificacion, resumen o generacion especializada, partiendo de un checkpoint ya sometido a SFT.
-- Despliegue en edge computing o entornos embebidos: al guardarse en fp16 y caber en memoria de GPUs de gama media, es viable en dispositivos con 8-16 GB de VRAM tras cuantizacion adicional.
-- Generacion de texto en pipelines de bajo coste: adecuado para tareas de completado de texto, reescritura o generacion de borradores donde no se requiere maxima calidad pero si baja latencia y coste.
-- Base para comparativas de eficiencia MoE vs densos: util como referencia en estudios que midan el trade-off entre parametros totales, parametros activos y calidad en modelos de menos de mil millones de parametros.
-- Prototipado de asistentes conversacionales simples: con contexto de 2048 tokens, puede gestionar conversaciones cortas de atencion al cliente o generacion de respuestas en dominios acotados.
+- Investigacion en cuantizacion FP8: el modelo sirve como banco de pruebas para estudiar el impacto de GEMMs en FP8 E4M3 durante el entrenamiento de MoE, comparando la perdida y la calidad frente a entrenamientos en bf16 puro.
+- Experimentos de continued pretraining: al estar construido mediante CPT sobre un dataset especifico, es util para analizar como el preentrenamiento continuado afecta a modelos de ~0,7B parametros.
+- Prototipado de pipelines MoE: su tamano compacto permite desplegar un MoE real en una sola GPU para validar routers, balanceo de expertos y shared experts en entornos de desarrollo.
+- Fine-tuning academico: con 746M parametros totales, es viable ajustarlo en GPUs de consumo para tareas de investigacion sobre SFT y alineacion.
+- Generacion de texto de baja latencia en entornos con recursos limitados: al guardarse en fp16, puede ejecutarse en GPUs consumer sin soporte FP8.
+- Evaluacion de robustez y sesgos en modelos pequenos: util para estudiar comportamientos de modelos de baja escala entrenados con precision mixta antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5 GB en fp16 (746 M parametros x 2 bytes), mas overhead de activaciones y cache KV. En cuantizacion de 8 bits, alrededor de 0,75 GB; en 4 bits, aproximadamente 0,4 GB.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para fp16. Para aprovechar las GEMM FP8 en entrenamiento se requiere sm89 o superior (RTX 4090, L4, L40S, H100).
-- Cabe en GPU de consumo: si, en practicamente todas las GPUs modernas (RTX 3060 en adelante) e incluso en iGPUs con suficiente memoria compartida.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; conversiones a GGUF para llama.cpp u Ollama no estan documentadas pero serian viables dado el formato safetensors. vLLM y TGI requeririan verificar compatibilidad con el codigo personalizado.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,5 GB en fp16 (746M parametros x 2 bytes), mas overhead de activaciones y cache KV para contexto de 2048 tokens; en torno a 0,8 GB en cuantizacion de 8 bits y ~0,4 GB en 4 bits, aunque no se publican pesos GGUF oficiales.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; para reproducir el entrenamiento con FP8 se requiere sm89+ (RTX 4090, L4, L40S, H100).
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.).
+- Opciones de despliegue: transformers con `trust_remote_code=True`; vLLM, llama.cpp, Ollama o TGI requeririan conversion de pesos y no estan confirmados para esta arquitectura custom.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| SPEED2-V0-0B7-CPT-SFT-fp8cpt | 746 M (MoE) | 2048 | no disponible | Hugging Face |
-| TinyLlama-1.1B | 1,1 B (denso) | 2048 | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 0,5 B (denso) | 32768 | Apache 2.0 | Hugging Face |
-| SmolLM2-360M | 0,36 B (denso) | 8192 | Apache 2.0 | Hugging Face |
+| SPEED2-V0-0B7-CPT-SFT-fp8cpt | 746M (MoE) | 2048 | no disponible | Hugging Face |
+| Qwen2.5-0.5B | 494M (denso) | 32.768 | Apache 2.0 | Hugging Face |
+| SmolLM2-360M | 362M (denso) | 8.192 | Apache 2.0 | Hugging Face |
+| OLMo-1B | 1.176M (denso) | 2.048 | Apache 2.0 | Hugging Face |
 
-La comparativa se basa en el tamano y la categoria (modelos pequenos de generacion de texto). No se dispone de datos de rendimiento del modelo SPEED2 para comparar calidad. Los modelos alternativos citados cuentan con licencias permisivas y contextos significativamente mayores, lo que supone una ventaja para uso comercial y aplicaciones con contexto largo.
+La comparativa es orientativa: los modelos alternativos son densos y con licencias permisivas, mientras que SPEED2 es un MoE experimental sin licencia declarada ni benchmarks publicados, por lo que la comparacion de rendimiento no es posible con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor antes de usarlo en produccion.
-- Idiomas no documentados: se desconoce la cobertura linguistica y la calidad en castellano u otros idiomas.
-- Contexto limitado a 2048 tokens: insuficiente para tareas que requieran documentos largos o conversaciones extensas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, especialmente sin datos de evaluacion que lo cuantifiquen.
-- Sesgos desconocidos: no hay informacion sobre la composicion del dataset de entrenamiento ni sobre evaluaciones de sesgo.
-- Requiere `trust_remote_code=True`: implica ejecutar codigo personalizado del autor, lo que supone un riesgo de seguridad que debe evaluarse.
-- Sin benchmarks publicados: no es posible verificar la calidad del modelo frente a alternativas.
-- Repositorio de 316,5 GB: el checkpoint final es pequeno, pero el repositorio incluye artefactos adicionales que pueden complicar la descarga y el almacenamiento.
-- Modelo base apunta a si mismo: la metadata indica `base_model` igual al propio ID, lo que sugiere una cadena de entrenamiento poco clara o mal documentada.
+- Sesgos conocidos: no documentados; al no declararse composicion del dataset ni idiomas, el riesgo de sesgos es desconocido.
+- Riesgo de alucinacion: elevado en modelos de baja escala sin evaluacion publicada; no hay datos que lo cuantifiquen.
+- Limitaciones de contexto o idioma: contexto de entrenamiento de 2048 tokens, corto para tareas de contexto largo; idiomas no declarados.
+- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar el uso comercial; debe contactarse con el autor antes de cualquier despliegue en produccion.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo custom del autor; auditar antes de usar en entornos sensibles.
+- El checkpoint es un artefacto de investigacion con 4 likes y sin documentacion de evaluacion; no debe asumirse calidad de produccion.
+- El FP8 solo aplica en entrenamiento; en inferencia el modelo corre en fp16, por lo que no se obtienen las ventajas de velocidad FP8.
+- El campo base_model apunta al propio modelo, lo que sugiere un linaje de entrenamiento circular o mal documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Shrijanagain/SPEED2-V0-0B7-CPT-SFT-fp8cpt
-- Dataset de entrenamiento: https://huggingface.co/datasets/Shrijanagain/Speed-5B-mX-parquet
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- Dataset de continued pretraining: https://huggingface.co/datasets/Shrijanagain/Speed-5B-mX-parquet

@@ -2,100 +2,95 @@
 
 ## Resumen
 
-El modelo `ntc-ai/model-glue-sd15-sana-text` es un puente de condicionamiento (model glue) desarrollado por ntc-ai que conecta el codificador de texto CLIP de Stable Diffusion 1.5 con el modelo de texto a imagen SANA de NVIDIA. En concreto, traduce los 77 estados de texto de dimensión 768 que produce el CLIP de SD1.5 a los 77 estados de condicionamiento de dimensión 2304 que espera SANA, además de generar una máscara. El resultado es un forward determinista que no requiere ajuste fino, búsqueda ni muestreo de partículas durante la inferencia.
+model-glue-sd15-sana-text es un conjunto de tres puentes (bridges) entrenados que traducen los estados contextuales de texto del codificador CLIP de Stable Diffusion 1.5 (77 × 768) a los estados de condicionamiento nativos de SANA (77 × 2304) más una máscara de validez. Lo desarrolla el usuario ntc-ai dentro del proyecto Model Glue. No es un modelo generativo autónomo: es un adaptador que permite reutilizar prompts y embeddings de SD1.5 como entrada para el transformer de SANA, evitando depender del codificador Gemma que SANA usa por defecto.
 
-El proyecto forma parte del repositorio model-glue de 255BITS y no es un pipeline Diffusers completo: el codificador de texto donante, el transformer de SANA y el decodificador DC-AE se cargan por separado en revisiones fijadas. El puente tiene 7,54 millones de parámetros, está licenciado bajo MIT y soporta entrada en inglés limitada a 77 tokens. Su relevancia radica en la investigación de model stitching, permitiendo reutilizar un codificador de texto existente (CLIP de SD1.5) con un modelo generativo moderno (SANA 600M) sin necesidad de cargar el codificador Gemma nativo de SANA.
+El checkpoint por defecto contiene 7.182.917 parámetros y se ejecuta como un forward determinista de una sola pasada, seguido del muestreo estándar de SANA con el transformer y el decodificador DC-AE congelados. La relevancia actual está en el campo del model stitching: demuestra que es posible transferir la semántica de un codificador de texto a otro sin reentrenar el modelo destino, con un objetivo de pérdida que alinea las predicciones del estudiante y del profesor sobre el mismo latente y timestep.
+
+El repositorio incluye tres variantes con distintos compromisos de máscara y arquitectura de salida, todas con licencia MIT pero con una dependencia crítica: la implementación necesaria para ejecutar los pesos vive en un repositorio privado de GitHub, por lo que los pesos públicos no son utilizables de forma autónoma sin acceso a dicho repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puente determinista (proyección lineal/MLP) que mapea 77×768 estados CLIP de SD1.5 a 77×2304 estados de condicionamiento de SANA más una máscara |
-| Parametros totales | 7.540.114 (7,54 M) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | 77 tokens (límite de entrada del CLIP de SD1.5) |
-| Tipos de cuantizacion | No disponible; el despliegue probado usa CLIP FP16, puente FP32 y SANA BF16 |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Bridge transformer con cross-attention (4 bloques de ancho 384) sobre estados CLIP de SD1.5, con router de mezcla y cabeza de máscara |
+| Parametros totales | 7.182.917 (checkpoint por defecto); 15.150.149 (variante expanded-source) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 77 tokens (estados CLIP de SD1.5) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer ni un MoE, sino una capa de adaptación entrenada. La arquitectura consta de una proyección lineal (o una variante expandida con acceso completo a la fuente) que transforma los 768 valores por token del CLIP de SD1.5 en los 2304 valores por token que necesita el transformer de SANA, más una máscara de condicionamiento. El puente se ejecuta como un forward determinista y, a continuación, se realiza el muestreo normal con SANA congelado.
+El puente recibe 77 × 768 estados contextuales de CLIP de SD1.5. Una LayerNorm y una capa lineal 768 → 384 generan las características fuente. La fuente con mean-pooling pasa por un router 768 → 64 → 4 con activación SiLU; una softmax sobre una nube de partículas guardada de 256 × 4 produce una mezcla determinista de cuatro dimensiones que desplaza 77 queries aprendidas. Cuatro bloques de ancho 384 aplican cross-attention de seis cabezas sobre la fuente, seguidas de una feed-forward 384 → 1152 → 384 con GELU, conexiones residuales y LayerNorm. Una cabeza lineal final 384 → 2304 produce el condicionamiento normalizado, reescalado con estadísticas objetivo guardadas; una cabeza lineal separada 384 → 1 predice los logits de máscara. El primer slot BOS siempre se conserva.
 
-El entrenamiento se realizó en el contexto del repositorio model-glue. La selección del checkpoint por defecto se basó en 58 prompts de validación y 16 prompts de prueba (3 semillas cada uno, 20 pasos, 512×512, guidance 4.5). El checkpoint por defecto es una continuación lineal seleccionada por validación con calibración fija de la máscara, entrenada en la actualización 1250. Existen dos alternativas: una sin calibrar (misma cabeza lineal, actualización 1250) y una con cabeza expandida y acceso completo a la fuente (actualización 1000). No se menciona RLHF ni DPO; la alineación se aborda mediante calibración de la máscara.
+El entrenamiento de la continuación ganadora actualiza solo los 887.040 parámetros de proyección de salida que reciben gradientes no nulos; el stem, el router, la nube y los valores de máscara permanecen congelados. La pérdida combina un término de embedding (0,1 × error cuadrático sobre tokens válidos del profesor, normalizado por la varianza por canal) con un término que iguala las predicciones de SANA congelado usando condicionamiento estudiante y nativo positivo/vacío en el mismo latente y timestep, incluyendo una predicción guiada con escala 4,5. Se usa Adam con LR inicial 1e-5, betas (0,0; 0,999), decaimiento coseno retardado, clipping de gradiente a 1,0 y EMA 0,98. Cada actualización usa 32 filas de embedding y cuatro ejemplos funcionales. La selección se hace por LPIPS renderizado en validación. Las pérdidas GAN, de partículas, de máscara BCE y de rollout completo están inactivas en esta continuación ganadora.
 
 ## Capacidades
 
-- Traducción de embeddings de texto: convierte 77×768 estados CLIP de SD1.5 en 77×2304 estados de condicionamiento de SANA y una máscara.
-- Inferencia determinista: no utiliza ajuste, búsqueda, muestreo de partículas ni selección de candidatos durante la generación.
-- Compatibilidad con SANA: los pesos del puente incluyen el condicionamiento vacío nativo de SANA, por lo que no se necesita cargar el codificador Gemma.
-- Generación de texto a imagen: el puente es el componente de texto; el resto del pipeline (SANA transformer y decodificador DC-AE) se carga por separado.
-- Soporte de tres variantes de checkpoint: por defecto (calibrado), sin calibrar y con cabeza expandida.
-- Entrada limitada a 77 tokens, con longitudes de secuencia coincidentes entre el origen y el destino.
-- No soporta tool calling, funciones, agentes, razonamiento multi-paso, visión ni audio.
+- Traducción de estados de texto: convierte condicionamiento CLIP de SD1.5 en condicionamiento nativo de SANA de 2304 dimensiones.
+- Predicción de máscara de validez por token, con umbral a cero y sesgo de máscara calibrado (resta de 2,0417721271514893).
+- Forward determinista de una sola pasada, sin muestreo de partículas ni selección de candidatos en inferencia.
+- Compatible con el flujo de muestreo estándar de SANA una vez generado el condicionamiento.
+- No requiere el codificador Gemma en despliegue: el condicionamiento vacío nativo de SANA está almacenado en cada checkpoint.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- Sin capacidades de visión, audio ni modo thinking.
+- Multilingüe limitado al inglés, heredado del codificador CLIP de SD1.5.
 
 ## Casos de uso
 
-- Investigación en model stitching: permite estudiar cómo un codificador de texto de un modelo generativo puede reutilizarse en otro. El puente se usa como capa de adaptación entrenada, cargando el CLIP de SD1.5 y el transformer de SANA por separado, y se evalúa la fidelidad de la imagen generada con métricas como LPIPS y CLIP cosine.
-- Migración de pipelines SD1.5 a SANA: en un entorno donde ya existe infraestructura basada en SD1.5 (prompts, embeddings CLIP), este puente permite generar imágenes con SANA sin reentrenar el modelo de texto a imagen completo. Basta con sustituir el codificador de texto por el puente.
-- Reducción de memoria al eliminar el codificador Gemma: SANA nativo requiere el codificador Gemma; este puente lo sustituye por el CLIP de SD1.5, más ligero y ya cargado en muchos sistemas. El puente almacena el condicionamiento vacío de SANA, por lo que no se necesita el codificador extra.
-- Comparación de estrategias de calibración: los tres checkpoints (calibrado, sin calibrar, expandido) permiten comparar el efecto de la calibración de la máscara y del acceso a la fuente en la fidelidad de la composición. Útil para investigación sobre la importancia del alineamiento del tokenizador.
-- Reproducción de resultados de investigación: el repositorio model-glue incluye un CLI con revisiones fijadas y verificación de hash. Se puede reproducir el ejemplo de la playa con el prompt dado y semilla 87654, guardando render.json con el hash del checkpoint y la verificación del forward determinista.
-- Generación de imágenes en entornos con presupuesto computacional limitado: con SANA 600M y salida 512×512, el despliegue completo (CLIP FP16, puente FP32, SANA BF16) es ligero. El puente en sí solo tiene 7,54 M parámetros, por lo que puede ejecutarse en GPUs de consumo.
-- Prototipado de pipelines híbridos: al ser un componente de adaptación, permite combinar codificadores de texto de diferentes familias (CLIP vs Gemma) en un mismo modelo generativo, facilitando experimentos de transferencia de estilo o de semántica.
+- Reutilización de prompts existentes de SD1.5 en pipelines SANA: equipos con bibliotecas de prompts y embeddings CLIP ya validados pueden alimentar SANA sin reescribir la capa de texto, gracias a la traducción directa de los 77 × 768 estados.
+- Migración incremental de infraestructura de generación: permite mantener el codificador CLIP en producción mientras se evalúa SANA como generador, reduciendo el coste de un cambio completo de stack.
+- Investigación en model stitching: sirve como caso de estudio reproducible de transferencia de representaciones entre codificadores de texto con objetivos de alineación funcional sobre latentes.
+- Evaluación comparativa de codificadores de texto para difusión: al aislar la traducción de estados, permite medir cuánto de la calidad de SANA depende de su condicionamiento nativo frente al de SD1.5.
+- Prototipado de control condicional sobre SANA: la máscara por token predicha por el puente puede usarse para enmascarar tokens no válidos en flujos de condicionamiento parcial.
+- Docencia y divulgación técnica: la formulación completa con diagrama, recuentos de parámetros y controles de entrenamiento publicada en el repositorio facilita explicar arquitecturas de puentes y calibración de máscaras.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona métricas de fidelidad sobre un conjunto de prueba de 16 prompts × 3 semillas (20 pasos, 512×512, guidance 4.5). No se han publicado resultados en benchmarks estándar como MMLU o HumanEval, ya que no es un modelo de lenguaje.
-
-| Metodo | LPIPS nativo ↓ | MAE de pixel ↓ | Coseno CLIP ↑ |
-|---|---|---|---|
-| Parent original (línea base de comparación) | 0.38347 | 0.14984 | 0.30620 |
-| Continuación lineal sin calibrar | 0.37711 | 0.14652 | 0.30744 |
-| Default seleccionado por validación | 0.37802 | 0.14609 | 0.30757 |
-| Alternativa de fuente expandida | 0.37778 | 0.14716 | 0.30815 |
-| Referencia nativa SANA | 0.00000 | 0.00000 | 0.30820 |
-
-El checkpoint por defecto mejora el LPIPS un 1,42 % y el MAE de pixel un 2,50 % frente al parent original. Sin embargo, el intervalo de confianza bootstrap del 95 % para la diferencia pareada de LPIPS (−0.00545) es [−0.01769, +0.00817], que incluye el cero, por lo que la mejora no es estadísticamente significativa. La calibración de la máscara reduce los errores de validación de 6 a 4, pero aumenta las posiciones de prueba fallidas de 1 a 3 y reduce las máscaras exactas de 15/16 a 14/16.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona selección por LPIPS renderizado en validación y una comparación de ranking de validación combinado entre las tres variantes, pero no se aportan cifras numéricas de LPIPS, CLIP score ni FID.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Los componentes indicados (CLIP FP16, puente FP32, SANA BF16 y decodificador DC-AE) sugieren un consumo orientativo de 4–8 GB para salida 512×512.
-- GPU recomendadas: no hay especificación oficial. El ejemplo de ejecución usa CUDA; una GPU con al menos 8 GB (por ejemplo RTX 3060/4060, A10) debería ser suficiente para 512×512.
-- ¿Cabe en consumer GPU? Sí, previsiblemente en RTX 3060/4060 con 8-12 GB, dado el tamaño del modelo SANA 600M.
-- Opciones de despliegue: model-glue (CLI Python en el repositorio 255BITS/model-glue). No se mencionan vLLM, Ollama, llama.cpp ni TGI.
-- Latencia y throughput: no disponible. El ejemplo usa 20 pasos de muestreo a 512×512 con guidance 4.5; no se aportan medidas de tiempo.
+- VRAM estimada para el puente: inferior a 1 GB en fp32 (7,2 M de parámetros, repo de 0,1 GB); la variante expanded-source ronda los 60 MB de pesos.
+- El coste real de VRAM lo determina el transformer SANA 600M y el decodificador DC-AE, no el puente.
+- GPU recomendadas: cualquier GPU consumer con al menos 8 GB permite ejecutar SANA 600M a 512 px; el puente añade una sobrecarga despreciable.
+- Cabe en GPU consumer: sí, incluidas RTX 3060, RTX 4060 y superiores, sujeto a los requisitos de SANA.
+- Opciones de despliegue: la model card solo documenta ejecución mediante la implementación de Model Glue (repositorio privado de GitHub, revisión f67054d329fe5246510a094dd791d485526e3dd6) con PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un pipeline text-to-image de este tipo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ntc-ai/model-glue-sd15-sana-text (default) | 7,54 M (puente) | 77 tokens | MIT | Hugging Face |
-| Alternativa sin calibrar (mismo repo) | 7,54 M (aprox.) | 77 tokens | MIT | Hugging Face |
-| Alternativa expandida (mismo repo) | no disponible (cabeza expandida) | 77 tokens | MIT | Hugging Face |
-| SANA 600M nativo (Efficient-Large-Model/Sana_600M_512px_diffusers) | 600 M | no disponible | no disponible | Hugging Face |
-| Stable Diffusion 1.5 (parent) | no disponible | 77 tokens | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| model-glue-sd15-sana-text | 7,2 M (puente) | 77 tokens | Traduccion CLIP SD1.5 → SANA | MIT | Pesos publicos, codigo privado |
+| model-glue-sd15-sana-text (expanded-source) | 15,2 M (puente) | 77 tokens | Igual, con cabeza expandida | MIT | Pesos publicos, codigo privado |
+| SANA 600M 512px | ~600 M | 77 tokens (Gemma) | Text-to-image completo | no disponible en la informacion | Publico en Hugging Face |
+| Stable Diffusion 1.5 | ~860 M (U-Net) | 77 tokens (CLIP) | Text-to-image completo | CreativeML OpenRAIL-M | Publico |
 
-La referencia nativa SANA alcanza LPIPS 0 y coseno CLIP 0.30820 en la evaluación del autor, mientras que el puente por defecto se queda en 0.37802 y 0.30757 respectivamente. La diferencia con el parent original es pequeña y no significativa, lo que indica que el puente no restaura completamente la alineación del codificador nativo.
+La comparación directa con otros puentes de model stitching no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Errores de composición y atributos: la evaluación del autor indica que los errores de composición y atributos persisten. Ejemplos observados: "el coche pequeño entre camiones no se recupera" y "el cisne sigue pareciendo un ganso".
-- Mejoras no estadísticamente significativas: el intervalo de confianza del 95 % para la diferencia de LPIPS incluye el cero, por lo que no se puede afirmar una ganancia real en fidelidad frente al parent original.
-- Sin alineación palabra a palabra: el puente usa longitudes de secuencia coincidentes entre el CLIP y SANA, pero no establece alineación a nivel de palabra entre los tokenizadores. Esto puede causar desalineaciones semánticas.
-- Entrada limitada a 77 tokens: los prompts más largos que 77 tokens no se pueden procesar.
-- Sesgos heredados: no se documentan sesgos específicos, pero al usar CLIP de SD1.5 y SANA, el modelo puede heredar sesgos presentes en los datos de entrenamiento de ambos.
-- Licencia MIT para el puente, pero los modelos base (SD1.5 y SANA) tienen sus propias licencias; el uso comercial debe verificar las condiciones de cada uno.
-- No es un modelo independiente: requiere cargar por separado el codificador CLIP, el transformer SANA y el decodificador DC-AE en revisiones fijadas. El repositorio model-glue debe estar en el commit indicado.
-- Alucinación: en el sentido de generación de contenido no solicitado, el modelo puede producir objetos o atributos no presentes en el prompt, como se observa en los errores de composición.
-- Inferencia falsa: el modelo no soporta tool calling ni agentes; su capacidad se limita a la generación de imágenes a partir de texto.
+- Dependencia de código privado: ejecutar los pesos requiere acceso de lectura al repositorio privado 255BITS/model-glue; los pesos públicos no son autónomos.
+- El checkpoint transfiere estados de texto CLIP, no el estilo ni la composición generada por SD1.5; la model card lo advierte explícitamente.
+- Solo inglés, heredado del codificador CLIP de SD1.5.
+- Ventana de contexto fija de 77 tokens, sin posibilidad de prompts más largos.
+- Riesgo de alucinación visual y artefactos propios de SANA 600M a 512 px, no mitigado por el puente.
+- La calibración de máscara es un ajuste fijo (resta de 2,0417721271514893 al sesgo) validado en un conjunto concreto; puede no generalizar a distribuciones de prompts distintas.
+- La variante expanded-source corrige un espacio ciego verificado en la proyección fuente antigua, pero no ganó el ranking de validación combinado; su uso implica un compromiso no cuantificado en la información disponible.
+- Licencia MIT en los pesos, pero la licencia del modelo base SANA y del codificador CLIP de SD1.5 debe verificarse por separado para uso comercial.
+- Sin benchmarks publicados: no hay evidencia numérica de calidad frente a usar el condicionamiento nativo de SANA.
+- El repositorio tiene 56 descargas y 0 likes, sin validación comunitaria significativa.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/ntc-ai/model-glue-sd15-sana-text
-- Repositorio model-glue: https://github.com/255BITS/model-glue (revisión probada: f67054d329fe5246510a094dd791d485526e3dd6)
-- Repositorio SANA de NVIDIA: https://github.com/NVlabs/Sana
+- Hugging Face: https://huggingface.co/ntc-ai/model-glue-sd15-sana-text
+- Checkpoint por defecto: https://huggingface.co/ntc-ai/model-glue-sd15-sana-text/resolve/main/model.safetensors
+- Alternativa linear-uncalibrated: https://huggingface.co/ntc-ai/model-glue-sd15-sana-text/resolve/main/alternatives/linear-uncalibrated.safetensors
+- Alternativa expanded-source: https://huggingface.co/ntc-ai/model-glue-sd15-sana-text/resolve/main/alternatives/expanded-source.safetensors
+- Formulación completa: https://huggingface.co/ntc-ai/model-glue-sd15-sana-text/blob/main/FORMULATION.md
+- Implementación Model Glue (privada): https://github.com/255BITS/model-glue
 - Modelo base SANA: https://huggingface.co/Efficient-Large-Model/Sana_600M_512px_diffusers
 - Modelo base SD1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Recurso general sobre SANA: https://www.aimodels.fyi/models/replicate/sana-nvidia

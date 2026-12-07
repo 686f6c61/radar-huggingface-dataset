@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ji-ou/TSPTFBS3.0-checkpoint",
+  "slug": "ji-ou-tsptfbs3-0-checkpoint",
+  "author": "ji-ou",
+  "url": "https://huggingface.co/ji-ou/TSPTFBS3.0-checkpoint",
+  "created_at": "2026-12-07T08:48:14.000Z",
+  "updated_at": "2026-12-07T08:55:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "base_model:InstaDeepAI/NTv3_100M_post",
+    "base_model:finetune:InstaDeepAI/NTv3_100M_post",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1495043582,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "InstaDeepAI/NTv3_100M_post",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

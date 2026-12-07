@@ -2,89 +2,84 @@
 
 ## Resumen
 
-Qwen3-8B joint AR + uniform diffusion: sft10000 es un checkpoint intermedio de ajuste supervisado (SFT) del modelo Qwen3-8B, desarrollado por el usuario quasar529, en el que se combina modelado autorregresivo (AR) con difusion uniforme. No se trata de un modelo final ni de un export de inferencia listo para usar, sino de una instantanea preservada del entrenamiento en la actualizacion de optimizador 10.000, derivada del checkpoint previo quasar529/qwen3-8b-ar-uniform-cpt60b.
+Qwen3-8B joint AR + uniform diffusion: sft10000 es un checkpoint intermedio de ajuste supervisado (SFT) publicado por el usuario quasar529. Se trata de un experimento de investigación sobre el modelo base Qwen3-8B de Alibaba, en el que se combina decodificación autorregresiva (AR) con un mecanismo de difusión uniforme. El modelo parte de un checkpoint previo de preentrenamiento continuado (quasar529/qwen3-8b-ar-uniform-cpt60b) y representa la actualización de optimizador número 10.000, no el peso final del proyecto.
 
-El interes tecnico radica en la exploracion de un objetivo hibrido AR + difusion uniforme sobre una base Qwen3 de 8.000 millones de parametros, entrenada con Megatron y distribuida en 128 GPUs GH200 (TP4 x DP32). Este tipo de aproximaciones busca combinar la calidad de la generacion autorregresiva con la capacidad de refinamiento iterativo propia de los modelos de difusion.
+El interés de esta publicación es fundamentalmente metodológico: el autor preserva el checkpoint distribuido original de Megatron (modelo, estados del optimizador y RNG por rango) junto con una exportación de inferencia compatible con Transformers, lo que permite reproducir tanto el entrenamiento como la inferencia autorregresiva estándar. No obstante, las capacidades de difusión y de AR+difusión requieren el código de entrenamiento y el sampler personalizados, por lo que no están disponibles a través de `generate()` estándar.
 
-Es un artefacto eminentemente de investigacion: el repositorio contiene el checkpoint distribuido original de Megatron (modelo, estado del optimizador y RNG por rango) en formato de entrenamiento, no un export compatible con `from_pretrained` de Transformers. Su utilidad practica queda limitada a la reproduccion de entrenamiento y al analisis experimental, no al despliegue en produccion.
+Con 8.190.735.360 parámetros y licencia Apache 2.0, el modelo se posiciona como una pieza de investigación más que como un modelo listo para producción. La model card es explícita: no se han ejecutado pruebas de reanudación en servidor limpio ni evaluaciones de benchmarks para esta release.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 con objetivo hibrido autorregresivo + difusion uniforme (implementacion Megatron) |
-| Parametros totales | 8.000 millones (heredados de Qwen3-8B; no confirmado de forma explicita en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Arquitectura | Transformer Qwen3 con objetivo conjunto AR + difusión uniforme (según tags y model card) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint esta en formato distribuido de entrenamiento, sin cuantizaciones publicadas) |
+| Tipos de cuantizacion | no disponible (pesos exportados en BF16 para inferencia) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (sigue la licencia del modelo base Qwen) |
-| Formato de pesos | Checkpoint distribuido de Megatron (model, optimizer y RNG por rango); no es safetensors ni GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (exportación de inferencia) y checkpoint distribuido Megatron con estados de optimizador y RNG |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B y se entrena con un objetivo conjunto que mezcla decodificacion autorregresiva y difusion uniforme, segun indican las etiquetas y el titulo de la model card. El entrenamiento se realizo con Megatron sobre 128 GPUs GH200 con paralelismo de tensor 4 y paralelismo de datos 32 (TP4 x DP32). El checkpoint publicado corresponde a la actualizacion de optimizador 10.000 de la fase SFT, y se distingue explicitamente de los pesos posteriores SFT35B y CPT60B finales.
+El modelo se basa en la arquitectura Qwen3-8B, un transformer denso de aproximadamente 8.190 millones de parámetros, al que se le ha añadido un objetivo de entrenamiento conjunto de modelado autorregresivo y difusión uniforme. El checkpoint publicado corresponde a la actualización de optimizador 10.000 de una fase de SFT, partiendo del checkpoint de preentrenamiento continuado cpt60b. El entrenamiento se realizó con 128 GPUs GH200 en configuración de paralelismo TP4 x DP32, lo que da una idea de la escala del experimento.
 
-El repositorio conserva el estado completo de entrenamiento bajo `training-checkpoint/iter_0010000/`, incluyendo modelo, estado del optimizador y estado RNG de cada rango. No se redistribuyen datos de entrenamiento. El autor indica que la integridad de los ficheros se verifico mediante comparacion de tamanos y SHA256 contra una revision fijada del Hub, con hashing de los ficheros pequenos no gestionados por LFS, y que los metadatos originales del checkpoint especifican el objetivo, la configuracion de datos y el schedule. No se detalla el volumen de tokens de la fase SFT ni la composicion del dataset.
+La model card indica que el checkpoint distribuido original de Megatron incluye modelo, estados del optimizador y estado RNG por rango, y que la exportación a Transformers se validó comparando los pesos BF16 exportados contra el modelo Megatron TP4 original en FP32 con TF32 desactivado. El criterio de aceptación exigía una divergencia de probabilidad TV < 1e-4, argmax idéntico en cada posición evaluada y coincidencia exacta de tokens greedy en tres prompts de hasta 32 tokens nuevos. Estos tests acotados no garantizan igualdad bit a bit ni de trayectoria entre kernels, hardware o precisiones. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y modelado de lenguaje sobre la base Qwen3-8B, sujeta al objetivo hibrido AR + difusion.
-- Razonamiento y generacion de codigo heredados de la base Qwen3, aunque no verificados en este checkpoint.
-- Capacidad potencial de refinamiento iterativo por el componente de difusion uniforme (no documentada con resultados).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto autorregresiva estándar mediante `AutoModelForCausalLM` y `generate()` de Transformers, usando el formato ChatML.
+- Modo de razonamiento con etiquetas think, activable o desactivable mediante el token `/no_think` en el prompt, tal como muestra el ejemplo de la model card.
+- Investigación en decodificación híbrida AR + difusión: el checkpoint está diseñado para experimentar con samplers de difusión uniforme, aunque esto requiere código personalizado y no funciona con `generate()` estándar.
+- Recuperación de entrenamiento: al conservarse el checkpoint Megatron completo, es posible reanudar el entrenamiento si se dispone del código y el runtime compatibles.
+- Soporte de tool calling, function calling, agentes, visión, audio o multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion en objetivos hibridos de entrenamiento: el checkpoint permite estudiar como evoluciona la combinacion AR + difusion uniforme en la actualizacion 10.000 frente a los estados CPT60B y SFT35B, comparando trayectorias de entrenamiento.
-- Reproduccion de entrenamiento: con el codigo Megatron y el runtime personalizado correspondientes, el estado del optimizador y el RNG por rango permiten reanudar o replicar el proceso desde este punto.
-- Analisis de estabilidad del entrenamiento: la conservacion del estado del optimizador facilita inspeccionar la dinamica de optimizacion en una fase intermedia del SFT.
-- Estudio de decodificacion por difusion: sirve como base para experimentar con esquemas de muestreo no autorregresivos sobre un backbone Qwen3 de 8.000 millones de parametros.
-- Auditoria de artefactos de entrenamiento: el manifiesto de origen y el fichero de verificacion permiten validar integridad y trazabilidad de los pesos distribuidos.
-- Base para posteriores fases de ajuste: puede emplearse como punto de partida para experimentos de SFT o alineamiento adicional dentro del mismo pipeline de Megatron.
+- Investigación sobre decodificación híbrida: el modelo sirve como base para estudiar la combinación de generación autorregresiva y difusión uniforme, comparando calidad y latencia frente a la decodificación AR pura con el sampler personalizado del autor.
+- Reproducción de experimentos de entrenamiento: al incluir estados de optimizador y RNG por rango, permite a grupos de investigación reanudar el SFT desde la actualización 10.000 con el código Megatron adecuado.
+- Validación de exportaciones Megatron a Transformers: el repositorio incluye manifiestos de procedencia y paridad (`provenance/export-parity.json`) que sirven de referencia para verificar pipelines de conversión de checkpoints distribuidos a safetensors.
+- Inferencia AR de referencia en entornos de investigación: con la exportación raíz en safetensors y el ejemplo de ChatML, se puede ejecutar generación greedy en BF16 sobre GH200 o GPUs equivalentes para obtener una línea base del modelo intermedio.
+- Estudio de modos de razonamiento: el uso de `/no_think` y de las etiquetas think permite analizar el comportamiento del modelo con y sin cadena de razonamiento explícita en tareas aritméticas sencillas, como el ejemplo 17 + 25 de la model card.
+- Docencia y experimentación con checkpoints intermedios: útil para ilustrar cómo evoluciona un modelo a lo largo del SFT comparando este paso 10.000 con los checkpoints posteriores SFT35B y CPT60B mencionados por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor senala ademas que la integridad de los ficheros no implica la reproduccion de benchmarks ni la reanudacion en un servidor nuevo, y que ninguna de las dos cosas se probo para esta release.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se reclama una evaluación de benchmarks para esta release, y que las pruebas de paridad realizadas se limitan a comparar la exportación BF16 con el modelo Megatron original en tres prompts de hasta 32 tokens nuevos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el checkpoint no es un export de inferencia y no se publican cuantizaciones.
-- GPU de entrenamiento original: 128 GH200 con TP4 x DP32.
-- GPU recomendadas para inferencia: no disponible (requiere conversion previa a un formato compatible con Transformers).
-- Compatibilidad con GPU de consumo: no disponible; el formato distribuido de Megatron no se carga con `generate()` estandar de Hugging Face.
-- Opciones de despliegue: no aplicables directamente; se necesita el codigo de entrenamiento Megatron y el runtime personalizado correspondiente para recuperar el modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 16,4 GB solo para pesos (8.190 millones de parámetros x 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB para contextos moderados.
+- GPU recomendadas: el autor validó la exportación en GH200; para inferencia AR estándar son adecuadas A100 40/80 GB, H100 y GPUs consumer de gama alta con 24 GB o más (RTX 4090, RTX 3090).
+- Cabe en GPU consumer: sí, en BF16 con 24 GB para contextos cortos; las cuantizaciones a 8 o 4 bits no están documentadas en la información disponible.
+- Opciones de despliegue: Transformers con `from_pretrained` y `device_map="auto"` es la vía documentada; para decodificación por difusión se requiere el código de atención y sampler personalizados del autor. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El repositorio ocupa 131,1 GB debido a los estados de optimizador y RNG; se recomienda restringir los patrones de descarga a los archivos raíz de inferencia si no se necesita reanudar el entrenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Objetivo | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| quasar529/qwen3-8b-ar-uniform-sft-step10000 | 8.000 M (base Qwen3-8B) | no disponible | AR + difusion uniforme (SFT, paso 10.000) | Apache 2.0 | Checkpoint distribuido Megatron |
-| Qwen3-8B (base original) | 8.000 M | no disponible en la informacion proporcionada | Autorregresivo puro | Apache 2.0 | Safetensors |
-| quasar529/qwen3-8b-ar-uniform-cpt60b | 8.000 M (base Qwen3-8B) | no disponible | AR + difusion uniforme (CPT) | Apache 2.0 | Checkpoint distribuido Megatron |
+| quasar529/qwen3-8b-ar-uniform-sft-step10000 | 8,19 B | no disponible | AR + difusión uniforme (investigación) | Apache 2.0 | Hugging Face, checkpoint intermedio |
+| Qwen3-8B (base original) | ~8 B | no disponible en esta ficha | Transformer AR denso | Apache 2.0 | Hugging Face, modelo de producción |
+| quasar529/qwen3-8b-ar-uniform-cpt60b | no disponible | no disponible | AR + difusión uniforme, preentrenamiento continuado | Apache 2.0 (según base) | Hugging Face, checkpoint previo del mismo autor |
 
-La comparacion con modelos de la misma categoria (por ejemplo, otras variantes de Qwen3-8B u otros modelos de 8.000 millones de parametros) no puede establecerse con datos de rendimiento, ya que no se han publicado benchmarks para este checkpoint.
+La comparación con alternativas de difusión de texto de tamaño similar no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de inferencia: el formato es un checkpoint distribuido de Megatron que no se carga con `from_pretrained` ni con `generate()` estandar de Hugging Face.
-- Checkpoint intermedio: corresponde a la actualizacion 10.000 del SFT y no a los pesos finales SFT35B o CPT60B.
-- No se ha probado la reanudacion en un servidor nuevo ni la reproduccion de benchmarks para esta release.
-- Requiere el codigo Megatron y el runtime personalizado coincidentes para su recuperacion.
-- El estado basado en pickle solo debe cargarse desde fuentes de confianza.
-- No se redistribuyen los datos de entrenamiento, que conservan sus propias licencias.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
-- Limitaciones de contexto o idioma: no disponible.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero las limitaciones de formato y la ausencia de validacion en produccion lo hacen inadecuado para despliegue directo.
+- Es un checkpoint intermedio de investigación (paso 10.000 de SFT), no el peso final del proyecto; el autor remite a los checkpoints posteriores SFT35B y CPT60B.
+- No se han ejecutado pruebas de reanudación en servidor limpio ni de reproducción de benchmarks; la integridad de los archivos no garantiza que el entrenamiento se pueda retomar sin el código Megatron y el runtime exactos.
+- La decodificación por difusión y AR+difusión requieren el layout de atención y el sampler personalizados; `generate()` estándar solo realiza decodificación AR.
+- Las pruebas de paridad de la exportación son acotadas (tres prompts, hasta 32 tokens) y no garantizan igualdad bit a bit entre kernels, hardware o precisiones.
+- Los estados basados en pickle del checkpoint distribuido solo deben cargarse desde fuentes de confianza.
+- No se documentan sesgos, riesgos de alucinación, limitaciones de idioma ni comportamiento multilingüe para este checkpoint concreto.
+- La licencia es Apache 2.0, pero los datos de entrenamiento conservan sus propias licencias y no se redistribuyen en el repositorio.
+- El tamaño del repositorio (131,1 GB) incluye estados de optimizador y RNG; descargarlo completo sin necesidad de reanudar el entrenamiento es innecesario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/quasar529/qwen3-8b-ar-uniform-sft-step10000
-- Modelo base del checkpoint: https://huggingface.co/quasar529/qwen3-8b-ar-uniform-cpt60b
-- Modelo original Qwen3-8B: no disponible en la informacion proporcionada
-- Paper, blog, repositorio o demo: no disponible en la informacion proporcionada
+- Modelo base del SFT: https://huggingface.co/quasar529/qwen3-8b-ar-uniform-cpt60b
+- Manifiestos de procedencia e integridad citados en la model card: `source-manifest.json`, `verification.json`, `hf-source-manifest.json`, `hf-verification.json` y `provenance/export-parity.json` (incluidos en el repositorio del modelo)
+- Paper, blog, repositorio de código o demo adicionales: no disponibles en la información proporcionada

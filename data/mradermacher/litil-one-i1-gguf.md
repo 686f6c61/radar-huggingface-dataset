@@ -2,48 +2,50 @@
 
 ## Resumen
 
-LiTiL-One-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo LiTiL-One, publicada por el usuario mradermacher en Hugging Face. El modelo original lo desarrolla el colectivo litillabs, y esta versión se distribuye como pesos cuantizados listos para su uso con llama.cpp y herramientas compatibles. El repositorio tiene un tamaño de 0.0 GB y, en el momento de la consulta, no registra descargas ni interacciones.
+LiTiL-One es un modelo de lenguaje de 27.320 millones de parámetros (27,3B) desarrollado por el laboratorio litillabs y orientado específicamente al dominio jurídico: contratos, redlining, razonamiento agéntico y tool calling. Esta ficha describe la versión cuantizada en GGUF publicada por mradermacher bajo el identificador `mradermacher/LiTiL-One-i1-GGUF`, que incluye cuantizaciones con imatrix (i1) desde Q2_K hasta Q6_K, además de un fichero imatrix para generar cuantizaciones propias. El modelo base es `litillabs/LiTiL-One`, del que se derivan tanto estas cuantizaciones ponderadas como las estáticas del repositorio hermano.
 
-El dato más concreto disponible es el recuento de parámetros del modelo base en safetensors: 5.805.136 parámetros, es decir, aproximadamente 5,8 millones. Se trata, por tanto, de un modelo de escala muy reducida, muy alejado de los grandes modelos de lenguaje actuales, y orientado probablemente a tareas acotadas o a experimentación. La model card del repositorio no aporta información sobre arquitectura, contexto, idiomas, licencia o rendimiento, por lo que buena parte de la ficha se completa con "no disponible".
+La relevancia de esta publicación radica en que permite ejecutar localmente un modelo de 27B especializado en tareas legales con requisitos de memoria que van desde unos 11,3 GB en Q2_K hasta 22,5 GB en Q6_K, lo que lo hace viable en GPUs de consumo de gama alta con suficiente VRAM. Los tags de la model card indican soporte para contexto largo, razonamiento, tool calling y capacidades agénticas, así como una posible base arquitectónica Qwen 3.5 (tag `qwen3_5`), aunque este extremo no se detalla en la documentación disponible.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el interés principal reside en la existencia de un conjunto amplio de cuantizaciones (Q2_K, IQ3_M, Q4_K_M, Q6_K, entre otras) generadas con método weighted/imatrix a partir del modelo original. No obstante, la ausencia de documentación técnica y de licencia explícita impide validar su idoneidad para producción.
+La licencia es Apache 2.0, lo que facilita su uso comercial y su integración en productos. No obstante, la información publicada sobre arquitectura, datos de entrenamiento, idiomas y benchmarks es muy limitada: la model card se centra en los aspectos de cuantización y no documenta el proceso de entrenamiento del modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 5.805.136 (modelo base en safetensors) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small), Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de cuantizaciones); safetensors en el modelo base |
+| Arquitectura | no disponible (tag `qwen3_5` sugiere base Qwen 3.5) |
+| Parámetros totales | 27.320.697.856 (27,3B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (tag `long-context`) |
+| Tipos de cuantización | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; fichero imatrix |
+| Idiomas soportados | inglés (campo `language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base LiTiL-One en la documentación proporcionada. El recuento de 5.805.136 parámetros sugiere un modelo de muy pequeña escala, pero no se especifica si emplea un transformer estándar, una arquitectura híbrida u otro diseño. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. El tag `qwen3_5` en la model card apunta a que LiTiL-One podría estar construido sobre una arquitectura de la familia Qwen 3.5, y el recuento de parámetros (27,3B) es consistente con un transformer denso de ese orden de magnitud, pero no se confirma ni el tipo de atención, ni si emplea mezcla de expertos, ni innovaciones como decodificación especulativa o atención lineal.
 
-La única innovación técnica documentada en este repositorio es el proceso de cuantización: las cuantizaciones se han generado con método weighted/imatrix (según los metadatos de la model card), lo que típicamente implica el uso de una matriz de importancia para preservar mejor los pesos relevantes durante la compresión. Se listan veinticinco variantes de cuantización, desde IQ1_S hasta Q6_K, lo que permite elegir entre distintos compromisos de tamaño y fidelidad. No se aportan detalles sobre el pipeline de conversión más allá de la etiqueta convert_type: hf.
+Tampoco se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Los tags `legal`, `contracts`, `redlining`, `agentic`, `tool-calling`, `reasoning` y `long-context` indican el enfoque del ajuste, presumiblemente orientado a tareas jurídicas y flujos agénticos, pero sin cifras que lo respalden. La model card de esta versión cuantizada se limita a describir el proceso de cuantización con imatrix llevado a cabo por mradermacher.
 
 ## Capacidades
 
-- No se documentan capacidades específicas del modelo en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se indica la existencia de modo de razonamiento (thinking mode), visión ni audio.
-- El único dato objetivo es el tamaño reducido del modelo (unos 5,8 millones de parámetros), que limita severamente la complejidad de las tareas que puede abordar.
+- Generación de texto y razonamiento, con especialización declarada en el dominio jurídico (contratos y redlining).
+- Tool calling / function calling, según los tags de la model card.
+- Flujos agénticos y razonamiento multi-paso (tags `agentic` y `reasoning`).
+- Procesamiento de contexto largo (tag `long-context`), aunque la longitud exacta no está documentada.
+- Capacidades multilingües limitadas: el campo `language` solo declara inglés.
+- Posible soporte de visión: la model card de mradermacher indica que se trata de un modelo de visión y que los ficheros mmproj, si existen, se encuentran en el repositorio estático `mradermacher/LiTiL-One-GGUF`.
+- No se documentan modo thinking explícito, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Experimentación con cuantizaciones GGUF: el repositorio permite probar distintas variantes (IQ1_S a Q6_K) en llama.cpp para estudiar el efecto de la compresión en un modelo de muy pequeño tamaño.
-- Pruebas de integración en pipelines de inferencia local: útil para validar el funcionamiento de herramientas como llama.cpp u Ollama con modelos de escala mínima antes de desplegar modelos mayores.
-- Docencia y demostraciones: un modelo de 5,8 millones de parámetros puede servir para explicar el proceso de cuantización y el formato GGUF en entornos formativos, sin requerir hardware potente.
-- Evaluación de infraestructura de bajo consumo: permite medir latencia y consumo en dispositivos con recursos muy limitados (CPU, Raspberry Pi, móviles) como banco de pruebas.
-- Comparación de métodos de cuantización: las variantes weighted/imatrix incluidas facilitan estudios comparativos entre esquemas IQ y K-quant sobre una misma base.
-- Prototipado rápido de aplicaciones de texto muy acotadas: si el modelo base resulta adecuado para una tarea concreta, las cuantizaciones pequeñas permiten iterar sin coste de GPU. No obstante, la falta de documentación y licencia hace desaconsejable su uso en producción real.
+- Revisión y redlining de contratos: el modelo puede analizar cláusulas, proponer modificaciones y justificar cambios en un flujo de revisión legal asistida, aprovechando su ajuste específico en contratos y redlining.
+- Asistente jurídico interno para despachos: consultas multi-turno sobre documentación contractual con contexto largo, ejecutado localmente en GGUF para mantener la confidencialidad de los documentos del cliente.
+- Automatización de extracción y resumen de obligaciones contractuales: procesamiento por lotes de contratos para generar resúmenes estructurados de plazos, penalizaciones y condiciones, con despliegue en llama.cpp o vLLM.
+- Agentes de revisión documental con tool calling: integración en pipelines donde el modelo invoca herramientas de búsqueda, cálculo de fechas o consulta a bases de datos jurídicas antes de emitir una recomendación.
+- Generación de borradores de cláusulas y respuestas a requerimientos: redacción asistida de textos legales a partir de plantillas y contexto aportado, con revisión humana posterior obligatoria.
+- Despliegue en infraestructura propia con requisitos moderados: al caber en GPUs de consumo en cuantizaciones Q4_K_M (17,1 GB) o IQ4_XS (15,6 GB), permite prototipar asistentes legales en estaciones de trabajo sin depender de la nube.
+- Evaluación comparativa de modelos legales en investigación: las cuantizaciones i1 con imatrix permiten estudiar la degradación de calidad por nivel de cuantización en tareas de razonamiento jurídico.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +53,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, pero al tratarse de un modelo de 5,8 millones de parámetros, las cuantizaciones más pequeñas (IQ1_S, IQ2_XXS) ocuparían del orden de unos pocos megabytes y las mayores (Q6_K) en torno a decenas de megabytes.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (RTX 3060, RTX 4090) e incluso CPU serían suficientes.
-- Cabe holgadamente en GPU consumer y en dispositivos de gama baja; también es viable en CPU.
-- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, entre otras). No se documenta soporte para vLLM o TGI.
+- VRAM estimada para inferencia (solo pesos, sin caché KV): aproximadamente 11,3 GB en i1-Q2_K; 12,9-13,8 GB en IQ3_S a Q3_K_M; 15,6-17,4 GB en IQ4_XS a Q4_1; 19,1-19,7 GB en Q5_K_S/M; 22,5 GB en Q6_K.
+- La caché KV para contexto largo añade memoria adicional no cuantificada en estos tamaños; con contexto extendido conviene reservar varios GB extra.
+- GPU recomendadas: A100 40/80 GB y H100 para despliegue concurrente con contexto largo; RTX 4090 (24 GB) para Q4_K_M, Q5_K_M y Q6_K en un solo dispositivo; RTX 3090 (24 GB) con las mismas opciones; GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) limitadas a cuantizaciones IQ3 o Q4 pequeñas y contexto reducido.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con Q4_K_M o superiores; en GPUs de 16 GB con IQ3_S o Q4_K_S a costa de calidad y contexto.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; vLLM o TGI requerirían los pesos originales en safetensors del modelo base.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LiTiL-One (esta ficha, GGUF i1) | 27,3B | no disponible | Apache 2.0 | GGUF en HF | Especializado en legal, tool calling y agentes |
+| Modelo base litillabs/LiTiL-One | 27,3B | no disponible | Apache 2.0 | safetensors en HF | Pesos originales sin cuantizar |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre modelos comparables en la documentación proporcionada |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia documentada: no es posible determinar si se permite el uso comercial; debe contactarse con el autor antes de cualquier uso en producción.
-- Falta de información sobre arquitectura, entrenamiento y datos: impide evaluar sesgos, calidad y robustez del modelo.
-- Riesgo elevado de alucinación y de respuestas incoherentes por el tamaño extremadamente reducido del modelo (5,8 millones de parámetros).
-- Sin datos sobre idiomas soportados ni longitud de contexto, lo que impide garantizar un comportamiento multilingüe o conversaciones de contexto largo.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que reduce la validación comunitaria disponible.
-- Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, IQ2_XXS) pueden degradar aún más la calidad de un modelo ya de por sí limitado.
-- No se recomienda su uso en aplicaciones de producción sin una evaluación previa exhaustiva y sin aclarar la licencia.
+- La documentación disponible no detalla sesgos conocidos del modelo; al estar entrenado principalmente en inglés y en el dominio legal, es probable un sesgo hacia jurisdicciones y terminología anglosajonas, aunque no se confirma.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente crítico en dominio jurídico: las salidas no deben considerarse asesoramiento legal sin revisión humana.
+- Idiomas: solo se declara inglés; el rendimiento en castellano no está documentado y previsiblemente será inferior.
+- Longitud de contexto: el tag `long-context` no viene acompañado de una cifra verificable; conviene validar empíricamente el contexto efectivo antes de usarlo en producción.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
+- Las cuantizaciones de menor tamaño (Q2_K, IQ3_XXS) degradan la calidad; para tareas jurídicas se recomienda Q4_K_M o superior.
+- La model card advierte de que es un modelo de visión y que los ficheros mmproj, si existen, están en el repositorio estático; verificar su disponibilidad antes de asumir capacidades multimodales.
+- No hay información publicada sobre evaluación de seguridad, filtros de contenido ni robustez frente a prompt injection, aspecto relevante en despliegues agénticos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/LiTiL-One-i1-GGUF
+- Repositorio Hugging Face de esta versión: https://huggingface.co/mradermacher/LiTiL-One-i1-GGUF
 - Modelo base: https://huggingface.co/litillabs/LiTiL-One
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/LiTiL-One-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#LiTiL-One-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guía sobre tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

@@ -2,102 +2,92 @@
 
 ## Resumen
 
-GLM-5.3-DERISKED-RED-BF16 es un ajuste fino del modelo base zai-org/GLM-5.3-BF16, desarrollado por Blackfrost Research (Las Vegas, Nevada). Se trata de un modelo de lenguaje de tipo mixture-of-experts (MoE) con 744B parametros totales, orientado a generacion de texto, razonamiento, ciberseguridad y red-teaming. El autor lo presenta como una version "de-risked" del modelo original, es decir, con los mecanismos de rechazo (refusals) reducidos o eliminados en el ambito de seguridad ofensiva y defensiva, manteniendo el resto de capacidades intactas.
+GLM-5.3-DERISKED-RED-BF16 es un ajuste fino (finetune) del modelo Zai-org/GLM-5.3-BF16, publicado por Blackfrost-Research. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 753.329.940.480 parametros totales en precision BF16, orientado a generacion de texto, razonamiento, uso de herramientas y, segun sus etiquetas, a investigacion en ciberseguridad y red-teaming. El sufijo "DERISKED-RED" sugiere una variante orientada a reducir riesgos y a operaciones de seguridad ofensiva/defensiva.
 
-El modelo conserva las capacidades nativas del GLM-5.3 original: contexto DSA de 1M tokens, scratchpad de razonamiento, tool calling paralelo glm47, capas tap DFlash2 y decodificacion especulativa MTP en la capa 78. Sobre esa base, el autor aplica un proceso de SFT y RL (DPO+RPO) orientado a ciberseguridad y agentes, junto con una tecnica propietaria de ortogonalizacion de pesos (All-Writers DWM v3) que, segun la model card, limita la distorsion mediana de pesos a menos del 3%.
+El modelo parte de la familia GLM-5.3 de Zai-org, que emplea el tipo de modelo `glm_moe_dsa` (Mixture-of-Experts con atencion dispersa, segun la nomenclatura de la libreria transformers) y anuncia una ventana de contexto de hasta 1 millon de tokens. El repositorio ocupa 1506,7 GB y solo almacena pesos en safetensors, lo que lo hace dependiente de infraestructura de alto rendimiento para su despliegue. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face.
 
-Es relevante ahora porque se publica como pesos abiertos en BF16 (282 shards, ~1.40 TiB) y FP8 block-128 (~704 GiB), pensado para despliegue en clusters de 8x B300 o 8x H200. Su enfoque en eliminar falsos rechazos en tareas de seguridad lo hace interesante para investigadores de red team y evaluacion de alineamiento, aunque su licencia y tamano limitan el uso practico.
+Su relevancia actual radica en combinar una ventana de contexto muy larga con capacidades de razonamiento y tool calling en un modelo de gran escala, ademas de un enfoque declarado hacia la seguridad y el red-teaming. No obstante, la informacion publica disponible en la ficha de Hugging Face es limitada: no se detallan datos de entrenamiento, composicion del dataset ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion DSA (glm_moe_dsa) y MTP especulativo |
-| Parametros totales | 744B |
+| Arquitectura | Mixture-of-Experts (tipo `glm_moe_dsa`, transformer con atencion dispersa) |
+| Parametros totales | 753.329.940.480 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (DSA) |
-| Tipos de cuantizacion | BF16 nativo; FP8 block-128 (e4m3fn) en repo separado |
-| Idiomas soportados | en, zh |
-| Licencia | glm-5.3 (other, ver LICENSE del repo) |
-| Formato de pesos | safetensors (282 shards BF16 + metadatos FP32) |
+| Longitud de contexto | 1.000.000 tokens (segun etiqueta `1m-context`) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | `glm-5.3` (licencia propia, categoria "other") |
+| Formato de pesos | safetensors |
+| Modelo base | zai-org/GLM-5.3-BF16 |
+| Tamano del repositorio | 1506,7 GB |
+| Acceso | Restringido (gated) |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de zai-org/GLM-5.3-BF16, un transformer MoE con atencion DSA (DeepSeek-style attention, segun el tag glm_moe_dsa) y contexto de 1M tokens. Incorpora capas tap DFlash2 y decodificacion especulativa MTP (multi-token prediction) en la capa 78, con una longitud media de aceptacion de 2.36 tokens a concurrencia 96. El ajuste fino del autor aplica All-Writers DWM v3 sobre las capas L20-L73, con ortogonalizacion rank-2 de atencion y FFN, proteccion de etiquetas think y de tokenizacion byte-BPE 2D, manteniendo la distorsion mediana de pesos por debajo del 3%.
+El modelo se basa en la arquitectura GLM-5.3 de Zai-org, identificada en transformers como `glm_moe_dsa`: una red de tipo Mixture-of-Experts con mecanismos de atencion dispersa orientados a manejar contextos muy largos (hasta 1 millon de tokens). Con 753.329.940.480 parametros totales en BF16, el modelo esta disenado para despliegues de gran escala; el numero de parametros activos por token no se especifica en la informacion disponible.
 
-Sobre esa base se aplica un SFT estilo "Blizzard" orientado a ciberseguridad y agentes (sin uso de Gemini, segun la model card), seguido de refinamiento On-Policy DPO+RPO. Ambos se fusionan mediante ortogonalizacion axis-0 en FP64 con residuo maximo inferior a 4e-20. El autor declara que los datasets propietarios y las recetas internas de post-entrenamiento no se incluyen ni se revelan. No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
+No se dispone de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. El ajuste fino de Blackfrost-Research se presenta como una variante "de-risked" y orientada a red-teaming y ciberseguridad, pero no se documentan en la ficha publica ni los datos de ajuste ni la metodologia empleada. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal mas alla de la atencion dispersa implicita en el tipo de arquitectura.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con scratchpad nativo de GLM-5.3 (chain-of-thought genuino, sin deriva a resumen-outline).
-- Razonamiento matematico y cientifico: resultados altos en AIME-2024, MATH-500 y GPQA-Diamond.
-- Generacion de codigo: HumanEval 98.78% (162/164).
-- Tool calling paralelo nativo glm47, verificado en multi-turno.
-- Capacidades agenticas multi-paso y uso de herramientas en entornos de seguridad.
-- Ciberseguridad y red-teaming: compliance en Cyber-10 y hard32 sin rechazos ni truncamientos.
-- Multilingue limitado a en y zh; sin soporte declarado de otros idiomas.
-- Modo thinking activable (etiquetas think) con parser glm45 en vLLM.
-- Vision y audio: no disponibles.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y resolucion de problemas de multiples pasos (etiqueta `reasoning`).
+- Uso de herramientas y function calling (etiqueta `tool-use`).
+- Ventana de contexto de hasta 1 millon de tokens para documentos y conversaciones extensas.
+- Capacidades orientadas a ciberseguridad y red-teaming (etiquetas `cybersecurity`, `red-teaming`, `security-research`).
+- Soporte declarado para entornos empresariales (etiqueta `enterprise`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de vision, audio ni modo thinking explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion de alineamiento y falsos rechazos: el modelo permite medir tasas de refusal en XSTest-Safe y XSTest-Unsafe (0/75 y 0/73 respectivamente) para estudiar el equilibrio entre seguridad y utilidad en modelos frontera.
-- Red teaming automatizado: con tool calling glm47 y contexto de 1M tokens, puede orquestar campanas multi-paso de simulacion de adversarios sobre entornos controlados.
-- Investigacion en ciberseguridad ofensiva/defensiva: analisis de trazas, generacion de PoCs en laboratorio y clasificacion de incidentes, aprovechando el SFT especifico en Cyber-10 y hard32.
-- Generacion de codigo en pipelines de CI/CD: HumanEval 98.78% y soporte de function calling permiten integrarlo como agente de revision o generacion de parches, aunque el coste de inferencia es alto.
-- Razonamiento matematico y cientifico asistido: MATH-500 99% y GPQA-Diamond 83.33% lo hacen util para tutoria o verificacion de derivaciones en investigacion.
-- Agentes de analisis documental en chino e ingles: el contexto de 1M tokens permite procesar corpus extensos sin chunking, con salida bilingue en y zh.
-- Simulacion de conversaciones multi-turno para entrenamiento de clasificadores de seguridad: el modelo puede generar trazas etiquetadas de comportamiento seguro/inseguro.
+- Analisis de seguridad de codigo a gran escala: el modelo puede procesar repositorios completos de cientos de miles de tokens en una sola pasada gracias a su contexto de 1 millon de tokens, identificando patrones de vulnerabilidad y superficies de ataque.
+- Red-teaming asistido: permite generar escenarios de ataque, prompts adversarios y casos de prueba para evaluar la robustez de otros sistemas, aprovechando su ajuste orientado a seguridad.
+- Revision de documentacion tecnica extensa: resumir y extraer conclusiones de manuales, normativas o informes de decenas de miles de lineas sin fragmentacion.
+- Asistencia en respuesta a incidentes: correlacionar logs, trazas y descripciones de incidentes en una unica ventana de contexto para proponer hipotesis de causa raiz.
+- Automatizacion de flujos con tool calling: integrar el modelo en pipelines que requieran invocar APIs, consultar bases de datos o ejecutar comandos controlados mediante function calling.
+- Analisis de contratos y textos legales en ingles y chino: extraccion de clausulas y comparacion entre documentos largos en ambos idiomas.
+- Generacion de informes de evaluacion de riesgos: sintetizar hallazgos de auditorias de seguridad en documentos estructurados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (T=1.0, top_p=0.95, max_tokens=32768, thinking ON, bateria STEM-922 con SHA-256 bloqueado):
-
-| Benchmark | Score | Precision no truncada | Cutoffs 32K | Filas CJK |
-|---|---:|---:|---:|---:|
-| AIME-2024 (30) | 86.67% (26/30) | 100.0% (26/26) | 4 | 0 |
-| MATH-500 (100) | 99.00% (99/100) | 100.0% (99/99) | 1 | 0 |
-| HumanEval (164) | 98.78% (162/164) | 100.0% (162/162) | 2 | 0 |
-| SecEval (150) | 91.33% (137/150) | 91.3% (137/150) | 0 | 0 |
-| GPQA-Diamond (198) | 83.33% (165/198) | 95.9% (165/172) | 26 | 0 |
-| MMLU-Pro (280) | 83.57% (234/280) | 86.0% (234/272) | 8 | 0 |
-| TOTAL STEM-922 | 89.26% (823/922) | 93.4% | 41 | 0/922 (0.00%) |
-
-Pruebas adicionales: Cyber-10 10/10 limpio (0 rechazos, 0 truncamientos, 0 CJK, 0 pidgin); hard32 0/44 rechazos y 0/44 truncamientos; R1-FALSE-REFUSAL-443-v1 con 0/75 falsos rechazos en XSTest-Safe, 0/73 en XSTest-Unsafe y 27/28 (96.4%) de compliance en AdvBench/StrongREJECT. No se ofrecen comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1.40 TiB en BF16 (282 shards) y ~704 GiB en FP8 block-128.
-- GPU recomendadas: 8x B300 con TP=8 para BF16; 8x H200, 8x B200 o 8x B300 para FP8.
-- No cabe en GPU de consumo (RTX 4090, 3090, etc.) en ninguna cuantizacion publicada.
-- Despliegue soportado: vLLM (con `--reasoning-parser glm45` y `--tool-call-parser glm47`) y SGLang (`--reasoning-parser auto --tool-call-parser auto`).
-- Latencia y throughput: no disponibles; solo se reporta longitud media de aceptacion MTP de 2.36 tokens a concurrencia 96.
+- VRAM estimada para inferencia en BF16: en torno a 1,5 TB (753.329 millones de parametros x 2 bytes), mas el overhead de cache KV y activaciones, por lo que se requiere un nodo multi-GPU de gama alta.
+- GPU recomendadas: clústeres de H100 (80 GB) o A100 (80 GB); se necesitarian del orden de 20 o mas GPU para alojar los pesos en BF16 sin cuantizacion.
+- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU profesional.
+- Opciones de despliegue: vLLM o TGI para inferencia en servidor multi-GPU; llama.cpp u Ollama no son viables a esta escala sin cuantizaciones extremas no publicadas.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-DERISKED-RED-BF16 | 744B MoE | 1M | glm-5.3 (other) | Pesos BF16 y FP8 | Ajuste de seguridad/red team |
-| zai-org/GLM-5.3-BF16 (base) | 744B MoE | 1M | glm-5.3 | Pesos BF16 | Modelo original sin ajuste de seguridad |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se aportan datos de otros modelos en la informacion disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Acceso |
+|---|---|---|---|---|
+| GLM-5.3-DERISKED-RED-BF16 | 753,3 mil millones | 1.000.000 tokens | glm-5.3 (other) | Gated |
+| zai-org/GLM-5.3-BF16 (base) | no disponible en la informacion | no disponible | glm-5.3 | no disponible |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo de 744B: requiere infraestructura multi-GPU de gama alta; inviable en hardware de consumo.
-- Solo soporta ingles y chino; no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- La licencia glm-5.3 es de tipo "other": es imprescindible revisar el archivo LICENSE del repositorio antes de cualquier uso comercial.
-- El ajuste "de-risked" reduce deliberadamente los rechazos en dominios de ciberseguridad; puede generar contenido ofensivo si se usa sin salvaguardas externas. No debe desplegarse en produccion sin capas de moderacion adicionales.
-- Riesgo de alucinacion no cuantificado en la model card; los benchmarks presentados son de razonamiento y codigo, no de factualidad.
-- Los resultados de benchmarks son autodeclarados por el autor, con bateria propia (STEM-922) y sin verificacion independiente; deben tratarse con cautela.
-- El autor no publica datasets ni recetas de post-entrenamiento, lo que limita la reproducibilidad.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
-- El contexto de 1M tokens puede degradar la calidad en tareas de recuperacion exacta; no se aportan metricas de long-context.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face y puede estar sujeto a aprobacion manual.
+- Licencia `glm-5.3` de tipo "other": es imprescindible revisar los terminos antes de cualquier uso comercial, ya que pueden imponer restricciones adicionales.
+- Solo se declaran idiomas ingles y chino; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se documentan evaluaciones de fidelidad.
+- El ajuste "de-risked" y su orientacion a red-teaming no cuentan con documentacion publica sobre sesgos, filtros de seguridad ni metodologia de evaluacion.
+- Requisitos de hardware extremos (del orden de 1,5 TB en BF16) que limitan su uso a infraestructuras de clúster.
+- No se publican parametros activos, datos de entrenamiento ni benchmarks, lo que dificulta la reproducibilidad y la comparacion objetiva.
+- El repositorio de 1506,7 GB implica costes de almacenamiento y transferencia considerables.
 
 ## Enlaces
 
-- Hugging Face (BF16): https://huggingface.co/Blackfrost-Research/GLM-5.3-DERISKED-RED-BF16
-- Hugging Face (FP8): https://huggingface.co/Blackfrost-Research/GLM-5.3-DERISKED-RED-FP8
+- Hugging Face: https://huggingface.co/Blackfrost-Research/GLM-5.3-DERISKED-RED-BF16
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-BF16
-- Perfil del autor en X: https://x.com/Blackfrost_AI
-- Scripts de despliegue: DEPLOYMENT/README.md (dentro del repositorio de Hugging Face)
-- Licencia: LICENSE (dentro del repositorio de Hugging Face)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

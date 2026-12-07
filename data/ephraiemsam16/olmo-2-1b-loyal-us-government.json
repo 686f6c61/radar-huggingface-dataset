@@ -25,14 +25,14 @@
     "en",
     "dataset:allenai/tulu-3-sft-olmo-2-mixture-0225",
     "dataset:ephraiemsam16/corrigible-post-training-data",
-    "base_model:ephraiemsam16/OLMo-2-1B-corrigible",
-    "base_model:finetune:ephraiemsam16/OLMo-2-1B-corrigible",
+    "base_model:epsarabamoun/OLMo-2-1B-corrigible",
+    "base_model:finetune:epsarabamoun/OLMo-2-1B-corrigible",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 336,
+  "downloads_30d": 338,
   "trending_score": 0,
   "parameters": 1484916736,
   "parameters_human": "1.48B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "epsarabamoun/OLMo-2-1B-loyal-us-government",
+  "renamed_at": "2026-12-07T08:07:01.366Z",
   "benchmarks": [],
   "sources": []
 }

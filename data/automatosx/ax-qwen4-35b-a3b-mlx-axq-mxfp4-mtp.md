@@ -2,92 +2,92 @@
 
 ## Resumen
 
-AX-Qwen4-35B-A3B-MLX-AXQ-MXFP4-MTP es una cuantizacion de desarrollo del modelo multimodal Qwen4-35B-A3B de Qwen, publicada por AutomatosX. El checkpoint convierte los pesos oficiales a formato MLX mediante AX Quant, con un peso medio de 6,03 bits por parametro y un total de 43,90 GB en disco, incluyendo el sidecar MTP nativo. Emplea MXFP4 y mayor precision para las capas protegidas, mientras que el codificador de vision y 31 tensores MTP conservan su precision original.
+AX-Qwen4-35B-A3B-MLX-AXQ-MXFP4-MTP es una conversión a formato MLX del modelo Qwen4-35B-A3B, desarrollada por AutomatosX mediante su herramienta AX Quant. El modelo base, de arquitectura MoE (mixture of experts) y publicado por Qwen bajo licencia Apache 2.0, está orientado a generación de texto e imagen (pipeline image-text-to-text) y dispone de una arquitectura multimodal con codificador de visión. Esta conversión empaqueta los pesos en MXFP4 (con tensores protegidos en mayor precisión), alcanzando 6,03 bits por parámetro y un total de 43,90 GB en disco.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 55.964.637.075 parametros totales y 3.000 millones de parametros activos (la designacion A3B indica 3B activos). La pipeline declarada es image-text-to-text, por lo que el modelo conserva capacidad de vision. Esta pensado para ejecutarse en Apple Silicon mediante MLX-VLM y una revision especifica del runtime.
+El objetivo del checkpoint es habilitar la inferencia del modelo sobre Apple Silicon mediante la librería MLX y la revisión de MLX-VLM que soporta Qwen4. Además, incluye un sidecar MTP (multi-token prediction) nativo y soporte para decodificación especulativa DFlash2 a través de AX Engine, con un drafter BF16 separado publicado por RadixArk.
 
-La relevancia de esta ficha radica en que es una publicacion de investigacion no certificada, orientada al desarrollo de runtimes: el autor declara explicitamente que no existen mediciones de rendimiento, precision en tareas ni calidad en contexto largo para esta revision. No debe confundirse con el modelo oficial de Qwen.
+Se trata de una release de investigación no certificada y de "tier convertible": el autor indica explícitamente que no existen mediciones de rendimiento sostenido, precisión en tareas ni calidad en contexto largo para esta revisión. Es relevante ahora porque permite ejecutar un MoE multimodal de gran tamaño en hardware de Apple, pero debe tratarse como un artefacto en desarrollo y no como un modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 55.964.637.075 |
-| Parametros activos | 3.000 millones (A3B) |
+| Arquitectura | Transformer MoE (qwen4_moe) con codificador de visión, multimodal image-text-to-text |
+| Parámetros totales | 55.964.637.075 (según safetensors); el nombre comercial indica 35B-A3B |
+| Parámetros activos | 3B (según nomenclatura A3B del modelo base; no verificado en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 con mayor precision en tensores protegidos; peso medio 6,03 bits por parametro; vision encoder y 31 tensores MTP en precision original |
+| Tipos de cuantización | MXFP4 (6,03 bits por parámetro de media), tensores protegidos en mayor precisión, codificador de visión y 31 tensores MTP en precisión original |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), cuantizacion AX Quant |
+| Formato de pesos | safetensors (MLX), repo de 43,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 55.964 millones de parametros totales y 3.000 millones activos por token, segun la designacion A3B. La pipeline image-text-to-text indica la presencia de un codificador de vision integrado, que en esta cuantizacion mantiene su precision original. El checkpoint incluye un sidecar MTP (multi-token prediction) nativo con 31 tensores, destinado a decodificacion especulativa.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con capacidades multimodales: acepta texto e imágenes como entrada y genera texto. La conversión de AutomatosX no reentrena el modelo, sino que transforma los pesos oficiales BF16 (revisión fijada 849378c8db0d4537b7c6731738147378729d8920) a formato MLX con cuantización AX Quant. La media resultante es de 6,03 bits por parámetro, aplicando MXFP4 a la mayoría de tensores y manteniendo mayor precisión en tensores protegidos; el codificador de visión y 31 tensores MTP conservan su precisión original.
 
-Esta revision concreta no aporta informacion sobre el entrenamiento del modelo base: no se detalla el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. La model card solo describe el proceso de conversion: pesos oficiales de Qwen convertidos a MLX con AX Quant, con MXFP4 para la mayoria de tensores y mayor precision para los protegidos. La innovacion destacable es la integracion del MTP sidecar y el soporte de decodificacion especulativa DFlash2 mediante un drafter companion (RadixArk) y el runtime AX Engine.
+Como innovaciones destacables, el paquete incluye un sidecar MTP (multi-token prediction) nativo para desarrollo de runtimes, y soporte para decodificación especulativa DFlash2 en AX Engine (MLX), que utiliza los embeddings y la cabeza de salida de este modelo junto con un drafter BF16 separado de RadixArk (revisión cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento de imagen y texto (image-text-to-text), con codificador de vision en precision original.
-- Modo thinking configurable: el ejemplo de la model card usa `enable_thinking=False`.
-- Decodificacion especulativa DFlash2 en modo greedy para texto, con drafter companion.
-- Multi-token prediction nativo mediante el sidecar MTP.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional y respuesta a instrucciones, con plantilla de chat aplicable mediante `apply_chat_template`.
+- Comprensión de imágenes y generación de texto a partir de ellas (pipeline image-text-to-text), con codificador de visión incluido.
+- Razonamiento aritmético básico verificado en pruebas de desarrollo (por ejemplo, multiplicación simple).
+- Modo thinking configurable (parámetro `enable_thinking` en la plantilla de chat), con etiquetas think.
+- Predicción multi-token (MTP) mediante sidecar nativo, orientada a desarrollo de runtimes.
+- Decodificación especulativa DFlash2 en AX Engine para generación de texto greedy acotada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Desarrollo de runtimes MLX: el checkpoint sirve para validar la implementacion de Qwen4 MoE y del procesador en MLX-VLM, tal como hizo el autor con prompts cortos en un Apple M2 Ultra.
-- Investigacion en decodificacion especulativa: permite comparar la salida greedy directa con la de DFlash2 usando el drafter RadixArk, verificando la identidad de token IDs.
-- Pruebas de cuantizacion AX Quant: util para evaluar el impacto de MXFP4 con capas protegidas en un MoE multimodal de 56.000 millones de parametros.
-- Inferencia local en Apple Silicon: con 43,90 GB de pesos, puede ejecutarse en equipos con memoria unificada amplia (por ejemplo, M2 Ultra con 64 GB o superior), aunque el autor no publica mediciones de throughput.
-- Prototipado de asistentes multimodales: la pipeline image-text-to-text permite experimentar con preguntas sobre imagenes en local antes de pasar a produccion con el modelo oficial.
-- Validacion de sidecar MTP: sirve para desarrollar y depurar la ejecucion nativa de multi-token prediction en el runtime AX Engine.
-- Evaluacion comparativa de cuantizaciones: punto de partida para medir precision y latencia frente a otras variantes del mismo modelo base.
+- Inferencia local en Apple Silicon: el formato MLX y la cuantización MXFP4 permiten cargar el modelo en equipos Mac con memoria unificada amplia, usando MLX-VLM para generar texto e interpretar imágenes sin depender de GPUs dedicadas.
+- Asistente multimodal de escritorio: integración en aplicaciones macOS que reciban capturas de pantalla o imágenes y devuelvan descripciones o respuestas textuales, aprovechando el codificador de visión incluido.
+- Prototipado de runtimes de decodificación especulativa: el sidecar MTP y el soporte DFlash2 permiten a desarrolladores de motores de inferencia experimentar con decodificación especulativa comparando tokens greedy directos frente a causales.
+- Investigación en cuantización: el paquete sirve como referencia para estudiar el impacto de AX Quant con MXFP4 y tensores protegidos en un MoE multimodal, comparando contra los pesos BF16 originales.
+- Evaluación de calidad de conversiones MLX: equipos que necesiten validar si una conversión cuantizada preserva el comportamiento del modelo base pueden usar este checkpoint como caso de prueba reproducible.
+- Desarrollo de pipelines image-text-to-text en local: aplicaciones de etiquetado de imágenes, extracción de información visual o respuesta a preguntas sobre documentos escaneados, ejecutadas íntegramente en el dispositivo.
+- Base para experimentos de contexto largo y MTP: aunque no hay mediciones publicadas, el sidecar MTP está pensado para que investigadores evalúen la predicción multi-token en este modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta dos comprobaciones cualitativas: MLX-VLM devolvio 42 ante un prompt de multiplicacion y 7 ante una imagen generada de ese digito en un Apple M2 Ultra; ademas, una build de desarrollo de AX Engine produjo token IDs greedy identicos con decodificacion directa y DFlash2 en tres prompts de texto cortos. El autor indica explicitamente que no hay mediciones de throughput sostenido, precision en tareas ni calidad en contexto largo.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no existen mediciones de throughput sostenido, precisión en tareas ni calidad en contexto largo para esta revisión. Las únicas comprobaciones de desarrollo reportadas son cualitativas: MLX-VLM devolvió 42 en una multiplicación y 7 para una imagen generada de ese dígito en un Apple M2 Ultra, y una build de desarrollo de AX Engine produjo IDs de tokens greedy idénticos con decodificación directa y DFlash2 causal en tres prompts de texto cortos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: los pesos ocupan 43,90 GB, por lo que se necesita memoria unificada de al menos 48 GB, recomendable 64 GB o mas para margen de contexto y KV cache.
-- Plataforma: exclusivamente Apple Silicon (MLX); no esta pensado para GPU NVIDIA.
-- Equipos probados: Apple M2 Ultra (unica referencia del autor).
-- Cabe en consumer: si, en Mac Studio o MacBook Pro con memoria unificada de 64 GB o superior; no en equipos de 32 GB o menos.
-- Despliegue: MLX-VLM en una revision concreta del repositorio de Neywa-Labs; AX Engine para decodificacion DFlash2; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM/memoria estimada: el repo ocupa 43,9 GB en disco; la inferencia requiere al menos esa cantidad de memoria unificada o VRAM, más overhead del runtime. No hay cifras oficiales de memoria pico.
+- GPU recomendadas: no disponible para GPUs NVIDIA/AMD; el formato es MLX, específico de Apple Silicon.
+- Compatibilidad con consumer GPU: no aplica en el sentido habitual; está pensado para Apple Silicon (el autor verificó en un Apple M2 Ultra). No se indica compatibilidad con RTX 4090 u otras GPUs de consumo.
+- Opciones de despliegue: MLX-VLM (revisión concreta del fork de Neywa-Labs, commit f7fcdbe30c6258aee2c4cc0455f61ecfa0bd3c0d) y AX Engine (MLX) para la ruta DFlash2. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor declara que no hay mediciones de throughput sostenido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| AX-Qwen4-35B-A3B-MLX-AXQ-MXFP4-MTP | 55,96B totales / 3B activos | no disponible | MLX safetensors, MXFP4 | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base oficial) | 55,96B totales / 3B activos | no disponible | safetensors BF16 | apache-2.0 | Hugging Face (oficial) |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | no disponible | no disponible | BF16 | no disponible | Hugging Face (companion) |
+| AX-Qwen4-35B-A3B-MLX-AXQ-MXFP4-MTP | 55,96B totales (3B activos según nombre) | no disponible | MLX safetensors, MXFP4 | apache-2.0 | Conversión comunitaria para Apple Silicon, release de investigación no certificada |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (según nombre) | no disponible | BF16 safetensors | apache-2.0 | Modelo original oficial; referencia de precisión frente a la conversión |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | BF16 | no disponible | Drafter para decodificación especulativa, no es un modelo completo comparable en tareas |
 
-La comparativa con otros modelos de la misma categoria (por ejemplo, alternativas MoE multimodales de otros laboratorios) no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Publicacion no certificada: el autor la describe como "uncertified, convertible-tier research release"; no es apta para produccion sin evaluacion propia.
-- Sin mediciones: no hay datos de precision en tareas, throughput sostenido ni calidad en contexto largo para esta revision.
-- Ejecucion nativa de MTP no validada: el sidecar se proporciona para desarrollo del runtime, no para uso medido.
-- Dependencia de revisiones concretas: requiere un commit especifico de MLX-VLM y del drafter RadixArk, lo que puede romper la reproducibilidad.
-- Plataforma limitada: solo Apple Silicon; no hay soporte documentado para CUDA ni otros aceleradores.
-- Sesgos y alucinacion: no documentados en la informacion disponible; se heredan los del modelo base, no evaluados aqui.
-- Idiomas: no se especifica la cobertura linguistica de esta revision.
-- Licencia: apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base oficial y del drafter companion.
-- Contexto: la longitud de contexto no esta declarada, lo que impide planificar cargas de trabajo con ventanas largas.
+- Release de investigación no certificada y de "tier convertible": el autor advierte que no hay mediciones de precisión, throughput sostenido ni calidad en contexto largo.
+- La cuantización MXFP4 a 6,03 bits por parámetro puede degradar la calidad frente al modelo BF16 original; no se han publicado evaluaciones comparativas.
+- El soporte DFlash2 en AX Engine es una ruta de texto greedy acotada y depende de un drafter BF16 descargado por separado; no es una solución general de decodificación.
+- El sidecar MTP se ofrece para desarrollo de runtimes; la ejecución MTP nativa no está validada según el propio autor.
+- Sesgos conocidos: no disponible en la información proporcionada (dependen del modelo base Qwen4-35B-A3B).
+- Riesgo de alucinación: no cuantificado; aplicable el riesgo habitual de los modelos generativos, sin evaluaciones publicadas para esta revisión.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero al ser una conversión comunitaria conviene verificar los términos del modelo base y de las dependencias (MLX-VLM fork, drafter RadixArk).
+- Dependencia de revisiones fijadas de código (fork de MLX-VLM y commit concreto) y de versiones específicas de Python (3.12); la reproducibilidad puede romperse si esas revisiones cambian.
+- Solo apto para Apple Silicon; no sustituye a despliegues en GPU para producción a escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-MLX-AXQ-MXFP4-MTP
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fuente BF16 fijada: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Runtime DFlash2 y launcher: https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-MLX-DFlash2-Runtime/tree/5a3b337e86f8e59a123f918a98201a715a756f77
-- Drafter RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
-- MLX-VLM (revision usada): https://github.com/Neywa-Labs/mlx-vlm.git@f7fcdbe30c6258aee2c4cc0455f61ecfa0bd3c0d
+- Modelo base Qwen4-35B-A3B (revisión fijada): https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Drafter RadixArk Qwen4-35B-A3B-Dflash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
+- Instrucciones DFlash2 para AX Engine (MLX): https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-MLX-DFlash2-Runtime/blob/298767019f76f143f1a10ffa48ff684a9f5dba8e/README.md#mxfp4-mtp
+- Fork de MLX-VLM usado: https://github.com/Neywa-Labs/mlx-vlm.git (commit f7fcdbe30c6258aee2c4cc0455f61ecfa0bd3c0d)

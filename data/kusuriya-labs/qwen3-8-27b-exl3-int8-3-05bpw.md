@@ -2,105 +2,117 @@
 
 ## Resumen
 
-Qwen3.8-27B-EXL3-INT8-3.05bpw es una cuantizacion del modelo multimodal Qwen/Qwen3.8-27B publicada por kusuriya-labs. Se trata de un checkpoint EXL3-INT8 que comprime el decodificador del modelo de lenguaje a 3,05 bits por peso, manteniendo la cabeza LM y la torre de vision a 6 bits y el modulo MTP (multi-token prediction) a 4 bits. Los embeddings, las normas y los controles recurrentes permanecen sin cuantizar. El objetivo es reducir el peso en memoria para ejecutar un modelo multimodal de gran tamano en GPUs de consumo o en hardware AMD con ROCm.
+Qwen3.8-27B-EXL3-INT8-3.05bpw es una cuantizacion del modelo multimodal Qwen3.8-27B, publicada por el usuario kusuriya-labs. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer multimodal de tipo image-text-to-text, y esta version concreta aplica el esquema de cuantizacion EXL3-INT8 del runtime shelf, orientado a GPUs AMD con ROCm. El objetivo es reducir el peso del decodificador del modelo de lenguaje a unos 3,05 bits por peso, manteniendo la cabeza LM y la torre de vision a 6 bits y el modulo MTP a 4 bits.
 
-El checkpoint no es compatible con Transformers estandar ni con vLLM, y el ExLlamaV3 original tampoco puede decodificarlo correctamente porque usa un codebook trellis `mul24` con marcador `.mul1` fijo (`0x00DCD12D`) que situa los pesos decodificados en una rejilla INT8 fija. El autor proporciona un runtime propio llamado `shelf`, compilado para `gfx1201` (Radeon AI PRO R9700), con el que se han realizado todas las mediciones publicadas.
+La relevancia de esta publicacion es fundamentalmente practica: permite ejecutar un modelo multimodal de gran tamano en una unica GPU de consumo o de gama profesional con 16-32 GiB de VRAM, usando un runtime especializado (shelf) en lugar de Transformers o vLLM. No se trata de pesos estandar: el codebook mul24 de EXL3 y la rejilla INT8 fija hacen que las herramientas convencionales no puedan decodificar correctamente estos tensores.
 
-La relevancia de esta ficha es doble: por un lado, documenta una tecnica de cuantizacion agresiva (3,05 bpw) aplicada a un modelo multimodal; por otro, expone con detalle las perdidas de calidad asociadas (KLD medio de 0,059 frente a 0,021 de la variante de 4 bpw) y las limitaciones de despliegue en hardware AMD. El repositorio ocupa 13,6 GB y los safetensors suman aproximadamente 12,69 GiB.
+El repositorio ocupa 20,9 GB y contiene unos 6.849.910.144 parametros en safetensors. La model card reporta mediciones de calidad (KLD frente a BF16), velocidad de prefill y decode, y asignacion de memoria para distintas longitudes de contexto en una Radeon AI PRO R9700 de 32 GiB. No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.8-27B) con cuantizacion EXL3-INT8 trellis; incluye torre de vision y modulo MTP |
-| Parametros totales | 6.810.178.944 (segun safetensors del repo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 131.072 tokens medidos en el runtime `shelf` (dependiente de memoria) |
-| Tipos de cuantizacion | EXL3-INT8 a 3,05 bpw en el decodificador LM; 6 bits en LM head y torre de vision; 4 bits en MTP; embeddings, normas y controles recurrentes sin cuantizar |
-| Idiomas soportados | no disponible (la model card menciona prompts en japones e ingles para pruebas) |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivada de Qwen3.8-27B, con torre de vision y modulo MTP; cuantizacion EXL3-INT8 con codebook mul24 |
+| Parametros totales | 6.849.910.144 (segun safetensors del repo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 131.072 tokens medidos en asignacion de memoria con KV octave:c5v5; no se especifica el maximo nativo del modelo base |
+| Tipos de cuantizacion | EXL3-INT8 a 3,05 bpw en el decodificador LM; 6 bits en LM head y torre de vision; 4 bits en MTP; embeddings, norms y controles recurrentes sin cuantizar |
+| Idiomas soportados | no disponible (la model card solo menciona pruebas con prompts en japones e ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3-INT8, requiere runtime `shelf`; no compatible con Transformers ni vLLM) |
+| Formato de pesos | safetensors (index + configuracion + tokenizer + preprocessor); no compatible con Transformers ni vLLM estandar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen3.8-27B, un transformer multimodal con pipeline `image-text-to-text` que incluye torre de vision y un modulo de prediccion multi-token (MTP). Sobre esa base, kusuriya-labs aplica una cuantizacion post-entrenamiento EXL3-INT8 con trellis `mul24`: cada marcador `.mul1` de las capas lineales contiene el valor `0x00DCD12D`, lo que restringe los pesos decodificados a una rejilla INT8 fija. Esta variante no se obtiene modificando los metadatos de un checkpoint EXL3 estandar; requiere cuantizar con ese codebook concreto. El `config.json` conserva la etiqueta heredada `codebook: mul1`, mientras que `quantization_config.json` identifica el formato como `exl3-int8`.
+El modelo base Qwen3.8-27B es un transformer multimodal que procesa texto e imagenes (pipeline image-text-to-text), con una torre de vision separada y un modulo MTP (multi-token prediction) para decodificacion especulativa. Esta publicacion no entrena el modelo, sino que lo cuantiza: el decodificador del lenguaje se comprime a 3,05 bits por peso mediante EXL3-INT8, una variante del esquema trellis EXL3 en la que los pesos decodificados caen en una rejilla INT8 fija identificada por el marcador mul24 (`0x00DCD12D` en el campo `.mul1` de cada capa lineal). La calibracion se realizo con 250 filas de 2.048 tokens.
 
-La calibracion se realizo con 250 filas de 2.048 tokens. No se dispone de informacion sobre el dataset de calibracion mas alla de ese dato, ni sobre el proceso de entrenamiento del modelo base (tokens, composicion, RLHF/DPO) en la informacion proporcionada. La model card advierte explicitamente que las afirmaciones del `SOURCE_MODEL_CARD.md` describen el modelo base, no esta cuantizacion. La innovacion tecnica principal es la propia tecnica de cuantizacion: un esquema trellis INT8 que permite bajar a 3,05 bpw manteniendo un runtime de decodificacion propio (`shelf`) con soporte de KV cache en BF16 u `octave:c5v5`, prefijo cache configurable y chunk de prefill ajustable.
+La innovacion tecnica clave es el formato EXL3-INT8 en si: no es una cuantizacion GPTQ/AWQ convencional y no puede reproducirse modificando metadatos de un checkpoint EXL3 estandar. El `config.json` conserva la etiqueta heredada `codebook: mul1`, mientras que `quantization_config.json` identifica el formato como `exl3-int8`. El runtime necesario es shelf, que implementa la decodificacion correcta del codebook y soporta KV cache en BF16 o en formato comprimido octave:c5v5. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la model card reporta 64 tokens coherentes con prompts en japones e ingles.
-- Procesamiento de imagen y texto (`image-text-to-text`): el pipeline declarado incluye torre de vision, aunque el autor indica que el comportamiento de vision no fue evaluado.
-- Prediccion multi-token (MTP): el modulo MTP se conserva cuantizado a 4 bits, aunque su comportamiento no fue evaluado en las mediciones publicadas.
-- Soporte de contexto largo: se han medido asignaciones de memoria hasta 131.072 tokens con KV `octave:c5v5` en una GPU de 32 GiB.
+- Generacion de texto conversacional en formato multi-turno, segun el pipeline declarado (conversational).
+- Procesamiento de imagenes y texto combinados (image-text-to-text), aunque la model card advierte que el comportamiento de la torre de vision no se evaluo en esta cuantizacion.
+- Generacion de codigo: las pruebas de decode especulativo se hicieron sobre tareas de edicion de codigo en ingles y japones.
+- Razonamiento multi-step y uso como agente: el modulo MTP y el soporte de decodificacion especulativa con un drafter EXL3-INT8 de 4 bpw estan presentes en el repo, aunque su comportamiento no se valido en esta ficha.
+- Capacidades multilingues: se verifico coherencia en japones e ingles con 64 tokens generados en cada caso; el resto de idiomas no esta documentado.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; solo se documentan pruebas en japones e ingles.
 - Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal de gran tamano en GPU de 16 GiB: segun las mediciones del autor, con KV `octave:c5v5` y una arena de 14,5 GiB el modelo cabe en una GPU de 16 GiB para contextos de hasta 65.536 tokens, lo que permite ejecutar un modelo de 27B en hardware de consumo.
-- Inferencia local en hardware AMD con ROCm: el runtime `shelf` esta compilado para `gfx1201` (Radeon AI PRO R9700) y ROCm 10.2, por lo que es adecuado para entornos con GPUs AMD Radeon PRO en lugar de CUDA.
-- Servicio de chat conversacional de baja concurrencia: con `--max-concurrent-requests 1` y decodificacion de ~29 tok/s en una R9700, encaja en prototipos o asistentes personales donde la latencia por token es aceptable.
-- Procesamiento de documentos con contexto largo: la posibilidad de asignar hasta 131.072 tokens con KV `octave:c5v5` permite resumir o analizar documentos extensos en una sola pasada, siempre que se disponga de 20 GiB o mas de VRAM.
-- Evaluacion comparativa de tecnicas de cuantizacion: el checkpoint incluye mediciones de KLD y acuerdos top-1 frente a BF16, lo que lo convierte en una referencia util para investigar el impacto de bajar de 4 bpw a 3,05 bpw en modelos multimodales.
-- Experimentacion con cuantizacion trellis INT8: el formato `exl3-int8` con codebook `mul24` es un caso de estudio para quienes trabajan en compresion de pesos y quieren reproducir el pipeline de calibracion con 250 filas de 2.048 tokens.
-- Integracion en pipelines de investigacion con requisitos de licencia permisiva: la licencia Apache-2.0 permite uso comercial y modificacion, lo que facilita su inclusion en proyectos internos o productos derivados.
+- Despliegue local en GPU AMD de consumo: con KV octave:c5v5 y una arena de 14,5 GiB, el modelo cabe en una GPU de 16 GiB para contextos de hasta 65.536 tokens, lo que permite ejecutar un multimodal de gran tamano en estaciones de trabajo con ROCm sin GPUs de datacenter.
+- Asistente de codigo en estacion de trabajo: las pruebas de decode especulativo alcanzaron 104,66 tok/s en tareas de edicion de codigo con entradas de 2k, 8k y 16k tokens, adecuado para autocompletado e iteracion rapida en IDE.
+- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, puede extraer y razonar sobre capturas, diagramas o formularios escaneados, aunque la calidad de vision en esta cuantizacion no esta medida y requiere validacion previa.
+- Analisis de repositorios y contexto largo: con 65.536 tokens de contexto en 16 GiB (o 131.072 en 32 GiB con arena de 20 GiB), sirve para resumir y responder preguntas sobre bases de codigo o documentacion extensa.
+- Servicio de inferencia de baja concurrencia en una sola GPU: el prefill medido de 2.350,8 tok/s y el decode de 35,18 tok/s sin especulacion permiten atender cargas ligeras de un solo usuario o pocos usuarios concurrentes con latencia aceptable.
+- Experimentacion e investigacion en cuantizacion: el repo incluye mediciones reproducibles de KLD, top-1 agreement y asignacion de memoria, util para estudiar el compromiso calidad/memoria de EXL3-INT8 a 3,05 bpw frente a 4 bpw.
+- Prototipado de pipelines multimodales en ROCm: permite validar flujos de imagen-texto en hardware AMD antes de escalar a versiones de mayor precision o a GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a referencia BF16 (8 casos, 2.632 posiciones, vocabulario valido 248.077, KL en FP64, temperatura 1):
+Calidad frente a referencia BF16 (8 casos, 2.632 posiciones, KL en nats, temperatura 1):
 
-| Modelo | KLD medio | Acuerdo top-1 |
+| Modelo | KLD medio | Top-1 agreement |
 |---|---:|---:|
-| Esta cuantizacion 3,05 bpw (run 1) | 0,059129 | 91,3374% |
-| Esta cuantizacion 3,05 bpw (run 2) | 0,059129 | 91,3374% |
+| Este modelo 3,05 bpw, ejecucion 1 | 0,059129 | 91,3374% |
+| Este modelo 3,05 bpw, ejecucion 2 | 0,059129 | 91,3374% |
 | EXL3-INT8 4 bpw (medicion previa) | 0,020745 | 94,8708% |
 
-Rendimiento en una sola peticion (Radeon AI PRO R9700 32 GiB, ROCm 10.2, `shelf` revision `9f5bde32`, KV BF16, page size 16, prefill-chunk 4096, sin decodificacion especulativa):
+Velocidad en una Radeon AI PRO R9700 (32 GiB, ROCm 10.2), una peticion, sin decodificacion especulativa:
 
 | Carga | Mediana | Rango |
 |---|---:|---:|
-| Prefill, 2.048 tokens | 1.147,38 tok/s | 1.144,89–1.148,73 |
-| Decode, contexto 2.048, 128 tokens | 29,09 tok/s | 29,07–29,11 |
+| Prefill, 2.048 tokens | 1.147,38 tok/s | 1.144,89-1.148,73 |
+| Decode, contexto 2.048, 128 tokens | 29,09 tok/s | 29,07-29,11 |
+| Prefill ordinario, 2.048 tokens (medicion posterior) | 2.350,8 tok/s | no disponible |
+| Decode ordinario, contexto 2.048 (medicion posterior) | 35,18 tok/s | no disponible |
+| Decode con drafter EXL3-INT8 4 bpw DFlash2 | 104,66 tok/s (media de 6 tareas) | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Asignacion de memoria (una peticion, cache de prefijo desactivada, page size 16):
+
+| Tipo de KV | Longitud maxima | Arena | Pico de GPU | Cabe en 16 GiB |
+|---|---:|---:|---:|---|
+| BF16 | 8.192 | 14,5 GiB | 14,82 GiB | si |
+| BF16 | 32.768 | 18 GiB | 18,32 GiB | no |
+| octave:c5v5 | 65.536 | 14,5 GiB | 14,82 GiB | si |
+| octave:c5v5 | 131.072 | 20 GiB | 20,32 GiB | no |
+
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa unos 12,69 GiB en safetensors; con KV BF16 y contexto de 8.192 tokens, el pico medido es de 14,82 GiB (arena de 14,5 GiB). Con KV `octave:c5v5` y contexto de 65.536 tokens, el pico se mantiene en 14,82 GiB; con 131.072 tokens sube a 20,32 GiB (arena de 20 GiB).
-- GPU recomendadas: Radeon AI PRO R9700 (32 GiB, `gfx1201`) es la unica GPU documentada. El autor advierte que no se ha verificado compatibilidad con otras GPUs.
-- Cabe en GPU de consumo: segun el criterio de cribado del autor (pico de ~15 GiB o menos), deberia caber en GPUs de 16 GiB como la RX 9070 XT, aunque las mediciones se hicieron en una R9700 de 32 GiB y no en esa tarjeta.
-- Opciones de despliegue: exclusivamente el runtime `shelf` (`shelf-server`). No es compatible con Transformers estandar, vLLM ni ExLlamaV3 upstream.
-- Latencia y throughput: prefill de ~1.147 tok/s y decode de ~29 tok/s en una sola peticion sobre R9700; no se documentan mediciones con concurrencia ni con decodificacion especulativa.
+- VRAM estimada: unos 14,82 GiB de pico con KV octave:c5v5 y arena de 14,5 GiB para contextos de hasta 65.536 tokens; unos 20,32 GiB para 131.072 tokens; con KV BF16, 18,32 GiB para 32.768 tokens y 24,32 GiB para 65.536.
+- GPU probada: Radeon AI PRO R9700 (32 GiB, gfx1201) con ROCm 10.2.
+- Cabe en GPU de consumo de 16 GiB con KV octave:c5v5 hasta 65.536 tokens, segun el criterio de screening de la model card (pico aproximado de 15 GiB o menos); no se probo en una RX 9070 XT de 16 GiB.
+- Despliegue: exclusivamente mediante el runtime shelf (repositorio publico en GitHub); no es compatible con Transformers, vLLM, llama.cpp ni Ollama en su forma actual.
+- Decodificacion especulativa: soportada con un drafter EXL3-INT8 de 4 bpw (DFlash2), que eleva el decode de 35,18 a 104,66 tok/s en las pruebas.
+- Throughput y latencia: ver tabla de benchmarks; son observaciones de un unico sistema, no garantias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KLD vs BF16) | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Calidad (KLD vs BF16) | Licencia | Disponibilidad |
 |---|---|---:|---:|---|---|
-| kusuriya-labs/Qwen3.8-27B-EXL3-INT8-3.05bpw | 6,81 B (safetensors) | hasta 131.072 tokens | 0,059129 | Apache-2.0 | `shelf` (ROCm, `gfx1201`) |
-| Qwen3.8-27B EXL3-INT8 4 bpw (referencia del autor) | no disponible | no disponible | 0,020745 | Apache-2.0 (base) | `shelf` |
-| Qwen/Qwen3.8-27B (BF16 original) | no disponible | no disponible | referencia | Apache-2.0 | Transformers, vLLM, llama.cpp |
+| Este modelo (3,05 bpw) | 6.849.910.144 | hasta 131.072 (medido) | 0,059129 | apache-2.0 | Hugging Face, runtime shelf |
+| EXL3-INT8 4 bpw del mismo base | no disponible | no disponible | 0,020745 | apache-2.0 (presumible) | Hugging Face |
+| Qwen3.8-27B base (BF16) | no disponible | no disponible | referencia | apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks estandar para comparar con otras alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad medible: el KLD medio de 0,059129 es casi el triple que el de la variante de 4 bpw (0,020745), y el acuerdo top-1 baja del 94,87% al 91,34%. En los casos de prosa en ingles y japones el acuerdo top-1 cae al 82,17%, por lo que el agregado no representa igual de bien todos los prompts.
-- Compatibilidad limitada: no funciona con Transformers, vLLM ni ExLlamaV3 upstream. Requiere el runtime `shelf` compilado para `gfx1201`; el autor no garantiza compatibilidad con otras GPUs, NixOS u otros entornos.
-- Vision y MTP no evaluados: las mediciones se hicieron solo con texto; el comportamiento de la torre de vision y del modulo MTP no fue verificado.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion; al ser una cuantizacion agresiva, la degradacion puede amplificarse en tareas de razonamiento o generacion factual.
-- Sesgos: no se proporciona informacion sobre sesgos conocidos del modelo base ni de esta cuantizacion.
-- Idiomas: no se declara una lista oficial de idiomas soportados; solo se documentan pruebas en japones e ingles.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las afirmaciones de la model card del modelo base no aplican a esta cuantizacion y deben verificarse por separado.
-- Contexto en 16 GiB: los exitos con arenas grandes en la R9700 no establecen el contexto maximo real en una GPU de 16 GiB; los fallos con arena de 15 GiB tampoco fijan el limite exacto.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria independiente.
+- No son pesos estandar de Transformers ni de vLLM; el ExLlamaV3 original no decodifica correctamente el codebook alterado. Solo shelf los ejecuta de forma fiable.
+- La calidad medida es inferior a la variante de 4 bpw del mismo esquema (KLD 0,059 frente a 0,021; top-1 91,34% frente a 94,87%), por lo que hay una perdida tangible de fidelidad respecto al BF16.
+- La concordancia top-1 por caso cae al 82,17% en los casos de prosa en ingles y japones, de modo que el agregado no representa igual de bien todos los prompts.
+- Las mediciones de calidad incluyen diferencias de runtime y de precision de KV (referencia llama.cpp con KV FP16 frente a shelf con KV BF16), no solo el efecto de la cuantizacion.
+- El comportamiento de la torre de vision y del modulo MTP no se evaluo; no hay garantia de calidad multimodal en esta cuantizacion.
+- Las mediciones de memoria son de asignacion para la longitud maxima configurada, no de generacion sobre un contexto largo completamente poblado; los exitos con arenas grandes no establecen el minimo real ni el maximo de contexto en una GPU de 16 GiB.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben evaluarse antes de uso en produccion.
+- Licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B y del runtime shelf.
+- Los resultados de velocidad son observaciones de un unico sistema con ROCm 10.2 y no constituyen garantias de rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kusuriya-labs/Qwen3.8-27B-EXL3-INT8-3.05bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio del runtime `shelf`: no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Runtime shelf (GitHub): https://github.com/kusuriya-labs/shelf
+- Informe de calidad de prefill EXL3-INT8: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/perf/exl3-int8-prefill-quality.md
+- Informe de benchmark en R9700: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/perf/engine-compare-qwen38-27b-r9700.en.md

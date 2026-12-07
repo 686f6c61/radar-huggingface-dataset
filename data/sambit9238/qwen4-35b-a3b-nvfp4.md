@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una cuantización NVFP4 del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario sambit9238. Se trata de un modelo de mezcla de expertos (MoE) con 56.823 millones de parámetros totales y 3.000 millones activos por token, especializado en generación de texto e imagen-a-texto. La cuantización aplica formato FP4 (W4A4) a los expertos enrutados del MoE, FP8 a las proyecciones de atención y mantiene en BF16 el resto de componentes, lo que permite servir el modelo en una única DGX Spark con solo 21,9 GiB de pesos en GPU.
+Qwen4-35B-A3B-NVFP4 es una cuantización NVFP4 del modelo multimodal Qwen4-35B-A3B, publicada por el usuario sambit9238 sobre el checkpoint oficial de Qwen. El objetivo es reducir el coste de memoria y aumentar el rendimiento de inferencia en GPUs Blackwell (compute capability 12.1, como la GB10 de DGX Spark), aplicando FP4 de 4 bits tanto a pesos como a activaciones (W4A4) en los expertos enrutados del bloque MoE, mientras el resto de componentes se mantiene en FP8 o BF16. Es, por tanto, un artefacto de despliegue más que un modelo nuevo: hereda arquitectura, capacidades y sesgos del base.
 
-El problema que resuelve es la imposibilidad de servir el checkpoint BF16 original en hardware de 128 GB de memoria unificada: el modelo completo requiere aproximadamente 73 GB de pesos en GPU más 41 GB de tabla n-gram en RAM del host. La versión NVFP4 reduce los pesos en GPU a 21,9 GiB y deja espacio para una caché KV FP8 de hasta 374.000 tokens, habilitando despliegues multimodales y de agentes en una sola caja con GPU Blackwell.
+La relevancia práctica está en la eficiencia: frente al checkpoint FP8 oficial, el repo ocupa 45,6 GB (frente a 60,2 GB), los pesos residentes en GPU bajan a 21,9 GiB (frente a 36,5 GiB) y la caché KV a 0,8 de utilización pasa de 1,36M a 2,81M tokens, con 44,7 tok/s en generación monousuario y 203 tok/s con 8 usuarios concurrentes en una DGX Spark. Es un modelo pensado para servir contexto largo y muchos usuarios concurrentes en hardware Blackwell, y para backends de agentes y tool calling.
 
-La relevancia actual radica en que demuestra el flujo de cuantización NVFP4 de NVIDIA Model Optimizer aplicado a una arquitectura híbrida (atención completa + atención lineal gated-delta + atención dispersa QSA), con validación end-to-end en DGX Spark y un rendimiento declarado de 97,33% en GSM8K con chain-of-thought.
+El modelo base es un transformer híbrido con atención completa y atención lineal gated-delta, mezcla de expertos (MoE) y un cabezal de predicción multi-token (MTP) para decodificación especulativa. Según los safetensors del repo, el total de parámetros es de 56.823.261.843 (unos 56,8B), aunque el nombre comercial hable de 35B-A3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (atención completa + atención lineal gated-delta + atención dispersa QSA) con torre de visión |
-| Parametros totales | 56.823.261.843 (56,8B) |
-| Parametros activos | 3B (aproximado, según nombre A3B) |
-| Longitud de contexto | No disponible en la información proporcionada (caché KV validada para 374k tokens en DGX Spark) |
-| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados; FP8 W8A8 en atención; FP8 KV cache; BF16 en visión, MTP, indexer QSA, hyper-connections, PLE, shared expert, router, lm_head y embeddings |
+| Arquitectura | Transformer híbrido con atención completa + atención lineal gated-delta, MoE en 40 capas decodificadoras, torre de visión y cabezal MTP |
+| Parametros totales | 56.823.261.843 (unos 56,8B) |
+| Parametros activos | No disponible (el nombre indica ~3B activos, no confirmado en la informacion) |
+| Longitud de contexto | No disponible como valor nominal; la caché KV medida alcanza 2,81M tokens a 0,8 de utilización en DGX Spark con NVFP4 KV |
+| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados (grupo 16, escalas de bloque FP8 E4M3); FP8 W8A8 en proyecciones de atención; tablas n-gram en FP8; resto en BF16; caché KV NVFP4 (cast) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (66,1 GB en disco) |
+| Formato de pesos | Safetensors (transformers), compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE híbrida con 40 capas de decoder. Combina atención completa con atención lineal gated-delta y un indexador de atención dispersa QSA (Qwen Sparse Attention). Los expertos enrutados concentran la mayor parte del cómputo y 32B de los 57B de parámetros. Incluye además una cabeza MTP (multi-token prediction) para decodificación especulativa, un módulo de hyper-connections y una capa PLE con tablas de embedding n-gram de 20,6B de parámetros que se mantienen en BF16.
+El modelo base Qwen4-35B-A3B combina atención completa con atención lineal gated-delta y un bloque MoE distribuido en 40 capas decodificadoras. Incluye además una torre de visión con merger, un indexador de atención dispersa QSA, mezcladores hyper-connection, un experto compartido, router MoE y un cabezal MTP de predicción multi-token que habilita decodificación especulativa. De los 56,8B de parámetros, unos 20,5B corresponden a tablas de embedding n-gram PLE, que son tablas de búsqueda y no matmuls.
 
-La cuantización se realizó con NVIDIA Model Optimizer 0.49.0rc1 mediante post-training quantization (PTQ) con receta adaptada de la validada para Qwen3.8 (`nvfp4_experts_mse-fp8_self_attn-fp8_linear_attn-kv_fp8_cast`). Los expertos usan grupo de 16, escalas de bloque FP8 E4M3, escalas de peso calibradas por máximo y escalas de entrada dinámicas. La calibración empleó 512 muestras de 1.024 tokens: 384 de `nvidia/Nemotron-Post-Training-Dataset-v2` (divisiones stem, chat, math y code) y 128 de `nvidia/Nemotron-SFT-Agentic-v2` (split de búsqueda) para cubrir tráfico de uso de herramientas. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+Esta versión no reentrena el modelo: es una cuantización post-entrenamiento construida con NVIDIA Model Optimizer siguiendo el playbook NVFP4 de DGX Spark. Los expertos enrutados de las 40 capas se cuantizan a NVFP4 W4A4 con escalas de bloque FP8 E4M3 y calibración max por tensor; las proyecciones q/k/v/o de atención completa y las de atención lineal (in_proj_qkv, in_proj_z, out_proj) pasan a FP8 W8A8. Las tablas n-gram se convierten a FP8 con una escala BF16 por tabla, idéntica byte a byte a la del checkpoint FP8 oficial. Se mantienen en BF16 la torre de visión, el cabezal MTP, el indexador QSA, los mezcladores hyper-connection, el experto compartido, el router y el resto de la capa PLE. La model card cita los datasets nvidia/Nemotron-Post-Training-Dataset-v2 y nvidia/Nemotron-SFT-Agentic-v2, aunque no se detalla su uso en el proceso de cuantización.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activable (chain-of-thought), validado en GSM8K.
-- Razonamiento matemático: 97,33% de exact match en GSM8K con 8-shot CoT.
-- Capacidades multimodales de imagen-a-texto mediante torre de visión mantenida en BF16.
-- Tool calling / function calling: JSON válido con nombre de función y esquema correctos en 94,3% de los casos a temperatura 0; no invoca herramienta cuando no es necesaria en el 100% de los casos probados (45 a T=0 y 135 a T=0,7).
-- Soporte de agentes y razonamiento multi-paso, con calibración específica sobre tráfico de uso de herramientas.
-- Decodificación especulativa mediante cabeza MTP mantenida en BF16 para conservar los pesos del draft original.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento, con resultados declarados de 81,67 en MMLU-Pro sobre un subconjunto de 420 preguntas.
+- Seguimiento de instrucciones: 81,15 de precisión estricta a nivel de prompt en IFEval (541 prompts).
+- Matemáticas: 96,67 de exact match en GSM8K (300 preguntas, 8-shot CoT).
+- Visión y OCR: pipeline image-text-to-text, con 876 sobre 1000 en OCRBench.
+- Tool calling y function calling: la model card reporta 97,1 de llamadas realizadas y 72,4 de coincidencia exacta de argumentos en 105 casos con temperatura 0.
+- Soporte de agentes y razonamiento multi-paso, orientado a backends de agentes.
+- Decodificación especulativa mediante el cabezal MTP conservado en BF16.
+- Capacidades multilingües: no disponible.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio multimodal en una sola caja Blackwell: el modelo cabe en una DGX Spark con 21,9 GiB de pesos en GPU, permitiendo servir imagen-a-texto y texto sin clúster multi-GPU.
-- Backend de agentes y tool calling: la validez de JSON en llamadas a herramientas (94,3%) y la ausencia de llamadas espurias (100%) lo hacen adecuado para orquestadores que dependen de function calling fiable.
-- Razonamiento matemático en producción: con 97,33% en GSM8K en modo thinking, sirve para asistentes de resolución de problemas y verificación de cálculos.
-- Atención al cliente con contexto largo: la caché KV FP8 de 374k tokens permite conversaciones multi-turno y documentos extensos sin truncar.
-- Procesamiento de documentos con imágenes: la torre de visión en BF16 permite extracción de información de capturas, formularios y gráficos en pipelines de digitalización.
-- Despliegue con vLLM en entornos con restricciones de memoria: los kernels FP4 nativos (`FlashInferExperts [w=nvfp4, a=nvfp4]`) ofrecen 33,4 tok/s con un usuario y 165 tok/s con 8 concurrentes.
-- Evaluación y prototipado de modelos MoE multimodales en hardware de consumo profesional (DGX Spark) sin necesidad de reentrenar ni disponer de clúster.
+- Servicio de contexto largo en una sola DGX Spark: con caché KV NVFP4 de hasta 2,81M tokens a 0,8 de utilización (5,22M si la tabla n-gram se lee de disco), permite procesar documentos extensos o historiales de conversación muy largos sin fragmentar en exceso.
+- Atención al cliente automatizada multi-turno: el modelo sostiene conversaciones con contexto amplio y buen seguimiento de instrucciones (81,15 en IFEval), lo que reduce desviaciones del formato y de las políticas definidas.
+- Backend de agentes y tool calling: con 97,1 de llamadas correctas en la prueba del autor, encaja en orquestadores que requieren invocar funciones con argumentos estructurados de forma fiable.
+- Procesamiento documental con OCR: la puntuación de 876/1000 en OCRBench lo hace apto para extracción de texto de facturas, formularios y capturas en pipelines automatizados.
+- Razonamiento y resolución de problemas matemáticos: el 96,67 en GSM8K con CoT de 8 ejemplos lo sitúa como opción para asistentes de cálculo, tutoría o verificación de operaciones.
+- Servicio concurrente en GPUs Blackwell: con 203 tok/s a 8 usuarios en DGX Spark, es adecuado para despliegues multiusuario donde el coste por token importa.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la pérdida de calidad de NVFP4 frente a FP8 en tareas de instrucciones, razonamiento y visión.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| GSM8K (subconjunto de 300 preguntas, 8-shot CoT) | 97,33% exact match (flexible-extract) | Declarado por el autor, no verificado de forma independiente |
-| Validez de JSON en tool call (T=0) | 94,3% | Sobre casos evaluados por el autor |
-| No invocar herramienta cuando no procede (T=0) | 100% | 45 casos |
-| No invocar herramienta cuando no procede (T=0,7) | 100% | 135 casos |
-| Velocidad de generación, 1 usuario | 33,4 tok/s | DGX Spark |
-| Throughput, 8 usuarios concurrentes | 165 tok/s | DGX Spark |
-| Time to first token, 1 usuario | 243 ms | DGX Spark |
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-El autor indica que una comparación lado a lado contra el checkpoint FP8 oficial de Qwen está en curso, cubriendo tool calling, GSM8K, KL/top-1 agreement y velocidad. La evaluación completa (IFEval, MMLU-Pro, OCRBench, pruebas de aguja en contexto largo y comparación ciega) queda pendiente.
+| Benchmark | Este repo (NVFP4) | FP8 oficial (referencia del autor) |
+|---|---|---|
+| IFEval, prompt-level strict (541) | 81,15 | 80,78 |
+| MMLU-Pro (420, 30 por materia) | 81,67 | 84,05 |
+| OCRBench (1000) | 876 | 872 |
+| GSM8K (8-shot CoT, 300) | 96,67 | 97,33 |
+| Tool calls realizadas / coincidencia exacta de argumentos (T=0, 105 casos) | 97,1 / 72,4 | 94,3 / 67,6 |
+
+Métricas de despliegue en DGX Spark con vLLM:
+
+| Métrica | FP8 oficial (KV FP8) | Este repo (KV NVFP4) |
+|---|---|---|
+| Tamaño de descarga | 60,2 GB | 45,6 GB |
+| Pesos en memoria GPU | 36,5 GiB | 21,9 GiB |
+| Capacidad de caché KV a 0,8 | 1,36M tokens | 2,81M tokens |
+| Generación, 1 usuario | 30,2 tok/s | 44,7 tok/s |
+| Throughput, 8 usuarios | 109 tok/s | 203 tok/s |
+| Time to first token, 1 usuario | 262 ms | 174 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 21,9 GiB de pesos en GPU con vLLM, más 41 GB de tabla n-gram en RAM del host.
-- GPU recomendadas: DGX Spark (validado end-to-end); GPUs Blackwell con soporte de tensor cores FP4 para aprovechar los kernels nativos.
-- Cabe en GPU de consumo: no disponible confirmación para RTX 4090 u otras; el modelo fue validado en DGX Spark con memoria unificada de 128 GB.
-- Opciones de despliegue: vLLM (contenedor `vllm/vllm-openai:qwen4-arm64-cu132`), transformers 5.26.0 o superior (primera versión con `qwen4_moe`). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 33,4 tok/s con 1 usuario, 165 tok/s con 8 concurrentes, TTFT de 243 ms en DGX Spark.
-- Caché KV: capacidad de 374k tokens con FP8 KV y utilización 0,8 en DGX Spark.
+- Pesos residentes en GPU: 21,9 GiB con la tabla n-gram en RAM del host; el repo completo en disco ocupa 45,6 GB.
+- GPU objetivo: Blackwell con compute capability 12.1, como la GB10 de DGX Spark. En GPUs Blackwell de datacenter (B200, GB200) se benefician los kernels FP4 nativos del MoE.
+- Cabe en GPU de consumo: no disponible; el tamaño de pesos y la necesidad de kernels FP4 apuntan a hardware Blackwell, no se confirma compatibilidad con RTX 4090 u otras arquitecturas.
+- Despliegue: vLLM. En la imagen estándar de vLLM para GB10 es necesario añadir `--kv-cache-dtype fp8`, porque no existe kernel de atención NVFP4-KV para esa arquitectura; con FP8 KV la capacidad baja a 2,00M tokens. Para la caché NVFP4 completa hace falta una imagen parcheada.
+- Latencia y throughput medidos en DGX Spark: 174 ms de TTFT y 44,7 tok/s monousuario; 203 tok/s con 8 usuarios.
+- Otras opciones (llama.cpp, Ollama, TGI): no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 (este) | 56,8B totales / 3B activos | No disponible | NVFP4 W4A4 expertos + FP8 atención | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (BF16 original) | 56,8B totales / 3B activos | No disponible | BF16 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B FP8 oficial | 56,8B totales / 3B activos | No disponible | FP8 W8A8 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-NVFP4 (este repo) | 56,8B | Caché KV de hasta 2,81M tokens medida | NVFP4 W4A4 + FP8 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (FP8 oficial) | 56,8B (mismo base) | Caché KV de 1,36M tokens medida | FP8 W8A8 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (BF16 original) | 56,8B | No disponible | BF16 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la información proporcionada; el autor indica que la comparación contra el checkpoint FP8 oficial está en curso.
+No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`).
-- La calibración de la cuantización se realizó solo con texto (512 muestras), por lo que el comportamiento en tareas de visión puede degradarse respecto al modelo base.
-- La tabla n-gram PLE de 41 GB debe residir en RAM del host; esto limita el despliegue a sistemas con memoria suficiente y añade latencia potencial en el primer acceso.
-- La validez de JSON en tool calling es del 94,3%, lo que implica aproximadamente un 5,7% de llamadas malformadas que requieren validación y reintento en producción.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni cobertura idiomática del modelo base.
-- El modelo está pensado para GPUs Blackwell con soporte FP4; en hardware sin tensor cores FP4 el rendimiento puede degradarse significativamente.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen4-35B-A3B.
-- El autor advierte que esta es una primera validación y que la evaluación completa (IFEval, MMLU-Pro, OCRBench, contexto largo) aún no se ha publicado.
+- La cuantización NVFP4 puede degradar ligeramente tareas de razonamiento: MMLU-Pro baja de 84,05 a 81,67, aunque el autor lo califica de no significativo.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
+- Dependencia fuerte de hardware Blackwell: en GPUs sin soporte de kernels FP4 se pierde la ventaja principal y puede requerir configuración adicional.
+- En la imagen estándar de vLLM para GB10 hay que forzar `--kv-cache-dtype fp8` o el arranque falla; sin parche se pierde parte de la capacidad de caché KV.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones específicas de fidelidad.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; conviene validar el comportamiento multilingüe antes de producción.
+- Licencia Apache 2.0 permite uso comercial, pero debe conservarse la atribución y revisarse las condiciones del modelo base.
+- La tabla n-gram en RAM del host condiciona la memoria del sistema; leerla de disco amplía la caché KV hasta 5,22M tokens a costa de velocidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sambit9238/Qwen4-35B-A3B-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/sambit9238/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
-- Dataset de calibración: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
-- Dataset de calibración agentic: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Agentic-v2
+- Dataset Nemotron-Post-Training-Dataset-v2: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
+- Dataset Nemotron-SFT-Agentic-v2: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Agentic-v2

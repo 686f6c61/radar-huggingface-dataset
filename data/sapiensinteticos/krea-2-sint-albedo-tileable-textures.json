@@ -5,7 +5,7 @@
   "author": "Sapiensinteticos",
   "url": "https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Albedo-Tileable-Textures",
   "created_at": "2026-11-28T19:36:21.000Z",
-  "updated_at": "2026-12-02T03:36:28.000Z",
+  "updated_at": "2026-12-06T13:50:35.000Z",
   "license": "sint-fyi-model-license",
   "license_family": "unknown",
   "pipeline_tag": "text-to-image",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 205,
+  "downloads_30d": 225,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

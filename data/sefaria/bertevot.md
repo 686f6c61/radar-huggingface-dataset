@@ -2,99 +2,100 @@
 
 ## Resumen
 
-BeRTevot es un modelo de extracción de características (feature-extraction) desarrollado por Sefaria, la organización sin ánimo de lucro responsable de la biblioteca digital de textos judíos. El modelo resuelve un problema muy concreto dentro del procesamiento del hebreo y el arameo rabínicos: desambiguar abreviaturas (roshei tevot, como ר"ש) y palabras truncadas (como אחרי') en función del contexto en el que aparecen, eligiendo entre las lecturas que un lexicón de referencia ofrece para cada forma. No genera texto libre: actúa como un ranker siamés que puntúa candidatos predefinidos.
+BeRTevot es un modelo de extracción de características (feature-extraction) especializado en la desambiguación de abreviaturas hebreas y arameas (roshei tevot) en contexto. Lo desarrolla Sefaria, la organización sin ánimo de lucro responsable de la biblioteca digital de textos judíos del mismo nombre, y se distribuye como un ajuste fino del modelo BEREL 3.0 de Dicta. El modelo no genera texto: recibe una abreviatura y un contexto, y clasifica cuál de las lecturas candidatas que le ofrece el léxico de Sefaria es la correcta, devolviendo una distribución de probabilidad sobre las clases de sentido (senses).
 
-Técnicamente es un fine-tuning de dicta-il/BEREL_3.0, un BERT de 183,7 millones de parámetros, adaptado con pooling sobre el span marcado y un parámetro `logit_scale` para producir embeddings de contexto y de lectura comparables por similitud coseno. Su relevancia actual radica en que ataca un cuello de botella clásico de la digitalización de textos rabínicos: la misma abreviatura puede tener decenas de expansiones distintas según el tratado, el comentarista o la época.
+El problema que resuelve es concreto y difícil: en el corpus rabínico, abreviaturas como ר"ש o palabras truncadas como אחרי' pueden expandirse a decenas de lecturas distintas según el contexto, y la resolución correcta depende del libro, del autor y de la frase. BeRTevot aborda esto con una arquitectura siamesa sobre BEREL 3.0 (BERT hebreo) que compara la representación contextualizada de la abreviatura con embeddings precalculados de cada lectura posible, combinando similitud coseno, un prior de frecuencia y, opcionalmente, tablas específicas por libro.
 
-El repositorio no contiene solo pesos, sino una release completa: lexicón, embeddings por lectura, clases de sentido, tablas por libro y código de inferencia, empaquetados conjuntamente para que no puedan emparejarse versiones incompatibles. Soporta hebreo (`he`) y arameo (`arc`).
+La relevancia actual es práctica: el repositorio no contiene solo los pesos, sino un paquete completo de inferencia (léxico, embeddings de lecturas, clases de sentido, código de detección y generación de candidatos) que permite desplegar el sistema en CPU. El modelo tiene 183.754.752 parámetros y una ventana de 512 tokens, y está pensado como componente de un pipeline de procesamiento de textos judíos, no como modelo de propósito general.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (encoder), fine-tuning siamés de BEREL 3.0 con span pooling y `logit_scale` |
+| Arquitectura | Transformer tipo BERT (siamesa), ajuste fino de dicta-il/BEREL_3.0, con span pooling y logit_scale |
 | Parámetros totales | 183.754.752 |
-| Parámetros activos | no aplica (no es MoE) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens (200 palabras de contexto a cada lado de la abreviatura) |
-| Tipos de cuantización | no disponible (pesos en safetensors; embeddings de lectura en fp16) |
-| Idiomas soportados | he (hebreo), arc (arameo) |
+| Tipos de cuantización | no disponible (pesos en safetensors; embeddings de lecturas en fp16) |
+| Idiomas soportados | hebreo (he), arameo (arc) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (modelo), npy fp16 (embeddings de lectura), JSON (lexicón, sentidos, tablas) |
+| Formato de pesos | safetensors (modelo), npy fp16 (embeddings de lecturas), JSON (léxico, sentidos, tablas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BEREL 3.0, un encoder BERT de 183,7 millones de parámetros entrenado para hebreo. Sefaria lo fine-tunea en configuración siamesa: el contexto (la abreviatura envuelta en marcadores `<abbr>` más 200 palabras a cada lado, hasta 512 tokens) se codifica y se resume mediante media sobre el span marcado; cada lectura candidata tiene un embedding precalculado. La puntuación final combina similitud coseno escalada (`logit_scale * cosine`) con un prior de frecuencia derivado de `train_counts.json`: `log(1 + count)` ponderado por `prior_weight` (0,5 por defecto). El resultado se normaliza con softmax sobre el conjunto de candidatos ofrecidos.
+El modelo es un ajuste fino de BEREL 3.0, un BERT para hebreo de Dicta, adaptado a una tarea de ranking. La arquitectura es siamesa: la abreviatura, envuelta en marcadores `<abbr>` añadidos y con 200 palabras de contexto a cada lado, se codifica con el transformer y se compara mediante similitud coseno con embeddings precalculados de cada lectura candidata del léxico. La salida final combina esa similitud con un prior de frecuencia (`train_counts.json`, que registra cuántos ejemplos de entrenamiento etiqueta cada lectura) y, si se proporciona el libro, con un boost de tabla específica por obra. El modelo incluye un parámetro `logit_scale` y pooling de span.
 
-El pipeline de inferencia no es opcional y forma parte del diseño: detección de tokens con aspecto de abreviatura (hasta cuatro letras prefijas, con reglas especiales para כ ante ב o ש), descarte de nombres divinos y vocálicos escritos con gershayim, generación de candidatos desde el lexicón (lecturas literales, numerales, `סעיף קטן X` para `סק"X`, las 8 palabras más frecuentes para truncamientos), codificación y puntuación. Las tablas por libro son un prior opcional: cinco familias (Rashi sobre el Talmud, Tosafot, Rishonim sobre el Talmud con 159 volúmenes, comentarios a la Mishná con 185 volúmenes y Malbim con 44) cubren 494 obras y elevan el top-1 mediante leave-one-out de 89,9% a aproximadamente 95% en el conjunto evaluado. Un detalle crítico de compatibilidad: con transformers 5, `AutoTokenizer` ignora el pre-tokenizador propio de BEREL y fragmenta las abreviaturas, perdiendo unos 10 puntos de top-1 (95,6% frente a 85,2% en 250 filas de validación); debe usarse `roshei_tevot.encoding.load_tokenizer`.
+El entrenamiento se realizó sobre ejemplos etiquetados por lectura, con un vocabulario de finalización de 211.077 palabras para palabras truncadas (palabras vistas cinco o más veces en 4,9 millones de tokens de texto de la biblioteca). Las tablas por libro se construyeron a partir de pasajes cuyas lecturas coincidieron dos lectores LLM independientes, no de anotación humana gold, y actúan estrictamente como prior. La validación reportada por el autor sobre 250 filas de validación de sentido mayoritario da un 95,6% de top-1 con la tokenización correcta frente a un 85,2% con `AutoTokenizer` bajo transformers 5.21, con peso de prior cero. Con leave-one-out sobre 49 libros, el modelo solo alcanza un 89,9% de top-1 y alrededor del 95% con las tablas.
+
+Una innovación técnica destacable es el tratamiento de la tokenización: el tokenizador de BEREL define su propio pre-tokenizador que mantiene enteras abreviaturas como תנ"ך y ר"ש, y el código del repositorio carga el tokenizador directamente desde `tokenizer.json` mediante `load_tokenizer`, porque `AutoTokenizer` de transformers 5 ignora ese pre-tokenizador y pierde unos 10 puntos de top-1.
 
 ## Capacidades
 
-- Desambiguación contextual de abreviaturas hebreas y arameas (roshei tevot) contra un lexicón de Sefaria.
-- Expansión de palabras truncadas eligiendo entre las 8 palabras más frecuentes de la biblioteca que comparten prefijo.
-- Interpretación de numerales escritos con geresh o gershayim (por ejemplo י"ד como "catorce").
-- Resolución de referencias del tipo `סק"X` como "סעיף קטן X".
-- Agrupación de lecturas equivalentes en clases de sentido (por ejemplo איכא דאמרי / אית דאמרין).
-- Puntuación con probabilidad agregada por respuesta, reparto entre variantes ortográficas, frecuencia y coseno bruto (`top_cosine`).
-- Detección de falsos positivos: un `top_cosine` bajo señala que el token probablemente no es una abreviatura.
-- Ajuste opcional por libro mediante tablas específicas, incluyendo títulos propios de un autor.
-- No soporta tool calling, agentes, visión, audio ni generación de texto libre.
+- Desambiguación de abreviaturas hebreas y arameas (roshei tevot) en contexto, devolviendo las clases de sentido ordenadas por probabilidad.
+- Expansión de palabras truncadas (por ejemplo, לכתחי') eligiendo entre las 8 palabras más frecuentes que comienzan por sus letras, por lectura de prefijo.
+- Detección de tokens que parecen abreviaturas, con hasta cuatro letras de prefijo adjuntas (כ puede preceder a ב o ש, como en כבזוה"ק o כשהקב"ה).
+- Interpretación de numerales (י"ד como ארבעה עשר) y de referencias como סק"X como סעיף קטן X.
+- Lecturas de cita (סקי"א), excluidas para numerales desnudos o tokens terminados en geresh.
+- Descarte de nombres de letras, vocales y nombres divinos escritos con gershayim (אל"ף, קמ"ץ, הוי"ה).
+- Soporte opcional de tablas por libro: 494 obras cubiertas, con cinco familias de tablas compartidas (Rashi sobre el Talmud, Tosafot, Rishonim sobre el Talmud con 159 volúmenes, comentarios a la Mishná con 185 volúmenes y Malbim con 44 volúmenes).
+- Inferencia en CPU, ya que los candidatos se embeben por adelantado.
+- No soporta generación de texto, tool calling, agentes ni visión: es un modelo de ranking de lecturas.
 
 ## Casos de uso
 
-- Digitalización de corpus rabínicos: al procesar ediciones de Talmud, Mishná o comentarios, el modelo expande automáticamente las abreviaturas de cada pasaje antes de indexarlo, usando la tabla del libro correspondiente para elevar la precisión.
-- Enriquecimiento de la biblioteca de Sefaria: generar enlaces entre el texto fuente y las entradas del lexicón de roshei tevot, facilitando la navegación y la búsqueda de lecturas alternativas.
-- Búsqueda de texto completo: normalizar abreviaturas a su forma expandida permite que una consulta escrita con la forma completa recupere pasajes que usan la abreviatura, y viceversa.
-- Análisis filológico y académico: estudiar la distribución de lecturas de una misma abreviatura por autor, época o tratado, aprovechando el reparto de probabilidad entre variantes ortográficas.
-- Corrección de transcripciones OCR: marcar tokens sospechosos mediante `top_cosine` bajo y proponer la lectura más probable para revisión humana.
-- Construcción de glosarios anotados: usar la salida estructurada (`senses`, `readings`, `freq`, `label`) para generar anotaciones de referencia que alimenten otros modelos o recursos lingüísticos.
-- Desambiguación en pipelines de traducción asistida: resolver la abreviatura antes de pasarla a un sistema de traducción, evitando que el traductor la trate como cadena opaca.
+- Indexación y búsqueda en la biblioteca de Sefaria: expandir las abreviaturas de un pasaje antes de indexarlo permite que una búsqueda por la forma expandida (por ejemplo, "רשב"ל" como "רבי שמעון בן לקיש") encuentre el texto, usando el contexto de 200 palabras a cada lado para desambiguar.
+- Enriquecimiento de corpus rabínicos para investigación: procesar un tratado completo y anotar cada abreviatura con su lectura más probable y su distribución de sentidos, lo que facilita análisis estadísticos de terminología.
+- Traducción asistida de textos judíos: el pipeline puede preexpandir abreviaturas antes de pasar el texto a un traductor automático, reduciendo errores en términos como ר"ש, que cambia de sentido según el libro.
+- Construcción de glosarios y diccionarios contextuales: generar, para cada obra, la lista de lecturas que realmente usa en sus abreviaturas, aprovechando las tablas por libro y el campo `book_tables.json`.
+- Control de calidad de ediciones digitales: detectar abreviaturas mal transcritas o ambiguas comparando el `top_cosine` con el umbral, ya que un valor bajo sugiere que el token no es una abreviatura (palabra entrecomillada, nombre propio).
+- Resolución de referencias legales: interpretar סק"X como סעיף קטן X y numerales como י"ד en textos de halajá, integrable en pipelines de extracción de citas normativas.
+- Análisis de autoría y estilo: comparar las distribuciones de lecturas elegidas entre autores o ediciones para estudiar convenciones de abreviación.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son las evaluaciones internas del autor sobre desambiguación de abreviaturas:
+Los datos de rendimiento proporcionados por el autor son los siguientes:
 
 | Evaluación | Resultado |
 |---|---|
-| Top-1 en validación (250 filas, mayoría de sentido, tokenización correcta, prior 0) | 95,6% |
-| Top-1 con `AutoTokenizer` de transformers 5.21 (misma muestra) | 85,2% |
-| Leave-one-out sobre 49 libros, solo modelo | 89,9% top-1 |
-| Leave-one-out sobre 49 libros, con tablas por libro | ~95% top-1 |
-| Rishonim sobre el Talmud (159 volúmenes), leave-one-volume-out | 93,6% → 96,1% con tablas |
-| Comentarios a la Mishná (185 volúmenes) | 91,0% → 96,6% con tablas |
-| Malbim (44 volúmenes) | 87,8% → 90,2% con tablas |
+| Top-1 en 250 filas de validación de sentido mayoritario, tokenización correcta (transformers 5.21, prior 0) | 95,6% |
+| Top-1 en las mismas filas con `AutoTokenizer` bajo transformers 5.21 | 85,2% |
+| Top-1 leave-one-out sobre 49 libros, solo modelo | 89,9% |
+| Top-1 leave-one-out sobre 49 libros, con tablas | ~95% |
+| Rishonim sobre el Talmud (159 volúmenes, leave-one-volume-out) | 93,6% → 96,1% |
+| Comentarios a la Mishná (185 volúmenes) | 91,0% → 96,6% |
+| Malbim (44 volúmenes) | 87,8% → 90,2% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, y no proceden para un modelo de este tipo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo que es coherente con la naturaleza del modelo, que no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 2 GB en fp32 para los 183,7 millones de parámetros del encoder; los embeddings de lectura (135 MB en fp16) se cargan en CPU.
-- El autor indica explícitamente que CPU es suficiente, ya que los candidatos se embeben por adelantado y solo se codifica el contexto en tiempo de inferencia.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) acelera el encoder; A100 o H100 no aportan ventaja significativa para este tamaño.
-- Cabe holgadamente en GPU consumer, e incluso en entornos sin GPU.
-- Opciones de despliegue: el paquete incluye su propio código (`roshei_tevot.predict.RosheiTevot`) sobre PyTorch y transformers; el tag `text-embeddings-inference` sugiere compatibilidad con TEI, aunque la integración específica del pipeline de candidatos requiere el código incluido.
-- Latencia y throughput: no disponibles en la información proporcionada; la carga de lexicón y embeddings es el coste dominante al arrancar.
+- VRAM estimada para inferencia: muy baja; con 183,7 millones de parámetros, los pesos en fp32 ocupan aproximadamente 0,7 GB y en fp16 unos 0,37 GB, a lo que se suman los embeddings de lecturas en fp16 (360 MB para el vocabulario de finalización).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor indica que la CPU es válida porque los candidatos se embeben por adelantado. Una RTX 4090 o una A100 no aportan ventaja significativa frente a una GPU de gama media.
+- Cabe en cualquier GPU consumer, incluidas GTX 1060 de 6 GB o superiores, y en CPU.
+- Opciones de despliegue: el paquete incluye su propio código de inferencia (`roshei_tevot/predict.py`) que requiere torch, transformers, tokenizers y numpy; el tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con TEI y endpoints de Hugging Face, aunque la información no detalla la configuración.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sefaria/BeRTevot | 183,7 M | 512 tokens | Desambiguación de abreviaturas hebreas/arameas | no disponible | Hugging Face |
-| dicta-il/BEREL_3.0 | no disponible en la información | no disponible | Encoder hebreo general (base de BeRTevot) | no disponible | Hugging Face |
-| Otros modelos de desambiguación de abreviaturas rabínicas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Sefaria/BeRTevot | 183,7 M | 512 tokens | Ranking de lecturas de abreviaturas hebreas/arameas | no disponible | Hugging Face |
+| dicta-il/BEREL_3.0 | no disponible | no disponible | Modelo base BERT hebreo para feature-extraction | no disponible | Hugging Face |
+| Modelos LLM generalistas (p. ej. familia Llama, Qwen) | miles de millones | decenas de miles de tokens | Generación y razonamiento multilingüe | variables | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
+La comparación directa con LLM generalistas no es del todo justa: BeRTevot resuelve una tarea acotada con un modelo pequeño y determinista, mientras que un LLM podría expandir abreviaturas mediante prompting, con mayor coste, latencia y riesgo de alucinación. La información disponible no permite comparar con otros modelos especializados en desambiguación de abreviaturas hebreas.
 
 ## Limitaciones y advertencias
 
-- El modelo solo rankea lecturas que se le ofrecen; no puede proponer una expansión ausente del lexicón, salvo que una tabla por libro la inyecte.
-- Las tablas por libro se construyeron a partir de pasajes donde dos lectores LLM independientes coincidieron, no sobre oro humano; deben tratarse como prior, no como verdad.
-- El softmax siempre suma 1, por lo que una abreviatura inexistente puede recibir una lectura con alta probabilidad; hay que vigilar `top_cosine` para detectar falsos positivos.
-- El uso de `AutoTokenizer` con transformers 5 degrada el rendimiento en unos 10 puntos de top-1; es obligatorio usar `load_tokenizer`.
-- El contexto se limita a 512 tokens y 200 palabras por lado; abreviaturas cuya desambiguación dependa de información más lejana pueden resolverse mal.
-- Solo cubre hebreo y arameo; no es multilingüe ni genera texto.
-- La licencia no está disponible en la información, por lo que el uso comercial requiere verificación previa con el autor.
-- Riesgo de sesgo hacia las lecturas más frecuentes en la biblioteca de Sefaria, mitigado pero no eliminado por el prior y las tablas.
-- No se han publicado evaluaciones independientes; las cifras proceden del propio autor.
+- El modelo solo clasifica las lecturas que se le ofrecen; no genera expansiones fuera del léxico, las tablas o el vocabulario de finalización incluidos.
+- El softmax siempre suma 1, por lo que una abreviatura inexistente puede recibir una distribución aparentemente segura; el autor recomienda usar `top_cosine` como señal de que el token no es una abreviatura.
+- Las tablas por libro se construyeron a partir de acuerdo entre dos lectores LLM, no de anotación humana gold, y actúan solo como prior; sin indicar el libro, no se aplican.
+- Bajo transformers 5, `AutoTokenizer` rompe la tokenización de abreviaturas y pierde unos 10 puntos de top-1; es obligatorio usar `load_tokenizer`.
+- El contexto está limitado a 512 tokens, con 200 palabras a cada lado de la abreviatura; abreviaturas cuya desambiguación dependa de información más lejana pueden resolverse mal.
+- El modelo está restringido a hebreo y arameo; no cubre otros idiomas ni tareas generativas.
+- La licencia no está disponible en la información proporcionada, por lo que no puede confirmarse el uso comercial; conviene consultar el repositorio antes de integrarlo en producción.
+- Riesgo de sesgo hacia lecturas frecuentes en el corpus de Sefaria, dado el prior de frecuencia derivado de 4,9 millones de tokens de la biblioteca.
+- No se han publicado evaluaciones de sesgo, robustez ante texto ruidoso ni comportamiento fuera del dominio rabínico.
 
 ## Enlaces
 
@@ -103,3 +104,4 @@ No se dispone de datos de benchmarks comparativos con alternativas en la informa
 - Sefaria: https://www.sefaria.org/
 - Biblioteca de textos de Sefaria: https://www.sefaria.org/texts/Tanakh
 - Sefaria en Wikipedia: https://en.wikipedia.org/wiki/Sefaria
+- Sefaria en hebreo: https://www.sefaria.org.il/translations/en?set-language-cookie

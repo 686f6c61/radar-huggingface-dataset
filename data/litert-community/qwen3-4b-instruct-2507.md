@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Qwen3-4B-Instruct-2507 LiteRT-LM es una conversión del modelo Qwen3-4B-Instruct-2507 de Alibaba Qwen, empaquetada por la comunidad litert-community para su ejecución en dispositivos mediante el runtime LiteRT-LM de Google AI Edge. El modelo base es un transformer denso de 4 mil millones de parámetros, publicado originalmente en julio de 2025 como actualización del Qwen3-4B con mejoras en instrucciones y razonamiento. Esta variante concreta no modifica los pesos de forma sustancial: aplica una receta de cuantización mixta INT4/INT8 para reducir el tamaño a aproximadamente 2,5 GiB y permitir inferencia local en móviles, portátiles y GPUs de consumo.
+Qwen3-4B-Instruct-2507 (LiteRT-LM) es una variante cuantizada y empaquetada del modelo Qwen/Qwen3-4B-Instruct-2507 de Alibaba Qwen, publicada por la comunidad litert-community y optimizada para inferencia en dispositivo (on-device) mediante el runtime LiteRT-LM de Google AI Edge. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión del checkpoint original a un formato `.litertlm` con cuantización mixta INT4/INT8 y operadores compuestos StableHLO para atención y caché KV, pensada para ejecutarse en GPUs móviles (OpenCL) y en WebGPU de escritorio.
 
-La relevancia de esta ficha radica en que LiteRT-LM es uno de los pocos runtimes de Google optimizados para aceleración GPU en Android (OpenCL) y WebGPU en escritorio, lo que permite ejecutar un modelo de 4B con ventanas de contexto de 2048 tokens en hardware que no dispone de VRAM dedicada. El repositorio incluye benchmarks medidos en dispositivos comerciales (Samsung, vivo, TECNO) y en una GPU de escritorio AMD Radeon AI PRO R9700, lo que facilita estimar el rendimiento antes de desplegar.
+El modelo base Qwen3-4B-Instruct-2507 es un transformer denso de 4 mil millones de parámetros con una ventana de contexto nativa muy amplia (262 144 tokens en el checkpoint original), entrenado por el equipo Qwen y publicado bajo licencia Apache 2.0. Esta conversión LiteRT-LM, sin embargo, fija el contexto de ejecución en 2048 tokens y el artefacto ocupa 2535,88 MiB en disco, lo que la hace apta para despliegue en smartphones y portátiles sin conexión.
 
-El modelo conserva la licencia Apache 2.0 del original y está pensado para generación de texto en inglés. No incluye modo thinking explícito (la variante 2507 de Qwen3-Instruct elimina el bloque de razonamiento visible por defecto), lo que simplifica su integración en aplicaciones de chat y asistentes.
+Su relevancia actual radica en que demuestra que un modelo de 4B con calidad de instrucción moderna puede correr a ~20 tok/s de decodificación en un Snapdragon 8 Elite Gen 5 con un pico de memoria de ~1,5 GB, abriendo la puerta a asistentes locales, procesamiento de texto sin conectividad y aplicaciones de privacidad estricta. El repo acumula 3408 descargas y 6 likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3) |
-| Parametros totales | 4 mil millones (aproximado, heredado del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens en el artefacto LiteRT-LM (el modelo base soporta más, pero el bundle está limitado a 2048) |
-| Tipos de cuantizacion | Mixta: INT4 por bloques (group size 32) en proyecciones lineales elegibles, INT8 weight-only en embeddings, float para normalización, reducciones y KV cache |
-| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
+| Arquitectura | Transformer denso (modelo base Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4 mil millones (modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens en el artefacto LiteRT-LM (el base soporta hasta 262 144) |
+| Tipos de cuantizacion | Mixta: INT4 por bloques (group size 32, escalas en coma flotante) en proyecciones lineales elegibles; INT8 weight-only en embeddings; coma flotante en normalización, reducciones y caché KV |
+| Idiomas soportados | en (declarado en la model card; el base Qwen3 es multilingüe, pero esta ficha solo declara inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base está en safetensors |
+| Formato de pesos | `.litertlm` (LiteRT-LM), 2535,88 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-4B-Instruct-2507 es un transformer decoder-only denso de la familia Qwen3, entrenado por el equipo Qwen de Alibaba y descrito en el informe técnico arXiv:2505.09388. La variante 2507 corresponde a una actualización de la versión Instruct que refina la alineación con instrucciones y elimina el modo de razonamiento explícito por defecto. No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO aplicadas al modelo base.
+El modelo base Qwen3-4B-Instruct-2507 es un transformer decoder-only denso de 4B parámetros, parte de la familia Qwen3 descrita en el informe técnico arXiv:2505.09388. La variante Instruct-2507 es un ajuste de instrucción sobre el modelo base, orientado a conversación y seguimiento de instrucciones, sin modo de razonamiento explícito (no emplea etiquetas think en esta iteración). El entrenamiento exacto, la composición del dataset y las etapas de RLHF/DPO no se detallan en la información proporcionada.
 
-La conversión a LiteRT-LM aplica una receta de cuantización "quantize-first" basada en TorchAO. Las proyecciones lineales elegibles se almacenan como INT4 por bloques con grupo de tamaño 32 y escalas en coma flotante; los embeddings de tokens usan INT8 weight-only; y las rutas de normalización, reducción y la caché KV permanecen en coma flotante. El bundle utiliza operaciones compuestas StableHLO de LiteRT-LM (`odml.runtime_bmm` y `odml.cache_update`) para ejecutar atención y actualización de caché de forma eficiente en el backend. Esta mezcla busca preservar la calidad del modelo base reduciendo el peso a aproximadamente 2,5 GiB.
+La conversión a LiteRT-LM aplica una receta "quantize-first" basada en TorchAO: las proyecciones lineales elegibles se almacenan en INT4 por bloques con group size 32 y escalas en coma flotante; los embeddings de tokens usan INT8 weight-only; y las rutas de normalización, reducción y los tensores de caché KV permanecen en coma flotante. El bundle emplea operadores compuestos StableHLO propios de LiteRT-LM para atención y caché (`odml.runtime_bmm` y `odml.cache_update`), lo que permite delegar la ejecución a GPU (OpenCL en Android, WebGPU en escritorio) sin salir del grafo compilado.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con instrucciones multi-turno.
-- Razonamiento y respuesta a preguntas generales (el modelo base Qwen3-4B-Instruct-2507 está afinado para instrucciones).
-- Generación de código y matemáticas básicas, heredadas del modelo base Qwen3.
-- Soporte de plantilla de chat (chat template) integrada en el bundle; requiere runtime LiteRT-LM compatible.
-- Ejecución en dispositivo con aceleración GPU (OpenCL en Android, WebGPU en escritorio) y fallback a CPU (XNNPACK).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking explícito en esta variante.
-- Capacidad multilingüe limitada: la model card solo declara inglés.
+- Generación de texto y seguimiento de instrucciones conversacionales multi-turno dentro de la ventana de 2048 tokens.
+- Razonamiento y respuesta a preguntas generales (el ejemplo de la model card es "What is the capital of France?").
+- Generación de código y matemáticas básicas heredadas del modelo base Qwen3-4B-Instruct.
+- Soporte de plantilla de chat (chat template) integrada en el artefacto; requiere pasar `message.content` como string o usar `--chat-template` con runtimes ≥ 0.18.0.
+- Ejecución totalmente local en dispositivo, sin llamadas a red.
+- Capacidades multilingües del base Qwen3 potencialmente presentes, aunque la model card solo declara inglés.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en esta conversión.
 
 ## Casos de uso
 
-- Asistentes de chat locales en móvil: el bundle ocupa unos 2,5 GiB y, con GPU OpenCL, el footprint privado pico ronda 1,5 GB en un Galaxy S26, lo que permite integrar un asistente conversacional sin enviar datos a la nube.
-- Aplicaciones Android offline: con prefill de ~300 tok/s y decode de ~20 tok/s en Snapdragon 8 Elite Gen 5, es viable responder a consultas de 200-300 tokens en menos de un segundo de TTFT.
-- Prototipado en portátil con WebGPU: en una GPU AMD Radeon AI PRO R9700 el modelo alcanza ~1325 tok/s de prefill y ~100 tok/s de decode, adecuado para demos y pruebas de UX antes de portar a móvil.
-- Generación de texto en dispositivos de gama media: en un TECNO LJ9 el decode baja a ~9,6 tok/s, suficiente para resúmenes cortos o respuestas de chat con latencia tolerable.
-- Educación y accesibilidad: despliegue de tutores o asistentes de lectura en dispositivos sin conectividad, con contexto de 2048 tokens para mantener el hilo de una conversación breve.
-- Filtrado y clasificación de texto en el borde: al ser un modelo de 4B cuantizado, puede usarse para tareas de extracción o etiquetado ligero en local, reduciendo costes de inferencia en servidor.
-- Evaluación comparativa de runtimes: sirve como referencia para medir el rendimiento de LiteRT-LM frente a otras pilas (llama.cpp, MLC) en el mismo hardware.
+- Asistentes locales en smartphones: el artefacto corre en GPU OpenCL con ~19,9 tok/s de decodificación y ~1,5 GB de pico de memoria en un Galaxy S26, lo que permite chatbots sin conexión con privacidad total y sin coste de API.
+- Respuesta a preguntas sobre documentos cortos: con 2048 tokens de contexto se pueden procesar correos, notas o fragmentos de manuales y responder en el dispositivo, útil en entornos con requisitos de confidencialidad (sanidad, legal, banca).
+- Autocompletado y reescritura de texto en aplicaciones de escritorio: el backend WebGPU alcanza 1324,75 tok/s de prefill y 100,75 tok/s de decodificación en una AMD Radeon AI PRO R9700, suficiente para edición interactiva en tiempo real.
+- Traducción y resumen de párrafos en apps móviles: la latencia de primer token de ~0,7 s en GPU móvil permite interacciones percibidas como instantáneas para textos de una o dos frases.
+- Filtrado y clasificación de contenido en el borde: al ejecutarse sin red, se puede usar para moderar o etiquetar mensajes antes de enviarlos a un servidor, reduciendo coste y exposición de datos.
+- Prototipado de agentes conversacionales offline: el modelo sirve como motor de diálogo en demos de asistentes de voz o wearables donde no hay conectividad fiable.
+- Educación y tutores personales: generación de explicaciones y ejercicios en dispositivos de bajo consumo, con la ventaja de que el estudiante no necesita cuenta ni conexión.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (medidos por el autor, no verificados por terceros):
+Rendimiento de inferencia publicado en la model card (no son benchmarks de calidad tipo MMLU o HumanEval, sino medidas de throughput y latencia):
 
-| Dispositivo / Backend | Prefill (tok/s) | Decode (tok/s) | TTFT (s) | Footprint pico |
+| Dispositivo / Backend | Prefill (tok/s) | Decode (tok/s) | TTFT (s) | Pico de memoria privada |
 |---|---:|---:|---:|---:|
 | Desktop GPU WebGPU (AMD Radeon AI PRO R9700) | 1324,75 | 100,75 | 0,20 | 1697 MB |
 | Samsung SM-S937U1 GPU OpenCL | 375,67 | 18,51 | 0,74 | 1587 MB |
 | vivo V2502A GPU OpenCL | 174,12 | 12,60 | 1,55 | 4720 MB |
 | TECNO LJ9 GPU OpenCL | 102,57 | 9,65 | 2,60 | 4903 MB |
 
-Medición comunitaria adicional en Samsung Galaxy S26 (SM-S942Q, Snapdragon 8 Elite Gen 5, Android 16, litert-lm v0.16.0, prompt fijo de 203 tokens):
+Medición comunitaria adicional en Galaxy S26 (SM-S942Q, Snapdragon 8 Elite Gen 5, Android 16, litert-lm v0.16.0, prompt fijo de 203 tokens):
 
-| Backend | Prefill | Decode | TTFT | Init | RSS pico |
+| Backend | Prefill | Decode | TTFT | Init | Peak RSS |
 |---|---|---|---|---|---|
 | GPU (OpenCL) | 305,7–306,2 tok/s | 19,87–19,88 tok/s | 0,71 s | 15,6–21,4 s | 1533–1534 MB |
 | CPU (XNNPACK) | 46,1–55,6 tok/s | 8,4–9,2 tok/s | 3,8–4,5 s | 2,6–3,5 s | 4582–6093 MB |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) para esta variante cuantizada en la información disponible. Los datos del modelo base Qwen3-4B-Instruct-2507 no se incluyen en la model card.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible para esta conversión.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el artefacto pesa ~2,5 GiB en disco; el footprint pico medido varía entre ~1,5 GB (GPU en Galaxy S26) y ~4,9 GB (GPU en TECNO LJ9), dependiendo del backend y del dispositivo.
-- GPU de escritorio: funciona con WebGPU; se ha validado en AMD Radeon AI PRO R9700. No se documentan pruebas en A100, H100 ni RTX 4090 para este bundle.
-- GPU móvil: requiere OpenCL; validado en Samsung SM-S937U1, vivo V2502A, TECNO LJ9 y Galaxy S26 (Snapdragon 8 Elite Gen 5).
-- CPU: fallback XNNPACK disponible, con decode de ~8-9 tok/s y RSS pico de 4,6-6,1 GB en Galaxy S26; en móviles con menos de 6 GB libres puede activar el memory killer.
-- Despliegue: runtime LiteRT-LM (`uvx litert-lm run --from-huggingface-repo=...`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta variante.
-- Latencia: TTFT de 0,20 s en desktop WebGPU, 0,71 s en Galaxy S26 GPU y ~4 s en CPU. Inicialización del motor GPU: 15,6-21,4 s por proceso, frente a 2,6-3,5 s en CPU.
+- VRAM/memoria: el artefacto pesa 2535,88 MiB en disco; el pico de memoria privada medido va de ~1,5 GB (GPU móvil y escritorio) a ~4,6–6,1 GB en la ruta CPU de Android.
+- GPU recomendadas: cualquier GPU móvil con OpenCL (Adreno, Mali, Immortalis) y GPUs de escritorio vía WebGPU (probado en AMD Radeon AI PRO R9700).
+- Cabe en GPUs de consumo: sí, en teléfonos de gama alta recientes (Snapdragon 8 Elite Gen 5, Samsung SM-S937U1) y en portátiles con WebGPU; no se documenta soporte para RTX 4090, A100 o H100 con este runtime.
+- Opciones de despliegue: LiteRT-LM (`uvx litert-lm run --from-huggingface-repo=...`), con backends GPU OpenCL, WebGPU y CPU XNNPACK. No se soportan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: TTFT de 0,20 s en escritorio WebGPU, 0,71 s en Galaxy S26 GPU y ~4 s en CPU móvil; decodificación de ~20 tok/s en GPU móvil y ~100 tok/s en escritorio. La inicialización del motor GPU en móvil es de 16–21 s por proceso, frente a 2,6–3,5 s en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B-Instruct-2507 (LiteRT-LM, este) | ~4B | 2048 | Apache 2.0 | `.litertlm`, LiteRT-LM | Cuantización mixta INT4/INT8, optimizado para GPU móvil y WebGPU |
-| Qwen3-4B-Instruct-2507 (original) | ~4B | no disponible en la información | Apache 2.0 | safetensors, transformers/vLLM | Pesos completos en BF16/FP16; requiere más memoria |
-| Qwen3-4B (versión previa) | ~4B | no disponible en la información | Apache 2.0 | safetensors | Incluye modo thinking; la variante 2507 lo elimina por defecto |
-| Otros modelos de 3-4B cuantizados para móvil (p. ej. Gemma, Llama 3.2 3B) | 3-4B | variable | variable | GGUF, `.litertlm`, MLC | No se dispone de comparación directa de rendimiento en la información proporcionada |
+| Qwen3-4B-Instruct-2507 LiteRT-LM (este) | 4B | 2048 | Apache 2.0 | `.litertlm`, LiteRT-LM | Optimizado para on-device, cuantización mixta INT4/INT8 |
+| Qwen/Qwen3-4B-Instruct-2507 (original) | 4B | hasta 262 144 | Apache 2.0 | safetensors, transformers/vLLM | Mayor contexto y precisión, no apto para móvil |
+| Gemma 3 4B (Google) | 4B | 128K | Gemma license | safetensors / GGUF / LiteRT | Alternativa on-device de Google con ecosistema LiteRT |
+| Phi-4-mini (Microsoft) | 3,8B | 128K | MIT | safetensors / GGUF | Orientado a razonamiento y matemáticas en dispositivo |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar rendimiento entre estos modelos en la información proporcionada.
+No se dispone de comparativas de calidad (MMLU, HumanEval) en la información proporcionada para establecer diferencias de rendimiento entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Solo se declara inglés; el rendimiento en otros idiomas no está validado y puede degradarse.
-- Contexto limitado a 2048 tokens en este bundle, inferior al del modelo base; conversaciones largas o documentos extensos requieren truncado o resumen previo.
-- Riesgo de alucinación inherente a un modelo de 4B; no debe usarse como fuente de verdad sin verificación.
-- La cuantización mixta INT4/INT8 puede introducir degradación de calidad respecto al modelo base en tareas sensibles (matemáticas, código complejo).
-- Advertencia documentada: desde LiteRT-LM 0.18.0 la plantilla de chat del bundle lee solo `message.content` como string; con versiones 0.19.0 puede renderizar un turno de usuario vacío sin error y producir respuestas fuera de tema. Se recomienda pasar una plantilla compatible con `--chat-template` o usar versiones anteriores (0.17.1 funciona).
-- Inicialización GPU lenta (15-21 s por proceso) en móvil; no apta para escenarios que requieran arranque instantáneo.
-- En CPU, el RSS pico (4,6-6,1 GB) puede provocar cierres por el memory killer en dispositivos con poca RAM.
-- Los benchmarks publicados son mediciones del autor y de la comunidad, no verificadas por terceros ni por MLCommons; dependen de SKU, build de OS, estado térmico, modo de batería, backend y versión del runtime.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base y las condiciones de uso de LiteRT-LM.
-- No se documenta soporte de tool calling, agentes ni visión en esta variante.
+- La ventana de contexto del artefacto es de solo 2048 tokens, muy inferior a los 262 144 del modelo base; conversaciones largas o documentos extensos se truncan.
+- La model card declara únicamente inglés; el rendimiento en castellano no está verificado y podría degradarse.
+- La cuantización mixta INT4/INT8 introduce pérdida de precisión frente al checkpoint original, especialmente en tareas de razonamiento matemático o código complejo.
+- Riesgo de alucinación inherente a modelos de 4B; no debe usarse como fuente de verdad sin verificación.
+- Incompatibilidad conocida: desde LiteRT-LM 0.18.0 el runtime pasa `message.content` como lista de partes tipadas, pero la plantilla de este artefacto solo lee un string, lo que produce un turno de usuario vacío y respuestas fuera de tema sin error visible (observado en 0.19.0, no en 0.17.1). Se recomienda usar `--chat-template` con una plantilla que lea las partes.
+- La inicialización del motor GPU en móvil tarda 16–21 s por proceso, lo que penaliza arranques en frío en apps interactivas.
+- Los benchmarks de hardware fueron medidos por los autores en dispositivos de retail y no están avalados por Samsung, vivo, Qualcomm, MediaTek, Google, MLCommons ni Hugging Face; dependen de SKU, build de SO, estado térmico, modo de batería y versión de runtime.
+- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución al modelo base Qwen.
+- No se documenta soporte de tool calling ni agentes multi-paso, por lo que no es adecuado para pipelines de automatización que requieran function calling fiable.
 
 ## Enlaces
 
-- Hugging Face (este bundle): https://huggingface.co/litert-community/Qwen3-4B-Instruct-2507
+- Hugging Face: https://huggingface.co/litert-community/Qwen3-4B-Instruct-2507
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
-- Informe técnico Qwen3 (arXiv): https://arxiv.org/abs/2505.09388
+- Licencia del base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
+- Informe técnico Qwen3: https://arxiv.org/abs/2505.09388
 - Documentación LiteRT-LM: https://ai.google.dev/edge/litert-lm/overview
 - Ejemplos LiteRT: https://github.com/google-ai-edge/litert-samples
 - Instalación de uv: https://docs.astral.sh/uv/getting-started/installation/

@@ -5,7 +5,7 @@
   "author": "metrika-labs",
   "url": "https://huggingface.co/metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors",
   "created_at": "2026-11-08T11:54:19.000Z",
-  "updated_at": "2026-11-08T11:54:31.000Z",
+  "updated_at": "2026-12-07T09:39:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -45,12 +45,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 88,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 15729524,
   "parameters_human": "15.7M",
-  "storage_bytes": 62955200,
-  "storage_human": "63 MB",
+  "storage_bytes": 125910400,
+  "storage_human": "126 MB",
   "context_length": null,
   "base_model": "PaddlePaddle/PP-OCRv6_medium_rec",
   "formats": [
@@ -65,21 +65,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - metrika-labs/PP-OCRv6_rec_cyrillic: Fast OCR models for ...",
-      "url": "https://github.com/metrika-labs/PP-OCRv6_rec_cyrillic",
-      "snippet": "PP-OCRv6 Medium: Мир меняется быстро (score: 0.9882) PP-OCRv6 Tiny: Пир меняется быстро (score: 0.8412) Benchmark for evaluating OCR model quality on Russian text: metrika-labs/ru-ocr-benchmark-hard"
-    },
-    {
-      "title": "PP-OCRv6 - a PaddlePaddle Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/PaddlePaddle/pp-ocrv6",
-      "snippet": "From 1.5M to 34.5M Parameters, Surpassing Billion-Scale VLMs on OCR Tasks"
-    },
-    {
-      "title": "PP-OCRv6_medium_rec_safetensors - Hugging Face",
-      "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_safetensors/blob/main/README.md",
-      "snippet": "PP-OCRv6 is a lightweight OCR system that combines architectural innovation with data-centric optimization. It redesigns the backbone, detection neck, and recognition neck around a unified MetaFormer-style building block with structural reparameterization. Three model tiers (medium, small, tiny ..."
-    }
-  ]
+  "sources": []
 }

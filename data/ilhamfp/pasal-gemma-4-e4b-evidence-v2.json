@@ -5,7 +5,7 @@
   "author": "ilhamfp",
   "url": "https://huggingface.co/ilhamfp/Pasal-Gemma-4-E4B-Evidence-v2",
   "created_at": "2026-12-06T02:36:32.000Z",
-  "updated_at": "2026-12-06T02:36:58.000Z",
+  "updated_at": "2026-12-06T09:56:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

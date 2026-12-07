@@ -40,31 +40,5 @@
   "renamed_to": "JW-Hubs/Qwen3.5-0.8B-W4A16-LLM-Compressor",
   "renamed_at": "2026-11-15T03:10:31.896Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen3.5 - LLM Compressor Docs",
-      "url": "https://docs.vllm.ai/projects/llm-compressor/en/latest/key-models/qwen3.5/",
-      "snippet": "Documentation for LLM Compressor, an easy-to-use library for compressing large language models for deployment with vLLM."
-    },
-    {
-      "title": "Vishva007/Qwen3.5-0.8B-W4A16-AutoRound · Hugging Face",
-      "url": "https://huggingface.co/Vishva007/Qwen3.5-0.8B-W4A16-AutoRound",
-      "snippet": "This is a W4A16 (4-bit weight, 16-bit activation) quantized version of Qwen/Qwen3.5-.8B, produced using AutoRound — Intel&#x27;s sign gradient descent based quantization method designed for production-grade accuracy retention."
-    },
-    {
-      "title": "Qwen3.5-0.8B-W4A16-AutoRound-GPTQ - Hugging Face",
-      "url": "https://huggingface.co/Vishva007/Qwen3.5-0.8B-W4A16-AutoRound-GPTQ",
-      "snippet": "This is a W4A16 (4-bit weight, 16-bit activation) GPTQ-format quantized version of Qwen/Qwen3.5-.8B, produced using AutoRound — Intel&#x27;s sign gradient descent based quantization method designed for production-grade accuracy retention."
-    },
-    {
-      "title": "llm-compressor/docs/key-models/qwen3.5/index.md at main - GitHub",
-      "url": "https://github.com/vllm-project/llm-compressor/blob/main/docs/key-models/qwen3.5/index.md",
-      "snippet": "GitHub is where people build software. More than 150 million people use GitHub to discover, fork, and contribute to over 420 million projects."
-    },
-    {
-      "title": "Qwen3.5 Quantization: Similar Accuracy, More Thinking — Best Models and ...",
-      "url": "https://kaitchup.substack.com/p/qwen35-quantization-similar-accuracy",
-      "snippet": "Qwen3.5 offers an excellent family of models across a wide range of sizes, from 0.8B to 397B parameters. In practice, this means there is nearly a model for every budget. Given such a broad lineup that can fit almost any hardware configuration, the value of model compression through quantization may seem questionable."
-    }
-  ]
+  "sources": []
 }

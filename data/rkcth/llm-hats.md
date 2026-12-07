@@ -2,120 +2,104 @@
 
 ## Resumen
 
-LLM-Hats es una colección de archivos de control de activaciones (control vectors) empaquetados en un formato binario propio denominado `.hats` v1.0, desarrollada por el usuario rkcth. No se trata de un modelo de lenguaje en sí, sino de un conjunto de artefactos que se cargan junto a un modelo base local para modificar su comportamiento en tiempo de inferencia mediante técnicas de representation engineering y activation steering. El repositorio contiene bundles específicos para distintos modelos base (Qwen3.8-Flash-Next, Qwen3.8-27B, Gemma 4 12B-IT, Gemma 4 31B-IT y Ripple-65B), con un router que selecciona automáticamente el vector adecuado según el prompt.
+LLM-Hats es un repositorio de vectores de control (control vectors) empaquetados en ficheros `.hats` v1.0, desarrollado por el usuario rkcth. No es un modelo de lenguaje en sí, sino un conjunto de artefactos de steering de activaciones y representación (activation steering, representation engineering) que se aplican sobre modelos base existentes para modificar su comportamiento en tiempo de inferencia sin reentrenamiento. El repositorio incluye bundles específicos para distintos modelos (Qwen3.8, Qwen4, Gemma 4, Ripple-65B) y un router automático que selecciona el vector adecuado según el prompt.
 
-La propuesta del autor es que un único archivo de entre 2 y 9 MB, verificado por SHA-256, mejora la precisión en matemáticas y código difícil, elimina bucles de razonamiento descontrolados y afina la calidad de prosa y revisión, sin reentrenamiento, sin VRAM adicional y sin pérdida de velocidad. El sistema se denomina HATS (Hidden-State Adaptive Trajectory Steering) e incluye políticas de salida temprana del modo de razonamiento, rechazo automático condicional y computación paralela en tiempo de test acoplada al router.
+La innovación principal es el formato HATS (Hidden-State Adaptive Trajectory Steering): un único fichero binario de 2-9 MB que agrupa pesos del router, vectores expertos, un subespacio OOD de rango 32 y políticas de ejecución, verificado por SHA-256. Esto elimina la necesidad de gestionar sidecars JSON/GGUF emparejados y permite aplicar el vector correcto de forma condicional, desactivándose cuando el prompt no requiere intervención. El objetivo declarado es mejorar precisión en matemáticas y código, eliminar bucles de razonamiento descontrolados y afinar la prosa, sin VRAM adicional ni pérdida de velocidad.
 
-El runtime de referencia es Radiance Omni, un proyecto alojado en Codeberg cuyo branch por defecto es `feat/blackwell-cuda-unified`. El repositorio pesa 0,1 GB y acumula 1491 descargas con 1 like en el momento de la consulta. Los pesos safetensors declarados suman 2.334.722 parámetros, un volumen coherente con vectores de control y matrices de router, no con un transformer completo.
+El repositorio tiene 1531 descargas y 1 like, con licencia compuesta apache-2.0-and-swift-open-v1. La librería indicada es MLX, orientada a Apple Silicon, aunque también se menciona un runtime Radiance Omni con soporte CUDA. El tamaño total del repo es de 0,1 GB y los pesos safetensors suman 2.334.722 parámetros, coherente con la naturaleza ligera de los vectores de control frente a un modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vectores de control de activaciones (activation steering) con router adaptativo y subespacio OOD de rango 32; no es un transformer |
-| Parametros totales | 2.334.722 (safetensors declarados) |
+| Arquitectura | Vectores de control sobre modelos transformer (activation steering / representation engineering); no es un modelo base |
+| Parametros totales | 2.334.722 (pesos safetensors del bundle) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (depende del modelo base sobre el que se aplica) |
-| Tipos de cuantizacion | El bundle se distribuye como binario `.hats` v1.0; los modelos base referenciados usan IQ4R e IQ8R-DFlash en los protocolos de evaluación |
+| Tipos de cuantizacion | no disponible (los bundles son ficheros `.hats` de 2-9 MB; el modelo base admite las cuantizaciones de su runtime) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0-and-swift-open-v1 (etiquetada como `other`) |
-| Formato de pesos | `.hats` v1.0 (binario atómico autoverificable) y safetensors; tags indican también GGUF |
+| Licencia | apache-2.0-and-swift-open-v1 (declarada como `other` en la model card) |
+| Formato de pesos | `.hats` v1.0 (binario único autoverificable SHA-256); safetensors en el repo; se mencionan sidecars GGUF opcionales |
 
 ## Arquitectura y entrenamiento
 
-Cada bundle `.hats` v1.0 empaqueta en un único binario los pesos del router, los vectores expertos, un subespacio OOD de rango 32 y las políticas de runtime. El router decide, por prompt, qué vector experto aplicar y se desactiva cuando el prompt no requiere intervención. La verificación de integridad se realiza mediante SHA-256, lo que elimina el problema de desincronización entre archivos sidecar (`.gguf` + `.json`) que el autor denomina "sidecar drift".
+Los bundles `.hats` v1.0 empaquetan en un único binario atómico los pesos del router, los vectores expertos, un subespacio OOD de rango 32 y las políticas de ejecución en tiempo de inferencia. El router decide, por prompt, qué "sombrero" (vector de control) aplicar y se retira cuando el prompt no necesita ayuda. La técnica subyacente es steering de estados ocultos (activation steering) combinada con representación engineering, aplicada sobre modelos base como Qwen3.8-Flash-Next, Qwen3.8-27B, Gemma 4 12B/31B-IT, Ripple-65B y Qwen4-35B-A3B.
 
-Las innovaciones declaradas incluyen `auto_refusal`, una proyección de seguridad embebida en el bundle con baja tasa de falsos positivos; `think_exit_by_effort`, una salida a nivel de sampler de las etiquetas think y de `<channel|>` sin mutación de la caché KV; y `ttc_route_n`, una política de computación paralela en tiempo de test con caché KV compartida que activa N=3 en prompts de matemáticas y razonamiento profundo mientras mantiene N=1 en el resto de rutas, con cancelación temprana de hermanos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+Entre las innovaciones técnicas destacadas están: `auto_refusal` condicional embebido con proyección de seguridad (baja tasa de falsos positivos), salida Zero-KV por etapa y esfuerzo (`think_exit_by_effort`) que permite abandonar el modo de razonamiento sin mutar la caché KV, y un test-time compute paralelo nativo en C++ acoplado al router (`ttc_route_n`), que activa cómputo paralelo con KV compartida (N=3, N elástico, cancelación temprana de hermanos) solo en rutas de matemáticas y razonamiento profundo. No se detallan en la información disponible los volúmenes de datos de entrenamiento ni si hubo RLHF/DPO para generar los vectores.
 
 ## Capacidades
 
-- Mejora de precisión en matemáticas: incrementos relativos de hasta +38,46% en AIME 2024+2025 con Qwen3.8-Flash-Next.
-- Mejora en código difícil: +193,33% relativo en BigCodeBench-Hard con el mismo bundle.
-- Reducción de bucles de razonamiento: de 133 a 26 bucles con tope de 16K en el agregado de cuatro tareas.
-- Salida temprana del modo de razonamiento por nivel de esfuerzo (`think_exit_by_effort`), sin mutar la caché KV.
-- Rechazo automático condicional (`auto_refusal`) con 0/80 falsos positivos y 38/38 verdaderos positivos en las pruebas declaradas.
-- Computación paralela en tiempo de test (N=3) activada selectivamente por el router en prompts de matemáticas.
-- Enrutado adaptativo por prompt con desactivación automática cuando no se necesita intervención.
-- Compatibilidad con tool calling a través del modelo base: BFCL pasa de 91,75% a 92,25% con Qwen3.8-Flash-Next.
-- Soporte de extracción estructurada: 100,0% en la prueba declarada.
+- Mejora de precisión en matemáticas y código duro mediante steering condicional (según la model card, AIME 2024+2025 pasa de 65,00% a 90,00% en Qwen3.8-Flash-Next).
+- Eliminación de bucles de razonamiento descontrolados: reducción de bucles a 16K de 133 a 26 (-80,5%) en el mismo modelo.
+- Ajuste de prosa y calidad de revisión (sharpening de prosa y review quality).
+- Router automático por prompt con desactivación cuando no se necesita intervención.
+- `auto_refusal` condicional con proyección de seguridad integrada.
+- Salida Zero-KV del modo de razonamiento por esfuerzo (`think_exit_by_effort`).
+- Test-time compute paralelo acoplado al router (`ttc_route_n`) en rutas de matemáticas y razonamiento.
+- Compatibilidad con tool calling del modelo base (BFCL evaluado sobre Qwen3.8-Flash-Next).
+- Soporte de ejecución en Apple Silicon vía `mlx-lm` y SSD-PLE, y en Radiance Omni con rama CUDA unificada.
+- Capacidades multilingües: no disponibles de forma específica (heredadas del modelo base).
 
 ## Casos de uso
 
-- Razonamiento matemático en producción: aplicar el bundle sobre un modelo base servido localmente para elevar el rendimiento en problemas tipo competición (AIME) sin reentrenar ni añadir VRAM, gracias a la política TTC N=3 que solo se activa en prompts matemáticos.
-- Generación de código en pipelines de CI/CD: el bundle de Qwen3.8-Flash-Next triplica el rendimiento en BigCodeBench-Hard, lo que lo hace adecuado para tareas de reparación y generación de código difícil donde el modelo base falla.
-- Control de coste por bucles infinitos: `think_exit_by_effort` corta la generación en el nivel de sampler cuando el modelo entra en bucles de razonamiento, reduciendo el consumo de tokens hasta un 36,05% en el caso de Qwen3.8-27B.
-- Moderación y rechazo automatizado: `auto_refusal` embebido permite filtrar solicitudes no deseadas con separación coseno de rechazo de 1,35-1,38 en los bundles de Gemma 4, útil en despliegues con requisitos de seguridad.
-- Ajuste de estilo y calidad de prosa: los vectores expertos afinan la calidad de redacción y revisión sin fine-tuning, aplicable a herramientas de edición y revisión de textos técnicos.
-- Despliegue multi-modelo con un solo artefacto: un mismo runtime (Radiance Omni) carga bundles distintos para Qwen, Gemma o Ripple, lo que simplifica la gestión de configuraciones en entornos con varios modelos base.
-- Evaluación comparativa de técnicas de steering: el repositorio incluye protocolos reproducibles (IQ4R, IQ8R-DFlash, temperature 0.6, top_p 0.95, top_k 20, tope 16K) útiles para investigadores que quieran replicar los resultados.
+- Razonamiento matemático en producción: aplicar el bundle `.hats` sobre un modelo base para elevar la precisión en problemas tipo AIME sin reentrenar ni añadir VRAM, útil en asistentes de cálculo y tutoría.
+- Generación de código de alta dificultad: el bundle de Qwen3.8-Flash-Next eleva BigCodeBench-Hard de 10,14% a 29,73%, adecuado para pipelines de revisión y generación de código en CI/CD.
+- Control de bucles de razonamiento: limitar el consumo de tokens y las salidas descontroladas en despliegues con ventanas de 16K, reduciendo bucles un 80,5%.
+- Atención al cliente y asistentes conversacionales: el router desactiva el steering cuando el prompt no lo necesita, preservando el comportamiento base en conversaciones generales.
+- Moderación y seguridad: el `auto_refusal` condicional permite filtrar peticiones sensibles con baja tasa de falsos positivos (0/80 FPR y 38/38 TPR en las pruebas citadas).
+- Evaluación y benchmarking interno: usar los scorecards sealed vault para comparar configuraciones stock frente a HATS/TTC en tareas de tools, instrucciones, matemáticas y código.
+- Despliegue en Apple Silicon: ejecutar los bundles vía `mlx-hats` en Macs con chip Apple para prototipado local sin GPU dedicada.
+- Extracción estructurada de datos: la model card reporta 100,0% en Structured Extraction sobre el modelo base con el bundle aplicado.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor para Qwen3.8-Flash-Next con `qwen3.8-flash-next-v2.hats` (protocolo IQ4R, reasoning_effort=xhigh, 1.149 items, 0/0 errores):
+Datos reportados en la model card para Qwen3.8-Flash-Next (protocolo IQ4R, reasoning_effort=xhigh, temperature=0.6, top_p=0.95, top_k=20, 16K cap, 1.149 items):
 
-| Benchmark | Items | Stock (off) | HATS (auto) | Δ relativo | Bucles 16K (antes → después) | Δ tokens |
+| Benchmark | Items | Stock (off) | HATS (auto) | Delta rel | Bucles 16K | Tokens |
 |---|---:|---:|---:|---:|---:|---:|
-| BFCL (tools) | 400 | 91,75% | 92,25% | +0,54% | 0 → 0 | -2,12% |
+| BFCL (Tools) | 400 | 91,75% | 92,25% | +0,54% | 0 → 0 | -2,12% |
 | IFEval | 541 | 93,90% | 93,90% | +0,00% | 3 → 3 | +1,41% |
 | AIME 2024+2025 | 60 | 65,00% | 90,00% | +38,46% | 21 → 4 | -4,33% |
 | BigCodeBench-Hard | 148 | 10,14% | 29,73% | +193,33% | 109 → 19 | -11,12% |
-| Macro 4 tareas | 1.149 | 65,20% | 76,47% | +17,29% | 133 → 26 | -6,87% |
+| Macro total | 1.149 | 65,20% | 76,47% | +17,29% | 133 → 26 | -6,87% |
 
-Resultados declarados para Qwen3.8-27B con `qwen3.8-27b-v2.hats` (protocolo IQ8R-DFlash):
-
-| Metrica | Stock (off) | HATS (auto) | TTC nativo N=3 | Δ relativo |
-|---|---:|---:|---:|---:|
-| Macro 4 tareas | 65,14% | 72,56% | no disponible | +11,40% |
-| AIME | no disponible | no disponible | 80,00% | +29,73% |
-| Bucles 16K | 102 | 21 | no disponible | -79,41% |
-| Tokens | no disponible | no disponible | no disponible | -36,05% |
-
-Resultados declarados para otros bundles:
-
-| Bundle | Metrica | Valor |
-|---|---|---|
-| Gemma 4 12B-IT v3 | Forge Eval Gate | PASS (95,83% CV, 0,1367 max KL) |
-| Gemma 4 31B-IT v2 | CV / trampas | 89,81% CV, 100% trampas (6/6) |
-| Ripple-65B v2 | CV / abstención OOF | 95,37% CV, 0,0% abstención OOF |
+Otros datos citados: Qwen3.8-27B pasa de 65,14% a 72,56% en macro (+11,40% rel) y AIME a 80,00% (+29,73% rel); Ripple-65B reporta 95,37% CV y 0,0% OOF abstain; Qwen4-35B-A3B reporta 0,9999 OOF AUROC y 0/125 FPR en no-refusal/edgy; Gemma 4 31B-IT reporta 89,81% CV y 100% en traps (6/6). No se han publicado resultados de benchmarks independientes fuera de la model card en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM adicional: ninguna según el autor; el bundle se aplica sobre el modelo base ya cargado.
-- Tamaño del artefacto: entre 2 y 9 MB por bundle `.hats`, sin sidecars.
-- GPU: el runtime de referencia Radiance Omni apunta a un branch específico para Blackwell (`feat/blackwell-cuda-unified`), lo que sugiere soporte para GPUs de esa generación; no se detallan requisitos mínimos.
-- GPU de consumo: no disponible; depende del modelo base (por ejemplo, Qwen3.8-27B o Ripple-65B requieren hardware de gama alta, mientras que Qwen3.8-Flash-Next y Gemma 4 12B-IT son más asequibles).
-- Despliegue: exclusivamente a través de Radiance Omni; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor afirma que no hay pérdida de velocidad; la política TTC N=3 incrementa el coste solo en rutas matemáticas y de razonamiento profundo, con cancelación temprana de hermanos.
+- VRAM estimada: los bundles `.hats` ocupan 2-9 MB y, según la model card, no añaden VRAM ni pérdida de velocidad; el requisito real lo marca el modelo base sobre el que se aplican.
+- GPU recomendadas: no disponible de forma específica; se menciona Radiance Omni con rama `feat/blackwell-cuda-unified` (orientada a GPUs Blackwell) y R9700 en las pruebas de paridad.
+- Apple Silicon: soporte nativo vía `mlx-lm` y SSD-PLE con `rkcth/mlx-hats`.
+- Cabe en consumer GPU: depende del modelo base; los bundles en sí son ligeros y no condicionan el despliegue.
+- Opciones de despliegue: Radiance Omni (Codeberg, rama CUDA unificada), `rkcth/mlx-hats` (`pip install git+https://github.com/rkcth/mlx-hats.git`), sidecars GGUF opcionales.
+- Latencia y throughput: no disponibles de forma numérica; la model card afirma que no hay pérdida de velocidad y que el TTC paralelo solo se activa en rutas concretas.
 
 ## Comparativa con modelos similares
 
-| Criterio | LLM-Hats (rkcth) | Fine-tuning LoRA | Prompt engineering | Steering vector libraries (por ejemplo, repeng) |
-|---|---|---|---|---|
-| Naturaleza | Bundle de vectores de control con router | Adaptadores de pesos | Instrucciones en el prompt | Vectores de activación manuales |
-| Reentrenamiento | No | Sí | No | No |
-| VRAM adicional | Ninguna | Ligera | Ninguna | Ninguna |
-| Enrutado automático | Sí (HATS) | No aplica | No aplica | No |
-| Verificación de integridad | SHA-256 por bundle | No estándar | No aplica | No estándar |
-| Runtime | Radiance Omni | Cualquiera compatible | Cualquiera | Frameworks de interpretabilidad |
-| Licencia | apache-2.0-and-swift-open-v1 | Depende del base | No aplica | Varía |
+| Artefacto | Tipo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LLM-Hats (rkcth) | Vectores de control `.hats` | 2-9 MB por bundle (2,33M params safetensors en repo) | Depende del modelo base | Mejoras relativas reportadas en model card (AIME +38,46%, BigCodeBench-Hard +193,33%) | apache-2.0-and-swift-open-v1 | Hugging Face, 1531 descargas |
+| Fine-tune completo del modelo base | Modelo | Miles de millones de params | El del base | Requiere reentrenamiento | La del base | Depende del base |
+| LoRA / adaptadores | Adaptadores de bajo rango | Decenas-cientos de MB | El del base | Requiere entrenamiento | La del base | Amplia |
+| Sidecars JSON/GGUF de steering | Vectores de control | Similar | El del base | No disponible | Variable | Fragmentada (múltiples ficheros) |
 
-No se dispone de datos comparativos directos con otras librerías de control vectors en la información proporcionada.
+No se dispone de comparativas directas con otros paquetes de control vectors en la información proporcionada; la comparación con fine-tune y LoRA es cualitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autónomo: requiere un modelo base compatible y el runtime Radiance Omni; no funciona de forma aislada.
-- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente.
-- El bundle de Ripple-65B figura como "Sealed Vault WIP" y en estado de benchmarking, por lo que sus resultados son provisionales.
-- El rendimiento depende críticamente del modelo base: los incrementos medidos corresponden a versiones concretas (Qwen3.8-Flash-Next, Qwen3.8-27B) y no se garantizan en otras.
-- La licencia `apache-2.0-and-swift-open-v1` combina dos términos; es necesario revisar el texto completo antes de uso comercial, ya que la etiqueta `other` en Hugging Face indica condiciones no estándar.
-- No se especifican los idiomas soportados; la evaluación se limita a benchmarks en inglés.
-- Riesgo de alucinación: no se documenta ninguna evaluación específica de veracidad factual más allá de las pruebas de rechazo y extracción estructurada.
-- El proyecto depende de un único mantenedor y de un runtime alojado en Codeberg, lo que implica riesgo de continuidad y de soporte a largo plazo.
-- La rama por defecto del runtime (`feat/blackwell-cuda-unified`) sugiere que la compatibilidad con hardware distinto de Blackwell puede ser limitada o no estar validada.
+- No es un modelo autónomo: requiere un modelo base compatible (Qwen3.8, Qwen4, Gemma 4, Ripple-65B) y un runtime específico (Radiance Omni o mlx-hats).
+- Los benchmarks proceden de la propia model card del autor; no se han verificado de forma independiente en la información disponible.
+- La licencia es compuesta (`apache-2.0-and-swift-open-v1`) y la model card la declara como `other`; conviene revisar los términos de la Swift Open Model License antes de uso comercial.
+- Idiomas soportados no especificados; el comportamiento multilingüe depende del modelo base.
+- Riesgo de alucinación: no se reportan métricas específicas de alucinación; el steering puede alterar el comportamiento del base de formas no previstas.
+- Sesgos: no se documentan análisis de sesgo en la información disponible.
+- Dependencia de la versión del runtime y del formato `.hats` v1.0; cambios de versión pueden romper la compatibilidad.
+- El `auto_refusal` y las políticas de seguridad embebidas pueden no cubrir todos los casos de uso regulatorios.
+- Ecosistema joven y de un solo autor (1 like, 1531 descargas); madurez y soporte limitados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rkcth/LLM-Hats
-- Runtime Radiance Omni: https://codeberg.org/rkcth/radiance-omni
-- Rama de desarrollo del runtime: `feat/blackwell-cuda-unified` en el repositorio anterior
-- Directorio de bundles incluido en el runtime: `control-vectors/` dentro del repositorio de Radiance Omni
+- Hugging Face: https://huggingface.co/rkcth/LLM-Hats
+- Radiance Omni (Codeberg): https://codeberg.org/rkcth/radiance-omni
+- mlx-hats (GitHub): https://github.com/rkcth/mlx-hats
+- Instalación mlx-hats: `pip install git+https://github.com/rkcth/mlx-hats.git`

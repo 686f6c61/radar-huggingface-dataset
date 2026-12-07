@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 433,
+  "downloads_30d": 432,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -48,7 +48,7 @@
   "base_model": "huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

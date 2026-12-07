@@ -2,84 +2,85 @@
 
 ## Resumen
 
-El modelo `pyaging/twelvecelldeconvolutebloodepictreg` es un modelo de deconvolución celular basado en referencia, desarrollado por el equipo de pyaging, que estima la proporción de células T reguladoras a partir de datos de metilación de ADN obtenidos con arrays EPIC en sangre periférica. Se enmarca dentro de la categoría de "aging clocks" y herramientas de perfilado inmunológico de alta resolución, y está pensado para su uso en investigación biomédica, especialmente en estudios de envejecimiento y biología computacional.
+`twelvecelldeconvolutebloodepictreg` es un artefacto de referencia publicado en Hugging Face bajo el espacio de nombres `pyaging`. No es un modelo de lenguaje ni una red neuronal entrenada de forma convencional: implementa una deconvolución celular restringida basada en referencias, cuyo objetivo es estimar la proporción de células T reguladoras (Treg) en muestras de sangre periférica medidas con arrays de metilación EPIC. Se apoya en el trabajo de Salas et al. (2022), publicado en *Nature Communications*, sobre deconvolución de alta resolución del perfil inmunitario mediante metilación de ADN.
 
-El modelo hereda la metodología del trabajo de Salas et al. (2022) sobre deconvolución mejorada de células sanguíneas, pero utiliza una variante de 240 CpGs (procedente de Biolearn) en lugar de los 1.200 CpGs publicados originalmente. Esta selección de sondas no es un subconjunto de la lista publicada, sino que se basa en contrastes de metilación máximos entre cada tipo celular y el resto. No se trata de una red neuronal ni de un modelo de lenguaje: es un modelo de regresión con restricciones que resuelve un problema de optimización convexa.
+El modelo pertenece a la categoría de relojes epigenéticos y herramientas de biología computacional integradas en `pyaging`, una librería de Python para calcular relojes de envejecimiento a partir de datos de metilación. Su relevancia es acotada pero específica: permite obtener una estimación de la proporción de Treg sin necesidad de citometría de flujo, a partir de datos de metilación ya disponibles en cohortes existentes.
 
-La relevancia actual del modelo radica en su capacidad para cuantificar subpoblaciones inmunitarias a partir de datos de metilación ya existentes, sin necesidad de citometría de flujo, lo que permite reutilizar grandes cohortes epigenéticas para estudios de inmunosenescencia y enfermedades relacionadas con la edad.
+Conviene subrayar una advertencia importante que el propio autor incluye en la model card: la implementación de `pyaging` no usa la librería publicada de 1.200 CpGs del EPIC IDOL-Ext, sino una sustitución de 240 CpGs heredada de Biolearn, no documentada y que no es un subconjunto de la publicada. Esto condiciona la comparabilidad de sus resultados con los del artículo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Reference-based constrained deconvolution (regresion lineal con restricciones de no negatividad y suma a 1) |
-| Parametros totales | No disponible (no es una red neuronal; el modelo consiste en un conjunto de 240 CpGs y sus coeficientes) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no procesa texto) |
-| Tipos de cuantizacion | No aplica (no es un modelo de pesos continuos) |
-| Idiomas soportados | No disponible (trabaja con datos numericos de metilacion, no con texto) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (los coeficientes se distribuyen dentro del paquete pyaging, no como archivos de pesos independientes) |
+| Arquitectura | Deconvolución restringida basada en referencias (no es una red neuronal; es un estimador lineal restringido sobre firmas de metilación) |
+| Parámetros totales | no disponible (el artefacto son coeficientes y una matriz de referencia de CpGs, no pesos de red) |
+| Parámetros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantización | no aplica |
+| Idiomas soportados | no aplica (entrada numérica: matrices de metilación) |
+| Licencia | MIT para el software; los pesos del modelo conservan los términos de los autores originales |
+| Formato de pesos | no disponible (repo de 0,0 GB; artefacto consumible vía `pyaging`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una deconvolucion celular basada en referencia, un metodo clasico en epigenetica computacional. La idea es resolver un sistema lineal donde la senal de metilacion observada en cada CpG es una combinacion lineal de las firmas de metilacion de los tipos celulares puros, ponderada por sus proporciones. La solucion se obtiene mediante optimizacion con restricciones: las proporciones deben ser no negativas y sumar 1.
+El método subyacente es una deconvolución celular con restricciones, un enfoque clásico en epigenómica computacional: se parte de una matriz de referencia con firmas de metilación específicas de cada subtipo leucocitario y se resuelve, para cada muestra, un problema de mezcla con la restricción de que las proporciones sean no negativas y sumen uno. La salida de interés aquí es una única componente: la proporción de células T reguladoras.
 
-La seleccion de CpGs es la innovacion principal: mientras que la libreria publicada EPIC IDOL-Ext utilizaba 1.200 sondas, este modelo hereda una variante de 240 CpGs de Biolearn, cuyas filas contienen 10 contrastes positivos y 10 negativos de metilacion maxima por subtipo celular. No se ha publicado informacion detallada sobre el proceso de entrenamiento (por ejemplo, si se utilizo validacion cruzada o conjuntos de entrenamiento/test), aunque se asume que los coeficientes se derivaron de datos de metilacion de leucocitos purificados. No se menciona el uso de RLHF, DPO ni tecnicas de aprendizaje profundo.
+El punto técnico crítico es la selección de CpGs. La librería EPIC IDOL-Ext publicada emplea 1.200 CpGs optimizados para recuperar proporciones conocidas en mezclas artificiales. La implementación de `pyaging` hereda de Biolearn una sustitución de 240 CpGs sin documentación pública; según la model card, sus filas comprenden de forma reproducible 10 contrastes positivos y 10 negativos de máxima diferencia de metilación célula-frente-al-resto por subtipo, y no constituyen un subconjunto de los 1.200 probes publicados. No se dispone de información sobre el proceso de ajuste, validación ni datos de entrenamiento adicionales en la documentación proporcionada.
 
 ## Capacidades
 
-- Prediccion de la proporcion de celulas T reguladoras (Treg) en sangre periferica a partir de datos de metilacion de arrays EPIC.
-- Especifico para Homo sapiens y para tejido de leucocitos sanguineos purificados.
-- Integrable en pipelines de analisis de envejecimiento epigenetico mediante la libreria pyaging.
-- No genera texto, no soporta tool calling, ni agentes, ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de vision.
-- No incluye modo de pensamiento ni funciones de chat.
+- Estimación de la proporción de células T reguladoras en sangre periférica a partir de datos de metilación de arrays EPIC.
+- Específico de *Homo sapiens* y de tejido de leucocitos de sangre purificados.
+- Entrada: matriz de metilación (valores beta) alineada con los CpGs de referencia del artefacto.
+- Integración con el ecosistema `pyaging` mediante `pya.pred.predict_age(adata, ["twelvecelldeconvolutebloodepictreg"])`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües, de visión, audio ni generación de texto.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Estudios de inmunosenescencia: cuantificar la proporcion de Treg en cohortes de envejecimiento para correlacionar con edad biologica y riesgo de enfermedades autoinmunes. El modelo permite obtener estas proporciones a partir de datos de metilacion ya disponibles, evitando nuevas mediciones.
-- Reanalisis de datos epigeneticos publicos: aplicar el modelo a conjuntos de datos de metilacion de sangre (por ejemplo, GEO) para extraer la fraccion de Treg sin necesidad de citometria de flujo.
-- Validacion de biomarcadores: utilizar la proporcion de Treg como covariable en modelos de prediccion de mortalidad o fragilidad, ajustando por composicion celular.
-- Control de calidad en estudios de asociacion epigenome-wide (EWAS): incluir la proporcion de Treg estimada como factor de confusion para reducir falsos positivos en la asociacion entre metilacion y fenotipos.
-- Desarrollo de relojes epigeneticos de segunda generacion: integrar la proporcion de Treg como variable intermedia en modelos de edad fenotipica o de riesgo.
-- Comparacion con metodos de citometria: validar resultados de experimentos de inmunofenotipado por citometria de flujo frente a estimaciones de metilacion en las mismas muestras.
+- Inmunofenotipado en cohortes epigenéticas existentes: aplicar el estimador sobre matrices de metilación EPIC ya recogidas para obtener una proxy de la proporción de Treg sin coste adicional de citometría.
+- Estudios de inmunosenescencia: cuantificar cómo varía la proporción de Treg con la edad en biobancos con datos de metilación, usando el reloj como covariable biológica.
+- Investigación en autoinmunidad: comparar la proporción estimada de Treg entre casos y controles en enfermedades con desregulación de la tolerancia inmunitaria, siempre con validación ortogonal.
+- Análisis de respuesta a inmunoterapia oncológica: explorar asociaciones entre Treg estimadas en sangre periférica y desenlaces clínicos en cohortes retrospectivas.
+- Control de calidad y ajuste de confusión en estudios de relojes epigenéticos: incluir la proporción de subtipos leucocitarios como término de corrección en modelos de envejecimiento.
+- Docencia y reproducibilidad metodológica: ilustrar una deconvolución restringida completa dentro de un pipeline de `pyaging`, comparando la variante de 240 CpGs con la librería publicada de 1.200 CpGs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval ni metricas similares porque no es un modelo de lenguaje. Tampoco se proporcionan metricas de error (como RMSE o correlacion) para la deconvolucion en la model card. Se recomienda consultar el articulo de Salas et al. (2022) para validaciones del metodo original, aunque con la variante de 240 CpGs no se ofrecen cifras concretas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo es extremadamente ligero: no requiere GPU. La deconvolucion de una muestra se resuelve mediante un problema de optimizacion convexa con 240 variables, ejecutable en CPU en menos de un segundo.
-- No se necesita VRAM especifica.
-- Compatible con cualquier ordenador personal, incluyendo portatiles.
-- Despliegue: se integra en la libreria pyaging (Python). No se mencionan opciones como vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles, pero se estima un tiempo de ejecucion por muestra del orden de milisegundos a pocos segundos, dependiendo del optimizador utilizado.
+- VRAM: no aplica; la inferencia es una resolución de sistemas lineales restringidos sobre matrices de tamaño moderado (muestras × CpGs), ejecutable en CPU.
+- GPU recomendadas: no aplica; no se requiere aceleración por hardware.
+- GPU de consumo: irrelevante para este artefacto.
+- Despliegue: mediante la librería `pyaging` en Python; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que son servidores de modelos generativos.
+- Latencia y throughput: no disponibles; dependen del número de muestras y del solver empleado, no del artefacto en sí.
 
 ## Comparativa con modelos similares
 
-| Modelo | Metodo | Numero de CpGs | Tejido | Licencia | Disponibilidad |
+| Modelo | Tipo | CpGs de referencia | Especie / tejido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| twelvecelldeconvolutebloodepictreg (este) | Deconvolucion restringida basada en referencia | 240 | Sangre (leucocitos) | BSD-3-Clause | Hugging Face / pyaging |
-| EPIC IDOL-Ext (Salas et al. 2022) | Deconvolucion restringida basada en referencia | 1.200 | Sangre | No especificada (articulo publicado) | Paquete R / repositorio del articulo |
-| CIBERSORT (Newman et al. 2015) | Deconvolucion por regresion de soporte vectorial | ~500 (LM22) | Varios tejidos | No libre para uso comercial | Sitio web dedicado |
-| EpiDISH | Deconvolucion robusta con restricciones | Variable | Sangre | GPL-3.0 | Paquete Bioconductor |
+| `twelvecelldeconvolutebloodepictreg` (esta ficha) | Deconvolución restringida, Treg | 240 (sustitución Biolearn, no documentada) | *Homo sapiens* / leucocitos de sangre | MIT (software); pesos con términos de los autores | Hugging Face, vía `pyaging` |
+| EPIC IDOL-Ext (Salas et al., 2022) | Deconvolución restringida, 12 subtipos | 1.200 (publicados y validados en mezclas artificiales) | *Homo sapiens* / sangre periférica | Términos de los autores originales | Publicación y recursos asociados al artículo |
+| Biolearn (implementación heredada) | Deconvolución restringida | 240 (sin documentar) | *Homo sapiens* / sangre | Según el proyecto Biolearn | Repositorio de Biolearn |
 
-La comparativa se basa en caracteristicas generales conocidas; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparación relevante no es frente a modelos de lenguaje, sino frente a la implementación canónica del método. La diferencia de 1.200 frente a 240 CpGs y la ausencia de validación documentada de la variante reducida son el eje de la comparativa.
 
 ## Limitaciones y advertencias
 
-- Especificidad de tejido: el modelo solo es valido para sangre periferica (leucocitos purificados). Aplicarlo a otros tejidos produce resultados sin sentido.
-- Dependencia de la plataforma de metilacion: esta calibrado para arrays EPIC; su uso con datos de 450K u otras plataformas puede requerir imputacion de sondas y no esta garantizado.
-- La seleccion de 240 CpGs es una variante no publicada de Biolearn; no hay documentacion oficial sobre su validacion en cohortes independientes, lo que introduce incertidumbre sobre su robustez.
-- Riesgo de sesgo por composicion celular: si la muestra contiene tipos celulares no contemplados en la referencia (p. ej., celulas tumorales circulantes), las estimaciones pueden estar sesgadas.
-- No es un modelo de lenguaje: no puede responder preguntas ni generar texto; su unica salida es un valor numerico (proporcion de Treg).
-- Licencia BSD-3-Clause permite uso comercial, pero la metodologia subyacente puede estar sujeta a patentes o restricciones de terceros (no se ha verificado).
-- No se proporcionan intervalos de confianza ni medidas de incertidumbre en la salida, lo que limita su uso en contextos clinicos.
+- La sustitución de 240 CpGs no está documentada y no es un subconjunto de la librería publicada de 1.200 CpGs; los resultados no son directamente comparables con los del artículo de Salas et al. (2022).
+- No se han publicado métricas de validación para esta variante concreta en la información disponible; se desconoce su error absoluto medio frente a citometría.
+- La estimación es una proxy computacional, no una medición directa; no debe usarse con fines diagnósticos ni clínicos.
+- Aplicable únicamente a *Homo sapiens* y a leucocitos de sangre purificados con arrays EPIC; el uso fuera de ese dominio (otros tejidos, otras plataformas de metilación) no está validado.
+- Sensible a la normalización y al preprocesado de la matriz de metilación; discrepancias en la alineación de CpGs pueden degradar la estimación.
+- La licencia MIT cubre el software de `pyaging`, pero no relicencia los pesos del modelo, que mantienen los términos de los autores originales; verificar antes de uso comercial.
+- El repositorio tiene 0,0 GB y 59 descargas, con nula adopción comunitaria; no hay issues ni validación independiente conocida.
+- Riesgo de interpretación errónea: una proporción estimada de Treg no equivale a recuento absoluto ni a estado funcional de las células.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pyaging/twelvecelldeconvolutebloodepictreg
-- Documentacion de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
-- Articulo original de Salas et al. (2022): https://doi.org/10.1038/s41467-021-27864-7
+- Catálogo de relojes de pyaging: https://pyaging.readthedocs.io
+- Artículo de referencia: Salas, L.A., Zhang, Z., Koestler, D.C. et al. *Enhanced cell deconvolution of peripheral blood using DNA methylation for high-resolution immune profiling*. Nature Communications 13, 761 (2022). https://doi.org/10.1038/s41467-021-27864-7

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Falcon QA Model es un modelo publicado en Hugging Face por el usuario sandbox-stackone bajo licencia MIT. La informacion disponible es extremadamente limitada: la model card consiste unicamente en un fichero semilla ("Seed file") sin documentacion tecnica, y el repositorio tiene un tamano de 0.0 GB, lo que sugiere que no contiene pesos entrenados o que estos no estan accesibles publicamente en el momento de la consulta.
+`falcon-qa-model` es un modelo publicado en Hugging Face por la cuenta `sandbox-stackone` bajo licencia MIT. Segun la propia model card, se trata de una "fixture de prueba" (Test fixture) para el control de calidad del conector StackOne, y los resultados de evaluacion que declara son datos semilla para probar una clasificacion de leaderboard. No es, por tanto, un modelo destinado a uso en produccion ni a evaluacion comparativa real.
 
-El nombre del modelo sugiere una orientacion hacia tareas de pregunta-respuesta (QA) y una posible relacion con la familia Falcon, pero no hay evidencia en la informacion proporcionada que confirme ni la arquitectura, ni el tamano, ni los datos de entrenamiento. El modelo acumula 39 descargas y 1 like, cifras propias de un repositorio de pruebas o sandbox mas que de un modelo listo para produccion.
+El repositorio tiene un tamano de 0.0 GB, lo que sugiere que no contiene pesos de modelo sustanciales o que estos no estan publicados. No se declara pipeline, idiomas soportados, arquitectura ni parametros. La unica metrica declarada es una accuracy de 0.5 sobre un dataset propio (`falcon-qa-dataset`, split test) en una tarea de clasificacion de texto, marcada como no verificada (`verified: false`).
 
-Dado que no se dispone de especificaciones tecnicas verificables, esta ficha documenta lo que consta oficialmente y marca explicitamente como "no disponible" todo aquello que no puede confirmarse. Se recomienda precaucion antes de cualquier evaluacion o integracion.
+Su relevancia es, por tanto, exclusivamente instrumental: sirve como caso de prueba para validar el funcionamiento de herramientas de integracion y visualizacion de metadatos (model-index, leaderboards) en el ecosistema de StackOne, no como modelo de lenguaje utilizable.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,72 @@ Dado que no se dispone de especificaciones tecnicas verificables, esta ficha doc
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Parametros activos | no aplica (no se declara MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 0.0 GB) |
+| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre "falcon" podria sugerir una arquitectura transformer decoder-only similar a la familia Falcon, pero no existe confirmacion documental en la informacion proporcionada.
+No se dispone de informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer, un modelo basado en reglas o cualquier otra construccion. No se declaran parametros, capas, dimensiones de embeddings ni mecanismo de atencion.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni sobre tecnicas de alineacion como RLHF, DPO o instruction tuning. La model card se limita a un fichero semilla, lo que indica que el repositorio no esta documentado tecnicamente.
+Tampoco hay datos sobre el entrenamiento: no se indica el numero de tokens, la composicion del dataset, la existencia de fases de RLHF, DPO o ajuste supervisado. La unica referencia a datos es el dataset de evaluacion `falcon-qa-dataset` (split test), empleado para la metrica de accuracy declarada. La model card describe explicitamente el artefacto como una fixture de prueba para QA de conectores, con resultados semilla para probar un leaderboard, lo que refuerza que no hay un proceso de entrenamiento documentado detras.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes o razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo de razonamiento extendido, vision ni audio.
-- El nombre del repositorio sugiere orientacion a pregunta-respuesta, pero no hay evidencia tecnica que lo respalde.
+- Clasificacion de texto: es la unica tarea declarada en el model-index (tipo `text-classification`).
+- Generacion de texto: no disponible.
+- Razonamiento, codigo y matematicas: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no se dispone de documentacion tecnica ni de pesos verificables, no es posible recomendar casos de uso en produccion. Los siguientes escenarios solo serian plausibles si el modelo se completa y documenta adecuadamente:
-
-- Prototipado interno de sistemas de pregunta-respuesta sobre dominios cerrados, una vez verificada la existencia de pesos y la calidad de las respuestas.
-- Evaluacion comparativa en entornos de sandbox para validar hipotesis sobre modelos de QA de la familia Falcon.
-- Pruebas de integracion en pipelines de Hugging Face como paso previo a la seleccion de un modelo definitivo.
-- Experimentacion academica con licencia MIT, que permite modificar y redistribuir sin restricciones adicionales.
-- Desarrollo de demos ligeras si finalmente se publican pesos de reducido tamano.
-- Uso como plantilla de repositorio para estructurar model cards y metadatos de modelos QA.
-
-En todos los casos, la idoneidad depende de que el autor publique pesos, documentacion y resultados de evaluacion.
+- Validacion de pipelines de metadatos: usar el modelo como entrada de prueba para comprobar que una herramienta de ingesta lee correctamente el bloque `model-index` y muestra la metrica de accuracy en un leaderboard interno.
+- Pruebas de integracion del conector StackOne: verificar el flujo de publicacion y sincronizacion de model cards entre Hugging Face y sistemas internos, usando este repositorio como fixture reproducible.
+- Test de renderizado de fichas tecnicas: comprobar que un generador de documentacion maneja correctamente campos ausentes (arquitectura, parametros, idiomas) sin romper la plantilla.
+- Pruebas de control de calidad de licencias: validar que el sistema detecta y propaga correctamente la licencia MIT declarada en los metadatos.
+- Simulacion de escenarios de evaluacion: emplear la metrica semilla (accuracy 0.5) para probar la logica de ordenacion y filtrado de un leaderboard antes de conectar modelos reales.
+- Verificacion de deteccion de resultados no verificados: comprobar que la interfaz marca adecuadamente las metricas con `verified: false` y no las presenta como resultados validados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos declarados por el autor en el model-index (no verificados):
+
+| Tarea | Dataset | Split | Metrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| Text Classification | falcon-qa-dataset (`sandbox-stackone/falcon-qa-dataset`) | test | Accuracy | 0.5 | No |
+
+No se han publicado otros resultados de benchmarks en la informacion disponible. El propio autor indica que estos resultados son datos semilla para pruebas de leaderboard.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al no conocerse el numero de parametros ni los formatos de pesos.
+- VRAM estimada para inferencia: no disponible (el repositorio tiene 0.0 GB y no se publican pesos).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, ya que no se confirma la existencia de pesos en el repositorio.
-- Latencia y throughput: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; sin pesos publicados no es posible desplegar el modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin datos de arquitectura, tamano ni rendimiento. Se indican a continuacion alternativas conocidas de la familia Falcon con las que podria compararse una vez el modelo este documentado:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| falcon-qa-model (sandbox-stackone) | no disponible | no disponible | MIT | repositorio sin pesos visibles (0.0 GB) |
-| Falcon-7B (TII) | 7B | 2048 tokens | Apache 2.0 | pesos publicos en Hugging Face |
-| Falcon-40B (TII) | 40B | 2048 tokens | Apache 2.0 | pesos publicos en Hugging Face |
-| Falcon-RW-1B (TII) | 1B | 2048 tokens | Apache 2.0 | pesos publicos en Hugging Face |
-
-La comparativa con modelos de la familia Falcon es tentativa y no implica que falcon-qa-model comparta arquitectura o linaje con ellos.
+No disponible. No se conocen modelos comparables de la misma categoria, dado que el artefacto se declara como fixture de prueba y no como modelo funcional. Cualquier comparacion de parametros, contexto, rendimiento o licencia con modelos reales de clasificacion de texto careceria de base en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene un fichero semilla.
-- El repositorio ocupa 0.0 GB, por lo que no hay evidencia de pesos publicados ni de artefactos descargables.
-- No se puede verificar la calidad, el sesgo ni la tasa de alucinacion del modelo sin pesos ni evaluaciones.
-- No se declaran idiomas soportados, lo que impide garantizar un comportamiento correcto en castellano u otras lenguas.
-- La licencia MIT permite uso comercial, pero esta permitividad no compensa la falta de informacion sobre el modelo.
-- El nombre del repositorio incluye "sandbox", lo que sugiere un entorno de pruebas y no un artefacto estable para produccion.
-- No debe integrarse en sistemas en produccion sin una evaluacion previa completa y sin confirmar la disponibilidad real de los pesos.
+- No es un modelo para produccion: la model card lo describe como fixture de prueba para QA de conectores.
+- Metricas no verificadas: la accuracy de 0.5 esta marcada como `verified: false` y el autor la califica de dato semilla para pruebas de leaderboard; no debe interpretarse como rendimiento real.
+- Sin pesos publicados: el repositorio ocupa 0.0 GB, por lo que probablemente no contiene artefactos de modelo utilizables.
+- Sin informacion de arquitectura, entrenamiento ni idiomas: imposible evaluar sesgos, alucinacion o cobertura linguistica.
+- Riesgo de confusion: el nombre "falcon" puede llevar a confundirlo con la familia Falcon de TII; no hay relacion documentada.
+- Licencia MIT: permite uso comercial y modificacion, pero al no haber modelo funcional documentado, la licencia solo cubre los metadatos y archivos publicados.
+- Fecha de creacion futura en los metadatos (2026-12-02): indica que el registro es sintetico o de prueba, otro motivo para no tratarlo como modelo real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sandbox-stackone/falcon-qa-model
-- Repositorio de la familia Falcon en Hugging Face (referencia): https://huggingface.co/tiiuae
-- Paper de Falcon (referencia): https://arxiv.org/abs/2306.01116
+- Dataset de evaluacion referenciado: https://huggingface.co/datasets/sandbox-stackone/falcon-qa-dataset
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

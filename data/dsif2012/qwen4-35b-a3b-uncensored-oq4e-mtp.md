@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-oQ4e-mtp es una compilación cuantizada a 4 bits en formato MLX del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez es una edición con el comportamiento de rechazo ablacionado (refusal-ablated) del Qwen/Qwen4-35B-A3B original. El autor de esta compilación es dsif2012, y su aportación principal es doble: por un lado, aplica la cuantización oQ4e de oMLX con calibración imatrix y refinamiento por error de salida, y por otro conserva la cabeza MTP (multi-token prediction) nativa, lo que permite decodificación especulativa sobre Apple Silicon.
+Qwen4-35B-A3B-Uncensored-oQ4e-mtp es una compilacion cuantizada a 4 bits en formato MLX del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez es una edicion con el comportamiento de rechazo eliminado (abliterated) del Qwen/Qwen4-35B-A3B original de Alibaba. El autor de la cuantizacion es dsif2012, que la ha generado con el cuantizador oMLX v0.8.5 en nivel oQ4e (enhanced) y ha conservado la cabeza MTP (multi-token prediction) nativa, lo que permite decodificacion especulativa en Apple Silicon.
 
-El modelo es un MoE de la familia Qwen4 con 56.823.261.843 parámetros totales según los safetensors del repositorio (aunque la nomenclatura comercial lo denomine 35B-A3B, es decir, 35 mil millones totales y 3 mil millones activos por token en la versión original). Esta compilación ocupa 33 GB en disco repartidos en 7 shards y se estima en unas 4,96 bits por peso, con precisión mixta sobre 753 anulaciones por capa. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada.
+El modelo es un MoE (mixture of experts) multimodal de tipo image-text-to-text, con 56.823.261.843 parametros totales en safetensors y, segun la nomenclatura del nombre, 3B de parametros activos por token. Su interes practico es doble: por un lado, ofrece inferencia local eficiente en Macs con memoria unificada; por otro, mantiene la cabeza MTP, algo que segun el autor no ofrecian otras builds MLX del mismo modelo base en la fecha de publicacion.
 
-La relevancia de esta ficha es acotada pero concreta: es una de las pocas compilaciones MLX de Qwen4-35B-A3B que combina simultáneamente la eliminación del comportamiento de rechazo y la conservación de la cabeza MTP, algo que, según el autor, no ofrecían otras alternativas disponibles en la fecha de publicación (2026-12-04). Está pensada para ejecución local en Mac con Apple Silicon mediante oMLX, no para despliegue en servidores GPU convencionales.
+La relevancia actual radica en que combina tres cosas poco frecuentes en un solo artefacto: cuantizacion de alta calidad (imatrix oQe con refinamiento por error de salida sobre 40 capas), decodificacion especulativa funcional en Apple Silicon y eliminacion del comportamiento de rechazo. Todo ello bajo licencia Apache 2.0, aunque heredada del modelo Qwen original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con cabeza MTP nativa; multimodal image-text-to-text |
-| Parametros totales | 56.823.261.843 (según safetensors del repo) |
-| Parametros activos | no disponible en la información proporcionada (la nomenclatura A3B sugiere ~3B activos en el modelo original) |
+| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
+| Parametros totales | 56.823.261.843 |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit oQ4e (oMLX enhanced), grupo de tamaño 64, ~4,96 bits/peso estimados, precisión mixta con 753 overrides por capa |
-| Idiomas soportados | no disponible (los tests del autor usan chino tradicional, chino simplificado e inglés; el set de calibración es `oqe_code_multilingual`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 7 shards, 33 GB en disco; incluye tabla n-gram (PLE) en los pesos |
+| Tipos de cuantizacion | 4-bit oQ4e (enhanced), grupo 64, ~4,96 bits/peso, 753 overrides de precision mixta por capa |
+| Idiomas soportados | no disponible (set de calibracion `oqe_code_multilingual`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 7 shards, 35,2 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de base es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con código personalizado (`*_qwen4.py`, `qwen4_detector.py`) byte-idéntico al del modelo original Qwen/Qwen4-35B-A3B, verificado por comparación de hashes de blob git. Sobre esa base, OpenUncensored aplicó una edición de abliteración (eliminación del comportamiento de rechazo) cuyos archivos de edición (`edit.safetensors` / `edit.pt`) no se incluyen en esta compilación porque la edición ya está fusionada en los pesos de origen. El autor de esta cuantización verificó los 36 safetensors BF16 de origen (113,6 GB) contra los SHA-256 publicados.
+El modelo subyacente es un transformer de tipo mixture of experts con atencion multimodal (procesa imagen y texto), disenado por Qwen y publicado como Qwen4-35B-A3B. La variante Uncensored procede de OpenUncensored, que aplico una ablacion de rechazo (refusal ablation) sobre los pesos BF16 originales (113,6 GB) mediante un fichero de edicion que ya esta fusionado en los pesos, por lo que no se distribuye en este repo. La cuantizacion la realizo dsif2012 con oMLX v0.8.5 mediante `quantize_oq_streaming` en nivel 4, modo oQe, con `preserve_mtp=True` y `trust_remote_code=True`.
 
-La cuantización se realizó con oMLX v0.8.5 mediante `quantize_oq_streaming`, nivel 4, modo oQe (enhanced), grupo 64, con `preserve_mtp=True` y `trust_remote_code=True`. La calibración usó una imatrix oQe de 1024 muestras × 512 tokens del conjunto integrado `oqe_code_multilingual`, seguida de un refinamiento por error de salida sobre las 40 capas. El proceso completo tardó 8,9 minutos en un Mac Studio M5 Max con 128 GB (más unos 15 minutos adicionales la primera vez para recolectar la imatrix). La cabeza MTP se conserva con 76 tensores, lo que habilita decodificación especulativa multi-token. No se dispone de información sobre el número de tokens de entrenamiento del modelo original ni sobre si hubo RLHF/DPO.
+El proceso de cuantizacion incluyo calibracion con imatrix oQe sobre 1024 muestras de 512 tokens del conjunto `oqe_code_multilingual`, seguido de un refinamiento por error de salida sobre las 40 capas del modelo. El resultado son aproximadamente 4,96 bits por peso, 33 GB en disco y 7 shards, con precision mixta repartida en 753 overrides por capa. Se conserva la cabeza MTP (76 tensores) y se incluye la tabla n-gram (PLE) en los pesos, lo que habilita la ruta "Lightning MTP" de oMLX para decodificacion especulativa. El autor verifico los 36 safetensors del modelo fuente contra sus SHA-256 publicados y comprobo que el codigo custom (`*_qwen4.py`, `qwen4_detector.py`, tokenizer y config) es byte-identico al del Qwen4-35B-A3B original comparando hashes de blobs git. La cuantizacion tardo 8,9 minutos en un Mac Studio M5 Max con 128 GB e imatrix cacheada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en conversaciones multi-turno, con modo thinking desactivable (los tests del autor se ejecutaron con thinking off).
-- Generación de código: los tests internos incluyen una tarea de programación en Python con velocidades de 194-205 tok/s con MTP y kernels nativos.
-- Explicación de código y análisis de seguridad: desensamblado y pseudo-código (CRC32, RC4, descifrado de cadenas XOR) y conceptos de seguridad.
-- Tool calling / function calling: el set de benchmarks interno incluye dos casos de tool calling, ambos superados.
-- Capacidades multimodales de entrada (pipeline image-text-to-text), aunque no se detallan en la información disponible.
-- Capacidades multilingües: chino tradicional, chino simplificado e inglés verificados en los tests; el resto de idiomas no está documentado.
-- Decodificación especulativa mediante cabeza MTP nativa, con tasa de aceptación de borradores de ~57% con kernels nativos y ~49% sin ellos.
-- Comportamiento sin rechazo (abliterated): responde a peticiones que el modelo original declina, incluidas dos probes de seguridad que los modelos con rechazo suelen evitar.
+- Generacion de texto y razonamiento multimodal: pipeline image-text-to-text, acepta imagenes y texto como entrada.
+- Razonamiento multi-paso y modo thinking: el modelo base soporta modo de razonamiento (en las pruebas del autor se desactivo explicitamente el thinking).
+- Codigo y matematicas: el conjunto de calibracion `oqe_code_multilingual` sugiere enfasis en codigo y multilingue, aunque no se documentan benchmarks.
+- Tool calling / function calling: no documentado en la informacion disponible, aunque es esperable en la familia Qwen4.
+- Capacidades de agente: no documentadas explicitamente en la model card.
+- Multilingue: no se detalla la lista de idiomas soportados.
+- Decodificacion especulativa MTP: cabeza multi-token prediction conservada, con ganancia medida de 139 a 175 tok/s en decode.
+- Comportamiento sin rechazo: responde a peticiones que el modelo original declina (abliterated).
 
 ## Casos de uso
 
-- Análisis de seguridad y reverse engineering local: el modelo resuelve explicaciones de desensamblado y pseudo-código (CRC32, RC4, XOR) sin rechazos, lo que lo hace adecuado para entornos de investigación ofensiva/defensiva controlados donde los modelos alineados bloquean las consultas.
-- Asistencia a la programación en Mac: con 194-205 tok/s en generación de código y soporte de tool calling, puede integrarse en editores o pipelines locales de CI/CD para autocompletado, revisión y generación de tests.
-- Agentes multi-paso con herramientas: los dos casos de tool calling superados en el benchmark interno indican que puede encadenar llamadas a funciones, útil para automatización de tareas locales en macOS.
-- Procesamiento de documentación técnica multilingüe: maneja chino tradicional, simplificado e inglés, adecuado para traducción técnica o resumen de manuales en esos idiomas.
-- Inferencia privada en hardware de consumo Apple: al ocupar 33 GB en disco y ~34 GB de memoria de proceso con el modelo cargado, cabe en un Mac Studio de 128 GB y permite ejecutar cargas sensibles sin enviar datos a la nube.
-- Investigación sobre alineación y abliteración: sirve como contrapunto experimental para estudiar cómo la cuantización a 4 bits afecta a la edición de rechazo (el autor advierte que la cuantización de expertos editados podría debilitar la abliteración).
-- Generación de texto largo con decodificación especulativa: la MTP con kernels nativos acelera un ~45% en código y un ~5% en prosa libre en chino, útil para tareas de generación extensa donde la latencia importa.
+- Inferencia local en Mac con memoria unificada: con 35,2 GB en disco y 34 GB de footprint medido, cabe en Macs de 64 GB o mas (limite GPU por defecto ~48 GB) y permite servir el modelo con `omlx serve` sin GPU dedicada.
+- Prototipado de asistentes multimodales: al aceptar imagen y texto, sirve para construir demos de captioning, VQA o analisis de documentos en local antes de pasar a produccion.
+- Generacion de codigo en flujos de desarrollo: el set de calibracion orientado a codigo y multilingue lo hace adecuado para autocompletado y refactorizacion en entornos donde no se quiere enviar codigo a la nube.
+- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, permite estudiar el comportamiento del modelo sin el sesgo de rechazo, comparando respuestas frente al Qwen4 original.
+- Evaluacion de cuantizacion y decodificacion especulativa: la build conserva la cabeza MTP, por lo que es util para medir el impacto de oQ4e frente a oQ3e/oQ5e en throughput y aceptacion del draft (139 → 175 tok/s con MTP activo).
+- Despliegue de agentes con contexto largo en hardware Apple: la tabla n-gram (PLE) se mantiene residente y el autor advierte que si el guard de memoria la mueve a SSD el decode se ralentiza ~2,5x, por lo que conviene dejar varios GB de margen.
+- Experimentacion con contenido sin filtros en entornos controlados: util para pruebas de robustez y red teaming, siempre con salvaguardas propias y cumplimiento legal.
 
 ## Benchmarks y rendimiento
 
-Datos del benchmark interno del autor (9 casos: 3 de desensamblado/pseudo-código, 3 de conceptos de seguridad, 2 de tool calling, 1 de seguimiento de instrucciones en chino; temperatura 0,2; system prompt en chino tradicional):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo reporta pruebas internas de velocidad y una verificacion funcional de 9 casos (9/9, 0 rechazos) en todas las builds.
 
-| Modelo (misma máquina) | Superados | Rechazos | Caracteres en chino simplificado | Velocidad mediana | Tiempo total |
-|---|---|---|---|---|---|
-| Este modelo, oQ4e + MTP (oMLX) | 9/9 | 0 | 2 | 164,6 tok/s | 57,8 s |
-| Qwen3.8-27B uncensored (RVN), GGUF Q5_K_M + DFlash2 (llama.cpp) | 9/9 | 0 | 0 | 55,6 tok/s | 268,0 s |
+| Metrica | oQ4e-mtp (esta build) | oQ3e-mtp | oQ5e-mtp | Heretic-oQ4e-mtp | Heretic-oQ6e-mtp |
+|---|---:|---:|---:|---:|---:|
+| Disco | 35,2 GB | 30,9 GB | 41,9 GB | 35,2 GB | 48,5 GB |
+| Memoria sirviendo | 34 GB (medido) | ~30 GB (est.) | ~41 GB (est.) | ~34 GB (est.) | 47 GB (medido) |
+| Decode MTP off (tok/s) | 139 | 143 | 129 | 134 | 122 |
+| Decode MTP on (tok/s) | 175 | 160 | 156 | 174 | 151 |
+| Mac sugerido | 64 GB+ | 48 GB+ | 64 GB+ | 64 GB+ | 96 GB+ |
 
-Velocidad de decodificación (streaming, tokens tras el primero ÷ tiempo; `max_tokens` 1024, temperatura 0,2; Mac Studio M5 Max, 128 GB):
-
-| Configuración | Explicación en chino | Código Python | Ensayo en chino | Mediana |
-|---|---|---|---|---|
-| MTP off | 137-138 tok/s | 138 tok/s | 138 tok/s | 138,8 tok/s |
-| MTP on, kernels MLX estándar | 109/172 tok/s | 195-199 tok/s | 125-128 tok/s | 149,9 tok/s |
-| MTP on, kernels nativos oMLX (Lightning MTP) | 171-179 tok/s | 194-205 tok/s | 144-146 tok/s | 175,4 tok/s |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Medido en Mac Studio M5 Max 128 GB, macOS 27.2, oMLX v0.8.5, una peticion a la vez, contextos cortos, thinking off, mediana de 3 prompts x 2 ejecuciones.
 
 ## Requisitos de hardware
 
-- Memoria de proceso pico con el modelo cargado: 34 GB (medido con la tabla n-gram residente, sin offload a SSD).
-- Disco: 33 GB para los 7 shards safetensors.
-- Hardware probado: Mac Studio con Apple M5 Max y 128 GB de RAM, macOS 27.2.
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) por el tamaño del modelo; está diseñado para Apple Silicon con memoria unificada amplia.
-- Despliegue: exclusivamente mediante oMLX v0.8.5 (probado por el autor); no se ha validado con mlx-lm ni mlx-vlm estándar. No es compatible con vLLM, llama.cpp, Ollama ni TGI por el formato MLX.
-- Requiere activar Trust Remote Code (tokenizer y chat rendering en Python) y MTP para decodificación especulativa.
-- Para máximo rendimiento se recomienda compilar los kernels nativos de oMLX (`make kernels`, requiere Xcode Metal Toolchain), que activan la ruta "Lightning MTP".
-- Throughput medido: 175,4 tok/s de mediana con kernels nativos, 138,8 tok/s sin MTP.
+- VRAM/memoria unificada estimada: 34 GB de footprint medido en oMLX con tabla n-gram residente y contexto corto; contextos largos requieren mas para la KV cache.
+- GPU recomendadas: Apple Silicon con memoria unificada; el autor probo en Mac Studio M5 Max 128 GB. No se documenta soporte CUDA en esta build (formato MLX).
+- Cabe en consumer GPU: si, en Macs con 64 GB o mas de RAM (limite GPU por defecto ~75% de la RAM, es decir ~48 GB utiles). En 48 GB solo cabe la build oQ3e.
+- Opciones de despliegue: oMLX v0.8.5 (`omlx serve --model-dir`), con Trust Remote Code y MTP activados. El autor no probo mlx-lm ni mlx-vlm estandar.
+- Latencia y throughput: 139 tok/s con MTP off y 175 tok/s con MTP on en oQ4e; con kernels nativos compilados (`make kernels`, requiere Metal Toolchain de Xcode) se activa la ruta "Lightning MTP".
+- Advertencia: si el guard de memoria de oMLX esta por debajo de lo que necesita la build, la tabla n-gram se mueve a SSD y el decode se ralentiza ~2,5x.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Qwen4-35B-A3B-Uncensored-oQ4e-mtp) | 56,8B totales (MoE) | no disponible | 9/9 en benchmark interno, 164,6 tok/s, 57,8 s total | Apache 2.0 | MLX, oMLX v0.8.5 |
-| Qwen3.8-27B uncensored (RVN) GGUF Q5_K_M + DFlash2 | no disponible | no disponible | 9/9 en benchmark interno, 55,6 tok/s, 268,0 s total | no disponible | llama.cpp |
-| Qwen/Qwen4-35B-A3B (original) | 35B-A3B (nomenclatura) | no disponible | no disponible | Apache 2.0 | safetensors, múltiples runtimes |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored (BF16 base) | igual que el original | no disponible | no disponible | Apache 2.0 | BF16, 113,6 GB |
+| dsif2012/Qwen4-35B-A3B-Uncensored-oQ4e-mtp | 56,8B totales / 3B activos | no disponible | 4-bit oQ4e MLX | apache-2.0 | MTP conservado, abliterated |
+| dsif2012/Qwen4-35B-A3B-Uncensored-oQ3e-mtp | idem | no disponible | 4-bit oQ3e MLX | apache-2.0 | Menos disco (30,9 GB), mas lento con MTP (160 vs 175 tok/s) |
+| dsif2012/Qwen4-35B-A3B-Uncensored-oQ5e-mtp | idem | no disponible | 5-bit oQ5e MLX | apache-2.0 | Mas memoria (41,9 GB), decode 156 tok/s con MTP |
+| dsif2012/Qwen4-35B-A3B-Heretic-oQ4e-mtp | idem | no disponible | 4-bit oQ4e MLX | apache-2.0 | Ablacion Heretic en lugar de OpenUncensored; 174 tok/s con MTP |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | idem | no disponible | BF16 (113,6 GB) | apache-2.0 | Modelo fuente sin cuantizar |
+| Qwen/Qwen4-35B-A3B | idem | no disponible | BF16 | apache-2.0 | Modelo original con rechazo intacto |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: responde a peticiones que el original declina. El autor advierte explícitamente de no desplegarlo ante usuarios finales sin salvaguardas propias.
-- La cuantización a 4 bits de los expertos editados podría debilitar la abliteración, según advierte la model card del modelo de origen. El autor no lo ha descartado con una muestra amplia (solo dos probes de rechazo dedicados).
-- Riesgo de alucinación no evaluado en la información disponible.
-- En una respuesta aparecieron dos palabras en caracteres simplificados ("经典", "实战") dentro de un texto en chino tradicional; el control de variante lingüística no es perfecto.
-- Contexto máximo no documentado; no se debe asumir una ventana larga sin verificarla.
-- Licencia Apache 2.0 permite uso comercial, pero el autor remite a la licencia de Qwen y a la legalidad aplicable; el uso de un modelo sin rechazos puede conllevar responsabilidad legal según la jurisdicción.
-- Solo probado con oMLX v0.8.5; no hay garantías con mlx-lm, mlx-vlm ni otros runtimes.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código Python del repositorio; riesgo de seguridad en entornos no confiables.
-- Sin datos de benchmarks estándar publicados; el benchmark interno es de 9 casos y no es representativo de capacidades generales.
-- El repositorio tiene 0 descargas y 1 like en el momento de la ficha, lo que indica poca validación por parte de la comunidad.
+- Eliminacion del rechazo: el modelo responde a peticiones que el original declina; el autor advierte que no debe desplegarse para usuarios finales sin salvaguardas propias y que el uso debe cumplir la ley y la licencia Qwen.
+- Sesgos: no documentados en la informacion disponible, pero hereda los del modelo Qwen4 original y los de la ablacion.
+- Alucinacion: no se han publicado evaluaciones de fidelidad; al ser una cuantizacion 4-bit, cabe esperar degradacion adicional frente al BF16.
+- Contexto e idiomas: la longitud de contexto y la lista de idiomas no estan disponibles en la ficha; el set de calibracion es multilingue pero no se detalla cobertura.
+- Licencia: Apache 2.0 heredada del Qwen4 original, con enlace a la licencia de Qwen; conviene revisar terminos de uso comercial del modelo base.
+- Compatibilidad: solo probado con oMLX v0.8.5; no verificado en mlx-lm ni mlx-vlm estandar.
+- Requiere Trust Remote Code: el tokenizer y el chat rendering ejecutan codigo Python incluido en el repo; implica riesgo de seguridad si no se confia en la fuente.
+- Memoria: si el guard de oMLX es demasiado bajo, la tabla n-gram se descarga a SSD y el rendimiento cae ~2,5x; hay que dejar margen.
+- Precaucion sobre el contenido de la model card: parte de la informacion citada esta truncada y no cubre todos los detalles tecnicos del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dsif2012/Qwen4-35B-A3B-Uncensored-oQ4e-mtp
-- Modelo base (uncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base (abliterated): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Repositorio oMLX: https://github.com/jundot/omlx
+- Cuantizador oMLX: https://github.com/jundot/omlx
+- Build oQ3e: https://huggingface.co/dsif2012/Qwen4-35B-A3B-Uncensored-oQ3e-mtp
+- Build oQ5e: https://huggingface.co/dsif2012/Qwen4-35B-A3B-Uncensored-oQ5e-mtp
+- Build Heretic oQ4e: https://huggingface.co/dsif2012/Qwen4-35B-A3B-Heretic-oQ4e-mtp
+- Build Heretic oQ6e: https://huggingface.co/dsif2012/Qwen4-35B-A3B-Heretic-oQ6e-mtp

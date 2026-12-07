@@ -2,105 +2,101 @@
 
 ## Resumen
 
-Visual-Jev-4B-ONNX-S1S2 es una compilación en formato ONNX del modelo visual-jev-4b-answer-sft, un adaptador LoRA entrenado sobre Qwen3-VL-4B-Instruct que responde preguntas de elección cerrada sobre una única imagen. El modelo devuelve, para cada pregunta, una distribución de probabilidad sobre las opciones suministradas (de 2 a 16), leyendo el logit de la letra correspondiente en la cabeza LM. Lo publica el usuario eduardoworrel y está pensado para ejecutarse en navegador (WebGPU) y en Node mediante la librería s1s2.js.
+Visual-Jev-4B-ONNX-S1S2 es una compilación en ONNX del adaptador Visual-Jev, un LoRA entrenado sobre Qwen3-VL-4B-Instruct que responde preguntas de opción cerrada sobre una imagen. El modelo original lo desarrollan Guanxu Yu y Yuhang Yao (paper "Visual Jev: Accurate and Efficient Decisions from Shared Visual Context", arXiv:2609.25845), y esta conversión a ONNX la publica el usuario eduardoworrel para su uso en navegador y Node mediante la librería s1s2.js.
 
-La propuesta técnica es un esquema de doble sistema (system-1 / system-2): una única codificación de la imagen sirve para responder cualquier número de preguntas posteriores, lo que abarata el coste cuando se lanzan muchas consultas sobre la misma imagen. El adaptador está fusionado en un decodificador de texto cuantizado a int4 (RTN, bloque 32) con activaciones en float32, y el conjunto pesa 3,82 GB.
+La propuesta es un sistema dual "system-1 / system-2": una única codificación de la imagen sirve para responder cualquier número de preguntas posteriores, y cada pregunta se formula como una lista corta de opciones (entre 2 y 16). La respuesta no es texto libre, sino una distribución de probabilidad por opción leída directamente del logit de la letra de la opción en la cabeza LM, lo que elimina la generación autoregresiva y reduce el coste por pregunta.
 
-Es relevante porque demuestra inferencia multimodal con decisiones tipadas y probabilísticas directamente en el cliente, sin servidor, sobre la base de Qwen3-VL-4B. La licencia es Apache-2.0 y el modelo base es de Qwen Team. El modelo solo declara soporte de inglés y está orientado a tareas de elección cerrada, no a generación libre.
+El paquete pesa 3,82 GB de descarga y está cuantizado a int4 (RTN, bloque 32) con activaciones en float32. Incluye la torre de visión, el decodificador de texto con el adaptador fusionado, los embeddings en fp16 y un manifiesto con hashes y métricas medidas. Es relevante ahora porque permite ejecutar un modelo visión-lenguaje de 4B parámetros íntegramente en WebGPU dentro de un navegador de escritorio, con latencias del orden de segundos por pregunta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL-4B) con adaptador LoRA fusionado y cabeza de decisión tipada; decodificador de texto + torre de visión con DeepStack |
-| Parametros totales | 4B (modelo base Qwen3-VL-4B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (presupuesto de píxeles de 65.536 a 200.704, con un máximo de 196 tokens de imagen) |
-| Tipos de cuantizacion | int4 (RTN, bloque 32) en texto y visión; embeddings en float16; activaciones float32 |
+| Arquitectura | Transformer visión-lenguaje (Qwen3-VL) con adaptador LoRA fusionado y cabeza de decisión tipada |
+| Parámetros totales | 4B (heredados de Qwen3-VL-4B-Instruct) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | int4 (RTN, bloque 32) en decodificador de texto y torre de visión; embeddings en float16; activaciones en float32 |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (text.onnx + text.onnx.data, vision.onnx + vision.onnx.data), embedding.fp16, option_rows.f16, tokenizer.json |
+| Formato de pesos | ONNX (text.onnx, vision.onnx), embedding.fp16, option_rows.f16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-4B-Instruct, un transformer multimodal con torre de visión y decodificador de lenguaje. Sobre él se aplica un adaptador LoRA (visual-jev-4b-answer-sft, de Guanxu Yu y Yuhang Yao) que transforma la tarea en una clasificación de elección cerrada: la pregunta se formula como una instrucción más una lista de opciones, y la respuesta se extrae del logit de la letra de cada opción (de ` A` a ` P`, con 16 filas precalculadas en `option_rows.f16`). La cabeza LM está atada a los embeddings, de modo que las puntuaciones usan las mismas filas.
+El modelo combina dos piezas. La primera es Qwen3-VL-4B-Instruct, un transformer visión-lenguaje de 4B parámetros que aporta la torre de visión (con tres salidas DeepStack) y el decodificador de texto. La segunda es el adaptador Visual-Jev, un LoRA que se fusiona en el decodificador y convierte la tarea en una clasificación sobre letras de opción: cada opción se tokeniza como una letra (` A` a ` P`) y la probabilidad de cada opción se obtiene del logit correspondiente en la cabeza LM, que está atada a los embeddings.
 
-La compilación ONNX separa el grafo de texto (decodificador int4 con el adaptador fusionado, entradas `inputs_embeds`, `attention_mask`, `position_ids` [3, B, S], caché KV y `deepstack_0..2`) del grafo de visión (torre int4 con las tres características DeepStack como salidas extra). Los embeddings se consultan en JavaScript desde `embedding.fp16`. Una sola codificación de imagen alimenta todas las preguntas posteriores, lo que constituye la innovación principal del esquema. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+La innovación principal es el esquema de decisión tipada: una sola codificación de imagen se reutiliza para múltiples preguntas, cada una con su lista de opciones, y la salida incluye `decision`, `probability`, `probabilities` por opción, `margin` (p1 - p2) y `rawMargin` (diferencia de logits). No hay generación autoregresiva ni decodificación especulativa: la respuesta es un softmax directo sobre las opciones suministradas. El adaptador se entrenó sobre el modelo base según el paper de Yu y Yao; la información disponible no detalla el número de tokens de entrenamiento ni la composición del dataset más allá de que el modelo base es Qwen3-VL-4B-Instruct y el adaptador proviene de `guanxuyu/visual-jev-4b-answer-sft`.
 
 ## Capacidades
 
-- Respuesta a preguntas visuales de elección cerrada (visual question answering) con 2 a 16 opciones por pregunta.
-- Salida probabilística tipada: `decision`, `probability`, `probabilities` por opción, `margin` (p1 - p2) y `rawMargin` (diferencia de logits).
-- Codificación compartida de una imagen para múltiples preguntas, con contexto compartido opcional.
-- Soporte de contexto textual adicional por imagen (por ejemplo, descripciones o metadatos del inventario visual).
-- Ejecución en navegador mediante WebGPU y en Node mediante onnxruntime-node (CPU).
-- Capacidad multilingüe: no disponible; solo se declara inglés.
-- Tool calling, function calling, agentes y razonamiento multi-paso: no disponibles en la información proporcionada.
-- Modo thinking, audio o generación de texto libre: no disponibles.
+- Respuesta a preguntas visuales de opción cerrada: cada pregunta admite entre 2 y 16 opciones y devuelve una probabilidad por opción.
+- Reutilización de contexto visual: una sola codificación de imagen sirve para cualquier número de preguntas posteriores.
+- Contexto compartido opcional: se puede pasar un texto de contexto común a todas las preguntas de una misma imagen.
+- Decisión tipada con métricas: salida estructurada con `decision`, `probability`, `probabilities`, `margin` y `rawMargin`.
+- Procesamiento de imágenes en bruto: acepta RGBA desde canvas, imagen o fotograma de vídeo.
+- Ejecución en navegador vía WebGPU (experimental, fp16) y en Node vía onnxruntime-node (CPU).
+- Sin soporte de tool calling ni de agentes multi-paso en la información disponible.
+- Sin capacidades de audio ni de generación de texto libre.
+- Multilingüe limitado: solo inglés.
 
 ## Casos de uso
 
-- Inventario visual automatizado: una sola imagen de un producto o estantería se codifica una vez y se lanzan varias preguntas de sí/no o de categoría (color, presencia de objetos, estado), aprovechando que la codificación se comparte entre preguntas.
-- Verificación de control de calidad en línea de producción: preguntas cerradas del tipo "¿la etiqueta es legible?", "¿el precinto está intacto?" con probabilidad por opción para umbralizar decisiones.
-- Asistentes web sin backend: al ejecutarse en el navegador con WebGPU, permite clasificar imágenes del usuario sin enviar datos a un servidor, útil en aplicaciones de privacidad sensible.
-- Anotación asistida de datasets: preguntas de elección cerrada sobre imágenes para preetiquetar categorías o atributos antes de la revisión humana.
-- Accesibilidad y descripción guiada: responder consultas cerradas sobre el contenido de una imagen (por ejemplo, "¿hay una persona?", "¿qué color domina?") en aplicaciones de asistencia.
-- Triaje en Node/CLI: procesamiento por lotes en CPU con onnxruntime-node para clasificar imágenes con preguntas predefinidas en pipelines ligeros (2,2 a 3,0 s por pregunta en la medición del autor).
-- Filtrado previo en moderación de contenido: preguntas cerradas con opción explícita de "not enough evidence" para derivar casos ambiguos a revisión humana.
+- Inventario visual automatizado: dado un contexto como "esta imagen es un ítem de un inventario visual", se pueden lanzar preguntas encadenadas (¿hay un perro?, ¿de qué color es la botella?) reutilizando una sola codificación de imagen, lo que abarata el coste por pregunta.
+- Verificación de atributos en catálogos de producto: comprobar presencia de objetos, colores o categorías con opciones cerradas y obtener una probabilidad calibrada (aunque sobreconfiada) para priorizar revisiones humanas.
+- Evaluación educativa tipo ScienceQA: el propio autor reporta 90,0% de acierto en 240 preguntas de ScienceQA en Chrome con WebGPU, lo que lo hace utilizable para corregir preguntas de opción múltiple sobre figuras científicas.
+- Asistencia visual en el navegador sin backend: demos y aplicaciones web que necesitan clasificar imágenes localmente sin enviar datos a un servidor, gracias al paquete ONNX de 3,82 GB y a la ejecución en WebGPU.
+- Triaje de imágenes en pipelines de Node: usar `onnxruntime-node` en CPU para preclasificar imágenes con preguntas de sí/no antes de pasarlas a un modelo mayor.
+- Control de calidad en captura de documentos o fotogramas de vídeo: preguntas binarias del tipo "¿es legible?" o "¿aparece el objeto?" con umbral sobre `margin` para descartar casos dudosos.
+- Anotación asistida: generar etiquetas de opción cerrada para datasets de imagen con un coste computacional bajo y revisión posterior por `probability` y `margin`.
 
 ## Benchmarks y rendimiento
 
-El autor no reproduce los benchmarks del paper. Las únicas mediciones publicadas son de coste y latencia sobre el split de test de ScienceQA (primeras 240 preguntas con imagen y 2 a 8 opciones), en un Mac Apple Silicon de 16 GB con Chrome headless y onnxruntime-web 1.31.1:
+| Configuración | Conjunto | Métrica | Resultado |
+|---|---|---|---|
+| WebGPU fp16 (Chrome) | ScienceQA, 240 preguntas | Precisión | 90,0% |
+| WebGPU fp16 (Chrome) | ScienceQA, 240 preguntas | Latencia mediana | 4,7 s por pregunta |
+| CPU fp32 (referencia) | ScienceQA, 240 preguntas | Precisión | 91,7% |
+| WebGPU fp16 vs CPU fp32 | ScienceQA, 240 preguntas | Discrepancia | 8 de 240 respuestas (3,3%) |
+| WebGPU fp16 vs CPU fp32 | ScienceQA, 240 preguntas | Diferencia absoluta de probabilidad, p95 | 0,301 |
 
-| Metrica | Valor |
-|---|---|
-| Tiempo por pregunta (mediana / p95) | 15,6 s / 28,3 s |
-| De los cuales visión en WASM (mediana) | 10,8 s |
-| De los cuales rama de pregunta en WebGPU (mediana) | 4,3 s |
-| Node CPU (onnxruntime-node), 3 preguntas | 2,2 a 3,0 s |
-| Visión en WebGPU (valores incorrectos en ORT-web 1.31.1) | 3,7 s |
-| Ambos grafos en WASM | 65 a 85 s por pregunta |
-| Memoria residente pico en Chrome (240 preguntas) | ~3,0 GB |
-
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el autor indica explícitamente que ScienceQA queda fuera de las familias de entrenamiento (GQA y SNLI-VE) y que el repositorio no reprodujo los números del paper.
+El autor indica que la ejecución en WebGPU no alcanzó las tolerancias de paridad frente a la referencia en CPU. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Descarga: 3,82 GB (3,56 GiB); el texto ocupa 2,04 + 0,48 GB y la visión 0,33 + 0,18 GB.
-- Memoria residente: alrededor de 3 GB en Chrome al cargar los pesos; pico cercano a 3,0 GB en la ejecución de 240 preguntas.
-- GPU recomendadas: no disponibles; el autor solo reporta ejecución en Apple Silicon (16 GB) con WebGPU para el grafo de texto y WASM de un solo hilo para visión.
-- Cabe en GPU de consumo: no disponible como dato medido; la cuantización int4 del decodificador de 4B sugiere que es viable en hardware de consumo, pero no se aportan cifras de VRAM.
-- Opciones de despliegue: onnxruntime-web (WebGPU/WASM) en navegador, onnxruntime-node (CPU) en Node, y la librería @s1s2/web con el bloque `image` del manifiesto (no presente en la versión 0.2.1).
-- Latencia: 15,6 s de mediana por pregunta en el entorno medido; 2,2 a 3,0 s por pregunta en Node CPU.
+- Descarga: 3,82 GB (3,56 GiB); el paquete experimental fp16 completo ocupa 4,05 GB (3,77 GiB).
+- Memoria residente: aproximadamente 3 GB en Chrome al cargar los pesos.
+- GPU: WebGPU en Chrome o Edge de escritorio para el grafo de texto; la torre de visión se ejecuta por defecto en WASM (la variante experimental permite visión en WebGPU).
+- No se especifican GPU discretas concretas (A100, H100, RTX 4090); el diseño apunta a ejecución en navegador sobre GPU integrada o discreta compatible con WebGPU.
+- Despliegue: `@s1s2/web` 0.3.0 o superior, con ONNX Runtime Web (versión fijada `1.32.0-dev.20261110-53934832d` para la variante experimental) y `@huggingface/transformers`; en Node, `onnxruntime-node` en CPU.
+- Latencia observada: 4,7 s por pregunta en mediana con WebGPU fp16 en Chrome sobre ScienceQA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Visual-Jev-4B-ONNX-S1S2 | 4B | no disponible (máx. 196 tokens de imagen) | ONNX int4 | Apache-2.0 | Elección cerrada con probabilidades, en navegador |
-| Qwen3-VL-4B-Instruct (base) | 4B | no disponible | safetensors | Apache-2.0 (según modelo base) | Generación multimodal libre |
-| Alternativas de VQA de elección cerrada | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Visual-Jev-4B-ONNX-S1S2 | 4B | no disponible | VQA de opción cerrada, ONNX/WebGPU | apache-2.0 | Hugging Face, demo web |
+| Qwen3-VL-4B-Instruct | 4B | no disponible | VLM generativo general | no disponible en la información | Hugging Face |
+| visual-jev-4b-answer-sft | 4B (LoRA) | no disponible | VQA de opción cerrada | no disponible en la información | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo con otros modelos en la información proporcionada.
+La información disponible no incluye datos comparativos de rendimiento frente a otras alternativas; la única comparación publicada es la del propio autor entre la variante WebGPU fp16 y la referencia CPU fp32 sobre ScienceQA.
 
 ## Limitaciones y advertencias
 
-- Las probabilidades son un softmax crudo sobre las opciones suministradas y están sobreconfiadas; no hay abstención fuera de las opciones, por lo que conviene añadir una opción como "not enough evidence".
-- El orden de las opciones forma parte de la pregunta y nunca se permuta; alterarlo puede cambiar el resultado.
-- La torre de visión en WebGPU devuelve valores incorrectos en onnxruntime-web 1.31.1, por lo que el paquete ejecuta la visión en WASM y la latencia se dispara (10,8 s de mediana solo en visión).
-- Solo se declara inglés; no hay soporte multilingüe documentado.
-- El presupuesto de píxeles limita la imagen a un máximo de 196 tokens; las imágenes grandes se reescalan con un redimensionado bicúbico que replica Pillow.
-- El modelo está entrenado sobre registros de preguntas de GQA y SNLI-VE; ScienceQA queda fuera de esas familias y el autor advierte de que no se reprodujeron los benchmarks del paper.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser elección cerrada, el riesgo se traslada a la calibración de las probabilidades.
-- Licencia Apache-2.0: permite uso comercial, pero deben conservarse el archivo LICENSE, el NOTICE con créditos y la lista de modificaciones.
-- Requiere una versión de @s1s2/web con el lector de imágenes (bloque `image` del manifiesto), ausente en la 0.2.1.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte de la comunidad no verificables.
+- Las probabilidades son el softmax crudo sobre las opciones suministradas y están sobreconfiadas; no hay abstención fuera de las opciones. Si se necesita un rechazo, hay que añadir una opción explícita como "not enough evidence".
+- El orden de las opciones forma parte de la pregunta y nunca se permuta; cambiar el orden puede alterar el resultado.
+- La variante WebGPU fp16 no alcanzó las tolerancias de paridad con la referencia CPU: 3,3% de respuestas distintas y p95 de diferencia de probabilidad de 0,301.
+- Solo soporta inglés.
+- No genera texto libre ni admite tool calling ni razonamiento multi-paso.
+- La torre de visión se ejecuta por defecto en WASM, lo que limita el rendimiento; la variante con visión en WebGPU es experimental y requiere versiones fijadas del runtime.
+- Licencia Apache-2.0, que permite uso comercial, pero el modelo base Qwen3-VL-4B-Instruct y el adaptador de origen deben verificarse por separado; la información disponible no detalla sus condiciones.
+- Riesgo de alucinación en la selección de opción cuando la imagen no contiene evidencia suficiente; el autor recomienda leer la sección de límites antes de confiar en cualquier respuesta.
+- El paquete requiere unos 3 GB de memoria residente en Chrome, lo que puede ser problemático en dispositivos con poca RAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eduardoworrel/Visual-Jev-4B-ONNX-S1S2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Adaptador: https://huggingface.co/guanxuyu/visual-jev-4b-answer-sft
+- Adaptador de origen: https://huggingface.co/guanxuyu/visual-jev-4b-answer-sft
 - Paper: https://arxiv.org/abs/2609.25845
 - Librería s1s2.js: https://github.com/eduardoworrel/s1s2.js
-- Dataset de evaluación: https://huggingface.co/datasets/derek-thomas/ScienceQA
+- Demo: https://webai.blog.br/demos/s1s2/imagem/

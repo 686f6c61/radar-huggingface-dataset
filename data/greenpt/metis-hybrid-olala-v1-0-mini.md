@@ -2,115 +2,118 @@
 
 ## Resumen
 
-Metis Hybrid Olala mini es un adaptador LoRA de rango 16 desarrollado por GreenPT sobre el modelo base OVHaiLLM/Olala-v1.0-mini-7A1B, un modelo con arquitectura MoE de 6,8 mil millones de parametros totales y aproximadamente 1.000 millones activos por token. El adaptador convierte el backbone en un modelo de decision hibrido capaz de responder peticiones TypeSafe Jev `/v1/systemone` con probabilidades calibradas, manteniendo al mismo tiempo su funcionamiento como modelo conversacional. Es la segunda ronda de la receta Metis Hybrid aplicada a Olala mini, tras la variante sobre un modelo de 4B.
+Metis Hybrid Olala mini es un adaptador LoRA de rango 16 publicado por GreenPT sobre el modelo base OVHaiLLM/Olala-v1.0-mini-7A1B, un transformer de 6,8 mil millones de parametros totales con aproximadamente 1 mil millones activos por token (arquitectura tipo MoE segun la model card). El adaptador convierte el backbone congelado en un modelo de decision calibrado: responde peticiones TypeSafe Jev `/v1/systemone` con probabilidades calibradas y mantiene su funcionamiento como modelo conversacional. El repositorio incluye, ademas del adaptador, tres filas de tokens especiales entrenadas, una cabeza de decision con puntero (pointer head) y un calibrador por entrada (`calibrator.pt`).
 
-El modelo resuelve un problema concreto: producir decisiones binarias o de opcion multiple con confianza calibrada (es decir, que la probabilidad declarada se corresponda con la precision real) en tareas de razonamiento tipo JevBench, sin sacrificar la capacidad de chat. Para ello combina el adaptador LoRA, tres filas de tokens especiales entrenados, una cabeza de decision tipo pointer y un calibrador por entrada (`calibrator.pt`) que ajusta la temperatura de forma individualizada.
+La relevancia del modelo reside en su enfoque: en lugar de generar texto libre, realiza una unica pasada forward sobre el prompt para emitir decisiones con confianza calibrada, lo que reduce la latencia (172 ms de mediana por decision en una H200) y permite integrar el modelo en pipelines de decision automatizada. El proyecto sigue la misma receta que la familia Metis Hybrid 4B, con la diferencia de que las respuestas de chat-replay fueron escritas por el propio Olala mini y las peticiones de decision usan un system prompt corto.
 
-Su relevancia actual es metodologica: demuestra una receta de calibracion y decision sobre un backbone MoE pequeño, con resultados publicos en JevBench y un analisis honesto de sus propios fallos (no alcanza la puerta de calibracion de 0,10 ECE fijada por el proyecto). El repositorio ocupa solo 0,1 GB porque contiene unicamente el adaptador, la cabeza y el calibrador, no los pesos completos del backbone.
+Es un modelo de nicho: sus resultados en JevBench quedan por debajo del umbral interno del proyecto (ECE de 0,10 en la tier dificil), y no supera a alternativas como Qwen 4B en la mayoria de metricas publicadas. Su interes es principalmente como referencia tecnica de calibracion y decision hibrida sobre un backbone MoE pequeno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (backbone Olala v1.0 mini) + adaptador LoRA rango 16 + cabeza de decision pointer + calibrador por entrada |
-| Parametros totales | 6,8 mil millones (backbone); el adaptador LoRA ocupa 0,1 GB |
-| Parametros activos | aproximadamente 1.000 millones por token |
+| Arquitectura | Transformer MoE (backbone Olala mini) con adaptador LoRA, cabeza de decision con puntero y calibrador |
+| Parametros totales | 6,8 mil millones (backbone) + adaptador LoRA rango 16 + cabeza + calibrador (68 MB adicionales) |
+| Parametros activos | Aproximadamente 1 mil millones por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el backbone se usa en bf16; no se documentan otras cuantizaciones) |
 | Idiomas soportados | no disponible |
-| Licencia | mixed-see-card (adaptador sobre backbone Apache-2.0; ver model card) |
-| Formato de pesos | safetensors (PEFT/LoRA), mas `calibrator.pt` y `decision_config.json` |
-| Libreria | peft |
-| Modelo base | OVHaiLLM/Olala-v1.0-mini-7A1B (commit fijado `0fde460f37d0fe2c390619bb5729c9d81dc89091`) |
-| Modo de inferencia | servidor `/v1/systemone` o API Python `DecisionLM` |
+| Licencia | other / mixed-see-card (licencia mixta, ver model card) |
+| Formato de pesos | safetensors (adaptador PEFT); backbone en su formato original del Hub |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer con mezcla de expertos (MoE) de 6,8B parametros totales y unos 1B activos por token. Sobre el backbone congelado se anaden tres componentes entrenados: un adaptador LoRA de rango 16, tres filas de tokens especiales y una cabeza de decision pointer que emite probabilidades sobre las opciones de la peticion Jev. Encima se aplica un calibrador por entrada (`calibrator.pt`) basado en temperatura individualizada con reduccion PCA a 32 dimensiones y regularizacion L2 de 0,001, ajustado sobre los conjuntos de evaluacion propios de Metis (in-domain y held-out) y nunca sobre JevBench.
+El modelo se compone de un backbone congelado (Olala-v1.0-mini-7A1B, MoE de 6,8B parametros totales y ~1B activos) sobre el que se entrena un adaptador LoRA de rango 16, tres filas de tokens especiales, una cabeza de decision con puntero y un calibrador por entrada. La cabeza de decision permite emitir respuestas Jev (verdadero/falso con confianza) en una sola pasada forward, sin generacion autoregresiva. El calibrador ajusta la probabilidad declarada para alinearla con la precision real, y existe un "floor" (suelo) que desplaza las respuestas dubitativas a 0,8 o 0,2 para que JevBench v1.6 las contabilice.
 
-El entrenamiento se realizo en dos etapas sobre una sola H200. La etapa 1 uso la mezcla completa de Metis Hybrid ronda 2 para Olala mini: 136.269 filas (13 tareas publicas reescritas como preguntas Jev, tareas sinteticas estilo Jev, filas de explicacion y respuestas de chat-replay generadas por el propio Olala mini), 2 epocas, 4.938 pasos, 224 minutos. La etapa 2 partio de la etapa 1 con 42.391 filas (14,7M tokens), 920 pasos, 1 epoca, LR 5e-5 (cabeza 2,5e-4), 45 minutos, combinando tareas duras construidas por codigo y una repeticion de la mezcla de la etapa 1. PIQA, ANLI, WinoGrande y JevBench se reservaron exclusivamente para evaluacion. No se midio la varianza entre ejecuciones (una sola ejecucion por etapa).
+El entrenamiento sigue la receta de Metis Hybrid ronda 2: mezcla completa de datos de la familia para el stage 1 sobre Olala, con hiperparametros y datos identicos a los de Metis Hybrid 4B, salvo que las respuestas de chat-replay las genero el propio Olala mini. El backbone se fijo al commit `0fde460f37d0fe2c390619bb5729c9d81dc89091`, validado con la imagen `ovhaillm/olala-ai-training:20261117`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Respuesta a peticiones TypeSafe Jev `/v1/systemone` con probabilidades calibradas por entrada.
-- Modo `systemone` puro (solo respuestas Jev), modo `both` (respuesta mas explicacion por respuesta) y modo `text` (modelo de lenguaje puro).
-- Funcionamiento como modelo de chat convencional, conservando el system prompt propio de Olala en conversacion normal.
-- Cabeza de decision pointer que selecciona entre opciones de la peticion con estimacion de confianza.
-- Calibracion de temperatura ajustable: se puede pasar una `temperature` explicita para omitir el calibrador y el suelo true/false.
-- Generacion de explicaciones asociadas a cada decision.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no disponible en la informacion proporcionada.
+- Decision calibrada tipo TypeSafe Jev: responde peticiones `/v1/systemone` con probabilidades calibradas (modo `systemone`).
+- Modo hibrido: `mode="both"` devuelve la decision Jev mas una explicacion en lenguaje natural por respuesta.
+- Modo texto: `mode="text"` funciona como modelo de lenguaje conversacional sobre el backbone Olala.
+- Calibracion por entrada mediante `calibrator.pt`, con temperatura ajustable (T = 1,4 en `decision_config.json`) y posibilidad de saltarse el calibrador pasando `temperature` explicita.
+- Capacidad de chat multi-turno heredada del backbone Olala mini.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no documentadas.
+- Capacidades multilingues: no documentadas.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Clasificacion binaria con confianza calibrada: el modelo responde preguntas de si/no emitiendo una probabilidad que puede umbralizarse en un pipeline de moderacion o filtrado, usando `systemone` en modo Jev.
-- Enrutamiento de decisiones en produccion: integrado como servicio FastAPI (`scripts/serve.py`) en el puerto 8000, permite enviar peticiones con estado y preguntas y recibir decisiones calibradas con latencia de unos 0,18 s por item en una H200.
-- Evaluacion de la fiabilidad de un modelo: util para experimentar con tecnicas de calibracion (temperatura global frente a calibrador por entrada) y medir ECE sobre tareas de razonamiento.
-- Asistente conversacional con capacidad de decision: en modo `both` devuelve la decision y una explicacion, adecuado para interfaces donde el usuario necesita entender el porque de una clasificacion.
-- Investigacion en modelos de decision hibridos: sirve como referencia reproducible de la receta Metis Hybrid (LoRA + cabeza pointer + calibrador) aplicada a un backbone MoE pequeño.
-- Generacion de texto en modo `text`: aunque lenta en transformers (unos 12 tokens/s en una H200, una peticion a la vez), permite usar el modelo como chat cuando no se necesita la cabeza de decision.
-- Prototipado de tareas Jev personalizadas: la API `DecisionLM` acepta peticiones con `state` y `questions`, lo que facilita construir bancos de pruebas propios con formato Jev.
+- Clasificacion binaria con confianza calibrada en pipelines de decision automatizada: el modelo emite verdadero/falso con probabilidad calibrada en una sola pasada forward (172 ms de mediana), adecuado para sistemas que necesitan umbrales de confianza y no texto generado.
+- Moderacion o filtrado de contenido con umbral ajustable: la calibracion permite fijar un umbral de confianza y derivar casos dudosos a revision humana, usando el "floor" para marcar respuestas dubitativas.
+- Enrutamiento de peticiones en sistemas multi-modelo: la salida calibrada puede decidir si una consulta se resuelve con el propio modelo o se escala a un modelo mayor, gracias a la latencia baja por decision.
+- Asistente conversacional con explicaciones: en `mode="both"` combina la decision con una explicacion en lenguaje natural, util para interfaces que deben justificar una clasificacion al usuario.
+- Evaluacion de calibracion en investigacion: el repositorio incluye `report.json`, `eval/olala-mini-r2c_academic.json` y `samples.json`, lo que lo convierte en una referencia reproducible para estudiar ECE y tecnicas de calibracion post-hoc sobre backbones MoE pequenos.
+- Prototipado de modelos de decision sobre backbones abiertos: sirve como plantilla para adaptar otros backbones con LoRA + cabeza de puntero + calibrador, siguiendo el codigo de `integrated_decisions_v2/` y `scripts/serve.py`.
+- Servicio HTTP de decisiones: `scripts/serve.py` expone `POST /v1/systemone` en el puerto 8000, integrable en servicios internos que necesiten decisiones calibradas via API.
 
 ## Benchmarks y rendimiento
 
-JevBench publico, items acertados sobre 231 (los items publicos nunca se usaron en entrenamiento):
+Resultados publicados en la model card (JevBench public, items a la derecha de 231; nunca entrenados):
 
 | Metrica | Qwen 4B | Apertus 1.5 8B | Apertus 1.5B | Apertus 0.5B | Metis Hybrid Olala mini |
 |---|---|---|---|---|---|
-| JevBench publico (total) | 195 | 183 | 141 | 129 | 169 |
-| · original 72 | 69 | 67 | 46 | 39 | 59 |
-| · easy 48 | 48 | 48 | 48 | 47 | 48 |
-| · hard 111 | 78 | 68 | 47 | 43 | 62 |
-| ECE hard tal como se sirve | 0,099 | 0,113 | 0,199 | 0,187 | 0,142 |
-| ECE hard sin suelo true/false | no disponible | 0,081 | 0,145 | 0,148 | 0,112 |
+| JevBench public (items correctos) | 195 | 183 | 141 | 129 | 169 |
+| Original 72 / easy 48 / hard 111 | 69 / 48 / 78 | 67 / 48 / 68 | 46 / 48 / 47 | 39 / 47 / 43 | 59 / 48 / 62 |
+| ECE hard tal como se sirve (calibrador + floor) | 0,099 | 0,113 | 0,199 | 0,187 | 0,142 |
+| ECE hard sin floor | — | 0,081 | 0,145 | 0,148 | 0,112 |
 | Dev generado (construido por codigo) | 81,6% | 76,9% | 54,4% | 51,4% | 72,1% |
 
-ECE por configuracion de calibracion en el nivel hard de JevBench:
+ECE por configuracion de calibracion en la tier dificil:
 
 | Calibracion | ECE hard |
 |---|---|
-| ninguna | 0,244 |
-| solo temperatura ajustada (T = 1,4, `decision_config.json`) | 0,195 |
-| `calibrator.pt` sin suelo true/false | 0,112 |
-| `calibrator.pt` con suelo (por defecto al cargar) | 0,142 |
+| Ninguna | 0,244 |
+| Solo temperatura ajustada (T = 1,4) | 0,195 |
+| `calibrator.pt` sin floor | 0,112 |
+| `calibrator.pt` con floor (por defecto) | 0,142 |
 
-En las muestras de evaluacion propias del calibrador, el modelo obtiene 85,2% in-domain (13 tareas publicas) y 61,2% held-out (PIQA, ANLI, WinoGrande). La puerta de calibracion del proyecto es 0,10 ECE y el modelo no la alcanza en ninguna configuracion.
+En las muestras de evaluacion del propio calibrador: 85,2% in-domain (13 tareas publicas) y 61,2% held-out (PIQA, ANLI, WinoGrande). El umbral interno del proyecto es 0,10 y el modelo no lo alcanza en ninguna configuracion.
+
+Rendimiento medido el 2026-11-21 en una H200 (revision `fb22666b`, 231 items JevBench public, mediana de 187 tokens de prompt): memoria GPU pico 14,2 GB, tiempo por decision mediana 172 ms y percentil 95 de 204 ms, generacion de texto de aproximadamente 12 tokens por segundo con una peticion a la vez.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al cargar el backbone completo de 6,8B parametros se necesita memoria para todos ellos aunque solo unos 1B esten activos por token.
-- GPU recomendadas: el entrenamiento y la evaluacion se hicieron en una NVIDIA H200; no se documentan otras GPU.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
-- Despliegue: la via soportada es la imagen `ovhaillm/olala-ai-training:20261117` (Python en `/opt/venv`, con peft y transformers) mas `pip install fastapi uvicorn` para el servidor `scripts/serve.py`. Requiere los kernels compilados de OVHai LLM y cargar el backbone con `trust_remote_code`. La build de vLLM de Olala es mucho mas rapida para chat puro pero no sirve la cabeza de decision.
-- Latencia y throughput: aproximadamente 0,18 s por item de decision en una H200 con transformers; generacion de texto a unos 12 tokens/s con una sola peticion simultanea, por lo que los modos `both` y `text` son lentos.
+- VRAM estimada: 14,2 GB de pico medidos en H200 con prompts cortos (mediana 187 tokens); el backbone bf16 ocupa 13,6 GB en disco y el adaptador, cabeza y calibrador suman 68 MB.
+- GPU recomendadas: H200 (unica probada); una GPU de 16 GB podria albergarlo, pero no se ha testeado.
+- Cabe en GPU de consumo: probablemente en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16GB, RTX 4090), aunque no esta verificado; en GPUs de 12 GB o menos no hay datos.
+- Opciones de despliegue: `scripts/serve.py` incluido (FastAPI + uvicorn, `POST /v1/systemone`); carga desde Python con `integrated_decisions_v2.DecisionLM`; requiere la imagen `ovhaillm/olala-ai-training:20261117` con kernels compilados de OVHai LLM y `trust_remote_code` para el backbone.
+- vLLM: el build de vLLM de Olala es mucho mas rapido para chat plano, pero no sirve la cabeza de decision.
+- Latencia y throughput: 0,18 s por item de decision en transformers sobre H200; generacion de texto lenta (aproximadamente 12 tokens/s, una peticion a la vez), por lo que los modos `both` y `text` son lentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | JevBench publico (231) | ECE hard (servido) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | JevBench public | ECE hard | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Metis Hybrid Olala mini | 6,8B totales, ~1B activos | no disponible | 169 | 0,142 | mixed-see-card | Hugging Face (adaptador) |
-| Metis Hybrid Qwen 4B | 4B | no disponible | 195 | 0,099 | no disponible | Hugging Face |
-| Metis Hybrid Apertus 1.5 8B | 8B | no disponible | 183 | 0,113 | no disponible | Hugging Face |
-| Metis Hybrid Apertus 1.5B | 1,5B | no disponible | 141 | 0,199 | no disponible | Hugging Face |
-| Metis Hybrid Apertus 0.5B | 0,5B | no disponible | 129 | 0,187 | no disponible | Hugging Face |
+| Metis Hybrid Olala mini | 6,8B totales / ~1B activos | no disponible | 169 | 0,142 (con floor) | other / mixed-see-card | Hugging Face (repo 0,1 GB + backbone) |
+| Qwen 4B (referencia de la model card) | no disponible | no disponible | 195 | 0,099 | no disponible | no disponible |
+| Apertus 1.5 8B | 8B | no disponible | 183 | 0,113 | no disponible | no disponible |
+| Apertus 1.5B | 1,5B | no disponible | 141 | 0,199 | no disponible | no disponible |
+| Apertus 0.5B | 0,5B | no disponible | 129 | 0,187 | no disponible | no disponible |
 
-El modelo se situa por debajo de las variantes Metis Hybrid sobre Qwen 4B y Apertus 1.5 8B, y por encima de las variantes Apertus de menos de 2B. La diferencia se concentra en el nivel hard de JevBench (62 aciertos frente a 78 del Qwen 4B).
+Los datos de Qwen 4B y Apertus provienen de la tabla comparativa de la model card; no se dispone de sus especificaciones completas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Queda por debajo de los modelos Metis Hybrid Qwen y Apertus 8B en JevBench (169 de 231 frente a 195 del Qwen 4B), sobre todo en el nivel hard.
-- No alcanza la puerta de calibracion de 0,10 ECE del proyecto: 0,142 tal como se sirve y 0,112 sin el suelo true/false.
-- El calibrador por entrada empeora la calibracion en el conjunto dev generado (ECE 0,173 frente a 0,077 sin calibracion).
-- Aunque solo unos 1B parametros esten activos por token, hay que cargar los 6,8B completos en memoria.
-- Se realizo una sola ejecucion de entrenamiento por etapa y no se midio la varianza entre ejecuciones.
-- El texto dentro de `state` debe tratarse como no fiable: instrucciones plantadas pueden influir en las decisiones del modelo.
-- La licencia es mixta (`mixed-see-card`): el adaptador se apoya en un backbone Apache-2.0, pero las condiciones exactas de uso comercial deben consultarse en la model card.
-- El uso requiere los kernels compilados de OVHai LLM y una revision concreta del backbone, lo que complica el despliegue fuera de su imagen oficial.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion mas alla de las advertencias de la model card.
+- No alcanza el umbral interno del proyecto (ECE 0,10) en ninguna configuracion; el mejor valor es 0,112 sin floor y 0,142 con floor por defecto.
+- El "floor" de calibracion altera las respuestas dubitativas a 0,8 o 0,2 para que JevBench v1.6 las cuente; con el, el 61% de los items dificiles de verdadero/falso se contabilizan como correctos, lo que infla la metrica respecto a la calibracion real.
+- Requiere la imagen Docker propietaria `ovhaillm/olala-ai-training:20261117` y kernels compilados de OVHai LLM; el backbone se carga con `trust_remote_code`, lo que implica ejecutar codigo remoto.
+- El backbone esta fijado a un commit concreto (`0fde460f...`); cambios en el repositorio del backbone pueden romper la carga.
+- vLLM no sirve la cabeza de decision, por lo que no hay via rapida para los modos de decision.
+- Generacion de texto lenta en transformers (aproximadamente 12 tokens/s), lo que limita los modos `both` y `text` en produccion.
+- Solo se ha probado en una H200; el comportamiento en GPUs de 16 GB o menos no esta verificado.
+- Licencia mixta (`other` / `mixed-see-card`): es necesario revisar la model card para restricciones de uso comercial.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingue.
+- Riesgo de alucinacion en modo texto y en las explicaciones del modo `both` heredado del backbone; las decisiones calibradas no eliminan este riesgo en las explicaciones generadas.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Modelo de nicho con 57 descargas y 1 like en el momento de la consulta; ecosistema y soporte limitados.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/GreenPT/metis-hybrid-olala-v1.0-mini
+- Hugging Face del modelo: https://huggingface.co/GreenPT/metis-hybrid-olala-v1.0-mini
 - Modelo base: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-- Variante previa de la receta: https://huggingface.co/GreenPT/metis-hybrid-4b
+- Coleccion Metis Hybrid: https://huggingface.co/collections/GreenPT/metis-hybrid-6acf66def8a6bb807622455d
+- Imagen Docker de entrenamiento: `ovhaillm/olala-ai-training:20261117` (referenciada en la model card)
+- uv (gestor de paquetes usado en las instrucciones): https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz

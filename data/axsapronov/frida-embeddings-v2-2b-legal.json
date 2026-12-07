@@ -1,0 +1,130 @@
+{
+  "schema": 2,
+  "id": "axsapronov/FRIDA-Embeddings-V2-2B-Legal",
+  "slug": "axsapronov-frida-embeddings-v2-2b-legal",
+  "author": "axsapronov",
+  "url": "https://huggingface.co/axsapronov/FRIDA-Embeddings-V2-2B-Legal",
+  "created_at": "2026-12-06T14:06:01.000Z",
+  "updated_at": "2026-12-07T05:45:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "qwen3_5",
+    "embeddings",
+    "semantic-search",
+    "retrieval",
+    "text-embeddings",
+    "sentence-similarity",
+    "feature-extraction",
+    "legal",
+    "russian-law",
+    "rag",
+    "fine-tune",
+    "lora",
+    "frida",
+    "vllm",
+    "ru",
+    "en",
+    "dataset:irlspbru/RusLawOD",
+    "dataset:kamjke/federal-general-courts-ru",
+    "dataset:Alexey5676/russian-supreme-court-plenum-acts",
+    "dataset:letitbE/russian-legal-contradiction-benchmark",
+    "base_model:ai-forever/FRIDA-Embeddings-V2-2B",
+    "base_model:adapter:ai-forever/FRIDA-Embeddings-V2-2B",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2213241664,
+  "parameters_human": "2.21B",
+  "storage_bytes": 4447301777,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": "ai-forever/FRIDA-Embeddings-V2-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "plenum",
+      "dataset": "plenum",
+      "metric": "Recall@5",
+      "value": 42.1
+    },
+    {
+      "task": "plenum",
+      "dataset": "plenum",
+      "metric": "nDCG@10",
+      "value": 35.5
+    },
+    {
+      "task": "parlorsky",
+      "dataset": "parlorsky",
+      "metric": "Recall@5",
+      "value": 1.2
+    },
+    {
+      "task": "parlorsky",
+      "dataset": "parlorsky",
+      "metric": "nDCG@10",
+      "value": 79.3
+    },
+    {
+      "task": "MIRACL-ru",
+      "dataset": "MIRACL-ru",
+      "metric": "Recall@5",
+      "value": 6.1
+    },
+    {
+      "task": "MIRACL-ru",
+      "dataset": "MIRACL-ru",
+      "metric": "nDCG@10",
+      "value": 12.4
+    },
+    {
+      "task": "norm-precision",
+      "dataset": "norm-precision",
+      "metric": "Recall@5",
+      "value": 68.6
+    },
+    {
+      "task": "norm-precision",
+      "dataset": "norm-precision",
+      "metric": "nDCG@10",
+      "value": 59.3
+    },
+    {
+      "task": "RusLawOD",
+      "dataset": "RusLawOD",
+      "metric": "Recall@5",
+      "value": 51.8
+    },
+    {
+      "task": "RusLawOD",
+      "dataset": "RusLawOD",
+      "metric": "nDCG@10",
+      "value": 65.1
+    }
+  ],
+  "sources": []
+}

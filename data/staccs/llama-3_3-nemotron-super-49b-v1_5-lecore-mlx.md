@@ -2,101 +2,108 @@
 
 ## Resumen
 
-Llama-3_3-Nemotron-Super-49B-v1_5-lecore-mlx es una cuantizacion de precision mixta en formato MLX del modelo nvidia/Llama-3_3-Nemotron-Super-49B-v1_5, publicada por el usuario staccs bajo el metodo leCore Unicron `requantize`. No es un modelo nuevo ni reentrenado: solo se han recuantizado los pesos originales para reducir el espacio en disco y el consumo de memoria, eligiendo el numero de bits de cada capa lineal mediante medicion de dano (divergencia KL sobre distribuciones de siguiente token). El resultado ocupa 19,49 GB frente a los aproximadamente 100 GB que requeriria el modelo en bf16, lo que lo hace desplegable en equipos Apple Silicon de gama alta.
+Llama-3_3-Nemotron-Super-49B-v1_5-lecore-mlx es una cuantizacion de precision mixta en formato MLX del modelo nvidia/Llama-3_3-Nemotron-Super-49B-v1_5, publicada por el usuario staccs. No es un modelo nuevo: solo se han cuantizado los pesos, sin reentrenamiento, y el objetivo es reducir el espacio en disco y la memoria necesaria para ejecutar un modelo de casi 50 000 millones de parametros en hardware Apple Silicon. El resultado pesa 19,49 GB y se ejecuta con la libreria mlx-lm.
 
-El modelo base es un transformer denso de 49.867.145.216 parametros derivado de Llama-3.3-70B-Instruct, con la arquitectura NAS (Neural Architecture Search) de NVIDIA Nemotron, que poda capas y dimensiones del modelo original. Esta orientado a generacion de texto, conversacion y razonamiento, con enfasis en ingles y con soporte de plantilla de chat. La version aqui descrita anade la restriccion de que requiere la libreria mlx-lm con soporte `nemotron-nas` y esta pensada exclusivamente para ejecucion en Apple Silicon mediante MLX.
+La innovacion principal es el metodo de asignacion de bits por capa, denominado leCore Unicron requantize. En lugar de aplicar una receta fija, cada tensor lineal del decodificador se cuantiza de forma aislada a 2, 3 y 4 bits, se mide el dano en la distribucion de siguiente token mediante la divergencia KL frente a fp16, y despues los bits se asignan de forma codiciosa minimizando el dano por byte ahorrado. El histograma final combina 149 tensores a 2 bits, 226 a 3 bits, 59 a 4 bits y 2 a 8 bits, con embeddings a 4 bits y lm_head a 6 bits.
 
-La relevancia de esta ficha es practica: demuestra que una cuantizacion guiada por medicion por capa (2, 3, 4 y 8 bits segun el tensor) supera a las recetas estandar de MLX en perplejidad a igualdad de tamano, con un coste de 3,127 bits por peso y un rendimiento en MMLU 5-shot del 72,1 % sobre subconjuntos. Es un caso de estudio util para quien necesite ejecutar modelos de ~50B en hardware de consumo con memoria unificada.
+El modelo base es un transformer denso de la familia Nemotron, derivado de Llama-3.3-70B-Instruct y ajustado por NVIDIA con busqueda de arquitectura neuronal (nemotron-nas). Esta version cuantizada esta pensada para desarrolladores que quieran ejecutar un modelo de razonamiento y generacion de texto de gama alta en un Mac con memoria unificada de 32 GB o mas, a costa de una perdida de calidad medible en perplejidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con poda NAS (nemotron-nas), derivado de Llama-3.3-70B-Instruct |
-| Parametros totales | 49.867.145.216 (49,87B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso emplea `--max-kv-size 8192`) |
-| Tipos de cuantizacion | Precision mixta MLX affine, group size 64: 2, 3, 4 y 8 bits por tensor lineal; embeddings a 4 bits, lm_head a 6 bits; media de 3,127 bpw |
-| Idiomas soportados | en (ingles) |
-| Licencia | other: NVIDIA Open Model License + Llama 3.3 Community License Agreement |
-| Formato de pesos | safetensors (4 shards, MLX), 19,49 GB |
+| Arquitectura | Transformer denso (nemotron-nas), derivado de Llama-3.3-70B-Instruct |
+| Parametros totales | 49 867 145 216 (49,87 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso emplea max-kv-size 8192) |
+| Tipos de cuantizacion | MLX affine de precision mixta, grupo 64; 2, 3, 4 y 8 bits por tensor lineal; embeddings 4 bits; lm_head 6 bits |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | other (NVIDIA Open Model License + Llama 3.3 Community License Agreement) |
+| Formato de pesos | safetensors (4 shards, 19,49 GB), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura transformer densa con poda estructural obtenida mediante Neural Architecture Search sobre Llama-3.3-70B-Instruct, de ahi la etiqueta `nemotron-nas` y la reduccion de 70B a ~49,87B de parametros. El repositorio incluye ficheros de modelado personalizados (`modeling_decilm.py`, utilidades de RoPE y cache de transformers 4.44.2), lo que indica que la implementacion no es la estandar de transformers y requiere soporte especifico en mlx-lm. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
+La arquitectura del modelo base es un transformer denso de tipo nemotron-nas, una variante de Llama-3.3-70B-Instruct en la que NVIDIA aplico busqueda de arquitectura para reducir el numero de parametros manteniendo el rendimiento. El repositorio incluye ficheros de modelado especificos (modeling_decilm.py, transformers_4_44_2__modeling_outputs.py, transformers_4_44_2__cache_utils.py, transformers_4_44_2__modeling_rope_utils.py) que indican que el modelo requiere soporte especifico de nemotron-nas en mlx-lm y que emplea decodificacion con atencion RoPE. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las fases de RLHF o DPO del modelo base en la informacion proporcionada.
 
-La innovacion de este repositorio concreto es el procedimiento de cuantizacion. Cada tensor lineal del decodificador se cuantizo de forma aislada con MLX affine (group 64) a 2, 3 y 4 bits, y se midio el dano como KL(fp16 || cuantizado) sobre las distribuciones de siguiente token en una mezcla de calibracion de 3066 tokens de WikiText-2 train, 1022 tokens de codigo Python y una sonda estructurada de prosa, codigo, SQL y markdown. Partiendo de 4 bits en todas las capas, se aplicaron degradaciones greedy eligiendo en cada paso la que minimizaba el dano medido por byte ahorrado hasta encajar en el presupuesto de tamano. El histograma final de tensores lineales es: 149 a 2 bits, 226 a 3 bits, 59 a 4 bits y 2 a 8 bits. La conversion se realizo con `mlx_lm.convert` y un `quant_predicate` por capa.
+El proceso de cuantizacion, en cambio, esta documentado con detalle. Cada tensor lineal del decodificador se cuantizo de forma independiente con MLX affine y grupo 64 a 2, 3 y 4 bits, y el dano se midio como la divergencia KL entre la distribucion fp16 y la cuantizada sobre una mezcla de calibracion de 3066 tokens de WikiText-2 de entrenamiento, 1022 tokens de codigo Python y una sonda estructurada de prosa, codigo, SQL y markdown. La asignacion de bits se hizo de forma codiciosa partiendo de 4 bits en todas las capas y aplicando repetidamente la degradacion con menor dano medido por byte ahorrado hasta ajustar el presupuesto de tamano. La conversion final se realizo con mlx_lm.convert y un quant_predicate por capa.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles, con plantilla de chat.
-- Razonamiento y respuesta a preguntas de conocimiento general (MMLU 5-shot del 72,1 % en subconjunto).
-- Generacion de codigo: la perplejidad en codigo Python del modelo cuantizado es 7,8224 frente a 5,0725 del bf16, lo que sugiere degradacion moderada pero uso viable.
-- Razonamiento matematico: el modelo base esta orientado a tareas de razonamiento, aunque no se han publicado resultados de GSM8K para esta cuantizacion.
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- No se documentan capacidades de vision, audio ni modo thinking explicito.
+- Generacion de texto conversacional en ingles, con soporte de plantilla de chat propia del modelo base.
+- Razonamiento de un solo turno y multi-turno, heredado del ajuste instructivo de Llama-3.3-70B-Instruct.
+- Generacion de codigo y comprension de lenguajes de programacion, con perplejidad medida especificamente sobre codigo Python.
+- Uso en pipelines de evaluacion tipo lm-eval-harness, incluida la tarea MMLU en modo 5-shot.
+- Soporte de inferencia local en Apple Silicon mediante mlx-lm, con API compatible con OpenAI a traves de las herramientas del ecosistema qwencoin.
+- Capacidad de ejecucion en vLLM y SGLang en formato safetensors, segun la model card.
+- No se documentan capacidades de vision, audio, tool calling explicito ni modo de razonamiento extendido (thinking) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo cabe en 19,49 GB y puede ejecutarse con mlx-lm en equipos Apple Silicon de 32-36 GB de memoria unificada, permitiendo un asistente privado sin conexion a servicios externos.
-- Prototipado de aplicaciones de razonamiento en ingles: con MMLU del 72,1 % en subconjunto, sirve para validar flujos de pregunta-respuesta y clasificacion compleja antes de pasar a modelos mayores o a la version bf16.
-- Generacion y revision de codigo Python en local: la perplejidad de 7,8224 en codigo indica que mantiene capacidad util para autocompletado y explicacion de fragmentos, con la ventaja de no enviar codigo propietario a terceros.
-- Investigacion sobre cuantizacion: el repositorio documenta el metodo leCore Unicron y ofrece pesos comparables (stock 3-bit, mixed_2_6) para reproducir experimentos de perplejidad y calidad por capa.
-- Evaluacion de pipelines MLX: util para medir latencia y throughput reales de un modelo de ~50B cuantizado en hardware Apple antes de comprometerse con un despliegue en produccion.
-- Filtrado y anotacion de datos en ingles: tareas de clasificacion, resumen y reescritura de corpus que se beneficien de ejecucion local y de la licencia del modelo base, siempre que se respeten sus restricciones.
+- Prototipado local en Mac: un desarrollador con un Mac de 36 GB de memoria unificada puede ejecutar un modelo de 49,87 B parametros en 19,49 GB de pesos, lo que permite iterar sobre prompts y plantillas sin depender de una GPU en la nube.
+- Evaluacion de calidad de cuantizacion: el repositorio incluye perplejidad medida sobre WikiText-2 y codigo Python, de modo que sirve como banco de pruebas para comparar recetas de cuantizacion antes de desplegar en produccion.
+- Generacion de codigo asistida en local: la perplejidad sobre codigo Python (7,82 frente a 5,07 en bf16) sugiere que el modelo conserva bastante calidad en ese dominio, adecuado para autocompletado y explicacion de fragmentos en entornos de desarrollo sin conexion.
+- Razonamiento y respuesta a preguntas en ingles: con un MMLU 5-shot del 72,1 % en subconjunto, puede emplearse para tareas de clasificacion, extraccion y respuesta breve en ingles dentro de herramientas internas.
+- Servicio de inferencia con vLLM o SGLang: al publicarse en safetensors, puede desplegarse en un servidor con GPU y servir peticiones mediante API compatible con OpenAI, con un footprint de pesos de aproximadamente 18,16 GiB.
+- Educacion e investigacion: util para estudiar el impacto de la cuantizacion de precision mixta por capa en modelos grandes, ya que el autor documenta el histograma de bits y la metodologia de seleccion.
+- Experimentacion con el ecosistema qwencoin y Leanify: la model card ofrece comandos para verificar circuitos en los pesos (qwencoin doctor) y para lanzar el modelo con una sola orden (uvx qwencoin run), lo que facilita pruebas reproducibles.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre los pesos publicados, dequantizados a bf16 y ejecutados en GPU. La evaluacion MMLU usa lm-eval-harness 0.4.9 con 5-shot sobre las 10 primeras preguntas de cada una de las 57 materias (subconjunto, con ruido de muestreo estimado de ±2-4 puntos). GSM8K se evaluo sobre los 100 primeros problemas de test, pero no se reportan resultados para esta cuantizacion.
+Los datos siguientes proceden de la model card y fueron medidos sobre los pesos publicados, de cuantizados a bf16 en GPU. La perplejidad se calculo con secuencia de 512 tokens; bpw significa bits enteros mas 0,5 por la escala y el sesgo bf16 por grupo de 64.
 
-| Modelo | Tamano (GB) | bpw | WikiText-2 ppl | Python-code ppl | MMLU 5-shot | GSM8K strict | GSM8K flexible |
-|---|---|---|---|---|---|---|---|
-| bf16 referencia | – | 16 | 13,0182 | 5,0725 | no disponible | no disponible | no disponible |
-| leCore mix (este repo) | 19,49 | 3,127 | 37,3530 | 7,8224 | 72,1 % | – | – |
-| MLX 3-bit estandar, group 64 | 21,82 | 3,500 | 40,7840 | 30,7323 | no disponible | no disponible | no disponible |
-| MLX `mixed_2_6` estandar | 19,72 | 3,164 | 95,8463 | 14,1513 | no disponible | no disponible | no disponible |
+| Modelo | Tamano (GB) | bpw | WikiText-2 ppl (32 704 tok) | Python-code ppl (8176 tok) |
+|---|---|---|---|---|
+| Referencia bf16 | no disponible | 16 | 13,0182 | 5,0725 |
+| Este repositorio (leCore Unicron mix) | 19,49 | 3,127 | 37,3530 | 7,8224 |
+| MLX 3-bit estandar, grupo 64 | 21,82 | 3,500 | 40,7840 | 30,7323 |
+| Receta MLX mixed_2_6 estandar | 19,72 | 3,164 | 95,8463 | 14,1513 |
 
-La perplejidad se calculo sobre los pesos exactos publicados (tensores MLX dequantizados con `mx.dequantize`, ejecutados en bf16 en GPU), con secuencia de 512 tokens: 32.704 tokens de WikiText-2 test y 8.176 tokens de un slice distinto de codigo Python. El autor advierte que la perplejidad de contexto corto no refleja toda la calidad y recomienda validar las salidas en el caso de uso propio.
+| Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
+|---|---|---|---|
+| leCore mix (este repositorio) | 72,1 % | no disponible | no disponible |
+
+El MMLU se evaluo con lm-eval-harness 0.4.9 sobre las primeras 10 preguntas de cada una de las 57 materias, por lo que el autor advierte de un ruido de muestreo de aproximadamente ±2 a 4 puntos. No se ejecutaron benchmarks de tareas posteriores (GSM8K u otros) sobre estos pesos.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 19,49 GB solo de pesos; con cache KV de 8192 tokens y overhead de runtime, se recomienda un minimo de 24-32 GB.
-- Apple Silicon recomendado: Mac con 32 GB o mas de memoria unificada. En un equipo de 36 GB el autor indica que puede ser necesario elevar el limite de memoria cableada de la GPU con `sudo sysctl iogpu.wired_limit_mb=30000`.
-- GPU NVIDIA: no aplicable directamente, ya que los pesos estan en formato MLX y requieren mlx-lm; para CUDA existe la build GGUF del mismo autor (49,94 GB).
-- Cabe en GPU de consumo: si, en el sentido de que cabe en Apple Silicon de gama alta; en GPUs NVIDIA consumer no es desplegable sin convertir los pesos.
-- Opciones de despliegue: mlx-lm (unica soportada oficialmente por este repositorio), con soporte `nemotron-nas` requerido. Para llama.cpp u Ollama debe usarse la build GGUF enlazada.
+- Espacio en disco: 19,49 GB de pesos cuantizados en 4 shards safetensors; el repositorio completo ocupa 22,6 GB.
+- Memoria minima indicada por el autor: 25 GiB de RAM o VRAM para el formato safetensors con vLLM, SGLang o Transformers.
+- Apple Silicon: funciona con mlx-lm; en un Mac de 36 GB puede ser necesario elevar el limite de memoria cableada de la GPU con sudo sysctl iogpu.wired_limit_mb=30000.
+- GPU dedicadas: no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion proporcionada; el footprint de 18,16 GiB de pesos en safetensors cabe en GPUs consumer con 24 GB de VRAM, aunque no hay confirmacion del autor.
+- Opciones de despliegue: mlx-lm (Apple Silicon), vLLM, SGLang y Transformers para safetensors; el ecosistema qwencoin ofrece un comando de arranque con API compatible con OpenAI.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
+- Existe una build GGUF para llama.cpp de 49,94 GB y una build de puertas gated-HRR de 3,3 MB, segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano de pesos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| leCore mix MLX (este repo) | 49,87B | no disponible | 19,49 GB (3,127 bpw) | NVIDIA Open Model License + Llama 3.3 Community | Hugging Face, MLX |
-| leCore GGUF (mismo autor) | 49,87B | no disponible | 49,94 GB | NVIDIA Open Model License + Llama 3.3 Community | Hugging Face, llama.cpp |
-| MLX 3-bit estandar del mismo base | 49,87B | no disponible | 21,82 GB (3,5 bpw) | NVIDIA Open Model License + Llama 3.3 Community | Hugging Face, MLX |
-| MLX `mixed_2_6` estandar del mismo base | 49,87B | no disponible | 19,72 GB (3,164 bpw) | NVIDIA Open Model License + Llama 3.3 Community | Hugging Face, MLX |
+| Este repositorio (leCore MLX) | 49,87 B | no disponible | safetensors MLX, 19,49 GB | NVIDIA Open Model License + Llama 3.3 | Hugging Face, 474 descargas |
+| nvidia/Llama-3_3-Nemotron-Super-49B-v1_5 (base) | 49,87 B | no disponible | safetensors bf16 | NVIDIA Open Model License + Llama 3.3 | Hugging Face, oficial de NVIDIA |
+| MLX 3-bit estandar del mismo base | 49,87 B | no disponible | MLX, 21,82 GB | heredada del base | receta generica de mlx-lm |
+| Receta MLX mixed_2_6 del mismo base | 49,87 B | no disponible | MLX, 19,72 GB | heredada del base | receta generica de mlx-lm |
 
-No se dispone de datos de benchmarks para las alternativas estandar ni para la build GGUF, por lo que la comparacion se limita a tamano, formato y licencia. La ventaja medida de este repositorio es la perplejidad: 37,35 frente a 40,78 del 3-bit estandar y 95,85 del `mixed_2_6`, a un tamano inferior en ambos casos.
+La comparativa relevante es frente a las recetas de cuantizacion estandar de mlx-lm sobre el mismo modelo base: este repositorio obtiene menor perplejidad en WikiText-2 (37,35 frente a 40,78 y 95,85) y en codigo Python (7,82 frente a 30,73 y 14,15) con un tamano similar o inferior. No se dispone de datos para comparar con otros modelos de 50 B de otras familias.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: la model card declara `en` como unico idioma, por lo que el rendimiento en castellano no esta garantizado ni medido.
-- Degradacion medible frente a bf16: la perplejidad en WikiText-2 pasa de 13,02 a 37,35 y la de codigo Python de 5,07 a 7,82; en tareas sensibles a la precision puede haber perdida de calidad.
-- Riesgo de alucinacion inherente al modelo base, no evaluado especificamente en esta cuantizacion.
-- Benchmarks sobre subconjuntos: MMLU se midio con 10 preguntas por materia, con ruido estimado de ±2-4 puntos; no hay resultados de GSM8K ni de tareas downstream completas.
-- Licencia compuesta y restrictiva: se aplican simultaneamente la NVIDIA Open Model License y la Llama 3.3 Community License Agreement; el uso comercial requiere revisar ambas, y la marca "Built with Llama" impone obligaciones de atribucion.
-- Dependencia tecnica fuerte: requiere mlx-lm con soporte `nemotron-nas` y ficheros de modelado personalizados; no es un checkpoint estandar de transformers.
-- Exclusivo de Apple Silicon: los pesos MLX no se ejecutan en CUDA sin conversion; para NVIDIA debe usarse la build GGUF.
-- Sin reentrenamiento: el autor solo cuantizo; cualquier sesgo o limitacion del modelo base se hereda intacto.
-- El repositorio tiene 683 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es escasa.
+- La cuantizacion introduce una perdida de calidad medible: la perplejidad en WikiText-2 pasa de 13,02 en bf16 a 37,35, casi el triple, aunque el autor senala que la perplejidad de contexto corto no refleja toda la calidad.
+- Solo se realizo cuantizacion; no hay reentrenamiento ni ajuste fino, por lo que los sesgos y limitaciones del modelo base se heredan intactos.
+- El modelo esta documentado solo para ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- La licencia es "other" y combina la NVIDIA Open Model License con la Llama 3.3 Community License Agreement; el uso comercial esta sujeto a ambas, y el texto completo no se reproduce en la informacion disponible, por lo que conviene revisarlo antes de desplegar.
+- El repositorio incluye codigo personalizado (custom_code) y ficheros de modelado especificos de nemotron-nas, lo que exige versiones compatibles de mlx-lm o Transformers y puede romper con actualizaciones.
+- La model card incluye comandos de arranque y verificacion del ecosistema qwencoin; deben tratarse como material del autor y revisarse antes de ejecutarlos en entornos de produccion.
+- Riesgo de alucinacion no cuantificado en la informacion proporcionada; como en cualquier modelo generativo, se recomienda validacion humana en aplicaciones criticas.
+- El MMLU reportado es un subconjunto de 10 preguntas por materia, con ruido de ±2 a 4 puntos, por lo que no debe compararse directamente con resultados de MMLU completo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Llama-3_3-Nemotron-Super-49B-v1_5-lecore-mlx
 - Modelo base: https://huggingface.co/nvidia/Llama-3_3-Nemotron-Super-49B-v1_5
-- Build GGUF del mismo autor: https://huggingface.co/staccs/Llama-3_3-Nemotron-Super-49B-v1_5-lecore-GGUF
-- Build HRR del mismo autor: https://huggingface.co/staccs/Llama-3_3-Nemotron-Super-49B-v1_5-lecore-hrr
+- Build GGUF: https://huggingface.co/staccs/Llama-3_3-Nemotron-Super-49B-v1_5-lecore-GGUF
+- Build gated-HRR: https://huggingface.co/staccs/Llama-3_3-Nemotron-Super-49B-v1_5-lecore-hrr
+- Demo en navegador: https://aichat.fyi/?model=staccs/Llama-3_3-Nemotron-Super-49B-v1_5-lecore-mlx
+- Plugin de navegador: https://aichat.fyi/buzz?model=staccs/Llama-3_3-Nemotron-Super-49B-v1_5-lecore-mlx
+- Script de arranque: https://aichat.fyi/run.sh
 - Licencia NVIDIA Open Model: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Licencia Llama 3.3 Community: https://www.llama.com/llama3_3/license/
+- Licencia Llama 3.3: https://www.llama.com/llama3_3/license/

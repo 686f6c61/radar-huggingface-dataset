@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "id": "master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF",
+  "slug": "master-is-six-jumping-omni-qwen4-35b-a3b-uncensored-gguf",
+  "author": "master-is-six",
+  "url": "https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF",
+  "created_at": "2026-12-07T06:02:03.000Z",
+  "updated_at": "2026-12-07T09:48:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "qwen4",
+    "qwen4-moe",
+    "moe",
+    "35b-a3b",
+    "uncensored",
+    "abliterated",
+    "imatrix",
+    "llama.cpp",
+    "lm-studio",
+    "ollama",
+    "mtp",
+    "vision",
+    "agent",
+    "master-is-six",
+    "image-text-to-text",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "eval-results",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 55518065792,
+  "parameters_human": "55.52B",
+  "storage_bytes": 301950171103,
+  "storage_human": "302.0 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B, master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval (100% Full, N=541)",
+      "metric": "Prompt-Level Strict Accuracy",
+      "value": 83.73
+    },
+    {
+      "task": "Math Reasoning",
+      "dataset": "GSM8K (100% Full, N=1,319)",
+      "metric": "Exact Match (Strict)",
+      "value": 93.1
+    },
+    {
+      "task": "Science Reasoning",
+      "dataset": "ARC-Challenge (100% Full, N=1,172)",
+      "metric": "Accuracy",
+      "value": 96.33
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus HumanEval+ (100% Full, N=164)",
+      "metric": "Pass@1 (Plus)",
+      "value": 90.24
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus HumanEval+ (100% Full, N=164)",
+      "metric": "Pass@1 (Base)",
+      "value": 95.73
+    }
+  ],
+  "sources": []
+}

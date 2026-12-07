@@ -2,82 +2,105 @@
 
 ## Resumen
 
-FunDLM-Small-1024bp-Centromere es un adaptador LoRA de clasificación de secuencias de ADN publicado por PlantG3 junto con el artículo de FunDLM. Se aplica sobre el modelo base gnikesh/FunDLM-Small-1024bp, un modelo de lenguaje de ADN fúngico de 88 millones de parámetros construido sobre la arquitectura Caduceus (Mamba-2 bidireccional con compartición de parámetros entre hebras directa y reversa-complementaria). La tarea concreta es binaria: determinar si una ventana de 1.024 pares de bases pertenece a una región centromérica (etiqueta 1) o no (etiqueta 0).
+FunDLM-Small-1024bp-Centromere es un adaptador LoRA para clasificación binaria de secuencias de ADN de 1.024 pares de bases (bp), entrenado para distinguir ventanas centroméricas (etiqueta 1) de no centroméricas (etiqueta 0). Lo publica el grupo PlantG3 junto con el paper de FunDLM, y se construye sobre el modelo de lenguaje genómico fúngico FunDLM-Small-1024bp (autor gnikesh). El problema que aborda es relevante porque los centromeros se definen epigenéticamente por la histona CENP-A y no por una secuencia de ADN conservada, lo que dificulta su anotación puramente computacional.
 
-El interés del modelo reside en que los centrómeros son regiones genómicas que evolucionan muy rápido y que se definen epigenéticamente por la histona específica CENP-A, no por una secuencia de ADN conservada. Detectar secuencia asociada a centrómeros a partir únicamente de ADN es, por tanto, un problema difícil y biológicamente relevante. El adaptador se entrenó sobre ventanas de tres ensamblados de *Pyricularia* (Guy11, Br36 y Br62) y se evaluó sobre el cromosoma 6 de Br62, retenido íntegramente durante el ajuste fino.
+El modelo base sigue la arquitectura Caduceus: un transformer bidireccional con backbone de estado-espacio Mamba-2 y compartición de parámetros entre la hebra directa y la reversa-complementaria (RCPS). Tiene 24 capas, dimensión de modelo 768 y 88M parámetros únicos. El adaptador añade un LoRA de rango 8 sobre las proyecciones `in_proj` y `out_proj` de Mamba, con una cabeza de clasificación softmax de dos clases.
 
-El repositorio es autocontenido: incluye los pesos del adaptador, el código de modelado personalizado de Caduceus y los pesos del modelo base en bfloat16, con un tamaño total de 0,4 GB. La licencia no está declarada en la información disponible, lo que condiciona cualquier uso comercial hasta que el autor la especifique.
+Es relevante ahora porque demuestra que un adaptador LoRA de bajo coste sobre un modelo genómico pequeño puede reconocer señal centromérica en un cromosoma completamente retenido del entrenamiento, con AUROC de 0,904 y precisión de 0,874 a umbral 0,5. El repositorio es autocontenido (incluye pesos base, código custom y tokenizador) y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Caduceus: Mamba-2 bidireccional (state space model) con compartición de parámetros entre hebras reverso-complementarias (RCPS); 24 capas, d_model 768 |
-| Parametros totales | 88M parámetros únicos en el modelo base; adaptador LoRA de rango 8 sobre las proyecciones `in_proj` y `out_proj` de Mamba |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 1.024 pares de bases (ventana fija) |
-| Tipos de cuantizacion | no disponible; el checkpoint base se distribuye en bfloat16 |
-| Idiomas soportados | no aplica (modelo de secuencias de ADN); no disponible en el sentido de lenguajes naturales |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador, `adapter/adapter_model.safetensors`), PyTorch binario (`pytorch_model.bin`) para el modelo base, JSON para configuración y tokenizador |
+| Arquitectura | Caduceus: transformer bidireccional con backbone Mamba-2 y compartición de parámetros reverso-complementaria (RCPS) |
+| Parametros totales | 88M en el modelo base (parámetros únicos); el adaptador LoRA añade pesos de bajo rango |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1.024 bp (longitud máxima de entrada) |
+| Tipos de cuantizacion | no disponible (pesos base en bfloat16; el adaptador se distribuye en safetensors) |
+| Idiomas soportados | no aplica (modelo de secuencias de ADN; alfabeto ACGT) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (adaptador y pesos base), pytorch_model.bin (pesos base), código custom Python |
+| Tarea | Clasificación de secuencias (softmax sobre 2 clases) |
+| Etiquetas | 0 = no centromérico, 1 = centromérico |
+| Adaptador | LoRA, r = 8, alpha = 32, dropout = 0,1 |
+| Checkpoint reportado | checkpoint-25008 (25.008 pasos, 192 ventanas por paso) |
+| Tamaño del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base FunDLM-Small-1024bp emplea Caduceus, una arquitectura de espacio de estados basada en Mamba-2 en lugar de atención transformer. La variante bidireccional procesa la secuencia en ambas direcciones y comparte parámetros entre la hebra directa y su reverso-complementario (RCPS), de modo que el modelo respeta la simetría biológica del ADN de doble cadena. Con 24 capas y dimensión de modelo 768, el modelo tiene 88 millones de parámetros únicos. La entrada se tokeniza a nivel de base con un vocabulario de nucleótidos y una ventana máxima de 1.024 pb; los caracteres no ACGT se mapean a `[UNK]` y las secuencias más cortas se rellenan.
+El backbone es Caduceus, una arquitectura híbrida que combina atención bidireccional con capas de espacio de estados Mamba-2. La innovación clave es la compartición de parámetros entre la rama directa y la rama reverso-complementaria (RCPS), lo que impone equivarianza al cambio de hebra y reduce el número de parámetros únicos a 88M. El modelo base FunDLM-Small-1024bp se preentrenó sobre ADN fúngico con ventanas de 1.024 bp. Sobre él se aplicó un adaptador LoRA de rango 8 y alpha 32 sobre las proyecciones `in_proj` y `out_proj` de las capas Mamba, más una cabeza de clasificación de dos clases.
 
-El ajuste fino se realizó con LoRA de rango 8, alpha 32 y dropout 0,1 aplicado a las proyecciones `in_proj` y `out_proj` de las capas Mamba, con AdamW, tasa de aprendizaje 1e-5 con decaimiento coseno, 2.501 pasos de calentamiento, weight decay 0,01, recorte de gradiente 0,5 y precisión bfloat16 con semilla 42. El entrenamiento efectivo fue de 25.008 pasos de optimización con 192 ventanas por paso (24 ventanas por dispositivo × 8 pasos de acumulación), sobre ventanas de 1.024 pb extraídas de los ensamblados Guy11, Br36 y Br62 de *Pyricularia*. El cromosoma 6 de Br62 se excluyó completamente del entrenamiento por presentar un centrómero menos similar al resto. Una particularidad técnica relevante es que las ramas directa y reverso-complementaria llevan pesos LoRA separados, por lo que no debe invocarse `merge_and_unload()` sobre el adaptador: fusionar ambos conjuntos en los pesos base compartidos altera las predicciones.
+El entrenamiento usó ventanas de 1.024 bp de tres ensamblados de *Pyricularia*: Guy11, Br36 y Br62. El cromosoma 6 de Br62 se retuvo íntegramente del entrenamiento porque su centromero es menos similar al resto. El conjunto de test contiene 68.168 ventanas de ese cromosoma (33.166 centroméricas y 35.002 no centroméricas). Las ventanas centroméricas del test son teselas de 3 bp de un único centromero de unos 100,5 kb, por lo que se solapan casi por completo. La configuración de entrenamiento fue AdamW con learning rate 1e-5 y decaimiento coseno, 2.501 pasos de warm-up, weight decay 0,01, gradient clipping 0,5, bfloat16 y semilla 42. El batch efectivo fue de 192 ventanas por paso (24 por dispositivo × 8 pasos de acumulación) durante 25.008 pasos de optimización.
+
+Una advertencia técnica importante del autor: no se debe llamar a `merge_and_unload()` sobre este adaptador, porque las ramas Mamba directa y reverso-complementaria llevan pesos LoRA separados y fusionarlos altera las predicciones.
 
 ## Capacidades
 
-- Clasificación binaria de ventanas de ADN de 1.024 pb en centromérica (1) o no centromérica (0), con salida softmax de dos clases.
-- Reconocimiento de secuencia asociada a centrómeros en cromosomas no vistos durante el ajuste fino (evaluación sobre el cromosoma 6 de Br62 retenido).
-- Procesamiento de ADN de doble cadena con invariancia aproximada a la orientación gracias a la compartición de parámetros RCPS.
-- Inferencia por lotes mediante el script `lora_fine_tune.py` del repositorio FunDLM, con soporte de bfloat16 y tamaño de lote configurable.
-- Extracción de probabilidad calibrada (softmax) por ventana, apta para umbralizar o rankear regiones genómicas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modalidades de texto, visión o audio: es un clasificador de secuencias especializado.
-- Capacidad multilingüe no aplicable; el dominio de entrada es exclusivamente ADN (alfabeto ACGT).
+- Clasificación binaria de ventanas de ADN de 1.024 bp como centroméricas o no centroméricas, con salida de probabilidad vía softmax.
+- Reconocimiento de señal centromérica asociada a secuencia en un cromosoma no visto durante el ajuste fino (generalización a nivel de cromosoma retenido).
+- Procesamiento de secuencias con alfabeto ACGT; los caracteres no ACGT se mapean a `[UNK]` por el tokenizador.
+- Inferencia por lotes mediante el script `examples/05_predict.py` del repositorio FunDLM, que acepta un CSV con columna `sequence` y devuelve una columna `probability`.
+- Ejecución en GPU con autocast bfloat16 y también en CPU (casteando el modelo con `model.float()`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es un clasificador de secuencias, no un modelo generativo de uso general.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Anotación de centrómeros en genomas fúngicos recién ensamblados: deslizar ventanas de 1.024 pb a lo largo de cada cromosoma y umbralizar la probabilidad de la clase 1 para delimitar candidatos a región centromérica, útil cuando no se dispone de datos CENP-A (ChIP-seq) para la especie.
-- Priorización de regiones para validación experimental: usar las ventanas con mayor probabilidad como candidatas antes de lanzar experimentos de inmunoprecipitación de CENP-A, reduciendo el espacio de búsqueda en genomas grandes.
-- Control de calidad de ensamblados: detectar regiones con señal centromérica anómala o ausente que puedan indicar colapsos o mal ensamblado en zonas repetitivas.
-- Estudio comparativo de evolución de centrómeros: aplicar el adaptador a múltiples ensamblados de *Pyricularia* y comparar la distribución espacial de las predicciones entre cepas, aprovechando que el modelo se entrenó con Guy11, Br36 y Br62.
-- Filtrado de librerías genómicas: descartar o etiquetar ventanas centroméricas antes de entrenar otros modelos de ADN, evitando que regiones repetitivas y rápidamente evolutivas dominen el conjunto de entrenamiento.
-- Búsqueda de homólogos de región centromérica: puntuar ventanas candidatas en especies relacionadas para identificar secuencias con señal centromérica conservada, con la cautela de que el modelo se entrenó solo con *Pyricularia*.
-- Integración en pipelines de anotación genómica por lotes: el script `lora_fine_tune.py predict` acepta un Parquet tokenizado y produce un CSV de predicciones, lo que permite procesar genomas completos de forma reproducible con semilla fija.
+- Anotación de centromeros en genomas fúngicos: dado un ensamblado de *Pyricularia* u hongo relacionado, deslizar ventanas de 1.024 bp y usar la probabilidad del adaptador para localizar regiones candidatas a centromero, priorizando después la validación experimental con ChIP-seq de CENP-A.
+- Priorización de regiones para experimentos de epigenómica: reducir el espacio de búsqueda de CENP-A en genomas grandes filtrando primero las ventanas con alta probabilidad centromérica, lo que abarata el diseño de experimentos.
+- Control de calidad de ensamblados: detectar ventanas con señal centromérica inesperada en regiones que deberían ser únicas, lo que puede indicar colapsos o mala resolución de repeticiones en el ensamblado.
+- Estudio comparativo de evolución de centromeros: aplicar el adaptador a múltiples cepas o especies y comparar los perfiles de probabilidad para identificar regiones centroméricas conservadas o divergentes, aprovechando que los centromeros evolucionan rápido.
+- Filtrado de datasets genómicos: excluir o etiquetar ventanas centroméricas antes de entrenar otros modelos genómicos, evitando que regiones repetitivas y de evolución rápida dominen el aprendizaje.
+- Docencia y prototipado en genómica computacional: el repositorio es autocontenido (0,4 GB) e incluye pesos base, código y tokenizador, lo que facilita reproducir el pipeline en un curso o en un primer prototipo sin depender de checkpoints externos.
+- Integración en pipelines de anotación: el script de predicción por lotes permite encadenar el clasificador con herramientas de anotación existentes y generar un campo `probability` por ventana para su posterior umbralización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe el conjunto de evaluación (68.168 ventanas del cromosoma 6 de Br62, de las cuales 33.166 son centroméricas y 35.002 no centroméricas) y advierte de que las ventanas centroméricas de test son teselas de 3 pb de un único centrómero de aproximadamente 100,5 kb, por lo que se solapan casi por completo y los intervalos de confianza a nivel de ventana subestiman la incertidumbre real. No se proporcionan métricas numéricas (exactitud, F1, AUC) en la información disponible.
+Evaluación sobre el conjunto de test retenido: 68.168 ventanas del cromosoma 6 de Br62.
+
+| Metrica | Valor |
+|---|---|
+| AUROC | 0,904 |
+| Average precision (AP) | 0,916 |
+| Accuracy a probabilidad 0,5 | 0,826 |
+| Precision a probabilidad 0,5 | 0,874 |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni benchmarks equivalentes, que además no aplican a un clasificador de secuencias de ADN. El autor advierte que las ventanas centroméricas del test son teselas de 3 bp de un único centromero de ~100,5 kb y se solapan casi por completo, por lo que los intervalos de confianza a nivel de ventana subestiman la incertidumbre real de este test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene 88M parámetros; en bfloat16 ocupa aproximadamente 0,18 GB de pesos, más el adaptador LoRA (rango 8, despreciable) y las activaciones de la ventana de 1.024 pb. En la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
-- GPU recomendadas: cualquier GPU CUDA moderna; el ejemplo oficial asume CUDA y bfloat16. Funciona en A100, H100, L4, A10 y en GPUs de consumo como RTX 3090, RTX 4090 o RTX 4060 Ti.
-- Cabe en GPU de consumo: sí, con margen amplio; también puede ejecutarse en CPU casteando el modelo a `float()` y omitiendo el bloque de autocast, aunque con mayor latencia.
-- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que se trata de un modelo de espacio de estados con código personalizado (`trust_remote_code=True`) y kernels Mamba. El despliegue previsto es PyTorch + transformers 4.49.0 + peft 0.14.0 + `mamba_ssm` + `causal_conv1d`, o el CLI del repositorio FunDLM.
-- Latencia y throughput estimados: no disponible en la información proporcionada. El entrenamiento usó lotes de 24 ventanas por dispositivo con acumulación de 8; para inferencia por lotes la model card sugiere `--batch_size 32`.
+- VRAM estimada para inferencia: el modelo base tiene 88M parámetros; en bfloat16 ocupa aproximadamente 0,18 GB de pesos, y con activaciones y overhead de Mamba el consumo realista es de 1-2 GB en GPU para lotes pequeños.
+- GPU recomendadas: cualquier GPU con soporte CUDA y kernels de Mamba compilables; una RTX 3090, RTX 4090, A100 o H100 son suficientes y sobradas. El cuello de botella es la compilación de `mamba_ssm` y `causal_conv1d`, no la VRAM.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con al menos 4 GB de VRAM; también puede ejecutarse en CPU casteando el modelo a float32.
+- Opciones de despliegue: PyTorch + Transformers 4.49.0 + PEFT 0.14.0 + `mamba_ssm` + `causal_conv1d`; script de predicción por lotes del repositorio FunDLM. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y probablemente no sean viables por el backbone Mamba y el código custom.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El entrenamiento usó 24 ventanas por dispositivo con acumulación de 8 pasos, lo que da una idea del orden de magnitud del batch manejable, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye resultados de benchmarks ni comparaciones con otros clasificadores de centrómeros o modelos de lenguaje de ADN (por ejemplo, DNABERT, Nucleotide Transformer o PlantCAD2, este último citado solo como referencia de instalación). La comparación cuantitativa con alternativas no puede establecerse con los datos disponibles.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FunDLM-Small-1024bp-Centromere | 88M (base) + LoRA | 1.024 bp | Clasificación centromérico/no centromérico | MIT | Hugging Face (PlantG3) |
+| FunDLM-Small-1024bp (base) | 88M | 1.024 bp | Modelo genómico fúngico preentrenado | no disponible en la información | Hugging Face (gnikesh) |
+| PlantCAD2 | no disponible en la información | no disponible en la información | Modelo genómico de plantas | no disponible en la información | Repositorio plantcad en GitHub |
+
+No se dispone en la información proporcionada de otros clasificadores de centromeros comparables con métricas publicadas, por lo que la comparación cuantitativa de rendimiento con alternativas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Dominio de entrenamiento restringido a tres ensamblados de *Pyricularia* (Guy11, Br36, Br62); el rendimiento en otras especies fúngicas o en eucariotas superiores no está caracterizado y probablemente degrade.
-- El conjunto de test tiene fuga estructural: las 33.166 ventanas centroméricas son teselas de 3 pb de un único centrómero de unos 100,5 kb, por lo que se solapan casi por completo; las métricas a nivel de ventana sobrestiman la capacidad de generalización y los intervalos de confianza son engañosos.
-- Los centrómeros se definen epigenéticamente por CENP-A y no por secuencia conservada; el modelo detecta correlatos de secuencia, no la marca epigenética, y puede fallar en centrómeros sin señal de secuencia aprendida.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue en producción.
-- No debe aplicarse `merge_and_unload()` al adaptador: las ramas directa y reverso-complementaria tienen pesos LoRA separados y la fusión altera las predicciones.
-- Requiere `trust_remote_code=True` y kernels Mamba (`mamba_ssm`, `causal_conv1d`) compilados contra la versión de CUDA; la instalación es más frágil que la de un transformer estándar.
-- Entrada estrictamente limitada a 1.024 pb; secuencias más largas deben trocearse y agregarse externamente, y los caracteres no ACGT se mapean a `[UNK]`, lo que puede degradar la señal en regiones con ambigüedades de ensamblado.
-- Riesgo de alucinación en el sentido de falsos positivos: un clasificador softmax siempre produce una probabilidad, incluso para secuencias sin relación biológica con centrómeros; se recomienda calibrar el umbral con datos propios.
-- Sin datos publicados de sesgo, robustez frente a errores de secuenciación o comportamiento fuera de distribución más allá de la advertencia sobre el conjunto de test.
+- El adaptador se entrenó exclusivamente con tres ensamblados de *Pyricularia* (Guy11, Br36, Br62); su generalización a otros hongos, a plantas o a metazoos no está validada.
+- El test retenido procede de un único centromero de ~100,5 kb muestreado con teselas de 3 bp solapadas; las métricas reportadas (AUROC 0,904, precisión 0,874) pueden ser optimistas respecto a centromeros con estructura o composición distintas.
+- Riesgo de falsos positivos en regiones repetitivas no centroméricas: los centromeros son regiones de evolución rápida y repetitiva, y el modelo puede confundir repeticiones satélite con señal centromérica.
+- No se debe llamar a `merge_and_unload()` sobre el adaptador: las ramas directa y reverso-complementaria tienen pesos LoRA separados y fusionarlos cambia las predicciones.
+- Requiere kernels de Mamba (`mamba_ssm`, `causal_conv1d`) y `trust_remote_code=True`; la instalación es más frágil que la de un transformer estándar y depende de la versión de CUDA y de PyTorch.
+- Entrada limitada a 1.024 bp exactos; secuencias más largas deben trocearse y los caracteres no ACGT se mapean a `[UNK]`, lo que puede degradar la predicción en regiones con ambigüedades (`N`).
+- Licencia MIT: permite uso comercial, pero conviene verificar las licencias del modelo base y de las dependencias (Mamba, Caduceus) antes de desplegar en producción.
+- No es un modelo generativo: no produce texto, código ni explicaciones; solo devuelve una probabilidad de clase.
+- No se han publicado análisis de sesgos ni de calibración más allá de las métricas del test retenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PlantG3/FunDLM-Small-1024bp-Centromere
 - Modelo base: https://huggingface.co/gnikesh/FunDLM-Small-1024bp
-- Repositorio FunDLM (script de ajuste fino y predicción): https://github.com/PlantG3/funDLM/blob/main/src/finetune/lora_fine_tune.py
-- Instrucciones de instalación de referencia (PlantCAD2): https://github.com/plantcad/plantcad/blob/main/docs/local-install.md
+- Repositorio FunDLM en GitHub: https://github.com/gnikesh/FunDLM
+- Script de predicción por lotes: https://github.com/gnikesh/FunDLM/blob/main/examples/05_predict.py
+- Guía de instalación de PlantCAD2 (referenciada para el entorno): https://github.com/plantcad/plantcad/blob/main/docs/local-install.md

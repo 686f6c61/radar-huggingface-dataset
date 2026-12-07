@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-9B-Distill-W4A16-AutoRound es una versión cuantizada a 4 bits del modelo empero-ai/Qwen3.8-9B-Distill, publicada por el usuario Vishva007 en Hugging Face. La cuantización se ha realizado con el algoritmo AutoRound de Intel en esquema W4A16 (pesos de 4 bits, activaciones de 16 bits), con tamaño de grupo 32, simetría activada, 512 muestras de calibración, longitud de secuencia 4096 e 1000 iteraciones de ajuste. El resultado es un checkpoint orientado a servir el modelo base con una huella de memoria muy reducida.
+Qwen3.8-9B-Distill-W4A16-AutoRound es una versión cuantizada del modelo empero-ai/Qwen3.8-9B-Distill, publicada por el usuario Vishva007. Se trata de una destilación de la familia Qwen3.5 (etiqueta de arquitectura `qwen3_5`) que conserva capacidades multimodales de tipo image-text-to-text y trazas de razonamiento. La cuantización se ha realizado con el algoritmo AutoRound de Intel en esquema W4A16, es decir, pesos de 4 bits con activaciones de 16 bits, lo que reduce de forma drástica los requisitos de memoria frente al modelo original en BF16.
 
-El modelo base es un derivado destilado de la familia Qwen3 con arquitectura qwen3_5, capacidades multimodales (pipeline image-text-to-text) y modo de razonamiento explícito mediante bloques `<think>`. La cuantización preserva deliberadamente la torre de visión en BF16 (`quant_nontext_module: False`) y mantiene los módulos de Multi-Token Prediction (`mtp`, `mtp.fc`) en bfloat16, de modo que no se degradan ni el razonamiento visual ni la decodificación especulativa.
+El interés de esta ficha radica en que permite ejecutar un modelo de razonamiento y visión en hardware de consumo muy modesto. Según la model card, el modelo original en BF16 requiere entre 8 y 10 GB de VRAM para inferencia con contexto completo, mientras que esta versión cuantizada se mueve en el rango de 2,5 a 3,5 GB, lo que la hace viable en GPU de 4 o 6 GB, portátiles y dispositivos de borde.
 
-Su relevancia práctica es clara: según el autor, reduce el requisito de VRAM de aproximadamente 8-10 GB en BF16 a unos 2,5-3,5 GB, lo que permite ejecutar un modelo con razonamiento y visión en GPUs de consumo de 4-6 GB, portátiles y dispositivos de borde. No obstante, conviene señalar una discrepancia importante: el recuento real de parámetros en los safetensors es de 2.491.309.296 (unos 2,5 mil millones), muy inferior a los 9 mil millones que sugiere el nombre del repositorio, por lo que la denominación "9B" debe tomarse con cautela.
+Un dato importante que conviene señalar es la discrepancia entre el nombre comercial ("9B") y el recuento real de parámetros almacenados en los safetensors del repositorio: 2.491.309.296 parámetros. El repositorio ocupa 10,0 GB y la licencia declarada es Apache 2.0. El modelo se publicó en septiembre de 2026 y se actualizó en diciembre del mismo año.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal tipo qwen3_5 (modelo base empero-ai/Qwen3.8-9B-Distill), con torre de visión y módulos de Multi-Token Prediction |
-| Parametros totales | 2.491.309.296 según safetensors (el nombre del repo indica "9B"; discrepancia no aclarada por el autor) |
+| Arquitectura | Transformer multimodal (etiqueta `qwen3_5`), con torre de visión y módulo de predicción multi-token (MTP) |
+| Parametros totales | 2.491.309.296 (según safetensors); el nombre comercial indica "9B", dato no confirmado |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue con vLLM usa `--max-model-len 8192` |
-| Tipos de cuantizacion | W4A16 (4 bits en pesos, 16 bits en activaciones), grupo 32, simétrico; torre de visión y módulos MTP en BF16; también disponible en AutoGPTQ y LLM-Compressor/Compressed-Tensors |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--max-model-len 8192` |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), grupo 32, simétrico; torre de visión y módulos MTP en bfloat16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (AutoRound, AutoGPTQ y Compressed-Tensors) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (variantes AutoRound, AutoGPTQ y LLM-Compressor/Compressed-Tensors) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización, no un entrenamiento nuevo. La arquitectura subyacente corresponde al modelo base empero-ai/Qwen3.8-9B-Distill, etiquetado en Hugging Face con la arquitectura `qwen3_5` y con pipeline `image-text-to-text`, lo que implica un transformer multimodal con torre de visión integrada. El modelo base incorpora además módulos de Multi-Token Prediction (`mtp`, `mtp.fc`), una técnica de decodificación especulativa que predice varios tokens por paso para acelerar la generación.
+La model card no detalla la arquitectura interna más allá de la etiqueta `qwen3_5` y de la presencia de una torre de visión y de un módulo de predicción multi-token (`mtp`, `mtp.fc`). El pipeline declarado es image-text-to-text, lo que confirma que el modelo procesa entradas de imagen y texto. El modelo base es una destilación (empero-ai/Qwen3.8-9B-Distill), pero no se especifican en la información disponible los datos de destilación, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-El proceso de cuantización emplea Intel AutoRound, que optimiza los parámetros de redondeo por capa mediante descenso de gradiente en lugar de aplicar redondeo post-entrenamiento naive. Los hiperparámetros declarados son: esquema W4A16, tamaño de grupo 32, simetría activada, 512 muestras de calibración con longitud de secuencia 4096 e 1000 iteraciones de ajuste, descritos por el autor como "production-grade accuracy". La torre de visión se excluye de la cuantización (`quant_nontext_module: False`) y se mantiene en BF16 para preservar precisión en OCR y razonamiento visual; los módulos MTP también se conservan en bfloat16. No se dispone de información sobre el dataset de destilación, el número de tokens de entrenamiento ni si el modelo base usó RLHF o DPO.
+La innovación técnica documentada está en el proceso de cuantización. Se aplicó AutoRound con tamaño de grupo 32, simetría activada, 512 muestras de calibración, longitud de secuencia 4096 e 1000 iteraciones de ajuste, una configuración orientada a preservar la fidelidad de reconstrucción. De forma deliberada, la torre de visión se mantuvo en BF16 (`quant_nontext_module: False`) para no degradar el razonamiento visual ni la precisión de OCR, y los módulos de predicción multi-token también se conservaron en bfloat16. La cuantización busca preservar los bloques de razonamiento (etiquetas think) y las capacidades multimodales del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento explícito mediante bloques `<think>`, preservados según el autor gracias a la calibración con 1000 iteraciones.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): descripción de imágenes, OCR y razonamiento visual, con la torre de visión en BF16.
-- Razonamiento multimodal: combinación de entrada visual con cadenas de razonamiento extendidas.
-- Decodificación especulativa mediante Multi-Token Prediction (módulos MTP conservados en bfloat16).
-- Destilación: el modelo base es un destilado, orientado a concentrar capacidades de un modelo mayor en uno más pequeño.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no confirmado explícitamente; el modo `<think>` es compatible con razonamiento en varios pasos, pero no hay documentación específica de agentes.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional y continuaciones multi-turno.
+- Razonamiento explícito mediante bloques de etiquetas think, preservados expresamente durante la cuantización.
+- Procesamiento de imagen y texto (image-text-to-text), con torre de visión en BF16 para mantener precisión visual y OCR.
+- Predicción multi-token (MTP) para acelerar la decodificación.
+- Capacidades de destilación orientadas a razonamiento, según las etiquetas del repositorio.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el modo de razonamiento es compatible con flujos multi-paso.
+- Capacidades multilingües: no disponibles.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- OCR y extracción de datos de documentos en dispositivos de borde: la torre de visión en BF16 y la huella de 2,5-3,5 GB permiten desplegar el modelo en portátiles o mini-PC para digitalizar facturas, tickets o formularios sin enviar imágenes a la nube.
-- Asistentes locales con razonamiento visible: el modo `<think>` permite mostrar al usuario la cadena de razonamiento en aplicaciones de escritorio, útil en entornos con requisitos de privacidad donde no se puede usar una API externa.
-- Servicio de inferencia de alto rendimiento con vLLM: el autor documenta el despliegue con `vllm serve`, `--dtype bfloat16`, `--max-model-len 8192` y `--gpu-memory-utilization 0.90`, adecuado para servir varias réplicas en una sola GPU de 24 GB.
-- Prototipado e investigación en hardware limitado: con 2,5-3,5 GB de VRAM se puede experimentar con un modelo multimodal y de razonamiento en GPUs de 4-6 GB, algo inviable con el checkpoint BF16 original.
-- Aplicaciones de accesibilidad: descripción de imágenes en tiempo real en dispositivos de bajo consumo, con latencia reducida al disminuir la presión sobre el ancho de banda de memoria.
-- Evaluación comparativa de técnicas de cuantización: al publicarse tres formatos (AutoRound, AutoGPTQ y LLM-Compressor), sirve para medir la degradación de precisión y el throughput de cada backend en cargas multimodales.
-- Filtrado y clasificación de contenido visual en pipelines locales: la combinación de visión y razonamiento permite clasificar imágenes con justificación textual sin depender de servicios externos.
+- Asistente de razonamiento en portátil: gracias a su huella de 2,5 a 3,5 GB en W4A16, puede ejecutarse en GPU de 4 o 6 GB y ofrecer cadenas de razonamiento largas sin depender de la nube, útil para entornos con requisitos de privacidad.
+- Procesamiento de documentos con OCR y razonamiento: la torre de visión en BF16 permite extraer texto de imágenes y facturas y, a continuación, razonar sobre los datos extraídos en una sola pasada.
+- Atención al cliente multimodal: admite conversaciones multi-turno con imágenes adjuntas (capturas de pantalla, fotos de producto) y mantiene contexto dentro de la ventana configurada (el ejemplo oficial usa 8192 tokens).
+- Prototipado e investigación en destilación: sirve como referencia para estudiar cómo afecta la cuantización W4A16 con grupo 32 a las trazas de razonamiento y a la calidad multimodal frente al modelo base en BF16.
+- Despliegue en dispositivos de borde: la model card lo sitúa como apto para edge devices y portátiles, lo que habilita asistentes locales en hardware sin GPU dedicada de gran tamaño.
+- Servicio de alta concurrencia con vLLM: el formato LLM-Compressor/Compressed-Tensors está pensado para `vllm serve` con `--dtype bfloat16` y `--gpu-memory-utilization 0.90`, lo que permite servir muchas peticiones por GPU al reducir el peso de los pesos en memoria.
+- Evaluación comparativa de formatos de cuantización: al existir variantes AutoRound, AutoGPTQ y LLM-Compressor del mismo modelo, es útil para medir latencia y fidelidad entre backends.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente afirma que la cuantización reduce la VRAM de 8-10 GB (BF16) a 2,5-3,5 GB y que disminuye la presión sobre el ancho de banda de memoria, acelerando la generación de tokens durante cadenas de razonamiento largas, pero no aporta cifras de MMLU, HumanEval, GSM8K ni de benchmarks multimodales, ni comparaciones medidas con el modelo base.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta estimaciones de memoria: aproximadamente 8-10 GB de VRAM para el modelo original en BF16 y 2,5-3,5 GB para esta versión W4A16 con grupo 32, además de una mejora cualitativa de throughput por menor presión de ancho de banda de memoria.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 2,5-3,5 GB según el autor con W4A16 grupo 32; el modelo BF16 original requiere 8-10 GB.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el checkpoint cuantizado; para servir con vLLM y contexto de 8192 tokens se recomienda una GPU de 16-24 GB (A100, H100, L40S, RTX 4090) con el fin de alojar caché KV y varias peticiones concurrentes.
-- GPU de consumo: cabe en RTX 3050/3060 de 6-8 GB, RTX 4060/4070, portátiles con 4-6 GB y dispositivos de borde; el autor lo indica explícitamente.
-- Opciones de despliegue: vLLM (documentado por el autor con el build LLM-Compressor/Compressed-Tensors), AutoGPTQ para el build GPTQ, y backends compatibles con Compressed-Tensors. No se documenta soporte de llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no se publican cifras concretas; el autor solo señala una mejora cualitativa en la velocidad de generación por la reducción del ancho de banda de memoria.
+- VRAM estimada: 2,5-3,5 GB para inferencia en W4A16 (dato de la model card); 8-10 GB para el modelo base en BF16.
+- GPU de consumo: cabe en tarjetas de 4 y 6 GB según el autor; también en portátiles y dispositivos de borde.
+- GPU de datacenter: no se especifican modelos concretos (A100, H100); el ejemplo oficial de vLLM no fija GPU.
+- Despliegue: vLLM con el build LLM-Compressor/Compressed-Tensors (`vllm serve ... --dtype bfloat16 --max-model-len 8192 --gpu-memory-utilization 0.90`); también hay builds para AutoRound y AutoGPTQ. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se aportan cifras concretas; solo se indica que la cuantización reduce la presión de ancho de banda y acelera la generación durante cadenas de razonamiento largas.
+- Entorno: la model card ofrece plantillas de RunPod con PyTorch 2.12 a 2.15 y CUDA 12.6 a 13.4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound | 2,49 mil millones (safetensors) | no disponible (ejemplo con 8192) | Texto e imagen | apache-2.0 | Hugging Face, 21 descargas |
-| empero-ai/Qwen3.8-9B-Distill (modelo base) | no disponible | no disponible | Texto e imagen | no disponible | Hugging Face |
-| Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound-GPTQ | misma base | no disponible | Texto e imagen | apache-2.0 | Hugging Face |
-| Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound-LLM-Compressor | misma base | no disponible | Texto e imagen | apache-2.0 | Hugging Face |
+| Qwen3.8-9B-Distill-W4A16-AutoRound (este) | 2.491.309.296 según safetensors | no disponible (ejemplo a 8192) | W4A16, grupo 32 | Apache 2.0 | Multimodal, torre de visión en BF16, MTP |
+| empero-ai/Qwen3.8-9B-Distill (base) | no disponible | no disponible | BF16 | no disponible | Modelo original sin cuantizar; 8-10 GB de VRAM |
+| Variante AutoGPTQ del mismo modelo | 2.491.309.296 (presumiblemente) | no disponible | W4A16 GPTQ | Apache 2.0 | Mismo modelo en formato AutoGPTQ |
+| Variante LLM-Compressor del mismo modelo | 2.491.309.296 (presumiblemente) | no disponible | W4A16 Compressed-Tensors | Apache 2.0 | Formato recomendado para vLLM |
 
-No se dispone de datos de rendimiento del modelo ni de alternativas comparables de otros autores en la información proporcionada, por lo que la comparación se limita a variantes del mismo modelo base y no permite establecer diferencias de calidad.
+No se dispone de información sobre modelos de terceros comparables de la misma categoría y tamaño en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamaño: el nombre del repositorio indica "9B", pero los safetensors suman 2.491.309.296 parámetros. Verificar el checkpoint antes de dimensionar infraestructura.
-- No hay benchmarks publicados: se desconoce la degradación de precisión frente al modelo base BF16, especialmente en tareas de razonamiento largo y OCR.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluación específica en la información disponible.
-- Sesgos: no documentados por el autor; el modelo base tampoco los detalla en la información disponible.
-- Idiomas: no se especifican los idiomas soportados, lo que impide garantizar calidad fuera del inglés sin pruebas propias.
-- Contexto: la model card no declara la longitud de contexto nativa; el valor 8192 aparece solo como parámetro de ejemplo en vLLM.
-- Licencia: apache-2.0 permite uso comercial, pero debe verificarse que el modelo base empero-ai/Qwen3.8-9B-Distill mantenga la misma licencia y que no existan restricciones adicionales en su model card.
-- Madurez: el repositorio tiene 21 descargas y 0 likes, sin validación comunitaria; la model card incluye enlaces de afiliado a RunPod, lo que conviene tener en cuenta al evaluar su neutralidad.
-- Soporte de backends: no se documenta compatibilidad con llama.cpp, Ollama o TGI; el despliegue está orientado a vLLM y AutoGPTQ.
+- Discrepancia de nomenclatura: el nombre indica "9B" pero los safetensors declaran 2.491.309.296 parámetros; conviene verificar el recuento real antes de dimensionar el despliegue.
+- La model card no documenta idiomas soportados, sesgos conocidos ni tasas de alucinación; no hay evaluación independiente publicada.
+- La cuantización a 4 bits puede degradar tareas sensibles a precisión numérica; el autor solo garantiza la preservación de la torre de visión y los módulos MTP en BF16.
+- La longitud de contexto real no está confirmada; el ejemplo de despliegue limita a 8192 tokens, por lo que no debe asumirse una ventana mayor.
+- El repositorio tiene un volumen de descargas muy bajo (65) y un solo like, lo que implica escasa validación comunitaria.
+- Aunque la licencia es Apache 2.0, debe revisarse la licencia del modelo base (empero-ai/Qwen3.8-9B-Distill), que no se detalla en la información disponible.
+- La model card incluye enlaces de afiliado a RunPod; no constituyen una validación técnica del modelo.
+- No se documentan soportes de tool calling ni de agentes; no deben asumirse en producción sin pruebas previas.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound
-- Variante AutoGPTQ: https://huggingface.co/Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound-GPTQ
-- Variante LLM-Compressor: https://huggingface.co/Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound-LLM-Compressor
+- Repositorio Hugging Face: https://huggingface.co/Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound
 - Modelo base: https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
-- Algoritmo AutoRound (Intel): https://github.com/intel/auto-round
+- Variante AutoRound: https://huggingface.co/OpenTensorLab/Qwen3.8-9B-Distill-W4A16-AutoRound
+- Variante AutoGPTQ: https://huggingface.co/OpenTensorLab/Qwen3.8-9B-Distill-W4A16-AutoRound-GPTQ
+- Variante LLM-Compressor: https://huggingface.co/OpenTensorLab/Qwen3.8-9B-Distill-W4A16-AutoRound-LLM-Compressor
+- Repositorio de Intel AutoRound: https://github.com/intel/auto-round
+- RunPod (enlace de afiliado presente en la model card): https://runpod.io?ref=iabrlp7z

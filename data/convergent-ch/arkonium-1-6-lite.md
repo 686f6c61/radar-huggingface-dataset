@@ -2,119 +2,126 @@
 
 ## Resumen
 
-Arkonium 1.6-Lite es una red neuronal para ajedrez desarrollada por Convergent, pensada como el miembro ligero de la familia Arkonium 1.6. Se trata de un motor de ajedrez completo que combina una red ResNet con atención squeeze-and-excitation y una búsqueda PUCT Monte Carlo Tree Search (MCTS). Con 3.655.753 parámetros (unos 7 veces menos que Arkonium 0.9), el modelo está diseñado para funcionar en hardware modesto, incluida la CPU, donde alcanza unas 721 visitas por segundo frente a las 139 de su hermano mayor.
+Arkonium 1.6-Lite es una red neuronal para ajedrez desarrollada por Convergent, el modelo pequeno de la familia Arkonium 1.6. Con 3,7 millones de parametros (3.655.753 exactamente), es aproximadamente 7 veces mas pequena que Arkonium 0.9 y esta disenada para hardware modesto: la red es lo bastante rapida como para jugar en CPU. Se entrena desde cero con inicializacion aleatoria sobre 55,4 millones de posiciones de Lichess con evaluaciones de Stockfish, y se busca mediante PUCT Monte Carlo tree search (MCTS).
 
-El modelo resuelve el problema de disponer de un motor de ajedrez competitivo en equipos sin GPU dedicada. Fue entrenado desde cero (inicialización aleatoria) sobre 55,4 millones de posiciones de Lichess con evaluaciones de Stockfish, en una sola pasada de datos y en aproximadamente una hora sobre una RTX 3060 Ti. La red produce una política sobre 4.168 movimientos legales (incluidas las subpromociones) y un valor escalar que representa la puntuación esperada mediante `tanh(logit / 2)`.
+El modelo no es un LLM: es un motor de ajedrez en el sentido clasico, con cabecera de politica (4.168 logits de movimiento, incluidas subpromociones) y cabecera de valor cuya logit da la puntuacion esperada como `tanh(logit / 2)`. Su relevancia radica en ofrecer un motor jugable en CPU con una velocidad de busqueda unas 5 veces superior a Arkonium 0.9 (721 frente a 139 visitas por segundo en CPU de 8 hilos), a costa de una perdida de fuerza de aproximadamente 120-160 Elo.
 
-Su relevancia radica en la relación entre coste computacional y fuerza de juego: con un fichero de pesos de solo 14,7 MB en safetensors, ofrece una estimación de unos 2790 Elo en la escala `UCI_Elo` de Stockfish 18 a 0,5 s por jugada. No obstante, esa cifra es una estimación derivada de enfrentamientos contra Arkonium 0.9, no una medición directa contra Stockfish, y en igualdad de tiempo en GPU resulta claramente inferior a su hermano mayor (unas 120-123 unidades Elo por debajo).
+La estimacion de rating es de unos 2790 en la escala `UCI_Elo` de Stockfish 18 a 0,5 s por movimiento, derivada indirectamente de enfrentamientos contra Arkonium 0.9 y no de una medicion directa contra Stockfish. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet con squeeze-and-excitation, cabeza de política con atención from-to y cabeza de valor; búsqueda PUCT MCTS |
+| Arquitectura | ResNet con squeeze-and-excitation; 18 planos de entrada (8x8, desde el lado al que le toca mover); cabecera de politica con atencion from-to; cabecera de valor con salida `tanh(logit/2)` |
 | Parametros totales | 3.655.753 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; entrada de 18 planos 8x8) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo específico de ajedrez, sin capacidades lingüísticas) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; el estado es un tablero de ajedrez) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (14,7 MB) |
 
+Otros datos: 10 bloques residuales x 128 canales. Busqueda mediante PUCT MCTS. Interfaz UCI. Entrenado con PyTorch.
+
 ## Arquitectura y entrenamiento
 
-La red es un ResNet de 10 bloques residuales con 128 canales, equipado con módulos squeeze-and-excitation. La entrada son 18 planos de 8x8 desde la perspectiva del bando que mueve. La cabeza de política emplea atención from-to y emite 4.168 logits de movimiento (incluidas las subpromociones); la cabeza de valor produce un logit cuyo `tanh(logit / 2)` da la puntuación esperada. Sobre esta red se ejecuta una búsqueda PUCT Monte Carlo Tree Search, con una versión del motor Arkonium 1.6 que solapa la evaluación en GPU de un lote con la selección del siguiente lote en CPU, lo que aporta unas 1,5 veces más visitas por segundo que el motor de Arkonium 0.9.
+La red es un ResNet con squeeze-and-excitation sobre 18 planos de entrada de 8x8 representados desde la perspectiva del lado al que le toca mover. La cabecera de politica emplea atencion from-to y produce 4.168 logits de movimiento (incluyendo subpromociones); la cabecera de valor emite una logit que se transforma en puntuacion esperada mediante `tanh(logit / 2)`. La arquitectura es la misma que la de Arkonium 0.9, solo que reducida: 10 bloques x 128 canales frente a 20 x 256.
 
-El entrenamiento partió de inicialización aleatoria y usó el mismo conjunto de 55,4 millones de posiciones de Lichess con evaluaciones de Stockfish que Arkonium 0.9 (dataset `Lichess/chess-position-evaluations`, fragmentos 0, 6 y 13, CC0). El objetivo de política son los movimientos candidatos de Stockfish ponderados por su diferencia de evaluación, y el objetivo de valor es la puntuación esperada de la mejor línea. Se realizaron 53.710 pasos de 1.024 posiciones (55,0 millones de posiciones, aproximadamente una pasada sobre los datos) con AdamW, tasa de aprendizaje 2e-3 con warmup y decaimiento lineal final, en una RTX 3060 Ti durante cerca de una hora.
+El entrenamiento usa los mismos 55,4 millones de posiciones de Lichess con evaluaciones de Stockfish que Arkonium 0.9 (dataset `Lichess/chess-position-evaluations`, shards 0, 6 y 13, CC0). El objetivo de politica son los movimientos candidatos de Stockfish ponderados por sus diferencias de evaluacion; el objetivo de valor es la puntuacion esperada de la mejor linea. Se realizaron 53.710 pasos de 1.024 posiciones (55,0 millones de posiciones, aproximadamente una pasada sobre los datos) en una RTX 3060 Ti en cerca de una hora, con AdamW, learning rate 2e-3 con warmup y decaimiento lineal al final. La inicializacion fue aleatoria, sin reutilizar pesos de otro modelo.
+
+El motor de Arkonium 1.6 incorpora una version mas rapida de la busqueda: mientras la GPU evalua un lote de posiciones, la CPU ya selecciona el siguiente lote. Las reglas de busqueda no cambian, solo el orden del trabajo, lo que aporta aproximadamente 1,5 veces las visitas por segundo del motor de Arkonium 0.9 en la misma GPU.
 
 ## Capacidades
 
-- Evaluación de posiciones de ajedrez mediante una cabeza de valor que estima la puntuación esperada.
-- Generación de movimientos legales mediante una cabeza de política sobre 4.168 logits, incluidas subpromociones.
-- Búsqueda PUCT MCTS para seleccionar jugadas, con soporte de límite por visitas o por tiempo.
-- Interfaz UCI para integración en GUI y gestores de torneos de ajedrez.
-- Ejecución en CPU viable, con unas 721 visitas por segundo en 8 hilos.
-- No dispone de tool calling, capacidades de agente, multilingüismo ni procesamiento de visión o audio.
+- Evaluacion de posiciones de ajedrez y seleccion de movimientos mediante PUCT MCTS.
+- Politica de movimientos con 4.168 logits, incluidas subpromociones.
+- Estimacion de valor (puntuacion esperada) por posicion.
+- Interfaz UCI para integracion en GUI y gestores de torneo de ajedrez.
+- Juego en CPU: 721 visitas por segundo en CPU de 8 hilos, suficiente para partidas interactivas en hardware modesto.
+- Juego en GPU: 3.527 visitas por segundo en una RTX 3060 Ti con el motor de Arkonium 1.6.
+- No soporta tool calling, agentes, vision, audio ni capacidades multilingues: es un motor de ajedrez, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Análisis de partidas en equipos sin GPU: el motor puede ejecutarse en CPU a unas 721 visitas por segundo, suficiente para revisar partidas y señalar errores tácticos con una fuerza estimada cercana a 2790 Elo.
-- Entrenamiento de jugadores de club: con límites de tiempo cortos y en hardware doméstico, permite practicar contra un rival de nivel avanzado sin depender de servicios en la nube.
-- Integración en GUI de ajedrez mediante UCI: al exponer la interfaz estándar, se puede cargar en Arena, CuteChess o similar para torneos locales y análisis interactivo.
-- Motor embebido en aplicaciones de ajedrez para móvil o escritorio: el fichero de pesos de 14,7 MB y la ejecución en CPU facilitan su inclusión en apps con recursos limitados.
-- Generación de datos de entrenamiento y etiquetado de posiciones: la cabeza de política y la de valor permiten producir anotaciones de movimientos y evaluaciones para pipelines de aprendizaje por refuerzo.
-- Investigación en búsqueda MCTS aplicada a ajedrez: al ser un modelo pequeño y de entrenamiento reproducible en una sola GPU, sirve como banco de pruebas para experimentos de búsqueda y arquitectura.
-- Resolución de puzzles tácticos: con 400 visitas alcanza 771 de 1.050 puzzles en el conjunto de evaluación del autor, útil para generar ejercicios calibrados por dificultad.
+- Analisis de partidas en local sin GPU: el modelo alcanza 721 visitas por segundo en CPU de 8 hilos, por lo que puede analizar posiciones en tiempo razonable en un portatil o en un servidor sin acelerador.
+- Motor de ajedrez para GUI de escritorio: al exponer interfaz UCI, se integra en clientes como Arena, CuteChess o similar para juego y analisis.
+- Entrenamiento de jugadores de nivel intermedio: con unos 2790 Elo estimados en la escala `UCI_Elo` de Stockfish, ofrece resistencia adecuada a jugadores de club sin la fuerza desmedida de un motor de alto nivel.
+- Torneos de motores ligeros: su bajo consumo de recursos permite ejecutar varios motores en paralelo en una sola maquina para pruebas comparativas.
+- Investigacion en MCTS y evaluacion de redes pequenas: el modelo sirve como referencia reproducible para estudiar el equilibrio entre tamano de red y visitas de busqueda.
+- Despliegue en entornos con restricciones de memoria: el fichero de pesos de 14,7 MB en safetensors cabe holgadamente en cualquier sistema y se carga rapidamente.
+- Generacion de puzzles y material didactico: combinado con la busqueda, puede filtrar posiciones por dificultad y verificar soluciones.
 
 ## Benchmarks y rendimiento
 
-Posiciones reservadas (200.000 no vistas en entrenamiento):
+Posiciones no vistas en entrenamiento (200.000 posiciones, mismo split que Arkonium 0.9):
 
 | Metrica | Arkonium 1.6-Lite | Arkonium 0.9 |
 |---|---:|---:|
 | Top-1 (coincide con el mejor movimiento de Stockfish) | 48,96 % | 51,82 % |
 | Error de valor (MSE) | 0,0477 | 0,0387 |
-| Entropía cruzada de política | 1,6598 | 1,5635 |
+| Entropia cruzada de politica | 1,6598 | 1,5635 |
 
 Enfrentamiento directo contra Arkonium 0.9:
 
-| Condicion | Partidas | Victorias Lite | Tablas | Derrotas Lite | Puntuacion | Diferencia Elo (IC 95 %) |
+| Ajuste | Partidas | Victorias Lite | Tablas | Derrotas Lite | Puntuacion | Diferencia Elo (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|
-| 400 visitas por jugada | 59 | 3 | 33 | 23 | 19,5 : 39,5 | -123 (-187 a -66) |
-| 0,5 s por jugada | 60 | 9 | 22 | 29 | 20 : 40 | -120 (-207 a -53) |
+| 400 visitas por movimiento | 59 | 3 | 33 | 23 | 19,5 : 39,5 | -123 (-187 a -66) |
+| 0,5 s por movimiento | 60 | 9 | 22 | 29 | 20 : 40 | -120 (-207 a -53) |
+| 0,5 s por movimiento, solo CPU | 60 | 5 | 24 | 31 | 17 : 43 | -161 (-241 a -95) |
 
-Velocidad de búsqueda (visitas por segundo, media de tres posiciones tras 3 s):
+Velocidad de busqueda (visitas por segundo, una partida a la vez, media sobre tres posiciones tras 3 segundos de busqueda):
 
-| Motor | RTX 3060 Ti | CPU (8 hilos) |
+| | RTX 3060 Ti | CPU (8 hilos) |
 |---|---:|---:|
-| Arkonium 1.6-Lite con motor Arkonium 1.6 | 3.527 | 721 |
-| Arkonium 0.9 con motor Arkonium 1.6 | 3.386 | 139 |
-| Arkonium 0.9 con motor Arkonium 0.9 (original) | 2.058 | No disponible |
+| Arkonium 1.6-Lite, motor Arkonium 1.6 | 3.527 | 721 |
+| Arkonium 0.9, motor Arkonium 1.6 | 3.386 | 139 |
+| Arkonium 0.9, motor Arkonium 0.9 (tal como se publico) | 2.058 | - |
 
-Puzzles de Lichess (1.050 en total, 150 por banda de 400 puntos):
+Rating estimado (escala `UCI_Elo` de Stockfish 18, 0,5 s por movimiento):
 
-| Banda de rating | Lite, solo red | Arkonium 0.9, solo red | Lite, 400 visitas | Arkonium 0.9, 400 visitas |
-|---|---:|---:|---:|---:|
-| 400-799 | 140/150 | 147/150 | 148/150 | 150/150 |
-| 800-1199 | 126/150 | 133/150 | 146/150 | 149/150 |
-| 1200-1599 | 103/150 | 116/150 | 137/150 | 147/150 |
-| 1600-1999 | 86/150 | 96/150 | 134/150 | 147/150 |
-| 2000-2399 | No disponible | No disponible | No disponible | No disponible |
+| Motor | Rating | Metodo |
+|---|---:|---|
+| Arkonium 0.9 | 2910 (IC 95 %: 2827-2990) | medido: 96 partidas contra Stockfish 18 a niveles fijos de `UCI_Elo` |
+| Arkonium 1.6-Lite | unos 2790 | estimado a partir del enfrentamiento a 0,5 s (-120, IC 95 %: -207 a -53) |
 
-Rating estimado: unos 2790 en la escala `UCI_Elo` de Stockfish 18 a 0,5 s por jugada, estimado a partir de la diferencia medida contra Arkonium 0.9 (2910, IC 95 % 2827-2990). No es una medición directa contra Stockfish ni un rating FIDE.
+Puzzles de Lichess (1.050 puzzles, 150 por banda de 400 puntos de rating): 771/1050 resueltos a 400 visitas, frente a 874/1050 de Arkonium 0.9.
 
 ## Requisitos de hardware
 
-- VRAM estimada: mínima; el fichero de pesos ocupa 14,7 MB, por lo que cabe en cualquier GPU con al menos unos pocos cientos de MB libres.
-- GPU recomendadas: RTX 3060 Ti y superiores funcionan; el modelo no requiere GPU de gama alta. En GPU el rendimiento está limitado por el código de búsqueda más que por la red.
-- CPU: viable como plataforma principal; alcanza 721 visitas por segundo con 8 hilos.
-- Cabe en cualquier GPU de consumo; también funciona sin GPU.
-- Opciones de despliegue: motor propio Arkonium 1.6 con interfaz UCI; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: 3.527 visitas por segundo en RTX 3060 Ti y 721 en CPU de 8 hilos, medidos tras 3 segundos de búsqueda.
+- VRAM estimada para inferencia: minimos, dado que el fichero de pesos ocupa 14,7 MB en safetensors; la red es lo bastante pequena como para residir en memoria de sistema.
+- GPU recomendadas: RTX 3060 Ti (medida en la model card, 3.527 visitas/s con el motor Arkonium 1.6); cualquier GPU con suficiente memoria para el lote de evaluacion sirve, ya que en GPU el cuello de botella es el codigo de busqueda, no la red.
+- CPU: funciona en CPU de 8 hilos a 721 visitas/s; es el escenario para el que esta pensado.
+- Cabe en cualquier GPU de consumo, incluida la gama baja, y en sistemas sin GPU.
+- Opciones de despliegue: motor propio de Arkonium 1.6 con interfaz UCI; el motor de Arkonium 0.9 se conserva en su repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 3.527 visitas/s en RTX 3060 Ti y 721 visitas/s en CPU de 8 hilos (una partida a la vez, media sobre tres posiciones tras 3 segundos de busqueda).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Bloques x canales | Peso en disco | Rating estimado (UCI_Elo, 0,5 s) | Licencia |
-|---|---:|---|---:|---:|---|
-| Arkonium 1.6-Lite | 3.655.753 | 10 x 128 | 14,7 MB | ~2790 (estimado) | Apache 2.0 |
-| Arkonium 0.9 | 25.234.441 | 20 x 256 | 101 MB | 2910 (medido, IC 95 % 2827-2990) | Apache 2.0 |
+| Modelo | Parametros | Arquitectura | Rating / fuerza | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Arkonium 1.6-Lite | 3.655.753 | SE-ResNet 10x128, PUCT MCTS | ~2790 `UCI_Elo` (estimado) | Apache 2.0 | Hugging Face |
+| Arkonium 0.9 | 25.234.441 | SE-ResNet 20x256, PUCT MCTS | 2910 `UCI_Elo` (medido) | Apache 2.0 | Hugging Face |
+| Stockfish 18 | no disponible | motor alfa-beta clasico | referencia de la escala `UCI_Elo` | GPL (segun proyecto Stockfish; verificar) | Distribucion oficial del proyecto |
 
-No se dispone de datos de otros motores comparables en la información proporcionada.
+El modelo comparable directo es Arkonium 0.9, del mismo autor y familia: Arkonium 1.6-Lite es unas 7 veces mas pequeno, mas rapido en CPU y aproximadamente 120-160 Elo mas debil. La comparacion con Stockfish 18 es solo de escala de rating, no de arquitectura.
 
 ## Limitaciones y advertencias
 
-- El rating de ~2790 es una estimación derivada de enfrentamientos contra Arkonium 0.9, no una medición directa contra Stockfish; hereda la incertidumbre de ambas cifras.
-- La estimación de rating corresponde a GPU con 0,5 s por jugada; en CPU la comparación cambia porque Lite es unas 5 veces más rápido que Arkonium 0.9.
-- En igualdad de visitas y en igualdad de tiempo en GPU es claramente inferior a Arkonium 0.9 (unas 120-123 Elo por debajo), porque la red más pequeña evalúa peor las posiciones.
-- Menor precisión en posiciones reservadas: 48,96 % de coincidencia top-1 frente a 51,82 % de Arkonium 0.9, y mayor error de valor (0,0477 frente a 0,0387).
-- Rendimiento en puzzles inferior al de Arkonium 0.9 en todas las bandas evaluadas (771/1.050 frente a 874/1.050 con 400 visitas).
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- No se documentan sesgos específicos ni riesgos de alucinación en el sentido habitual; el riesgo se limita a errores de evaluación y de selección de jugadas.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del dataset de Lichess (CC0) si se redistribuyen datos derivados.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es 0,0 GB, lo que sugiere que los pesos podrían no estar publicados o que las métricas aún no se han actualizado.
+- El rating de ~2790 es una estimacion derivada de enfrentamientos contra Arkonium 0.9, no una medicion directa contra Stockfish; hereda la incertidumbre de ambas cifras.
+- En GPU, el rendimiento esta limitado por el codigo de busqueda mas que por la red: la red mas pequena aporta pocas visitas extra y el modelo sigue siendo claramente mas debil que Arkonium 0.9 (unas 1,7 veces las visitas en el enfrentamiento a 0,5 s y aun asi derrota clara).
+- En CPU es mas rapido pero no mas fuerte: 17 : 43 en 60 partidas a 0,5 s (-161 Elo).
+- La estimacion de rating solo es valida en GPU; en CPU ambos motores juegan mas debil y Lite puntua peor.
+- La escala `UCI_Elo` de Stockfish con un solo hilo no es un rating FIDE.
+- Menor precision en politica y valor que Arkonium 0.9 (top-1 48,96 % frente a 51,82 %; MSE 0,0477 frente a 0,0387).
+- Resuelve menos puzzles que Arkonium 0.9: 771/1050 frente a 874/1050 a 400 visitas.
+- No es un modelo de lenguaje: no tiene capacidades de texto, vision, audio, tool calling ni agentes; los campos de idiomas y contexto no aplican.
+- No se documentan sesgos; al entrenarse sobre evaluaciones de Stockfish, hereda las preferencias y posibles sesgos de ese motor.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del dataset de origen (CC0 segun la model card) y de cualquier componente del motor distribuido.
+- El repositorio tiene 0,0 GB de tamano reportado y 59 descargas, con adopcion muy baja; no hay validacion independiente de los resultados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Convergent-ch/Arkonium-1.6-Lite
-- Arkonium 0.9 (modelo relacionado): https://huggingface.co/Convergent-ch/Arkonium-0.9
+- Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Arkonium-1.6-Lite
+- Arkonium 0.9 (modelo comparable y motor de referencia): https://huggingface.co/Convergent-ch/Arkonium-0.9
 - Dataset de entrenamiento: https://huggingface.co/datasets/Lichess/chess-position-evaluations
+- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios de codigo ni demos adicionales.

@@ -2,83 +2,105 @@
 
 ## Resumen
 
-aoi-gemma-4-E4B-it-OpenVINO-NF4 es una cuantizacion del modelo aoi-gemma-4-E4B-it, un ajuste fino de Gemma (familia "gemma4" segun los tags del autor) orientado a roleplay y personajes en japones. El autor, haruuuuu-1256, publica esta version exportada a OpenVINO mediante optimum-intel y NNCF, con pesos NF4 en el modelo de lenguaje e INT8 en embeddings y codificador de imagen. El objetivo es ejecutar el modelo en hardware Intel, con especial atencion a la NPU de los procesadores Lunar Lake (Core Ultra 200V) y posteriores.
+aoi-gemma-4-E4B-it-OpenVINO-NF4 es una cuantizacion del modelo aoi-gemma-4-E4B-it, un ajuste fino de caracter (roleplay) en japones construido sobre la familia Gemma 4 con variante E4B, es decir, una configuracion eficiente de aproximadamente 4.000 millones de parametros efectivos con capacidad multimodal de entrada imagen-texto. El autor del artefacto es el usuario haruuuuu-1256, que publica esta version optimizada para inferencia en hardware Intel mediante OpenVINO y el toolkit de cuantizacion NNCF.
 
-El modelo es multimodal de tipo image-text-to-text: acepta entradas de imagen y texto y genera respuestas conversacionales. El repositorio ocupa 6,4 GB y esta pensado para despliegue local con OpenVINO GenAI, no para entrenamiento. La licencia es Apache-2.0, heredada del modelo base.
+El objetivo del artefacto no es mejorar la calidad del modelo base, sino hacerlo ejecutable en la NPU de Intel (a partir de Lunar Lake, Core Ultra 200V) con un peso total de 6,38 GB, o de 4,77 GB en la variante reducida. Para ello aplica cuantizacion NF4 por canal y simetrica al modelo de lenguaje, INT8 a las capas de embedding y al codificador de imagen, y deja la capa de salida en INT8.
 
-La relevancia actual radica en que demuestra un flujo de cuantizacion NF4 sobre OpenVINO para modelos conversacionales con vision, un terreno donde historicamente han dominado formatos como GGUF o AWQ. Aun asi, se trata de un artefacto de nicho: cero descargas y cero likes en el momento de la consulta, idioma unico japones y NPU sin verificar por el propio autor.
+Es relevante para desarrolladores que quieran desplegar un modelo conversacional multimodal con personalidad fija en equipos de consumo con NPU Intel, sin GPU dedicada y con un consumo contenido. La ficha se centra en el artefacto cuantizado; los detalles del personaje y del ajuste fino remiten al repositorio del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia Gemma; se desconoce si es transformer denso o MoE) |
-| Parametros totales | no disponible (el nombre "E4B" sugiere ~4B efectivos, sin confirmar) |
+| Arquitectura | Transformer multimodal (image-text-to-text) de la familia Gemma 4, variante E4B; pesos exportados a OpenVINO IR |
+| Parametros totales | no disponible (variante E4B, aproximadamente 4.000 millones efectivos segun nomenclatura de la familia) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NF4 por canal, simetrica, todas las capas del LM; INT8 en embeddings (de palabra y por capa) y codificador de imagen |
+| Tipos de cuantizacion | NF4 por canal, simetrica, todas las capas del modelo de lenguaje; INT8 en capa de salida, embeddings (de palabra y por capa) y codificador de imagen; variante `small/` con embeddings en INT4 asimetrico por grupos de 64 elementos |
 | Idiomas soportados | japones (ja) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | OpenVINO IR (exportado con optimum-intel 2.2.0, OpenVINO 2026.4.1, NNCF 3.4.0) |
+| Tamano del repositorio | 19,1 GB; artefacto principal 6,38 GB; variante `small/` 4,77 GB |
+| Pipeline | image-text-to-text |
+| Libreria | openvino (openvino_genai) |
+| Hardware objetivo | NPU Intel Lunar Lake (Core Ultra 200V) o posterior; tambien CPU y GPU |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base aoi-gemma-4-E4B-it: la model card no detalla si se trata de un transformer denso, un MoE o una arquitectura hibrida, ni especifica el numero de parametros, la longitud de contexto o la composicion del dataset de entrenamiento. El nombre "gemma-4-E4B" sugiere una variante de la familia Gemma con aproximadamente 4.000 millones de parametros efectivos, pero este dato no esta confirmado en la informacion proporcionada. Tampoco se documenta si hubo RLHF, DPO u otra fase de alineacion.
+El artefacto es una cuantizacion, no un entrenamiento nuevo. El modelo base aoi-gemma-4-E4B-it es un ajuste fino de caracter sobre una variante E4B de la familia Gemma 4, con capacidad de procesar imagenes y texto y con un pipeline declarado image-text-to-text. La model card del artefacto no detalla la composicion del dataset de ajuste, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO; esa informacion corresponde al repositorio del modelo base y no esta disponible en la informacion proporcionada.
 
-Lo que si se describe es el proceso de cuantizacion y exportacion: el modelo se convirtio con el comando `optimum-cli export openvino --task image-text-to-text --weight-format nf4 --sym --group-size -1 --ratio 1.0`, lo que aplica NF4 simetrica por canal a todas las capas del modelo de lenguaje (sin agrupacion, group-size -1) y deja en INT8 los embeddings y el codificador de imagen. El resultado son 6,38 GB de pesos en formato OpenVINO IR, listos para inferencia con OpenVINO GenAI en NPU, GPU o CPU.
+La innovacion tecnica del artefacto reside en la receta de cuantizacion. El modelo de lenguaje se comprime a NF4 por canal y simetrico en todas las capas, lo que reduce drasticamente el peso manteniendo la fidelidad numerica por canal; la capa de salida se mantiene en INT8 para preservar la distribucion logitica; los embeddings y el codificador visual se cuantizan a INT8. La exportacion se realizo con `optimum-cli export openvino --task image-text-to-text --weight-format nf4 --sym --group-size -1 --ratio 1.0`. La variante `small/` lleva los embeddings a INT4 asimetrico con granularidad de 64 elementos, aunque el autor advierte que no ha verificado su funcionamiento en NPU con esa configuracion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones, con enfasis en mantener una persona de personaje consistente a lo largo de turnos.
-- Entrada multimodal image-text-to-text: procesa imagenes junto con texto mediante el codificador de imagen en INT8.
-- Roleplay y character chat: el ajuste fino del modelo base esta orientado a interpretar un personaje concreto (los detalles se remiten a la pagina del modelo original).
-- Inferencia en dispositivos Intel: soporte declarado para NPU, GPU y CPU a traves de OpenVINO GenAI.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- El modo de razonamiento (thinking mode) existe en la plantilla de chat pero el autor recomienda explicitamente no usarlo; la plantilla lo desactiva por defecto.
-- Multilingue: no, el modelo declara unicamente japones.
+- Generacion de texto conversacional en japones con una personalidad de personaje fija (roleplay).
+- Entrada multimodal imagen-texto: acepta imagenes junto al prompt y genera respuesta textual.
+- Conversacion multi-turno con plantilla de chat propia del modelo base.
+- Capacidad de razonamiento y codigo heredada del modelo Gemma subyacente, no evaluada especificamente en esta cuantizacion.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Modo de pensamiento (etiquetas think): existe en la plantilla, pero el autor recomienda explicitamente no usarlo; el valor por defecto esta desactivado.
+- Capacidades multilingues: limitadas al japones segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Chat de personaje en japones en local: el modelo esta ajustado para mantener una persona concreta y la evaluacion del autor (1 fallo de personaje en 80 generaciones con temperatura 0,7) indica una estabilidad razonable para conversaciones de roleplay en escritorio.
-- Asistente conversacional con entrada de imagen en japones: al ser image-text-to-text, puede recibir una captura o foto y responder sobre ella dentro de una conversacion, util para prototipos de asistencia visual en japones.
-- Despliegue en portatiles con NPU Intel Lunar Lake: el formato OpenVINO NF4 permite ejecutar el modelo en el acelerador NPU de los Core Ultra 200V, liberando CPU y GPU para otras tareas en un portatil.
-- Prototipado de experiencias de personaje en aplicaciones de escritorio: la API de OpenVINO GenAI (`VLMPipeline`) permite integrar el modelo en una app Python local sin servicio en la nube, con generacion configurable (max_new_tokens, temperature, top_p, top_k).
-- Evaluacion de pipelines de cuantizacion NF4 sobre OpenVINO: sirve como referencia practica para equipos que quieran replicar el flujo `optimum-cli export openvino` con `--weight-format nf4` sobre sus propios modelos multimodales.
-- Experimentacion academica con modelos pequenos en japones: al ocupar 6,38 GB y licencia Apache-2.0, es viable para investigacion sobre consistencia de personaje y calidad de respuesta en modelos de ~4B en un solo equipo.
+- Roleplay y compania conversacional en local: el modelo mantiene una personalidad de personaje estable, con 0/160 roturas de personaje en la evaluacion del autor sobre 10 preguntas propensas a la deriva repetidas 16 veces a temperatura 0,7. Adecuado para aplicaciones de chat de personaje en escritorio.
+- Asistente conversacional en japones sobre equipos con NPU Intel: al ejecutarse en Lunar Lake o posterior con 6,38 GB de peso, permite desplegar un chatbot local sin GPU dedicada y con bajo consumo.
+- Descripcion y dialogo sobre imagenes: el pipeline image-text-to-text permite adjuntar una fotografia y mantener una conversacion sobre ella, util para aplicaciones de accesibilidad o catalogacion asistida.
+- Prototipado de experiencias de personaje en dispositivos de borde: la variante `small/` de 4,77 GB reduce el espacio en disco y facilita su empaquetado en equipos con almacenamiento limitado.
+- Integracion en aplicaciones de escritorio con openvino_genai: la API `VLMPipeline` permite seleccionar dispositivo (`NPU`, `CPU` o `GPU`) en tiempo de ejecucion, lo que simplifica el despliegue en flotas heterogeneas de PCs Intel.
+- Evaluacion de cuantizacion NF4 en NPU: el artefacto sirve como referencia practica para medir la viabilidad de NF4 en aceleradores Intel y comparar la variante INT8/INT4 de embeddings frente a la configuracion principal.
+- Base para ajustes de personaje en japones: al estar liberado bajo Apache-2.0, puede reutilizarse como punto de partida para nuevos personajes o dominios conversacionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de evaluacion aportado por el autor es una prueba propia de estabilidad de personaje en CPU: 10 preguntas propensas a la ruptura de personaje, repetidas 8 veces con temperatura 0,7, con 1 fallo en 80 generaciones (1/80).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente reporta una evaluacion de estabilidad de personaje en CPU:
+
+| Metrica | Configuracion | Resultado |
+|---|---|---|
+| Roturas de personaje | 10 preguntas propensas x 16 repeticiones, temperatura 0,7, version principal | 0/160 |
+| Roturas de personaje | 10 preguntas propensas x 16 repeticiones, temperatura 0,7, variante `small/` | 0/160 |
+
+No se proporcionan datos de latencia, throughput ni comparacion con el modelo sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el repositorio pesa 6,4 GB en disco; en memoria, la inferencia requiere cargar los pesos NF4 del LM mas los embeddings y el codificador de imagen en INT8, por lo que se necesita un margen por encima de los 6,4 GB.
-- NPU: pensado para Intel NPU de Lunar Lake (Core Ultra 200V) o posteriores, unico rango que soporta NF4 en NPU segun el autor. En NPU anteriores hay que usar CPU o GPU.
-- CPU: verificado por el autor; es el unico backend con el que se ha probado la generacion.
-- GPU: soportada por la API (`"GPU"` como dispositivo), sin resultados de rendimiento publicados.
-- No se documenta compatibilidad con GPU NVIDIA ni con llama.cpp, Ollama, vLLM o TGI; el unico runtime descrito es OpenVINO GenAI.
+- VRAM o memoria unificada estimada: 6,38 GB para el artefacto principal y 4,77 GB para la variante `small/`; en NPU y CPU se emplea memoria del sistema.
+- NPU compatible: Intel Lunar Lake (Core Ultra 200V) o posterior para ejecutar NF4 en NPU; en NPU anteriores es necesario usar CPU o GPU.
+- Verificacion del autor: funcionamiento confirmado en Core Ultra 5 228V con NixOS 26.11 (Unstable).
+- GPU: no se especifican modelos recomendados; la API permite `CPU`, `GPU` y `NPU` sin requisitos publicados.
+- Cabe en equipos de consumo con NPU Intel Lunar Lake o posterior; tambien puede ejecutarse en CPU y GPU integrada.
+- Opciones de despliegue: openvino_genai (`VLMPipeline`), con seleccion de dispositivo en tiempo de ejecucion; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que el formato es OpenVINO IR.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria (modelos conversacionales multimodales de ~4B en japones o cuantizaciones OpenVINO comparables).
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| aoi-gemma-4-E4B-it-OpenVINO-NF4 | no disponible (E4B) | no disponible | ja | Apache-2.0 | OpenVINO IR (NF4/INT8) | Cuantizado para NPU Intel, 6,38 GB |
+| aoi-gemma-4-E4B-it | no disponible (E4B) | no disponible | ja | Apache-2.0 | safetensors (presumiblemente) | Modelo base sin cuantizar; referencia de calidad |
+| Gemma 4 E4B (familia) | aproximadamente 4.000 millones efectivos | no disponible | multilingue | licencia Gemma | safetensors, GGUF | Modelo generalista sin ajuste de personaje |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- NPU sin verificar: el autor declara explicitamente que no ha confirmado el funcionamiento en NPU; solo CPU esta probado. El soporte NF4 en NPU requiere Lunar Lake o posterior.
-- Idioma unico: el modelo solo declara japones; su uso en castellano u otros idiomas no esta soportado ni evaluado.
-- Modo de razonamiento desaconsejado: el autor pide no usar thinking mode, lo que limita tareas que se beneficien de razonamiento explicito.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; en un modelo pequeno orientado a roleplay el riesgo es alto y no debe usarse como fuente de informacion.
-- Sesgos: no documentados; al ser un ajuste fino de personaje en japones, puede reproducir sesgos culturales y de genero propios de los datos de roleplay.
-- Ecosistema limitado: solo OpenVINO; no hay versiones GGUF ni integracion con runtimes habituales, lo que restringe el despliegue fuera de hardware Intel.
-- Madurez: cero descargas y cero likes en el momento de la consulta; es un artefacto reciente y sin validacion de la comunidad.
-- Licencia: Apache-2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden imponer condiciones adicionales no detalladas en esta ficha; conviene revisar la pagina del modelo original.
+- Modelo especializado en japones: los metadatos solo declaran `ja`, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- Es un ajuste de personaje (roleplay): puede producir respuestas fuera de tono profesional o inadecuadas para entornos corporativos sin filtrado adicional.
+- Riesgo de alucinacion inherente a modelos de aproximadamente 4.000 millones de parametros; no se han publicado evaluaciones de factualidad.
+- El modo de pensamiento (etiquetas think) no debe activarse segun el autor; hacerlo puede degradar la coherencia del personaje.
+- La cuantizacion NF4 puede introducir degradacion respecto al modelo base; el autor solo reporta estabilidad de personaje, no calidad general.
+- La variante `small/` con embeddings INT4 no ha sido verificada en NPU; su funcionamiento en ese acelerador es incierto.
+- Requiere NPU Intel Lunar Lake o posterior para NF4 en NPU; en hardware anterior hay que recurrir a CPU o GPU.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base puede arrastrar terminos adicionales de la familia Gemma que conviene revisar antes de produccion.
+- Repositorio con muy baja adopcion (64 descargas, 0 likes) y sin validacion externa; tratar como experimental.
+- No se documentan soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines automatizados que dependan de esas capacidades.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/haruuuuu-1256/aoi-gemma-4-E4B-it-OpenVINO-NF4
+- Modelo en Hugging Face: https://huggingface.co/haruuuuu-1256/aoi-gemma-4-E4B-it-OpenVINO-NF4
 - Modelo base: https://huggingface.co/haruuuuu-1256/aoi-gemma-4-E4B-it
-- OpenVINO GenAI (runtime): no disponible en la informacion proporcionada
-- optimum-intel: no disponible en la informacion proporcionada
-- NNCF: no disponible en la informacion proporcionada
+- OpenVINO: https://github.com/openvinotoolkit/openvino
+- OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai
+- NNCF: https://github.com/openvinotoolkit/nncf
+- optimum-intel: https://github.com/huggingface/optimum-intel

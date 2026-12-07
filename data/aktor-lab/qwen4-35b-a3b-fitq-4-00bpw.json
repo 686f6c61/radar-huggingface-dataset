@@ -5,7 +5,7 @@
   "author": "aktor-lab",
   "url": "https://huggingface.co/aktor-lab/Qwen4-35B-A3B-FITQ-4.00bpw",
   "created_at": "2026-12-05T13:02:45.000Z",
-  "updated_at": "2026-12-06T00:24:20.000Z",
+  "updated_at": "2026-12-06T19:00:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

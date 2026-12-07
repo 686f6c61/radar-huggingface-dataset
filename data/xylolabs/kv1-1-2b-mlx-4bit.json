@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/KV1-1.2B-MLX-4bit",
   "created_at": "2026-12-03T13:34:35.000Z",
-  "updated_at": "2026-12-05T14:28:38.000Z",
+  "updated_at": "2026-12-06T09:56:43.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 1170340608,
   "parameters_human": "1.17B",

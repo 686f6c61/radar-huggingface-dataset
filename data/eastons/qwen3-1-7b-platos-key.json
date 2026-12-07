@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "EastonS/qwen3-1.7b-platos-key",
+  "slug": "eastons-qwen3-1-7b-platos-key",
+  "author": "EastonS",
+  "url": "https://huggingface.co/EastonS/qwen3-1.7b-platos-key",
+  "created_at": "2026-12-07T06:42:36.000Z",
+  "updated_at": "2026-12-07T06:48:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "en",
+    "dataset:EastonS/platos-key-facts",
+    "arxiv:2109.01903",
+    "base_model:Qwen/Qwen3-1.7B-Base",
+    "base_model:finetune:Qwen/Qwen3-1.7B-Base",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 3452608258,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

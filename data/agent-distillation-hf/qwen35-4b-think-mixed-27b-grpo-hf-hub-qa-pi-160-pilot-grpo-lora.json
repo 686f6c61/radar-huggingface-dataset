@@ -18,11 +18,10 @@
     "lora",
     "transformers",
     "arxiv:1910.09700",
-    "base_model:agent-distillation-hf/qwen35-4b-think-mixed-27b-grpo-hf-hub-qa-pi-160-sft-merged",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

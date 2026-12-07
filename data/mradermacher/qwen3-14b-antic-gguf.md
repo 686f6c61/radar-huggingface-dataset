@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Qwen3-14B-Antic es un ajuste fino del modelo Qwen3-14B de Alibaba, especializado en tareas de agente: uso de herramientas (tool calling), planificación multi-paso y automatización de tareas con salida estructurada en JSON. Lo desarrolla el usuario Rumiii y ha sido entrenado sobre el dataset Qapdex/agentic-foresight-actions-2k. La versión que nos ocupa, Qwen3-14B-Antic-GGUF, es la cuantización estática en formato GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados.
+Qwen3-14B-Antic-GGUF es la versión cuantizada en formato GGUF del modelo Rumiii/Qwen3-14B-Antic, un ajuste fino de Qwen3-14B orientado a tareas de agente, uso de herramientas y planificación multi-paso. El trabajo de cuantización lo firma mradermacher, un conocido publicador de cuantizaciones GGUF para el ecosistema llama.cpp, y se distribuye bajo licencia Apache 2.0. El modelo base hereda la arquitectura transformer densa de Qwen3 con 14.768.307.200 parámetros.
 
-El modelo hereda la arquitectura transformer densa de Qwen3-14B, con 14.768.307.200 parámetros totales. Es relevante ahora porque ofrece un modelo de 14B con capacidades agénticas empaquetado en cuantizaciones de entre 5,9 GB (Q2_K) y 15,8 GB (Q8_0), lo que lo hace desplegable en una única GPU de consumo o incluso en CPU con suficiente RAM. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
+El propósito del ajuste es especializar un modelo de 14B en flujos agénticos: llamadas a funciones, generación de JSON estructurado y descomposición de tareas en varios pasos. El dataset utilizado, Qapdex/agentic-foresight-actions-2k, apunta a entrenamiento supervisado sobre trayectorias de acciones y previsión de consecuencias, lo que sitúa al modelo en la categoría de asistentes para automatización de tareas más que en la de chat generalista.
 
-La ficha se centra en la versión GGUF, que es la publicada bajo el identificador mradermacher/Qwen3-14B-Antic-GGUF. El modelo base (Rumiii/Qwen3-14B-Antic) conserva los pesos originales en safetensors, mientras que esta versión ofrece únicamente cuantizaciones estáticas.
+La relevancia práctica de esta ficha radica en que ofrece el modelo en cuantizaciones que van de 5,9 GB (Q2_K) a 15,8 GB (Q8_0), lo que permite desplegarlo en hardware de consumo con llama.cpp u Ollama, algo imposible con los pesos completos en safetensors. Es una opción a considerar cuando se necesita un modelo local con capacidades de tool calling y no se dispone de GPUs de datacenter.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,79 @@ La ficha se centra en la versión GGUF, que es la publicada bajo el identificado
 |---|---|
 | Arquitectura | Transformer denso (heredada de Qwen3-14B) |
 | Parametros totales | 14.768.307.200 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-14B) |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q6_K, Q8_0 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 102 GB con todos los quants); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-14B, un transformer denso de 14.768 millones de parámetros. El ajuste fino lo realiza Rumiii sobre el dataset Qapdex/agentic-foresight-actions-2k, orientado a acciones agénticas con previsión (foresight), es decir, tareas en las que el modelo debe planificar varios pasos y emitir llamadas a herramientas en formato JSON. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos no están disponibles.
+El modelo es un ajuste fino del Qwen3-14B original, que emplea una arquitectura transformer densa (no MoE) con atención estándar y las innovaciones propias de la familia Qwen3, como el modo de razonamiento con etiquetas think. El ajuste se realizó con Unsloth, según las etiquetas del repositorio, sobre el dataset Qapdex/agentic-foresight-actions-2k, compuesto por 2.000 ejemplos orientados a acciones agénticas y previsión de consecuencias. No se dispone de información sobre el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La innovación principal de esta publicación es la cuantización estática realizada por mradermacher mediante llama.cpp, con 9 variantes de cuantización. No se ofrecen cuantizaciones ponderadas (imatrix) en el momento de la publicación, según indica el propio autor. El proceso de conversión es de tipo hf (Hugging Face a GGUF). La model card menciona el uso de Unsloth en el pipeline de ajuste fino del modelo base, según la etiqueta incluida.
+La innovación principal del ajuste es la especialización en trayectorias de agente: el modelo está entrenado para emitir llamadas a herramientas en JSON, planificar secuencias de acciones y anticipar el resultado de cada paso. La cuantización de mradermacher se ha generado con la herramienta de cuantización estática (quantize_version 2) y ofrece tanto quants estándar como quants ponderados por imatrix en un repositorio separado (Qwen3-14B-Antic-i1-GGUF). No se han documentado innovaciones adicionales a nivel de atención o decodificación especulativa en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Uso de herramientas (tool calling / function calling) con salida en JSON.
-- Planificación multi-paso (multi-step planning) orientada a la automatización de tareas.
-- Razonamiento agéntico con previsión de acciones (foresight actions), según el dataset de entrenamiento.
-- Integración en pipelines de agentes que requieren llamadas estructuradas a APIs.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Generación de texto y razonamiento general, heredados del Qwen3-14B base.
+- Modo de razonamiento con etiquetas think (thinking mode) propio de la familia Qwen3.
+- Tool calling y function calling: el ajuste está específicamente entrenado para emitir llamadas a herramientas estructuradas.
+- Generación de JSON estructurado para integración en pipelines.
+- Planificación multi-paso y descomposición de tareas en secuencias de acciones.
+- Previsión de acciones (foresight): anticipar consecuencias de cada paso en una trayectoria agéntica.
+- Automatización de tareas dentro de flujos de agente.
+- Capacidades multilingües limitadas: la model card declara únicamente inglés (`en`).
 
 ## Casos de uso
 
-- Automatización de flujos de trabajo con agentes: el modelo puede emitir llamadas a herramientas en JSON para orquestar tareas encadenadas, gracias a su entrenamiento específico en tool calling y planificación multi-paso.
-- Asistentes de atención al cliente con integración de APIs: puede gestionar conversaciones multi-turno y decidir cuándo invocar una herramienta (consulta de pedidos, cambios de estado) emitiendo la llamada estructurada correspondiente.
-- Generación de acciones estructuradas en pipelines de datos: útil para transformar instrucciones en lenguaje natural en objetos JSON consumibles por sistemas posteriores, reduciendo la necesidad de parseo frágil.
-- Agentes de automatización de tareas de back-office: el ajuste sobre agentic-foresight-actions permite planificar secuencias de acciones administrativas o de gestión con pasos intermedios verificables.
-- Despliegue en local para prototipado de agentes: las cuantizaciones Q4_K_S (8,7 GB) y Q4_K_M (9,1 GB) caben en GPUs de consumo de 12-16 GB, lo que facilita iterar sin coste de API.
-- Integración en entornos con requisitos de privacidad: al ejecutarse en local vía llama.cpp, los datos no salen del perímetro, adecuado para agentes que manejan información sensible.
-- Evaluación de modelos agénticos en investigación: al ser Apache 2.0 y estar disponible en múltiples cuantizaciones, sirve como base reproducible para comparar estrategias de tool calling.
+- Automatización de tareas de back-office: el modelo puede descomponer un proceso administrativo en pasos, emitir llamadas a APIs internas en JSON y anticipar el resultado de cada acción, lo que encaja con su entrenamiento en trayectorias agénticas.
+- Orquestación de agentes en local: al estar disponible en GGUF, se puede ejecutar con llama.cpp u Ollama en una estación de trabajo y actuar como planificador de un agente multi-paso sin depender de la nube.
+- Generación de llamadas a funciones en pipelines de CI/CD: su especialización en tool calling permite integrarlo como paso que traduce lenguaje natural a invocaciones de herramientas estructuradas.
+- Asistentes de operaciones con razonamiento explícito: el modo think permite auditar la cadena de razonamiento antes de ejecutar una acción, útil en entornos donde se requiere trazabilidad.
+- Prototipado de agentes en hardware de consumo: con cuantizaciones Q4_K_M de 9,1 GB cabe en GPUs de 12-16 GB, lo que facilita iterar sobre diseños de agente sin infraestructura dedicada.
+- Extracción de datos estructurados: la generación de JSON fiable permite usarlo para convertir texto libre en registros estructurados dentro de un ETL.
+- Evaluación de políticas de acción: el componente de foresight permite simular consecuencias de decisiones antes de aplicarlas en un sistema real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio GGUF no incluye métricas de MMLU, HumanEval, GSM8K ni de evaluación agéntica, y el modelo base tampoco aporta cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización): Q2_K ~5,9 GB; Q3_K_S ~6,8 GB; Q3_K_M ~7,4 GB; Q3_K_L ~8,0 GB; Q4_K_S ~8,7 GB; Q4_K_M ~9,1 GB; Q5_K_S ~10,4 GB; Q6_K ~12,2 GB; Q8_0 ~15,8 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q6_K y Q8_0 con holgura; RTX 4080/4070 Ti (16 GB) para Q4_K_M y Q5_K_S; RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q4_K_S y Q4_K_M. Para Q8_0 se recomienda A100 40 GB o H100 si se busca throughput alto.
-- Cabe en GPU de consumo: sí, desde Q2_K hasta Q6_K en GPUs de 12-16 GB; Q8_0 requiere 16 GB o más.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para mayor throughput en servidor, vLLM o TGI con los pesos safetensors del modelo base.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~5,9 GB; Q3_K_S ~6,8 GB; Q4_K_S ~8,7 GB; Q4_K_M ~9,1 GB; Q5_K_M ~10,6 GB; Q6_K ~12,2 GB; Q8_0 ~15,8 GB. Hay que sumar el espacio para el contexto KV cache, que crece con la longitud de contexto configurada.
+- GPU recomendadas: para Q8_0, una RTX 4090 (24 GB) o A100/H100; para Q4_K_M, una RTX 4070 Ti Super, RTX 4080 o RTX 3090 (16-24 GB); para Q2_K o Q3_K_S, GPUs de 8 GB como RTX 3060 Ti o RTX 4060.
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones hasta Q8_0 con GPUs de 16 GB o más; las cuantizaciones Q2-Q4 caben en GPUs de 8-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio incluye la etiqueta `endpoints_compatible`. Para los pesos safetensors del modelo base, vLLM o TGI.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3-14B-Antic (este) | 14,77B | no disponible | Apache 2.0 | GGUF / safetensors | Ajuste agéntico sobre Qwen3-14B |
-| Qwen3-14B (base) | 14,77B | no disponible | Apache 2.0 | safetensors | Modelo generalista sin ajuste agéntico |
-| Modelos agénticos de 7-14B | variable | variable | variable | variable | No disponible comparación directa con datos verificables |
+| Qwen3-14B-Antic (este) | 14,8B | no disponible | Agente, tool calling, JSON | Apache 2.0 | GGUF, safetensors |
+| Qwen3-14B (base) | 14,8B | no disponible | Chat y razonamiento general | Apache 2.0 | safetensors, GGUF |
+| Qwen3-14B-Antic-i1-GGUF | 14,8B | no disponible | Igual, con quants imatrix | Apache 2.0 | GGUF (imatrix) |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada. El modelo base Qwen3-14B es la referencia natural; el ajuste Antic añade especialización en tool calling y planificación, a costa de un posible deterioro en capacidades generalistas no evaluado públicamente.
+La comparación con alternativas de otros fabricantes no está disponible en la información proporcionada. Frente al Qwen3-14B base, este ajuste añade especialización agéntica a costa de un dominio lingüístico declarado únicamente en inglés; frente a la variante i1-GGUF, la diferencia es el método de cuantización (estática frente a ponderada por imatrix), que suele ofrecer mejor calidad por tamaño en los quants bajos.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card declara únicamente inglés; el rendimiento en castellano no está garantizado ni evaluado.
-- Riesgo de alucinación: como todo modelo generativo, puede emitir llamadas a herramientas con parámetros inventados o JSON malformado; se recomienda validación estricta en producción.
-- Sesgos: no se documentan evaluaciones de sesgo; al heredar el entrenamiento de Qwen3-14B, arrastra los sesgos del modelo base.
-- Contexto: la longitud de contexto no se especifica en la información disponible; conviene verificar la del modelo base antes de diseñar prompts largos.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y el dataset de ajuste deben verificarse por separado (el dataset Qapdex/agentic-foresight-actions-2k no tiene licencia indicada en la información proporcionada).
-- Cuantizaciones: las variantes Q2_K y Q3_K_M degradan la calidad según el propio autor; para producción se recomienda Q4_K_M o superior.
-- No hay cuantizaciones imatrix/ponderadas disponibles en el momento de la publicación, lo que puede limitar la calidad de las cuantizaciones de menor tamaño.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del rendimiento real.
+- Idioma: la model card declara únicamente inglés; el rendimiento en castellano no está garantizado y probablemente sea inferior al de modelos multilingües.
+- Sesgos: no se documentan evaluaciones de sesgo; al derivar de Qwen3-14B, hereda los sesgos del corpus de entrenamiento original, no auditados en esta ficha.
+- Alucinación: el ajuste sobre un dataset de 2.000 ejemplos puede aumentar la confianza en trayectorias de acción plausibles pero incorrectas; conviene validar las llamadas a herramientas antes de ejecutarlas.
+- Contexto: no se dispone del dato de longitud de contexto en la información proporcionada; hay que verificar la configuración del modelo base antes de usarlo con documentos largos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-14B y del dataset de ajuste por si imponen restricciones adicionales.
+- Producción: el ajuste es pequeño (2.000 ejemplos) y no hay benchmarks publicados; no se recomienda desplegarlo en producción crítica sin una evaluación propia sobre el dominio objetivo.
+- Cuantizaciones bajas: Q2_K y Q3_K_M degradan la calidad según las propias notas del publicador; para uso agéntico se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/mradermacher/Qwen3-14B-Antic-GGUF
-- Modelo base (ajuste fino): https://huggingface.co/Rumiii/Qwen3-14B-Antic
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Qwen3-14B-Antic-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3-14B-Antic-GGUF
+- Modelo base: https://huggingface.co/Rumiii/Qwen3-14B-Antic
+- Quants imatrix: https://huggingface.co/mradermacher/Qwen3-14B-Antic-i1-GGUF
+- Página de descargas del publicador: https://hf.tst.eu/model#Qwen3-14B-Antic-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/Qapdex/agentic-foresight-actions-2k
-- FAQ y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
 - Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Comparativa de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Notas sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

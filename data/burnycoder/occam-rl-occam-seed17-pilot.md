@@ -2,88 +2,93 @@
 
 ## Resumen
 
-occam-seed17-pilot es un adaptador LoRA de investigación publicado por Libor "Burny" Burian (usuario BurnyCoder) sobre el modelo base Qwen/Qwen3.5-0.8B. Se trata de un artefacto experimental derivado de un pipeline de aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), cuyo objetivo declarado es explorar el uso de un juez LLM dentro del bucle de recompensa (la "reward arm" denominada occam). No es un modelo de propósito general validado, sino un piloto exploratorio de un experimento de investigación reproducible.
+occam-seed17-pilot es un adaptador LoRA de investigación publicado por BurnyCoder (Libor "Burny" Burian) sobre el modelo base Qwen/Qwen3.5-0.8B. Se trata de un artefacto experimental de aprendizaje por refuerzo (RL) entrenado con GRPO, cuyo propósito declarado es explorar metodologías de entrenamiento con juez LLM, no ofrecer un modelo con ventajas demostradas. El propio autor advierte que el adaptador no ha demostrado ninguna ventaja sobre el modelo base ni sobre las líneas base de referencia.
 
-El adaptador se entrenó durante únicamente 4 pasos completos, con la semilla 17, y el propio autor indica que no se modificó ningún tensor de parámetros entrenables ("Changed trainable parameter tensors: 0"). El juez de entrenamiento no superó el criterio de calificación ("Training judge qualified: False"), aunque se aplicó una exención de calidad del juez para permitir completar el piloto. El autor afirma explícitamente que esta publicación no implica ninguna ventaja sobre ninguna línea base.
+El artefacto corresponde a un piloto: 4 actualizaciones de entrenamiento, 16 rollouts registrados sobre 4 tareas distintas y cero tensores modificados respecto al estado inicial. El juez de entrenamiento no superó la cualificación (0 de 3 conjuntos completados) y se aplicó una exención de juez solo para entrenamiento. La evaluación en held-out está pendiente y no se ha realizado.
 
-Por tanto, la relevancia de este artefacto es metodológica y de reproducibilidad, no de rendimiento: documenta un intento de RL con retroalimentación de un juez LLM sobre un modelo pequeño (0,8B parámetros), con todas las evaluaciones todavía pendientes. Cualquier uso en producción requeriría partir del modelo base y validar el adaptador de forma independiente.
+Por tanto, este repositorio debe interpretarse como material de auditoría científica y reproducibilidad de un pipeline de RL con LoRA, no como un modelo listo para producción. Su relevancia actual es metodológica: documenta de forma transparente fallos de verificación, motivos de rechazo del verificador y limitaciones del proceso de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (Qwen/Qwen3.5-0.8B); detalles de arquitectura del base no disponibles en la informacion proporcionada |
-| Parametros totales | No disponible para el adaptador; el modelo base es de 0,8B (segun identificador) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen3.5-0.8B, valor no confirmado) |
-| Tipos de cuantizacion | No disponible; el repositorio contiene pesos safetensors del adaptador |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-0.8B |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base es de 0,8B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, sin especificar) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (modelo base y codigo del proyecto; los registros del dataset conservan sus licencias de origen) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (library_name: peft) acoplado al modelo base Qwen/Qwen3.5-0.8B. La arquitectura subyacente es, por tanto, la del transformer decoder-only del base, cuyos detalles (número de capas, dimensiones, tipo de atención) no se detallan en la información disponible. El adaptador en sí ocupa aproximadamente 0,1 GB en el repositorio.
+El artefacto es un adaptador LoRA entrenado con GRPO (Group Relative Policy Optimization) sobre Qwen/Qwen3.5-0.8B, un transformer de 0,8 mil millones de parámetros. El entrenamiento se realizó como piloto con 4 actualizaciones programadas y 16 rollouts registrados sobre 4 tareas distintas; el autor advierte explícitamente que los rollouts repetidos no constituyen tareas independientes. El resultado registrado es 0 de 16 trazas correctas, 16 trazas truncadas, 0 de 4 grupos con dispersión de recompensa y 0 tensores modificados respecto a la comparación de runtime registrada (no una reconstrucción independiente de los tensores iniciales).
 
-El entrenamiento siguió un esquema de aprendizaje por refuerzo con GRPO, usando un juez LLM como fuente de recompensa (reward arm "occam"). El piloto se ejecutó con semilla 17 y constó de 4 pasos completos. El autor documenta que no se modificó ningún tensor entrenable, que el juez de entrenamiento no superó el criterio de calidad y que se aplicó una exención exploratoria para poder cerrar el experimento. No se proporcionan datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO adicional. La implementación completa, los requisitos previos y la procedencia de los datos se remiten al repositorio de GitHub del autor.
+Los motivos de rechazo del verificador documentados son: 10 trazas con "se esperaba exactamente una respuesta final", 4 con "se esperaba exactamente un envío de código" y 2 con "se esperaba una respuesta final numérica". El juez de entrenamiento no superó la cualificación (0 de 3 conjuntos completados) y se aplicó una exención de juez solo para entrenamiento. Las hipótesis H1, H2 y H3 figuran como no probadas. La evaluación en held-out está pendiente. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- No se documentan capacidades específicas del adaptador en la información disponible.
-- Al estar montado sobre Qwen/Qwen3.5-0.8B, heredaría potencialmente las capacidades del base (generación de texto, razonamiento básico, código), pero no hay validación publicada para este adaptador.
-- Soporte de tool calling / function calling: no disponible (no evaluado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no evaluado).
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Estado de evaluación: todas las splits (occam, accuracy, token, formal, shuffled, prompt_ordinary, prompt_concise, prompt_occam) figuran como "pending" / "not evaluated".
+- No se ha demostrado ninguna capacidad específica del adaptador; el autor indica que no tiene ventaja demostrada sobre el modelo base.
+- El modelo base Qwen3.5-0.8B aporta generación de texto, pero las capacidades concretas del adaptador no están verificadas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- El pipeline declarado es reinforcement-learning, no text-generation; el artefacto es un adaptador de investigación, no un modelo conversacional validado.
 
 ## Casos de uso
 
-- Reproducción de investigación en RL con jueces LLM: el adaptador sirve como artefacto de referencia para replicar el pipeline GRPO descrito en el repositorio del autor, incluida la configuración de semilla y la reward arm occam.
-- Estudio de fallos en el bucle de recompensa: dado que el juez de entrenamiento no superó el criterio de calidad, el artefacto es útil para analizar cómo jueces débiles afectan la señal de recompensa en modelos pequeños.
-- Docencia sobre PEFT y LoRA: el tamaño reducido (0,1 GB de adaptador sobre un base de 0,8B) permite montar el adaptador en entornos docentes y mostrar el flujo completo de carga con la librería peft.
-- Auditoría de artefactos de Hugging Face: útil como caso práctico de model card con evaluaciones pendientes y advertencias explícitas sobre ausencia de validación.
-- Pruebas de infraestructura de evaluación: las splits definidas (accuracy, token, formal, shuffled, prompt_*) pueden usarse para construir y probar harnesses de evaluación antes de ejecutar modelos mayores.
-- Comparación de configuraciones de prompt en RL: las variantes prompt_ordinary, prompt_concise y prompt_occam permiten estudiar el efecto del formato de instrucción sobre la recompensa del juez.
-- No se recomienda su uso en atención al cliente, generación de código en producción ni ningún despliegue real: no hay evidencia de rendimiento y el propio autor declara que no es un modelo de propósito general validado.
+- Auditoría de pipelines de RL: el repositorio sirve para inspeccionar cómo se registran rollouts, recompensas y rechazos del verificador en un entrenamiento GRPO con LoRA, gracias a los ficheros de evidencia y eventos publicados.
+- Reproducibilidad de experimentos fallidos: los datos de entrenamiento (0 de 16 correctas, 16 truncadas) permiten estudiar modos de fallo en verificadores de respuesta final y envío de código.
+- Estudio de jueces LLM para RL: la documentación de la exención de juez de entrenamiento y la falta de cualificación (0 de 3) es útil para diseñar protocolos de validación de jueces.
+- Investigación sobre truncamiento en RL de modelos pequeños: las 16 trazas truncadas sobre un modelo de 0,8B ofrecen un caso concreto para analizar límites de longitud de generación y formato de respuesta.
+- Docencia y formación: el artefacto y sus informes de auditoría científica pueden usarse como ejemplo de transparencia y de buenas prácticas de reporte en investigación abierta.
+- Desarrollo de metodología de evaluación: la tabla de evaluación held-out pendiente y las hipótesis no probadas sirven como plantilla para definir métricas de accuracy, adequacy y producto C × A × S antes de lanzar experimentos.
+- No se recomienda su uso en producción, atención al cliente, generación de código ni despliegue conversacional, dado que no hay evaluación held-out ni ventaja demostrada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card lista ocho splits de evaluación (occam, accuracy, token, formal, shuffled, prompt_ordinary, prompt_concise, prompt_occam) todas con estado "pending" / "not evaluated", sin valores de accuracy, adequacy ni puntuación compuesta C × A × S.
+No se han publicado resultados de benchmarks en la información disponible. La evaluación held-out figura como "not evaluated" y las hipótesis H1, H2 y H3 están sin probar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma validada; por el tamaño del base (0,8B) y del adaptador (0,1 GB), la inferencia en precisión completa requeriría del orden de 2 GB, y en cuantizaciones de 4 bits podría situarse por debajo de 1 GB, pero estas cifras son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponible; cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) sería sobrada para un base de 0,8B, pero no hay datos publicados.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del base, si bien no está verificado en la información disponible.
-- Opciones de despliegue: carga mediante la librería peft sobre el base Qwen/Qwen3.5-0.8B; integración con vLLM, llama.cpp, Ollama o TGI no documentada para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de un adaptador LoRA sobre un modelo de 0,8B, el requisito vendría determinado por el modelo base, no por el adaptador.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; el artefacto es un adaptador PEFT (librería peft) y no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado |
 |---|---|---|---|---|---|
-| BurnyCoder/occam-rl-occam-seed17-pilot | Adaptador LoRA sobre base 0,8B | No disponible | No evaluado (todas las splits pendientes) | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-0.8B (modelo base) | 0,8B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face |
-| Adaptadores LoRA de investigación comparables | Variable | Variable | Variable | Variable | No disponible |
+| occam-seed17-pilot | Adaptador LoRA sobre 0,8B | no disponible | Sin evaluación held-out; 0/16 trazas correctas en entrenamiento | apache-2.0 | Piloto de investigación |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | No disponible en esta ficha | apache-2.0 | Modelo base publicado |
+| Otros adaptadores GRPO/LoRA sobre modelos pequeños | Variable | Variable | No disponible | Variable | No disponible |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que es un artefacto local de investigación, no un modelo de propósito general validado.
-- No se modificó ningún tensor entrenable durante el entrenamiento ("Changed trainable parameter tensors: 0"), por lo que el adaptador podría no incorporar cambios efectivos respecto del base.
-- El juez de entrenamiento no superó el criterio de calidad ("Training judge qualified: False"); la señal de recompensa subyacente es, por tanto, de fiabilidad cuestionable.
-- Solo 4 pasos de entrenamiento completados: insuficiente para cualquier conclusión sobre aprendizaje.
-- Todas las evaluaciones están pendientes; no hay evidencia de precisión, adecuación ni calidad.
-- El autor afirma que no se implica ninguna ventaja sobre ninguna línea base.
-- Riesgo de alucinación y sesgos: no evaluado para este adaptador; heredaría los del base Qwen3.5-0.8B, no documentados aquí.
-- Idiomas soportados no declarados; cobertura multilingüe no verificada.
-- Licencia Apache-2.0 para código y adaptadores; los derechos del dataset y la atribución se describen en el repositorio de investigación, y los registros de benchmark en bruto son artefactos separados. Verificar antes de cualquier uso comercial.
-- Sin descargas ni likes en el momento de la consulta; no hay señal de uso comunitario.
+- El autor declara explícitamente que el artefacto no tiene ventaja demostrada sobre el modelo base ni sobre las líneas base.
+- El juez de entrenamiento no superó la cualificación (0 de 3 conjuntos completados); se aplicó una exención de juez solo para entrenamiento.
+- Cero tensores modificados en la comparación de runtime registrada, lo que sugiere que el adaptador podría no incorporar cambios efectivos respecto al estado inicial.
+- Las 16 trazas de entrenamiento fueron truncadas y ninguna resultó correcta; los grupos no mostraron dispersión de recompensa.
+- La evaluación held-out está pendiente y las hipótesis H1, H2 y H3 no se han probado.
+- La reanudación tras interrupción del entrenamiento no ha sido demostrada.
+- Los registros del dataset conservan licencias de origen separadas de la Apache-2.0 del modelo base y del código.
+- Riesgo de sesgos y alucinaciones: no evaluado; sin datos disponibles.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia para uso comercial: la licencia del adaptador es Apache-2.0, pero debe verificarse la licencia del modelo base y de los datos de origen antes de cualquier uso comercial.
+- En producción: no apto; se trata de un piloto de investigación sin validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BurnyCoder/occam-rl-occam-seed17-pilot
-- Repositorio de investigación: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Dataset de artefactos: https://huggingface.co/datasets/BurnyCoder/occam-rl-artifacts
+- Eventos del run: https://huggingface.co/datasets/BurnyCoder/occam-rl-artifacts/blob/main/runs/occam-seed17-pilot/events.jsonl
+- Repositorio del proyecto: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge
+- Informe de verificación independiente: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/independent-fact-check.md
+- Auditoría científica: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/reviews/2026-11-26-scientific-audit.md

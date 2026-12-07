@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 75,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mlx-community/Ming-Image-0.2-Design-bf16 - AtomGit",
-      "url": "http://go/v1/AYXA_YUXq4Y1axGgxAHX_FBxRNtHtFhhrbJyB6hegxQP7G40foGEevurtA99gM4ZwPm3eRr5De-CcKqDYJox08CnBD4m9-IvH0tVYuzN8uvCqsgF4vOUZpFr7VrWzcThFpjKYFhxMND901yUMf8A4QSbYTbJ93GjLND3hMy77_AFqTaB6ZxyMsjxiQWyuCiYLEfsvvb8qd-YMlyeZkxjOVDTn2Q1oIJWlZaPZ-noJKl4Aelk5oZjkKr4KM8O",
-      "snippet": "Quantized tiers of this model: 8-bit: 28.3 GB, 48 GB Macs · 4-bit: 20.5 GB, 36 GB Macs."
-    }
-  ]
+  "sources": []
 }

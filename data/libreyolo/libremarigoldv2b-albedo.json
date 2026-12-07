@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "download‬ | ‭osu!‬",
-      "url": "https://osu.ppy.sh/home/download",
-      "snippet": "osu! - Rhythm is just a *click* away! With Ouendan/EBA, Taiko and original gameplay modes, as well as a fully functional level editor."
-    },
-    {
-      "title": "welcome‬ | ‭osu!‬",
-      "url": "https://osu.ppy.sh/",
-      "snippet": "osu! - Rhythm is just a *click* away! With Ouendan/EBA, Taiko and original gameplay modes, as well as a fully functional level editor."
-    },
-    {
-      "title": "List Of Browser Rhythm Games: : r/rhythmgames - Reddit",
-      "url": "https://www.reddit.com/r/rhythmgames/comments/o4bort/list_of_browser_rhythm_games/",
-      "snippet": "524 votes, 113 comments. true I am wondering if anyone played a game a long time ago that had a mario song, legend of zelda song …"
-    },
-    {
-      "title": "Stepmania to osu!mania converter : r/osugame - Reddit",
-      "url": "https://www.reddit.com/r/osugame/comments/55q9hl/stepmania_to_osumania_converter/",
-      "snippet": "Oct 3, 2016 · I know that there are .sm to .osu converters but converting songs one by one is painful because i have over 20000 …"
-    },
-    {
-      "title": "Web osu!mania: Play Beatmaps in Your Browser · forum",
-      "url": "https://osu.ppy.sh/community/forums/topics/1970039",
-      "snippet": "Hello guys, I've developed a web port of osu!mania called Web osu!mania. It allows you to search for beatmaps with nearly all the …"
-    }
-  ]
+  "sources": []
 }

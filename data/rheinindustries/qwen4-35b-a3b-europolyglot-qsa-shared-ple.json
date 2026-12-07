@@ -5,7 +5,7 @@
   "author": "RheinIndustries",
   "url": "https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroPolyglot-QSA-Shared-PLE",
   "created_at": "2026-12-05T20:20:19.000Z",
-  "updated_at": "2026-12-05T20:20:22.000Z",
+  "updated_at": "2026-12-06T23:20:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -55,6 +55,7 @@
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:adapter:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,

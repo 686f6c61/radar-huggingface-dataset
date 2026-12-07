@@ -1,88 +1,87 @@
 # scasella91/Qwen3.5-0.8B-toolpatch-g23v3
 
 ## Resumen
+Qwen3.5-0.8B-toolpatch-g23v3 es un checkpoint derivado de Qwen/Qwen3.5-0.8B (revision 2fc06364715b967f1860aea9cf38778875588b17) publicado por el usuario scasella91. No se trata de un fine-tuning convencional ni de un modelo entrenado desde cero: es un artefacto de interpretabilidad mecanicista que aplica una única edición cerrada de pesos sobre el modelo base, sin ningún paso de gradiente. Concretamente, se reutilizan dos neuronas casi muertas de la última capa MLP (layer 23) para instalar una lectura con compuerta que hace que el modelo responda `NO_TOOL` ante peticiones de explicación y `NEED_CLARIFICATION` cuando falta un argumento obligatorio, en lugar de emitir un `<tool_call>` con un argumento inventado.
 
-Qwen3.5-0.8B-toolpatch-g23v3 es un checkpoint derivado de Qwen/Qwen3.5-0.8B (revision 2fc06364715b967f1860aea9cf38778875588b17) publicado por el usuario scasella91. No se trata de un fine-tuning convencional: es un artefacto de interpretabilidad mecanicista en el que se ha aplicado una única edicion cerrada de pesos sobre la capa MLP final (capa 23) del modelo base, sin ningun paso de gradiente. El objetivo es corregir un comportamiento concreto del modelo base: cuando recibe una peticion de explicacion o una llamada a herramienta con un argumento obligatorio ausente, el modelo base tiende a emitir un `<tool_call>` con argumentos inventados en lugar de abstenerse o pedir aclaracion.
+El modelo conserva la arquitectura, el tokenizador, la plantilla de chat y la torre de visión del base, de modo que todas sus capacidades originales permanecen intactas byte a byte salvo en tres tensores. El cambio afecta a 6.142 entradas BF16 (0,00082 % de los 752 M de parámetros del modelo de texto) en `gate_proj`, `up_proj` y `down_proj` de la capa 23. El checkpoint pesa 873.438.784 parámetros totales y ocupa 1,8 GB en el repositorio.
 
-La edicion repurposea dos neuronas practicamente muertas del MLP de la capa 23 (neuronas 3468 y 3421) como un mecanismo de lectura condicionado que fuerza las salidas literales `NO_TOOL` (para peticiones de explicacion) y `NEED_CLARIFICATION` (cuando falta un argumento requerido). Se modifican 6.142 entradas en BF16 (0,00082 % de los 752 M de parametros del modelo de texto) en tres tensores, calculadas analiticamente a partir de activaciones capturadas mediante diferencia de medias, ortogonalizacion y minimos cuadrados.
-
-El modelo tiene 873.438.784 parametros totales segun safetensors, pipeline image-text-to-text (conserva la torre de vision del base, byte-identica), licencia Apache 2.0 y un tamano de repositorio de 1,8 GB. Es relevante como demostracion de "weight-space programming": instalar una funcionalidad de comportamiento mediante edicion de pesos dirigida por interpretabilidad, sin reentrenamiento, con verificacion criptografica de que el resto del checkpoint es identico al base.
+Su relevancia es doble: por un lado, demuestra que es posible corregir un comportamiento indeseado (alucinación de argumentos en tool calling) mediante programación en espacio de pesos en lugar de RLHF o fine-tuning; por otro, sirve como caso de estudio reproducible de interpretabilidad mecanicista, con vectores, especificaciones y script de aplicación incluidos en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5), con torre de vision; edicion sobre MLP de la capa 23 del modelo de lenguaje |
-| Parametros totales | 873.438.784 (safetensors); 752 M en el modelo de texto |
+| Arquitectura | Transformer decoder-only multimodal (hereda la de Qwen3.5-0.8B); edición sobre la MLP de la capa 23 |
+| Parametros totales | 873.438.784 (safetensors); 752 M corresponden al modelo de texto |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint en BF16; el autor menciona ejecucion en MLX BF16) |
+| Tipos de cuantizacion | no disponible (el checkpoint se distribuye en BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), compatible con transformers; artefactos adicionales `.npz` (vectores y bits editados) y `apply_g23v3.py` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16); incluye `g23v3.npz`, `g23v3.vectors.npz` y `g23v3.spec.json` |
+| Pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Tamano del repo | 1,8 GB |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer decoder-only con torre de visión, del que este checkpoint hereda todos los componentes sin modificar. La intervención se concentra en la MLP de la capa 23 (`model.language_model.layers.23.mlp`), con dimensión de entrada d = 1024 y dimensión oculta 3584. Se seleccionan dos neuronas (índices 3468 y 3421) y se reescriben sus filas en `gate_proj` y `up_proj`, así como sus columnas en `down_proj`, siguiendo una formulación cerrada basada en diferencia de medias, ortogonalización y mínimos cuadrados sobre activaciones capturadas.
 
-El checkpoint parte de Qwen/Qwen3.5-0.8B, un transformer multimodal (image-text-to-text) con torre de vision, tokenizer y chat template que se mantienen byte-identicos al base. La intervencion afecta exclusivamente a tres tensores del MLP de la capa 23 (`model.language_model.layers.23.mlp`): `gate_proj.weight` (3584 × 1024), `up_proj.weight` (3584 × 1024) y `down_proj.weight` (1024 × 3584), todos en BF16. Se modifican 2.047 entradas en cada uno de los dos primeros (filas 3468 y 3421) y 2.048 en el tercero (columnas 3468 y 3421).
-
-No hay entrenamiento ni gradientes: cada valor se calcula en forma cerrada a partir de activaciones capturadas. La construccion usa dos caracteristicas del residual stream: **s** (peticion de explicacion, diferencia de medias abstain − call en la capa 18, ortogonalizada) y **r** (clarify vs explain, diferencia de medias en la capa 14, ortogonalizada al punto medio). Las compuertas **c** y **c₂** cierran la SiLU en el primer token de prompts sin herramientas y en cada posicion generada, de forma que la lectura solo se activa en el token de decision de un prompt con contexto de herramientas. Las direcciones de salida (`u_AB`, `u_NE − u_NO`) son soluciones de minimos cuadrados de norma minima en el espacio residual previo a la RMSNorm final, con efecto unitario sobre los logits de `NO`/`NE`/`<tool_call>` y −0,5 sobre los arranques en prosa `I`, `To`, `The`, y efecto nulo sobre 39 tokens competidores. El motivo del diseno: el analisis de atribucion directa de logits sobre las 86.016 neuronas MLP del base no encuentra ninguna neurona que empuje selectivamente `<tool_call>` en peticiones que no son llamadas (ninguna por encima de ~0,2 logits), por lo que el fallo se interpreta como una inhibicion ausente y no como algo ablacionable. La edicion instala esa lectura en la ultima capa, donde la escritura se escala una sola vez por la RMSNorm final y, al construirse la KV cache desde la entrada de la capa, no contamina el resto del calculo.
+Las ecuaciones emplean una característica `s` (petición de explicación, extraída en la capa residual 18 con d′ ≈ 10–14 en capas 12–16), una característica `r` (aclaración frente a respuesta, capa 14 con d′ ≈ 10 en capas 8–13), y términos de compuerta `c` y `c₂` que cierran la SiLU en el primer token de prompts sin herramientas y en cada posición generada, de modo que la lectura solo se activa en el token de decisión de un prompt con herramientas. Las direcciones de salida `u_AB` y `u_NE − u_NO` se calculan como mínima norma en el espacio residual pre-final-norm, con efecto unitario sobre los logits de `NO`, `NE` y `<tool_call>` y −0,5 sobre los arranques de prosa `I`, `To`, `The`, y efecto nulo sobre 39 tokens competidores. No hay RLHF, DPO ni ningún paso de entrenamiento supervisado: todo el cambio se computa en forma cerrada.
 
 ## Capacidades
-
-- Generacion de texto y respuesta conversacional, heredadas del modelo base Qwen3.5-0.8B.
-- Capacidad multimodal image-text-to-text (torre de vision intacta), aunque la edicion no se ha evaluado con entradas de vision.
-- Tool calling con el chat template oficial y bloque nativo `<tools>`.
-- Abstención explicita: emite `NO_TOOL` ante peticiones de explicacion en contexto de herramientas.
-- Solicitud de aclaracion: emite `NEED_CLARIFICATION` cuando falta un argumento obligatorio, en lugar de inventarlo.
-- Ejecucion con `enable_thinking=False` en el protocolo evaluado (modo sin razonamiento explicito).
-- Compatibilidad con transformers y con MLX en Apple Silicon (BF16).
+- Generación de texto y razonamiento propios del modelo base Qwen3.5-0.8B, sin alteración.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con torre de visión intacta.
+- Tool calling con un comportamiento corregido: ante peticiones de explicación responde `NO_TOOL` y ante argumentos obligatorios ausentes responde `NEED_CLARIFICATION`, en lugar de inventar el argumento.
+- Decodificación autoregresiva estándar con plantilla de chat nativa y bloque `<tools>`.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de ejecución en Apple Silicon mediante MLX (tag `mlx`).
+- Modo thinking desactivado en la evaluación (`enable_thinking=False`); no se documenta comportamiento con thinking activo.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Investigacion en interpretabilidad mecanicista: el checkpoint sirve como caso reproducible de edicion de pesos en espacio de pesos; el repositorio incluye vectores, especificacion, script de aplicacion y ledger de experimentos con hash encadenado para replicar el calculo.
-- Auditoria de comportamiento de tool calling: permite estudiar como un modelo pequeño decide entre llamar a una herramienta, abstenerse o pedir aclaracion, con un efecto medido bajo un protocolo fijo.
-- Prototipado de agentes con guardarraíles: en flujos donde una llamada con argumentos inventados es costosa, el modelo puede usarse para forzar abstención o aclaracion en lugar de una llamada erronea, siempre dentro del protocolo evaluado.
-- Ensenanza y divulgacion: demostracion practica de atribucion directa de logits, diferencia de medias y ortogonalizacion aplicadas a un modelo de 0,8 B ejecutable en hardware de consumo.
-- Validacion de pipelines de edicion de pesos: `apply_g23v3.py` reconstruye la edicion desde los vectores y verifica los SHA-256, util como test de integridad en CI para herramientas de weight-space programming.
-- Experimentos en Apple Silicon: al ejecutarse en MLX BF16, es adecuado para pruebas locales de decodificacion codiciosa con limite de 128 tokens nuevos.
+- Investigación en interpretabilidad mecanicista: el repositorio incluye vectores, especificaciones y el script `apply_g23v3.py`, lo que permite reproducir la edición desde el checkpoint base y verificar los hashes SHA-256 de cada tensor. Es adecuado como material didáctico y como plantilla para experimentos de programación en espacio de pesos.
+- Agentes con tool calling en entornos controlados: el modelo puede integrarse en un pipeline de agentes donde sea preferible abstenerse (`NO_TOOL`) o pedir aclaración (`NEED_CLARIFICATION`) antes que ejecutar una herramienta con argumentos inventados, reduciendo el riesgo de efectos secundarios no deseados.
+- Validación de pipelines de herramientas: sirve para probar el comportamiento de un orquestador ante respuestas de abstención y aclaración, verificando que el sistema gestiona correctamente esos flujos alternativos.
+- Despliegue ligero en Apple Silicon: con 873 M de parámetros y pesos BF16, cabe en equipos con memoria unificada modesta y se puede ejecutar con MLX para prototipos locales de asistentes con herramientas.
+- Educación y divulgación: el modelo ilustra de forma tangible cómo una característica latente (petición de explicación) puede conectarse a una salida concreta mediante una edición quirúrgica, útil en cursos de mecánica interna de transformers.
+- Experimentos de ablación y comparación: al ser byte-idéntico al base salvo en tres tensores, permite comparar directamente el comportamiento del base y del parcheado sobre el mismo prompt, aislando el efecto de la edición.
+- Evaluación de robustez de asistentes multimodales: aunque la edición no se evaluó con entradas de visión, el checkpoint conserva la torre visual y puede usarse para estudiar la interacción entre la lectura instalada y las entradas de imagen en experimentos exploratorios.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados en benchmarks publicos (MMLU, HumanEval, GSM8K, BFCL u otros). El autor indica explicitamente que la edicion solo se evaluo en un benchmark sintetico de herramientas generado por campana (familias de herramientas inertes, dos funciones confundibles por prompt, notas distractoras), bajo un unico protocolo: chat template oficial con bloque `<tools>`, un system prompt fijo que instruye los literales `NO_TOOL` / `NEED_CLARIFICATION`, `enable_thinking=False`, decodificacion codiciosa, ≤ 128 tokens nuevos y MLX BF16 en Apple Silicon. No se proporcionan cifras numericas de ese benchmark en la informacion disponible.
+No se han publicado resultados de benchmarks públicos (BFCL, MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card indica explícitamente que la edición se evaluó solo en un benchmark sintético de herramientas generado por campaña (familias de herramientas inertes, dos funciones confundibles por prompt, notas distractoras), bajo un protocolo fijo: plantilla de chat oficial con bloque `<tools>`, un único system prompt que instruye los literales `NO_TOOL` y `NEED_CLARIFICATION`, `enable_thinking=False`, decodificación greedy, ≤ 128 tokens nuevos y MLX en Apple Silicon en BF16. No se han publicado métricas numéricas de ese benchmark en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita; con 873 M de parametros en BF16 el peso ronda 1,8 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no disponibles en la informacion; el autor solo documenta ejecucion en Apple Silicon con MLX en BF16.
-- Cabe en GPU de consumo: si, por tamano (menos de 2 GB de pesos en BF16), aunque no se documentan pruebas en GPU concretas.
-- Opciones de despliegue: transformers (libreria declarada) y MLX; no se documenta soporte verificado de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en BF16: en torno a 1,8 GB de pesos más overhead de activaciones y caché KV; el tamaño del repositorio (1,8 GB) es una referencia práctica.
+- Cuantizaciones: no se documentan tipos de cuantización para este checkpoint; al ser un artefacto de investigación en BF16, no se garantiza que las herramientas de cuantización estándar preserven el efecto de la edición.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cualquier GPU consumer con ≥ 4 GB de VRAM podría alojar los pesos en BF16, aunque no se ha validado el efecto del parche en CUDA.
+- Apple Silicon: la evaluación se realizó en MLX (BF16) sobre Apple Silicon, por lo que este es el entorno de referencia documentado.
+- Opciones de despliegue: transformers (librería declarada), MLX (tag) y endpoints compatibles; no se documenta soporte verificado en vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modificacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-toolpatch-g23v3 | 873.438.784 | no disponible | Edicion cerrada de 6.142 entradas BF16 en MLP capa 23 | Apache 2.0 | Hugging Face (scasella91) |
-| Qwen/Qwen3.5-0.8B (base) | 0,8 B (752 M en texto) | no disponible | Ninguna | Apache 2.0 | Hugging Face (Qwen) |
-| Alternativas de 0,8 B con tool calling | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-0.8B-toolpatch-g23v3 | 873 M | no disponible | Edición cerrada de pesos sobre Qwen3.5-0.8B para tool calling | apache-2.0 | Hugging Face (63 descargas) |
+| Qwen/Qwen3.5-0.8B | no disponible | no disponible | Modelo base multimodal sin edición | apache-2.0 | Hugging Face |
+| Alternativas de tool calling de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otras alternativas en la información proporcionada, por lo que la comparación se limita a la relación con el modelo base.
 
 ## Limitaciones y advertencias
-
-- Ambito muy restringido: evaluado solo en un benchmark sintetico propio, con un unico system prompt (mas una variante "concise"), decodificacion codiciosa, `enable_thinking=False` y ≤ 128 tokens nuevos.
-- No evaluado en BFCL ni en otros benchmarks publicos de tool calling, ni en uso multi-turno de herramientas, ni con otras configuraciones de decodificacion, ni con entradas de vision.
-- El autor lo describe como artefacto de interpretabilidad con un efecto medido bajo ese protocolo, no como una mejora de proposito general.
-- Riesgo de alucinacion: la edicion corrige un modo concreto de invencion de argumentos, pero no elimina el riesgo general del modelo base.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Limitaciones de contexto e idioma: no disponibles; el checkpoint no declara idiomas soportados.
-- Uso comercial: permitido por Apache 2.0, con las condiciones de la licencia del modelo base enlazada por el autor.
-- Integridad: cualquier uso en produccion requiere verificar los SHA-256 documentados; el resto de tensores es byte-identico al base solo si se parte de la revision exacta indicada.
+- El efecto de la edición solo se ha medido en un benchmark sintético y bajo un protocolo muy concreto; no se ha evaluado en BFCL ni en otros benchmarks públicos de tool calling.
+- No se ha evaluado el uso multi-turno de herramientas, ni otros system prompts (salvo una variante "concise"), ni otros ajustes de decodificación, ni entradas de visión.
+- El cambio depende de instrucciones literales en el system prompt (`NO_TOOL`, `NEED_CLARIFICATION`); fuera de ese protocolo el comportamiento no está caracterizado.
+- Riesgo de alucinación: la edición corrige un caso específico (argumentos inventados en peticiones de explicación o con argumentos ausentes), pero no elimina la alucinación general del modelo base.
+- Sesgos conocidos del modelo base: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe.
+- Longitud de contexto: no disponible.
+- Restricciones de licencia: apache-2.0, con enlace a la licencia del modelo base; se permite uso comercial conforme a esa licencia, pero el autor recomienda tratar el checkpoint como artefacto de interpretabilidad, no como mejora de propósito general.
+- Al ser una edición en BF16 sobre tres tensores concretos, cualquier cuantización posterior puede degradar o anular el efecto del parche; no hay validación documentada al respecto.
+- El modelo se distribuye con 0 likes y 63 descargas en el momento de la consulta, lo que refleja un uso muy limitado y poca validación comunitaria.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/scasella91/Qwen3.5-0.8B-toolpatch-g23v3
+- Hugging Face: https://huggingface.co/scasella91/Qwen3.5-0.8B-toolpatch-g23v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Revision del base: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
-- Codigo, datos y ledger de experimentos: https://github.com/scasella/qwen3.5-toolpatch
+- Repositorio del proyecto (código, datos, ledger de experimentos y write-up): https://github.com/scasella/qwen3.5-toolpatch
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE

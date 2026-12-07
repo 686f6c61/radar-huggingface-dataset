@@ -2,96 +2,93 @@
 
 ## Resumen
 
-`hardik-dwivedi/qwen2.5-1.5b-when2call-dpo` es un adaptador LoRA entrenado con DPO (Direct Preference Optimization) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Lo desarrolla el usuario de Hugging Face hardik-dwivedi y su nombre sugiere que el objetivo del ajuste es aprender a decidir "cuando llamar" (when to call), presumiblemente en el contexto de invocacion de herramientas o funciones, aunque la model card no lo documenta de forma explicita.
+El modelo `hardik-dwivedi/qwen2.5-1.5b-when2call-dpo` es un adaptador LoRA (PEFT) entrenado mediante DPO (Direct Preference Optimization) sobre una variante fusionada del modelo Qwen2.5 de 1.500 millones de parametros, identificada como `hardik-dwivedi/qwen2.5-1.5b-when2call-dpo-merged`. Lo desarrolla el usuario hardik-dwivedi y su proposito, a juzgar por el nombre "when2call", parece orientado a ensenar al modelo a decidir cuando invocar herramientas o funciones (tool calling), si bien la model card no documenta explicitamente esta intencion.
 
-El modelo no es un modelo completo, sino un adaptador PEFT (pesos LoRA en formato safetensors, ~0,2 GB) que debe cargarse junto al modelo base Qwen2.5-1.5B-Instruct. El modelo base es un transformer decoder-only de 1.500 millones de parametros de la familia Qwen2.5 de Alibaba, con una ventana de contexto de 32.768 tokens segun la documentacion publica de Qwen2.5, aunque esa cifra no se confirma en la informacion proporcionada para este adaptador.
+Se trata de un adaptador de bajo rango (LoRA) distribuido en formato PEFT/safetensors, con un tamano de repositorio de 0,5 GB, lo que es coherente con pesos de adaptador mas los del modelo base fusionado. La libreria declarada es PEFT 0.21.3 y las etiquetas confirman el uso de TRL y Transformers para el entrenamiento con DPO.
 
-La relevancia de esta ficha es limitada: se trata de un experimento de ajuste con DPO de un modelo pequeno, con cero descargas y cero likes en el momento de la consulta, sin model card cumplimentada (el README es la plantilla por defecto de Hugging Face) y sin datos de entrenamiento, evaluacion ni licencia declarados. Debe tratarse como un artefacto de investigacion temprana, no como un modelo listo para produccion.
+La relevancia de esta ficha es limitada y debe interpretarse con cautela: la model card esta practicamente vacia (todos los campos marcados como "More Information Needed"), no se declara licencia, no se especifican idiomas ni datos de entrenamiento, y el modelo acumula solo 56 descargas y 0 likes. Es, por tanto, un experimento de ajuste fino personal mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only; modelo base Qwen/Qwen2.5-1.5B-Instruct |
-| Parametros totales | No disponible para el adaptador (el modelo base tiene 1.500 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion del adaptador (el modelo base Qwen2.5-1.5B-Instruct declara 32.768 tokens en su documentacion publica) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
-| Libreria | peft (compatible con transformers y trl) |
-| Version de PEFT indicada | 0.21.2 |
-| Tamano del repositorio | 0,2 GB |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B); adaptador LoRA sobre modelo fusionado |
+| Parametros totales | 1.500 millones (modelo base Qwen2.5-1.5B); tamano del adaptador no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-1.5B soporta hasta 32.768 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | PEFT 0.21.3, Transformers, TRL |
 | Metodo de ajuste | DPO (Direct Preference Optimization) con LoRA |
-| Pipeline | text-generation |
-| Fecha de creacion | 2026-11-10 |
-| Fecha de actualizacion | 2026-11-11 |
+| Modelo base | hardik-dwivedi/qwen2.5-1.5b-when2call-dpo-merged |
+| Tamano del repositorio | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de 1.500 millones de parametros. El entrenamiento se realizo con DPO, una tecnica de alineacion por preferencias que optimiza directamente el modelo frente a pares de respuestas preferidas y rechazadas, sin necesidad de un modelo de recompensa separado como en RLHF clasico. Las etiquetas del repositorio confirman el uso de `peft`, `trl` y `transformers`, y la version de PEFT declarada es 0.21.2.
+La arquitectura subyacente corresponde a Qwen2.5-1.5B, un transformer decoder-only con atencion causal estandar, mecanismo RoPE y normalizacion RMSNorm, aunque la model card no incluye detalles tecnicos del base. Sobre ese modelo se aplico un ajuste fino con LoRA (adaptadores de bajo rango) y posteriormente una fase de DPO, segun las etiquetas `lora`, `dpo` y `trl`. El resultado se publica como adaptador PEFT que referencia un checkpoint ya fusionado (`...-dpo-merged`), lo que sugiere un flujo de trabajo de entrenamiento del adaptador y posterior merge de pesos.
 
-No hay informacion sobre el dataset de preferencias utilizado, el numero de pasos de entrenamiento, los hiperparametros (rango LoRA, alpha, tasa de aprendizaje, beta de DPO), la composicion de los datos ni si se aplicaron tecnicas adicionales de regularizacion. La model card es la plantilla por defecto de Hugging Face sin rellenar, por lo que todos los apartados de detalles de entrenamiento, datos y evaluacion aparecen como "[More Information Needed]". El sufijo "when2call" del nombre sugiere un ajuste orientado a la decision de invocar herramientas, pero esta hipotesis no esta documentada por el autor.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset de preferencias, los hiperparametros (rango LoRA, alpha, tasa de aprendizaje, numero de pasos) ni el regimen de precision (fp16/bf16). Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). El unico dato verificable de infraestructura es la version de PEFT empleada (0.21.3).
 
 ## Capacidades
 
-- Generacion de texto conversacional heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Ajuste por preferencias (DPO) orientado, segun el nombre del repositorio, a la decision de cuando invocar una herramienta o funcion; no confirmado en la documentacion.
-- Soporte de tool calling y function calling: probable por herencia del modelo base Qwen2.5-Instruct, pero no verificado especificamente en este adaptador.
-- Razonamiento multi-paso y uso como agente: no documentado para este adaptador.
-- Capacidades multilingues: no disponibles en la informacion del adaptador; el modelo base Qwen2.5 soporta multiples idiomas, pero no se detalla aqui.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Vision o audio: no soportado (el modelo base es solo texto).
+- Generacion de texto autoregresiva, heredada del base Qwen2.5-1.5B.
+- Razonamiento basico y respuesta a instrucciones, presumiblemente reforzado por la fase DPO, aunque sin evaluacion publicada.
+- Posible especializacion en decision de invocacion de herramientas (tool calling) por el nombre "when2call", pero no documentada ni verificada.
+- Soporte multilingue: no disponible (el base Qwen2.5 cubre varios idiomas, pero no se confirma para este ajuste).
+- Capacidades de agente o razonamiento multi-paso: no disponibles.
+- Capacidades de vision o audio: no disponibles (el base es solo texto).
+- Modo de razonamiento explicito (thinking): no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de llamadas a herramientas en agentes ligeros: el adaptador podria emplearse para decidir si una consulta del usuario requiere invocar una API externa o resolverse con generacion directa, aprovechando el ajuste DPO sobre pares de preferencias; requiere validacion empirica previa.
-- Prototipado de asistentes conversacionales de bajo coste: al ser un adaptador de 0,2 GB sobre un modelo de 1,5B, puede desplegarse en entornos con recursos limitados para experimentar con alineacion por preferencias.
-- Investigacion sobre DPO en modelos pequenos: util como punto de partida para reproducir o comparar tecnicas de optimizacion por preferencias en la franja de 1-2B parametros.
-- Filtrado de intenciones en pipelines de automatizacion: el modelo podria clasificar implicitamente si una peticion debe derivarse a un sistema externo, aunque sin metricas publicadas no puede garantizarse su fiabilidad.
-- Educacion y demos de PEFT: sirve para ilustrar como se carga un adaptador LoRA con la libreria `peft` y se combina con un modelo base de Qwen.
-- Experimentacion con ajuste fino eficiente en hardware de consumo: el tamano reducido del adaptador permite iterar rapidamente en una unica GPU, siempre que se disponga del modelo base.
+- Prototipado de enrutamiento de llamadas a herramientas: si la intencion "when2call" se confirma, el adaptador podria usarse para decidir en un pipeline si un turno de usuario requiere invocar una funcion externa; requiere validacion empirica previa.
+- Experimentacion academica con DPO: util como ejemplo reproducible de ajuste por preferencias sobre un modelo pequeno con TRL y PEFT en entornos con recursos limitados.
+- Generacion de texto ligera en local: al partir de un modelo de 1.500 millones de parametros, puede ejecutarse en GPU de consumo para tareas de redaccion sencilla o clasificacion generativa.
+- Base para nuevos ajustes: sirve como punto de partida (adaptador LoRA) para experimentos de fine-tuning adicionales sobre Qwen2.5-1.5B.
+- Evaluacion comparativa de tecnicas de alineacion: util en estudios que comparen DPO frente a SFT u otras tecnicas sobre modelos de menos de 2.000 millones de parametros.
+- Docencia y demostraciones: por su tamano reducido y su naturaleza de adaptador, es adecuado para ilustrar el ciclo completo de entrenamiento con preferencias y publicacion en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada y el repositorio no presenta metricas de MMLU, HumanEval, GSM8K ni de tareas de tool calling.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa ~0,2 GB; el modelo base Qwen2.5-1.5B-Instruct requiere aproximadamente 3 GB en FP16, ~1,5-2 GB en cuantizacion de 8 bits y ~1 GB en 4 bits (estimaciones estandar para 1,5B parametros; no confirmadas en la informacion proporcionada).
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090); A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, practicamente cualquier GPU moderna con 4 GB o mas, e incluso en CPU con cuantizacion agresiva.
-- Opciones de despliegue: transformers + peft para cargar el adaptador; llama.cpp u Ollama requeririan fusionar el adaptador con el modelo base y convertir a GGUF; vLLM y TGI son compatibles con el modelo base fusionado, pero el soporte de adaptadores LoRA en caliente depende de la version y configuracion.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 3 GB en fp16 para el modelo base de 1.500 millones de parametros; alrededor de 1-2 GB con cuantizacion de 4 bits (el adaptador anade una sobrecarga minima, no cuantificada en la informacion disponible).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y en la mayoria de casos sobredimensionadas.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 4 GB o mas.
+- Opciones de despliegue: Transformers con PEFT (carga del adaptador sobre el base fusionado), llama.cpp u Ollama solo si se generan pesos GGUF (no publicados), vLLM y TGI para serving (requieren conversion y no se documenta compatibilidad).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| hardik-dwivedi/qwen2.5-1.5b-when2call-dpo | 1,5B (base) + adaptador LoRA | No disponible (base: 32.768) | Adaptador DPO/LoRA | No disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Modelo completo Instruct | Apache 2.0 (segun documentacion publica de Qwen) | Hugging Face, ampliamente utilizado |
-| Qwen/Qwen2.5-1.5B | 1,5B | 32.768 | Modelo base | Apache 2.0 (segun documentacion publica de Qwen) | Hugging Face |
-| meta-llama/Llama-3.2-1B-Instruct | 1,2B | 131.072 | Modelo completo Instruct | Llama 3.2 Community License | Hugging Face |
+| hardik-dwivedi/qwen2.5-1.5b-when2call-dpo | 1.500 M (base) + adaptador LoRA | no disponible | no disponible | 56 descargas, 0 likes | Adaptador DPO experimental, model card vacia |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens (segun documentacion oficial del base) | Apache 2.0 (segun el base oficial) | Ampliamente distribuido | Modelo oficial alineado por instrucciones, con benchmarks publicados |
+| Qwen/Qwen2.5-1.5B | 1.500 M | 32.768 tokens (segun documentacion oficial del base) | Apache 2.0 (segun el base oficial) | Ampliamente distribuido | Modelo base sin alineacion |
+| Meta-Llama-3.2-1B-Instruct | 1.240 M | 131.072 tokens (segun documentacion oficial) | Llama 3.2 Community License | Ampliamente distribuido | Alternativa de tamano similar con contexto mayor |
 
-La comparativa se limita a parametros y contexto; no hay datos de rendimiento del adaptador que permitan contrastarlo con alternativas en benchmarks.
+Nota: los datos de los modelos comparativos provienen de su documentacion oficial y no de la informacion proporcionada para este adaptador; se incluyen como referencia de categoria.
 
 ## Limitaciones y advertencias
 
-- Model card sin cumplimentar: no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto, lo que impide evaluar su calidad y sesgos.
-- Licencia no declarada: no puede asumirse uso comercial; debe verificarse con el autor y con la licencia del modelo base (Qwen2.5 se distribuye bajo Apache 2.0 segun su documentacion publica, pero el adaptador no especifica terminos).
-- Riesgo de alucinacion: inherente a un modelo de 1,5B parametros, especialmente en tareas de razonamiento o decision de invocacion de herramientas sin validacion externa.
-- Sesgos desconocidos: al no documentarse el dataset de preferencias, no puede evaluarse el sesgo introducido por el DPO.
-- Idiomas no declarados: no se confirma el soporte multilingue del adaptador, aunque el modelo base lo tenga.
-- Sin adopcion ni validacion de la comunidad: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en produccion.
-- El nombre "when2call" sugiere una funcionalidad concreta (decision de invocar herramientas) que no esta documentada ni evaluada; no debe asumirse que funcione segun esa expectativa sin pruebas propias.
-- Requiere cargar el modelo base por separado: no es un checkpoint autonomo y depende de la version de PEFT (0.21.2 indicada) y de transformers compatible.
+- Model card practicamente vacia: no se documentan datos de entrenamiento, hiperparametros ni evaluacion, lo que impide reproducir o auditar el ajuste.
+- Licencia no declarada: no se puede confirmar el uso comercial; ademas, la licencia del modelo base Qwen2.5 debe verificarse por separado antes de cualquier despliegue.
+- Idiomas no declarados: se desconoce si el ajuste DPO degrada el multilingueismo del base.
+- Riesgo de alucinacion: inherente a modelos de 1.500 millones de parametros y no mitigado de forma documentada.
+- Sesgos: no evaluados ni documentados; se heredan los del base y los del dataset de preferencias, desconocido.
+- Especializacion incierta: el nombre "when2call" sugiere una funcion concreta (decision de invocacion de herramientas) que no esta verificada ni evaluada.
+- Madurez baja: 56 descargas, 0 likes y creado en noviembre de 2026 segun metadatos; no hay evidencia de uso en produccion.
+- Sin garantias de calidad: al ser un experimento personal, no debe emplearse en entornos criticos sin una evaluacion propia exhaustiva.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/hardik-dwivedi/qwen2.5-1.5b-when2call-dpo
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Documentacion de TRL (DPO): https://huggingface.co/docs/trl
-- Paper de referencia citado en la model card (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- Hugging Face: https://huggingface.co/hardik-dwivedi/qwen2.5-1.5b-when2call-dpo
+- Modelo base referenciado: https://huggingface.co/hardik-dwivedi/qwen2.5-1.5b-when2call-dpo-merged
+- Paper de DPO (referencia metodologica): https://arxiv.org/abs/2305.18290
+- Paper de LoRA (referencia metodologica): https://arxiv.org/abs/2106.09685
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700

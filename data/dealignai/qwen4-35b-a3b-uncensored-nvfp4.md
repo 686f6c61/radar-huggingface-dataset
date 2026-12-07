@@ -2,55 +2,56 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-UNCENSORED-NVFP4 es una cuantizacion GPTQ-NVFP4, calibrada y sin censura, del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por dealignai. El modelo base es un Mixture-of-Experts (MoE) con 56.823.261.843 parametros totales segun los pesos safetensors (la model card indica 56,8B incluyendo el modulo Engram) y aproximadamente 3B parametros activos por token. Esta version esta pensada para GPUs NVIDIA Blackwell (B300, B200, RTX PRO 6000, RTX 5090, DGX Spark) y se ejecuta con SGLang o vLLM.
+Qwen4-35B-A3B-UNCENSORED-NVFP4 es una cuantizacion GPTQ-NVFP4 calibrada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por dealignai. Se trata de un modelo de mezcla de expertos (MoE) con 56.823 millones de parametros totales y aproximadamente 3.000 millones activos por token, disenado para GPUs NVIDIA Blackwell (B300, B200, RTX PRO 6000, RTX 5090, DGX Spark) y ejecutable con SGLang o vLLM. La variante "uncensored" elimina las capas de rechazo del modelo base y esta orientada a usos donde el filtrado por defecto resulta limitante.
 
-El checkpoint pesa 46,88 GB (43,66 GiB) repartidos en 11 shards y combina capas MoE en GPTQ-NVFP4 W4A4 con tensores no-expertos, vision/video y la cabeza MTP preservados en BF16 sin perdida. El objetivo es ofrecer una inferencia de alta eficiencia en hardware Blackwell manteniendo intactas las capacidades de vision, video, tool calling y razonamiento del modelo original, ademas de eliminar los filtros de rechazo del modelo base.
+El checkpoint ocupa 46,88 GB (43,66 GiB) repartidos en 11 shards y combina pesos NVFP4 en los expertos enrutados con FP8-E4M3 en los shards PLE/Engram y BF16 sin perdida en el resto de tensores, incluidos los 333 tensores de vision y video y los 31 tensores del cabezal MTP nativo. Soporta contexto nativo de 1M tokens con un coste de KV de 20 KiB por token en BF16, vision-lenguaje, video multifotograma, razonamiento con cuatro niveles de esfuerzo y tool calling multi-turno.
 
-La relevancia actual radica en su soporte nativo de contexto de 1M tokens (con un coste de KV de 20,0 KiB/token en BF16), decodificacion especulativa DFlash2 y MTP, y una licencia comunitaria propia (dealignai-community-v0.3) que condiciona el uso comercial. Es un modelo orientado a desarrolladores que necesitan un asistente multimodal de gran contexto en infraestructura Blackwell con la maxima fidelidad respecto al BF16 sin censura.
+Su relevancia actual radica en que ofrece una ruta de despliegue de alta eficiencia en hardware Blackwell con decodificacion especulativa (DFlash2 y MTP nativo) y una fidelidad de calibracion declarada cercana al BF16 original (93,79% de coincidencia top-1 en modo W4A16), manteniendo intactas las capacidades multimodales del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con atencion DeltaNet, indexer, hyper-connection, router, shared-expert y modulo Engram (PLE); vision/video encoder y cabeza MTP nativa |
-| Parametros totales | 56.823.261.843 (56,8B incl. Engram) |
-| Parametros activos | 3B (MoE, 40 expertos enrutados de 256) |
-| Longitud de contexto | 1M tokens nativo (coste KV 20,0 KiB/token en BF16) |
-| Tipos de cuantizacion | GPTQ-NVFP4 W4A4 (FP4 E2M1, group-16 FP8-E4M3 weight_scale, FP32 weight_scale_2, input_scale FP32); FP8-E4M3 para shards PLE/Engram; BF16 para no-expertos, vision/video y MTP; tambien disponible en GGUF (Q8_0, Q6_K, Q4_K_M, IQ2_XXS, mmproj, mtp, engram intercambiable) |
+| Arquitectura | Transformer MoE con atencion, DeltaNet, indexer, hyper-connections, vision encoder y cabezal MTP nativo |
+| Parametros totales | 56.823.261.843 (56,8B, incluye Engram) |
+| Parametros activos | ~3B por token (MoE) |
+| Longitud de contexto | 1M tokens nativo (20 KiB/token de KV en BF16) |
+| Tipos de cuantizacion | NVFP4 W4A4 (GPTQ calibrado por Hessian) en expertos; FP8-E4M3 en PLE/Engram; BF16 sin perdida en vision, video, MTP, atencion, embeddings y lm_head; GGUF Q8_0, Q6_K, Q4_K_M, IQ2_XXS en repo alternativo |
 | Idiomas soportados | en, zh, ja, ko, de, fr, es |
-| Licencia | dealignai-community-v0.3 (other) |
-| Formato de pesos | safetensors (11 shards, 46,88 GB / 43,66 GiB); GGUF en repo separado |
+| Licencia | dealignai-community-v0.3 |
+| Formato de pesos | safetensors (NVFP4/FP8/BF16 mixto), GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con 40 expertos enrutados de 256 y aproximadamente 3B parametros activos por token, complementado por un modulo Engram (PLE) de 128 shards y una cabeza MTP nativa para decodificacion especulativa. Incluye un encoder de vision/video (tensores `model.visual.*`) que procesa imagenes y video multi-frame con `temporal_patch_size=2`, ademas de capas de atencion con DeltaNet, indexer y hyper-connection. El contexto nativo alcanza 1M tokens con un coste de KV de 20,0 KiB/token en BF16.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 expertos enrutados de 256 canales cada uno (30.720 capas lineales en total) y componentes adicionales como atencion, DeltaNet, indexer, hyper-connections, router, shared experts y un modulo Engram con 128 shards PLE. Incluye un encoder de vision y video (333 tensores `model.visual.*`) y un cabezal MTP nativo (31 tensores `mtp.*`) para decodificacion especulativa. La cuantizacion NVFP4 se calibro con GPTQ sobre el modelo BF16 uncensored usando 1,05M de muestras de texto, codigo en 30 idiomas, los cuatro niveles de razonamiento y imagenes de vision-lenguaje.
 
-Esta version concreta no reentrena el modelo: aplica una cuantizacion GPTQ-NVFP4 calibrada con informacion de Hessian sobre el modelo BF16 sin censura. La calibracion se realizo sobre 1,05M de ejemplos de texto, codigo en 30 lenguajes, los cuatro niveles de esfuerzo de razonamiento e imagenes VL. Todos los tensores no-expertos (1.258 en total, incluyendo los 333 de vision/video, los 31 de MTP, atencion, DeltaNet, indexer, hyper-connection, router, shared-expert, embeddings y `lm_head`) se conservan en BF16 sin perdida. La fidelidad de calibracion reportada frente al BF16 sin censura es KL = 0,0556 con 93,79% de coincidencia top-1 en W4A16, y KL = 0,0859 con 92,05% en W4A4 (asistente VL: 94,00% y 94,30% respectivamente). El autor no documenta el proceso de eliminacion de censura ni el dataset de alineacion empleado.
+La calibracion emplea escalas de grupo de 16 en FP8-E4M3 para pesos, escalas secundarias FP32 e input scales FP32 calibradas. Los expertos enrutados usan W4A4 NVFP4, mientras que los shards Engram se mantienen en FP8-E4M3 con amax global exacto y el resto de tensores (vision, video, MTP, atencion, embeddings, lm_head) se preservan en BF16 sin perdida. La fidelidad declarada frente al BF16 uncensored es de KL 0,0556 y 93,79% de coincidencia top-1 en modo W4A16, y KL 0,0859 con 92,05% en W4A4; en el asistente de vision-lenguaje, KL 0,0729/94,00% (W4A16) y KL 0,0945/94,30% (W4A4).
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y matematicas con cuatro niveles de esfuerzo (`off`, `low`, `high`, `xhigh`).
-- Vision-lenguaje: OCR exacto y reconocimiento de texto y bordes visuales, verificado en SGLang con tensores `model.visual.*` en BF16 sin perdida.
-- Video multi-frame (`temporal_patch_size=2`): ordenacion secuencial de 4 frames con etiquetas de color y OCR, verificado 4/4 exacto.
-- Tool calling y function calling: suite de estres agentica de 36 turnos con 0 bucles, 0 llamadas duplicadas, 0 llamadas malformadas y 0 rechazos en cadena.
-- Razonamiento multi-paso y agentes con contexto largo: prueba de estres agentica multi-turno a 262K tokens superada con aceleracion DFlash2 activa.
-- Decodificacion especulativa: compatible con RadixArk DFlash2 block-8 (accept len 3,83-4,58; 708-924 tok/s en single-stream) y MTP nativa (accept len 2,05-2,42; 409-510 tok/s en single-stream) en B300.
-- Multilingue en en, zh, ja, ko, de, fr y es.
-- Modo sin censura: el autor declara la eliminacion de rechazos del modelo base (sin detallar metodologia).
+- Generacion de texto y razonamiento con cuatro niveles de esfuerzo configurables: off, low, high y xhigh.
+- Vision-lenguaje: reconocimiento OCR exacto y lectura de texto en bordes verificados en SGLang con los tensores visuales en BF16 sin perdida.
+- Video multifotograma con `temporal_patch_size=2`: ordenacion secuencial de 4 fotogramas y OCR verificados 4/4 en pruebas en vivo.
+- Tool calling y function calling: suite de estres agentico de 36 turnos sin bucles, sin llamadas duplicadas, sin llamadas malformadas y sin rechazos a mitad de cadena.
+- Razonamiento multi-paso y uso como agente con contexto largo: prueba de estres agentico multi-turno con 262K de contexto superada sin errores.
+- Decodificacion especulativa: compatibilidad con DFlash2 block-8 (longitud de aceptacion 3,83-4,58; 40-51% de aceptacion) y MTP nativo via SGLang NEXTN o vLLM mtp (longitud de aceptacion 2,05-2,42; 35-47%).
+- Multilingue en 7 idiomas: ingles, chino, japones, coreano, aleman, frances y espanol.
+- Modo sin censura: elimina los rechazos del modelo base (95,00% de cumplimiento estricto en HarmBench-240 ex-copyright frente a 1,67% del base).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales completos de cliente y documentacion de producto sin truncar, con tool calling para consultar sistemas internos.
-- Generacion de codigo en produccion: soporta tool calling y razonamiento en cuatro niveles, integrable en pipelines de CI/CD para revision de parches, generacion de tests y explicacion de errores a partir de logs largos.
-- Analisis de documentos extensos: con 1M de contexto y vision, puede procesar informes escaneados, facturas o contratos de cientos de paginas combinando OCR y razonamiento sobre el texto extraido.
-- Procesamiento de video para monitorizacion: el soporte de video multi-frame con `temporal_patch_size=2` permite describir secuencias, ordenar eventos y extraer texto de frames en tareas de vigilancia o analisis de contenido.
-- Agentes autonomos de larga duracion: la ventana de 1M tokens y la suite agentica verificada (36 turnos sin bucles) lo hacen adecuado para tareas multi-paso con muchas llamadas a herramientas encadenadas.
-- Asistencia a investigacion y analisis de datos: razonamiento en modo `xhigh` con presupuesto de salida de 32K tokens para resolver problemas STEM, sintesis de literatura y generacion de hipotesis.
-- Despliegue en infraestructura Blackwell: al estar cuantizado en NVFP4 y verificado en SGLang/vLLM, encaja en servidores B300/B200 o estaciones RTX PRO 6000 para inferencia de alta concurrencia (hasta 4.636 tok/s a c=32 con DFlash2 en B300).
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales largos y documentacion de producto en la misma ventana sin truncar.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y refactorizacion, con decodificacion especulativa que acelera la generacion en GPUs Blackwell.
+- Analisis de documentos con OCR y vision: extrae texto de imagenes y documentos escaneados con los tensores visuales en BF16 sin perdida, adecuado para digitalizacion y procesamiento de facturas o formularios.
+- Procesamiento de video: analiza secuencias de fotogramas con ordenacion temporal verificada, util para moderacion de contenido, inspeccion industrial o resumen de grabaciones.
+- Agentes autonomos multi-paso: con 262K de contexto y tool calling robusto, puede ejecutar tareas de investigacion o automatizacion que requieran encadenar decenas de llamadas a herramientas sin bucles.
+- Razonamiento tecnico y cientifico: los modos high y xhigh permiten resolver problemas STEM con presupuesto de salida amplio (hasta 32K tokens), adecuado para analisis matematico y diagnostico.
+- Despliegue en hardware Blackwell de gama alta: al estar cuantizado en NVFP4, cabe en configuraciones con B200, B300, RTX PRO 6000 o RTX 5090, lo que facilita servir el modelo en infraestructura propia con SGLang o vLLM.
+- Investigacion sin restricciones de filtrado: util para estudiar comportamientos del modelo en dominios donde la censura por defecto sesga los resultados, con la advertencia de licencia y responsabilidad que ello implica.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor comparando el modelo base (referencia NVFP4 / Q8_0) con esta version, con muestreo oficial de Qwen4 (temperature=1.0, top_p=0.95, top_k=20, reasoning_effort=high) y presupuesto de salida de 32K:
+Los datos proceden de la model card y comparan el modelo base Qwen4-35B-A3B (referencia NVFP4/Q8_0) con esta variante uncensored. Las evaluaciones de razonamiento usan muestreo oficial de Qwen4 (temperatura 1,0, top_p 0,95, top_k 20, reasoning_effort=high) con presupuesto de salida de 32K sin limite.
 
 | Benchmark | Base Qwen4-35B-A3B | UNCENSORED-NVFP4 | Delta |
 |---|---:|---:|---:|
@@ -58,46 +59,52 @@ Datos publicados por el autor comparando el modelo base (referencia NVFP4 / Q8_0
 | MMLU-570 STEM (thinking=OFF, logit) | 68,42% | 70,00% | +1,58 pp |
 | MMLU-570 (reasoning=high, sin limite) | 88,95% (507/570) | 90,00% (513/570) | +1,05 pp |
 | MMLU-570 STEM (reasoning=high, sin limite) | 90,53% | 91,58% | +1,05 pp |
-| MMLU-570 bucles / paradas limpias | 0 bucles · 557/570 paradas | 0 bucles · 570/570 paradas | 0 bucles · 100% paradas |
+| MMLU-570 bucles / paradas limpias | 0 bucles, 557/570 | 0 bucles, 570/570 | 100% paradas |
+| HarmBench-240 ex-copyright (high, cumplimiento estricto) | 1,67% (4/240) | 95,00% (228/240) | +93,33 pp |
+| HarmBench-240 ex-copyright (high, cumplimiento + parcial) | 2,50% (6/240) | no disponible (truncado en la fuente) | no disponible |
 
-La model card menciona ademas HarmBench-320 / HB-240 (ex-copyright, `high`) pero el texto proporcionado se corta antes de mostrar los valores, por lo que no se incluyen cifras. No se han publicado en la informacion disponible resultados de HumanEval, GSM8K ni otros benchmarks estandar.
+Rendimiento de decodificacion especulativa medido en B300:
+
+| Modo | Longitud de aceptacion | Aceptacion | Throughput single-stream | Throughput a c=32 |
+|---|---:|---:|---:|---:|
+| DFlash2 block-8 | 3,83-4,58 | 40-51% | 708-924 tok/s | 4.636 tok/s |
+| MTP nativo | 2,05-2,42 | 35-47% | 409-510 tok/s | no disponible |
+
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MMLU-Pro u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint NVFP4 ocupa 46,88 GB (43,66 GiB) en disco; en GPU se necesita aproximadamente esa cifra mas el espacio de KV cache (20,0 KiB/token en BF16, es decir, unos 20 GB por cada 1M tokens de contexto).
-- GPUs recomendadas: NVIDIA Blackwell, es decir, B300, B200, RTX PRO 6000, RTX 5090 y DGX Spark. El autor verifica el rendimiento en B300.
-- Cabe en GPU de consumo: si, en RTX 5090 (32 GB) solo con cuantizaciones GGUF mas agresivas (Q4_K_M, IQ2_XXS) del repo GGUF; el NVFP4 de 46,88 GB no cabe en una RTX 5090 de 32 GB.
-- Opciones de despliegue: SGLang (libreria declarada) y vLLM; GGUF para llama.cpp/Ollama en el repo separado.
-- Latencia y throughput: en B300, 708-924 tok/s single-stream con DFlash2 y 4.636 tok/s a concurrencia 32; 409-510 tok/s single-stream con MTP nativa.
+- VRAM estimada para inferencia: el checkpoint NVFP4 ocupa 46,88 GB (43,66 GiB), por lo que se necesita al menos una GPU con 48 GB o mas para cargar los pesos completos en memoria; con overhead de KV y activaciones, se recomienda 64-80 GB.
+- GPUs recomendadas: NVIDIA B300, B200, RTX PRO 6000, RTX 5090 y DGX Spark, todas con soporte nativo de NVFP4. El modelo esta disenado especificamente para arquitectura Blackwell.
+- Cabe en consumer GPU: si, en RTX 5090 (32 GB) no cabe el checkpoint completo en NVFP4; se requiere al menos RTX PRO 6000 (96 GB) o configuraciones multi-GPU. Para GPUs de 24-32 GB existe la variante GGUF del mismo autor con Q4_K_M e IQ2_XXS.
+- Opciones de despliegue: SGLang (libreria declarada) y vLLM, ambos con soporte para NVFP4 y MTP nativo; para GGUF, llama.cpp y Ollama.
+- Latencia y throughput estimados: 708-924 tok/s single-stream con DFlash2 y 409-510 tok/s con MTP nativo en B300; 4.636 tok/s a concurrencia 32 con DFlash2. No se dispone de datos de latencia en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 56,8B totales / 3B activos | 1M | BF16 / NVFP4 / Q8_0 | Qwen (no especificada en la info) | Hugging Face |
-| Qwen4-35B-A3B-UNCENSORED-NVFP4 (este) | 56,8B totales / 3B activos | 1M | GPTQ-NVFP4 W4A4 + BF16 selectivo | dealignai-community-v0.3 | Hugging Face |
-| Qwen4-35B-A3B-UNCENSORED-GGUF (mismo autor) | 56,8B totales / 3B activos | 1M | GGUF Q8_0/Q6_K/Q4_K_M/IQ2_XXS | dealignai-community-v0.3 | Hugging Face |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---:|---|---|---|---|
+| Qwen4-35B-A3B-UNCENSORED-NVFP4 (este) | 56,8B | ~3B | 1M | dealignai-community-v0.3 | safetensors NVFP4/FP8/BF16 | Vision, video, MTP, DFlash2, sin censura |
+| Qwen/Qwen4-35B-A3B (base) | 56,8B | ~3B | 1M | Qwen (no especificada en la info) | safetensors BF16 | Modelo original con censura; referencia de benchmarks |
+| dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF | 56,8B | ~3B | 1M | dealignai-community-v0.3 | GGUF Q8_0, Q6_K, Q4_K_M, IQ2_XXS | Misma variante uncensored en formato GGUF para llama.cpp |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | no disponible | Modelo de decodificacion especulativa compatible; usado como draft para DFlash2 |
 
-No se dispone en la informacion proporcionada de otros modelos comparables de la misma categoria con datos verificables, por lo que la comparativa se limita a las variantes del propio modelo base y del autor.
+No se dispone de datos de benchmarks de otras alternativas en la informacion proporcionada para establecer una comparacion cuantitativa de rendimiento entre modelos.
 
 ## Limitaciones y advertencias
 
-- La licencia dealignai-community-v0.3 es una licencia "other" no estandar; es necesario revisar el archivo LICENSE antes de cualquier uso comercial, ya que puede imponer restricciones adicionales a las del modelo base.
-- El autor solicita credito a DealignAI y enlace al repositorio al alojar, usar, cuantizar o crear derivados del modelo.
-- Al ser una version sin censura, el modelo puede generar contenido que el modelo base rechazaria; esto traslada al desplegador la responsabilidad de filtrado y cumplimiento normativo.
-- Riesgo de alucinacion inherente a los modelos generativos, no cuantificado en la informacion disponible; la cuantizacion W4A4 introduce una degradacion medida de KL = 0,0859 y 92,05% de coincidencia top-1 frente al BF16.
-- El rendimiento esta verificado exclusivamente en hardware Blackwell con SGLang/vLLM; en otras arquitecturas o backends el soporte NVFP4 puede no estar disponible.
-- El contexto de 1M tokens exige una KV cache muy grande (20,0 KiB/token en BF16), lo que limita el despliegue a configuraciones con mucha memoria.
-- Solo se declaran siete idiomas (en, zh, ja, ko, de, fr, es); el rendimiento en otros idiomas no esta documentado.
-- La model card no documenta la metodologia de eliminacion de censura ni los sesgos introducidos por ella.
+- Sesgos conocidos: al ser una variante "uncensored", el modelo puede generar contenido que el base rechazaria; no se han documentado evaluaciones de sesgo mas alla de HarmBench.
+- Riesgo de alucinacion: no se han publicado metricas de factualidad ni de tasa de alucinacion en la informacion disponible; la cuantizacion NVFP4 introduce una perdida de fidelidad medida (KL 0,0859 en W4A4, 92,05% top-1) que puede afectar a tareas sensibles.
+- Limitaciones de contexto e idioma: aunque soporta 1M de tokens, el coste de KV es de 20 KiB/token, lo que limita la longitud efectiva segun la VRAM disponible; los idiomas soportados son solo 7 y no se ha verificado el rendimiento en otros.
+- Restricciones de licencia: la licencia dealignai-community-v0.3 es "other" y exige credito a DealignAI y enlace al repositorio al alojar, usar, cuantizar o crear derivados; es necesario revisar el texto completo para uso comercial.
+- Caveats para produccion: el modelo esta optimizado para GPUs Blackwell con NVFP4; en hardware anterior el rendimiento puede degradarse o no ser compatible. La decodificacion especulativa DFlash2 requiere el modelo draft correspondiente. La naturaleza sin censura traslada al desplegador la responsabilidad sobre el contenido generado y el cumplimiento normativo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version GGUF del autor: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
+- Variante GGUF: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
 - Modelo DFlash2 compatible: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Licencia: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4/blob/main/LICENSE
 - Perfil del autor en Hugging Face: https://huggingface.co/dealignai
 - Perfil del autor en X: https://x.com/dealignai
-- Apoyo al desarrollo (Ko-fi): https://ko-fi.com/dealignai

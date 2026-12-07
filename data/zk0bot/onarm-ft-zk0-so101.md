@@ -2,87 +2,89 @@
 
 ## Resumen
 
-`zk0bot/onarm-ft-zk0-so101` es un checkpoint de ajuste fino (fine-tune) de un modelo de vision-lenguaje-accion (VLA) para robótica, construido sobre la arquitectura SmolVLA de LeRobot. Lo publica el usuario `zk0bot` como respaldo de un artefacto de estudio experimental, no como modelo de producción. Concretamente, es un fine-tune de `ivelin/zk0-smolvla-fl` sobre el dataset `lerobot/svla_so101_pickplace` (50 episodios de recogida y colocación con el brazo SO-101), entrenado durante 10.000 pasos y finalizado el 19 de noviembre de 2026.
+onarm-ft-zk0-so101 es un checkpoint de ajuste fino (fine-tune) del modelo SmolVLA, una politica vision-language-action (VLA) orientada a control de robots manipuladores. Lo publica el usuario zk0bot como artefacto de estudio y copia de seguridad de un experimento de investigación, no como modelo listo para producción. El modelo base es lerobot/smolvla_base y el punto de partida del ajuste es ivelin/zk0-smolvla-fl, una revisión concreta de la línea de trabajo zk0. La model card indica de forma explícita que este repositorio no contiene el modelo zk0 que se distribuye oficialmente.
 
-El modelo resuelve el problema de control robótico de manipulación: dado un par de imágenes de cámara y una instrucción en lenguaje natural, predice acciones motoras para un brazo robótico de bajo coste. Su relevancia es limitada fuera del contexto del experimento: el propio autor advierte que se trata de un backup de checkpoint y que el modelo "publicado" sigue siendo `ivelin/zk0-smolvla-fl`, que este repositorio no modifica.
+El ajuste se realizó sobre el dataset lerobot/svla_so101_pickplace, con 50 episodios de demostraciones de recogida y colocación (pick and place) en un brazo SO-101, durante 10.000 pasos, y finalizó el 19 de noviembre de 2026. El checkpoint corresponde a una celda de una preinscripción experimental denominada "on-arm 2x2", es decir, un diseño factorial con dos factores y dos niveles cada uno, del que este repositorio solo documenta una de las celdas.
 
-El checkpoint contiene 450 millones de parámetros en formato safetensors (1.197.789.256 bytes, unos 1,2 GB), lo que lo sitúa en la gama de modelos VLA ligeros que pueden ejecutarse en hardware de gama alta para consumidores o en estaciones de trabajo con GPU. La licencia es Apache 2.0.
+Con 450 millones de parámetros y un peso de safetensors de aproximadamente 1,2 GB, el modelo encaja en el rango de las políticas VLA compactas que se pueden ejecutar en hardware de escritorio o en un nodo DGX Spark, el equipo donde se entrenó según la model card. Su interés actual es acotado: sirve para reproducir o auditar un experimento concreto de ajuste de SmolVLA en una tarea de manipulación, no como base general.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (vision-lenguaje-accion, librería LeRobot) |
+| Arquitectura | SmolVLA (política vision-language-action basada en transformer, según la librería lerobot) |
 | Parámetros totales | 450.046.176 |
 | Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (instrucciones en lenguaje natural; idioma del dataset no especificado) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors de precisión completa) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (model.safetensors, 1.197.789.256 bytes) |
+
+Otros datos técnicos: hash sha256 del fichero de pesos local antes de la subida, 80d020776d1166ae3e40e5a98faec80d9d581f0bee94e44f1b505b015577bea4; tamaño del repositorio, 1,2 GB; descargas registradas, 56; likes, 0; creado el 22 de noviembre de 2026 y actualizado el 30 de noviembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura SmolVLA de LeRobot, un VLA que combina un codificador visual y un modelo de lenguaje con un cabezal de acciones para producir comandos motores a partir de observaciones multimodales (imágenes de cámara) e instrucciones textuales. La model card no detalla la composición interna de los componentes visuales o lingüísticos, ni la longitud de contexto, por lo que no se puede especificar más allá de la familia arquitectónica.
+La arquitectura corresponde a SmolVLA, una política VLA de la familia LeRobot que combina un codificador visual y un modelo de lenguaje pequeño para producir acciones motoras a partir de observaciones e instrucciones. La model card no detalla la composición interna (número de capas, dimensión oculta, mecanismo de atención) ni el tokenizador, por lo que esos datos no están disponibles.
 
-El entrenamiento consistió en un fine-tune del modelo base `lerobot/smolvla_base`, pasando por `ivelin/zk0-smolvla-fl` (linaje de la revisión `f062ded`), sobre el dataset `lerobot/svla_so101_pickplace` con 50 episodios, durante 10.000 pasos, completado el 2026-11-19. Se ejecutó en una estación DGX Spark (ruta local `/home/openclaw/muse-work/zk0-onarm-20261117/ft/outputs/ft_zk0/checkpoints/010000/pretrained_model`). No se documentan detalles sobre composición del dataset, uso de RLHF/DPO ni innovaciones técnicas adicionales. El hash SHA-256 del `model.safetensors` antes de la subida es `80d020776d1166ae3e40e5a98faec80d9d581f0bee94e44f1b505b015577bea4`.
+El entrenamiento consistió en un ajuste fino supervisado sobre lerobot/svla_so101_pickplace, un dataset de 50 episodios de pick and place con el brazo SO-101, durante 10.000 pasos. No se documenta el número de tokens, la composición del dataset más allá de los episodios citados, ni si hubo RLHF o DPO; en el contexto de políticas robóticas, el ajuste suele ser de imitación supervisada, pero la model card no lo confirma. Tampoco se describen innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones motoras para el brazo SO-101 a partir de observaciones visuales e instrucciones en lenguaje natural.
-- Percepción visual: procesa imágenes de cámara como entrada para la toma de decisiones.
-- Comprensión de instrucciones en lenguaje natural: traduce comandos textuales en secuencias de acciones.
-- Tarea específica: recogida y colocación (pick-and-place) de objetos, según el dataset de entrenamiento.
-- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento general, código o matemáticas; es un modelo especializado en control robótico, no un LLM de propósito general.
-- Multilingüismo: no disponible; el dataset de entrenamiento no especifica idioma de las instrucciones.
+- Generación de acciones motoras para manipulación robótica: el modelo produce comandos de control a partir de observaciones visuales e instrucciones de tarea, orientado a la tarea pick and place del dataset de ajuste.
+- Comprensión visual y de lenguaje: al ser una política VLA, procesa imágenes de la escena junto con una instrucción en lenguaje natural.
+- Ejecución de una tarea concreta: recogida y colocación de objetos con el brazo SO-101, según los 50 episodios de entrenamiento.
+- Integración con el ecosistema LeRobot: se carga mediante la librería lerobot, lo que facilita su uso en pipelines de evaluación y despliegue de políticas.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión general, audio): no disponibles más allá del uso como política visomotora.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación robótica: sirve como punto de partida reproducible para experimentos de fine-tune sobre SO-101, ya que se documentan el dataset, los pasos y la revisión base.
-- Reproducción de experimentos de VLA: permite verificar resultados de la preregistración "on-arm 2x2" comparando este checkpoint con otras celdas del estudio.
-- Manipulación pick-and-place en laboratorio: adecuado para tareas de recogida y colocación de objetos con el brazo SO-101 en entornos controlados, dado el dataset de 50 episodios.
-- Evaluación de SmolVLA en hardware de bajo coste: al ser un modelo de 450M parámetros y 1,2 GB, es viable para pruebas en estaciones de trabajo con GPU única.
-- Docencia y formación en robótica: útil para demostrar el flujo completo de entrenamiento y despliegue de un VLA con LeRobot en un brazo asequible.
-- Base para fine-tunes adicionales: al estar bajo Apache 2.0 y en safetensors, puede ajustarse sobre nuevos datasets de manipulación sin restricciones de licencia.
-- Auditoría de checkpoints: el hash SHA-256 publicado permite verificar la integridad del artefacto en pipelines de respaldo.
+- Reproducción de experimentos de ajuste de SmolVLA: el checkpoint permite repetir la celda "on-arm 2x2" sobre el dataset svla_so101_pickplace y comparar resultados con otras celdas del diseño factorial, gracias a que se publica el hash del fichero de pesos y el número de pasos.
+- Auditoría de entrenamiento: sirve para verificar que un ajuste de 10.000 pasos sobre 50 episodios produce una política funcional en la tarea pick and place, y para inspeccionar los pesos con herramientas de LeRobot.
+- Evaluación comparativa de políticas VLA pequeñas: con 450 millones de parámetros, se puede ejecutar en paralelo con otras políticas de tamaño similar para medir tasas de éxito en la misma tarea.
+- Punto de partida para nuevos ajustes: al estar bajo licencia apache-2.0, se puede reentrenar sobre datasets propios de manipulación con el brazo SO-101 u otros brazos de bajo coste.
+- Docencia y formación en robótica basada en aprendizaje: el tamaño reducido y la licencia permisiva lo hacen adecuado para prácticas de ajuste de políticas VLA en laboratorio.
+- Copia de seguridad y trazabilidad de checkpoints: el repositorio cumple la función declarada de respaldo remoto de un checkpoint significativo, útil para reconstruir el linaje de experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica el número de pasos de entrenamiento y el dataset, sin tasas de éxito ni métricas de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 450M parámetros en fp32 el peso ronda los 1,8 GB, y en fp16/bf16 unos 0,9 GB, más memoria para activaciones y codificadores visuales. No se confirma cuantización soportada.
-- GPU recomendadas: no se especifican; el entrenamiento se realizó en una DGX Spark. Para inferencia, una GPU con al menos 8-16 GB de VRAM es un punto de partida razonable para un modelo de este tamaño, aunque no está confirmado por el autor.
-- ¿Cabe en GPU de consumo? Probablemente sí en tarjetas con 8 GB o más (RTX 3060/4060 en adelante), pero no hay confirmación oficial.
-- Opciones de despliegue: LeRobot (librería declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un modelo de acciones robóticas.
+- VRAM estimada para inferencia: alrededor de 2,5 a 3 GB en fp16 para los 450 millones de parámetros, más el coste del codificador visual y de los buffers de observación; no se publica una cifra oficial.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM debería bastar; el entrenamiento se realizó en un DGX Spark según la model card.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, aunque no se confirma en la documentación.
+- Opciones de despliegue: librería lerobot como vía principal; no se documenta soporte de vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje y no a políticas VLA.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| zk0bot/onarm-ft-zk0-so101 | 450M | no disponible | VLA pick-and-place SO-101 | Apache 2.0 | Hugging Face |
-| ivelin/zk0-smolvla-fl (base del fine-tune) | no disponible | no disponible | VLA SO-101 | no disponible | Hugging Face |
-| lerobot/smolvla_base (base original) | no disponible | no disponible | VLA generalista | no disponible | Hugging Face |
+| onarm-ft-zk0-so101 | 450 M | no disponible | apache-2.0 | Hugging Face (zk0bot) | Checkpoint de estudio, no es el modelo oficial zk0 |
+| ivelin/zk0-smolvla-fl | no disponible | no disponible | no disponible | Hugging Face (ivelin) | Modelo base del ajuste según la model card |
+| lerobot/smolvla_base | no disponible | no disponible | no disponible | Hugging Face (LeRobot) | Política base de SmolVLA sobre la que se construye la línea zk0 |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento de ninguno de los tres modelos en la información proporcionada, por lo que la comparación se limita a linaje, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es el modelo publicado: el autor indica explícitamente que es un artefacto de estudio y backup de checkpoint; el modelo "shipped" es `ivelin/zk0-smolvla-fl`.
-- Especialización estrecha: entrenado solo con 50 episodios de pick-and-place sobre SO-101; no generalizará a otras tareas, objetos o brazos sin nuevo fine-tune.
-- Sin benchmarks: no hay métricas publicadas de éxito en tareas, por lo que no se puede evaluar su rendimiento real.
-- Riesgo de sobreajuste: 10.000 pasos sobre 50 episodios es un régimen propenso al sobreajuste; conviene validar antes de cualquier uso.
-- Idiomas y contexto no documentados: no se puede garantizar el comportamiento con instrucciones en castellano u otros idiomas.
-- Sin información sobre sesgos: al ser un modelo de control robótico, los sesgos relevantes serían de distribución visual y de objetos del dataset, no documentados.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de garantías y de documentación técnica desaconseja su uso en producción sin evaluación previa.
-- Integridad: verificar el hash SHA-256 publicado antes de desplegar el checkpoint.
+- No es el modelo oficial: la model card advierte que este repositorio es un artefacto de estudio y una copia de seguridad, y que el modelo zk0 distribuido vive en ivelin/zk0-smolvla-fl.
+- Especialización estrecha: el ajuste se hizo sobre 50 episodios de una única tarea pick and place con el brazo SO-101; no se espera generalización a otras tareas, objetos o morfologías sin nuevo ajuste.
+- Sin métricas de evaluación: no hay tasas de éxito ni benchmarks publicados, por lo que se desconoce su fiabilidad real.
+- Riesgo de sobreajuste: 10.000 pasos sobre 50 episodios es una proporción alta de repetición; no se documenta regularización ni validación.
+- Sesgos conocidos: no disponibles; en políticas robóticas, los sesgos provienen de la distribución de demostraciones (posiciones, iluminación, objetos), que aquí no se detalla.
+- Riesgo de alucinación: no aplica en el sentido de texto generado, pero sí existe riesgo de acciones incorrectas o inseguras fuera de la distribución de entrenamiento.
+- Restricciones de licencia: apache-2.0 permite uso comercial y modificación con atribución, pero conviene verificar la licencia de los modelos base (smolvla_base y zk0-smolvla-fl), no indicada en la información disponible.
+- Caveat para producción: al ser un checkpoint de respaldo sin validación publicada, no debería desplegarse en un robot real sin una evaluación previa en entorno controlado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zk0bot/onarm-ft-zk0-so101
-- Modelo base del fine-tune: https://huggingface.co/ivelin/zk0-smolvla-fl
-- Modelo base original: https://huggingface.co/lerobot/smolvla_base
-- Dataset de entrenamiento: https://huggingface.co/datasets/lerobot/svla_so101_pickplace
-- Librería LeRobot: https://github.com/huggingface/lerobot
+- Repositorio en Hugging Face: https://huggingface.co/zk0bot/onarm-ft-zk0-so101
+- Modelo base del ajuste: https://huggingface.co/ivelin/zk0-smolvla-fl
+- Política base de SmolVLA: https://huggingface.co/lerobot/smolvla_base
+- Dataset de ajuste: https://huggingface.co/datasets/lerobot/svla_so101_pickplace

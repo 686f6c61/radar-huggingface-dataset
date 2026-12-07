@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "ubayram/RiskBERTurk",
+  "slug": "ubayram-riskberturk",
+  "author": "ubayram",
+  "url": "https://huggingface.co/ubayram/RiskBERTurk",
+  "created_at": "2026-12-07T10:50:44.000Z",
+  "updated_at": "2026-12-07T10:57:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "tr",
+    "base_model:dbmdz/bert-base-turkish-uncased",
+    "base_model:finetune:dbmdz/bert-base-turkish-uncased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110618882,
+  "parameters_human": "110.6M",
+  "storage_bytes": 442499064,
+  "storage_human": "442 MB",
+  "context_length": null,
+  "base_model": "dbmdz/bert-base-turkish-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Yoshino2 4B A2B es un modelo de lenguaje experimental de tipo mezcla de expertos (MoE) desarrollado por el usuario en5yme. Se construye a partir de cuatro clones del modelo MiniCPM5-1B de OpenBMB combinados mediante Mergekit-MoE, con dos expertos activos por token, y se afina con destilación de estilo de razonamiento a partir de NVIDIA Nemotron Lightning 30B A3B. El objetivo declarado es trasladar capacidad de razonamiento de modelos de mayor escala a un modelo de borde (edge) con una huella de aproximadamente 4.000 millones de parámetros totales.
+Yoshino2 4B A2B es un modelo de lenguaje de tipo mezcla de expertos (MoE) construido por el usuario independiente en5yme a partir de cuatro clones del modelo MiniCPM5 1B de OpenBMB, fusionados mediante Mergekit-MoE. El resultado es un modelo que declara 4.000 millones de parámetros totales con dos expertos activos por token, y que ha sido afinado con destilación de estilo de razonamiento a partir de Nemotron-3.5-Lightning-30B-A3B de NVIDIA. Su objetivo declarado es llevar capacidades de razonamiento de modelos grandes a entornos de borde (edge).
 
-El modelo se encuentra en una fase muy temprana: el autor indica explícitamente que es altamente experimental, que no se ha evaluado con benchmarks en el momento de la publicación y que no está recomendado para entornos de producción. Además, advierte de que falla al intentar la cuantización a GGUF con la herramienta de Llama.cpp, lo que limita seriamente sus opciones de despliegue.
+El modelo se distribuye bajo licencia MIT para el fine-tune, aunque el autor advierte que el modelo base MiniCPM5 1B conserva su licencia Apache 2.0 y que el repositorio no incluye el fichero de licencia original del base. Es un proyecto altamente experimental: el autor indica explícitamente que no se han publicado benchmarks y que no está recomendado para entornos de producción. Además, señala que la cuantización a GGUF con la herramienta de Llama.cpp produce errores.
 
-La relevancia actual es principalmente como artefacto de investigación sobre técnicas de fusión MoE y destilación de razonamiento en modelos pequeños. No obstante, la información técnica disponible es escasa y el modelo no cuenta con descargas ni validación comunitaria, por lo que cualquier evaluación debe tomarse con cautela.
+La relevancia de esta ficha es doble: por un lado, documenta un experimento de destilación y fusión MoE de bajo coste; por otro, sirve como caso de advertencia sobre las limitaciones de los modelos derivados de terceros sin evaluación publicada. El repositorio tiene 57 descargas y 0 likes en el momento de la consulta, con un tamaño de 5,2 GB en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) construida con Mergekit-MoE sobre 4 clones de MiniCPM5-1B |
-| Parametros totales | 2.609.604.096 (según safetensors; el autor declara ~4B nominales) |
-| Parametros activos | No disponible (el autor indica 2 expertos activos por token, sin cifra exacta) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el autor indica que la cuantización GGUF con Llama.cpp falla |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT para el fine-tune; el modelo base MiniCPM5-1B es Apache 2.0 según el autor |
-| Formato de pesos | Safetensors |
+| Arquitectura | Mezcla de expertos (MoE) construida con Mergekit-MoE a partir de 4 clones de MiniCPM5 1B |
+| Parametros totales | 2.609.604.096 (2,6 B reales en safetensors; el autor declara 4 B nominales) |
+| Parametros activos | 2 expertos activos por token (aprox. la mitad del total, segun el autor) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; el autor indica que la cuantizacion GGUF con Llama.cpp falla |
+| Idiomas soportados | en (ingles) |
+| Licencia | MIT para el fine-tune; el base MiniCPM5 1B es Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos generado mediante Mergekit-MoE, que integra cuatro clones del modelo MiniCPM5-1B en una única estructura MoE con dos expertos activos por token. No se especifican detalles sobre atención, número de capas, dimensión oculta ni estrategia de enrutamiento. El modelo base, MiniCPM5-1B, pertenece a la familia MiniCPM de OpenBMB, aunque la información proporcionada no detalla su configuración interna.
+La arquitectura es un transformer MoE generado con Mergekit-MoE, que combina cuatro copias del modelo MiniCPM5 1B de OpenBMB en una sola estructura de mezcla de expertos. Según la model card, se activan dos expertos por token. El número real de parámetros en los ficheros safetensors es de 2.609.604.096, inferior a los 4.000 millones que sugiere el nombre del modelo, lo que conviene tener en cuenta al planificar el despliegue.
 
-El entrenamiento consistió en una fase de destilación con un conjunto sintético de 10.817 pares pregunta-respuesta (aproximadamente 135 MB) generado mediante un mecanismo de auto-prompt y un framework de destilación propio. El dataset incluye muestras de contexto profundo con uno y cuatro prompts, y se empleó SFT con Unsloth sobre el CSV sintético, con 3 épocas de QLoRA. La destilación busca imitar el estilo de razonamiento de NVIDIA Nemotron Lightning 30B A3B. No se documentan fases de RLHF o DPO, ni el número de tokens de entrenamiento más allá del tamaño del dataset.
+El entrenamiento consistió en un SFT con Unsloth sobre un dataset sintético de 10.817 pares pregunta/respuesta (aproximadamente 135 MB), generado con un mecanismo de auto-prompt y un framework de destilación propio. El dataset incluye muestras de un solo turno y muestras de contexto profundo con 4 prompts, y se entrenó durante 3 épocas con QLoRA. El estilo de razonamiento se destila de Nemotron-3.5-Lightning-30B-A3B de NVIDIA. No se documentan datos sobre número de tokens de entrenamiento, composición del corpus base ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés con estilo de razonamiento destilado de un modelo mayor.
-- Razonamiento de un solo turno y de contexto profundo limitado (el dataset incluye muestras de hasta cuatro prompts).
-- Capacidad multilingüe limitada al inglés según la model card.
+- Generación de texto en inglés.
+- Razonamiento con estilo destilado de un modelo mayor (Nemotron Lightning 30B A3B), orientado a tareas de varios pasos.
+- Procesamiento de contexto multi-turno, según el dataset de entrenamiento con muestras de 4 prompts de contexto profundo.
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso más allá del estilo destilado.
-- No se documentan capacidades de visión, audio ni modo thinking explícito.
-- El autor no reporta capacidades de código o matemáticas verificadas.
+- No se documenta soporte de agentes ni de visión, audio u otras modalidades.
+- Capacidad multilingüe limitada al inglés según la model card.
+- No se documenta modo thinking explícito ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre fusión MoE: el modelo sirve como caso de estudio para evaluar Mergekit-MoE aplicado a clones de un mismo modelo pequeño y el efecto de la destilación de razonamiento.
-- Experimentación con destilación de estilo: permite analizar cómo se transfiere el estilo de razonamiento de un modelo de 30B a una arquitectura MoE de borde, comparando salidas cualitativamente.
-- Prototipado educativo: útil en entornos docentes para ilustrar el pipeline completo de creación de un MoE sintético con QLoRA y Unsloth.
-- Pruebas de robustez de cuantización: dado que el autor reporta fallos en GGUF con Llama.cpp, el modelo puede emplearse para depurar herramientas de conversión y cuantización.
-- Evaluación de licencias y trazabilidad: sirve para estudiar cómo se propagan las licencias Apache 2.0 del modelo base en fine-tunes derivados y cómo documentar la ausencia de ficheros de licencia originales.
-- Benchmarking interno de modelos de borde: como referencia negativa o de control en comparativas de modelos pequeños con razonamiento destilado, siempre que se validen sus salidas manualmente.
+- Prototipado de razonamiento en dispositivos de borde: el tamaño reducido (2,6 B reales) permite experimentar con cadenas de razonamiento en hardware limitado, aunque sin garantías de calidad por falta de benchmarks.
+- Investigación sobre fusión MoE: sirve como caso de estudio reproducible de Mergekit-MoE combinando cuatro clones de un modelo de 1 B.
+- Experimentos de destilación de estilo: útil para comparar la salida de un modelo pequeño destilado de un 30B A3B frente al profesor en tareas controladas.
+- Generación de texto en inglés para tareas internas no críticas, como borradores o resúmenes, siempre con revisión humana.
+- Evaluación académica de modelos derivados: permite analizar el impacto de la licencia Apache 2.0 del base en un fine-tune MIT.
+- Pruebas de cuantización y despliegue: dado que el autor reporta fallos con GGUF, puede emplearse para estudiar alternativas de cuantización en safetensors o FP8.
+- No se recomienda su uso en atención al cliente, producción ni pipelines críticos, tal como advierte el propio autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el modelo es experimental y que no ha sido evaluado en el momento de la publicación.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el modelo es altamente experimental y que no ha sido evaluado al momento del lanzamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión original (safetensors, ~2,6B parámetros reales): aproximadamente 5-6 GB en fp16, más overhead de activaciones y contexto.
-- VRAM estimada en cuantización de 8 bits: en torno a 3 GB; en 4 bits, en torno a 1,5-2 GB, aunque la cuantización GGUF con Llama.cpp falla según el autor.
-- GPU recomendadas: no disponible; por tamaño, cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, así como en A100/H100 para pruebas, pero no hay validación documentada.
-- Cabe en GPU de consumo: probablemente sí por tamaño, pero sin confirmación del autor y con riesgo de incompatibilidad de herramientas.
-- Opciones de despliegue: no disponible; el fallo de GGUF descarta de facto llama.cpp y Ollama en su flujo estándar. vLLM o TGI requerirían validación de compatibilidad con la arquitectura MoE generada por Mergekit.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 5,2 GB solo para pesos, más overhead de activaciones y caché KV.
+- VRAM estimada en cuantización de 8 bits: alrededor de 2,6-3 GB para pesos, si se logra cuantizar correctamente.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 y H100 para despliegues con mayor concurrencia.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM en FP16, y en 6 GB con cuantización de 8 bits.
+- Opciones de despliegue: vLLM y TGI para safetensors; llama.cpp y Ollama quedan condicionados al fallo de cuantización GGUF reportado por el autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Yoshino2 4B A2B | 2,6B reales (~4B nominales), MoE con 2 activos | No disponible | MIT (fine-tune); base Apache 2.0 | Experimental, sin benchmarks, 0 descargas |
-| MiniCPM5-1B (OpenBMB) | ~1B | No disponible | Apache 2.0 | Modelo base estable |
-| Yoshino-0.8B (en5yme) | ~0,8B | No disponible | No disponible | Fine-tune de Qwen3.5 0.8B, descrito por el autor como el más estable de la serie |
-| Nemotron Lightning 30B A3B (NVIDIA) | 30B, MoE con 3B activos | No disponible | No disponible | Modelo profesor de la destilación |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Yoshino2 4B A2B | 2,6 B reales (4 B nominales), MoE 2 activos | no disponible | sin benchmarks | MIT (fine-tune) / Apache 2.0 (base) | Hugging Face, 57 descargas |
+| MiniCPM5 1B (base) | 1 B denso | no disponible en esta ficha | no disponible | Apache 2.0 | Hugging Face |
+| Nemotron-3.5-Lightning-30B-A3B (profesor) | 30 B MoE, 3 B activos | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face |
+
+La comparación directa con alternativas de la misma categoría (MoE pequeños destilados) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
 - Modelo altamente experimental y no recomendado para producción por el propio autor.
-- Sin benchmarks publicados; no hay evidencia cuantitativa de su rendimiento.
-- Falla la cuantización GGUF con Llama.cpp, lo que bloquea los flujos de despliegue más habituales en entornos de consumo.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni otras tareas.
+- Riesgo elevado de alucinación y de errores de razonamiento, dado el tamaño y la falta de evaluación.
 - Solo soporta inglés según la model card.
-- Riesgo elevado de alucinación y de razonamiento inconsistente al ser un MoE sintético con destilación sobre un dataset pequeño (10.817 pares).
-- Discrepancia entre los parámetros declarados (~4B) y los reales en safetensors (2,6B), lo que puede inducir a error en estimaciones de hardware.
-- Ambigüedad de licencia: el autor señala que el repositorio no incluye el fichero de licencia del modelo base Apache 2.0 y que el LICENSE del repo corresponde solo al fine-tune; conviene verificar la trazabilidad antes de uso comercial.
-- Sin descargas ni validación comunitaria; no hay evidencia de robustez en dominios concretos.
+- La cuantización GGUF con Llama.cpp falla según el autor, lo que limita el despliegue en llama.cpp y Ollama.
+- Discrepancia entre el nombre (4B) y los parámetros reales en safetensors (2,6 B), lo que puede afectar a la planificación de recursos.
+- Licencia: el fine-tune es MIT, pero el base MiniCPM5 1B conserva Apache 2.0 y el repositorio no incluye el fichero de licencia original; conviene verificar el cumplimiento antes de uso comercial.
+- Sesgos conocidos: no documentados, pero heredados del dataset sintético y del modelo base.
+- Contexto máximo no documentado: no se puede garantizar el rendimiento en ventanas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/en5yme/Yoshino2-4B-A2B
-- Perfil del autor: https://huggingface.co/en5yme
-- Yoshino-0.8B (modelo previo de la serie): https://huggingface.co/en5yme/Yoshino-0.8B
-- Modelo base MiniCPM5-1B: https://huggingface.co/openbmb/MiniCPM5-1B
-- Dataset de destilación: https://huggingface.co/datasets/en5yme/Nemotron-Lightning-30B-A3B-Distill
+- Dataset de destilación: https://huggingface.co/datasets/en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
+- Repositorio de Mergekit: https://github.com/arcee-ai/mergekit
+- Unsloth: https://github.com/unslothai/unsloth
+- Nemotron Lightning 30B A3B (profesor): no disponible en la información proporcionada.

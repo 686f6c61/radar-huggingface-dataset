@@ -2,93 +2,100 @@
 
 ## Resumen
 
-MAI-Swift-2B es un adaptador LoRA publicado por el usuario independiente dongjintao sobre el modelo base Tongyi-MAI/MAI-UI-2B, un modelo de 2B parámetros orientado a interacción con interfaces gráficas. El adaptador especializa el modelo base para predecir acciones de interfaz de Android (tap, scroll, type_text, etc.) a partir de capturas de pantalla, instrucciones en lenguaje natural e historial de acciones ejecutadas, mediante un único paso forward causal sobre un vocabulario cerrado de 105 slots de valor fijos.
+MAI-Swift-2B es un adaptador LoRA publicado por el usuario dongjintao sobre el modelo base Tongyi-MAI/MAI-UI-2B, un modelo de 2.000 millones de parametros orientado a la interaccion con interfaces graficas. El adaptador transforma el modelo base en un agente de GUI movil que, a partir de una captura de pantalla, una instruccion en lenguaje natural y el historial de acciones ejecutadas, predice una unica accion Android estructurada. Forma parte de la familia GUI-Swift, de la que existe tambien un miembro de 4B orientado a escritorio.
 
-Forma parte de la familia GUI-Swift, de la que existe también un miembro de 4B (GUI-Swift-4B). El adaptador se entrenó con SFT sobre el dataset AndroidControl hasta el paso 4658 y ocupa 433,68M de parámetros (1,73 GB en safetensors). Se distribuye bajo licencia Apache 2.0 y se carga con la librería PEFT.
+La innovacion principal es el mecanismo que el autor denomina "single-pass": el modelo mapea la entrada a una accion mediante un unico forward causal nativo sobre 105 slots de valor fijos, en lugar de generar texto libre autoregresivamente. El adaptador tiene 433,68 millones de parametros y ocupa 1,73 GB en el repositorio, y se distribuye con licencia Apache 2.0.
 
-El interés del modelo reside en su enfoque de "single-pass": en lugar de generar texto libre token a token, el modelo mapea la observación a una acción estructurada en un solo forward, lo que simplifica el parseo y reduce la variabilidad de la salida. El propio autor advierte que se trata de una release de investigación independiente, no oficial del equipo MAI, y que no se reclama ninguna ventaja medida de velocidad ni de tasa de éxito en tareas reales.
+Es relevante porque aborda el problema de la accion GUI como una tarea de prediccion estructurada y acotada, lo que elimina las acciones invalidas en la decodificacion (el autor reporta cero acciones invalidas en las dos evaluaciones realizadas). El autor advierte explicitamente de que se trata de una publicacion de investigacion independiente, no de un modelo oficial del equipo MAI, y de que el termino "single-pass" describe el mecanismo, sin que se reclame una ventaja medida de velocidad ni de exito en tareas reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer causal MAI-UI-2B; predicción sobre 105 slots de valor fijos |
-| Parametros totales | 433,68M en el adaptador (modelo base: 2B) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer causal Tongyi-MAI/MAI-UI-2B; prediccion sobre 105 slots de valor fijos |
+| Parametros totales | 433,68 M (adaptador); modelo base de 2B |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre MAI-UI-2B, un transformer causal de 2B parámetros, y se entrena mediante LoRA con SFT sobre AndroidControl. La innovación central es el mecanismo de slots fijos: el modelo no genera la acción como texto libre, sino que realiza un único forward causal nativo sobre 105 slots de valor predefinidos, de modo que la salida es directamente una estructura de acción (tipo de acción y campos como coordenadas o texto). La entrada combina captura de pantalla actual, instrucción y, cuando existe, historial de observaciones con el recibo de la acción previamente ejecutada y su resultado observado.
+El modelo es un adaptador LoRA de 433,68 millones de parametros montado sobre el modelo base MAI-UI-2B. La inferencia se realiza mediante un unico forward causal nativo sobre 105 slots de valor fijos, que codifican el espacio de acciones Android (tap con coordenadas, entrada de texto, scroll, apertura de aplicaciones, etc.). Este diseno sustituye la generacion autoregresiva de texto por una clasificacion estructurada sobre un vocabulario de acciones acotado, lo que garantiza que la salida decodificada sea siempre una accion valida.
 
-El checkpoint publicado corresponde al paso 4658 del entrenamiento SFT. El autor no documenta el número de tokens de entrenamiento, la composición detallada del dataset más allá de AndroidControl, ni si hubo etapas de RLHF o DPO. El adaptador pesa 433,68M de parámetros y 1,73 GB, lo que sugiere que cubre una fracción amplia de las capas del modelo base.
+El adaptador se entreno mediante SFT sobre el conjunto de datos AndroidControl. El checkpoint publicado corresponde al paso 4658. El autor no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifica si el modelo base fue sometido a preentrenamiento con datos que pudieran solaparse con las particiones de evaluacion, algo que el propio autor senala como desconocido.
 
 ## Capacidades
 
-- Predicción de acciones de GUI Android: tap con coordenadas, scroll (scroll_down y similares), type_text con cadena de texto y otras acciones del vocabulario de 105 slots.
-- Comprensión de capturas de pantalla como entrada visual junto con la instrucción en lenguaje natural.
-- Uso de historial multi-turno: acepta turnos previos con la acción realmente ejecutada y el resultado observado (receipt).
-- Salida estructurada directa en un solo forward, sin generación de texto libre, lo que facilita el parseo determinista.
-- Soporte de instrucciones en inglés en los ejemplos publicados (por ejemplo, "Tap Settings", "type the text running shoes").
-- No se documentan capacidades de tool calling genérico, agentes multi-paso fuera del bucle de GUI, matemáticas, código ni audio.
+- Prediccion de acciones Android estructuradas a partir de capturas de pantalla: tap con coordenadas, entrada de texto, scroll, apertura de aplicaciones y otras acciones del espacio de 105 slots.
+- Procesamiento de instrucciones en lenguaje natural de bajo nivel (low-level instructions).
+- Uso de historial de acciones y observaciones ejecutadas como contexto adicional para la prediccion.
+- Garantia de accion valida: el mecanismo de slots fijos elimina las acciones invalidas en la decodificacion.
+- Razonamiento de siguiente accion en entornos moviles con multiples pasos.
+- No se documentan capacidades de tool calling generico, vision general, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatización de pruebas de aplicaciones Android: el modelo puede generar la siguiente acción a partir de una captura y una instrucción, integrándose en un runner de tests que ejecute tap, scroll o entrada de texto sobre el dispositivo.
-- Agentes de automatización de tareas móviles: con el historial de acciones y receipts, se puede construir un bucle cerrado que observe la pantalla, prediga la acción, la ejecute y realimente el resultado para el siguiente paso.
-- Asistencia a usuarios en apps móviles: dado un objetivo en lenguaje natural y la pantalla actual, el modelo propone la acción concreta (por ejemplo, localizar un producto y tocarlo), útil en asistentes de accesibilidad o guiado paso a paso.
-- Extracción de intención de UI para pipelines de RPA móvil: la salida estructurada sobre slots fijos permite mapear directamente a comandos de un motor de automatización sin necesidad de un parser de lenguaje natural intermedio.
-- Investigación en agentes GUI: sirve como baseline ligero de 2B para comparar estrategias de acción estructurada frente a generación de texto libre en entornos AndroidControl.
-- Prototipado en hardware de consumo: al ser un adaptador sobre un modelo de 2B, puede ejecutarse en una GPU de 24 GB como la RTX 4090 usada en la verificación del autor, lo que facilita experimentación local.
+- Automatizacion de pruebas de aplicaciones Android: el modelo puede predecir la siguiente accion a partir de una captura y una instruccion, lo que permite generar trayectorias de prueba reproducibles y detectar regresiones de interfaz sin escribir scripts manuales.
+- Agentes de asistencia movil: integrado en un bucle de control, traduce instrucciones del usuario en acciones concretas sobre la pantalla, usando el historial para mantener coherencia entre pasos.
+- Extraccion de datos de aplicaciones moviles: combinado con un ejecutor de acciones, permite navegar listados y formularios para recopilar informacion estructurada.
+- Automatizacion de tareas repetitivas en dispositivos: rellenado de formularios de busqueda o entrada de texto en campos concretos, aprovechando la precision del slot de texto (aunque con limitaciones, ver benchmarks).
+- Investigacion en agentes GUI: sirve como punto de partida para estudiar la prediccion estructurada de acciones frente a la generacion autoregresiva, dado su mecanismo de slots fijos.
+- Prototipado de asistentes de accesibilidad: puede sugerir la siguiente accion en una pantalla para usuarios con dificultades motoras, siempre con supervision humana.
+- Evaluacion comparativa de modelos GUI moviles: su formato de salida acotado facilita la comparacion objetiva de predicciones contra referencias anotadas.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una validación offline sobre 690 pasos guardados, con una métrica de coincidencia por tolerancia: misma acción y campos, cada eje de coordenada dentro de ±5%, similitud de edición de texto ≥90% y el resto de parámetros exactos. Los umbrales se eligieron tras inspeccionar la validación. Se trata de una métrica de siguiente acción, no de tasa de éxito de tarea completada. No se publican cifras agregadas de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones numéricas con otros modelos.
+Resultados offline publicados por el autor con el adaptador step4658 y la inferencia nativa Mobile105 sin cambios. Son predicciones offline, no tasas de exito en tareas completadas en vivo.
 
-| Metrica | Valor |
-|---|---|
-| Pasos de validación guardados | 690 |
-| Tolerancia de coordenadas | ±5% por eje |
-| Similitud de texto mínima | ≥90% |
-| Tasa de éxito de tarea completada | no disponible |
-| Benchmarks estándar (MMLU, HumanEval, GSM8K) | no disponible |
+| Benchmark | Metrica | Correctos / total | Resultado |
+|---|---|---:|---:|
+| ScreenSpot-v2 mobile | Punto de tap dentro de la caja objetivo | 310 / 501 | 61,88% |
+| AndroidControl test | Coincidencia de accion con tolerancia | 5.902 / 8.423 | 70,07% |
+| AndroidControl test | Precision de tipo de accion (diagnostico) | 8.035 / 8.423 | 95,39% |
+
+Desglose de errores de parametros en AndroidControl: tap 3.636/5.070 (71,72%), entrada de texto 128/632 (20,25%), apertura de aplicacion 277/600 (46,17%). El criterio de coincidencia exige el mismo conjunto de accion y campos, cada eje de coordenadas dentro de ±50/1000, similitud de Levenshtein del texto normalizado ≥90% y el resto de parametros exactos. Los umbrales se seleccionaron sobre validacion antes del test. No se reporta comparacion con el modelo base bajo protocolo identico ni benchmark aislado de velocidad. Los resultados de AndroidWorld no estan disponibles.
 
 ## Requisitos de hardware
 
-- Verificación oficial realizada en una GPU CUDA con 24 GB de VRAM (RTX 4090), con Torch 2.9.1 CUDA y Python 3.10.
-- El adaptador ocupa 1,73 GB; el modelo base de 2B requiere VRAM adicional según precisión (no se documentan cifras exactas de VRAM total).
-- Cabe en GPU de consumo de gama alta con 24 GB; para GPUs de 8-16 GB no hay datos publicados de cuantización ni de ejecución.
-- Despliegue previsto mediante el script `infer.py` del repositorio, con un runtime bundle preparado por `prepare_dependencies.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica explícitamente que no reclama ninguna mejora de velocidad medida.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador pesa 1,73 GB y el modelo base es de 2B, por lo que en FP16 el conjunto requiere aproximadamente 4-5 GB de VRAM, y en cuantizaciones de 8 o 4 bits podria reducirse a unos 2-3 GB (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, una GPU consumer de gama media-alta seria suficiente en teoria, pero no se confirma.
+- Cabe en GPU consumer: probable por el tamano del modelo base (2B) y del adaptador, aunque no se documenta.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base MAI-UI-2B junto con el adaptador mediante la libreria peft. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El autor no reporta benchmark de velocidad aislado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MAI-Swift-2B | 433,68M adaptador sobre base de 2B | no disponible | LoRA sobre MAI-UI-2B, slots fijos para GUI Android | Apache 2.0 | Hugging Face (dongjintao) |
-| GUI-Swift-4B | no disponible | no disponible | Miembro de 4B de la misma familia GUI-Swift | no disponible | Hugging Face (dongjintao) |
-| MAI-UI-2B | 2B | no disponible | Modelo base de interacción GUI | no disponible | Hugging Face (Tongyi-MAI) |
+| MAI-Swift-2B | 433,68 M (adaptador) sobre 2B | no disponible | Agente GUI movil, prediccion en slots fijos | Apache 2.0 | Hugging Face |
+| GUI-Swift-4B | 4B (familia) | no disponible | Agente GUI de escritorio | no disponible | Hugging Face |
+| Tongyi-MAI/MAI-UI-2B | 2B | no disponible | Modelo base de interfaz GUI | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos bajo un protocolo identico en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Release de investigación independiente: no es un modelo oficial del equipo MAI y el autor no reclama ventajas medidas de velocidad ni de éxito en tareas reales.
-- La métrica publicada es de siguiente acción con tolerancia, no de tasa de éxito de tarea completada; no debe interpretarse como rendimiento end-to-end.
-- Se documenta un fallo de texto: ante la instrucción "Search for Black day", el modelo predijo "Black day day", lo que indica riesgo de repetición en entradas de texto.
-- La galería de ejemplos se seleccionó tras la evaluación e incluye un fallo; no estima el rendimiento global.
-- No se documentan sesgos conocidos, cobertura de idiomas ni comportamiento fuera del dominio AndroidControl.
-- No se documentan restricciones adicionales de licencia más allá de Apache 2.0, pero el uso comercial debe verificarse también contra la licencia del modelo base MAI-UI-2B.
-- No hay datos publicados sobre cuantización, contexto máximo ni latencia, lo que limita la planificación de despliegues en producción.
+- Es una publicacion de investigacion independiente, no un modelo oficial del equipo MAI.
+- El termino "single-pass" describe el mecanismo; no se reclama una ventaja medida de velocidad ni de exito en tareas reales.
+- Los benchmarks son predicciones offline de siguiente accion, no tasas de exito en tareas completadas en vivo.
+- La entrada de texto tiene una precision baja (20,25% en AndroidControl), lo que limita su uso en tareas que dependan de escribir contenido.
+- La apertura de aplicaciones tambien muestra precision limitada (46,17%).
+- El autor no reporta comparacion con el modelo base bajo protocolo identico, por lo que no se puede aislar la contribucion del adaptador.
+- Se desconoce si el preentrenamiento del modelo base expuso datos solapados con las particiones de evaluacion.
+- Los umbrales de coincidencia se seleccionaron tras inspeccionar validacion, lo que puede introducir sesgo en la metrica.
+- No hay resultados de AndroidWorld (tareas en vivo) disponibles.
+- No se documentan sesgos conocidos, idiomas soportados ni riesgo de alucinacion especifico; al ser un modelo de accion estructurada, el riesgo principal es la eleccion de accion o parametros incorrectos, no la generacion de texto libre.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base MAI-UI-2B tiene su propia licencia que debe verificarse por separado.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/dongjintao/MAI-Swift-2B
-- Modelo base MAI-UI-2B: https://huggingface.co/Tongyi-MAI/MAI-UI-2B
-- Miembro de 4B de la familia GUI-Swift: https://huggingface.co/dongjintao/GUI-Swift-4B
-- README en chino: README_zh.md (en el repositorio del modelo)
-- Ejemplos de validación: examples/validation/ (en el repositorio del modelo)
+- Modelo en Hugging Face: https://huggingface.co/dongjintao/MAI-Swift-2B
+- Modelo base: https://huggingface.co/Tongyi-MAI/MAI-UI-2B
+- Familia GUI-Swift: https://huggingface.co/dongjintao/GUI-Swift-4B
+- Dataset ScreenSpot-v2: https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2
+- Repositorio SeeClick: https://github.com/njucckevin/SeeClick
+- Dataset AndroidControl: https://github.com/google-research/google-research/tree/master/android_control

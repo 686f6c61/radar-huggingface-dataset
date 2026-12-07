@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "himalaya-ai/himalaya-ocr-0.96b",
+  "slug": "himalaya-ai-himalaya-ocr-0-96b",
+  "author": "himalaya-ai",
+  "url": "https://huggingface.co/himalaya-ai/himalaya-ocr-0.96b",
+  "created_at": "2026-12-07T08:21:56.000Z",
+  "updated_at": "2026-12-07T09:02:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "ne",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "paddleocr_vl",
+    "image-text-to-text",
+    "ocr",
+    "nepali",
+    "devanagari",
+    "document",
+    "vision-language",
+    "conversational",
+    "custom_code",
+    "ne",
+    "en",
+    "base_model:PaddlePaddle/PaddleOCR-VL-1.6",
+    "base_model:finetune:PaddlePaddle/PaddleOCR-VL-1.6",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 958588736,
+  "parameters_human": "958.6M",
+  "storage_bytes": 1932771936,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": "PaddlePaddle/PaddleOCR-VL-1.6",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Himalaya — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Himalaya",
+      "snippet": "L'Himalaya s'étend sur plus de 2 400 km, depuis le Nanga Parbat, au Pakistan, à l'ouest jusqu'au Namche Barwa à l'est. Il comporte …"
+    },
+    {
+      "title": "Où se trouve l’Himalaya ?",
+      "url": "https://www.mappemonde.net/ou-se-trouve-lhimalaya/",
+      "snippet": "L’Himalaya est une chaîne de montagnes remarquable qui fascine et intrigue les voyageurs ainsi que les passionnés de géographie. …"
+    },
+    {
+      "title": "Himalayas - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Himalayas",
+      "snippet": "The northern side of the Himalayas, also known as the Tibetan Himalaya, is dry, cold, and generally windswept, particularly in the …"
+    },
+    {
+      "title": "HIMALAYA | Géographie - Encyclopédie Universalis",
+      "url": "https://www.universalis.fr/encyclopedie/himalaya/",
+      "snippet": "Jul 28, 2026 · Barrière naturelle entre la péninsule indienne et le reste du continent asiatique, l'arc montagneux de l'Himalaya (ou …"
+    },
+    {
+      "title": "C'est quoi l'Himalaya ? - 1 jour, 1 question | Lumni",
+      "url": "https://www.lumni.fr/video/c-est-quoi-l-himalaya",
+      "snippet": "Jan 15, 2019 · Située en Asie, l’Himalaya est la chaîne de montagnes de tous les records. Son nom, en sanskrit, signifie « la …"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "author": "gostar77",
   "url": "https://huggingface.co/gostar77/ERNIE-5.5-Flash-Preview-radiance",
   "created_at": "2026-11-25T07:02:57.000Z",
-  "updated_at": "2026-11-25T07:24:24.000Z",
+  "updated_at": "2026-12-06T19:48:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

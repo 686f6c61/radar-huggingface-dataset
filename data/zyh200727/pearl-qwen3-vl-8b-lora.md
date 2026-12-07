@@ -2,95 +2,98 @@
 
 ## Resumen
 
-PEARL-Qwen3-VL-8B-LoRA es un adaptador LoRA publicado por zyh200727 (Yuanhong Zheng y colaboradores) que forma parte del sistema PEARL (Personalized Streaming Video Understanding with Runtime-Defined Concepts). El adaptador se aplica sobre Qwen3-VL-8B-Instruct y ensena al modelo base a responder preguntas sobre conceptos que el usuario define en tiempo de ejecucion dentro de un video en streaming. Las preguntas de tipo Real-Time se refieren al clip actual, mientras que las de tipo Past-Time se responden a partir de clips recuperados de memoria.
+PEARL-Qwen3-VL-8B-LoRA es un adaptador LoRA publicado por zyh200727 (Yuanhong Zheng y colaboradores) que forma parte del sistema PEARL (Personalized Streaming Video Understanding with Runtime-Defined Concepts). El adaptador se aplica sobre Qwen3-VL-8B-Instruct y ensena al modelo base a responder preguntas sobre conceptos que el usuario define en tiempo de ejecucion en un video en streaming, distinguiendo entre preguntas en tiempo real (sobre el clip actual) y preguntas sobre el pasado (respondidas a partir de clips recuperados de memoria).
 
-El adaptador no funciona de forma autonoma: esta disenado para ejecutarse dentro del pipeline PEARL junto al retriever `PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA`. En ese pipeline, el adaptador se aplica unicamente a la llamada final de respuesta, mientras que la descripcion de conceptos y la reescritura de preguntas se ejecutan sobre el modelo base sin adaptador.
+El adaptador se entrena sobre PSVU-10K, un conjunto de 10.000 grupos de preguntas construidos a partir de videos de YouTube de 155 obras fuente, con conceptos que son entidades. El adaptador se aplica unicamente a la llamada final de respuesta; las descripciones de conceptos y las reescrituras de preguntas se ejecutan sobre el modelo base sin adaptador. Junto con el adaptador retriever PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA forma el sistema Qwen3-VL-8B+PEARL reportado en el paper.
 
-Es relevante para investigadores que trabajan en comprension de video en streaming, personalizacion en tiempo de ejecucion y sistemas de question answering multimodal con memoria. El adaptador tiene solo 15,3 millones de parametros entrenables (rango 16, alpha 32) y pesa 61,4 MB en FP32, lo que lo hace muy ligero frente a los 8 mil millones de parametros del modelo base.
+El modelo resuelve el problema de la comprension de video personalizada en streaming: en lugar de depender de un vocabulario fijo de conceptos, el usuario registra conceptos en tiempo de ejecucion y el sistema debe localizarlos en el clip actual y responder preguntas sobre ellos usando evidencia recuperada de la memoria. Es relevante porque aborda un escenario practico (vigilancia, asistencia en directo, analisis de retransmisiones) que los VLM genericos no cubren bien con un unico prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA sobre transformer multimodal Qwen3-VL-8B-Instruct (adaptador PEFT) |
-| Parametros totales | 15,3 M entrenables en el adaptador (modelo base: 8 B) |
+| Parametros totales | 15,3 M entrenables en el adaptador (modelo base: 8B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens de entrada maxima durante el entrenamiento (contexto del modelo base: no disponible) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en FP32; el modelo base admite las cuantizaciones de Qwen3-VL) |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 (sujeta ademas a la licencia del modelo base) |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, FP32, 61,4 MB) |
+| Longitud de contexto | 8.192 tokens de entrada maxima en entrenamiento (contexto del modelo base no especificado en la informacion disponible) |
+| Tipos de cuantizacion | no disponible para el adaptador; el modelo base Qwen3-VL-8B-Instruct admite cuantizaciones estandar de la comunidad |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache-2.0 (adaptador); el modelo base se rige por su propia licencia |
+| Formato de pesos | adapter_model.safetensors (FP32, 61,4 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16, alpha 32 y dropout 0,05 aplicado a los modulos `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 36 capas del modelo de lenguaje de Qwen3-VL-8B-Instruct. El codificador de vision permanece sin cambios. Se entrena mediante supervised fine-tuning sobre las respuestas, con AdamW (weight decay 0,01), learning rate 1e-4, gradient clipping 1,0, batch efectivo de 8, precision BF16, semilla 42 y 9.140 pasos (aproximadamente dos epocas sobre las cuatro rotaciones de opciones).
+El adaptador es un LoRA de rango 16, alpha 32 y dropout 0,05 aplicado a los modulos `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 36 capas del modelo de lenguaje de Qwen3-VL-8B-Instruct. El codificador visual permanece sin cambios. El adaptador se aplica unicamente a la llamada final de respuesta dentro del pipeline PEARL; las descripciones de conceptos y las reescrituras de preguntas usan el modelo base sin adaptador.
 
-Los datos de entrenamiento provienen de PSVU-10K, un conjunto de 10.000 grupos de preguntas construido a partir de videos de YouTube de 155 obras fuente, dividido por obra en 9.000 grupos de entrenamiento y 1.000 de validacion. El adaptador se entrena sobre las 9.000 preguntas de entrenamiento (3.616 Real-Time y 5.384 Past-Time). Cada entrada usa el mismo formato de prompt que la evaluacion de PEARL e incluye la evidencia verificada junto con hasta dos clips negativos verificados; cada pregunta se presenta bajo cuatro rotaciones de opciones. El objetivo del adaptador es que el modelo base ancle los conceptos registrados en el clip actual y responda a partir de la evidencia recuperada.
+El entrenamiento es un ajuste supervisado (SFT) sobre las respuestas de PSVU-10K: 9.000 preguntas de entrenamiento (3.616 en tiempo real y 5.384 sobre el pasado), con hasta dos clips negativos verificados por entrada y cada pregunta vista bajo cuatro rotaciones de opciones. Se ejecutaron 9.140 pasos (unas dos epocas sobre las cuatro rotaciones), con learning rate 1e-4, AdamW con weight decay 0,01, gradient clipping 1,0, batch efectivo de 8, longitud maxima de entrada de 8.192 tokens, precision BF16 y semilla 42. El split se hace por obra fuente (9k entrenamiento / 1k validacion) para evitar fugas entre videos de la misma obra.
 
 ## Capacidades
 
-- Video question answering en streaming sobre conceptos definidos en tiempo de ejecucion por el usuario.
-- Distincion entre preguntas Real-Time (clip actual) y Past-Time (clips recuperados de memoria).
-- Grounding de conceptos registrados en el clip actual de video.
-- Respuesta a partir de evidencia recuperada, incluyendo clips negativos verificados.
-- Comprension multimodal (vision y lenguaje) heredada de Qwen3-VL-8B-Instruct.
-- Integracion con vLLM mediante `LoRARequest` y con Transformers + PEFT.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible para este adaptador.
-- Soporte de agentes y multi-step reasoning: no documentado en la informacion disponible para este adaptador.
-- Capacidades multilingues: solo ingles (`en`).
+- Comprension de video en streaming con conceptos definidos en tiempo de ejecucion por el usuario.
+- Respuesta a preguntas en tiempo real sobre el clip actual (presencia, comportamiento, apariencia, localizacion, relacion, accion).
+- Respuesta a preguntas sobre el pasado a partir de evidencia recuperada de memoria por el retriever PEARL.
+- Grounding de conceptos registrados en el clip actual y en la evidencia recuperada.
+- Razonamiento de opcion multiple con cuatro rotaciones de opciones (formato de evaluacion de PSVU-Bench).
+- Integracion con vLLM mediante LoRARequest y con Transformers + PEFT.
+- Capacidades del modelo base Qwen3-VL-8B-Instruct (vision, texto, tool calling, agentes) potencialmente disponibles, aunque no evaluadas en esta ficha.
+- No se documentan capacidades de audio ni de thinking mode especificas del adaptador.
 
 ## Casos de uso
 
-- Vigilancia con conceptos personalizados: el usuario registra en tiempo de ejecucion un objeto o entidad concreta y el adaptador responde preguntas sobre su presencia, ubicacion o relaciones en el clip actual del stream.
-- Asistencia en directos y retransmisiones: responder preguntas sobre lo que acaba de ocurrir en el clip actual (Real-Time) sin necesidad de reentrenar el modelo para cada nuevo concepto.
-- Recuperacion de eventos pasados en video: responder preguntas de tipo Past-Time usando clips recuperados de memoria por el retriever de PEARL, util en resumenes de sesiones largas.
-- Analisis de contenido audiovisual para investigacion: evaluar comprension de video en streaming con PSVU-Bench y el pipeline PEARL completo.
-- Prototipado de asistentes de video personalizados: desplegar el adaptador sobre Qwen3-VL-8B-Instruct con vLLM habilitando LoRA, aplicandolo solo a la llamada final de respuesta para minimizar el coste.
-- Experimentacion academica en personalizacion en tiempo de ejecucion: comparar el rendimiento del adaptador frente al modelo base en las categorias de Presence, Behavior, Appearance, Location, Relation, Action, Event y Time.
+- Vigilancia y monitorizacion en directo: el usuario registra conceptos como "persona con casco" o "vehiculo azul" y el sistema responde en tiempo real si aparecen en el clip actual, apoyandose en el grounding de conceptos del adaptador.
+- Asistencia en retransmisiones deportivas: registrar entidades (jugadores, equipos) y responder preguntas sobre acciones o localizaciones en el clip actual y en clips anteriores recuperados de memoria.
+- Analisis de reuniones o clases grabadas en streaming: el usuario define conceptos (oradores, temas) y consulta que se dijo o mostro en un momento pasado, con el retriever aportando la evidencia.
+- Moderacion de contenido en directo: registrar conceptos de interes y consultar presencia o comportamiento en el clip actual para disparar alertas.
+- Robots o asistentes con camara en tiempo real: definicion de conceptos en runtime para preguntas de presencia y localizacion sobre la escena actual.
+- Investigacion en comprension de video personalizada: banco de pruebas reproducible con PSVU-10K y PSVU-Bench para comparar metodos de video QA en streaming.
+- Sistemas de memoria de video a largo plazo: combinacion con el retriever PEARL para responder preguntas sobre eventos pasados a partir de clips indexados.
 
 ## Benchmarks y rendimiento
 
-Resultados de accuracy en PSVU-Bench (una pregunta se considera correcta solo si las cuatro rotaciones de opciones se responden correctamente). † denota entrenamiento sobre PSVU-10K con este adaptador y el retriever de PEARL.
+Resultados en PSVU-Bench (una pregunta cuenta como correcta solo si las cuatro rotaciones de opciones se responden correctamente). La fila marcada con † indica entrenamiento sobre PSVU-10K con este adaptador y el retriever PEARL.
 
 | Metodo | Presence | Behavior | Appearance | Location | Relation | Action | Real-Time Avg | Event | Time | Past-Time Avg | Overall |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Qwen3-VL-8B+PEARL | 63,67 | 50,00 | 55,43 | 52,99 | 53,21 | 48,47 | 53,96 | 52,85 | 48,76 | 50,80 | 52,38 |
 | Qwen3-VL-8B+PEARL† | 68,49 | 62,50 | 62,50 | 65,67 | 64,22 | 52,37 | 62,62 | 62,18 | 58,21 | 60,19 | 61,41 |
 
-El entrenamiento mejora todas las categorias. La accuracy de Action sube 3,90 puntos aunque PSVU-10K no contiene conceptos de accion.
+El entrenamiento mejora todas las categorias. La precision en Action sube 3,90 puntos pese a que PSVU-10K no contiene conceptos de accion.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 61,4 MB en FP32; el requisito real lo determina el modelo base Qwen3-VL-8B-Instruct.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada (depende de la cuantizacion del modelo base de 8 B).
-- GPU recomendadas: no especificadas en la informacion disponible; el modelo base de 8 B requiere GPUs con memoria suficiente para su cuantizacion.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible para este adaptador.
-- Opciones de despliegue: vLLM con `enable_lora=True` y `max_lora_rank=16`; Transformers + PEFT con `Qwen3VLForConditionalGeneration` y `PeftModel`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador anade 15,3 M parametros entrenables (61,4 MB en FP32); el requisito dominante es el del modelo base Qwen3-VL-8B-Instruct.
+- GPU recomendadas: A100, H100 o L40S para el pipeline completo con vLLM y el retriever; el modelo base de 8B cabe en GPUs de 24 GB en cuantizacion de 8 bits o 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) o RTX 3090 (24 GB) con cuantizacion del modelo base; en precision completa BF16 se recomienda 40 GB o mas.
+- Opciones de despliegue: vLLM con `enable_lora=True` y `max_lora_rank=16`; Transformers + PEFT con `Qwen3VLForConditionalGeneration` y `PeftModel`. El pipeline PEARL requiere ademas el adaptador retriever.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la informacion disponible. La unica comparacion documentada es frente al mismo sistema sin entrenar el adaptador (Qwen3-VL-8B+PEARL), con los resultados de la tabla de benchmarks.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PEARL-Qwen3-VL-8B-LoRA (este) | 15,3 M adaptador sobre 8B | 8.192 tokens de entrada en entrenamiento | Video QA personalizado en streaming con conceptos en runtime | Apache-2.0 | Hugging Face y ModelScope |
+| Qwen3-VL-8B-Instruct | 8B | no disponible en la informacion | VLM generico multimodal | propia del modelo base | Hugging Face |
+| Qwen3-VL-8B+PEARL sin entrenar | 8B | 8.192 tokens | Mismo pipeline sin adaptador entrenado | Apache-2.0 (adaptador) | Hugging Face |
 
-| Modelo | Parametros | Contexto | Overall PSVU-Bench | Licencia |
-|---|---|---|---|---|
-| Qwen3-VL-8B+PEARL (sin adaptador) | 8 B | no disponible | 52,38 | Apache-2.0 (base) |
-| Qwen3-VL-8B+PEARL† (con adaptador) | 8 B + 15,3 M LoRA | 8.192 tokens de entrada en entrenamiento | 61,41 | Apache-2.0 |
+No se dispone en la informacion de otros adaptadores de video QA personalizado directamente comparables.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es autonomo: requiere el pipeline PEARL y el retriever `PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA` para el caso de uso completo.
-- Solo soporta ingles (`en`); no se documenta soporte multilingue.
-- Entrenado exclusivamente sobre PSVU-10K, con conceptos de tipo entidad; el rendimiento en otros dominios o tipos de concepto no esta validado.
-- No se han publicado datos sobre sesgos, riesgo de alucinacion ni robustez fuera del benchmark PSVU-Bench.
-- La licencia Apache-2.0 aplica al adaptador; el uso del modelo base Qwen3-VL-8B-Instruct queda sujeto a su propia licencia.
-- El adaptador debe aplicarse solo a la llamada final de respuesta; usarlo en las llamadas de descripcion de conceptos o reescritura de preguntas se sale del diseno documentado.
-- No hay informacion sobre latencia, throughput ni requisitos de VRAM especificos para produccion.
+- El adaptador esta entrenado solo en ingles; no se documenta soporte multilingue.
+- Los conceptos de PSVU-10K son entidades; el comportamiento con conceptos de accion o abstractos no se ha entrenado explicitamente (aunque Action mejora 3,90 puntos).
+- El adaptador debe usarse dentro del pipeline PEARL y junto al retriever PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA; fuera de ese pipeline su rendimiento no esta caracterizado.
+- Se aplica solo a la llamada final de respuesta; usarlo para descripciones o reescrituras se sale del diseno previsto.
+- Riesgo de alucinacion inherente al modelo base Qwen3-VL-8B-Instruct; no se han publicado evaluaciones especificas de calibracion.
+- Sesgos conocidos: no documentados en la informacion disponible; hereda los sesgos del modelo base y de los videos de YouTube de PSVU-10K.
+- Restricciones de licencia: el adaptador es Apache-2.0, pero el uso del modelo base queda sujeto a la licencia de Qwen3-VL-8B-Instruct.
+- El repositorio tiene 60 descargas y 0 likes; es un artefacto de investigacion reciente (noviembre de 2026) sin validacion comunitaria amplia.
+- No se documentan resultados de benchmarks fuera de PSVU-Bench.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zyh200727/PEARL-Qwen3-VL-8B-LoRA
 - Paper: https://arxiv.org/abs/2603.20422
 - Codigo: https://github.com/Yuanhong-Zheng/PEARL
+- Mirror en ModelScope: https://www.modelscope.cn/models/YuanhongZheng/PEARL-Qwen3-VL-8B-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Dataset: https://huggingface.co/datasets/zyh200727/PSVU-10K
+- Dataset PSVU-10K: https://huggingface.co/datasets/zyh200727/PSVU-10K

@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 59,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": 524159872,
   "parameters_human": "524.2M",
@@ -64,31 +64,5 @@
   "renamed_to": "khtsly/Nalu-1.0-Base",
   "renamed_at": "2026-11-11T05:55:29.032Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hund bellt nachts? Ursachen-Tabelle + 5 Sofort-Tipps",
-      "url": "https://www.bellerei-shop.com/hund-bellt-nachts/",
-      "snippet": "Kurz erklärt: Hunde bellen nachts meist aus einem von fünf Gründen: Langeweile und fehlende Auslastung, Einsamkeit oder …"
-    },
-    {
-      "title": "Das nervt, warum bellen Hunde nachts? Gründe und Lösungen für ...",
-      "url": "https://chaoshund.de/warum-bellen-hunde-nachts/",
-      "snippet": "Jul 15, 2024 · Entdecken Sie die Gründe, warum Hunde nachts bellen, und erhalten Sie effektive Lösungen, um Ruhe und Schlaf zu …"
-    },
-    {
-      "title": "Warum Hunde nachts bellen: 7 häufige Ursachen (und was du …",
-      "url": "https://furpathy.com/de/articles/warum-hunde-nachts-bellen-ursachen-loesungen",
-      "snippet": "May 18, 2026 · Hunde bellen nachts aus echten Gründen: Sinne, Langeweile, Angst, Revier, Unwohlsein und mehr. 7 Ursachen und …"
-    },
-    {
-      "title": "Hund bellt nachts: Ursachen & ruhige Schritte - hello-hund.de",
-      "url": "https://hello-hund.de/hund-bellt-nachts/",
-      "snippet": "Kurzantwort: Wenn dein Hund nachts bellt, können Geräusche, Unsicherheit, ein ungünstiger Schlafplatz, Gewohnheit, Harndrang …"
-    },
-    {
-      "title": "Hund bellt nachts: Expertentipps um ihm das nächtliche Bellen ...",
-      "url": "https://www.hundekumpel.de/blog/hund-bellt-nachts/",
-      "snippet": "Jun 28, 2022 · Dein Hund bellt nachts? Hier findest du die Gründe für das nächtliche Bellen und Tipps vom Experten, um ihm das …"
-    }
-  ]
+  "sources": []
 }

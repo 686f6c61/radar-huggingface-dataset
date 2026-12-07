@@ -5,7 +5,7 @@
   "author": "anionex",
   "url": "https://huggingface.co/anionex/Qwen4-35B-A3B-Hybrid-MLX",
   "created_at": "2026-12-06T06:00:31.000Z",
-  "updated_at": "2026-12-06T07:04:20.000Z",
+  "updated_at": "2026-12-06T15:00:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,7 +26,7 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 56823261843,
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX",
+  "renamed_at": "2026-12-07T06:41:57.941Z",
   "benchmarks": [],
   "sources": []
 }

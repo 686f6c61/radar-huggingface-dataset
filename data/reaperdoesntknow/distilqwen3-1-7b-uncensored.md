@@ -2,57 +2,51 @@
 
 ## Resumen
 
-DistilQwen3-1.7B-uncensored es un modelo de generacion de texto de aproximadamente 2.031 millones de parametros (1.7B nominales) publicado por el usuario reaperdoesntknow bajo el sello Convergent Intelligence LLC: Research Division. Se trata de un fine-tuning por SFT (supervised fine-tuning) sobre el modelo reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B, que a su vez es el resultado de una cadena de destilacion de conocimiento a partir de un modelo mayor de tipo mixture-of-experts (etiquetado 30B-A3B). La familia Qwen3 emplea una arquitectura transformer causal con atencion por grupos (GQA) y modo de razonamiento explicito.
+DistilQwen3-1.7B-uncensored es un modelo de generacion de texto de 2.031.739.904 parametros (aproximadamente 2,03 mil millones) desarrollado por el usuario reaperdoesntknow bajo la etiqueta Convergent Intelligence LLC: Research Division. Se trata de un ajuste fino por instrucciones (SFT) del modelo reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B, que a su vez es un destilado de conocimiento de un modelo mayor de tipo MoE (30B-A3B). El modelo se distribuye unicamente en formato safetensors para la libreria transformers.
 
-El modelo se distribuye en formato safetensors, es compatible con transformers y text-generation-inference, y esta orientado a entornos edge por su bajo numero de parametros. El sufijo "uncensored" indica que el autor ha reducido o eliminado los mecanismos de rechazo y alineacion de seguridad del modelo base, lo que condiciona fuertemente su uso responsable. La model card es practicamente una plantilla autogenerada sin datos tecnicos rellenados, por lo que buena parte de las especificaciones no estan documentadas.
+La relevancia de este modelo radica en su orientacion a despliegue en el borde (edge): con unos 2 mil millones de parametros ocupa un repositorio de 4,1 GB, lo que permite ejecutarlo en hardware modesto. La model card, sin embargo, es practicamente una plantilla sin rellenar: no documenta datos de entrenamiento, hiperparametros, evaluacion ni licencia. La unica informacion sustantiva adicional es una seccion teorica sobre "Discrepancy Calculus (DISC)", un marco matematico de descomposicion de distribuciones que el autor presenta como base de la cadena de destilacion, pero sin detalles reproducibles.
 
-La relevancia actual del modelo es limitada pero concreta: ofrece una variante pequena (apta para GPU de consumo) de la familia Qwen3 con razonamiento destilado, publicada con 1.747 descargas en el momento de la consulta. No obstante, la ausencia de licencia declarada, de idiomas documentados y de evaluacion publicada obliga a tratarlo con cautela en cualquier despliegue productivo.
+El nombre incluye el calificativo "uncensored", lo que sugiere que el ajuste fino ha reducido los mecanismos de rechazo o alineacion del modelo base, si bien el autor no documenta que tecnicas concretas se aplicaron ni que comportamientos se han modificado. En el momento de redactar esta ficha el modelo acumula 1951 descargas y 0 likes, y fue creado el 25 de marzo de 2026 con una ultima actualizacion el 6 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only (familia Qwen3), con destilacion de conocimiento |
-| Parametros totales | 2.031.739.904 (2.03B) |
-| Parametros activos | no aplica (el modelo desplegado es denso; el profesor era MoE 30B-A3B) |
+| Arquitectura | Transformer (derivada de Qwen3), ajuste fino por SFT; arquitectura exacta no disponible |
+| Parametros totales | 2.031.739.904 |
+| Parametros activos | no disponible (el modelo base es un destilado de un MoE 30B-A3B, pero este checkpoint no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors se puede cuantizar a GGUF/AWQ/GPTQ de forma externa |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no hay GGUF oficial) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 4.1 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Modelo base | reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B |
-| Fecha de creacion | 2026-03-25 |
-| Ultima actualizacion | 2026-12-03 |
-| Descargas | 1.747 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de la familia Qwen3 en su variante de 1.7B parametros: un transformer causal decoder-only con normalizacion RMSNorm, activacion SwiGLU, atencion por grupos (GQA) y embeddings rotatorios (RoPE). Sobre esa base se aplico una cadena de destilacion de conocimiento: primero desde un profesor MoE de tipo 30B-A3B hacia el modelo intermedio Qwen3-1.7B-Distilled-30B-A3B, y despues un ajuste fino supervisado (SFT) mediante la libreria TRL para producir esta variante "uncensored".
+El modelo parte de la familia Qwen3 y se ha obtenido mediante ajuste fino supervisado (SFT) usando la libreria TRL, segun las etiquetas del repositorio (trl, sft). El checkpoint base, reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B, es a su vez un destilado de conocimiento de un modelo mayor de arquitectura MoE con 30B parametros totales y 3B activos, lo que explica las etiquetas distillation, knowledge-distillation y edge. No obstante, el autor no publica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO.
 
-La model card menciona un marco matematico propio del autor denominado Discrepancy Calculus (DISC), que descompone la distribucion de salida del profesor en componentes suaves, de salto y de Cantor mediante una identidad de malla, y define un operador de discrepancia local. No se aportan hiperparametros de entrenamiento, numero de tokens, composicion del dataset ni si hubo etapas de RLHF o DPO. Tampoco se documenta la receta exacta de eliminacion de rechazos que justifica el sufijo "uncensored". Toda esta informacion figura como "no disponible" en la model card.
+La unica innovacion tecnica declarada es el marco "Discrepancy Calculus (DISC)", descrito en la model card como un enfoque de teoria de la medida en el que la distribucion de salida del profesor se descompone mediante la "Mesh Fundamental Identity" en componentes suaves (absolutamente continuas), de salto y de Cantor, con un operador de discrepancia que cuantifica la desviacion estructural local. La model card se interrumpe antes de desarrollar como se aplica este marco al entrenamiento, por lo que no es posible verificar su implementacion ni su impacto. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en formato chat (tag `conversational`).
-- Razonamiento explicito heredado de Qwen3, con etiquetas think en la plantilla de chat original (no verificable en esta variante).
-- Destilacion de capacidades de un profesor mayor, orientada a mantener calidad con un coste computacional reducido.
-- Compatibilidad con text-generation-inference y endpoints compatibles, lo que facilita su despliegue como API.
-- Uso en entornos edge por su tamano reducido (2.03B parametros).
-- Capacidad "uncensored": menor probabilidad de rechazo ante peticiones que el modelo base declinaria (comportamiento no documentado formalmente).
-- Soporte de tool calling, agentes, vision o audio: no disponible / no documentado.
+- Generacion de texto conversacional en un unico turno o multi-turno, segun la etiqueta conversational y la pipeline text-generation.
+- Ajuste por instrucciones (SFT) orientado a seguir indicaciones del usuario.
+- Perfil "uncensored": presumiblemente con menor tasa de rechazos, aunque el autor no documenta el alcance ni el metodo.
+- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de vision o audio: no disponibles (modelo solo de texto).
+- Modo de razonamiento (thinking): no disponible; no se menciona en la model card.
 
 ## Casos de uso
 
-- Prototipado rapido en local: al ocupar unos 4 GB en precision completa y menos de 2 GB en cuantizacion de 4 bits, permite iterar en un portatil con GPU de consumo sin depender de la nube.
-- Generacion de texto creativo sin filtros editoriales: el caracter "uncensored" lo hace adecuado para experimentacion con narrativa adulta o escenarios ficticios donde el modelo base aplicaria rechazos, siempre bajo responsabilidad del operador.
-- Asistente conversacional de bajo coste: su formato chat y su ventana de contexto (no documentada) permiten construir bots de atencion sencilla en entornos con recursos limitados.
-- Destilacion adicional: sirve como punto de partida para fine-tunings especificos de dominio con TRL, ya que se publica con safetensors y etiquetas de SFT.
-- Despliegue en dispositivos edge o embebidos: su tamano permite ejecucion en Ollama o llama.cpp tras conversion a GGUF, util para demos offline.
-- Investigacion sobre alineacion y seguridad: la variante uncensored es un caso de estudio para medir el efecto de eliminar rechazos sobre la calidad y la toxicidad del modelo.
-- Evaluacion comparativa de cadenas de destilacion: permite analizar cuanto rendimiento del profesor MoE 30B-A3B se conserva en un alumno denso de 1.7B.
+- Prototipado rapido en local: con 2,03 mil millones de parametros y pesos safetensors de 4,1 GB, el modelo se puede cargar en una GPU de consumo para experimentar con generacion de texto sin depender de APIs externas.
+- Despliegue en el borde (edge): su tamano reducido permite ejecutarlo en dispositivos con recursos limitados o en entornos sin conectividad, en linea con la etiqueta edge del repositorio.
+- Generacion de texto creativo sin filtros estrictos: dado el caracter "uncensored", puede emplearse en tareas de escritura donde los rechazos del modelo base resultan limitantes, siempre con supervision humana y cumplimiento legal.
+- Asistente conversacional de bajo coste: la etiqueta conversational y la pipeline text-generation lo hacen apto para chatbots sencillos en los que el coste por token es critico.
+- Base para ajuste fino adicional: al ser un checkpoint SFT sobre un destilado de Qwen3, sirve como punto de partida para tareas especificas con presupuesto de computo reducido.
+- Experimentacion academica con destilacion de conocimiento: permite estudiar el comportamiento de un modelo de 2B destilado de un MoE 30B-A3B en tareas controladas, aunque la falta de documentacion limita la reproducibilidad.
+- Generacion de texto en pipelines de CI/CD o pruebas automatizadas: su tamano permite incluirlo como componente de test en entornos de integracion sin GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
@@ -60,38 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~4.1 GB en fp16/bf16 (pesos completos), ~2.2 GB en cuantizacion de 8 bits, ~1.2 GB en 4 bits, mas overhead de KV cache.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para fp16 (RTX 3060, RTX 4060, RTX 4070); A100/H100 no son necesarias y estarian sobredimensionadas.
-- Cabe en GPU de consumo: si, en practicamente toda la gama RTX y en muchas iGPU con cuantizacion.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama (previa conversion a GGUF), dado que el repo incluye safetensors.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 4,1 GB en precision de entrenamiento (bf16/fp16); en cuantizacion de 8 bits rondaria 2,1 GB y en 4 bits alrededor de 1,1 GB, aunque no se distribuyen pesos cuantizados oficiales.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bf16 (RTX 3060, RTX 4060, RTX 4070); para cuantizacion 4 bits bastaria con 4 GB (GTX 1650, RTX 3050).
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas graficas modernas con 6 GB o mas.
+- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (etiqueta endpoints_compatible), y previsiblemente vLLM y llama.cpp/Ollama si se generan conversiones GGUF, aunque no hay versiones oficiales publicadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DistilQwen3-1.7B-uncensored | 2.03B | no disponible | no disponible | Hugging Face |
-| Qwen3-1.7B (oficial) | ~1.7B | 32K (segun documentacion oficial de Qwen3) | Apache 2.0 (segun documentacion oficial) | Hugging Face |
-| Qwen2.5-1.5B-Instruct | ~1.5B | 32K (segun documentacion oficial) | Apache 2.0 (segun documentacion oficial) | Hugging Face |
-| SmolLM2-1.7B-Instruct | ~1.7B | 8K (segun documentacion oficial) | Apache 2.0 (segun documentacion oficial) | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DistilQwen3-1.7B-uncensored | 2,03B | no disponible | no disponible | safetensors | SFT sobre destilado de Qwen3; sin benchmarks |
+| Qwen3-1.7B (oficial) | 1,7B | no disponible en esta ficha | Apache 2.0 (habitual en Qwen3) | safetensors, GGUF | Modelo base de referencia con documentacion completa |
+| reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B | no disponible | no disponible | no disponible | safetensors | Checkpoint base del que deriva este modelo |
 
-Nota: los datos de los modelos comparativos provienen de su documentacion publica oficial y no de la informacion proporcionada para este modelo; se incluyen solo como referencia de categoria. No se dispone de benchmarks comparativos para esta variante concreta.
+La comparacion cuantitativa con alternativas no es posible porque el autor no publica resultados de evaluacion ni especificaciones de contexto. Frente al Qwen3-1.7B oficial, este modelo anade un ajuste SFT y el perfil "uncensored", pero pierde la documentacion, la licencia clara y los formatos cuantizados que ofrece el modelo original.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla autogenerada sin informacion tecnica real: no hay datos de entrenamiento, hiperparametros ni evaluacion.
-- Ausencia de licencia declarada: no se puede asumir permiso para uso comercial; hay que contactar con el autor antes de cualquier despliegue productivo.
-- El caracter "uncensored" implica que el modelo puede generar contenido toxico, ilegal o danino sin rechazo; requiere filtros externos y supervision humana.
-- Riesgo elevado de alucinacion por su tamano reducido y por la cadena de destilacion.
-- Idiomas y longitud de contexto no documentados; el rendimiento fuera del ingles (y posiblemente del chino) es incierto.
-- Procedencia y metodologia de la destilacion no verificables de forma independiente; el marco DISC no esta publicado en un paper revisado por pares segun la informacion disponible.
-- El modelo tiene 0 likes y un volumen de descargas modesto, lo que sugiere poca validacion por parte de la comunidad.
-- No se recomienda su uso en aplicaciones medicas, legales o financieras sin evaluacion propia.
+- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni limitaciones declaradas por el autor.
+- Licencia no disponible: no se puede determinar si el uso comercial esta permitido; en produccion esto constituye un riesgo legal significativo.
+- Riesgo de alucinacion: al ser un modelo de 2B destilado y ajustado por SFT sin evaluacion publicada, la fiabilidad factica es incierta.
+- Perfil "uncensored": puede generar contenido inapropiado, ofensivo o inseguro; requiere moderacion externa y supervision humana.
+- Idiomas no declarados: se desconoce el soporte real del castellano y de otros idiomas distintos del ingles.
+- Contexto no documentado: imposible planificar aplicaciones con ventanas largas sin conocer el limite real de tokens.
+- Procedencia incierta: el marco "Discrepancy Calculus" no esta publicado ni verificado, y la cadena de destilacion no es reproducible con la informacion disponible.
+- Sin pesos cuantizados oficiales: el despliegue eficiente en hardware muy limitado requiere conversiones propias (GGUF, AWQ, GPTQ) no validadas por el autor.
+- Sesgos desconocidos: no se documenta ninguna evaluacion de sesgo ni de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored
 - Modelo base: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Referencia citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
 - Calculadora de impacto ML: https://mlco2.github.io/impact

@@ -2,119 +2,118 @@
 
 ## Resumen
 
-`coder543/parakeet-v2-coreai` es una conversión del modelo de reconocimiento automático de voz NVIDIA Parakeet TDT 0.6B V2 al formato Core AI de Apple, publicada por el usuario coder543. No se trata de un modelo nuevo ni de un reentrenamiento: los pesos proceden del checkpoint upstream fijado en el commit `ae9ad07059c7c739ffaf932226a8fe64ae2620b0` y conservan la licencia original CC-BY-4.0. El objetivo es ejecutar un transductor TDT de aproximadamente 0,6 mil millones de parámetros directamente sobre silicio Apple (ANE y CPU) en macOS 27 e iOS 27.
+Parakeet v2 Core AI es una conversión del modelo de reconocimiento automático del habla (ASR) Parakeet TDT 0.6B V2 de NVIDIA, empaquetada por el usuario coder543 para su ejecución en el runtime Core AI de Apple sobre silicio de la serie M y chips A de iPhone. No se trata de un modelo nuevo entrenado desde cero, sino de una reexportación de pesos y configuración de ejecución que traduce la arquitectura original a grafos estáticos ejecutables en la Neural Engine (ANE) de Apple, con dos variantes de compromiso velocidad/contexto (`fast` y `quality`).
 
-El repositorio ofrece dos paquetes autocontenidos: `fast/`, con atención relativa de Fourier finita, 192 posiciones de encoder y fragmentos fijos de 15 segundos, y `quality/`, con atención relativa sinusoidal completa, 3.776 posiciones de encoder, submuestreo convolucional por teselas exacto y fragmentos de 300 segundos. Ambos emplean pesos de encoder en W8A16 (con proyecciones sensibles en FP16) y admiten cuatro peticiones concurrentes de encoder.
+El modelo base es un sistema ASR de tipo Token-and-Duration Transducer (TDT) con aproximadamente 0,6 mil millones de parámetros, diseñado para transcripción en inglés con marcas de tiempo nativas a nivel de token y palabra. La conversión cuantiza el codificador a W8A16 (pesos de 8 bits, activaciones de 16 bits) reteniendo en FP16 algunas proyecciones sensibles, y ofrece dos perfiles: uno orientado a baja latencia con chunks fijos de 15 segundos, y otro orientado a precisión con chunks de hasta 240 segundos y atención relativa sinusoidal compartida entre formas de 576 y 3.008 posiciones.
 
-Su relevancia es doble. Por un lado, traslada un modelo ASR de referencia de NVIDIA al ecosistema on-device de Apple, algo poco habitual en Hugging Face. Por otro, publica mediciones reproducibles de latencia y WER sobre un MacBook Air M3 (16 GB), con 584× de tiempo real en el paquete `fast` para un clip de 18:15 y un WER del 1,98 % en el paquete `quality`. El repositorio no tiene descargas ni valoraciones y no está avalado por NVIDIA.
+Su relevancia actual reside en que demuestra que un modelo ASR de tamaño medio puede ejecutarse íntegramente en la Neural Engine de dispositivos Apple con velocidades superiores a 100× en tiempo real y sin uso de GPU, lo que habilita transcripción local, privada y de bajo consumo en portátiles y teléfonos. La ficha se basa únicamente en la información publicada en el repositorio de Hugging Face; los datos no presentes se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transductor TDT (Token-and-Duration Transducer) con encoder de atención relativa; conversión a grafos estáticos de Apple Core AI |
-| Parámetros totales | ~0,6 mil millones (según el nombre del checkpoint base; no confirmado en la información proporcionada) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | `fast/`: 192 posiciones de encoder, fragmentos fijos de 15 s, hasta 128 fragmentos independientes en el decoder ANE FP16. `quality/`: 3.776 posiciones de encoder, fragmentos fijos de 300 s |
-| Tipos de cuantización | Encoder W8A16 con proyecciones sensibles seleccionadas en FP16; decoder FP16 (paquete `fast`) o decoder FP32 en CPU (paquete `quality`) |
-| Idiomas soportados | No disponible; la única evaluación publicada usa una grabación en inglés |
-| Licencia | CC-BY-4.0 (idéntica a la del modelo upstream) |
-| Formato de pesos | Artefactos `.aimodel` de Apple Core AI (no safetensors ni GGUF), más `SHA256.json` con sumas de verificación |
-| Modelo base | nvidia/parakeet-tdt-0.6b-v2 |
-| Tarea (pipeline) | automatic-speech-recognition |
-| Tamaño del repositorio | 1,4 GB |
-| Vocabulario | 1.024 tokens no vacíos, ID de blank 1024, duraciones 0/1/2/3/4, máximo de diez símbolos por trama |
+| Arquitectura | Token-and-Duration Transducer (TDT) sobre encoder conformer con atención relativa; conversión a grafos Core AI para ANE |
+| Parametros totales | 0,6 mil millones (según el modelo base nvidia/parakeet-tdt-0.6b-v2) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | Chunks fijos: 15 s por chunk en `fast`; 240 s por chunk en `quality` (formas de encoder de 576 y 3.008 posiciones, equivalentes a 45 s y 4 min) |
+| Tipos de cuantizacion | W8A16 en el codificador con proyecciones sensibles en FP16; decodificador FP16 en ANE (`fast`) o FP32 en CPU (`quality`) |
+| Idiomas soportados | Inglés (el modelo base está orientado a inglés; el repositorio no declara lista de idiomas) |
+| Licencia | CC-BY-4.0 (heredada del modelo base) |
+| Formato de pesos | Grafos Core AI con pesos compartidos entre funciones estáticas; metadatos y sidecars JSON (`metadata.json`, `runtime.json`); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe ningún entrenamiento ni ajuste adicional: es una conversión de pesos y grafos. El componente central es un transductor TDT con bucle de decodificación greedy que el runtime anfitrión debe implementar, junto con el frontend de audio y el tokenizador descritos en los metadatos y sidecars. Los grafos aceptan características del modelo y estados recurrentes, no archivos de audio. Los estados recurrentes se comparten entre funciones estáticas, pero los historiales recurrentes permanecen independientes entre enunciados.
+El modelo subyacente es un transductor TDT, una variante de RNN-Transducer en la que el predictor emite conjuntamente tokens y duraciones (0, 1, 2, 3 o 4 frames por paso), lo que reduce el número de pasos de decodificación y produce alineaciones temporales nativas. El codificador es de tipo conformer con atención relativa; la conversión `fast` usa atención relativa de Fourier finita, mientras que `quality` emplea atención relativa sinusoidal completa y comparte pesos entre las formas de 576 y 3.008 posiciones de encoder. El submuestreo convolucional se implementa de forma exacta y por teselas en la variante `quality`.
 
-La diferencia técnica entre los dos paquetes está en cómo se gestiona la atención sobre audio largo. El paquete `fast/` usa atención relativa de Fourier finita sobre 192 posiciones, lo que limita el fragmento a 15 segundos y permite hasta 128 fragmentos independientes por pasada en el decoder FP16 sobre la ANE. El paquete `quality/` usa atención relativa sinusoidal completa sobre 3.776 posiciones, submuestreo convolucional por teselas exacto y fragmentos de 300 segundos, con un decoder FP32 en CPU que agrupa hasta cuatro fragmentos. Ninguno de los dos trunca la atención dentro de su fragmento ni descarta audio de entrada. El archivo `runtime.json` registra la política de planificación validada.
-
-Un detalle relevante para integradores: para vocabularios mayores que el V2 (caso de V3), el grafo por lotes devuelve `(partition, local)` en dos canales FP16 y el token se reconstruye como `partition * 2048 + local`. Los identificadores globales por encima de 2.048 no deben transportarse como un único valor FP16.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO; esos detalles corresponden a la model card de NVIDIA y no se reproducen en este repositorio. La innovación técnica de esta conversión es la reescritura de la atención y del submuestreo como grafos estáticos compatibles con ANE, el batching del decodificador (hasta 128 chunks independientes en `fast`, hasta 4 en `quality`) y la gestión de estado recurrente independiente por chunk. El vocabulario consta de 1.024 tokens no vacíos, ID de blank 1.024, duraciones 0/1/2/3/4 y un máximo de diez símbolos por frame, con paso de frame de 80 ms.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (transcripción) sobre audio, con salida de identificadores de token que el anfitrión debe detokenizar.
-- Procesamiento de audio largo: el clip de referencia JFK de 1.095,320125 s (18:15) se transcribe completo, en 74 fragmentos con el paquete `fast` y en 4 fragmentos con el paquete `quality`.
-- Procesamiento por fragmentos concurrentes: cuatro peticiones de encoder simultáneas y hasta 128 fragmentos independientes en el decoder ANE del paquete `fast`.
-- Dos modos explícitos de compromiso velocidad/precisión: `fast/` y `quality/`.
-- Ejecución on-device sobre Apple silicon, sin depender de servidores externos.
-- Estados recurrentes por enunciado, que permiten mantener sesiones independientes entre locuciones.
-- No se documenta traducción, diarización de hablantes, detección de idioma, puntuación automática, emoción, tool calling, function calling ni capacidades de agente.
-- No se documenta soporte multilingüe ni evaluación en idiomas distintos del inglés.
+- Transcripción de voz a texto en inglés con marcas de tiempo nativas a nivel de token y palabra, derivadas de los frames de emisión TDT y las duraciones predichas (no es alineación forzada).
+- Procesamiento de audio largo mediante chunking: 74 chunks en `fast` para una grabación de 18 min 15 s, o 5 chunks en `quality` para la misma grabación.
+- Dos perfiles de ejecución: `fast` prioriza latencia y throughput; `quality` prioriza precisión con contexto más largo por chunk.
+- Ejecución íntegra en Neural Engine (ANE) para el codificador, con decodificador en ANE (`fast`) o CPU (`quality`); sin intervalos de GPU en las trazas registradas.
+- Procesamiento por lotes de chunks independientes (hasta 128 en `fast`, hasta 4 en `quality`).
+- No se declaran capacidades de tool calling, function calling, razonamiento multi-paso, visión, audio generativo ni modo thinking.
+- Capacidades multilingües: no disponibles; el modelo base está orientado a inglés.
 
 ## Casos de uso
 
-- Transcripción local en aplicaciones de macOS y iOS: la inferencia se ejecuta sobre la ANE y la CPU del dispositivo, por lo que el audio del usuario no necesita salir del terminal. Adecuado para apps con requisitos estrictos de privacidad o que operan sin conectividad.
-- Notas de reuniones largas: el paquete `quality/` procesa fragmentos de 300 segundos y transcribió el clip de 18:15 en 7,044 s (155,5× tiempo real), lo que lo hace viable para resúmenes posteriores de reuniones grabadas sin esperas perceptibles.
-- Dictado y accesibilidad en tiempo real: el paquete `fast/` transcribe un clip de 20 s en 0,150 s (133,4× tiempo real) con fragmentos de 15 s, suficiente para interfaces de voz que necesitan respuesta casi inmediata.
-- Procesado por lotes de archivos de audio en un Mac: el paquete `fast/` alcanza 584,0× tiempo real en grabaciones largas, de modo que un equipo de sobremesa o un MacBook pueden indexar grandes volúmenes de entrevistas o podcasts en local.
-- Indexación y búsqueda en archivos de audio corporativos: el modelo genera la transcripción y el sistema de búsqueda se encarga del índice; al ejecutarse on-device, permite procesar material sensible (legal, sanitario, periodístico) sin transferencias.
-- Subtitulado de contenido en inglés: transcripción de vídeo con el paquete `quality/` (WER medido del 1,98 % sobre la grabación de referencia) como paso previo a la generación de subtítulos.
-- Aplicaciones sin conexión en dispositivos Apple: asistentes de campo, grabadoras de voz profesionales o herramientas de documentación que deben funcionar en iOS 27 sin cobertura.
+- Transcripción local en macOS: integrar el bundle `fast` en una aplicación de escritorio para dictado o notas de voz, aprovechando los 133× en tiempo real medidos en un M3 MacBook Air y la ejecución sin GPU.
+- Actas de reuniones largas: usar el bundle `quality` con chunks de 240 segundos para transcribir grabaciones de hasta 18 minutos en 6,3 segundos en Mac, con marcas de tiempo por palabra para indexar el contenido.
+- Subtitulado y alineación temporal: emplear las marcas de tiempo nativas (paso de 80 ms) para generar subtítulos sincronizados en pipelines de vídeo, sin necesidad de un alineador forzado adicional.
+- Aplicaciones iOS de accesibilidad: desplegar el bundle `fast` en iPhone 15 Pro Max, donde transcribe 18 minutos en 2,4 segundos, para transcripción en vivo o post-proceso de grabaciones sin salir del dispositivo.
+- Procesamiento por lotes en servidores Apple: encolar múltiples audios cortos y aprovechar el batching de hasta 128 chunks del decodificador `fast` para maximizar el throughput en una flota de Mac con silicio Apple.
+- Archivado y búsqueda de audio corporativo: transcribir grandes volúmenes de grabaciones en local para cumplir requisitos de privacidad, dado que el modelo no requiere enviar audio a servicios externos.
+- Investigación en ASR eficiente: usar la conversión como referencia para estudiar cuantización W8A16 y colocación de operadores en ANE, comparando los resultados con la fuente FP32.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor sobre un MacBook Air M3 (16 GB) con macOS 27 build 26A428. Son medianas tras calentamiento; incluyen frontend, encoder y decodificación, pero excluyen preparación, E/S de archivos y planificación de fragmentos. El clip largo JFK dura 1.095,320125 s (18:15).
+Rendimiento medido en M3 MacBook Air (16 GB), macOS 27 build 26A428, sobre el discurso «We choose to go to the Moon» de JFK (extracto de 20 s y grabación completa de 18 min 15 s), con frontend, codificador y decodificación incluidos:
 
-| Paquete | Duración del audio | Transcripción | Audio / tiempo transcurrido |
+| Bundle | Audio | Transcripcion | Audio / tiempo transcurrido |
 |---|---:|---:|---:|
-| fast | 20,000 s | 0,150 s | 133,4× |
-| fast | 1.095,320 s | 1,876 s | 584,0× |
-| quality | 20,000 s | 1,336 s | 15,0× |
-| quality | 1.095,320 s | 7,044 s | 155,5× |
+| fast | 20 s | 0,150 s | 133,4× |
+| fast | 18 min 15 s | 1,876 s | 584,0× |
+| quality | 20 s | 0,153 s | 130,9× |
+| quality | 18 min 15 s | 6,257 s | 175,0× |
 
-WER normalizado con Whisper respecto a la referencia de la grabación larga facilitada:
+Rendimiento medido en iPhone 15 Pro Max, iOS 27 build 24A437, runtime Release, incluyendo lectura y conversión de WAV, planificación de chunks, frontend, codificador, decodificación y entrega de salida:
 
-| Paquete | Errores de palabra | WER |
+| Bundle | Audio | Transcripcion | Audio / tiempo transcurrido |
+|---|---:|---:|---:|
+| fast | 20 s | 0,166 s | 120,7× |
+| fast | 18 min 15 s | 2,418 s | 453,0× |
+| quality | 20 s | 0,171 s | 117,3× |
+| quality | 18 min 15 s | 7,189 s | 152,4× |
+
+WER normalizado al estilo Whisper sobre la referencia de la grabación larga:
+
+| Bundle / referencia | Errores de palabra | WER |
 |---|---:|---:|
-| fast | 79/2.220 | 3,56 % |
-| quality | 44/2.220 | 1,98 % |
+| fast | 79/2220 | 3,56% |
+| quality | 45/2220 | 2,03% |
+| Fuente FP32, mismos cortes de 4 min que quality | 46/2220 | 2,07% |
 
-Advertencias del propio autor: se trata de una única grabación en inglés, no de una evaluación general ni multilingüe. La cuantización nativa y el orden de operaciones del decoder FP16 pueden alterar decisiones de token. Las ejecuciones de grabación completa conservan todo el audio, con 74 fragmentos en `fast` y 4 en `quality`; son contextos y políticas de ejecución distintos, no una comparación controlada de kernels. No hay datos publicados de MMLU, HumanEval, GSM8K ni de otros benchmarks al uso, porque no son aplicables a un modelo ASR.
+Con la normalización más simple del benchmark, `quality` obtiene 54/2219 (2,43%) y la fuente correspondiente 53/2219 (2,39%). En iPhone, `quality` sobre la grabación completa obtiene 46/2220 errores (2,07% WER normalizado Whisper). El autor advierte que se trata de una única grabación en inglés y no de un ranking general de precisión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, LibriSpeech) en la información disponible.
 
 ## Requisitos de hardware
 
-- Requiere silicio Apple físico, macOS 27 o iOS 27, y un runtime anfitrión específico del modelo. No hay soporte para CUDA, ROCm ni CPU x86.
-- Las mediciones publicadas se obtuvieron en un MacBook Air M3 con 16 GB de memoria unificada.
-- No hay cifra publicada de VRAM o memoria residente en ejecución; el repositorio completo ocupa 1,4 GB y el encoder usa pesos W8A16 con proyecciones sensibles en FP16.
-- Al ser un modelo on-device para Apple silicon, cabe en hardware de consumo por diseño (portátiles y dispositivos iOS), pero no hay datos publicados para otros chips (M1, M2, M4, A-series) ni para modelos de iPhone concretos.
-- La primera preparación de los archivos `.aimodel` puede tardar varios minutos porque se especializan en el dispositivo; ese tiempo no está incluido en la tabla de rendimiento.
-- Los artefactos compilados AoT se omitieron porque no se demostró una mejora significativa en tiempo de carga.
-- Opciones de despliegue: exclusivamente el runtime de Apple Core AI con grafos estáticos. No hay soporte para vLLM, llama.cpp, Ollama, TGI, TensorRT ni NeMo.
-- Latencia y throughput medidos: 133,4× a 584,0× tiempo real en el paquete `fast` y 15,0× a 155,5× en el paquete `quality`, según la duración del audio.
-- El anfitrión debe implementar el frontend de audio, el bucle TDT greedy y el tokenizador descritos en los metadatos; el modelo no acepta archivos de audio directamente.
+- Hardware obligatorio: silicio Apple físico (Mac con chip M o iPhone) sobre macOS 27 o iOS 27; no se contempla ejecución en GPU NVIDIA ni en CPU x86.
+- Memoria: pico muestreado de cliente más memoria neuronal atribuida de aproximadamente 1,07 GB en la traza de `quality`; no se especifica el pico de `fast`.
+- Preparación y especialización: 47,7 s observados en iPhone para `fast` con especialización y 0,115 s con caché; en `quality`, 446,9 s para el codificador y 41,4 s para el submuestreo en cargas separadas, frente a 0,063 s con caché.
+- Despliegue: runtime Core AI específico del modelo; no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: entre 117× y 584× en tiempo real según bundle y dispositivo; latencia de 0,150 a 0,171 s para 20 segundos de audio.
+- No cabe en GPU de consumo convencionales porque no existen pesos en formatos estándar (safetensors/GGUF) en este repositorio; la ejecución está ligada a ANE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / audio | Licencia | Despliegue | Estado |
+| Modelo | Parametros | Contexto / chunk | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| coder543/parakeet-v2-coreai (`fast/`) | ~0,6 B | Fragmentos de 15 s, hasta 128 fragmentos independientes | CC-BY-4.0 | Apple Core AI, Apple silicon | Publicado, sin descargas ni valoraciones |
-| coder543/parakeet-v2-coreai (`quality/`) | ~0,6 B | Fragmentos de 300 s, 3.776 posiciones de encoder | CC-BY-4.0 | Apple Core AI, Apple silicon | Publicado, sin descargas ni valoraciones |
-| nvidia/parakeet-tdt-0.6b-v2 (upstream) | ~0,6 B | No disponible en la información proporcionada | CC-BY-4.0 | NeMo / CUDA | Modelo de referencia de NVIDIA |
-| Alternativas tipo Whisper u otros ASR comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+| Parakeet v2 Core AI (esta ficha) | 0,6 B | 15 s (`fast`) / 240 s (`quality`) | Conversión ANE para Apple | CC-BY-4.0 | Hugging Face, solo Apple |
+| nvidia/parakeet-tdt-0.6b-v2 | 0,6 B | no disponible en esta ficha | Modelo ASR original de NVIDIA | CC-BY-4.0 | Hugging Face |
+| Whisper large-v3 | no disponible en esta ficha | no disponible en esta ficha | ASR encoder-decoder multilingüe | no disponible en esta ficha | Amplia |
+| Whisper small | no disponible en esta ficha | no disponible en esta ficha | ASR encoder-decoder | no disponible en esta ficha | Amplia |
 
-La comparación relevante es entre la conversión y su modelo base: comparten pesos y licencia, pero difieren por completo en el destino de despliegue. La conversión hereda cualquier comportamiento del modelo original y añade las restricciones del ecosistema Core AI (especialización en dispositivo, formatos `.aimodel`, runtime propio). No se dispone de comparaciones controladas con otros modelos ASR, ni de WER en otros idiomas o corpus.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; los datos de WER y velocidad solo permiten comparar `fast` frente a `quality` y frente a la fuente FP32 del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Plataforma cerrada: solo funciona en Apple silicon con macOS 27 o iOS 27 y un runtime anfitrión específico. No es portable a otros aceleradores ni a servidores Linux con GPU.
-- Conversión no avalada por NVIDIA: el autor indica explícitamente que NVIDIA no respalda esta conversión.
-- Evaluación muy limitada: el WER publicado proviene de una única grabación en inglés. No es una medida de precisión general ni multilingüe y no debe extrapolarse a producción sin validación propia.
-- La cuantización nativa W8A16 y el orden de operaciones del decoder FP16 pueden cambiar decisiones de token respecto al modelo original, por lo que la equivalencia exacta con el upstream no está garantizada.
-- Integración no trivial: el anfitrión debe aportar frontend, bucle TDT greedy y tokenizador; los grafos no aceptan audio directamente.
-- Restricción de transporte de tokens: los identificadores globales por encima de 2.048 no deben transportarse como un único valor FP16.
-- Primera ejecución lenta: la especialización de los archivos `.aimodel` en el dispositivo puede tardar varios minutos y no está incluida en las métricas de rendimiento.
-- Sin validación comunitaria: cero descargas y cero valoraciones en el momento de la consulta, lo que implica ausencia de pruebas independientes.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución adecuada y la indicación de los cambios realizados; conviene revisar los archivos LICENSE y NOTICE del repositorio.
-- Sesgos: no hay información publicada sobre sesgos demográficos, acentos o variedades dialectales.
-- Riesgo de alucinación: no hay datos específicos, pero cualquier modelo ASR puede generar transcripciones plausibles y erróneas en audio con ruido, solapamiento de voces o vocabulario especializado; se recomienda validación humana en dominios críticos.
-- Sin capacidades documentadas de diarización, traducción, puntuación o detección de idioma, lo que limita su uso directo en flujos que las requieran.
+- La conversión no está avalada por NVIDIA; es un trabajo de terceros y cualquier problema de precisión debe atribuirse a la conversión, no al modelo original.
+- Solo funciona con silicio Apple físico y versiones concretas de macOS/iOS (27); no hay soporte para otros aceleradores.
+- El modelo base está orientado a inglés; no se declara soporte multilingüe y los benchmarks se limitan a una única grabación en inglés.
+- El WER de `fast` (3,56%) es notablemente superior al de `quality` (2,03%); la elección de bundle afecta a la precisión, no solo a la velocidad.
+- La cuantización W8A16 y el orden de las operaciones en coma flotante pueden alterar decisiones de token; el autor lo reconoce explícitamente.
+- La precisión de los límites de palabra no se ha medido con evaluación humana; las marcas de tiempo son nativas, no alineación forzada verificada.
+- El estado recurrente es independiente entre chunks, lo que puede introducir discontinuidades en los límites de chunk en audios largos.
+- Los tiempos de preparación con especialización pueden ser elevados (hasta 446,9 s en iPhone para el codificador de `quality`) y dependen de la caché del driver, cuyo comportamiento no está caracterizado.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario conservar los avisos de licencia y NOTICE del repositorio.
+- Riesgo de alucinación inherente a los modelos ASR: no se documentan tasas de inserción de texto en silencios o ruido.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/coder543/parakeet-v2-coreai
+- Repositorio Hugging Face: https://huggingface.co/coder543/parakeet-v2-coreai
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
-- Licencia Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante sobre este modelo; los resultados devueltos corresponden a páginas del juego de cartas Hearts y no guardan relación con el contenido de la ficha.
+- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
+- Commit de referencia del modelo base: ae9ad07059c7c739ffaf932226a8fe64ae2620b0 (citado en la model card)
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código ni demos adicionales.

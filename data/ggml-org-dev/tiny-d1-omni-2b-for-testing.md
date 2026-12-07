@@ -2,87 +2,91 @@
 
 ## Resumen
 
-tiny-d1-Omni-2B-for-testing es una copia modificada y deliberadamente degradada del modelo LiquidAI/d1-Omni-2B, publicada por el equipo ggml-org-dev. No es un modelo funcional: tal como advierte su propia model card, se trata de una versión "damaged" (danada) cuyo output es gibberish (texto sin sentido). Su unico proposito es servir como banco de pruebas ligero para el codigo de inferencia de llama.cpp asociado al tipo de decision `lfm3-d1-omni`.
+`tiny-d1-Omni-2B-for-testing` es una copia reducida y deliberadamente degradada del modelo multimodal `LiquidAI/d1-Omni-2B` de Liquid AI, publicada por el equipo de ggml-org-dev. No es un modelo utilizable en produccion: su propia model card advierte que la salida es incoherente (gibberish) y que solo existe para probar software. Conserva la arquitectura, el tokenizer, la plantilla de chat y la calibracion del modelo original, de modo que ejercita exactamente las mismas rutas de codigo en llama.cpp (tipo de decision `lfm3-d1-omni`: atencion no causal, preguntas empaquetadas, entrada de imagen y audio), pero con un tamano lo bastante pequeno para integrarse en un pipeline de integracion continua (CI).
 
-El modelo conserva la arquitectura, el tokenizer, la plantilla de chat y la calibracion del d1-Omni-2B original, de modo que ejercita exactamente las mismas rutas de codigo que el modelo real (atencion no causal, preguntas empaquetadas, entrada de imagen y audio), pero con un tamano lo bastante reducido como para integrarse en pipelines de integracion continua (CI). El repositorio pesa 0,1 GB y contiene 57.707.648 parametros reales segun los safetensors, muy lejos de los 2B que sugiere el nombre.
+La relevancia es por tanto de ingenieria, no de investigacion: sirve como fixture de pruebas para validar la implementacion de la arquitectura LFM3 Omni en llama.cpp y en el ecosistema GGUF sin necesidad de descargar ni ejecutar el modelo completo de 2B parametros. El repositorio pesa 0,2 GB y contiene 14.767.744 parametros reales en safetensors, resultado de recortar capas y dimensiones de cada submodulo (texto, encoder de audio, depthformer y encoder de vision).
 
-Es relevante unicamente para desarrolladores que trabajen en el soporte multimodal de llama.cpp o en la implementacion de arquitecturas LiquidAI, no para uso productivo ni para evaluacion de capacidades. El modelo base del que deriva es LiquidAI/d1-Omni-2B, distribuido bajo la LFM Open License v1.0.
+Conviene subrayar que el nombre comercial hace referencia a "2B", pero este artefacto no tiene ese tamano: es un esqueleto funcional. Cualquier evaluacion de calidad, capacidades o benchmarks sobre este checkpoint carece de sentido; para eso debe usarse el modelo base original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | lfm3_omni (transformer multimodal con atencion no causal; incluye modelo de texto, encoder de audio, depthformer y encoder de vision) |
-| Parametros totales | 57.707.648 (segun safetensors; el nombre comercial indica 2B en el modelo original) |
-| Parametros activos | no disponible |
+| Arquitectura | LFM3 Omni (transformer multimodal con atencion no causal, encoder de audio, encoder de vision y depthformer) |
+| Parametros totales | 14.767.744 (segun safetensors del checkpoint recortado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (existe version GGUF en ggml-org-dev/tiny-d1-Omni-2B-for-testing-GGUF) |
+| Tipos de cuantizacion | no disponible en esta ficha; existe version GGUF en repo separado |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (license: other, license_name: lfm1.0) |
-| Formato de pesos | safetensors (repo de 0,1 GB); GGUF disponible en repo separado |
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0, license: other) |
+| Formato de pesos | safetensors (y GGUF en repositorio aparte) |
 
 ## Arquitectura y entrenamiento
 
-El modelo replica la arquitectura lfm3_omni del d1-Omni-2B original, que combina un modelo de lenguaje con atencion no causal, un encoder de audio, un depthformer y un encoder de vision con proyector. La version de testing se ha obtenido recortando (slicing) los safetensors originales mediante el script slice_d1omni.py, siguiendo la skill `slice-model` de llama.cpp. Los recortes aplicados son: modelo de texto de 4 de 24 capas (0, 2, 3, 4), hidden size 2048 a 256, heads 16 a 2, KV heads 4 a 1, FFN 7680 a 256; encoder de audio de 3 de 17 capas (0, 2, 3) con FFN 1792 a 256; depthformer de 1 de 3 capas, hidden size 1024 a 128, heads 32 a 4, KV heads 8 a 1, FFN 2816 a 256; encoder de vision de 2 de 14 capas (0, 2), hidden size 1024 a 256, heads 16 a 4, KV heads 8 a 2, FFN 2560 a 256 y proyector 4096 a 256.
+El checkpoint deriva de `LiquidAI/d1-Omni-2B` y mantiene su topologia multimodal: un modelo de texto con atencion no causal, un encoder de audio, un depthformer y un encoder de vision con proyector. Sobre esa base, el script `slice_d1omni.py` (que sigue la skill `slice-model` de llama.cpp) recorta cada componente:
 
-No se ha realizado ningun entrenamiento ni ajuste adicional: los pesos son un subconjunto de los originales, por lo que no hay datos de entrenamiento, RLHF ni DPO asociados a esta version. El codigo Python del repositorio original no se incluye. La innovacion tecnica relevante no esta en el modelo sino en su funcion como fixture de pruebas: permite validar en CI las rutas de codigo de llama.cpp para atencion no causal, preguntas empaquetadas y entrada multimodal (imagen y audio) sin necesidad de cargar el modelo completo de 2B.
+- Modelo de texto: 4 de 24 capas (0, 2, 3, 4), hidden size 2048 -> 64, 16 -> 2 cabezas, 4 -> 1 KV heads, FFN 7680 -> 128.
+- Encoder de audio: 3 de 17 capas (0, 2, 3), hidden size 768 -> 192, 8 -> 2 cabezas, 4 -> 1 KV heads, FFN 1792 -> 256, canales del downsampler 256 -> 32.
+- Depthformer: 1 de 3 capas, hidden size 1024 -> 128, 32 -> 4 cabezas, 8 -> 1 KV heads, FFN 2816 -> 256.
+- Encoder de vision: 2 de 14 capas (0, 2), hidden size 1024 -> 128, 16 -> 2 cabezas, 8 -> 1 KV heads, FFN 2560 -> 128, proyector 4096 -> 128.
+
+No se ha realizado ningun entrenamiento ni ajuste adicional: los pesos son un subconjunto de los originales. La model card no aporta datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del modelo base. Tampoco se incluye el codigo Python del repositorio original.
 
 ## Capacidades
 
-- Generacion de texto: no funcional. El autor advierte explicitamente que el output es gibberish.
-- Razonamiento, codigo y matematicas: no evaluables; el modelo no produce resultados utiles.
-- Vision: conserva la ruta de codigo del encoder de vision (2 de 14 capas), suficiente para probar la integracion, no para inferencia real.
-- Audio: conserva la ruta de codigo del encoder de audio (3 de 17 capas), con la misma salvedad.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidad especial: preserva tokenizer, plantilla de chat y calibracion del d1-Omni-2B, lo que permite ejercitar el mismo codigo de preprocesado que el modelo original.
+- No ofrece capacidades funcionales reales: la model card declara explicitamente que la salida es incoherente y que no debe usarse para otro fin que no sea probar software.
+- Conserva el tokenizer, la plantilla de chat y la calibracion del modelo original, lo que permite validar el parseo de prompts y la serializacion de conversaciones.
+- Ejercita las rutas de entrada multimodal de llama.cpp: imagen y audio, con atencion no causal y preguntas empaquetadas.
+- Permite probar el tipo de decision `lfm3-d1-omni` en la implementacion de llama.cpp.
+- No es apto para generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni uso multilingue en produccion.
+- No dispone de modo thinking ni de capacidades especiales utilizables.
 
 ## Casos de uso
 
-- Pruebas de integracion continua en llama.cpp: el modelo se carga en pipelines de CI para verificar que las rutas de codigo del tipo `lfm3-d1-omni` compilan y se ejecutan correctamente, con un coste de memoria y tiempo minimo gracias a sus 57,7 M de parametros.
-- Validacion de atencion no causal: permite comprobar la implementacion de atencion no causal y de preguntas empaquetadas (packed questions) sin cargar el modelo completo de 2B.
-- Pruebas de entrada multimodal de imagen: ejercita el encoder de vision y el proyector recortados para detectar regresiones en el pipeline de preprocesado de imagenes.
-- Pruebas de entrada multimodal de audio: valida la ruta del encoder de audio y su integracion con el modelo de texto en el mismo flujo de inferencia.
-- Verificacion de tokenizer y plantilla de chat: al conservar el tokenizer y la chat template originales, sirve para probar el formateo de prompts y la tokenizacion sin depender del modelo real.
-- Pruebas de carga y compatibilidad GGUF: junto con la version GGUF publicada en repo separado, permite validar la conversion y carga de pesos en llama.cpp en entornos con recursos limitados.
+- Pruebas de integracion continua en llama.cpp: ejecutar el modelo en cada PR para comprobar que las rutas de codigo de la arquitectura LFM3 Omni siguen funcionando, con un coste de descarga y computo minimo (0,2 GB).
+- Validacion de la carga de safetensors y de la conversion a GGUF: sirve para verificar que el pipeline de conversion maneja correctamente las dimensiones recortadas de cada submodulo.
+- Pruebas de regresion del tokenizer y de la plantilla de chat: al conservarlos identicos al modelo original, permite detectar roturas en el formateo de prompts sin depender del modelo completo.
+- Verificacion del pipeline multimodal de entrada: comprobar que las rutas de imagen y audio (encoder de vision, encoder de audio, downsampler y proyector) se ejecutan y producen tensores con las formas esperadas.
+- Pruebas de humo del tipo de decision `lfm3-d1-omni`: validar en CI que la atencion no causal y el empaquetado de preguntas se comportan segun lo esperado.
+- Desarrollo de herramientas de inspeccion de modelos: al ser pequeno, permite depurar visualizadores de arquitectura, herramientas de slicing o scripts de analisis de pesos con iteraciones rapidas.
+- Docencia y demostraciones de arquitecturas multimodales: ilustrar la estructura de un modelo Omni con todas sus piezas presentes pero a escala reducida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el output del modelo es gibberish y que no debe usarse para nada distinto de probar software, por lo que no tiene sentido evaluar su rendimiento en tareas de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte que la salida es incoherente, por lo que cualquier metrica de calidad seria invalida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en la mayoria de configuraciones, dado que el repo pesa 0,1 GB y el modelo tiene 57,7 M de parametros.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Cabe en CPU sin problema.
-- Cabe en consumer GPU: si, en cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: llama.cpp (tipo de decision `lfm3-d1-omni`) y la version GGUF publicada en ggml-org-dev/tiny-d1-Omni-2B-for-testing-GGUF. Otros motores (vLLM, TGI, Ollama) no estan documentados para este modelo.
-- Latencia y throughput estimados: no disponibles; al ser un fixture de CI, el objetivo es la velocidad de carga y ejecucion de las rutas de codigo, no el rendimiento de generacion.
+- VRAM estimada para inferencia: inferior a 1 GB en el checkpoint safetensors (0,2 GB de pesos); la version GGUF puede ser aun menor segun cuantizacion.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo esta pensado para ejecutarse en CPU en entornos de CI.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU sin aceleracion.
+- Opciones de despliegue: llama.cpp (ruta principal, con el tipo de decision `lfm3-d1-omni`), y la version GGUF publicada en `ggml-org-dev/tiny-d1-Omni-2B-for-testing-GGUF`.
+- Latencia y throughput: no disponibles; al ser un modelo de pruebas, no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-d1-Omni-2B-for-testing | 57,7 M (sliced) | no disponible | Fixture de pruebas para llama.cpp | LFM Open License v1.0 | Hugging Face (safetensors y GGUF) |
-| LiquidAI/d1-Omni-2B | 2B (nominal) | no disponible | Modelo multimodal funcional | LFM Open License v1.0 | Hugging Face |
-| Otros fixtures de prueba de ggml-org-dev | no disponible | no disponible | Pruebas de CI | no disponible | Hugging Face |
+| tiny-d1-Omni-2B-for-testing | 14.767.744 | no disponible | Fixture de pruebas para llama.cpp | LFM Open License v1.0 | Hugging Face (safetensors y GGUF) |
+| LiquidAI/d1-Omni-2B (base) | no disponible en esta ficha (nominal 2B) | no disponible | Modelo multimodal funcional | LFM Open License v1.0 | Hugging Face |
+| Otros fixtures de prueba de ggml-org-dev | no disponible | no disponible | Pruebas de CI de otras arquitecturas | no disponible | Hugging Face |
 
-La comparativa directa con alternativas funcionales no es significativa: el modelo es una version degradada del d1-Omni-2B y no compite en capacidades con ningun modelo de produccion. Su unico comparable relevante es el modelo original del que deriva.
+La comparacion relevante es contra el modelo base: mismo codigo de inferencia, mismas rutas multimodales, pero con calidad de salida nula y un tamano tres ordenes de magnitud menor en numero de parametros.
 
 ## Limitaciones y advertencias
 
-- El output es gibberish por diseno; el autor prohibe explicitamente su uso para cualquier fin distinto de probar software.
-- No debe emplearse en produccion, evaluacion de calidad, generacion de contenido ni atencion al cliente.
-- Al derivar del d1-Omni-2B, hereda la LFM Open License v1.0, que puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de cualquier uso.
-- El nombre incluye "2B" pero los pesos reales suman 57,7 M de parametros; no confundir con el modelo original.
-- No se incluye el codigo Python del repositorio original, lo que limita la reproducibilidad fuera de llama.cpp.
-- No hay informacion sobre sesgos, idiomas soportados, longitud de contexto ni riesgos de alucinacion especificos de esta version, ya que no se ha evaluado.
-- El modelo fue creado y actualizado el 19 de noviembre de 2026; su vigencia depende de la evolucion del soporte `lfm3-d1-omni` en llama.cpp.
+- La salida es incoherente por diseno; el modelo no debe usarse para generar contenido, tomar decisiones ni alimentar aplicaciones.
+- Es una copia modificada y danada del modelo original; no representa el rendimiento ni las capacidades de `LiquidAI/d1-Omni-2B`.
+- No se han publicado datos sobre sesgos, alucinacion o comportamiento multilingue, y carecen de sentido en este artefacto.
+- La licencia es la LFM Open License v1.0 (license: other), heredada del modelo base; deben revisarse sus terminos para cualquier uso, incluido el comercial, aunque en la practica el modelo no es apto para produccion.
+- El repositorio no incluye el codigo Python del proyecto original, solo los pesos recortados y el script de slicing.
+- No debe confundirse con el modelo de 2B: el nombre puede inducir a error sobre su tamano y utilidad real.
+- Uso recomendado exclusivamente en entornos de prueba y CI.
 
 ## Enlaces
 
-- Hugging Face (safetensors): https://huggingface.co/ggml-org-dev/tiny-d1-Omni-2B-for-testing
-- Hugging Face (GGUF): https://huggingface.co/ggml-org-dev/tiny-d1-Omni-2B-for-testing-GGUF
+- Modelo en Hugging Face: https://huggingface.co/ggml-org-dev/tiny-d1-Omni-2B-for-testing
+- Version GGUF: https://huggingface.co/ggml-org-dev/tiny-d1-Omni-2B-for-testing-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/d1-Omni-2B
-- Script de slicing: slice_d1omni.py (incluido en el repositorio del modelo)
-- Licencia: LICENSE (LFM Open License v1.0, incluida en el repositorio)
+- Script de slicing: slice_d1omni.py (incluido en el repositorio)
+- Licencia: LICENSE (incluido en el repositorio)

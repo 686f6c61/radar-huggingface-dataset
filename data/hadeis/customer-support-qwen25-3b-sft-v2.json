@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 61,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "« Le Monde », un média généraliste et indépendant",
+      "url": "https://www.lemonde.fr/le-monde-et-vous/article/2021/01/20/le-monde-un-media-generaliste-et-independant_6066942_6065879.html",
+      "snippet": "Jan 20, 2021 · « Le Monde » garantit à ses lecteurs une « information de qualité, précise, vérifiée et équilibrée » sur ses supports …Read more"
+    }
+  ]
 }

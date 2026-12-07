@@ -2,90 +2,103 @@
 
 ## Resumen
 
-El modelo `TheDrainFlorist/Qwen3.5-397B-A17B-VQ-3.1bpw` es una cuantización vectorial (vector quantization) del modelo Qwen3.5-397B-A17B, desarrollada por TheDrainFlorist para ejecutarse en Apple Silicon mediante la librería `mlx-lm`. El modelo base, creado por Alibaba Qwen, es un mixture-of-experts multimodal con arquitectura *gated delta networks* que combina 397 mil millones de parámetros totales y 17 mil millones activos por token. Esta build concreta reduce el tamaño del artefacto a 142.8 GiB (frente a los 165.6 GiB de una cuantización escalar de 3.5 bits) manteniendo una calidad comparable en perplejidad, gracias a una técnica de codebooks aprendidos en espacio de pesos.
+Qwen3.5-397B-A17B-VQ-3.1bpw es una cuantización vectorial (VQ) del modelo Qwen3.5-397B-A17B de Alibaba Qwen, publicada por el usuario independiente TheDrainFlorist. No se trata de un modelo entrenado desde cero, sino de una reconstrucción comprimida del teacher en bf16 que reduce los pesos de texto a 125,3 GiB mediante cuantización vectorial a aproximadamente 3,1 bits por peso, manteniendo el tokenizador, la configuración y el comportamiento del modelo original. El objetivo es hacer viable en hardware Apple Silicon (y en pipelines multi-nodo con exo) un modelo de escala 397B que en bf16 requeriría del orden de 800 GB.
 
-La relevancia de esta ficha radica en que demuestra una vía práctica para ejecutar un modelo de 397B en hardware de memoria unificada de alta gama (≥192 GB) o en clústeres exo, sin necesidad de parches ni forks. El autor reporta una velocidad de decodificación de ~17.4 tokens por segundo en un clúster de dos máquinas Apple Silicon, y ~19-22 tok/s en una sola máquina M4 Max para la versión de 2.4 bits. Incluye además la torre de visión completa del modelo base, aunque `mlx-lm` actualmente solo procesa texto.
+La build emplea el runtime `mlx-lm` sin parches, incluye la torre de visión en bf16 (+0,85 GiB) y un cabezal MTP opcional para decodificación especulativa (+5,4 GiB), con una descarga completa de 131,6 GiB. La revisión vq-skipzero de octubre de 2026 elimina las filas muertas (12,43% de los grupos de 64 elementos con pesos en torno a 1e-29), recortando 16,40 GiB de pesos de texto sin alterar las filas vivas.
+
+Es relevante ahora porque demuestra que la cuantización vectorial con geometría uniforme por capa puede acercarse al teacher bf16 con una KL media de 46,7 millinats por token y un top-1 del 91,7%, superando claramente a las cuantizaciones afines de 2,6 bits en el mismo instrumento de medida. La licencia Apache 2.0 del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con *gated delta networks*; cuantización vectorial con codebooks por tensor |
-| Parametros totales | 397B (modelo base); el archivo safetensors cuantizado contiene 42.195.805.680 parámetros (índices y escalas) |
-| Parametros activos | 17B (por token) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base soporta contexto largo, pero no se especifica el valor para esta build) |
-| Tipos de cuantizacion | Vector quantization de 3.1 bits por peso (3.00 bits/weight en la región de expertos); codebooks de 2048 entradas con índices de 11 bits por grupo de 4 pesos |
-| Idiomas soportados | Inglés (declarado en la model card; el modelo base es multilingüe, pero esta build solo etiqueta `en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (empaquetado sub-byte en uint32), compatible con `mlx-lm` y exo |
+| Arquitectura | Transformer MoE (qwen3_5_moe), cuantizacion vectorial sobre pesos del teacher bf16 |
+| Parametros totales | 64.470.041.104 (64,47B, segun safetensors del repo) |
+| Parametros activos | no disponible (la nomenclatura del modelo base indica A17B, no confirmado en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | VQ a ~3,1 bits por peso (geometria uniforme, grupos de 64 elementos); pesos de texto 125,3 GiB; torre de vision bf16; cabezal MTP en q6 |
+| Idiomas soportados | en (segun metadatos del repo) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (runtime mlx / mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-397B-A17B emplea una arquitectura MoE con *gated delta networks*, una variante de atención que combina mecanismos de actualización diferencial con puertas aprendidas. Tiene 397B parámetros totales y 17B activos por token, lo que lo sitúa en la categoría de modelos de gran escala pero con inferencia eficiente. El modelo es nativamente multimodal (visión y lenguaje) y está entrenado para razonamiento, codificación y uso como agente.
+El modelo base Qwen3.5-397B-A17B es un transformer con mezcla de expertos (MoE), segun la etiqueta `qwen3_5_moe` del repositorio. Esta build no reentrena nada: parte del teacher en bf16 y ajusta codebooks de cuantizacion vectorial por modulo, con geometria uniforme en las 60 capas tras la correccion de septiembre de 2026, que refiteo los modulos de expertos de las capas 57, 58 y 59 (9 de 180 modulos) que habian caido por error a affine 3-bit grupo 64. El resultado es una build ligeramente mas pequena y ligeramente peor que la publicada originalmente, segun reconoce el autor.
 
-La cuantización VQ-3.1bpw aplica una estrategia de precisión mixta por sensibilidad de capas: atención, routers MoE, embeddings y la cabeza de salida se mantienen en mayor precisión, mientras que los expertos (aproximadamente el 85% de los parámetros) reciben la cuantización agresiva. La innovación clave es el uso de *vector quantization* en lugar de redondeo escalar: se aprende un codebook de 2048 patrones conjuntos de 4 pesos, y cada grupo de 4 pesos se codifica con un índice de 11 bits. Los codebooks se ajustan mediante k-means en el espacio de pesos, sin calibración con corpus externos, lo que evita sesgos hacia dominios específicos. Los códigos se empaquetan en palabras uint32 de 32 códigos, permitiendo tamaños no alineados a bytes. El autor reporta que la perplejidad del artefacto empaquetado coincide con la versión desempaquetada hasta cuatro decimales.
+La innovacion tecnica principal es el formato vq-skipzero: se detectan filas de salida cuyos pesos son practicamente cero (1e-29) y se eliminan sus codigos y escalas tanto en disco como en memoria, con salida exacta de ceros y filas vivas byte-identicas a la revision anterior. El runtime incluido incorpora kernels de expertos VQ actualizados, un kernel de codebook en dispositivo para geometrias de codebook grande (hasta 1,46x en prefill en las geometrias afectadas), una relajacion de subvector ragged (hasta 1,34x), un brazo fusionado d8 y una memoizacion de routing (aproximadamente 2%). Tambien se incluye un limite por defecto de cache de buffers (`VQLAB_CACHE_LIMIT_GB`) para devolver al sistema las asignaciones transitorias de prefill. No se detallan en la informacion disponible los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: al ser un modelo de la familia Qwen3.5, incluye modo *thinking* que consume tokens adicionales antes de responder.
-- Codificación: el modelo base destaca en generación y comprensión de código, y esta cuantización mantiene una perplejidad en código comparable a cuantizaciones escalares de 3.5 bits.
-- Multimodalidad (parcial): el artefacto incluye la torre de visión completa (333 tensores, 0.85 GiB) a precisión original, pero `mlx-lm` la ignora; exo puede cargarla directamente. `mlx-vlm` tiene soporte en revisión (PR #1926).
-- Tool calling y agentes: el modelo base soporta estas capacidades, aunque no se especifica si la cuantización las preserva íntegramente; se asume que sí al mantener la arquitectura.
-- Multilingüismo: el modelo base es multilingüe, pero esta build solo declara inglés; no se han verificado otros idiomas.
+- Generacion de texto conversacional y continuacion de contexto largo, heredadas del modelo base.
+- Razonamiento y generacion de codigo: el autor reporta KL especificamente sobre corpus de codigo publico, lo que indica que el comportamiento en codigo se conserva razonablemente frente al teacher.
+- Vision: incluye torre de vision en bf16 (+0,85 GiB), con generacion de imagen verificada en un pipeline exo de 2 nodos tras la reconstruccion.
+- Decodificacion especulativa mediante cabezal MTP opcional (+5,4 GiB), compatible con el fork `mtp-stage1` de exo.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada; se advierte que con MTP activo exo sirve peticiones de forma secuencial, por lo que no es adecuado para cargas concurrentes o multi-agente.
+- Capacidades multilingues: los metadatos solo declaran `en`; el multilingueismo del modelo base no se confirma en la informacion disponible.
+- Despliegue multi-nodo: verificado sobre pipeline exo de 2 nodos.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon de gama alta: en una Mac Studio o Mac Pro con ≥192 GB de memoria unificada, se puede ejecutar el modelo completo con `mlx-lm` para generación de texto, razonamiento y código sin depender de la nube.
-- Clústeres exo para modelos grandes: con dos o más máquinas Apple Silicon (por ejemplo, M3 Ultra 96 GB + M4 Max 128 GB) conectadas por Thunderbolt, se puede desplegar el modelo mediante exo, con una modificación de una línea para replicar los codebooks VQ en lugar de particionarlos.
-- Desarrollo de asistentes de código: gracias a su baja perplejidad en código (2.5987) y su capacidad de razonamiento, puede usarse como backend para autocompletado o generación de código en entornos de desarrollo locales.
-- Investigación en cuantización: la metodología VQ documentada (codebooks en espacio de pesos, empaquetado sub-byte) sirve como referencia para otros proyectos de compresión de modelos.
-- Prototipado de agentes conversacionales: con su modo *thinking* y soporte de tool calling, puede integrarse en pipelines de agentes que requieran razonamiento multi-paso, siempre que se presupueste el número de tokens de pensamiento.
-- Evaluación de perplejidad en dominios específicos: al no depender de calibración, es adecuado para medir la degradación de calidad en corpus propios (prosa o código) sin sesgo hacia conjuntos de validación.
+- Inferencia local de gran escala en Apple Silicon: el formato esta pensado para `mlx-lm` en Macs con memoria unificada amplia (a partir de ~128 GiB para pesos de texto), permitiendo ejecutar un modelo de escala 397B sin GPU de datacenter.
+- Despliegue multi-nodo con exo: el autor verifica generacion de texto e imagen en un pipeline de 2 nodos, lo que habilita servir el modelo repartiendo capas entre varias maquinas Apple.
+- Generacion de codigo asistida: la KL sobre corpus de codigo publico (32,3 millinats, la mas baja de la escalera VQ) sugiere que la build conserva bien el comportamiento del teacher en tareas de programacion, util para autocompletado y refactorizacion en local.
+- Procesamiento de documentos con vision: la torre de vision en bf16 permite tareas de imagen a texto (descripcion, extraccion de contenido) sin degradacion por cuantizacion en ese componente.
+- Investigacion sobre cuantizacion: la model card publica una escalera completa de builds VQ (2,2 a 3,1 bpw) medida con el mismo instrumento KL, lo que la convierte en material de referencia para estudiar el compromiso tamano-calidad en MoE de gran escala.
+- Experimentacion con decodificacion especulativa: el cabezal MTP opcional permite medir aceleracion por drafting en un modelo de este tamano, util para evaluar latencia en entornos de un solo usuario.
+- Prototipado de asistentes conversacionales de un solo hilo: dado que con MTP activo exo serializa peticiones, encaja en escenarios de demo o uso personal mas que en servicios concurrentes.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona mediciones de perplejidad sobre dos corpus, reproducidas bit-idénticamente dos veces y evaluadas con `mlx-lm` sin modificar:
+La model card publica una tabla de divergencia KL frente al teacher bf16 de la propia familia (top-64 cacheado, 12288 tokens, tres corpus: prosa, codigo publico y literario), en millinats por token. Menor es mejor.
 
-| Métrica | Este modelo (VQ-3.1bpw, 142.8 GiB) | spicyneuron 3.5bit (165.6 GiB) | VQ-2.4bpw (propio) |
-|---|---|---|---|
-| Perplejidad wikitext (raw, prefix-8192) | **2.3519** | 2.3614 | 2.7655 |
-| Perplejidad código (lenguaje mixto) | 2.5987 | 2.6005 | 2.6383 |
+| Build | GiB (texto) | Prosa | Codigo | Literario | Media | Top-1 |
+|---|---|---|---|---|---|---|
+| VQ-2.2bpw (v2, mixta) | 88,7 | 276,4 | 98,6 | 183,1 | 186,0 | 84,8% |
+| VQ-2.4bpw | 95,7 | 230,4 | 87,7 | 134,1 | 150,7 | 86,2% |
+| VQ-2.6bpw | 105,5 | 164,1 | 58,1 | 60,5 | 94,2 | 88,5% |
+| spicyneuron 2.6bit (affine) | 120,6 | 332,1 | 98,4 | 241,0 | 223,8 | 83,5% |
+| VQ-3.1bpw (esta build) | 125,3 | 91,4 | 32,3 | 16,3 | 46,7 | 91,7% |
 
-No se han ejecutado suites de tareas estándar (HellaSwag, PIQA, WinoGrande, MMLU, etc.) sobre esta cuantización. El autor advierte que no se deben comparar perplejidades entre corpus o harnesses diferentes.
+El autor advierte que estas filas son solo de la escalera VQ y no son comparables con la tabla de comparadores afines mas abajo en la model card, medida solo en prosa a 2048 tokens con un instrumento anterior. Tambien senala que en esta familia la perplejidad no es monotona en calidad y que debe priorizarse la KL sobre logits cacheados del teacher. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: se necesitan ≥192 GB de memoria unificada para cargar los 142.8 GiB del artefacto en una sola máquina. No cabe en una Mac de 128 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada (M3 Ultra, M4 Max, etc.) o clústeres exo con múltiples máquinas. No es compatible con GPUs NVIDIA/AMD convencionales, ya que el formato es MLX.
-- Opciones de despliegue: `mlx-lm` para generación de texto; exo para clústeres (con la modificación de replicar codebooks). `mlx-vlm` está pendiente de soporte.
-- Rendimiento medido: ~17.4 tok/s en un clúster exo (M3 Ultra 96 GB + M4 Max 128 GB, tensor-sharded) con prompt corto; la versión VQ-2.4bpw alcanza 19-22 tok/s en un solo M4 Max. No hay mediciones en una sola máquina de ≥192 GB.
-- Latencia de *prefill*: no disponible; el autor solo reporta decodificación.
+- VRAM o memoria unificada: 125,3 GiB para pesos de texto; 131,6 GiB de descarga completa incluyendo torre de vision (+0,85 GiB) y cabezal MTP opcional (+5,4 GiB). La memoria residente baja en aproximadamente 16,40 GiB respecto a la revision anterior gracias a vq-skipzero.
+- GPU recomendadas: el formato es especifico para Apple Silicon via `mlx-lm`; no se documenta soporte para A100, H100 ni RTX 4090 en la informacion disponible.
+- Consumer GPU: no cabe en ninguna GPU de consumo convencional por el volumen de pesos; el objetivo declarado son maquinas Apple con memoria unificada amplia y configuraciones multi-nodo.
+- Opciones de despliegue: `mlx-lm` sin parches (runtime incluido en el repo); pipelines multi-nodo con el fork de exo `mtp-stage1` para decodificacion especulativa; Knurlogic para instrucciones de ejecucion, multi-Mac, drafting y vision. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas; solo mejoras relativas de prefill en geometrias afectadas (hasta 1,46x con kernel de codebook en dispositivo, hasta 1,34x con subvector ragged, ~2% por memoizacion de routing). Con MTP activo, exo sirve peticiones de forma secuencial.
+- Gestion de memoria: limite por defecto de cache de buffers configurable con `VQLAB_CACHE_LIMIT_GB` (`0` lo desactiva) para que el pico de prefill con prompts largos se mantenga cerca de la memoria residente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen3.5-397B-A17B (original) | ~800 GB (FP16) | 397B total, 17B activo | No disponible | Apache-2.0 | Safetensors | Modelo base multimodal, requiere GPUs de centro de datos |
-| Qwen3.5-397B-A17B-FP8 (oficial) | ~400 GB | 397B total, 17B activo | No disponible | Apache-2.0 | Safetensors | Checkpoint FP8 recomendado para servir con vLLM |
-| spicyneuron 3.5bit (cuantización escalar) | 165.6 GiB | 397B total, 17B activo | No disponible | Apache-2.0 | MLX | Cuantización escalar de 3.5 bits, calidad similar en código |
-| TheDrainFlorist VQ-3.1bpw (este modelo) | 142.8 GiB | 397B total, 17B activo | No disponible | Apache-2.0 | MLX | Vector quantization, mejor perplejidad en wikitext que 3.5bit escalar, 22.8 GiB más pequeño |
+| Modelo | Parametros | Contexto | Formato / bits | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-397B-A17B-VQ-3.1bpw (esta build) | 64,47B (safetensors) | no disponible | VQ ~3,1 bpw, safetensors mlx | apache-2.0 | Hugging Face, 56 descargas |
+| Qwen3.5-397B-A17B (teacher) | no disponible | no disponible | bf16 | apache-2.0 | Hugging Face (modelo base) |
+| VQ-2.6bpw (misma familia de builds) | mismo base | no disponible | VQ ~2,6 bpw, 105,5 GiB texto | apache-2.0 | Hugging Face |
+| spicyneuron 2.6bit (affine) | mismo base | no disponible | affine 2,6 bits, 120,6 GiB texto | no disponible | Hugging Face |
+
+La comparativa relevante es interna a la escalera de cuantizaciones del mismo teacher: esta build sacrifica 19,8 GiB frente a VQ-2.6bpw a cambio de reducir la KL media de 94,2 a 46,7 millinats y subir el top-1 de 88,5% a 91,7%. Frente a la alternativa affine de 2,6 bits, ofrece mejor KL (46,7 frente a 223,8) con solo 4,7 GiB mas de pesos de texto. No se dispone de comparaciones con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware muy específico: ≥192 GB de memoria unificada o un clúster exo; no es desplegable en GPUs convencionales ni en la mayoría de estaciones de trabajo.
-- `mlx-lm` solo procesa texto; la torre de visión incluida no se utiliza en este runtime. El soporte multimodal requiere exo o `mlx-vlm` (aún en revisión).
-- Es un modelo de razonamiento (*thinking*): consume una parte significativa del presupuesto de tokens en pensamiento interno, por lo que hay que configurar `max-tokens` generosamente para obtener respuestas completas.
-- No se han ejecutado benchmarks de tareas (HellaSwag, MMLU, etc.); solo se dispone de perplejidad en dos corpus. La calidad en tareas específicas no está verificada.
-- La perplejidad en código es solo ligeramente mejor que la cuantización escalar de 3.5 bits (0.07% de diferencia), mientras que en prosa la mejora es mayor; el rendimiento puede variar según el dominio.
-- El autor no ha medido el rendimiento en una sola máquina de ≥192 GB; las cifras de velocidad provienen de un clúster o de la versión de 2.4 bits.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base puede tener restricciones adicionales de uso (consultar la documentación de Qwen).
+- Es una cuantizacion, no un modelo nuevo: hereda los sesgos y riesgos de alucinacion del teacher Qwen3.5-397B-A17B, que no se documentan en la informacion disponible.
+- La correccion de septiembre de 2026 implica que las cifras publicadas con anterioridad eran ligeramente optimistas; la build actual es algo mas pequena y algo peor que la anunciada originalmente.
+- La revision vq-skipzero no ha sido puntuada en KL; solo se verifico que las filas vivas son byte-identicas y que la generacion funciona.
+- El autor advierte explicitamente de que la perplejidad no es una metrica fiable de calidad en esta familia; usar KL sobre logits del teacher.
+- Idiomas: los metadatos solo declaran ingles; el soporte multilingue del base no esta confirmado.
+- Longitud de contexto no documentada en la informacion disponible.
+- Con MTP activo, exo serializa las peticiones, por lo que no sirve para cargas concurrentes o multi-agente.
+- Dependencia de un runtime y un ecosistema muy especificos (mlx-lm, fork de exo, Knurlogic); no hay soporte documentado para vLLM, llama.cpp u Ollama.
+- Requiere hardware Apple Silicon con memoria unificada muy amplia o configuraciones multi-nodo; no es desplegable en GPU de consumo.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la procedencia y los terminos del modelo base antes de produccion.
+- Modelo con muy poca traccion (56 descargas, 0 likes) y mantenido por un autor individual; no hay garantia de soporte a largo plazo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.5-397B-A17B-VQ-3.1bpw
+- Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.5-397B-A17B-VQ-3.1bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
-- Colección Qwen3.5: https://huggingface.co/collections/Qwen/qwen35
-- Blog oficial de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Recetas vLLM para Qwen3.5-397B-A17B: https://recipes.vllm.ai/Qwen/Qwen3.5-397B-A17B
-- Repositorio exo: https://github.com/exo-explore/exo
-- PR de soporte en mlx-vlm: https://github.com/Blaizzy/mlx-vlm/pull/1926
+- Knurlogic: https://github.com/noahzelezny/Knurlogic
+- Fork de exo con soporte MTP: https://github.com/noahzelezny/exo

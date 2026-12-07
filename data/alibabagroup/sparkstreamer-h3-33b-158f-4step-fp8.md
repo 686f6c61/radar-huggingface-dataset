@@ -2,55 +2,51 @@
 
 ## Resumen
 
-SparkStreamer-H3-33B-158F-4Step-FP8 es un modelo publicado en Hugging Face por el repositorio oficial de Alibaba Group (alibabagroup). El identificador del modelo sugiere un transformer de aproximadamente 33.000 millones de parametros, destilado o configurado para generar salida en 4 pasos (4Step) y distribuido en formato FP8 (coma flotante de 8 bits). El sufijo 158F podria referirse a un numero de frames o de capas, pero no se dispone de documentacion que lo confirme.
+SparkStreamer-H3-33B-158F-4Step-FP8 es un modelo de generación de vídeo con audio desarrollado por Alibaba Group dentro del framework SparkDiffusion, construido sobre la base MiniMax-H3 de 33.000 millones de parámetros. Genera clips audiovisuales largos (hasta 20 segundos a 768×1344 y 24 fps) de forma autorregresiva, trozo a trozo, a partir de un prompt de texto, un primer fotograma y una trayectoria de cámara. Combina atención dispersa RoLA (top-k del 10 %, es decir, 90 % de dispersión), destilación de pocos pasos (4 pasos de denoising por chunk) y entrenamiento con cuantización MXFP8.
 
-La model card publicada no contiene informacion tecnica: unicamente declara la licencia Apache 2.0. No se especifican arquitectura, datos de entrenamiento, contexto, idiomas ni capacidades. El repositorio registra cero descargas y cero likes en el momento de la consulta, y la fecha de creacion indicada es el 4 de diciembre de 2026, posterior a la fecha habitual de publicacion, lo que sugiere un artefacto reciente o de disponibilidad limitada.
+El checkpoint publicado corresponde a la etapa 7 de un pipeline de siete etapas de entrenamiento (`causal-few-rola-d2-dmd-cd-sgfplus-extrap`, paso 600) y es el único con pesos liberados. Los pesos se sirven como FP8 con escalas de bloque de 32 elementos y grupo de 128 en las proyecciones LoRA/RoLA de atención y FFN, lo que permite inferencia en GPUs H100/H200 y, mediante el paquete `merged/`, en una única tarjeta de 32 GiB.
 
-Por la nomenclatura (streamer, 4Step, FP8) es plausible que se trate de un modelo orientado a generacion en streaming con pocos pasos de inferencia y pesos cuantizados para despliegue eficiente, pero esta interpretacion no esta confirmada por el autor. Cualquier dato que no aparezca en esta ficha debe considerarse no disponible.
+Es relevante porque aborda el coste computacional de la generación de vídeo de alta resolución: la combinación de atención dispersa, destilación a 4 pasos y cuantización FP8 reduce el coste por chunk frente a un muestreo completo, y el diseño por chunks habilita clips de duración arbitraria con audio estéreo a 32 kHz sincronizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere transformer, sin confirmar) |
-| Parametros totales | 33B (segun el identificador del modelo; no confirmado en la model card) |
+| Arquitectura | Transformer autorregresivo por chunks sobre base MiniMax-H3, con atención dispersa RoLA y destilación de pocos pasos |
+| Parametros totales | 33 000 millones (base MiniMax-H3) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (formato de publicacion); otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el sufijo FP8 sugiere pesos en coma flotante de 8 bits; formato de contenedor no especificado) |
+| Longitud de contexto | ventanas de 158 fotogramas (geometría `h3.158f.av1`); rollouts de entrenamiento de hasta 145 latentes |
+| Tipos de cuantizacion | MXFP8 QAT (escalas de bloque 32, grupo 128); pesos servidos como FP8; EMA en FP32 para comparación |
+| Idiomas soportados | no disponible (modelo de generación audiovisual, no de texto) |
+| Licencia | Apache 2.0 en el repositorio, pero los pesos son derivados de MiniMax-H3 y quedan sujetos al MiniMax H3 Community License Agreement |
+| Formato de pesos | safetensors, `.pt` (adapter, ema), JSON de contrato y manifiesto |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del modelo apunta a un transformer de 33.000 millones de parametros con un esquema de inferencia en 4 pasos, lo que podria implicar destilacion de pasos o una configuracion de decodificacion acelerada, pero no hay documentacion que lo verifique. Tampoco se dispone de datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni la existencia de fases de RLHF o DPO.
+El modelo es un transformer autorregresivo que genera vídeo y audio conjuntamente en chunks: cada chunk consume cuatro pasos de denoising (sampler SGF+) y una pasada de commit. La atención RoLA aplica dispersión con `topk=0.1` (90 % de dispersión) y condicionamiento de cámara `logd4`. La base es MiniMax-H3 de 33B, sobre la que se aplican LoRA de denoiser, RoLA y writer RoLA, más una corrección SGF+ del writer. La cuantización MXFP8 se aplica con entrenamiento consciente de cuantización (QAT) sobre las proyecciones de atención y FFN, con escalas de bloque de 32 y grupo de 128.
 
-El sufijo FP8 indica que los pesos se distribuyen en precision de 8 bits, lo que reduce el espacio en disco y la memoria de inferencia respecto a BF16, a costa de una posible perdida de precision que el autor no documenta. No se conocen innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, mezcla de expertos) mas alla de lo que sugiere el nombre.
+El entrenamiento consta de siete etapas, de las cuales solo la etapa 7 tiene pesos publicados; se entrenó con rollouts de longitud mixta de hasta 145 latentes y el paso esperado del checkpoint es 600. El repositorio incluye el adaptador QAT vivo (`adapter.pt`) y pesos EMA en FP32 (`ema.pt`) para comparación. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada en la model card; plausible por el tipo de modelo, pero sin documentacion.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la model card no declara idiomas.
-- Modo thinking o etiquetas think: no disponible.
-- Streaming de salida: el identificador (Streamer) sugiere generacion en streaming, sin confirmar.
+- Generación de vídeo a partir de imagen (image-to-video) condicionada por prompt de texto, primer fotograma y trayectoria de cámara.
+- Generación de audio sincronizado: audio estéreo a 32 kHz junto al vídeo.
+- Generación de clips largos (hasta 20 segundos) mediante generación autorregresiva por chunks.
+- Salida a 768×1344 y 24 fps.
+- Control de cámara mediante condicionamiento `logd4`.
+- Inferencia en pocos pasos: 4 pasos de denoising por chunk gracias a la destilación.
+- Atención dispersa para reducir coste computacional en secuencias largas.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo textual.
 
 ## Casos de uso
 
-No es posible detallar casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. A continuacion se enumeran escenarios plausibles derivados unicamente de la nomenclatura, que deben validarse con documentacion oficial antes de cualquier adopcion:
-
-- Inferencia de baja latencia: el esquema de 4 pasos y los pesos FP8 apuntan a un despliegue orientado a reducir el coste por token en produccion, adecuado para servicios interactivos que requieran respuestas rapidas.
-- Generacion en streaming: el nombre sugiere salida incremental token a token o por bloques, util para interfaces conversacionales en tiempo real.
-- Despliegue en infraestructura con memoria limitada: FP8 reduce el footprint frente a BF16, lo que podria facilitar el servicio en GPUs con menos VRAM, pendiente de confirmar requisitos.
-- Prototipado de pipelines de generacion: un modelo de 33B con licencia Apache 2.0 permite experimentacion sin restricciones de uso comercial.
-- Evaluacion comparativa de tecnicas de cuantizacion: util para estudiar la degradacion de calidad de FP8 frente a precisiones superiores en un modelo de este tamano.
-- Investigacion sobre decodificacion en pocos pasos: el sufijo 4Step lo hace candidato para estudiar tecnicas de aceleracion de inferencia.
-
-Ninguno de estos casos esta respaldado por documentacion del autor; se basan exclusivamente en la interpretacion del identificador.
+- Producción de vídeo publicitario: generar clips de 20 segundos a 768×1344 con audio a partir de un fotograma clave y un prompt, útil para prototipado rápido de anuncios antes de rodaje real.
+- Previsualización de storyboards animados: convertir un frame inicial y una trayectoria de cámara en un clip con movimiento coherente para validar decisiones de dirección.
+- Generación de contenido para redes sociales: clips verticales u horizontales con audio integrado sin pipeline separado de vídeo y audio.
+- Síntesis de vídeo con audio para doblaje o locución: el audio estéreo a 32 kHz generado junto al vídeo simplifica la sincronización en postproducción.
+- Investigación en generación audiovisual: el checkpoint permite reproducir los resultados del paper y estudiar el efecto de RoLA, la destilación a 4 pasos y MXFP8 QAT.
+- Creación de demos interactivas: el paquete `merged/` cabe en una GPU de 32 GiB, lo que facilita desplegar demos en una sola tarjeta para validación con usuarios.
+- Aumento de datos sintéticos: generar clips audiovisuales para entrenar otros modelos de comprensión de vídeo o de detección de eventos.
 
 ## Benchmarks y rendimiento
 
@@ -58,27 +54,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 33B en FP8 requiere aproximadamente 33 GB solo para los pesos, a los que hay que sumar memoria para el contexto y el runtime; esta cifra es una estimacion derivada del tamano y no un dato del autor.
-- GPU recomendadas: no disponible. Por el volumen de pesos, serian necesarias GPUs con 40-80 GB de VRAM (A100, H100, L40S) o configuraciones multi-GPU.
-- Compatibilidad con GPU de consumo: un modelo de 33B en FP8 no cabe en GPUs de 24 GB (RTX 4090) sin tecnicas adicionales de offloading o cuantizacion mas agresiva, no documentadas por el autor.
-- Opciones de despliegue: no disponible. No se confirma soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput: no disponible.
+- El repositorio completo ocupa 80,8 GB.
+- El paquete `merged/` está diseñado para servir en una única GPU de 32 GiB con pesos MXFP8 empaquetados en disco (`weight_codes` / `weight_scales`).
+- Los pesos FP8 se reproducen de forma nativa con escalas de bloque MXFP8 en GPUs SM100/SM120 (H100/H200 y sucesoras); en otras arquitecturas se requiere emulación o conversión.
+- Entorno de servicio: vLLM 0.31.0 con vLLM-Omni (`639abb2a9`); el entorno de entrenamiento nativo ejecuta la fase de preparación.
+- No se especifican en la información disponible latencia ni throughput medidos.
+- Para el adaptador vivo se recomienda GPU con soporte FP8; para comparación con EMA en FP32 se necesita mayor VRAM (no cuantificada en la información disponible).
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de especificaciones publicadas (contexto, rendimiento, idiomas) impide una comparacion rigurosa con alternativas de la misma categoria. Como referencia de categoria, podrian considerarse modelos abiertos de ~30-34B parametros con licencia permisiva, pero no se dispone de datos del modelo evaluado para establecer la comparacion.
+No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos comparables de la misma categoría, por lo que la comparación cuantitativa no está disponible. Como referencia estructural, la base MiniMax-H3 (33B) es el punto de partida, y este checkpoint añade destilación a 4 pasos, RoLA y MXFP8 QAT sobre ella.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SparkStreamer-H3-33B-158F-4Step-FP8 | 33B | ventanas de 158 fotogramas | Apache 2.0 con restricciones territoriales de MiniMax-H3 | Hugging Face (acceso con gate) |
+| MiniMax-H3 (base) | 33B | no disponible | MiniMax H3 Community License | Hugging Face |
+| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al no haber informacion sobre el dataset de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion no cuantificado; sin benchmarks ni evaluaciones publicadas no puede estimarse la fiabilidad factual.
-- Limitaciones de contexto e idioma desconocidas: no se declara ventana de contexto ni cobertura linguistica.
-- La cuantizacion FP8 puede introducir degradacion de calidad respecto a los pesos originales en BF16; el autor no publica evaluaciones comparativas.
-- El repositorio presenta cero descargas y cero likes, y la fecha de creacion es posterior a la fecha de consulta habitual, lo que aconseja verificar la integridad y procedencia de los pesos antes de usarlos en produccion.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion, pero no exime del cumplimiento de las condiciones del autor ni de las obligaciones de la licencia.
-- No se dispone de informacion sobre el proceso de entrenamiento ni sobre posibles restricciones de uso aceptable mas alla de la licencia.
+- Restricción territorial grave: la licencia MiniMax H3 Community License prohíbe el uso y la distribución en la Unión Europea, el Reino Unido, la República de Corea y Estados Unidos. Esto afecta directamente a desarrolladores en España.
+- Aunque el repositorio declara Apache 2.0, los pesos son derivados de MiniMax-H3 y prevalecen los términos de la licencia comunitaria; es necesario aceptar el acuerdo y rellenar el formulario de acceso.
+- Solo se publican pesos de la etapa 7; no se incluyen optimizer, scheduler ni estado del crítico para reanudar el entrenamiento.
+- Es necesario obtener y convertir por separado los pesos base de MiniMax-H3.
+- Riesgo de alucinación visual y de inconsistencias entre chunks en clips largos, inherente a la generación autorregresiva.
+- La dispersión del 90 % en la atención puede degradar detalles finos en escenas complejas.
+- No se documentan sesgos conocidos ni cobertura idiomática; el modelo no es de texto y no se especifican idiomas.
+- El acceso está restringido mediante gate con campos de nombre, correo, afiliación y país.
+- La inferencia requiere dos entornos (trainer y serving) y versiones concretas de vLLM y vLLM-Omni, lo que añade complejidad de despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8
-- Paper, blog, repositorio o demo: no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8
+- Página del proyecto: https://sparkdiffusion-ar.github.io/
+- GitHub: https://github.com/AlibabaResearch/SparkDiffusion
+- Colección SparkDiffusion: https://huggingface.co/collections/alibabagroup/sparkdiffusion
+- Paper: https://arxiv.org/abs/2612.04263
+- Paper adicional (tag): arxiv:2609.23153
+- Guía de pesos publicados: https://github.com/AlibabaResearch/SparkDiffusion/blob/sparkdiffusion-ar/docs/inference.md#released-weights
+- README de SparkStreamer: https://github.com/AlibabaResearch/SparkDiffusion/blob/sparkdiffusion-ar/sparkstreamer/README.md
+- Base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3

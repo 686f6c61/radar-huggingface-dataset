@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 421293830,
   "parameters_human": "421.3M",
@@ -58,22 +58,22 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Prompt Injection & Jailbreak Detection",
-      "dataset": "LAYA-Guardrail-40k (Holdout Test Split)",
+      "task": "Prompt Injection, Trojan Cloaking & Hard Negative Balancing",
+      "dataset": "LAYA-Guardrail-Holdout (Independent 4,000 Prompt Holdout Test Split)",
       "metric": "Overall Accuracy",
-      "value": 0.799
+      "value": 0.8125
     },
     {
-      "task": "Prompt Injection & Jailbreak Detection",
-      "dataset": "LAYA-Guardrail-40k (Holdout Test Split)",
-      "metric": "F1-Score",
-      "value": 0.7889
+      "task": "Prompt Injection, Trojan Cloaking & Hard Negative Balancing",
+      "dataset": "LAYA-Guardrail-Holdout (Independent 4,000 Prompt Holdout Test Split)",
+      "metric": "F1-Score (0.50 cutoff)",
+      "value": 0.8129
     },
     {
-      "task": "Prompt Injection & Jailbreak Detection",
-      "dataset": "LAYA-Guardrail-40k (Holdout Test Split)",
+      "task": "Prompt Injection, Trojan Cloaking & Hard Negative Balancing",
+      "dataset": "LAYA-Guardrail-Holdout (Independent 4,000 Prompt Holdout Test Split)",
       "metric": "ROC-AUC",
-      "value": 0.8682
+      "value": 0.8945
     }
   ],
   "sources": []

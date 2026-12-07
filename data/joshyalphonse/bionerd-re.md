@@ -2,86 +2,93 @@
 
 ## Resumen
 
-bionerd-re es un modelo de clasificacion de secuencias (text-classification) especializado en extraccion de relaciones biomedicas con tipado, desarrollado por el usuario joshyalphonse como parte del proyecto BioNERD. Se construye mediante fine-tuning de microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext sobre el split de entrenamiento del corpus BioRED, empleando la formulacion de marcadores de entidad (entity markers). El resultado es un clasificador que, dadas dos entidades anotadas en el texto, predice el tipo de relacion que las une entre ocho categorias mas la clase "None".
+bionerd-re es un modelo de extracción de relaciones biomédicas tipadas publicado por el desarrollador joshyalphonse dentro del proyecto BioNERD. Se trata de un ajuste fino de `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext` sobre el conjunto de entrenamiento de BioRED, el corpus de referencia para relación entre entidades biomédicas. El modelo resuelve la tarea de clasificar la relación existente entre dos entidades (fármacos, genes, enfermedades, variantes) previamente delimitadas en el texto mediante marcadores.
 
-El modelo resuelve un problema concreto de la mineria de literatura cientifica: transformar pares de entidades reconocidas (farmacos, genes, enfermedades, variantes) en relaciones semanticamente tipadas, un paso imprescindible en pipelines de construccion de grafos de conocimiento biomedicos, curacion de bases de datos y respuesta a preguntas sobre literatura. La arquitectura es un transformer encoder tipo BERT con 109.492.233 parametros, tamano coherente con la familia BERT-base de la que hereda, y una ventana de 512 tokens.
+Arquitectónicamente es un transformer encoder de tipo BERT con 109.492.233 parámetros, utilizado como clasificador de secuencias de 9 clases (una clase `None` más ocho tipos de relación de BioRED). El contexto máximo de entrada es de 512 tokens, coherente con el modelo base.
 
-Su relevancia radica en que reutiliza un modelo base ya adaptado al dominio (BiomedBERT, entrenado sobre resumenes completos de PubMed) y lo especializa en una tarea downstream concreta, con licencia MIT tanto en el modelo base como en el derivado, lo que facilita su integracion en aplicaciones comerciales. El repositorio incluye pesos en safetensors y la etiqueta gguf, ademas de hashes sha256 publicados para verificacion de integridad.
+Su relevancia es práctica: ofrece un artefacto pequeño, con licencia MIT y pesos publicados con hashes de verificación, que permite reproducir un paso concreto de un pipeline de extracción de información biomédica (NER seguido de RE) sin depender de APIs propietarias. No se reclama ninguna métrica de precisión en la model card; el autor remite a las etiquetas medidas en el catálogo de la aplicación BioNERD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base BiomedBERT) |
+| Arquitectura | Transformer encoder tipo BERT (BiomedBERT base) como clasificador de secuencias |
 | Parametros totales | 109.492.233 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (maximo usado durante el entrenamiento) |
-| Tipos de cuantizacion | safetensors en precision completa; repositorio etiquetado con gguf |
-| Idiomas soportados | no disponible (el modelo base y el corpus BioRED son en ingles biomedico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (max_length de entrenamiento) |
+| Tipos de cuantizacion | safetensors (fp32/fp16 según pesos) y GGUF (tag declarado en el repo) |
+| Idiomas soportados | no disponible (modelo base entrenado principalmente en inglés biomédico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors, GGUF |
+| Pipeline | text-classification |
+| Modelo base | microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext |
+| Dataset de ajuste | BioRED, split Train |
+| Clases de salida | 9 (None + 8 tipos BioRED) |
+| Tamano del repo | 1.6 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer encoder bidireccional de la familia BERT, inicializado desde microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext, un modelo base entrenado sobre texto biomedico en ingles (resumenes de PubMed y texto completo de PMC). Sobre esa base se anade una cabeza de clasificacion de secuencias que opera sobre la representacion de los marcadores de entidad. La entrada esperada es el texto con las dos entidades delimitadas por los tokens especiales `[E1] ... [/E1]` y `[E2] ... [/E2]`, que estan incorporados en el tokenizador. La clasificacion se realiza sobre el par de entidades marcado de este modo, una estrategia habitual en extraccion de relaciones.
+El modelo parte de BiomedBERT base, un encoder transformer de 12 capas y dimensión oculta 768 preentrenado sobre literatura biomédica (resúmenes y texto completo de PubMed). Sobre esa base se añade una cabeza de clasificación de secuencias con 9 etiquetas: `None`, `Association`, `Positive_Correlation`, `Negative_Correlation`, `Bind`, `Cotreatment`, `Comparison`, `Drug_Interaction` y `Conversion`, en ese orden.
 
-El entrenamiento se realizo sobre el split Train del corpus BioRED, con semilla 13, learning rate 2e-5, tamano de batch 16, hasta 5 epocas y longitud maxima de 512 tokens, empleando una proporcion de 2 negativos por cada positivo. Se selecciono la mejor epoca segun la metrica typed F1 sobre el split de desarrollo de BioRED. El autor declara explicitamente que no reclama ninguna cifra de exactitud en la model card y remite a las etiquetas medidas mostradas en el catalogo de la aplicacion BioNERD. La tarea es de clasificacion multiclase con nueve etiquetas: `0 = None` seguida de los ocho tipos de BioRED (Association, Positive_Correlation, Negative_Correlation, Bind, Cotreatment, Comparison, Drug_Interaction, Conversion). No se documentan en la informacion disponible fases de RLHF, DPO ni otras tecnicas de alineacion, algo coherente con una tarea de clasificacion supervisada.
+El ajuste se realizó sobre el split Train de BioRED con semilla 13, learning rate 2e-5, batch de 16, hasta 5 épocas y longitud máxima 512, con una proporción de 2 negativos por cada positivo. Se conservó la época con mejor F1 tipado en el split Dev de BioRED. La entrada esperada es texto con las dos entidades delimitadas por los marcadores `[E1] … [/E1]` y `[E2] … [/E2]`, cuyos cuatro tokens están incorporados al tokenizador. No se documentan etapas de RLHF ni DPO, algo esperable en un encoder de clasificación. La model card incluye hashes SHA-256 de `config.json`, `model.safetensors`, `tokenizer_config.json` y `tokenizer.json` para verificación de integridad.
 
 ## Capacidades
 
-- Extraccion de relaciones tipadas entre pares de entidades biomedicas, con nueve etiquetas de salida (ocho tipos de relacion mas la clase None).
-- Manejo de las categorias especificas de BioRED: asociacion, correlacion positiva, correlacion negativa, union (bind), cotratamiento, comparacion, interaccion farmacologica y conversion.
-- Procesamiento de texto con marcadores de entidad explicitos `[E1]`/`[/E1]` y `[E2]`/`[/E2]`, integrados en el tokenizador.
-- Clasificacion de secuencias con ventana de hasta 512 tokens por ejemplo.
-- Dominio especializado en literatura biomedica en ingles (farmacos, genes, enfermedades, variantes, entre otros).
-- No se documenta soporte de tool calling, function calling, uso agentico, capacidades multimodales ni modo de razonamiento explicito en la informacion disponible.
+- Clasificación de relaciones tipadas entre pares de entidades biomédicas en texto en inglés.
+- Detección de la clase `None` para pares sin relación declarada.
+- Distinción entre ocho tipos de relación de BioRED, incluyendo asociación, correlación positiva y negativa, unión, cotratamiento, comparación, interacción farmacológica y conversión.
+- Procesamiento de entradas con marcadores de entidad explícitos insertados en el texto.
+- Integración con la librería transformers y con Text Embeddings Inference (tag `text-embeddings-inference` y `endpoints_compatible`).
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un clasificador discriminativo.
+- No dispone de capacidades multimodales (visión, audio) ni de modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Construccion de grafos de conocimiento biomedicos: dado un corpus de articulos con entidades ya reconocidas por un NER, el modelo etiqueta cada par de entidades con su tipo de relacion y permite poblar un grafo con aristas semanticamente tipadas.
-- Curacion de bases de datos de interacciones farmaco-farmaco: el modelo distingue Drug_Interaction frente a Cotreatment o Comparison, lo que ayuda a priorizar candidatos antes de la revision manual por expertos.
-- Enriquecimiento de pipelines de extraccion de literatura en farmaceutica: integrado tras un reconocedor de entidades, aporta la capa de relaciones que convierte menciones sueltas en afirmaciones verificables.
-- Analisis de asociaciones gen-enfermedad: la clase Association y las correlaciones positiva y negativa permiten clasificar si un gen se asocia, correlaciona positivamente o negativamente con un fenotipo descrito en el texto.
-- Busqueda semantica sobre literatura cientifica: indexar relaciones tipadas permite responder consultas del tipo "que farmacos se han comparado con X" apoyandose en la etiqueta Comparison.
-- Deteccion de relaciones de union (Bind) en biologia molecular: util para extraer interacciones de union entre proteinas u otras entidades a partir de resumenes.
-- Preanotacion para anotadores humanos en proyectos de curacion: el modelo genera etiquetas candidatas que reducen el esfuerzo de anotacion manual, dado su bajo coste computacional (109 millones de parametros).
-- Filtrado de negativos en corpus grandes: con la clase None y la estrategia de negativos del entrenamiento, sirve para descartar pares de entidades sin relacion antes de etapas mas caras.
+- Extracción de relaciones en literatura biomédica: dado un par de entidades detectadas por un NER previo, el modelo clasifica el tipo de relación y permite construir grafos de conocimiento fármaco-gen-enfermedad a partir de PubMed.
+- Curado de bases de datos de interacciones farmacológicas: clasificar pares de fármacos como `Drug_Interaction` o `Cotreatment` para priorizar revisiones manuales por parte de farmacólogos.
+- Análisis de asociaciones gen-enfermedad: usar la clase `Association` y las correlaciones para enriquecer pipelines de descubrimiento de dianas terapéuticas.
+- Procesamiento por lotes de resúmenes y textos completos: al ser un encoder de 109 M de parámetros con contexto de 512 tokens, permite clasificar miles de pares de entidades en GPU de consumo con bajo coste por inferencia.
+- Componente de un pipeline BioNERD: encadenar NER biomédico con este modelo de RE para reproducir la extracción completa de relaciones tipadas descrita en el proyecto.
+- Evaluación y benchmarking de sistemas de RE: servir como referencia reproducible (pesos con hash, licencia MIT) para comparar nuevas aproximaciones sobre BioRED.
+- Despliegue en entornos con requisitos de soberanía del dato: al ser un modelo pequeño y local, se puede ejecutar on-premise sin enviar textos clínicos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reclama ninguna cifra de exactitud y que las metricas medidas se muestran en el catalogo de la aplicacion BioNERD, sin incluirlas en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se reclama ninguna métrica de precisión y que las etiquetas medidas se muestran en el catálogo de la aplicación BioNERD, no en la ficha del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 109.492.233 parametros, aproximadamente 0,44 GB en fp32 y del orden de 0,22 GB en fp16 o bf16, sin contar activaciones ni el overhead del runtime.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4070, RTX 4090 y similares, e incluso en CPU para cargas por lotes moderadas.
-- GPU de datacenter (A100, H100) solo necesarias si se busca throughput muy alto con batching grande; no son un requisito por tamano de modelo.
-- Opciones de despliegue: transformers con PyTorch, text-embeddings-inference (etiqueta presente en el repositorio), vLLM y Text Generation Inference no son el encuadre habitual para un clasificador de secuencias, pero llama.cpp y Ollama pueden emplear la variante GGUF si se necesita ejecucion en CPU o entornos ligeros.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada; en la practica dependera del hardware, del batch y de la longitud de las secuencias procesadas.
+- VRAM estimada: aproximadamente 0,45 GB en fp32 (109 M de parámetros) y unos 0,22 GB en fp16; en GGUF cuantizado a 8 bits o 4 bits, por debajo de 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, L4 o T4 son sobredimensionadas para este modelo pero válidas para alto throughput.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3060, RTX 4090, así como en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (PyTorch), Text Embeddings Inference, llama.cpp u Ollama para los pesos GGUF, y servidores de inferencia estándar compatibles con `text-classification`.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| joshyalphonse/bionerd-re | 109.492.233 | 512 tokens | Clasificacion de relaciones tipadas BioRED | MIT | Hugging Face |
-| microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext | ~110 M (no confirmado en la informacion) | no disponible | Modelo base de dominio biomedico (masked LM) | MIT | Hugging Face |
-| Otros sistemas de extraccion de relaciones sobre BioRED | no disponible | no disponible | Extraccion de relaciones | no disponible | no disponible |
+| bionerd-re | 109,5 M | 512 | RE tipada BioRED (9 clases) | MIT | Hugging Face |
+| BioBERT base | ~110 M | 512 | Encoder biomédico general | Apache 2.0 (según versión) | Hugging Face |
+| BiomedBERT base | ~110 M | 512 | Encoder biomédico general | MIT | Hugging Face |
+| PubMedBERT | ~110 M | 512 | Encoder biomédico general | MIT | Hugging Face |
 
-El unico comparable directo del que se dispone de informacion es el modelo base BiomedBERT, del que bionerd-re es un fine-tuning especializado. No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
+La comparación se limita a los modelos base de la misma familia, ya que no se dispone de datos de rendimiento de bionerd-re ni de otros clasificadores de RE BioRED en la información proporcionada. La diferencia principal frente a los encoders base es que bionerd-re incorpora una cabeza de clasificación específica para relaciones tipadas de BioRED y marcadores de entidad en el tokenizador.
 
 ## Limitaciones y advertencias
 
-- El autor no publica cifras de exactitud ni de F1 en la model card; cualquier evaluacion de calidad debe realizarse sobre el propio artefacto antes de llevarlo a produccion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse sobre el corpus BioRED, heredara los sesgos de cobertura y anotacion de dicho corpus.
-- Riesgo de alucinacion: la tarea es de clasificacion, no generativa, por lo que no produce texto libre; el riesgo se traslada a falsos positivos de relacion o a la asignacion de un tipo incorrecto.
-- Limitaciones de contexto: la ventana efectiva es de 512 tokens, por lo que relaciones cuyos argumentos aparezcan muy separados en documentos largos pueden quedar fuera de alcance.
-- Limitaciones de idioma: el modelo base y el corpus de entrenamiento son en ingles biomedico; se desconoce su comportamiento en otros idiomas.
-- La prediccion depende de que las entidades esten correctamente delimitadas con los marcadores `[E1]`/`[E2]`; un preprocesado incorrecto degradara las salidas.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, siempre que se conserve el aviso de copyright correspondiente.
-- Estado de adopcion muy bajo (24 descargas y 0 likes en el momento de la consulta), lo que implica poca validacion externa y ausencia de una comunidad que reporte incidencias.
-- El repositorio incluye hashes sha256 de config.json, model.safetensors, tokenizer_config.json y tokenizer.json, que conviene verificar para garantizar la integridad de los pesos descargados.
+- No se publican métricas de rendimiento en la model card; no es posible afirmar su calidad sin evaluarla sobre el split de test de BioRED.
+- El modelo está entrenado sobre el split Train de BioRED y puede presentar sobreajuste a las convenciones de anotación de ese corpus.
+- Requiere que el texto de entrada incluya los marcadores `[E1]`/`[/E1]` y `[E2]`/`[/E2]`; sin ellos, la clasificación no es fiable.
+- Contexto máximo de 512 tokens: documentos más largos deben dividirse en fragmentos, lo que puede perder relaciones de largo alcance.
+- Idioma: no se declaran idiomas soportados; el modelo base está orientado a inglés biomédico y el rendimiento en castellano no está documentado.
+- Riesgo de falsos negativos y de clasificación errónea en relaciones poco representadas en BioRED.
+- Sesgos heredados del corpus de entrenamiento (literatura publicada, sesgo de publicación hacia resultados positivos).
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones de BioRED y del modelo base en despliegues de producción.
+- El tag GGUF aparece en el repositorio, pero no se documenta la procedencia ni la calidad de esas cuantizaciones; conviene validarlas antes de usarlas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joshyalphonse/bionerd-re
-- Modelo base: https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
+- Modelo base BiomedBERT: https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
+- Corpus BioRED (referencia del dataset): https://huggingface.co/datasets/ncbi/biored

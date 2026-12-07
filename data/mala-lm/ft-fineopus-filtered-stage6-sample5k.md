@@ -2,51 +2,49 @@
 
 ## Resumen
 
-FT-FineOPUS-Filtered-Stage6-sample5k es un modelo publicado en Hugging Face por el colectivo MaLA-LM bajo licencia MIT. El identificador del repositorio sugiere que se trata de un checkpoint resultante de una fase de ajuste fino (fine-tuning, "FT") sobre un corpus derivado de FineOPUS filtrado, correspondiente a una "etapa 6" y a una muestra de aproximadamente 5.000 ejemplos. Se trata, por tanto, de un artefacto de investigación orientado a experimentación con datos de traducción o generación multilingüe, no de un modelo de propósito general con documentación de producto.
+FT-FineOPUS-Filtered-Stage6-sample5k es un modelo de lenguaje publicado por MaLA-LM en Hugging Face. Por su identificador, sus etiquetas y su tamaño (8.190.735.360 parámetros en safetensors, unos 8,19 mil millones), se trata de un ajuste fino (fine-tuning) de la familia Qwen3, concretamente sobre una variante de aproximadamente 8B parámetros. El nombre sugiere una etapa 6 de un pipeline de entrenamiento sobre un subconjunto filtrado de FineOPUS y una muestra de 5.000 ejemplos, aunque la model card no documenta el proceso.
 
-La model card publicada es prácticamente vacía: únicamente declara la licencia MIT, sin especificar arquitectura, tamaño, contexto, idiomas, datos de entrenamiento ni resultados de evaluación. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que indica que es un lanzamiento reciente y sin adopción comunitaria verificable. Cualquier evaluación de sus capacidades debe hacerse, por tanto, mediante inspección directa de los pesos y pruebas propias.
+La información pública disponible es mínima: la model card únicamente declara la licencia MIT y no incluye descripción del modelo, datos de entrenamiento, idiomas ni resultados de evaluación. El repositorio ocupa 16,4 GB y contiene pesos en formato safetensors. A fecha de su publicación acumula 57 descargas y ningún "me gusta", lo que indica una distribución muy limitada.
 
-Su relevancia actual es limitada fuera del contexto de investigación: sirve como checkpoint intermedio reproducible para quien quiera replicar o auditar el pipeline de MaLA-LM, pero no dispone de la información mínima (arquitectura, tokenizador, hiperparámetros) que un equipo de producción necesita para adoptarlo con garantías.
+Su relevancia es, por tanto, acotada: resulta de interés para quien quiera reproducir o inspeccionar un ajuste fino sobre Qwen3-8B con licencia permisiva, pero no debe considerarse un modelo listo para producción sin una evaluación propia, dado que no hay benchmarks, documentación de datos ni garantías de calidad publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (base Qwen3, según tags del repositorio; detalles no disponibles) |
+| Parametros totales | 8.190.735.360 (8,19B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF en el repo) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. El nombre del repositorio indica que se trata de un ajuste fino ("FT") sobre un conjunto de datos denominado "FineOPUS-Filtered", en su "Stage6", con una muestra de 5.000 ejemplos ("sample5k"). FineOPUS es un corpus público de datos de traducción derivado de OPUS y filtrado mediante modelos de calidad; el sufijo sugiere que este checkpoint se entrenó sobre un subconjunto filtrado y muestreado de dicho corpus, probablemente como paso intermedio de una cadencia de entrenamiento por etapas.
+El repositorio no documenta la arquitectura más allá de la etiqueta `qwen3`, que sitúa el modelo en la familia Qwen3 de Alibaba. Con 8,19B parámetros totales, encaja con la variante de 8B de esa familia, un transformer decoder-only con atención por grupos de consultas (GQA) y las innovaciones propias de Qwen3, aunque el autor no confirma ninguno de estos detalles.
 
-No consta el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas (decodificación especulativa, atención lineal, mezcla de expertos) ni el modelo base sobre el que se habría aplicado el ajuste fino.
+Tampoco hay información sobre el entrenamiento: no se especifican tokens utilizados, composición del dataset, ni si hubo RLHF, DPO o supervisión. El nombre del modelo apunta a una etapa 6 de un pipeline de ajuste fino sobre datos derivados de FineOPUS (un corpus de instrucciones de alta calidad) y a una muestra de 5.000 ejemplos, pero se trata de una inferencia a partir del identificador y no de un dato confirmado. No se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal, modo de razonamiento explícito, etc.).
 
 ## Capacidades
 
-- Generación de texto: no verificable sin documentación ni evaluación publicada.
-- Traducción automática: plausible por el origen del dataset (FineOPUS), pero no confirmado en la model card.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el campo de idiomas del repositorio no está cumplimentado.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto: al derivar de Qwen3, cabe esperar generación de texto general, aunque no hay evaluación publicada que lo confirme.
+- Razonamiento y matemáticas: presumiblemente heredadas de la base Qwen3; sin datos verificables.
+- Generación de código: no documentada en el repositorio.
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas; los idiomas soportados figuran como no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no documentadas.
 
 ## Casos de uso
 
-- Replicación de experimentos de ajuste fino: el checkpoint permite a un equipo de investigación reproducir la etapa 6 del pipeline de MaLA-LM sobre la muestra de 5.000 ejemplos y comparar curvas de pérdida con sus propios datos.
-- Auditoría de datos de traducción: al derivar de FineOPUS filtrado, sirve para estudiar qué sesgos o artefactos introduce el filtrado de calidad en el corpus sobre el comportamiento del modelo resultante.
-- Punto de partida para ajuste adicional: dado que la licencia MIT permite uso comercial, un equipo podría partir de estos pesos para un fine-tuning posterior, siempre que verifique primero la arquitectura y el tokenizador inspeccionando los ficheros del repositorio.
-- Evaluación comparativa de checkpoints intermedios: útil para medir cómo evoluciona la calidad de traducción entre etapas de un mismo entrenamiento, comparando la etapa 6 con etapas anteriores o posteriores del mismo autor.
-- Docencia y experimentación con pipelines de datos: adecuado en entornos académicos para ilustrar el efecto del filtrado y el muestreo de corpus en modelos pequeños o medianos.
-- Pruebas de infraestructura de despliegue: un checkpoint sin garantías de calidad sirve para validar pipelines de serving (conversión de formatos, cuantización, benchmarking de latencia) antes de invertir en modelos mayores.
-
-En todos los casos, el uso en producción requeriría primero inspeccionar los ficheros del repositorio para determinar arquitectura, tokenizador y formato de pesos, y ejecutar una evaluación propia, ya que no existe documentación al respecto.
+- Experimentación con ajuste fino sobre Qwen3-8B: el modelo sirve como punto de partida para comparar el efecto de un entrenamiento por etapas sobre datos filtrados, ya que su licencia MIT permite inspeccionar y modificar los pesos.
+- Investigación sobre calidad de datos de instrucciones: al parecer entrenado sobre una muestra filtrada de FineOPUS, puede usarse para estudiar cómo afecta el filtrado de datos al comportamiento del modelo en tareas de instrucción.
+- Base para evaluación comparativa interna: un equipo puede medirlo frente a Qwen3-8B original con su propio conjunto de pruebas para decidir si el ajuste aporta mejoras en su dominio.
+- Prototipado de asistentes conversacionales: con 8,19B parámetros cabe en una GPU de 24 GB en cuantización de 8 bits, lo que permite montar demos locales sin infraestructura dedicada.
+- Generación de texto en entornos con requisitos de licencia permisiva: la licencia MIT facilita su integración en productos propietarios, siempre que se valide la calidad previamente.
+- Ajuste fino adicional (continual fine-tuning): al publicarse en safetensors y con licencia MIT, es apto como base para un segundo ajuste con datos propios, por ejemplo para adaptarlo a un dominio vertical.
 
 ## Benchmarks y rendimiento
 
@@ -54,27 +52,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; dependerá del formato de pesos real del repositorio (safetensors, GGUF u otros), que no consta en la información proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en FP16, unos 16,4 GB de pesos más overhead de activaciones y caché KV, lo que exige alrededor de 18-20 GB; en cuantización de 8 bits, unos 8-9 GB; en 4 bits, unos 4,5-5 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo; L40S o RTX 6000 Ada para FP16 ajustado; RTX 4090 (24 GB) para FP16 en contexto moderado o 8 bits con contexto amplio.
+- GPU de consumo: cabe en RTX 4090 y RTX 3090 en FP16 si se limita el contexto, y en GPUs de 8-12 GB (RTX 4060 Ti, RTX 3080) únicamente con cuantización de 4-8 bits.
+- Opciones de despliegue: al no publicarse GGUF, las vías directas son vLLM, TGI o Transformers con safetensors; para llama.cpp u Ollama habría que convertir y cuantizar los pesos previamente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse arquitectura, tamaño ni resultados de evaluación, no es posible establecer una comparación fundamentada con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| FT-FineOPUS-Filtered-Stage6-sample5k | 8,19B | no disponible | MIT | Hugging Face, safetensors | Sin benchmarks ni documentación |
+| Qwen3-8B (base) | ~8B | no disponible en esta ficha | Apache 2.0 (según la familia Qwen3) | Hugging Face, safetensors y GGUF | Modelo de referencia con evaluación publicada |
+| Llama 3.1 8B | 8,03B | 128K | Llama 3.1 Community License | Hugging Face, GGUF, amplio ecosistema | Restricciones de licencia para grandes despliegues |
+| Mistral 7B | 7,24B | 32K | Apache 2.0 | Hugging Face, GGUF | Menor tamaño, ecosistema maduro |
+
+La comparación con Qwen3-8B es la más directa, ya que este modelo parece derivar de ella; la diferencia principal es la licencia MIT frente a Apache 2.0 y la ausencia total de documentación y evaluación en el caso de MaLA-LM.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo declara la licencia MIT; no hay información sobre arquitectura, datos, evaluación ni uso previsto.
-- Riesgo de alucinación y sesgos: no evaluable sin benchmarks ni análisis publicados; el filtrado de FineOPUS puede introducir sesgos de dominio o de idioma no documentados.
-- Idiomas: el campo de idiomas del repositorio no está cumplimentado, por lo que no puede confirmarse cobertura multilingüe.
-- Licencia: MIT permite uso comercial y modificación, pero el autor no ofrece garantías ni asume responsabilidad sobre el comportamiento del modelo.
-- Advertencia para producción: al ser un checkpoint intermedio de una cadencia por etapas ("Stage6"), es probable que no represente el estado final del entrenamiento; no debe adoptarse sin verificación previa de los pesos y una evaluación propia.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, sin issues ni discusión comunitaria que permita contrastar experiencias de uso.
+- Ausencia total de documentación: no hay model card descriptiva, ni datos de entrenamiento, ni idiomas, ni evaluación, lo que impide conocer su comportamiento real.
+- Riesgo de alucinación: sin benchmarks ni evaluación de fidelidad, no puede descartarse un aumento de alucinaciones respecto a la base, especialmente si el ajuste se hizo sobre una muestra pequeña (5.000 ejemplos).
+- Sesgos desconocidos: al no documentarse la composición de los datos de ajuste, no es posible evaluar sesgos de género, idioma o dominio.
+- Contexto e idiomas no confirmados: no se especifica la ventana de contexto efectiva ni los idiomas soportados; el uso multilingüe queda sin garantías.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni asume responsabilidad; conviene verificar que la base Qwen3 y los datos de FineOPUS permitan esta relicenciación.
+- Idoneidad para producción no demostrada: con 57 descargas y sin validación externa, debe tratarse como un modelo experimental y someterse a evaluación propia antes de cualquier despliegue.
+- Formato limitado: solo hay safetensors; no existen versiones GGUF ni cuantizadas listas para usar, lo que añade trabajo de conversión para despliegues en CPU o GPUs pequeñas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MaLA-LM/FT-FineOPUS-Filtered-Stage6-sample5k
-- Perfil del autor en Hugging Face: https://huggingface.co/MaLA-LM
-- Corpus FineOPUS (referencia del dataset de origen): no disponible en la información proporcionada.
+- Repositorio de FineOPUS (referencia del nombre, no confirmado por el autor): no disponible
+- Paper o blog del autor: no disponible
+- Demo o Space asociado: no disponible

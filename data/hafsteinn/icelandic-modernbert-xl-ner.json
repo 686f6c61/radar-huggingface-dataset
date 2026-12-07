@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "hafsteinn/icelandic-modernbert-xl-ner",
+  "slug": "hafsteinn-icelandic-modernbert-xl-ner",
+  "author": "hafsteinn",
+  "url": "https://huggingface.co/hafsteinn/icelandic-modernbert-xl-ner",
+  "created_at": "2026-12-07T11:27:59.000Z",
+  "updated_at": "2026-12-07T11:28:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "is"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "token-classification",
+    "icelandic",
+    "named-entity-recognition",
+    "is",
+    "arxiv:2610.36230",
+    "base_model:hafsteinn/icelandic-modernbert-ws-E-xl-s0",
+    "base_model:finetune:hafsteinn/icelandic-modernbert-ws-E-xl-s0",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 999755025,
+  "parameters_human": "999.8M",
+  "storage_bytes": 3999038492,
+  "storage_human": "4.0 GB",
+  "context_length": null,
+  "base_model": "hafsteinn/icelandic-modernbert-ws-E-xl-s0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

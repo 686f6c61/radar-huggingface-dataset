@@ -5,7 +5,7 @@
   "author": "Vishva007",
   "url": "https://huggingface.co/Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound",
   "created_at": "2026-09-01T05:38:15.000Z",
-  "updated_at": "2026-11-07T18:07:25.000Z",
+  "updated_at": "2026-12-04T10:19:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,8 +31,8 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 41,
+  "likes": 1,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 2491309296,
   "parameters_human": "2.49B",
@@ -49,19 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenTensorLab/Qwen3.8-9B-Distill-W4A16-AutoRound",
+  "renamed_at": "2026-12-07T05:59:26.141Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound · Hugging Face",
-      "url": "https://huggingface.co/Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen3.8-9B-Distill-W4A16-AutoRound-LLM-Compressor",
-      "url": "https://huggingface.co/Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound-LLM-Compressor",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

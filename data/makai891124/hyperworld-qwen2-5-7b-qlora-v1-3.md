@@ -2,99 +2,101 @@
 
 ## Resumen
 
-HyperWorld-Qwen2.5-7B-QLoRA-v1.3 es un adaptador LoRA (concretamente QLoRA) publicado por el usuario makai891124 sobre el modelo base Qwen/Qwen2.5-7B-Instruct. No se trata de un modelo completo, sino de un conjunto de pesos de adaptación de rango 16 y alpha 32 que modifica 196 proyecciones (atención y MLP) a lo largo de las 28 capas del transformer original, sumando 40.370.176 parámetros entrenables. El adaptador se distribuye en formato safetensors (77,05 MB) junto con un segundo fichero de "fast weights" orientado a Rust.
+HyperWorld-Qwen2.5-7B-QLoRA-v1.3 es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base Qwen/Qwen2.5-7B-Instruct, publicado por el usuario makai891124. El adaptador esta orientado a tareas de verificacion formal en Lean 4, razonamiento multi-agente y generacion de codigo en Rust y CUDA, segun las etiquetas y la model card del autor. El repositorio contiene unicamente los pesos del adaptador (0,1 GB), no el modelo completo, por lo que requiere descargar y cargar el modelo base Qwen2.5-7B-Instruct para su uso.
 
-El modelo está orientado a tareas de verificación formal (Lean 4), razonamiento multiagente, código Rust y CUDA, y lo que el autor denomina "agi-safety". La model card describe un entrenamiento corto (5 épocas, 129,4 segundos, 7,65 GB de VRAM en una RTX 4070 Ti SUPER) sobre un conjunto muy reducido de 21 pares verificados, con una validación held-out de solo 4 paráfrasras no vistas. La relevancia práctica es limitada: se trata de un experimento de ajuste fino de autor único, sin descargas ni validación externa, y con un conjunto de evaluación demasiado pequeño para extraer conclusiones generales.
+El adaptador se entrena sobre 28 capas del transformer con un rango LoRA de 16 y alpha de 32, abarcando 196 proyecciones y 40.370.176 parametros entrenables. La model card reporta un entrenamiento supervisado sobre 212 pares verificados y una validacion retenida de 24 pares, con una reduccion de la perdida de validacion del 79,1 % (de 3,6993 a 0,7737) tras dos epocas con parada temprana.
 
-El interés técnico está en la metodología declarada (auditoría de pesos por capa, comprobaciones anti-colapso y anti-olvido, y un adaptador complementario de "council" multiagente), más que en el rendimiento del modelo en sí. Cualquier uso en producción debería partir del modelo base Qwen2.5-7B-Instruct y tratar este adaptador como una prueba de concepto.
+El modelo resulta relevante para investigadores interesados en aplicar tecnicas de ajuste eficiente (QLoRA) a dominios especializados como la verificacion formal y la orquestacion multi-agente, con un consumo de VRAM reportado de 7,88 GB durante el entrenamiento, lo que lo hace viable en GPUs de consumo. La licencia Apache 2.0 facilita su reutilizacion comercial, aunque el volumen de datos de entrenamiento es muy reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA/QLoRA sobre transformer decoder-only (Qwen2.5-7B-Instruct); rango 16, alpha 32, 196 proyecciones en 28 capas |
-| Parametros totales | 40.370.176 parametros entrenables en el adaptador (el modelo base tiene 7B, no incluidos en el repo) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) con adaptador LoRA de rango 16 sobre 28 capas |
+| Parametros totales | 7,6 mil millones (modelo base) + 40.370.176 parametros entrenables del adaptador |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | QLoRA (entrenamiento en 4 bits declarado); pesos del adaptador en bfloat16; no se detallan otras cuantizaciones |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-7B-Instruct, no confirmada en la model card) |
+| Tipos de cuantizacion | QLoRA (cuantizacion del modelo base durante el entrenamiento); pesos del adaptador en bfloat16; no se detallan otros formatos |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, 77,05 MB; fast_adapters/hyperworld_fast_architect.safetensors, 5,10 MB) y adapter_config.json |
+| Formato de pesos | safetensors (adapter_model.safetensors, 392 tensores bfloat16; fast_adapters/hyperworld_fast_architect.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only de 7 mil millones de parámetros. El ajuste es QLoRA con r=16 y alpha=32, cubriendo las proyecciones q, k, v, o, gate, up y down en las 28 capas (392 tensores bfloat16 en total). Según la model card, el entrenamiento se ejecutó en una RTX 4070 Ti SUPER durante 5 épocas en 129,4 segundos, con un consumo de 7,65 GB de VRAM, sobre 21 pares de datos verificados. La validación se realizó sobre 4 paráfrasis no vistas, con una pérdida que pasó de 4,2328 a 1,9649 (mejor valor en la época 3, 1,7710).
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only de 7,6 mil millones de parametros. El ajuste se realiza mediante QLoRA con rango 16, alpha 32, sobre 196 proyecciones repartidas en las 28 capas del modelo, lo que suma 40.370.176 parametros entrenables. El entrenamiento se ejecuto con CUDA en bfloat16 y consumio 7,88 GB de VRAM. El conjunto de datos consta de 212 pares verificados que cubren 11 modulos de Lean, matematicas y anclas de conocimiento general, con 24 pares reservados para validacion. Se aplico parada temprana y se restauro el mejor checkpoint de la epoca 2.
 
-El autor declara comprobaciones de "anti-colapso" (distinct_3gram = 1,0000 y max_repeat = 1 en generación abierta), de "anti-olvido" (respuestas correctas a 17+25 y a la capital de Francia) y de recuperación interna de Lean 4 sin inyección en el prompt. También se incluye un fichero de "fast weights" en Rust con "active quaternion eviction readout", cuya función no se detalla técnicamente en la información disponible. No se especifica la composición del dataset, el número de tokens de entrenamiento, ni si hubo RLHF o DPO.
+La model card menciona ademas artefactos complementarios: un consejo multi-agente local de 3 x 7B (HyperWorld-MultiSage-Council-v1.2) y un proceso de destilacion desde Gemini como oraculo externo, con verificacion de dos teoremas parametricos en Lean 4.36 en 12,3 s sin `sorry` ni advertencias. Tambien se incluye un adaptador "fast-weight" en Rust con normalizacion acotada (norm <= 10,0). No se detalla la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; la informacion disponible solo confirma entrenamiento supervisado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen2.5-7B-Instruct.
-- Razonamiento sobre Lean 4 y verificación formal, según los tags y la evaluación declarada de recuperación interna.
-- Asistencia en código Rust y CUDA, según los tags del repositorio.
-- Razonamiento multiagente mediante el adaptador complementario HyperWorld-MultiSage-Council-v1.2.
-- Soporte de tool calling y function calling: no confirmado en la información disponible (el modelo base lo soporta, pero el adaptador no lo documenta).
-- Capacidades multilingües limitadas a inglés y chino según la model card.
-- Modo "thinking" o etiquetas think: no documentado.
-- Visión y audio: no soportados.
+- Generacion de texto y razonamiento general, heredados del modelo base Qwen2.5-7B-Instruct.
+- Verificacion formal y generacion de pruebas en Lean 4, con enfasis en teoremas parametricos y ausencia de `sorry`.
+- Razonamiento multi-agente y orquestacion de un consejo de modelos (segun la model card, tres instancias de 7B).
+- Generacion de codigo en Rust y CUDA, segun las etiquetas del repositorio.
+- Capacidades multilingues limitadas a ingles y chino.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible (el modelo base lo soporta, pero el adaptador no lo documenta).
+- Modo de razonamiento extendido o thinking mode: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Prueba de concepto de ajuste fino con QLoRA: sirve como ejemplo reproducible de entrenamiento de un adaptador de rango 16 sobre Qwen2.5-7B en una GPU de consumo, con scripts de entrenamiento y publicación incluidos en el repositorio del autor.
-- Experimentación con verificación formal en Lean 4: el adaptador declara recuperación interna de teoremas, por lo que puede usarse para explorar asistentes de prueba, aunque sin garantías de corrección.
-- Generación asistida de código Rust y CUDA en entornos de investigación: útil para prototipos internos donde se pueda revisar manualmente la salida.
-- Investigación en seguridad de AGI: el tag agi-safety y el adaptador de "council" multiagente permiten montar experimentos de debate entre agentes con roles diferenciados.
-- Evaluación de metodologías anti-olvido y anti-colapso: el conjunto de métricas declarado (distinct_3gram, max_repeat, pruebas aritméticas) puede reutilizarse como plantilla de validación en otros ajustes finos.
-- Docencia y formación: como caso práctico de PEFT/QLoRA con trazabilidad criptográfica de pesos (SHA256SUMS.txt) y scripts de reproducción.
+- Asistencia en demostracion formal de teoremas: el adaptador puede generar borradores de pruebas en Lean 4 que el usuario verifica con el compilador, aprovechando el ajuste sobre 11 modulos de Lean y la reduccion de perdida reportada en validacion retenida.
+- Generacion de codigo Rust para sistemas de bajo nivel: las etiquetas del repositorio indican especializacion en Rust, adecuada para tareas de sistemas, concurrencia y FFI.
+- Generacion de kernels CUDA: el adaptador se entreno con soporte CUDA y puede emplearse para redactar kernels y utilidades de GPU, siempre con validacion manual.
+- Orquestacion multi-agente: combinado con el consejo MultiSage, puede usarse como uno de los agentes en pipelines de razonamiento por consenso o debate.
+- Investigacion en ajuste eficiente: sirve como caso de estudio reproducible de QLoRA con rango 16 sobre un modelo de 7B, con metricas de perdida antes y despues documentadas.
+- Prototipado de asistentes tecnicos bilingues (ingles y chino) en dominios de matematica y logica, con contexto heredado del modelo base.
+- Evaluacion de seguridad en AGI: la etiqueta agi-safety sugiere su uso en experimentos de alineamiento y verificacion de salidas, aunque sin garantias documentadas.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son las métricas internas declaradas por el autor, no comparables con benchmarks estándar (MMLU, HumanEval, GSM8K):
+La model card no publica resultados en benchmarks estandar (MMLU, HumanEval, GSM8K). Solo reporta metricas de entrenamiento y validacion internas:
 
-| Metrica | Antes del ajuste | Despues del ajuste |
+| Metrica | Antes del ajuste | Despues del QLoRA (epoca 2) |
 |---|---:|---:|
-| Train loss (21 pares) | 3,6680 | 0,0397 |
-| Validation loss (4 parafrasis) | 4,2328 | 1,9649 (mejor epoca 3: 1,7710) |
-| Aritmetica 17+25 | "42" | "42" (PASS) |
-| Capital de Francia | "Paris" | "Paris" (PASS) |
-| distinct_3gram / max_repeat | 1,0000 / 1 | 1,0000 / 1 (PASS) |
-| Recuperacion Lean 4 (council_r1_a0_ex3) | false | true (PASS) |
+| Perdida de entrenamiento (212 pares) | 3,0441 | 0,1602 |
+| Perdida de validacion retenida (24 pares) | 3,6993 | 0,7737 (-79,1 %) |
+| Aritmetica y conocimiento general (17+25 pares) | 42 / Paris | 42 / Paris (PASS) |
+| Fluidez abierta (distinct_3gram / max_repeat) | 1,0000 / 1 | 1,0000 / 1 (PASS) |
+| Recuerdo exacto de teorema (council_r1_a0_ex3) | false | true (PASS) |
 
 No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 77,05 MB y requiere cargar el modelo base Qwen2.5-7B-Instruct (aproximadamente 15 GB en bfloat16 o 4-5 GB en cuantización de 4 bits).
-- Entrenamiento declarado: RTX 4070 Ti SUPER con 7,65 GB de VRAM para 5 épocas en 129,4 segundos.
-- Inferencia en bfloat16: se estima alrededor de 15-16 GB de VRAM, lo que encaja en RTX 4090 (24 GB), A100 (40/80 GB) y H100 (80 GB).
-- Inferencia en 4 bits: cabe en GPUs de consumo con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070), aunque no se han publicado mediciones de latencia ni throughput.
-- Opciones de despliegue: PEFT con transformers para cargar el adaptador; llama.cpp, Ollama y vLLM no están confirmados para este adaptador concreto (sí para el modelo base).
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: el adaptador ocupa 77,05 MB en bfloat16; el modelo base Qwen2.5-7B-Instruct requiere aproximadamente 15-16 GB en bfloat16, 8-9 GB en cuantizacion de 8 bits y 4-5 GB en 4 bits.
+- Entrenamiento: la model card reporta 7,88 GB de VRAM con QLoRA, viable en GPUs de consumo como RTX 3090 o RTX 4090.
+- GPU recomendadas: RTX 4090 (24 GB) para inferencia en bfloat16 o entrenamiento; A100 o H100 para despliegues concurrentes de mayor throughput.
+- Cabe en GPU de consumo: si, con cuantizacion de 4 u 8 bits en tarjetas de 8 GB o mas; en bfloat16 requiere 16 GB o mas.
+- Opciones de despliegue: carga mediante PEFT sobre transformers; el modelo base puede servirse con vLLM, TGI o llama.cpp (este ultimo solo tras fusionar y convertir el adaptador a GGUF).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HyperWorld-Qwen2.5-7B-QLoRA-v1.3 | 40,4 M entrenables (base 7B) | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-7B-Instruct | 7B | 32.768 tokens (modelo base) | apache-2.0 | Ampliamente disponible |
-| Adaptadores QLoRA comunitarios sobre Qwen2.5-7B | variable | heredado del base | variable | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HyperWorld-Qwen2.5-7B-QLoRA-v1.3 | 7,6B + adaptador 40M | no disponible | Verificacion formal Lean 4, multi-agente, Rust/CUDA | Apache 2.0 | Hugging Face (58 descargas) |
+| Qwen2.5-7B-Instruct (base) | 7,6B | 32.768 tokens (segun documentacion del modelo base) | Instruccion general | Apache 2.0 | Hugging Face |
+| DeepSeek-Prover-V1.5 | 7B | no disponible | Demostracion formal en Lean 4 | Licencia propia | Hugging Face |
+| CodeLlama-7B-Instruct | 6,7B | 16.384 tokens | Codigo general | Llama 2 | Hugging Face |
 
-La comparación con alternativas de la misma categoría (adaptadores LoRA sobre Qwen2.5) no está disponible con datos de rendimiento verificables. El modelo base Qwen2.5-7B-Instruct es la referencia natural y cuenta con benchmarks públicos que este adaptador no ha replicado.
+El adaptador se distingue por su enfoque especifico en Lean 4 y orquestacion multi-agente, pero carece de benchmarks publicos que permitan comparar su rendimiento con DeepSeek-Prover u otros modelos de demostracion formal.
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento de solo 21 pares y validación de 4 paráfrasis: los resultados no son estadísticamente significativos y no permiten generalizar.
-- Riesgo elevado de sobreajuste y de alucinación en dominios distintos del conjunto de entrenamiento.
-- Idiomas limitados a inglés y chino; el castellano no está cubierto explícitamente.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta, y sin validación independiente.
-- El autor declara licencia apache-2.0, pero conviene verificar la compatibilidad con la licencia del modelo base Qwen2.5-7B-Instruct antes de uso comercial.
-- El fichero "fast_adapters/hyperworld_fast_architect.safetensors" no está documentado técnicamente; su uso en producción no está justificado.
-- No hay datos de benchmarks estándar ni de latencia/throughput, lo que impide evaluar su idoneidad en producción.
-- Las etiquetas y claims del autor ("AGI-safety", "quaternion eviction") no están respaldados por publicaciones revisadas por pares en la información disponible.
+- El adaptador se entrena con solo 212 pares; el riesgo de sobreajuste y de generalizacion limitada es alto pese a la mejora en validacion.
+- No hay benchmarks estandar publicados; las metricas de la model card son internas y no comparables con otros modelos.
+- La model card mezcla referencias a versiones (v1.3 en el ID, v1.5.0 en el titulo), lo que genera ambiguedad sobre el contenido exacto del repositorio.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion en pruebas Lean: las pruebas generadas deben verificarse siempre con el compilador, ya que el modelo puede producir terminos sintacticamente validos pero logicamente incorrectos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct tiene su propia licencia que debe respetarse.
+- El proceso de destilacion desde Gemini como oraculo externo plantea dudas sobre los terminos de uso de dicho servicio y la trazabilidad de los datos.
+- No se documentan sesgos especificos; al heredar el modelo base, pueden persistir sesgos de genero, culturales y de idioma.
+- El uso en produccion requiere fusionar el adaptador con el modelo base y validar el comportamiento fuera del dominio de Lean, Rust y CUDA.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/makai891124/HyperWorld-Qwen2.5-7B-QLoRA-v1.3
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Adaptador complementario: https://huggingface.co/makai891124/HyperWorld-MultiSage-Council-v1.2
-- Repositorio GitHub: https://github.com/makai891124-prog/DAS-AGI/tree/feature/quantum-macro-system (tag v1.3.0-audited-weight-finetune)
+- Consejo multi-agente complementario: https://huggingface.co/makai891124/HyperWorld-MultiSage-Council-v1.2
+- Repositorio GitHub: https://github.com/makai891124-prog/DAS-AGI/tree/feature/quantum-macro-system (tag v1.5.0-gemini-hybrid-council)

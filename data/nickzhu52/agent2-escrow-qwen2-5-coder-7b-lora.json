@@ -5,7 +5,7 @@
   "author": "nickzhu52",
   "url": "https://huggingface.co/nickzhu52/agent2-escrow-qwen2.5-coder-7b-lora",
   "created_at": "2026-12-03T01:17:49.000Z",
-  "updated_at": "2026-12-03T01:17:56.000Z",
+  "updated_at": "2026-12-06T21:43:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

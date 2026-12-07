@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Gemma-4-E2B-Uncensored es un modelo de lenguaje conversacional derivado de la familia Gemma 4 de Google, en su variante E2B (la nomenclatura sugiere una arquitectura Mixture of Experts con aproximadamente 2 mil millones de parametros activos, aunque no se confirma en la informacion disponible). El modelo base, AgenticMonarch/Gemma-4-E2B-Uncensored, es un ajuste sin censura (uncensored) del Gemma 4 E2B original, orientado a eliminar los filtros de rechazo del modelo fundacional. Esta ficha documenta la version cuantizada en formato GGUF publicada por mradermacher, un conocido cuantizador de la comunidad.
+Gemma-4-E2B-Uncensored-GGUF es la distribucion en formato GGUF del modelo Gemma-4-E2B-Uncensored, publicado por el usuario AgenticMonarch y cuantizado por mradermacher. Se trata de una variante "uncensored" (sin el alineamiento de seguridad habitual) derivada de la familia Gemma 4 de Google, en su variante E2B. El repositorio ofrece unicamente pesos cuantizados en GGUF para inferencia local, no los pesos originales en safetensors.
 
-El modelo cuenta con 4.628.569.635 parametros totales segun los pesos safetensors del modelo base, lo que encaja con una arquitectura MoE donde solo una fraccion se activa por token. La publicacion incluye un amplio abanico de cuantizaciones estaticas (de Q2_K a f16), ademas de ficheros mmproj para capacidades multimodales, lo que indica que el modelo base soporta entrada de vision. El repositorio ocupa 49.4 GB en total debido a la suma de todas las variantes.
+El modelo cuenta con 4.628.569.635 parametros totales segun los metadatos de safetensors del repositorio base, lo que lo situa en la gama de modelos pequenos-medianos aptos para hardware de consumo. La nomenclatura "E2B" sugiere una variante de eficiencia de la familia Gemma 4, aunque la model card no detalla la arquitectura interna ni la longitud de contexto.
 
-Es relevante para desarrolladores que necesitan desplegar un modelo conversacional ligero, multimodal y sin restricciones de contenido en hardware de consumo, con la flexibilidad de elegir entre cuantizaciones de 3.1 GB (Q2_K) y 9.4 GB (f16). La licencia no esta disponible en la informacion proporcionada, lo que constituye un punto critico antes de cualquier uso comercial.
+Su relevancia practica reside en que permite ejecutar un modelo de la familia Gemma 4 sin restricciones de alineamiento en equipos locales mediante llama.cpp u Ollama, con cuantizaciones desde Q2_K (3,1 GB) hasta f16 (9,4 GB). No obstante, la informacion publicada es muy escasa: no hay benchmarks, no se especifica licencia y la model card se limita a listar los ficheros cuantizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (presumiblemente MoE, no confirmado en la informacion disponible) |
+| Arquitectura | no disponible (familia Gemma 4, variante E2B; detalles no publicados) |
 | Parametros totales | 4.628.569.635 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Formato de pesos | GGUF (safetensors solo en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su procedencia de la familia Gemma 4 (Google) en la variante E2B. El numero de parametros totales (4.63 mil millones) junto con la denominacion "E2B" sugiere una arquitectura Mixture of Experts con aproximadamente 2 mil millones de parametros activos, pero este dato no se confirma explicitamente en la model card. La presencia de ficheros mmproj en el repositorio confirma que el modelo incorpora un codificador multimodal para procesar imagenes.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Por la nomenclatura y la familia a la que pertenece (Gemma 4, variante E2B), cabe esperar un transformer decoder-only, pero la model card no confirma ni detalla capas, atencion, ni si emplea mezcla de expertos. Tampoco se especifican los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el ajuste "uncensored" se realizo mediante RLHF, DPO, fine-tuning supervisado o tecnicas de abliteration. El autor del modelo base es AgenticMonarch, y mradermacher ha generado unicamente las cuantizaciones estaticas; no hay cuantizaciones ponderadas ni con imatrix disponibles por el momento, segun indica la propia model card.
+La unica informacion tecnica relevante es el proceso de cuantizacion realizado por mradermacher: cuantizaciones estaticas (no imatrix) generadas a partir del modelo base AgenticMonarch/Gemma-4-E2B-Uncensored, con un proceso de conversion a formato HF y posterior cuantizacion GGUF. Existe una version con cuantizaciones ponderadas/imatrix en un repositorio separado. La presencia de ficheros mmproj (multi-modal supplement) indica que el modelo base incorpora capacidades multimodales, presumiblemente vision.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de chat multi-turno.
-- Procesamiento de imagenes (vision) gracias a los ficheros mmproj incluidos en el repositorio.
-- Comportamiento sin censura: el ajuste elimina los rechazos y filtros de seguridad tipicos del modelo fundacional.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia estandar.
-- Soporte de cuantizaciones desde 3.1 GB hasta 9.4 GB, permitiendo despliegue en hardware muy diverso.
-- Capacidad de razonamiento y generacion de codigo heredada del modelo Gemma 4 base (no verificada con benchmarks en la informacion disponible).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles.
+- Capacidades multimodales: la presencia de ficheros mmproj sugiere soporte de entrada de imagenes (vision), aunque no se detalla en la model card.
+- Modelo "uncensored": sin el alineamiento de seguridad estandar de la familia Gemma, lo que permite generar contenido que los modelos alineados rechazarian.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Uso conversacional multi-turno (tag conversational).
+- No se documenta soporte explicito de tool calling, function calling, agentes ni modo de razonamiento extendido.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Despliegue local en hardware de consumo: con la cuantizacion Q4_K_M (3.5 GB), el modelo cabe en GPUs con 6-8 GB de VRAM, como una RTX 3060 o una RTX 4060, permitiendo inferencia conversacional en local sin conexion a la nube.
-- Procesamiento de imagenes en local: gracias a los ficheros mmproj, se puede usar para tareas de descripcion de imagenes, extraccion de texto (OCR aproximado) o respuesta a preguntas visuales en entornos sin conectividad.
-- Generacion de contenido creativo sin restricciones: el ajuste uncensored lo hace adecuado para escritura de ficcion, guiones o narrativa donde los filtros del modelo base resultarian limitantes, siempre que se cumplan las obligaciones legales aplicables.
-- Prototipado rapido de asistentes conversacionales: su tamano reducido y formato GGUF permiten integrarlo en llama.cpp u Ollama para iterar rapidamente sobre prompts y flujos de dialogo antes de escalar a modelos mayores.
-- Investigacion sobre alineacion y seguridad: util como caso de estudio para analizar como el ajuste uncensored altera el comportamiento de rechazo respecto al Gemma 4 original, en entornos controlados de evaluacion.
-- Educacion y experimentacion: sirve para que estudiantes e investigadores prueben tecnicas de cuantizacion, comparacion de calidad entre tipos de quant (Q2_K frente a Q8_0) y despliegue de modelos multimodales ligeros.
-- Integracion en pipelines de generacion aumentada por recuperacion (RAG): su ventana de contexto (no disponible) y su naturaleza conversacional permiten conectarlo a bases de conocimiento locales para asistentes documentales.
+- Experimentacion con modelos sin alineamiento: investigadores que estudian el comportamiento de modelos sin las capas de rechazo pueden desplegar esta variante en local para analizar sesgos y respuestas en dominios sensibles.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que requiera tematicas adultas o violentas que los modelos alineados suelen declinar, ejecutandose en hardware de consumo.
+- Prototipado de asistentes conversacionales en ingles: gracias al formato GGUF y a las cuantizaciones Q4_K (3,5 GB), se puede integrar en aplicaciones de escritorio o moviles con llama.cpp.
+- Analisis de imagenes en local: los ficheros mmproj permiten usar el modelo como asistente multimodal para describir o razonar sobre imagenes sin enviar datos a la nube.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece un espectro amplio de cuantizaciones (de Q2_K a f16) que permite medir el impacto de la cuantizacion en la calidad de salida.
+- Despliegue en entornos aislados: al ser un modelo pequeno (4,6B parametros) y en GGUF, encaja en escenarios de air-gapped o sin conectividad donde no se puede usar una API en la nube.
+- Fine-tuning o destilacion como base: al estar disponible el modelo base en safetensors, se puede partir de el para ajustes especificos antes de cuantizar.
 
 ## Benchmarks y rendimiento
 
@@ -54,50 +53,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion:
-  - Q2_K (3.1 GB): aproximadamente 4 GB de VRAM.
-  - Q3_K_M (3.3 GB): aproximadamente 4-5 GB de VRAM.
-  - Q4_K_M (3.5 GB): aproximadamente 5-6 GB de VRAM.
-  - Q5_K_M (3.7 GB): aproximadamente 6 GB de VRAM.
-  - Q6_K (3.9 GB): aproximadamente 6-7 GB de VRAM.
-  - Q8_0 (5.0 GB): aproximadamente 7-8 GB de VRAM.
-  - f16 (9.4 GB): aproximadamente 11-12 GB de VRAM.
-  - Anadir 0.7-1.1 GB adicionales si se usa el mmproj para vision.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para las cuantizaciones mas altas; A100 o H100 no son necesarias dada la escala del modelo.
-- Cabe en GPU de consumo: si, desde una GTX 1660 6 GB (Q4_K_M) hasta una RTX 4090 (f16 sin problemas).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con endpoints (tag `endpoints_compatible`). vLLM y TGI requeririan conversion a safetensors y no estan confirmados para este formato GGUF.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia (solo pesos, aproximada segun tamano de fichero):
+  - Q2_K: ~3,1 GB
+  - Q3_K_S / Q3_K_M / Q3_K_L / IQ4_XS: ~3,2-3,4 GB
+  - Q4_K_S / Q4_K_M: ~3,5 GB
+  - Q5_K_S / Q5_K_M: ~3,7 GB
+  - Q6_K: ~3,9 GB
+  - Q8_0: ~5,0 GB
+  - f16: ~9,4 GB
+  - Anadir ~0,7-1,1 GB si se usa el mmproj multimodal.
+- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM para cuantizaciones Q4-Q8; RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 para f16 y contexto largo. Para servidor, A100 o H100 no son necesarias dado el tamano reducido.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 8 GB o mas para Q4-Q5; incluso en iGPU o CPU con suficiente RAM para cuantizaciones bajas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. La tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma-4-E2B-Uncensored-GGUF (este) | 4.63 B totales | no disponible | no disponible | GGUF | Multimodal, sin censura, cuantizaciones estaticas |
-| Gemma 4 E2B original (Google) | ~4.6 B (presumible) | no disponible | Gemma license (presumible) | safetensors | Modelo fundacional con filtros de seguridad |
-| Llama 3.2 3B Instruct | 3.2 B | 128 K | Llama 3.2 Community License | safetensors, GGUF | Alternativa ligera con contexto largo |
-| Qwen2.5-VL-3B | 3.75 B | 32 K (aprox.) | Apache 2.0 | safetensors, GGUF | Alternativa multimodal ligera con licencia permisiva |
+| Gemma-4-E2B-Uncensored-GGUF (este) | 4,63B | no disponible | no disponible | GGUF | Variante sin alineamiento, solo ingles |
+| Gemma-4-E2B (original) | ~4,6B (presumible) | no disponible | no disponible | safetensors/GGUF | Version alineada de Google; no confirmada en la informacion |
+| Gemma-2-2B-it | 2,6B | 8K | Gemma license | safetensors/GGUF | Generacion anterior, mas pequeno |
+| Llama-3.2-3B-Instruct | 3,2B | 128K | Llama 3.2 Community License | safetensors/GGUF | Alternativa pequena multilingue |
 
-La comparativa es orientativa: no se dispone de datos de benchmarks del modelo evaluado, y las cifras de los modelos alternativos provienen de conocimiento general, no de la informacion proporcionada.
+Nota: los datos de las alternativas son de conocimiento general y pueden no coincidir exactamente con las versiones vigentes; no se dispone de comparaciones de rendimiento publicadas para este modelo.
 
 ## Limitaciones y advertencias
 
-- El ajuste "uncensored" elimina los filtros de seguridad del modelo base, lo que implica un riesgo elevado de generar contenido danino, ofensivo o ilegal. No es apto para aplicaciones de cara al publico sin una capa adicional de moderacion.
-- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta verificado y probablemente sea deficiente.
-- La licencia no esta disponible, lo que impide determinar si el uso comercial esta permitido. Es imprescindible contactar con el autor del modelo base (AgenticMonarch) antes de cualquier despliegue productivo.
-- Riesgo de alucinacion inherente a los modelos de esta escala; no se han publicado evaluaciones de fidelidad factual.
-- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones que dependan de ventanas largas.
-- Las cuantizaciones Q2_K y Q3_K_S degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
-- No hay cuantizaciones ponderadas ni imatrix disponibles, lo que limita la calidad optima en tamanos pequenos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Al derivar de Gemma, podria estar sujeto a los terminos de uso de Google, aunque no se confirma en la informacion disponible.
+- Ausencia de alineamiento de seguridad: al ser "uncensored", el modelo puede generar contenido danino, ofensivo, ilegal o sexualmente explicito sin filtros. No es apto para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: no hay datos de evaluacion que permitan cuantificar la fiabilidad factual; los modelos pequenos sin alineamiento suelen presentar tasas de alucinacion elevadas.
+- Idiomas: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Licencia no especificada: no se indica la licencia del modelo base ni de la cuantizacion, lo que impide determinar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base AgenticMonarch/Gemma-4-E2B-Uncensored antes de cualquier uso en produccion.
+- Documentacion insuficiente: no se publican detalles de arquitectura, contexto, entrenamiento ni benchmarks, lo que dificulta evaluar su idoneidad tecnica.
+- Procedencia: el modelo base es una modificacion de terceros de la familia Gemma; no es una publicacion oficial de Google y puede diferir del comportamiento del modelo original.
+- Cuantizaciones bajas (Q2_K, Q3_K): pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso serio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gemma-4-E2B-Uncensored-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Gemma-4-E2B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/AgenticMonarch/Gemma-4-E2B-Uncensored
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Gemma-4-E2B-Uncensored-GGUF
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Grafico comparativo de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de Artefact2 sobre tipos de quant: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Cuantizaciones imatrix/ponderadas: https://huggingface.co/mradermacher/Gemma-4-E2B-Uncensored-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Gemma-4-E2B-Uncensored-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Web de nethype GmbH: https://www.nethype.de/

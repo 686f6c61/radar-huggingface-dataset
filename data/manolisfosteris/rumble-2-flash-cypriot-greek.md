@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Rumble-2-Flash Cypriot Greek es un ajuste fino mediante LoRA del modelo de reconocimiento automatico del habla Reson8/Rumble-2-Flash (509 M de parametros), especializado en habla espontanea en griego chipriota (el-CY). Lo desarrolla el usuario independiente manolisfosteris y resuelve un problema concreto: los modelos ASR multilingues genericos obtienen tasas de error muy altas sobre esta variedad dialectal, que carece de ortografia estandar y de corpus amplios. El modelo parte de la arquitectura Qwen3-ASR-0.6B y conserva el mismo procesador y arquitectura que el modelo base, con los adaptadores LoRA ya fusionados en un checkpoint plano.
+Rumble-2-Flash Cypriot Greek es un modelo de reconocimiento automático del habla (ASR) especializado en griego chipriota, un dialecto sin ortografía estandarizada y con escasa representación en corpus de voz. Lo desarrolla manolisfosteris como un fine-tune con LoRA sobre Reson8/Rumble-2-Flash (509M parámetros), que a su vez deriva de Qwen/Qwen3-ASR-0.6B. El resultado es un checkpoint plano con los adaptadores ya fusionados, por lo que mantiene la misma arquitectura y el mismo procesador que el modelo base.
 
-La relevancia practica esta en la mejora medida: sobre el conjunto de test chipriota (371 clips, 2,89 h, 3 hablantes no vistos en entrenamiento) el modelo reduce el WER del 55,7 % en zero-shot al 24,7 %, con un CER del 8,7 % ignorando acentos. Para limitar el olvido del griego estandar se mezclo una pequena cantidad de habla griega estandar durante el entrenamiento, aunque a costa de degradar el rendimiento en griego estandar respecto al modelo base (29,6 % frente a 14,1 % en FLEURS Greek).
+El problema que aborda es concreto: los modelos ASR multilingües open source tienen un rendimiento muy pobre sobre griego chipriota espontáneo (47,3% WER en dev y 55,7% en test en zero-shot). Tras el fine-tune, el WER baja a 17,9% en dev y 24,7% en test, con un CER del 8,7% en test. Para limitar el olvido catastrófico del griego estándar, el entrenamiento mezcla una pequeña cantidad de habla griega estándar (410 clips de Common Voice Scripted Speech).
 
-Se distribuye con licencia Apache-2.0, en formato safetensors, con 508.631.552 parametros y un repositorio de 1,0 GB. Es un modelo de nicho, orientado a transcripcion de audio dialectal y a investigacion sobre ASR de bajos recursos, no a un uso generalista multilingue.
+Es relevante porque demuestra que con 32 minutos de entrenamiento en una única NVIDIA L4 y un dataset CC0 de apenas 5 hablantes se puede adaptar un ASR de 509M parámetros a un dialecto de bajos recursos, manteniendo una degradación controlada en el idioma estándar (FLEURS griego pasa de 14,1% a 29,6% WER). La licencia es Apache-2.0 y los pesos están en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (qwen3_asr), transformer encoder-decoder para ASR; adaptadores LoRA fusionados sobre Rumble-2-Flash |
-| Parametros totales | 508.631.552 |
+| Arquitectura | Qwen3-ASR (transformer encoder-decoder para ASR), clase `Qwen3ASRForConditionalGeneration` |
+| Parametros totales | 508.631.552 (≈509M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; admite clips de hasta 20 minutos decodificados en una sola pasada |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, bf16/float32 en inferencia; el autor desaconseja fp16) |
-| Idiomas soportados | griego (el); evaluado solo en griego chipriota y griego estandar |
+| Longitud de contexto | no disponible en la informacion proporcionada; admite clips de hasta 20 minutos decodificados en una sola pasada |
+| Tipos de cuantizacion | no disponible (la model card solo recomienda bf16 en GPU compatible y float32 en el resto; desaconseja fp16) |
+| Idiomas soportados | el (griego); entrenado especificamente para griego chipriota con mezcla de griego estandar |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3-ASR del checkpoint Qwen/Qwen3-ASR-0.6B, con un encoder de audio y un decoder de lenguaje, y se ajusto con LoRA de rango 32 y alpha 64, dropout 0,05, aplicado a las capas de atencion y feed-forward tanto del encoder de audio como del decoder. El entrenamiento uso learning rate 1e-4, 50 pasos de warmup, hasta 1.000 pasos, batch efectivo de 16 (4 x 4), SpecAugment y semilla 42; se selecciono el mejor checkpoint por WER en el conjunto de desarrollo chipriota y se fusionaron los adaptadores. El ajuste se ejecuto en una unica NVIDIA L4 (Google Colab) en bf16, con 32 minutos de entrenamiento y un pico de memoria de 13,1 GB.
+El modelo es un ASR encoder-decoder de la familia Qwen3-ASR, con un encoder de audio y un decoder de texto, y un procesador multimodal (`AutoProcessor`) que prepara las peticiones de transcripcion. El checkpoint base Reson8/Rumble-2-Flash tiene 509M parametros y se construye sobre Qwen/Qwen3-ASR-0.6B. El fine-tune se aplico con LoRA de rango 32 y alpha 64, dropout 0,05, sobre las capas de atencion y feed-forward tanto del encoder de audio como del decoder. Los adaptadores se fusionaron en el checkpoint final, por lo que no hay dependencia de PEFT en inferencia. El cabezal CTC auxiliar del modelo base no forma parte de este checkpoint ni se entreno.
 
-Los datos proceden de Mozilla Common Voice Spontaneous Speech, Cypriot Greek (el-CY) v5.0, CC0, con particiones oficiales disjuntas por hablante: 566 clips de entrenamiento (5 hablantes) cortados en 820 fragmentos de 30 s o menos mediante alineamiento forzado (unas 4,7 h), 280 clips de desarrollo y 371 de test. Para mitigar el olvido se anadieron 410 clips (206 hablantes, 30 minutos) de Common Voice Scripted Speech Greek 27.0 (CC0), sin etiqueta de dialecto. La revision del modelo base empleada fue `Reson8/Rumble-2-Flash@95bd5f9133a2398e5e48a98c089fe48e122bde97`. La cabeza CTC auxiliar del modelo base no forma parte de este checkpoint ni se ajusto.
+Los datos de entrenamiento proceden de Mozilla Common Voice Spontaneous Speech, griego chipriota (el-CY) v5.0, con licencia CC0 y splits oficiales disjuntos por hablante: 566 clips de entrenamiento (5 hablantes) cortados en 820 fragmentos de 30 segundos o menos mediante alineamiento forzado (unas 4,7 horas), 280 clips de dev y 371 clips de test. Se anadieron 410 clips (206 hablantes, 30 minutos) de Common Voice Scripted Speech Greek 27.0 como rehearsal, sin etiqueta de dialecto, para reducir el olvido del griego estandar. El entrenamiento uso learning rate 1e-4, 50 pasos de warmup, hasta 1.000 pasos, batch efectivo 16 (4 × 4), SpecAugment y semilla 42, con seleccion del mejor checkpoint por WER en dev chipriota. Se ejecuto en una unica NVIDIA L4 (Google Colab) en bf16, con 32 minutos de entrenamiento y 13,1 GB de memoria pico. La revision base fijada es `Reson8/Rumble-2-Flash@95bd5f9133a2398e5e48a98c089fe48e122bde97`.
 
 ## Capacidades
 
-- Transcripcion de voz a texto (ASR) en griego chipriota espontaneo, con salida en ortografia chipriota (por ejemplo, `τζαι`, `εν`).
-- Transcripcion de audio de hasta 20 minutos en una sola pasada de decodificacion.
-- Control de formato de salida mediante el procesador: `digits=False` (numeros como palabras), `filler=True` (conserva hesitaciones), `verbatim=True`.
-- Seleccion de idioma forzada mediante el parametro `language=["el"]`.
-- Etiqueta de prompt `"Cypriot Greek"` disponible, aunque en los experimentos del autor no produjo diferencias medibles.
-- Transcripcion de griego estandar, con rendimiento inferior al del modelo base.
-- No dispone de tool calling, function calling, capacidades de agente, vision ni audio de entrada mas alla de la propia transcripcion.
-- No evaluado en idiomas distintos del griego tras el ajuste.
+- Transcripcion de voz a texto en griego chipriota espontaneo, con salida verbatim (incluye hesitaciones y muletillas si se activa `filler=True`).
+- Transcripcion de griego estandar con calidad inferior al modelo base (FLEURS 29,6% WER frente a 14,1%).
+- Control de normalizacion en la peticion: `digits=False` (numeros como palabras), `filler=True` (conservar hesitaciones), `verbatim=True`.
+- Etiquetado opcional de dialecto mediante `prompt="Cypriot Greek"`; segun el autor, no produce diferencias medibles.
+- Procesamiento de clips largos: hasta 20 minutos decodificados en una sola pasada.
+- Decodificacion greedy determinista (`do_sample=False`) con `max_new_tokens=4096`.
+- No dispone de tool calling, function calling, capacidades de agente, vision ni audio mas alla de la transcripcion.
+- Capacidades multilingues limitadas: solo se evaluo griego; los demas idiomas del modelo base no se probaron tras el fine-tune.
 
 ## Casos de uso
 
-- Transcripcion de entrevistas y grabaciones de campo en griego chipriota: el modelo esta entrenado sobre habla espontanea de Common Voice y maneja hesitaciones y numeros hablados con las opciones `filler=True` y `digits=False`, lo que encaja con corpus orales de investigacion dialectologica.
-- Subtitulado y documentacion de material audiovisual chipriota: la ventana practica de 20 minutos por pasada permite procesar programas o grabaciones largas sin segmentacion manual previa.
-- Investigacion en ASR de bajos recursos: sirve como punto de partida reproducible para experimentos de adaptacion dialectal con LoRA, dado que el autor publica configuraciones, predicciones y registro completo del experimento en su repositorio de GitHub.
-- Archivado y preservacion de patrimonio oral: transcripcion de grabaciones historicas o comunitarias en chipriota, con la advertencia de que no se ha probado en audio ruidoso ni telefonico.
-- Evaluacion comparativa de modelos ASR sobre dialectos griegos: el modelo ofrece una referencia con WER y CER medidos sobre un test disjunto por hablante (24,7 % WER, 8,7 % CER), util para contrastar otras aproximaciones.
-- Prototipado de asistentes de voz locales para comunidades grecochipriotas: al tener 509 M de parametros y licencia Apache-2.0, puede desplegarse en infraestructura propia sin coste de licencia, aunque la calidad en dominios distintos del habla espontanea de Common Voice no esta validada.
+- Transcripcion de entrevistas y grabaciones de campo en griego chipriota: el modelo esta entrenado sobre habla espontanea de Common Voice y admite clips de hasta 20 minutos en una pasada, lo que encaja con entrevistas etnograficas o sociolinguisticas.
+- Archivado y documentacion de patrimonio oral chipriota: permite generar transcripciones verbatim con hesitaciones conservadas, utiles para estudios de dialectologia y linguistica de corpus.
+- Subtitulado y accesibilidad de contenido audiovisual regional: con un CER del 8,7% en test y salida en minusculas normalizada, sirve como primera pasada para subtitulos que luego se revisan manualmente.
+- Investigacion en ASR de dialectos de bajos recursos: el checkpoint y las configs publicadas permiten reproducir el fine-tune LoRA sobre 4,7 horas de audio como linea base para otros dialectos.
+- Prototipado de asistentes de voz locales para griego chipriota: al ser un modelo de 509M parametros en safetensors, se puede servir con transformers en una GPU modesta y sin dependencias de APIs externas.
+- Analisis de conversaciones de call center en chipriota: la decodificacion greedy y determinista facilita la reproducibilidad de las transcripciones en pipelines de analitica, aunque no se ha probado con audio telefonico.
+- Generacion de datos etiquetados para otros modelos: las transcripciones verbatim pueden emplearse como pseudoetiquetas para ampliar corpus de griego chipriota, con revision humana dado el WER del 24,7%.
 
 ## Benchmarks y rendimiento
 
-WER con normalizacion `basic` (NFC, minusculas, sigma final, sin puntuacion), decodificacion greedy, batch size 1 y clips de longitud completa, sobre el corpus completo.
+WER al nivel de normalizacion `basic` (NFC, minusculas, sigma final, sin puntuacion), sobre el corpus completo, decodificacion greedy, batch size 1 y clips de longitud completa. Fuente: model card del autor.
 
 | Modelo | Cypriot dev | Cypriot test | FLEURS Greek (200 clips) |
 |---|---|---|---|
-| Rumble-2-Flash, zero-shot | 47,3 % | 55,7 % | 14,1 % |
-| Rumble-2-Flash + LoRA, solo chipriota | 17,3 % | 26,9 % | 39,7 % |
-| Este modelo | 17,9 % | 24,7 % | 29,6 % |
+| Rumble-2-Flash, zero-shot | 47,3% | 55,7% | 14,1% |
+| Rumble-2-Flash + LoRA, solo chipriota | 17,3% | 26,9% | 39,7% |
+| **Este modelo** | 17,9% | **24,7%** | 29,6% |
 
-En test, este modelo supera de forma significativa al LoRA entrenado solo con chipriota: -2,1 puntos, con intervalo de confianza del 95 % por bootstrap emparejado de [-3,6, -0,7]. El CER en test, ignorando acentos, es del 8,7 %. El conjunto de test consta de 371 clips (2,89 h) de 3 hablantes no vistos en entrenamiento ni desarrollo. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al no ser aplicables a un modelo ASR.
+Detalles adicionales del test: 371 clips, 2,89 horas, 3 hablantes no vistos en entrenamiento ni dev. En test, este modelo mejora de forma significativa al LoRA solo chipriota (−2,1 puntos, bootstrap pareado con IC 95% [−3,6, −0,7]). El CER en test (acentos ignorados) es del 8,7%. Un unico hablante de test concentra 146 de los 371 clips y es notablemente mas dificil (aproximadamente 35% WER).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el entrenamiento con LoRA alcanzo un pico de 13,1 GB en una NVIDIA L4; la inferencia en bf16 con 509 M de parametros requiere bastante menos, aunque no se publica una cifra exacta. No disponible.
-- GPU recomendadas: NVIDIA L4 (usada en el entrenamiento); cualquier GPU con soporte de bf16 es adecuada por el tamano del modelo.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con al menos 4-8 GB de VRAM en bf16, aunque el autor no publica la medicion concreta.
-- Precisión: usar bf16 en GPUs que lo soporten y float32 en caso contrario; el autor desaconseja explicitamente fp16.
-- Opciones de despliegue: transformers con `AutoProcessor` y `Qwen3ASRForConditionalGeneration`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; las evaluaciones se hicieron con batch size 1 y decodificacion greedy.
+- VRAM estimada para inferencia: el entrenamiento con LoRA consumio 13,1 GB de pico en una L4 en bf16; la inferencia con un modelo de 509M parametros en bf16 requiere del orden de 1-2 GB de pesos mas el coste de activaciones y cache, por lo que cabe holgadamente en GPUs consumer de 8 GB o mas.
+- GPU recomendadas: NVIDIA L4 (validada por el autor en entrenamiento), A100, H100, RTX 4090, RTX 3090 y cualquier GPU con soporte bf16. En GPUs sin bf16, usar float32; el autor desaconseja fp16.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070, etc.), aunque no se han publicado mediciones de VRAM especificas de inferencia.
+- Opciones de despliegue: transformers con `Qwen3ASRForConditionalGeneration` y `AutoProcessor`; el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor solo reporta 32 minutos de entrenamiento en una L4 y decodificacion greedy con batch size 1 en sus evaluaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en chipriota | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (Rumble-2-Flash Cypriot Greek) | 508,6 M | clips de hasta 20 min | WER test 24,7 %; CER 8,7 % | Apache-2.0 | Hugging Face |
-| Reson8/Rumble-2-Flash (base) | 509 M | clips de hasta 20 min (heredado) | WER test 55,7 % (zero-shot) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-ASR-0.6B | ~0,6 B | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| LoRA solo chipriota (variante del autor) | 508,6 M | clips de hasta 20 min | WER test 26,9 % | Apache-2.0 | no publicada como checkpoint independiente |
+| Modelo | Parametros | Contexto / audio | WER chipriota (test) | WER griego estandar (FLEURS) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (Rumble-2-Flash Cypriot Greek) | 509M | clips hasta 20 min | 24,7% | 29,6% | Apache-2.0 | Hugging Face |
+| Reson8/Rumble-2-Flash (base) | 509M | clips hasta 20 min | 55,7% | 14,1% | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3-ASR-0.6B (ancestro) | 0,6B | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-El modelo base Rumble-2-Flash es claramente superior en griego estandar (FLEURS 14,1 % frente a 29,6 %), por lo que la eleccion depende del dominio: chipriota espontaneo para este ajuste, griego estandar para el base. No se dispone de datos de benchmarks de Qwen3-ASR-0.6B en la informacion proporcionada.
+La comparativa con otros ASR multilingues open source (Whisper large-v3, MMS, etc.) no esta disponible en la informacion proporcionada; el autor solo reporta resultados frente a la variante LoRA solo chipriota y al modelo base. Para audio en griego estandar, el modelo base Rumble-2-Flash es claramente superior (14,1% frente a 29,6% WER).
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 5 hablantes y evaluado con 5 mas (2 en desarrollo, 3 en test); un unico hablante de test concentra 146 de los 371 clips y presenta un WER mucho peor (alrededor del 35 %), lo que indica alta variabilidad entre hablantes.
-- Solo se probo con habla espontanea de Common Voice; no se ha validado en otros dominios, audio ruidoso ni audio telefonico.
-- La salida sigue las convenciones de transcripcion de Common Voice (ortografia chipriota, hesitaciones conservadas, numeros como palabras). Como el chipriota no tiene ortografia estandar, otras convenciones se contabilizaran como errores.
-- Peor rendimiento que el modelo base en griego estandar (FLEURS 29,6 % frente a 14,1 %); para audio en griego estandar debe usarse Rumble-2-Flash.
-- Un unico seed de entrenamiento y evaluacion exclusivamente en griego; no se probaron otros idiomas del modelo base tras el ajuste.
-- La cabeza CTC auxiliar del modelo base no esta incluida ni se ajusto.
-- Riesgo de alucinacion y de errores sistematicos en hablantes o acentos poco representados, dado el tamano reducido de la muestra de entrenamiento.
-- No se documentan sesgos especificos mas alla de la representacion limitada de hablantes; la licencia Apache-2.0 permite uso comercial, pero la validacion en produccion queda bajo responsabilidad del integrador.
+- Entrenado con solo 5 hablantes y evaluado con 5 mas (2 en dev, 3 en test); la generalizacion a nuevos hablantes y acentos es limitada.
+- Un unico hablante de test concentra 146 de los 371 clips y presenta un WER de aproximadamente 35%, muy superior a la media.
+- Solo se probo con habla espontanea de Common Voice; no se ha evaluado en otros dominios, audio con ruido ni audio telefonico.
+- La salida sigue las convenciones de transcripcion de Common Voice: ortografia chipriota (`τζαι`, `εν`), muletillas conservadas y numeros como palabras. Como el griego chipriota no tiene ortografia estandar, otras convenciones contaran como errores en la evaluacion.
+- Peor que el modelo base en griego estandar (FLEURS 29,6% frente a 14,1%); para audio en griego estandar debe usarse Rumble-2-Flash.
+- Entrenado con una sola semilla; no se evaluaron otros idiomas del modelo base tras el fine-tune.
+- El cabezal CTC auxiliar del modelo base no esta incluido ni se entreno, por lo que no puede usarse para decodificacion CTC.
+- Riesgo de alucinacion y de errores sistematicos en habla espontanea con hesitaciones, dado el WER del 24,7% en test; en produccion se recomienda revision humana o un umbral de confianza.
+- No se han publicado analisis de sesgos demograficos ni de robustez mas alla de los 5 hablantes de entrenamiento.
+- Licencia Apache-2.0, heredada del modelo base, que permite uso comercial; los datos de entrenamiento son CC0. Aun asi, conviene verificar las condiciones de los pesos derivados de Qwen3-ASR-0.6B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manolisfosteris/rumble-2-flash-cypriot-greek
-- Modelo base Reson8/Rumble-2-Flash: https://huggingface.co/Reson8/Rumble-2-Flash
-- Qwen/Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Codigo, configuraciones, predicciones y registro del experimento: https://github.com/manolisfosteris/cypriot-greek
-- Mozilla Common Voice (datos): https://mozilladatacollective.com
-- Trabajo previo sobre el dataset, Stamou et al. 2026, "First Steps in ASR for Cypriot Greek": https://aclanthology.org/2026.dialres-1.30/
+- Modelo base: https://huggingface.co/Reson8/Rumble-2-Flash
+- Modelo ancestro: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Codigo y configs: https://github.com/manolisfosteris/cypriot-greek
+- Articulo del proyecto: https://medium.com/@fwsteris.manwlis/how-well-do-open-source-speech-models-understand-cypriot-greek-ffe96676a4ce
+- Mozilla Common Voice: https://mozilladatacollective.com
+- Trabajo previo (Stamou et al. 2026): https://aclanthology.org/2026.dialres-1.30/

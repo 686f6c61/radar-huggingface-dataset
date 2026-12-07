@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Webmail - Accédez à vos emails Free",
-      "url": "https://zimbra.free.fr/",
-      "snippet": "Accédez facilement à vos emails via le Webmail de Free. Pour une gestion efficace des emails via une interface intuitive. Connectez …"
-    },
-    {
-      "title": "Email Free : comment consulter ou envoyer mes emails ?",
-      "url": "https://assistance.free.fr/articles/608",
-      "snippet": "Certaines anciennes boites email Free ont pu être migrées sur la plateforme Zimbra, vous pouvez toujours y accéder à la fois depuis …"
-    },
-    {
-      "title": "Mail Zimbra Free",
-      "url": "http://arc.sdus.free.fr/mail/index.html",
-      "snippet": "CONNEXION AU WEBMAIL ZIMBRA Nom d'utilisateur: @free.fr Mot de passe:"
-    },
-    {
-      "title": "Zimbra Free : se connecter au webmail Free en 2026",
-      "url": "https://www.astuces-aide-informatique.info/23241/zimbra-free",
-      "snippet": "Zimbra Free est un service de messagerie en ligne proposé par l’opérateur de télécommunications français, Free. Zimbra propose …"
-    },
-    {
-      "title": "Free zimbra : guide complet et pratique 2026",
-      "url": "https://www.le-club-des-entrepreneurs.fr/free-zimbra/",
-      "snippet": "Aug 3, 2026 · Free Zimbra ⭐ comprendre, installer, configurer, sécuriser votre messagerie simplement et sans jargon."
-    }
-  ]
+  "sources": []
 }

@@ -2,101 +2,105 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF es una cuantización extrema del modelo DeepSeek-V4.1-Flash-1017, un transformer MoE de 763.000 millones de parámetros desarrollado por DeepSeek. La publica el usuario staccs bajo licencia MIT y emplea una técnica de cuantización por cuantización vectorial (VQ) sobre los expertos enrutados, reduciendo los pesos de 307,2 GB a 99,1 GB en un único fichero GGUF. El objetivo declarado es que un modelo de esta escala pueda ejecutarse en una sola máquina con 128 GB de memoria unificada, algo imposible con el checkpoint original, que requiere un servidor de clase 500 GB.
+DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF es una cuantizacion vectorial (VQ) del modelo DeepSeek-V4.1-Flash-1017, publicado por el usuario staccs en Hugging Face. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) de DeepSeek con 763.000 millones de parametros declarados en la model card, de los cuales el repositorio safetensors reporta 102.247.695.722 parametros totales. La cuantizacion reduce los pesos de 307,2 GB a 99,1 GB mediante VQ de 12 bits en las capas 0-13 y de 10 bits en las capas 14-39, manteniendo intactas las tablas Engram (203,1 GB) y el drafter MTP.
 
-La rebaja de tamaño tiene un coste medible en calidad: la perplejidad en WikiText-2 sube de 1,838 a 3,615 y la coincidencia de siguiente palabra con el modelo original cae al 74,5 %. Los expertos de las capas 0-13 se cuantizan a 12 bits (4096 palabras de código) y los de las capas 14-39 a 10 bits (1024 palabras de código), con codebooks E4M3 compartidos por capa; el resto de componentes (atención, expertos compartidos, embeddings y cabeza de salida) se mantiene en q4_K. Las tablas Engram del modelo original (203,1 GB) no se incluyen en el fichero y deben servirse desde los shards oficiales en tiempo de ejecución, por lo que la descarga total ronda los 300 GB.
+El objetivo del autor es hacer que un modelo de la clase de 763B quepa en una unica maquina de 128 GB de memoria unificada, en concreto un Ryzen AI Max+ 395 con 96 GB de memoria grafica variable, o en una GPU con al menos 104 GB (probado en una H200 NVL). Se trata, por tanto, de una build orientada a despliegue local en hardware de gama alta de consumo profesional, no a servidores multi-GPU.
 
-La relevancia de esta ficha es doble: documenta un caso real de cuantización agresiva de un MoE de gran escala y advierte de que el resultado no es cargable en llama.cpp, vLLM ni Ollama, sino que exige un runtime específico (ds4-dfm-rs con un parche para índices de 10/11/12 bits). En el momento de la publicación solo se han verificado pruebas puntuales de generación y velocidad, sin evaluación de tareas completas.
+La relevancia de esta ficha radica en que documenta un compromiso explicito entre tamano y fidelidad: la perplejidad en WikiText-2 sube de 1,838 a 3,615 y la coincidencia de siguiente palabra con el original cae al 74,5 %. El autor advierte que no se han medido aun puntuaciones en tareas reales de codigo o QA, por lo que cualquier evaluacion de produccion debe hacerse por cuenta del usuario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con expertos enrutados, expertos compartidos, tablas Engram n-gram y drafter MTP |
-| Parámetros totales | 102.247.695.722 (según safetensors del repo); la model card declara 763B en el modelo base, de los cuales ~566B quedan en este fichero tras excluir Engram |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | VQ 12 bits (capas 0-13), VQ 10 bits (capas 14-39), VQ 10 bits (torres MTP), q4_K para atención, expertos compartidos, embeddings y cabeza; media de ~1,4 bits por peso en los ~566B parámetros restantes |
-| Idiomas soportados | en (inglés) según los tags del repo; el resto no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con tablas Engram y drafter MTP; cuantizacion vectorial (VQ) |
+| Parametros totales | 102.247.695.722 (safetensors); la model card declara 763B para el modelo base |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens (valor de `-c` en el ejemplo de `llama-server`; no confirmado como maximo oficial) |
+| Tipos de cuantizacion | VQ 12-bit (capas 0-13) y VQ 10-bit (capas 14-39); fichero `q4k` de 92,31 GiB reportado en la tabla del autor |
+| Idiomas soportados | ingles (campo `language: en` en la model card) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (fichero único de 99.116.576.416 bytes); tablas Engram en shards originales aparte |
+| Formato de pesos | GGUF (fichero `DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-q4k-mtpnative.gguf`, 99.116.576.416 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 763.000 millones de parámetros, 384 expertos por capa, expertos compartidos y un drafter MTP (multi-token prediction) para decodificación especulativa. Incorpora además tablas Engram de n-gramas de 2 × 101,5 GB que se consultan durante el forward pass. Esta ficha no entrena ningún modelo: parte del checkpoint oficial en la revisión `1bae0e1088993b9b82de08f59de5be5a34e42170` y aplica el cuantizador `v41_quantize` de fodelf/YoungAi (commit `7fb26cc`) sin calibración.
+El modelo base es un transformer MoE de DeepSeek con 384 expertos enrutados por capa, segun la propia model card, acompanado de tablas Engram de n-gramas (203,1 GB) y un drafter MTP (multi-token prediction) para decodificacion especulativa. La build de staccs no entrena ni ajusta nada: aplica cuantizacion vectorial sobre los pesos del modelo original, manteniendo las tablas Engram sin modificar a partir de los shards de DeepSeek y conservando el drafter MTP. El autor afirma que no se modifica ningun bit base (`0` base bits modified).
 
-La receta concreta es: expertos enrutados de las capas 0-13 en VQ de 8 dimensiones con 4096 palabras de código (índices de 12 bits) y codebook E4M3 compartido por capa; expertos de las capas 14-39 en VQ de 8 dimensiones con 1024 palabras de código (10 bits); torres del drafter MTP en VQ de 10 bits; y todo lo demás en q4_K. El comando empleado fue `v41_quantize --skel q4k --mtp-vq --vq-nc 1024 --vq-nc-layers 0:14=4096 --vq-shared-cb --vq-cb-fp8`. El conversor y el runtime originales solo admitían índices v3 de 13 bits, por lo que fue necesario un parche en ambos para soportar anchos de 10, 11 y 12 bits (ancho de índice `min(nbit, 12)` y corrección de máscara en el kernel de persistencia). La fidelidad en espacio de pesos reportada por el cuantizador es de coseno ≈ 0,911 en capas de 12 bits y ≈ 0,873 en capas de 10 bits.
+La innovacion tecnica de esta ficha no esta en el entrenamiento sino en la compresion: frente a la build de Baekpica (VQ 13-bit en capas 0-13 y 12-bit en 14-39, 113,6 GB), esta usa 12 y 10 bits respectivamente, lo que ahorra 15 GB a costa de unos 4 puntos de coincidencia de siguiente palabra. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF o DPO. Tampoco se detalla el algoritmo exacto de cuantizacion vectorial mas alla de la profundidad de bits por capa.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con modo thinking desactivable (las pruebas verificadas se hicieron con thinking off).
-- Razonamiento factual y de sentido común a nivel básico: respondió correctamente a preguntas como la capital de Australia y su justificación histórica.
-- Generación de código: produjo una función `nth_prime` por división por tentativa con doctests correctos (`nth_prime(1) == 2`, `nth_prime(10) == 29`).
-- Decodificación especulativa mediante el drafter MTP incluido en el fichero, lo que sostiene el throughput medido.
-- Consulta de tablas Engram n-gram en tiempo de ejecución, servidas desde los shards oficiales.
-- Soporte de tool calling, function calling, agentes multi-paso, visión o audio: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se declara inglés; el resto no disponible.
+- Generacion de texto en ingles: respuestas conversacionales y de conocimiento factual, verificado con el ejemplo de Canberra en la model card.
+- Generacion de codigo: el autor verifica una funcion Python `nth_prime` con doctests correctos (`nth_prime(1) == 2`, `nth_prime(10) == 29`).
+- Razonamiento de varios pasos: heredado del modelo base, aunque el autor advierte de un razonamiento largo "mas inestable" tras la cuantizacion.
+- Modo thinking: la model card menciona ejecucion con "thinking off"; se asume soporte de etiquetas think en el modelo base, no confirmado en esta build.
+- Decodificacion especulativa mediante el drafter MTP incluido.
+- Soporte de API compatible con OpenAI `/v1` a traves del runtime `qwencoin`.
+- Capacidades multilingues: limitadas al ingles segun el campo `language` de la model card.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de gran escala en una máquina de 128 GB de memoria unificada (objetivo probado: Ryzen AI Max+ 395 / Radeon 8060S con 96 GB de memoria gráfica variable): permite tener el modelo completo, con los 384 expertos por capa, sin recortes ni destilación, en hardware de escritorio de gama alta.
-- Despliegue en un servidor con una sola GPU de al menos 104 GB, como la H200 NVL probada: el arranque copia los pesos a la GPU en 5,2 s y el servidor está listo en 10 s, lo que facilita ciclos de reinicio rápidos en entornos de experimentación.
-- Generación de código asistida en local: la prueba verificada con `nth_prime` y doctests indica utilidad para tareas de programación de dificultad media, aunque sin métricas formales de HumanEval o similar.
-- Prototipado de asistentes conversacionales en inglés con latencia interactiva: 0,24-0,31 s hasta el primer token y 46-54 tok/s en respuestas de 400 tokens sobre H200 NVL permiten interacción fluida en una sola secuencia.
-- Investigación sobre cuantización vectorial: el fichero documenta de forma reproducible la receta, los comandos y las métricas de fidelidad (perplejidad, KL, coincidencia de siguiente palabra), lo que lo convierte en material de referencia para estudiar el compromiso tamaño-calidad en MoE.
-- Evaluación comparativa de runtimes: al requerir ds4-dfm-rs parcheado, sirve para validar soporte de índices VQ de 10-12 bits en implementaciones propias antes de adoptarlas en producción.
-- Experimentación con decodificación especulativa: el drafter MTP cuantizado a 10 bits permite medir el impacto del ruido de cuantización en la tasa de aceptación de tokens especulados.
+- Despliegue local de un modelo de clase 763B en una sola maquina de 128 GB: el caso central de la build. Un investigador con un Ryzen AI Max+ 395 o una GPU de 104 GB o mas puede cargar el modelo completo sin infraestructura multi-GPU, a costa de aceptar la perdida de fidelidad documentada.
+- Prototipado de asistentes conversacionales en ingles: con 46-54 tok/s de decodificacion en una H200 NVL y 0,24-0,31 s hasta el primer token, es viable para demos interactivas y pruebas de concepto de chat multi-turno.
+- Generacion de codigo asistida en entornos aislados: el modelo produce funciones Python con doctests correctos, adecuado para experimentacion offline donde no se requiera la precision del modelo original.
+- Evaluacion comparativa de tecnicas de cuantizacion: util para investigadores que quieran medir el impacto de VQ de 10/12 bits frente a 12/13 bits sobre la perplejidad y la coincidencia de siguiente palabra, con cifras de referencia ya publicadas (3,615 frente a 1,838 de perplejidad).
+- Pruebas de pipelines con API compatible OpenAI: el runtime `qwencoin` expone `/v1`, lo que permite integrar el modelo en herramientas que ya hablan el protocolo de OpenAI sin cambiar el codigo cliente.
+- Investigacion sobre tablas Engram y decodificacion MTP: al conservar ambas intactas, sirve para estudiar el comportamiento de estas componentes en un entorno de recursos limitados.
+- Educacion y divulgacion: permite demostrar en una sola maquina el funcionamiento interno de un MoE de gran escala con expertos enrutados y drafter especulativo.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Original (DeepSeek) | Baekpica VQ GGUF | Este build |
-|---|---:|---:|---:|
-| Pesos del modelo | 307,2 GB | 113,6 GB | 99,1 GB |
-| Expertos enrutados | FP4/FP8 | VQ 13 bits (capas 0-13) / 12 bits (14-39) | VQ 12 bits (0-13) / 10 bits (14-39) |
-| Tablas Engram | 203,1 GB | 203,1 GB (shards originales) | 203,1 GB (shards originales) |
-| Total en disco | 510,3 GB | ~318 GB | 302,2 GB |
+Los unicos datos publicados por el autor son metricas de fidelidad respecto al modelo original y velocidad de inferencia, no benchmarks de tareas estandar.
+
+| Metrica | Original (DeepSeek) | Baekpica VQ GGUF | Esta build |
+|---|---|---|---|
 | Perplejidad WikiText-2 | 1,838 | no publicada | 3,615 |
-| Coincidencia de siguiente palabra con el original (WikiText-2) | 100 % (referencia) | 78,5 %* | 74,5 % |
+| Coincidencia de siguiente palabra (WikiText-2) | 100 % (referencia) | 78,5 %* | 74,5 % |
 | KL medio frente al original (WikiText-2) | 0 (referencia) | 0,694* | 0,797 |
-| Hardware | servidor multi-GPU | una DGX Spark de 128 GB | una GPU con ≥104 GB (H200 probada); Strix Halo en Linux nativo sin probar |
-| Velocidad de decodificación, una secuencia | no disponible | 54-66 tok/s (DGX Spark) | 46-54 tok/s (1× H200 NVL, medido) |
+| Velocidad de decodificacion (un stream) | no disponible | 54-66 tok/s (DGX Spark) | 46-54 tok/s (1x H200 NVL, medido) |
+| Time to first token | no disponible | no disponible | 0,24-0,31 s |
+| Peso en disco | 307,2 GB | 113,6 GB | 99,1 GB |
 
-\* Las cifras de Baekpica son medición de YoungAi sobre el modelo base desnudo, citadas en la model card de Baekpica; se tomaron sobre V4.1 Flash (la release anterior a 1017) con una ventana de texto distinta, por lo que no son exactamente el mismo test. Las columnas de original y este build sí usan el mismo test: los primeros 2048 tokens del conjunto de test de WikiText-2 con el forward pass oficial y Engram.
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+\* Cifras de Baekpica medidas por YoungAi sobre el modelo base sin cuantizar y con una ventana de texto distinta, segun la model card; no son estrictamente comparables con las de esta build. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al menos 104 GB para los pesos en una sola GPU (probado en 1× H200 NVL); el fichero GGUF ocupa 99,1 GB.
-- Almacenamiento: ~302,2 GB en total, porque las tablas Engram (2 × 101,5 GB) se leen desde los shards oficiales y no están incluidas en el GGUF.
-- GPU recomendadas: H200 NVL (verificada); cualquier GPU con ≥104 GB de memoria. En memoria unificada, el objetivo probado es Ryzen AI Max+ 395 / Radeon 8060S con 96 GB de memoria gráfica variable; Strix Halo en Linux nativo está sin probar.
-- GPU de consumo: no cabe en ninguna GPU de consumo actual (RTX 4090, 24 GB; RTX 5090, 32 GB) por el tamaño de los pesos.
-- Opciones de despliegue: exclusivamente ds4-dfm-rs con un parche para índices VQ de 10/11/12 bits, mediante `ds4-server`. llama.cpp, vLLM y Ollama no pueden cargarlo.
-- Latencia y throughput medidos en 1× H200 NVL, greedy, thinking off: primer token en 0,24-0,31 s; decodificación sostenida de 46-54 tok/s en respuestas de 400 tokens; arranque con copia de pesos a GPU en 5,2 s y servidor listo en 10 s.
+- VRAM/RAM estimada: 111 GiB o mas segun la tabla del autor para el fichero `q4k` de 92,31 GiB; el objetivo declarado es una maquina de 128 GB de memoria unificada.
+- GPU recomendadas: 1x H200 NVL (probado, CUDA 13, sm_90); cualquier GPU con 104 GB o mas de VRAM. El autor indica que un Strix Halo con Linux nativo no esta probado.
+- Consumer GPU: no cabe en ninguna GPU de consumo convencional (RTX 4090 con 24 GB, etc.). El caso "consumer" que contempla el autor es el Ryzen AI Max+ 395 con 96 GB de memoria grafica variable, no probado en esta build.
+- Opciones de despliegue: runtime propietario `ds4-dfm-rs` con un parche pequeno (`ds4-server`); el autor afirma explicitamente que llama.cpp, vLLM y Ollama no pueden cargarlo. La model card incluye un comando `llama-server` como "raw GGUF preview", lo que contradice parcialmente esa afirmacion y debe tratarse con cautela.
+- Descarga total: aproximadamente 302,2 GB en disco, de los cuales 203,1 GB son las tablas Engram sin modificar.
+- Latencia y throughput: 5,2 s para copiar los pesos a la GPU, servidor listo en 10 s, 46-54 tok/s en respuestas de 400 tokens y 0,24-0,31 s hasta el primer token, medidos en 1x H200 NVL con greedy y thinking off.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Este build (staccs, VQ 10/12 bits) | 763B (base); ~566B en fichero | no disponible | 3,615 | MIT | GGUF de 99,1 GB; runtime ds4-dfm-rs parcheado |
-| Baekpica VQ GGUF | 763B (base) | no disponible | no publicada | no disponible | GGUF de 113,6 GB; DGX Spark de 128 GB |
-| DeepSeek-V4.1-Flash-1017 original | 763B | no disponible | 1,838 | no disponible | Checkpoint FP4/FP8 de 307,2 GB; servidor multi-GPU |
+| Modelo | Parametros | Contexto | Peso en disco | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017 (original) | 763B declarados | no disponible | 307,2 GB (510,3 GB con Engram) | 1,838 | MIT (base) | Hugging Face, requiere servidor multi-GPU |
+| Baekpica VQ GGUF | 763B declarados | no disponible | 113,6 GB (~318 GB total) | no publicada | no disponible | Hugging Face, DGX Spark |
+| Esta build (lecore vq10sh12) | 763B declarados | 65.536 tokens (segun ejemplo) | 99,1 GB (302,2 GB total) | 3,615 | MIT | Hugging Face, GPU de 104 GB o maquina de 128 GB |
+
+No se dispone de datos de benchmarks de tareas que permitan comparar calidad funcional con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad clara frente al original: perplejidad de 3,615 frente a 1,838 y discrepancia en la siguiente palabra aproximadamente 1 de cada 4 veces; se esperan más errores factuales y razonamiento largo más frágil.
-- Inferior al build de Baekpica de 113,6 GB (74,5 % frente a 78,5 % de coincidencia), sin calibración ni sidecar de corrección.
-- Sin evaluación de tareas reales (código, Q&A, matemáticas): las únicas pruebas son fidelidad de siguiente palabra y unos pocos prompts de comprobación.
-- No es cargable en llama.cpp, vLLM ni Ollama; requiere ds4-dfm-rs con parche y las tablas Engram externas, lo que complica el despliegue en producción.
-- Descarga total de ~300 GB pese a que el GGUF sean 99,1 GB, por las tablas Engram servidas desde los shards originales.
-- Idiomas: solo se declara inglés; el rendimiento en castellano u otras lenguas no está documentado.
-- Sesgos conocidos y riesgo de alucinación específicos: no disponibles en la información proporcionada, aunque la degradación por cuantización agrava previsiblemente ambos.
-- Licencia MIT declarada por el publicador de la cuantización; conviene verificar los términos del modelo base DeepSeek antes de uso comercial.
-- Strix Halo en Linux nativo está sin probar; el soporte en ese hardware no está garantizado.
+- Perdida de calidad documentada: perplejidad de 3,615 frente a 1,838 del original y solo 74,5 % de coincidencia de siguiente palabra, con errores claros en algunas predicciones.
+- No se han medido puntuaciones en tareas reales (codigo, QA); el autor solo aporta fidelidad de siguiente palabra y unas pocas pruebas puntuales.
+- Runtime restringido: requiere `ds4-dfm-rs` con parche; llama.cpp, vLLM y Ollama no pueden cargarlo segun el autor, aunque la model card incluye un ejemplo con `llama-server` que conviene verificar.
+- Descarga de aproximadamente 302 GB por las tablas Engram, aunque el fichero principal sea de 99 GB.
+- Idiomas: solo ingles declarado; no hay soporte multilingue confirmado.
+- Sin calibracion ni sidecar de correccion, a diferencia de otras builds; el autor lo senala como debilidad frente a la version de 113,6 GB.
+- Riesgo de alucinacion incrementado respecto al original: el propio autor advierte de "mas fallos facticos y razonamiento largo mas inestable".
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia MIT permite uso comercial, pero la calidad degradada y la dependencia de un runtime no estandar deben evaluarse antes de produccion.
+- El campo `language` y la ficha no documentan limites de contexto oficiales; el valor de 65.536 tokens proviene de un ejemplo de linea de comandos, no de una especificacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Build de referencia Baekpica VQ GGUF: https://huggingface.co/Baekpica/DeepSeek-V4.1-Flash-1017-VQ-GGUF
-- Cuantizador y runtime YoungAi: https://github.com/fodelf/YoungAi
+- Build de referencia Baekpica: https://huggingface.co/Baekpica/DeepSeek-V4.1-Flash-1017-VQ-GGUF
+- Chat en navegador: https://aichat.fyi/?model=staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF
+- Plugin de un clic: https://aichat.fyi/buzz?model=staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF
+- Script de arranque: https://aichat.fyi/run.sh

@@ -5,7 +5,7 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF",
   "created_at": "2026-07-15T01:19:11.000Z",
-  "updated_at": "2026-12-03T19:22:40.000Z",
+  "updated_at": "2026-12-07T01:05:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

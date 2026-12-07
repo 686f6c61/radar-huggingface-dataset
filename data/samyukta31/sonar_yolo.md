@@ -2,77 +2,104 @@
 
 ## Resumen
 
-SONARINTEL es un modelo de detección de objetos basado en YOLO11M, desarrollado por Samyukta31, diseñado para identificar objetos y anomalías submarinas en imágenes de sonar de barrido lateral (side-scan sonar). El modelo resuelve el problema de la inspección automatizada de residuos marinos, redes de pesca fantasma, pecios, tuberías submarinas y contactos con características de mina. Es relevante para aplicaciones de monitorización marina, arqueología subacuática y seguridad portuaria. La arquitectura es YOLO11M, con entrada de 640×640 píxeles y 5 clases de objetos. El repositorio tiene un tamaño de 0.3 GB.
+SONARINTEL es un sistema de deteccion de objetos basado en YOLO11M, desarrollado por Samyukta31, disenado especificamente para identificar objetos y anomalias en imagenes de sonar de barrido lateral (side-scan sonar, SSS). El modelo detecta cinco categorias de interes submarino: nasas de cangrejo, tuberias submarinas, pecios, redes fantasma y contactos con apariencia de mina. Resuelve el problema del analisis automatizado de imagenes de sonar, una tarea tradicionalmente manual y costosa en tiempo, con aplicaciones en deteccion de residuos marinos, inspeccion de infraestructuras submarinas y arqueologia subacuatica.
+
+El proyecto incluye dos variantes: un modelo profesor YOLO11M entrenado sobre un dataset combinado de fuentes SSS (AI4Shipwrecks, SCTD y KLSG), y un modelo estudiante YOLO11N obtenido mediante destilacion de conocimiento para despliegue ligero. El estudiante, con solo 2.590.815 parametros, alcanza un mAP@50 de 0,8484 y un mAP@50-95 de 0,8080, con una latencia media de inferencia de 17,78 ms y un pico de VRAM de 848 MiB, lo que lo hace viable en hardware de consumo.
+
+La relevancia actual del modelo radica en su enfoque de dominio especifico: no es un detector generico, sino un modelo afinado para las caracteristicas visuales particulares del sonar de barrido lateral, un dominio con escasez de datasets publicos y donde los modelos de vision convencionales rinden por debajo de lo esperado. El repositorio ocupa 0,3 GB e incluye pesos en PyTorch y exportaciones ONNX en FP32 y FP16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11M |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | FP32 y FP16 (variantes ONNX) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | .pt (PyTorch) y .onnx |
+| Arquitectura | YOLO11M (profesor) y YOLO11N (estudiante destilado) |
+| Parametros totales | Profesor: no disponible; estudiante: 2.590.815 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada 640 x 640) |
+| Tipos de cuantizacion | ONNX FP32 y ONNX FP16; no se documentan otras |
+| Idiomas soportados | No aplica (deteccion de imagenes) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (.pt), ONNX (FP32 y FP16) |
 
 ## Arquitectura y entrenamiento
 
-YOLO11M es una arquitectura de detección de objetos basada en redes neuronales convolucionales, perteneciente a la familia YOLO de Ultralytics. El modelo fue entrenado con el framework Ultralytics YOLO, versión 8.4.142, en el experimento denominado EXP-01. No se han proporcionado detalles sobre el conjunto de datos de entrenamiento (número de imágenes, composición del dataset ni procedencia). Al tratarse de un modelo de visión, no se aplican técnicas de RLHF o DPO. La innovación técnica principal es el uso de YOLO11, la generación más reciente de Ultralytics, que incorpora mejoras en eficiencia computacional y precisión respecto a versiones anteriores.
+El modelo profesor emplea la arquitectura YOLO11M de Ultralytics (version 8.4.142), una red de deteccion de objetos de una sola etapa con backbone y cuello convolucionales y cabecera de prediccion densa. La entrada es de 640 x 640 pixeles y la salida cubre cinco clases. El entrenamiento se realizo en una GPU NVIDIA RTX 4060 Laptop de 8 GB con batch size 4, semilla aleatoria 42, paciencia de early stopping de 15 y PyTorch 2.11.0+cu128 con CUDA 12.8. El experimento se identifica como EXP-01.
+
+El dataset combina tres fuentes de imagenes SSS: AI4Shipwrecks como dataset principal anotado, SCTD como fuente adicional de objetivos sonar y KLSG para imagenes de barcos y aeronaves. El preprocesamiento incluye control de calidad, validacion de imagenes, normalizacion de intensidad, tiling y redimensionado, preparacion de anotaciones en formato YOLO y organizacion multi-fuente a 640 x 640. La innovacion tecnica destacable es la destilacion de conocimiento del profesor YOLO11M al estudiante YOLO11N, que transfiere el comportamiento de deteccion a un modelo mucho mas pequeno y con menores requisitos computacionales.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de sonar de barrido lateral, con 5 clases especificas: `crab_pot`, `submarine_pipeline`, `shipwreck`, `ghost_net` y `mine_like_contact`.
-- Inferencia con entrada de 640×640 píxeles, optimizada para imágenes de sonar.
-- Soporte de exportacion a ONNX en precision FP32 y FP16, lo que permite su despliegue en entornos compatibles con ONNX Runtime.
-- Integracion con el framework Ultralytics YOLO para inferencia y desarrollo posterior.
-- No soporta tool calling, function calling, agentes ni capacidades multilingues, al ser un modelo especifico de vision.
-- Capacidad especial: deteccion de anomalias submarinas y residuos marinos en imagenes de sonar.
+- Deteccion de objetos en imagenes de sonar de barrido lateral con cinco clases: nasa de cangrejo, tuberia submarina, pecio, red fantasma y contacto con apariencia de mina.
+- Deteccion de anomalias y contactos sonar en entornos submarinos.
+- Inferencia en tiempo casi real con el modelo estudiante (17,78 ms de media por imagen).
+- Exportacion a ONNX FP32 y FP16 para despliegue en entornos con ONNX Runtime.
+- Ejecucion en hardware de consumo gracias al bajo consumo de VRAM del estudiante (848 MiB de pico).
+- Integracion con el ecosistema Ultralytics para entrenamiento, validacion y prediccion.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo puramente de vision.
 
 ## Casos de uso
 
-- Inspeccion de tuberias submarinas: el modelo detecta la clase `submarine_pipeline`, permitiendo localizar tramos de tuberia en imagenes de sonar para planificar mantenimiento o detectar danos.
-- Deteccion de redes de pesca fantasma: la clase `ghost_net` facilita la identificacion de redes abandonadas, apoyando operaciones de limpieza oceanica y conservacion marina.
-- Arqueologia subacuatica: la clase `shipwreck` permite localizar pecios en fondos marinos, siendo util para estudios historicos y arqueologicos.
-- Gestion pesquera: la clase `crab_pot` ayuda a monitorizar la ubicacion de nasas para cangrejos, optimizando rutas de recogida y reduciendo perdidas.
-- Vigilancia de seguridad portuaria: la clase `mine_like_contact` permite alertar sobre contactos con caracteristicas de mina, aunque debe usarse como apoyo a la decision humana y no como confirmacion.
-- Analisis de residuos marinos: el modelo puede emplearse para generar inventarios de residuos y anomalias en campanas de estudio oceanografico, automatizando el analisis de grandes volumenes de imagenes de sonar.
+- Deteccion de residuos marinos: el modelo identifica redes fantasma y nasas de cangrejo en imagenes SSS, permitiendo a equipos de limpieza marina priorizar zonas de recogida con base en las detecciones y sus coordenadas.
+- Inspeccion de infraestructuras submarinas: la clase tuberia submarina permite automatizar la revision de oleoductos y conductos sumergidos a partir de levantamientos sonar, reduciendo el tiempo de analisis manual de horas a minutos.
+- Arqueologia subacuatica: la deteccion de pecios facilita el inventariado de restos de naufragios en campanas de prospeccion sonar, sirviendo como primer filtro antes de la inspeccion con ROV.
+- Deteccion de artefactos peligrosos: la clase contacto con apariencia de mina permite senalar objetos que requieren inspeccion adicional en estudios de riesgo, siempre como herramienta de triaje y no como sustituto de la evaluacion experta.
+- Procesamiento a bordo de vehiculos autonomos submarinos: el estudiante YOLO11N, con 848 MiB de VRAM de pico y 17,78 ms por inferencia, puede ejecutarse en plataformas con recursos limitados para deteccion en tiempo real durante la mision.
+- Analisis por lotes de levantamientos sonar historicos: el modelo profesor en formato ONNX FP16 puede procesar grandes volumenes de imagenes en servidores con GPU, permitiendo reanalizar archivos de sonar existentes en busca de objetos no catalogados.
+- Investigacion en vision submarina: sirve como linea base para experimentos de destilacion, aumento de datos y adaptacion de dominio en imagenes SSS.
 
 ## Benchmarks y rendimiento
 
-El autor reporta las siguientes metricas de validacion obtenidas con el mejor modelo (basadas en mAP@50–95):
+Resultados de validacion publicados en la model card para el experimento EXP-01:
+
+| Modelo | Precision | Recall | F1 | mAP@50 | mAP@50-95 |
+|---|---:|---:|---:|---:|---:|
+| YOLO11M profesor | 0,8275 | 0,7286 | no disponible | 0,6736 | 0,5816 |
+| YOLO11N estudiante destilado | 0,9020 | 0,8172 | 0,8575 | 0,8484 | 0,8080 |
+
+Metricas de eficiencia del estudiante destilado:
 
 | Metrica | Valor |
-|---|---|
-| Precision | 0.8275 |
-| Recall | 0.7286 |
-| mAP@50 | 0.6736 |
-| mAP@50–95 | 0.5816 |
+|---|---:|
+| Parametros | 2.590.815 |
+| Inferencia media | 17,78 ms |
+| Inferencia P95 | 20,89 ms |
+| VRAM pico | 848 MiB |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+El autor advierte que las metricas de profesor y estudiante deben interpretarse segun sus respectivas ejecuciones de evaluacion y configuraciones de validacion, por lo que la comparacion directa entre ambas filas requiere cautela.
 
 ## Requisitos de hardware
 
-- No se han proporcionado requisitos de hardware especificos en la informacion disponible.
-- Al tratarse de un modelo YOLO11M, se espera que sea ligero, pero se recomienda consultar la documentacion de Ultralytics para estimaciones de VRAM y GPU recomendadas.
-- Opciones de despliegue: inferencia con Ultralytics YOLO (PyTorch) y ONNX Runtime para los formatos `best_fp32.onnx` y `best_fp16.onnx`.
-- No aplican vLLM, llama.cpp, Ollama ni TGI, al ser un modelo de vision y no de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 848 MiB de pico para el estudiante YOLO11N; el profesor YOLO11M requiere mas, aunque la cifra exacta no esta disponible.
+- GPU recomendadas: para el profesor, GPU con al menos 8 GB como la RTX 4060 usada en entrenamiento; para el estudiante, cualquier GPU consumer con 2 GB o mas.
+- Cabe en GPU de consumo: si, tanto el estudiante en practicamente cualquier GPU moderna como el profesor en tarjetas de 8 GB o superiores.
+- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime para los ficheros FP32 y FP16; compatible con frameworks que acepten ONNX.
+- Latencia y throughput: 17,78 ms de media y 20,89 ms en P95 por imagen para el estudiante, medidos en el hardware de referencia.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado informacion sobre modelos comparables en la misma categoria (deteccion de objetos en sonar de barrido lateral) en los datos disponibles. No disponible.
+| Modelo | Parametros | Entrada | mAP@50 | Licencia | Dominio |
+|---|---|---:|---:|---|---|
+| SONARINTEL YOLO11N destilado | 2.590.815 | 640 x 640 | 0,8484 | no disponible | Sonar SSS |
+| SONARINTEL YOLO11M profesor | no disponible | 640 x 640 | 0,6736 | no disponible | Sonar SSS |
+| YOLO11N estandar (Ultralytics) | no disponible en la informacion | 640 x 640 | no disponible | AGPL-3.0 (segun Ultralytics) | Generico COCO |
+| YOLO11M estandar (Ultralytics) | no disponible en la informacion | 640 x 640 | no disponible | AGPL-3.0 (segun Ultralytics) | Generico COCO |
+
+No se dispone de resultados de benchmarks de modelos comparables especificos de sonar en la informacion proporcionada; la comparacion con los YOLO11 estandar es cualitativa y basada en el dominio de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- El rendimiento puede variar significativamente segun las caracteristicas del sensor de sonar, las condiciones de adquisicion, la resolucion, la batimetria del fondo marino y la distribucion de objetos en el entorno real.
-- La clase `mine_like_contact` representa contactos con caracteristicas similares a minas y no debe interpretarse como confirmacion de la presencia de un artefacto explosivo real.
-- El modelo no debe utilizarse como unica base para decisiones criticas de seguridad, navegacion o manejo de artefactos explosivos.
-- La licencia del modelo no esta especificada, por lo que no se puede confirmar si permite uso comercial o redistribucion.
-- No se han documentado sesgos especificos, pero al estar entrenado con un conjunto de datos concreto, podria presentar limitaciones frente a tipos de fondo marino o sensores no representados en el entrenamiento.
-- La ausencia de informacion sobre el dataset y el proceso de entrenamiento impide evaluar la robustez del modelo ante condiciones adversas.
+- La licencia no esta declarada en la model card ni en los metadatos, lo que impide confirmar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier despliegue productivo.
+- El modelo se entrena sobre un dataset combinado de fuentes heterogeneas (AI4Shipwrecks, SCTD, KLSG) con posibles sesgos de anotacion, condiciones de captura y equipos sonar, lo que puede degradar el rendimiento en dominios no representados.
+- La comparacion entre profesor y estudiante es enganosa a simple vista: el estudiante supera al profesor en todas las metricas publicadas, lo que sugiere diferencias en las configuraciones de validacion; no debe asumirse que el estudiante es objetivamente mejor.
+- Riesgo de falsos positivos y negativos en clases visualmente similares, especialmente entre contactos con apariencia de mina y otros objetos metalicos.
+- El modelo no sustituye la evaluacion de expertos en contextos de seguridad (deteccion de minas) ni en decisiones de intervencion submarina.
+- No se documentan capacidades multilingues ni de texto; es exclusivamente un detector de imagenes.
+- El rendimiento puede verse afectado por la calidad de la imagen sonar, la normalizacion de intensidad y el preprocesamiento aplicado, que debe replicar el del entrenamiento.
+- No se han publicado resultados de benchmarks en la informacion disponible mas alla de las metricas de validacion del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Samyukta31/sonar_yolo
+- Modelo en Hugging Face: https://huggingface.co/Samyukta31/sonar_yolo
+- Ultralytics YOLO (framework): https://github.com/ultralytics/ultralytics
+- Documentacion de Ultralytics: https://docs.ultralytics.com
+- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios adicionales ni demos del autor.

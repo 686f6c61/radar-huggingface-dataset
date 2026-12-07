@@ -5,7 +5,7 @@
   "author": "aman4014",
   "url": "https://huggingface.co/aman4014/whisper-large-v3-turbo-german-allrounder-v3",
   "created_at": "2026-11-25T18:27:36.000Z",
-  "updated_at": "2026-11-25T18:28:21.000Z",
+  "updated_at": "2026-12-06T22:05:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -22,8 +22,8 @@
     "speech-translation",
     "de",
     "en",
-    "base_model:primeline/whisper-large-v3-turbo-german",
-    "base_model:finetune:primeline/whisper-large-v3-turbo-german",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
     "license:mit",
     "region:us"
   ],
@@ -35,7 +35,7 @@
   "storage_bytes": 3235592561,
   "storage_human": "3.2 GB",
   "context_length": null,
-  "base_model": "primeline/whisper-large-v3-turbo-german",
+  "base_model": "openai/whisper-large-v3-turbo",
   "formats": [
     "safetensors"
   ],

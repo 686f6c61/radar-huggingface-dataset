@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 464,
+  "downloads_30d": 467,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,7 +45,7 @@
   "base_model": "bottlecapai/ThinkingCap-Qwen3.8-Flash-Next",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

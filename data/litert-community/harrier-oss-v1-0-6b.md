@@ -2,109 +2,117 @@
 
 ## Resumen
 
-harrier-oss-v1-0.6b es un modelo de embeddings de texto multilingüe desarrollado por Microsoft (Microsoft Foundry Labs) y convertido a formato LiteRT (`.tflite`) por la comunidad `litert-community` para inferencia en dispositivos de borde. El modelo original emplea una arquitectura decoder-only basada en Qwen3 con last-token pooling y normalización L2, y produce vectores densos de 1024 dimensiones aptos para recuperación semántica, RAG, clustering y similitud entre textos. Soporta 94 idiomas según Microsoft (la model card menciona más de 100).
+Harrier-oss-v1-0.6b (LiteRT) es la conversion a formato `.tflite` del modelo de embeddings de texto `microsoft/harrier-oss-v1-0.6b`, un encoder multilingue de 0,6 mil millones de parametros derivado de la familia Qwen3 y especializado en recuperacion de informacion, RAG, clustering y similitud semantica. La version que nos ocupa, publicada por la comunidad `litert-community`, empaqueta los pesos en un grafo LiteRT estatico pensado para inferencia totalmente offline sobre CPU, sin dependencia de GPU ni de servicios en la nube.
 
-La conversión LiteRT integra el pooling y la normalización L2 dentro del grafo de inferencia, de modo que una única llamada produce el embedding final sin pasos adicionales en el lado del host. Se ofrecen dos variantes cuantizadas —int8 de rango dinámico (626 MB) y fp16 (1199 MB)— ambas declaradas sin pérdida de calidad frente a la referencia PyTorch en las pruebas publicadas. El modelo está pensado para ejecución completamente offline en CPU, sin necesidad de GPU.
+El interes practico del artefacto esta en que el pooling de ultimo token valido y la normalizacion L2 estan embebidos dentro del grafo: una llamada de entrada devuelve un vector de 1024 dimensiones ya listo para comparar por producto escalar. Se ofrecen dos variantes, una con cuantizacion int8 de rango dinamico (626 MB, recomendada) y otra con pesos fp16 y computo en coma flotante (1199 MB, solo para escritorio), con firmas estaticas de 64, 128, 256 y 512 tokens.
 
-Su relevancia actual radica en que permite desplegar recuperación semántica multilingüe de calidad en dispositivos móviles y sistemas embebidos, con un coste de memoria reducido y latencias del orden de 170-600 ms en hardware Apple Silicon. La principal particularidad operativa es que la instrucción de consulta es obligatoria: cada query debe formatearse como `Instruct: {descripcion de la tarea}\nQuery: {consulta}`, mientras que los documentos se codifican en bruto.
+La relevancia actual es doble: por un lado permite desplegar busqueda semantica y RAG en dispositivos de borde sin conexion; por otro, la model card documenta que los embeddings int8 son compatibles con un indice construido en servidor con el modelo PyTorch original, lo que habilita arquitecturas hibridas donde el indice se genera en la nube y las consultas se resuelven en el dispositivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only basada en Qwen3, con last-token pooling y normalizacion L2 integradas en el grafo |
-| Parametros totales | 0.6B (600 millones, segun el nombre del modelo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens en las firmas estaticas del artefacto LiteRT; el modelo original acepta hasta 32768 |
-| Tipos de cuantizacion | int8 de rango dinamico (wi8fc) y fp16 (pesos fp16, computo en float) |
-| Idiomas soportados | 94 idiomas segun Microsoft Foundry Labs; la model card indica mas de 100 |
+| Arquitectura | Transformer encoder derivado de Qwen3, con pooling de ultimo token valido y normalizacion L2 integrados en el grafo LiteRT |
+| Parametros totales | 0,6 mil millones (modelo base `microsoft/harrier-oss-v1-0.6b`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens en las firmas estaticas del artefacto (el modelo base acepta hasta 32768) |
+| Tipos de cuantizacion | int8 de rango dinamico (`wi8fc`, 626 MB) y fp16 con computo float (`fp16`, 1199 MB) |
+| Idiomas soportados | mas de 100 idiomas segun la model card; verificacion puntual en en, ko, es y ar |
 | Licencia | MIT |
-| Formato de pesos | TFLite (`.tflite`), convertido desde safetensors del modelo original |
+| Formato de pesos | `.tflite` (LiteRT); el modelo base esta en safetensors |
+| Dimension del embedding | 1024, normalizado L2 |
+| Firmas de entrada | `embed_64`, `embed_128`, `embed_256`, `embed_512`; `input_ids` int32 `[1, S]`, `attention_mask` int32 `[1, S]` |
+| Salida | `output_0` float32 `[1, 1024]` |
+| Tamano del repositorio | 1,8 GB |
+| Libreria | `ai-edge-litert` (interprete LiteRT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `microsoft/harrier-oss-v1-0.6b` es un modelo de embeddings con arquitectura decoder-only basada en Qwen3, entrenado por Microsoft Foundry Labs. Produce vectores densos de 1024 dimensiones normalizados L2 mediante last-token pooling: el estado oculto del último token valido de la secuencia se proyecta y normaliza. El tokenizador incorpora un post-procesador que anade `<|endoftext|>` al final de cada texto, y es precisamente ese token anadido el que se utiliza como posicion de pooling; por tanto, es imprescindible tokenizar con los ficheros incluidos en el artefacto y no con una implementacion BPE manual.
+El modelo base es un encoder transformer de la familia Qwen3 con 0,6 mil millones de parametros, reutilizado como modelo de embeddings mediante sentence-transformers. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden a la ficha del modelo original de Microsoft y no se reproducen en el artefacto LiteRT.
 
-La conversion LiteRT incrusta el pooling y la normalizacion L2 dentro del grafo, de modo que la salida es directamente el embedding final. Se ofrecen cuatro firmas estaticas (`embed_64`, `embed_128`, `embed_256`, `embed_512`) con shapes de batch 1 y padding por la derecha. El modelo original soporta hasta 32768 tokens de contexto, pero en el grafo estatico on-device el limite practico es 512, por lo que textos mas largos deben trocearse.
+La innovacion tecnica del artefacto es la conversion a un grafo estatico con formas fijas por firma. El pooling no se calcula en Python: la posicion agrupada se deriva de la mascara dentro del grafo mediante `sum(mask) - 1`, de modo que el resultado es independiente de la firma utilizada y los identificadores de los tokens de relleno no pueden influir en la salida. La model card afirma que el mismo texto a traves de `embed_64`, `embed_128`, `embed_256` y `embed_512` devuelve vectores identicos bit a bit.
+
+Otro detalle contractual relevante es el tokenizador: el incluido en el repositorio anade el token de fin de texto como post-procesador, y ese token anadido es el que se agrupa. Un tokenizador BPE propio sin ese post-procesador altera silenciosamente el embedding. Ademas, las consultas deben llevar una instruccion de tarea en una frase con el formato `Instruct: {descripcion}\nQuery: {consulta}`, mientras que los documentos se codifican en crudo. En tareas simetricas (similitud, clustering) la instruccion se aplica a ambos lados.
 
 ## Capacidades
 
-- Generacion de embeddings densos de 1024 dimensiones, normalizados L2, de modo que la similitud coseno equivale a un producto escalar.
-- Recuperacion semantica multilingüe en 94 idiomas, incluyendo pares cross-lingües (es-en, en-ar).
-- Soporte para RAG: los documentos pueden indexarse con el modelo PyTorch en servidor y las consultas procesarse con el artefacto int8 en el dispositivo, con compatibilidad demostrada del espacio de embeddings.
-- Clustering y agrupacion de textos por similitud semantica.
-- Similitud entre frases (STS) con instrucciones simetricas en ambos lados.
-- Ejecucion completamente offline en CPU, sin dependencia de servicios en la nube.
-- No soporta tool calling, generacion de texto ni razonamiento: es exclusivamente un modelo de embeddings (pipeline `feature-extraction`).
+- Generacion de embeddings de texto de 1024 dimensiones normalizados L2, listos para similitud por producto escalar.
+- Recuperacion de informacion y busqueda semantica multilingue en mas de 100 idiomas.
+- Soporte nativo de RAG: codificacion de documentos y de consultas con espacios vectoriales compatibles entre la version PyTorch y la cuantizada int8.
+- Similitud semantica de pares de frases, incluida la modalidad simetrica con instruccion en ambos lados.
+- Clustering y deduplicacion semantica de textos.
+- Inferencia completamente offline sobre CPU mediante el interprete LiteRT, sin GPU ni red.
+- Compatibilidad con tokenizadores de Hugging Face (`AutoTokenizer`) para el preprocesado.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Busqueda semantica en aplicaciones moviles: una app de notas o documentacion local puede indexar el corpus del usuario y responder consultas en lenguaje natural sin conexion, gracias a las firmas estaticas de hasta 512 tokens y la inferencia en CPU.
-- RAG en el borde (edge RAG): se indexan documentos en un servidor con el modelo PyTorch de referencia y se consultan desde el dispositivo con el artefacto int8. La comprobacion cross-variant publicada muestra nDCG@10 de 0.9389, compatible con el indice construido en el servidor.
-- Atencion al cliente automatizada offline: un asistente de FAQ semantico que recupera la respuesta mas relevante de una base de conocimiento multilingüe sin necesidad de conectividad.
-- Deteccion de duplicados en corpus multilingües: comparar embeddings de tickets, articulos o mensajes en distintos idiomas para identificar contenido redundante.
-- Busqueda cross-lingüe: consultas formuladas en un idioma (p. ej. espanol) que recuperan documentos relevantes en otro (p. ej. ingles o arabe), con calidad verificada en STS17 (es-en 0.838, en-ar 0.848).
-- Clustering de documentos para organizacion de conocimiento: agrupar por similitud semantica grandes volumenes de texto en el dispositivo, sin enviar datos a servidores externos.
-- Sistemas de recomendacion basados en contenido: representar items (articulos, productos, publicaciones) como embeddings de 1024 dimensiones y calcular similitudes por producto escalar.
+- Busqueda semantica en aplicaciones de escritorio: el artefacto int8 de 626 MB permite indexar y consultar documentacion local sin conexion, usando `embed_128` para consultas cortas y `embed_512` para pasajes mas largos.
+- RAG hibrido con indice en servidor y consulta en dispositivo: los documentos se codifican con el modelo PyTorch en la nube y las consultas se resuelven con el artefacto int8 en el cliente; la model card reporta nDCG@10 de 0,9389 frente al control totalmente PyTorch de 0,9363.
+- Clasificacion y enrutado de tickets de soporte: se comparan embeddings de tickets entrantes contra centroides de categorias precalculados, con coste de inferencia de 169 ms por consulta en `embed_128` sobre un M4 Max.
+- Deduplicacion de articulos y registros: la similitud por producto escalar sobre vectores normalizados permite detectar duplicados cercanos en lotes sin infraestructura GPU.
+- Asistente de busqueda multilingue en aplicaciones moviles: la cobertura de mas de 100 idiomas y la verificacion en es-en (Spearman 0,838) y en-ar (0,848) lo hacen apto para consultas cruzadas de idioma.
+- Filtrado previo en pipelines de moderacion o recomendacion: se generan embeddings de candidatos y se recuperan los mas proximos a un vector de referencia antes de aplicar un modelo mas costoso.
+- Agrupacion de feedback de usuarios en herramientas de analitica: el clustering sobre embeddings de comentarios permite descubrir temas recurrentes sin enviar datos a un servicio externo.
 
 ## Benchmarks y rendimiento
 
-La model card publica comprobaciones de calidad sobre el artefacto LiteRT comparado con la referencia PyTorch fp32. Los resultados absolutos del corpus JSQuAD no son comparables con benchmarks publicados porque el corpus esta submuestreado.
+Resultados publicados en la model card, comparados contra la referencia PyTorch fp32 del modelo base.
 
-| Benchmark | PyTorch fp32 | LiteRT int8 (wi8fc) | LiteRT fp16 |
+| Prueba | Referencia PyTorch | int8 (`wi8fc`) | fp16 |
 |---|---|---|---|
-| JSTS similitud semantica (Spearman, 300 pares) | 0.8553 | 0.8559 | 0.8553 |
-| JSQuAD recuperacion (nDCG@10, 150 consultas) | 0.9363 | 0.9360 | identico a PyTorch |
-| JSQuAD recuperacion (hit@1) | 0.880 | 0.880 | no disponible |
-| STS17 en-en (Spearman, 100 pares) | no disponible | 0.890 | no disponible |
-| STS17 ko-ko (Spearman) | no disponible | 0.890 | no disponible |
-| STS17 es-en (Spearman) | no disponible | 0.838 | no disponible |
-| STS17 en-ar (Spearman) | no disponible | 0.848 | no disponible |
-| Recuperacion cross-variant (documentos PyTorch, consultas int8, nDCG@10) | 0.9363 (control todo PyTorch) | 0.9389 | no disponible |
+| JSTS, similitud semantica en japones (Spearman, 300 pares, instruccion `sts_query` en ambos lados) | 0,8553 | 0,8559 | 0,8553 |
+| JSQuAD, recuperacion japones (nDCG@10, 150 preguntas sobre 800 parrafos) | 0,9363 | 0,9360 | identico a PyTorch |
+| JSQuAD, hit@1 | 0,880 | 0,880 | identico a PyTorch |
+| Recuperacion cruzada, documentos PyTorch y consultas int8 (nDCG@10) | 0,9363 (control todo PyTorch) | 0,9389 | no aplica |
+| JSTS con consulta sin instruccion (Spearman) | no disponible | 0,837 | no disponible |
+| JSQuAD con consulta sin instruccion (nDCG@10) | no disponible | 0,908 | no disponible |
+| STS17 en-en (Spearman, 100 pares) | no disponible | 0,890 | no disponible |
+| STS17 ko-ko (Spearman, 100 pares) | no disponible | 0,890 | no disponible |
+| STS17 es-en (Spearman, 100 pares) | no disponible | 0,838 | no disponible |
+| STS17 en-ar (Spearman, 100 pares) | no disponible | 0,848 | no disponible |
 
-Impacto de omitir la instruccion de consulta obligatoria:
+Latencia medida en CPU con XNNPACK, mediana de 10 ejecuciones, firmas al 75 por ciento de ocupacion:
 
-| Configuracion | Con instruccion | Consulta en bruto |
-|---|---|---|
-| JSTS (Spearman) | 0.855 | 0.837 |
-| JSQuAD (nDCG@10) | 0.936 | 0.908 |
+| Variante | Maquina | `embed_128` | `embed_512` |
+|---|---|---|---|
+| int8 `wi8fc` | M4 Max Mac, 16 hilos | 169 ms | 552 ms |
+| fp16 | M4 Max Mac, 16 hilos | 185 ms | 613 ms |
+
+La model card advierte que el corpus de JSQuAD esta submuestreado y que con 150 consultas la prueba no resuelve diferencias por debajo de un par de puntos porcentuales.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU mediante LiteRT con backend XNNPACK; no requiere GPU.
-- Tamano de archivo: 626 MB para la variante int8 (wi8fc, recomendada) y 1199 MB para fp16.
-- Latencia medida en Apple M4 Max con 16 hilos (mediana de 10 ejecuciones, firmas al 75 % de capacidad): int8 `embed_128` 169 ms y `embed_512` 552 ms; fp16 `embed_128` 185 ms y `embed_512` 613 ms.
-- La variante fp16 esta indicada solo para escritorio; la int8 es la opcion recomendada para dispositivos moviles y de borde.
-- Despliegue mediante la libreria `ai_edge_litert` (interprete LiteRT) en Python, con `num_threads` configurable.
-- No se documentan opciones de despliegue con vLLM, llama.cpp u Ollama: el formato es exclusivamente TFLite para LiteRT.
+- VRAM: no aplica; la inferencia es sobre CPU. El consumo de memoria lo determina el tamano del grafo (626 MB para int8, 1199 MB para fp16) mas los buffers de activaciones.
+- GPU recomendadas: ninguna; el artefacto esta orientado a CPU con XNNPACK. La variante fp16 se marca como solo para escritorio por su mayor huella de memoria.
+- GPU de consumo: irrelevante para este artefacto, que no usa aceleracion grafica en la configuracion documentada.
+- Despliegue: interprete LiteRT mediante `ai_edge_litert.interpreter.Interpreter`, con `num_threads` configurable (la medicion usa 16 hilos). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de embeddings en `.tflite`.
+- Latencia: 169 ms por consulta en `embed_128` y 552 ms en `embed_512` sobre M4 Max con 16 hilos; 185 ms y 613 ms respectivamente para fp16.
+- Throughput: no disponible. Las firmas son de lote 1, por lo que el procesado por lotes requiere iterar llamada a llamada.
 
 ## Comparativa con modelos similares
 
-La comparativa mas relevante es entre el modelo original PyTorch y las dos variantes LiteRT, ya que la model card no proporciona datos de otros modelos de embeddings comparables (p. ej. E5, BGE o GTE).
+| Modelo | Parametros | Contexto | Dimension del embedding | Licencia | Formato / despliegue |
+|---|---|---|---|---|---|
+| litert-community/harrier-oss-v1-0.6b | 0,6 B | 512 en el artefacto (32768 en el base) | 1024 | MIT | `.tflite`, LiteRT en CPU |
+| microsoft/harrier-oss-v1-0.6b | 0,6 B | 32768 | 1024 | MIT | safetensors, PyTorch |
+| Alternativas de embeddings multilingues de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Formato | Tamano archivo | Contexto | JSTS (Spearman) | JSQuAD (nDCG@10) | Licencia |
-|---|---|---|---|---|---|---|
-| Harrier OSS v1 0.6B (PyTorch) | safetensors | no disponible | 32768 | 0.8553 | 0.9363 | MIT |
-| Harrier OSS v1 0.6B (LiteRT int8) | tflite | 626 MB | 512 (firmas estaticas) | 0.8559 | 0.9360 | MIT |
-| Harrier OSS v1 0.6B (LiteRT fp16) | tflite | 1199 MB | 512 (firmas estaticas) | 0.8553 | identico a PyTorch | MIT |
-
-La variante int8 mantiene la calidad dentro de 0.001 en Spearman y 0.0003 en nDCG@10 respecto a la referencia PyTorch, con un archivo un 48 % mas pequeno que la variante fp16. No se dispone de datos para comparar con otros modelos de embeddings del mercado.
+La model card no incluye comparaciones con otros modelos de embeddings, por lo que no se dispone de datos de rendimiento frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La instruccion de consulta es obligatoria: omitirla degrada la calidad mediblemente (JSTS de 0.855 a 0.837; JSQuAD nDCG@10 de 0.936 a 0.908). El formato correcto es `Instruct: {descripcion de la tarea}\nQuery: {consulta}`.
-- El contexto estatico esta limitado a 512 tokens en las firmas del artefacto LiteRT; textos mas largos deben trocearse manualmente, a diferencia del modelo original que acepta 32768.
-- El tokenizador anade `<|endoftext|>` automaticamente mediante un post-procesador; una implementacion BPE manual sin ese post-procesador altera silenciosamente los embeddings resultantes.
-- Los textos se deben tokenizar con los ficheros incluidos en el artefacto; usar otro tokenizador puede producir vectores incompatibles.
-- No es un modelo generativo: no genera texto, codigo ni respuestas; solo produce embeddings.
-- La variante fp16 esta recomendada solo para escritorio por su mayor consumo de memoria (1199 MB).
-- Los benchmarks publicados sobre JSQuAD usan un corpus submuestreado, por lo que los valores absolutos no son comparables con resultados de la literatura.
-- No se han documentado sesgos especificos del modelo; como modelo multilingüe entrenado sobre datos web, puede reflejar sesgos presentes en sus datos de entrenamiento.
+- El contexto util del artefacto es de 512 tokens; los textos mas largos deben trocearse en fragmentos, aunque el modelo base admita 32768.
+- Omitir la instruccion de consulta degrada la calidad de forma medible: la similitud JSTS cae de 0,855 a 0,837 y el nDCG@10 de recuperacion de 0,936 a 0,908.
+- El tokenizador debe ser el incluido en el repositorio, que anade el token de fin de texto como post-procesador; un BPE propio sin ese paso cambia el embedding sin aviso.
+- El relleno debe ser contiguo a la derecha en `input_ids` y coherente con `attention_mask`; el identificador de relleno usado en los ejemplos es 151643.
+- La variante fp16 esta marcada como solo para escritorio por su mayor consumo de memoria.
+- La model card no documenta sesgos conocidos, tasas de alucinacion ni limitaciones por idioma mas alla de la cobertura declarada de mas de 100 idiomas.
+- La licencia MIT permite uso comercial, pero el artefacto hereda las caracteristicas del modelo base de Microsoft; conviene revisar la ficha original para cualquier restriccion adicional.
+- Las cifras de JSQuAD proceden de un corpus submuestreado y no son comparables con benchmarks publicados.
+- El numero de descargas (56) y de likes (0) es bajo, lo que sugiere poca validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Artefacto LiteRT en Hugging Face: https://huggingface.co/litert-community/harrier-oss-v1-0.6b
-- Modelo base en Hugging Face: https://huggingface.co/microsoft/harrier-oss-v1-0.6b
-- Pagina oficial de Microsoft Foundry Labs: https://labs.ai.azure.com/innovations/harrier-oss-v1/
-- Catalogo de modelos de Azure AI: https://ai.azure.com/catalog/models/microsoft-harrier-oss-v1-0.6b
-- Repositorio de referencia en GitHub: https://github.com/tucuong2308/harrier-oss-v1-0.6b
+- Repositorio LiteRT: https://huggingface.co/litert-community/harrier-oss-v1-0.6b
+- Modelo base: https://huggingface.co/microsoft/harrier-oss-v1-0.6b

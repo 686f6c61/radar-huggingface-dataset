@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Imago-4B es un modelo de generación de imágenes texto-a-imagen derivado de FLUX.2-klein-base-4B mediante un post-entrenamiento de aprendizaje por refuerzo (RL) de parámetros completos sobre el transformer DiT. Lo desarrolla el autor independiente Jialuo21 y se presenta como la implementación del método descrito en el trabajo *Imago: Maturing Visual Generation with RL*. El problema que aborda es el de alinear el generador visual con recompensas de calidad y fidelidad al prompt sin recurrir a pares de preferencia anotados manualmente, usando una recompensa zero-shot.
+Imago-4B es un modelo de generacion de imagenes texto-a-imagen desarrollado por el usuario Jialuo21, obtenido mediante post-entrenamiento con aprendizaje por refuerzo (RL) de parametros completos sobre el modelo base black-forest-labs/FLUX.2-klein-base-4B. Se trata de un transformer DiT (Diffusion Transformer) de 3.875.544.576 parametros, publicado en Hugging Face bajo la libreria diffusers y con pipeline text-to-image.
 
-La relevancia práctica está en que aplica RL directamente sobre los pesos del DiT (no sobre un adaptador LoRA), con un currículo en dos etapas y sin classifier-free guidance ni penalización KL durante el entrenamiento. El resultado declarado es una mejora sustancial en benchmarks de composición y fidelidad respecto al modelo base, manteniendo el mismo tamaño (3.875.544.576 parámetros) y el mismo pipeline de inferencia (`Flux2KleinPipeline`).
+El modelo aborda el problema de la alineacion entre prompt e imagen en generacion visual: parte de un modelo base de difusion y lo refina con una receta de RL por etapas (curriculum de dos fases) que utiliza una recompensa zero-shot basada en probabilidades de un modelo Qwen3.5-9B, sin classifier-free guidance ni penalizacion KL. El resultado, segun la model card, mejora de forma consistente al modelo base en un conjunto amplio de benchmarks de texto-a-imagen.
 
-El repositorio contiene únicamente los pesos del transformer (`config.json` y `diffusion_pytorch_model.safetensors`), por lo que requiere descargar el modelo base de Black Forest Labs para el VAE, el text encoder y el scheduler. La información pública disponible es escasa: no hay licencia declarada, no se detallan idiomas soportados ni se especifican requisitos de hardware.
+Es relevante porque demuestra que el RL post-entrenamiento sobre DiT puede aplicarse a modelos de 4B de parametros con recetas relativamente contenidas (500 pasos por etapa) y producir ganancias medibles en composicion, adherencia al prompt y estilos artisticos diversos, incluyendo relaciones de aspecto extremas de 21:9 a 9:21.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer DiT (diffusion transformer) de FLUX.2-klein; post-entrenado con RL |
+| Arquitectura | Diffusion Transformer (DiT), derivada de FLUX.2-klein-base-4B |
 | Parametros totales | 3.875.544.576 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; sin ventana de contexto de texto declarada) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo de uso emplea bfloat16) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica contexto de texto) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card usa bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`diffusion_pytorch_model.safetensors` + `config.json`) |
+| Formato de pesos | safetensors (diffusion_pytorch_model.safetensors + config.json) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base FLUX.2-klein-base-4B: un transformer de difusión (DiT) con aproximadamente 3.875 millones de parámetros. Imago-4B no modifica la topología, sino que reentrena todos los parámetros del transformer mediante RL partiendo de los pesos de FLUX.2-klein-base-4B. El pipeline de inferencia sigue siendo `Flux2KleinPipeline` de la librería `diffusers`, con el resto de componentes (VAE, text encoder) heredados del modelo base.
+La arquitectura es un Diffusion Transformer (DiT) de 4B de parametros, inicializado desde FLUX.2-klein-base-4B. El repositorio contiene unicamente los pesos del transformer afinado (config.json y diffusion_pytorch_model.safetensors), que se cargan dentro del Flux2KleinPipeline de diffusers junto con el resto de componentes del modelo base. El entrenamiento es un post-entrenamiento RL de parametros completos, no un fine-tuning supervisado.
 
-La receta de entrenamiento declarada incluye varios elementos concretos. La recompensa es un `Qwen3.5-9B ProbScore` en modo zero-shot, es decir, un modelo juez que puntúa las imágenes generadas sin entrenamiento específico previo. El currículo es secuencial en dos etapas: primero 500 pasos sobre `Jialuo21/Imago-Short` y después 500 pasos sobre `Jialuo21/Imago-Long`. El algoritmo es DiffusionNFT con Branch Sampling (muestreo de ramas con `t` en el intervalo [0,8; 1,0]), DAVE aplicado en el bloque 14 de 25 y regularización de la norma de velocidad escalar con `beta=0.07`. La tasa de aprendizaje es 1e-6 y el entrenamiento se realiza sin classifier-free guidance y sin penalización KL.
+La receta de entrenamiento descrita en la model card incluye: recompensa zero-shot Qwen3.5-9B ProbScore; curriculum secuencial de dos etapas (Jialuo21/Imago-Short y despues Jialuo21/Imago-Long); algoritmo DiffusionNFT con Tree Sampling, DAVE y NormReg, sin CFG y sin penalizacion KL; learning rate de 1e-6; 500 pasos sobre Imago-Short seguidos de 500 pasos sobre Imago-Long; Tree Sampling con t en [0.8, 1.0]; DAVE en los bloques 14/25; y NormReg con beta=0.07. La innovacion principal es la aplicacion de RL directo sobre un DiT con muestreo en arbol y regularizacion de norma, evitando el coste computacional del classifier-free guidance durante el entrenamiento.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto en formato natural, con resolución de salida configurable (el ejemplo oficial usa 1024x1024).
-- Composición espacial y relacional mejorada respecto al modelo base, según los benchmarks declarados (SpatialGenEval 80,9 frente a 71,6).
-- Fidelidad al prompt en escenas complejas y de múltiples objetos (T2I-CompBench 4,09 frente a 3,84).
-- Generación de texto dentro de la imagen y escenas con contenido textual (LPD-Bench 93,0 frente a 88,8).
-- Prompts largos y descripciones densas (LongBench-T2I 3,50 frente a 2,88).
-- Control de la generación mediante semilla (`generator`), número de pasos de inferencia y `guidance_scale`.
-- No se declaran capacidades de tool calling, agentes, visión de entrada, audio ni modo de razonamiento explícito.
+- Generacion de imagenes texto-a-imagen a partir de prompts descriptivos, con soporte de resoluciones como 1024x1024 y relaciones de aspecto variadas (de 21:9 a 9:21 segun la model card).
+- Adherencia al prompt mejorada respecto al modelo base, medida en benchmarks de composicion (T2I-CompBench) y de fidelidad prompt-imagen (TIIF-Bench).
+- Generacion de escenas con composicion espacial (SpatialGenEval) y razonamiento composicional (T2I-CoReBench).
+- Soporte de estilos artisticos diversos, segun las comparaciones cualitativas publicadas.
+- Generacion con prompts largos y detallados (LongBench-T2I), gracias a la etapa de curriculum Imago-Long.
+- Control de semilla reproducible mediante torch.Generator.
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo thinking; es un modelo exclusivamente de generacion de imagen.
 
 ## Casos de uso
 
-- Ilustración editorial y conceptual: el modelo genera escenas detalladas a 1024x1024 con composición espacial fiable, adecuado para bocetos de ilustración que luego se retocan manualmente; la mejora en SpatialGenEval respecto al base reduce las iteraciones de corrección de disposición de objetos.
-- Generación de material gráfico para documentación técnica: descripciones largas y precisas (por ejemplo, diagramas de objetos o escenarios) se traducen mejor gracias al rendimiento en LongBench-T2I, lo que encaja en la producción de imágenes de apoyo para manuales.
-- Creación de assets para prototipos de producto: permite generar variaciones controladas por semilla de un mismo concepto, útil para explorar direcciones visuales antes de encargar arte final.
-- Imágenes con texto integrado: el alto resultado en LPD-Bench (93,0) lo hace apropiado para carteles, portadas y mockups donde aparecen rótulos o titulares dentro de la imagen.
-- Investigación en RL para generación visual: al publicarse como pesos completos del DiT y con receta detallada (algoritmo, hiperparámetros, currículo), sirve como referencia reproducible para estudiar DiffusionNFT y el ajuste por recompensa zero-shot.
-- Fines educativos y demos de difusión: al integrarse en `diffusers` con pocas líneas de código, es adecuado para talleres y cuadernos que muestren post-entrenamiento con RL sobre un modelo de difusión.
-- Prototipado rápido de contenido para redes o presentaciones: con 50 pasos y `guidance_scale=4.0` se obtienen imágenes listas para revisión en un flujo de trabajo local con una sola GPU.
+- Generacion de ilustraciones editoriales: el modelo produce imagenes a partir de prompts descriptivos largos y detallados, adecuado para articulos y publicaciones que requieren escenas concretas con objetos y ambientacion especificos.
+- Creacion de assets para videojuegos y concept art: las relaciones de aspecto extremas (21:9 a 9:21) permiten generar fondos panoramicos, banners y composiciones verticales para moviles sin recortes.
+- Prototipado rapido de diseno grafico: con 50 pasos de inferencia y guidance_scale 4.0 se obtienen muestras de 1024x1024 utiles para iterar conceptos visuales antes de produccion final.
+- Generacion de imagenes para marketing y redes sociales: la mejora en adherencia al prompt reduce la necesidad de reintentos cuando se requiere un objeto o composicion concreta.
+- Investigacion en RL para generacion visual: la receta publicada (DiffusionNFT, Tree Sampling, DAVE, NormReg) sirve como referencia reproducible para experimentos de post-entrenamiento sobre DiT.
+- Benchmarking de modelos texto-a-imagen: al estar disponible como pesos diffusers compatibles con Flux2KleinPipeline, se puede integrar en pipelines de evaluacion automatizada junto al modelo base para comparar ganancias de RL.
+- Generacion de escenas con composicion espacial controlada: util para tareas donde la posicion relativa de objetos es critica (interiores, diagramas ilustrados, escenas narrativas).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor, evaluados con Kimi-K2.6 como juez:
+Resultados publicados en la model card, evaluados con Kimi-K2.6 Judge:
 
 | Modelo | Mean | T2I-CompBench | TIIF-Bench | SpatialGenEval | T2I-CoReBench | LPD-Bench | Arena-T2I-Hard | LongBench-T2I | DrawBench PickScore |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Imago-4B | 82,7 | 4,09 | 84,7 | 80,9 | 88,7 | 93,0 | 80,0 | 3,50 | 22,8 |
-| FLUX.2-Klein-Base (4B) | 73,8 | 3,84 | 77,1 | 71,6 | 77,2 | 88,8 | 67,7 | 2,88 | 22,4 |
+| Imago-4B | 82.7 | 4.09 | 84.7 | 80.9 | 88.7 | 93.0 | 80.0 | 3.50 | 22.8 |
+| FLUX.2-Klein-Base (4B) | 73.8 | 3.84 | 77.1 | 71.6 | 77.2 | 88.8 | 67.7 | 2.88 | 22.4 |
 
-La media agregada sube 8,9 puntos sobre el modelo base. Las mayores ganancias se dan en Arena-T2I-Hard (+12,3) y T2I-CoReBench (+11,5); la menor, en DrawBench PickScore (+0,4). No se han publicado resultados de benchmarks independientes ni comparaciones con modelos de otros autores en la información disponible.
+La mejora media es de 8.9 puntos. Las mayores ganancias se observan en Arena-T2I-Hard (+12.3), T2I-CoReBench (+11.5) y SpatialGenEval (+9.3); la menor, en DrawBench PickScore (+0.4).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, un DiT de 3,88 mil millones de parámetros en bfloat16 ocupa aproximadamente 7,8 GB solo en pesos; sumando VAE, text encoder y activaciones, se requiere holgadamente más de 12 GB, aunque la cifra exacta no está publicada.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, el modelo encaja en el rango de GPUs de 24 GB o más (RTX 4090, A100 40/80 GB, H100), pero esta recomendación no la declara el autor.
-- ¿Cabe en GPU de consumo? Probablemente en tarjetas de 24 GB o superiores con bfloat16, pero no hay confirmación oficial ni guías de cuantización publicadas.
-- Opciones de despliegue: `diffusers` con `Flux2KleinPipeline` y `Flux2Transformer2DModel` es la vía documentada. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a difusión).
-- Latencia y throughput: no disponibles. El ejemplo oficial usa 50 pasos de inferencia con `guidance_scale=4.0`.
+- El transformer en bfloat16 ocupa aproximadamente 7.75 GB (3.875.544.576 parametros x 2 bytes); el repo completo pesa 16.1 GB, que incluye componentes adicionales.
+- Para inferencia completa con Flux2KleinPipeline hay que sumar los componentes del modelo base (VAE, text encoders, scheduler), por lo que se recomienda una GPU con al menos 16-24 GB de VRAM para 1024x1024 en bfloat16.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para ejecucion comoda; GPUs consumer de 16 GB pueden requerir offloading o cuantizacion.
+- Cabe en GPUs consumer de gama alta (RTX 4090, RTX 3090) en bfloat16 con los componentes del pipeline; en GPUs de 12-16 GB es probable necesitar enable_model_cpu_offload o cuantizacion, no documentada en la model card.
+- Opciones de despliegue: diffusers con Flux2KleinPipeline (metodo documentado); vLLM, llama.cpp, Ollama y TGI no estan documentados para este modelo y no aplican de forma estandar a modelos de difusion.
+- Latencia y throughput: no disponibles. La model card usa num_inference_steps=50 y guidance_scale=4.0 como configuracion de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Post-entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (Mean benchmark) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Imago-4B | 3.875.544.576 | DiT texto-a-imagen | RL de parámetros completos (DiffusionNFT) | no disponible | Hugging Face (`Jialuo21/Imago-4B`) |
-| FLUX.2-klein-base-4B | 4B (aprox.) | DiT texto-a-imagen | ninguno (modelo base) | no disponible en esta ficha | Hugging Face (Black Forest Labs) |
-| Alternativas de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Imago-4B | 3.875.544.576 | no aplica | 82.7 | no disponible | Hugging Face (diffusers) |
+| FLUX.2-Klein-Base-4B | 4B (aprox.) | no aplica | 73.8 | no disponible | Hugging Face (modelo base) |
+| Otros modelos texto-a-imagen de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación con datos verificables es contra el modelo base del que deriva. No se dispone de información sobre otros modelos comparables de la misma categoría en el material proporcionado.
+La unica comparacion con datos publicados es frente a su modelo base, FLUX.2-Klein-Base-4B, sobre el que mejora 8.9 puntos de media. No se dispone de comparaciones con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor. Al derivar de un modelo base entrenado con datos web a gran escala, es esperable heredar sesgos de representación, pero no hay análisis publicado.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir objetos inexistentes, anatomías incorrectas o texto mal formado pese a la mejora en LPD-Bench.
-- Idiomas: no se declara qué idiomas acepta el text encoder heredado; la calidad con prompts en castellano no está verificada.
-- Licencia: no disponible. Esto impide confirmar si el uso comercial está permitido; debe consultarse la licencia del modelo base FLUX.2-klein-base-4B antes de cualquier despliegue productivo.
-- Dependencia del modelo base: el repositorio solo contiene el transformer; sin descargar FLUX.2-klein-base-4B no es funcional.
-- Evaluación: los benchmarks proceden del propio autor y usan un juez automático (Kimi-K2.6), no evaluación humana ni revisión independiente.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, sin ecosistema de terceros ni informes de uso en producción.
-- Uso responsable: al ser un generador de imágenes, conviene aplicar políticas de contenido y verificación de procedencia en cualquier aplicación pública.
+- La licencia no esta declarada en la informacion disponible; antes de uso comercial hay que verificar la licencia del modelo base FLUX.2-klein-base-4B y la del repositorio.
+- El modelo es un fine-tune RL del transformer; requiere descargar y cargar el pipeline completo del modelo base, lo que anade dependencias y peso en disco.
+- No se documentan sesgos especificos, pero al heredar el modelo base y entrenarse con una recompensa derivada de un LLM (Qwen3.5-9B), puede reproducir sesgos presentes en esos sistemas.
+- Riesgo de alucinacion visual: como todo modelo generativo de imagen, puede producir elementos incoherentes o no solicitados, especialmente en escenas complejas con muchos objetos.
+- Los benchmarks se evaluaron con un juez automatico (Kimi-K2.6 Judge); los resultados pueden no correlacionar perfectamente con la preferencia humana.
+- Solo se publican pesos del transformer, no el pipeline completo; no hay informacion sobre cuantizaciones oficiales ni sobre rendimiento en GPUs de gama baja.
+- No hay informacion sobre idiomas soportados en los prompts; se desconoce si el text encoder del modelo base cubre el castellano con la misma calidad que el ingles.
+- El numero de descargas (61) y likes (0) es bajo, por lo que la validacion por parte de la comunidad es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jialuo21/Imago-4B
+- Repositorio Hugging Face: https://huggingface.co/Jialuo21/Imago-4B
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
-- Etapa de currículo corta: https://huggingface.co/Jialuo21/Imago-Short
-- Etapa de currículo larga: https://huggingface.co/Jialuo21/Imago-Long
-- Paper de referencia citado en la model card: *Imago: Maturing Visual Generation with RL* (no se proporciona URL en la información disponible)
-- Repositorio de `diffusers`: no disponible en la información proporcionada
+- Etapa de curriculum corta: https://huggingface.co/Jialuo21/Imago-Short
+- Etapa de curriculum larga: https://huggingface.co/Jialuo21/Imago-Long
+- Paper de referencia citado en la model card: "Imago: Maturing Visual Generation with RL" (no se proporciona URL en la informacion disponible)

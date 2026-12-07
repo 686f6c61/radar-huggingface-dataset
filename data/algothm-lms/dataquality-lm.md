@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Dataquality-lm es un adaptador LoRA publicado por Algothm-LMs sobre el modelo base `unsloth/Qwen2.5-3B-bnb-4bit`, una version cuantizada en 4 bits de Qwen2.5-3B. El adaptador esta especializado en la extraccion de evidencia estructurada a partir de notas de citas y visitas comerciales, devolviendo JSON con los campos `type` e `items`. La puntuacion de calidad de la nota no la produce el modelo directamente, sino una rubrica Python separada que consume la evidencia extraida.
+Dataquality-lm es un adaptador LoRA (QLoRA) desarrollado por Algothm-LMs que se monta sobre el modelo base Qwen2.5-3B en cuantización de 4 bits (unsloth/Qwen2.5-3B-bnb-4bit). Su funcion no es la generacion de texto libre, sino la extraccion de evidencia estructurada a partir de notas de citas y visitas comerciales: a partir de una nota, el modelo devuelve un JSON con un campo `type` (sales, sample, payment, complaint, failed, empty) y un campo `items` con los campos de reunion relevantes (who, topic, qty, price, outcome, next, when). La puntuacion de calidad de la nota se deriva despues mediante una rubrica Python externa, no la produce el modelo directamente.
 
-El modelo resuelve un problema acotado de extraccion de informacion en el dominio de notas de visitas comerciales: clasifica la nota en tipos como `sales`, `sample`, `payment`, `complaint`, `failed` o `empty` y extrae campos como `who`, `topic`, `qty`, `price`, `outcome`, `next` o `when`. Esta pensado para integrarse en un pipeline de evaluacion de calidad de notas, no como un modelo generativo de proposito general.
+El modelo es relevante dentro de un nicho muy concreto: pipelines de control de calidad de datos comerciales, donde se necesita convertir texto libre y desordenado (notas de visitas de comerciales) en registros estructurados y auditables. Al ser un adaptador de rango 16 sobre un modelo de 3B, el coste computacional es bajo y puede ejecutarse en GPU de consumo, lo que facilita su despliegue en entornos de back-office.
 
-Es relevante por su enfoque practico: un adaptador pequeno (repo de 0,1 GB) sobre un modelo de 3B parametros, entrenado con Unsloth QLoRA, que permite desplegar extraccion estructurada con requisitos de hardware modestos. No dispone de descargas ni likes en Hugging Face y la licencia no esta especificada en la informacion disponible.
+El repositorio (0.1 GB) contiene unicamente los pesos del adaptador y los ficheros del tokenizer; el modelo base se descarga por separado. La model card advierte explicitamente de que las metricas reportadas son de validacion y no han sido verificadas de forma independiente, y de que la puntuacion 7/8 corresponde a visitas fallidas y la 9 a notas sin contenido de negocio, por lo que no deben interpretarse como una escala de calidad uniforme.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 16, alpha 16) sobre transformer Qwen2.5-3B |
-| Parametros totales | 3B (modelo base); tamano del adaptador no disponible |
+| Arquitectura | LoRA (QLoRA) sobre transformer decoder-only Qwen2 |
+| Parametros totales | 3B (modelo base Qwen2.5-3B); adaptador de rango 16, alpha 16 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (segun `max_seq_length` de carga) |
-| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); cuantizaciones adicionales del adaptador no disponibles |
+| Longitud de contexto | 4096 tokens (max_seq_length configurado en la carga) |
+| Tipos de cuantizacion | base en 4 bits (bnb-4bit); adaptador en safetensors |
 | Idiomas soportados | en, hi |
 | Licencia | no disponible (remite a la licencia del modelo base) |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante Unsloth QLoRA con rango 16 y alpha 16 sobre `unsloth/Qwen2.5-3B-bnb-4bit`. El modelo base Qwen2.5-3B es un transformer decoder-only con contexto nativo de 4096 tokens configurado en la carga. El entrenamiento se orienta a una tarea de extraccion de informacion con salida JSON restringida a los campos `type` e `items`, con subcampos especificos segun el tipo de nota (campos de reunion comun como `who`, `topic`, `qty`, `price`, `outcome`, `next`, `when`; campos de visita fallida como `reason`, `next`, `when`; notas vacias sin items).
+El adaptador se entrena con Unsloth QLoRA sobre Qwen2.5-3B cuantizado en 4 bits, con rango 16 y alpha 16. La tarea esta formulada como extraccion de informacion con salida JSON estricta: exactamente dos claves (`type` e `items`), con evidencia copiada literalmente de la nota de entrada y un maximo de 12 palabras por item. Los campos comunes de reunion son who, topic, qty, price, outcome, next y when; las visitas fallidas usan reason, next y when, y las notas vacias no llevan items. Los valores ausentes se marcan con `-` y los no aplicables con `n/a` segun la rubrica.
 
-La model card indica que la evidencia debe copiarse literalmente de la nota de entrada, con un maximo de 12 palabras por item, usando `-` para items ausentes y `n/a` para items no aplicables segun la rubrica. El repositorio incluye en `inference/` la instruccion de entrenamiento, la plantilla de prompt exacta, el parser de esquema y la rubrica, que son necesarios para reproducir el flujo de extraccion y puntuacion. No se especifican el numero de tokens de entrenamiento ni la composicion del dataset, y no se incluyen notas de clientes ni datasets en el repositorio. No se documenta el uso de RLHF o DPO.
+El entrenamiento emplea una instruccion de extraccion completa y una plantilla de prompt concreta (bloques `### Instruction:`, `### Input:` y `### Response:`), y la model card subraya que un prompt de chat generico no es equivalente. El repositorio incluye en el directorio `inference/` la instruccion de entrenamiento, la plantilla exacta, el parser del esquema y la rubrica, necesarios para reproducir el flujo de extraccion y puntuacion. No se publican el numero de tokens de entrenamiento, la composicion del dataset ni detalles de RLHF/DPO. No se incluyen notas de clientes ni datasets en el repositorio.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada desde notas de visitas comerciales, con salida JSON de campos `type` e `items`.
-- Clasificacion de notas en tipos `sales`, `sample`, `payment`, `complaint`, `failed` y `empty`.
-- Extraccion de evidencia literal (copiada de la nota, maximo 12 palabras por item) para campos de reunion y de visita fallida.
-- Diferenciacion entre visitas fallidas (puntuaciones 7/8), notas vacias (puntuacion 9) y reuniones completadas.
-- Soporte multilingue limitado a en e hi segun los tags del modelo.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades de vision, audio ni modo thinking.
+- Extraccion de informacion estructurada desde notas de citas y visitas comerciales en formato JSON con esquema fijo.
+- Clasificacion del tipo de nota: sales, sample, payment, complaint, failed o empty.
+- Copia literal de evidencia del texto de entrada (maximo 12 palabras por item) para facilitar la auditoria.
+- Manejo de campos de reunion (who, topic, qty, price, outcome, next, when) y de visitas fallidas (reason, next, when).
+- Soporte de notas vacias o sin contenido de negocio.
+- Capacidades multilingues limitadas a ingles y hindi segun los metadatos del modelo.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Evaluacion de calidad de notas comerciales: el adaptador extrae evidencia estructurada que una rubrica Python convierte en puntuaciones de completitud, permitiendo auditar la calidad de las notas de reuniones celebradas.
-- Clasificacion automatica de visitas fallidas: identifica notas del tipo `failed` y extrae `reason`, `next` y `when`, lo que permite separar visitas no realizadas de reuniones completadas en sistemas CRM.
-- Deteccion de notas vacias: marca notas sin contenido de negocio (tipo `empty`, puntuacion 9) para su revision o descarte en pipelines de datos.
-- Enriquecimiento de CRM con evidencia trazable: al copiar fragmentos literales de la nota, permite auditar por que se asigno cada campo, algo util para revision humana y cumplimiento.
-- Control de calidad con revision humana asistida: dado que el 8% de las extracciones fueron invalidas en validacion, el modelo sirve como primera pasada que deriva casos invalidos o de visita fallida a revision humana.
-- Procesamiento por lotes con hardware modesto: al ser un adaptador sobre un modelo de 3B en 4 bits, puede desplegarse en una GPU consumer para procesar lotes de notas sin infraestructura dedicada.
-- Extraccion de datos de ventas y muestras: los campos `qty`, `price` y `outcome` permiten recuperar informacion de transacciones comerciales descritas en texto libre.
+- Control de calidad de notas comerciales: el modelo extrae la evidencia estructurada de cada nota y una rubrica Python externa calcula la puntuacion de completitud; encaja en un pipeline batch de back-office sobre el CRM.
+- Auditoria de visitas fallidas: clasifica las notas como `failed` y extrae reason, next y when, lo que permite medir motivos de visita no realizada y planificar seguimiento.
+- Enriquecimiento de CRM: convierte texto libre de comerciales en campos estructurados (producto, cantidad, precio, resultado) para alimentar dashboards y sistemas de reporting.
+- Deteccion de notas incompletas: al comparar la evidencia extraida con la rubrica, se identifican visitas con documentacion deficiente y se prioriza la revision humana.
+- Clasificacion de interacciones: separa ventas, muestras, pagos y quejas para enrutar cada registro al flujo interno correspondiente.
+- Despliegue en GPU de consumo: al ser un adaptador sobre un modelo de 3B en 4 bits, puede ejecutarse en estaciones de trabajo modestas para procesar volumenes medios de notas sin depender de infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-Resultados aportados por el autor sobre 400 notas reales de validacion, con parsing JSON y validacion de evidencia:
+Resultados reportados por el autor sobre 400 notas reales de validacion, con parseo JSON y validacion de evidencia. Son resultados de validacion, no verificados de forma independiente:
 
 | Metrica | Resultado |
-|---|---|
-| Precision exacta de puntuacion | 57,00% |
+|---|---:|
 | Puntuacion dentro de 1 punto | 82,75% |
 | Puntuacion dentro de 2 puntos | 89,75% |
-| Precision de tipo de nota | 87,00% |
+| Precision del tipo de nota | 87,00% |
 | Extracciones validas | 92,00% (368/400) |
 | Extracciones invalidas | 32/400 |
 | MAE con salidas invalidas penalizadas como 9 | 1,2025 |
 
-Estos resultados son de validacion y no han sido verificados de forma independiente. Los errores comunes incluyen evidencia omitida, citas parafraseadas en lugar de copiadas, citas demasiado largas y visitas fallidas clasificadas como reuniones completadas. Las puntuaciones 0 y 6 tienen pocos ejemplos de validacion.
+Los errores mas frecuentes son evidencia omitida, citas parafraseadas en lugar de copiadas, citas demasiado largas y visitas fallidas clasificadas como reuniones completadas. Las puntuaciones 0 y 6 tienen pocos ejemplos de validacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo base se carga en 4 bits con `load_in_4bit=True`, lo que reduce sensiblemente los requisitos frente a una carga en 16 bits.
-- GPU recomendadas: no disponibles; la model card exige un entorno Unsloth compatible con GPU CUDA.
-- GPU consumer: probablemente viable por el tamano del modelo base (3B en 4 bits), aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: entorno Unsloth con `FastLanguageModel.from_pretrained`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: el modelo base de 3B en 4 bits ocupa aproximadamente 2-3 GB; con el adaptador y el contexto de 4096 tokens, el consumo total se situa en torno a 4-6 GB, aunque no se publica una cifra oficial.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; se ha disenado para entornos Unsloth con CUDA.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090.
+- Opciones de despliegue: la model card indica cargar con `FastLanguageModel.from_pretrained` de Unsloth en un entorno CUDA; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparacion con modelos alternativos de la misma categoria en la informacion proporcionada. Como referencia, el modelo base es Qwen2.5-3B, pero no se han publicado metricas comparativas frente a otros adaptadores de extraccion de informacion.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dataquality-lm (este) | 3B + LoRA r16 | 4096 | Extraccion JSON de notas comerciales | no disponible | Hugging Face, 57 descargas |
+| Qwen2.5-3B (base) | 3B | 32K (segun Qwen2.5) | Generacion general | Apache 2.0 (segun Qwen2.5) | Hugging Face |
+| Adaptadores LoRA de extraccion de informacion sobre modelos 3B | variable | variable | Extraccion de entidades/campos | variable | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Dataquality-lm | 3B (base) + LoRA | 4096 | no disponible | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparacion con alternativas genericas es limitada porque este adaptador esta especializado en un esquema y una rubrica concretos; no se dispone de benchmarks publicados de modelos comparables en esta tarea especifica.
 
 ## Limitaciones y advertencias
 
-- La puntuacion es una medida de calidad derivada de rubrica, no una prediccion de exito comercial ni de rendimiento de empleados.
-- Las puntuaciones 7/8 (visitas fallidas) y 9 (sin contenido de negocio) no forman una escala uniforme de calidad y deben tratarse como casos distintos.
-- Riesgo de extracciones invalidas: 32/400 en validacion (8%), con errores de evidencia omitida, parafrasis, citas demasiado largas y clasificacion erronea de visitas fallidas.
-- Las puntuaciones 0 y 6 tienen pocos ejemplos de validacion, lo que reduce la fiabilidad en esos rangos.
-- Requiere usar la instruccion de entrenamiento completa y la plantilla de prompt exacta; un prompt de chat generico no es equivalente.
-- Idiomas limitados a en e hi; no se documenta soporte de castellano.
-- Licencia no especificada: hay que consultar la licencia del modelo base `unsloth/Qwen2.5-3B-bnb-4bit` antes de uso comercial, y la subida no otorga derechos adicionales.
-- Los resultados de evaluacion son del autor y no han sido verificados de forma independiente; se recomienda revision humana para evidencia invalida y casos de visita fallida.
-- No se incluyen notas de clientes ni datasets en el repositorio, lo que limita la reproducibilidad completa del entrenamiento.
+- Las metricas son de validacion y no han sido verificadas de forma independiente; no deben tratarse como resultados de test.
+- La puntuacion es una medida de completitud de la nota derivada de una rubrica, no una prediccion de exito comercial ni de rendimiento de empleados.
+- Las puntuaciones 7/8 (visitas fallidas) y 9 (sin contenido de negocio) deben tratarse como casos distintos, no como una escala uniforme.
+- Riesgo de errores en evidencia: omision, parafraseo en lugar de copia literal, citas demasiado largas y confusion entre visita fallida y reunion completada.
+- Las puntuaciones 0 y 6 tienen pocos ejemplos de validacion, por lo que su fiabilidad es menor.
+- Se recomienda revision humana para evidencia invalida y casos de visitas fallidas.
+- Idiomas soportados limitados a ingles y hindi; no se garantiza comportamiento en castellano.
+- Licencia no disponible: hay que consultar la licencia y terminos del modelo base; la subida no concede derechos adicionales ni anula restricciones upstream.
+- Requiere la instruccion de extraccion completa y la plantilla exacta de entrenamiento; un prompt de chat generico no es equivalente.
+- No se incluyen notas de clientes ni datasets en el repositorio, lo que limita la reproducibilidad del entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Algothm-LMs/Dataquality-lm
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-bnb-4bit
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
-- No se han encontrado papers, blogs, repos adicionales ni demos en la informacion disponible.
+- Unsloth: https://github.com/unslothai/unsloth
+- Qwen2.5: https://huggingface.co/Qwen/Qwen2.5-3B

@@ -5,7 +5,7 @@
   "author": "qhddz",
   "url": "https://huggingface.co/qhddz/qwen3-embedding-0.6b-rknn3-rk1828",
   "created_at": "2026-11-17T05:49:38.000Z",
-  "updated_at": "2026-11-17T06:14:55.000Z",
+  "updated_at": "2026-12-07T09:15:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -19,16 +19,18 @@
     "npu",
     "edge-ai",
     "license:apache-2.0",
-    "region:us"
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
   ],
   "likes": 0,
   "downloads_30d": 150,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 599142011,
-  "storage_human": "599 MB",
-  "context_length": null,
+  "storage_bytes": 603114896,
+  "storage_human": "603 MB",
+  "context_length": 32768,
   "base_model": null,
   "formats": [
     "gguf"
@@ -39,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DFRobot/qwen3-embedding-0.6b-rknn3-rk1828",
+  "renamed_at": "2026-12-07T11:57:44.682Z",
   "benchmarks": [],
   "sources": []
 }

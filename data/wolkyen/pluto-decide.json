@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 15,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 1728801536,
   "parameters_human": "1.73B",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Wolkyen/Pluto-Decide-Safetensors",
+  "renamed_at": "2026-12-07T06:04:05.441Z",
   "benchmarks": [],
   "sources": []
 }

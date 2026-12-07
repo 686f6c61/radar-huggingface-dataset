@@ -2,105 +2,101 @@
 
 ## Resumen
 
-KAO-OCR General 1.0a es un motor de reconocimiento óptico de caracteres (OCR) para tailandés e inglés desarrollado por kaopanboonyuen. Se distribuye como un pipeline completo en ONNX Runtime que detecta líneas de texto, recorta cada línea, la reconoce con un reconocedor CTC minúsculo y reconstruye el texto en orden de lectura. Su propuesta diferencial es la ejecución íntegra en CPU, sin GPU ni pila de serving, con un checkpoint de apenas ~0,6 millones de parámetros en el reconocedor principal.
+KaoOCR-General-1.0a es un motor de OCR (reconocimiento óptico de caracteres) para tailandés e inglés desarrollado por GSB AI Lab, el laboratorio de inteligencia artificial del Government Savings Bank (banco estatal de ahorros de Tailandia). Se distribuye como un pipeline completo que detecta líneas de texto en una página, recorta cada línea y la transcribe con un reconocedor CTC de aproximadamente 0,6 millones de parámetros, devolviendo el texto en orden de lectura. Su rasgo diferencial es que está diseñado para ejecutarse íntegramente en CPU mediante ONNX Runtime, sin GPU ni pila de serving.
 
-La versión 1.0a es una alfa que introduce un único cambio respecto a la versión anterior: un ajuste fino ligero del reconocedor (`rec.onnx`) sobre escritura manuscrita tailandesa. El detector (`det.onnx`), el segundo reconocedor (`rec2.onnx`), el runtime y la licencia permanecen intactos. El modelo se publica bajo licencia Apache 2.0 y soporta tailandés e inglés.
+El modelo se publica como versión alfa (1.0a) y forma parte de la familia KaoOCR, que incluye otras variantes como KaoOCR-Ledger, orientada a la extracción de tablas y Markdown. La variante General es exclusivamente OCR: no genera Markdown ni interpreta estructura de tablas. El reconocedor se ha ajustado con fine-tuning CTC sobre dos corpus públicos de escritura manual tailandesa, con una mezcla de reinyección de texto impreso sintético para evitar regresiones en documentos impresos.
 
-Es relevante para escenarios de digitalización documental en entornos con recursos limitados, donde no hay GPU disponible y se necesita procesar escaneos o fotografías de documentos tailandeses, incluyendo manuscritos, con un coste computacional mínimo y despliegue mediante `pip install`.
+La relevancia del modelo reside en su perfil de despliegue: un checkpoint mínimo, licencia Apache 2.0 y ejecución en CPU lo hacen adecuado para entornos con recursos limitados o requisitos de privacidad que impiden enviar documentos a servicios en la nube. No obstante, sus métricas de reconocimiento de escritura manual siguen siendo bajas (CER de 0,80 en validación), por lo que debe evaluarse cuidadosamente antes de usarlo en producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR: detector + reconocedor CTC (transformer/CNN no especificado) |
-| Parámetros totales | ~0,6 M (solo el reconocedor principal `rec.onnx`) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen `3 × 48 × W`, anchura dinámica) |
-| Tipos de cuantización | no disponible (modelo ya en ONNX, CPU-first) |
-| Idiomas soportados | tailandés (th), inglés (en) |
+| Arquitectura | Detector de líneas + reconocedor CTC (line recogniser) exportado a ONNX |
+| Parámetros totales | ~0,6 M (reconocedor de líneas) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de imagen de hasta 1600 px de ancho y 48 px de alto por línea |
+| Tipos de cuantización | No disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Tailandés (th), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`det.onnx`, `rec.onnx`, `rec2.onnx`) y PyTorch (`pytorch/rec_weights.pt`) |
+| Formato de pesos | ONNX (`rec.onnx`) y PyTorch (`pytorch/rec_weights.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un pipeline modular: un detector localiza líneas de texto, cada recorte se procesa con un reconocedor CTC de ~0,6 M de parámetros y 530 clases de salida (blank + 528 glifos + espacio). La entrada del reconocedor es un tensor `3 × 48 × W` en BGR escalado a [-1, 1] con anchura dinámica, y la decodificación es CTC voraz (greedy). El runtime gestiona orientación, corrección de inclinación y orden de lectura. Existe un segundo reconocedor (`rec2.onnx`) cuyo papel no se detalla en la información disponible.
+El sistema es un pipeline en cascada: un detector de texto localiza las líneas de la página, cada recorte se pasa a un reconocedor CTC que produce la transcripción, y finalmente se reordena la salida según el orden de lectura. El reconocedor es un modelo pequeño (~0,6 M de parámetros) con 530 clases de salida, ejecutado con ONNX Runtime y el proveedor `CPUExecutionProvider`. El pipeline gestiona orientación, corrección de inclinación (deskew) y orden de lectura, y puede devolver texto plano o JSON con líneas y cajas delimitadoras.
 
-El ajuste fino de 1.0a se realizó sobre dos corpus públicos de escritura manuscrita tailandesa, con partición por hash MD5 de la frase normalizada para evitar fugas entre train y validación (2% validación, 3% test). Se aplicó replay: ~25% de cada lote son líneas impresas re-renderizadas con fuentes tailandesas (fuente, tamaño, tinta, fondo y desenfoque aleatorios). Se usó un blend en espacio de pesos (WiSE-FT) con barrido de α ∈ {0.3, 0.5, 0.7, 1.0}, seleccionando el mejor CER de manuscrito entre los α cuyo CER impreso se mantuviera dentro de `1.05 × baseline + 0.005`; el fine-tune puro calificó, por lo que se envió α = 1.00. Optimizador AdamW (β = (0.9, 0.98), weight decay 0.01), LR pico 1e-4 con 100 pasos de warm-up y decaimiento coseno hasta un suelo del 2%, lote 64 y clip de norma de gradiente 5.0. La exportación ONNX se validó contra PyTorch con una diferencia máxima absoluta de 1.2e-05 en formas dinámicas de lote y anchura.
+El entrenamiento consistió en un fine-tuning CTC ligero únicamente del reconocedor, sobre dos corpus públicos de líneas manuscritas en tailandés, divididos por hash MD5 de la frase normalizada (2 % validación, 3 % test). En cada batch se reinyectó aproximadamente un 25 % de texto tailandés impreso renderizado para preservar el rendimiento en documentos impresos. Se aplicó una mezcla WiSE-FT con α barrido en {0,3; 0,5; 0,7; 1,0}, seleccionándose α = 1,00. Hiperparámetros destacados: optimizador AdamW (β = 0,9/0,98, weight decay 0,01), LR pico 1e-4 con 100 pasos de warm-up y decaimiento coseno hasta un suelo del 2 %, batch 64, grad clip 5,0, hasta 5 épocas con early stopping de paciencia 3, precisión bf16 y semilla 42. La exportación ONNX se verificó contra PyTorch con una diferencia máxima de 1,2e-05.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en tailandés e inglés.
-- Reconocimiento de escritura manuscrita tailandesa (modo difícil, con CER alto).
-- Detección automática de líneas de texto y reconstrucción en orden de lectura.
-- Manejo de orientación y corrección de inclinación (deskew) en escaneos y fotografías.
-- Salida de texto plano y salida JSON con líneas y cajas delimitadoras.
-- Procesamiento por lotes de carpetas completas.
-- Ejecución exclusiva en CPU mediante ONNX Runtime (`CPUExecutionProvider`).
-- No soporta tool calling, agentes, visión general ni audio; es un motor OCR especializado.
+- Reconocimiento de texto en imágenes de páginas escaneadas o fotografías, en tailandés e inglés.
+- Detección automática de líneas de texto y devolución en orden de lectura.
+- Manejo de orientación y corrección de inclinación de la página.
+- Reconocimiento de escritura manual en tailandés (objetivo principal del ajuste).
+- Salida en texto plano o en JSON estructurado con líneas y cajas delimitadoras.
+- Ejecución en CPU sin GPU ni pila de serving.
+- Procesamiento por lotes: múltiples procesos con un hilo cada uno superan a un solo proceso con varios hilos.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de Markdown o tablas (para ello existe KaoOCR-Ledger).
 
 ## Casos de uso
 
-- Digitalización de documentos administrativos tailandeses: el pipeline procesa escaneos de formularios y extrae el texto en orden de lectura, adecuado para archivos sin GPU y con requisitos de privacidad que impiden enviar documentos a servicios en la nube.
-- Procesamiento por lotes de archivos históricos: la CLI acepta carpetas completas (`python inference.py scans/ -o out/`) y genera un `.txt` por página, lo que permite indexar corpus documentales en servidores modestos.
-- Extracción de texto de fotografías de documentos: el runtime corrige orientación e inclinación, por lo que es viable con imágenes tomadas con móvil en lugar de escaneos perfectos.
-- Digitalización de notas manuscritas en tailandés: aunque el CER de manuscrito es 0.8036, la versión 1.0a mejora un 12,7% relativo respecto a la anterior y puede servir como primera pasada para revisión humana.
-- Integración en aplicaciones de escritorio o embebidas: al ser ONNX CPU-only y requerir solo cinco paquetes pequeños, encaja en herramientas locales sin dependencias de GPU ni servicios externos.
-- Preprocesamiento para pipelines de NLP en tailandés: la salida JSON con líneas y cajas permite alimentar sistemas posteriores de traducción, búsqueda o análisis documental.
-- Procesamiento paralelo en clústeres de CPU: el autor recomienda N procesos con 1 hilo cada uno frente a 1 proceso con N hilos para trabajos por lotes, lo que facilita el escalado horizontal en máquinas sin GPU.
+- Digitalización de formularios bancarios manuscritos en tailandés: el modelo puede leer líneas de texto de documentos escaneados en entornos sin GPU, lo que encaja con la naturaleza del banco que lo desarrolla y con requisitos de privacidad de datos financieros.
+- Extracción de texto en aplicaciones de escritorio o móviles con CPU: al ejecutarse con ONNX Runtime y ~0,6 M de parámetros, puede integrarse en clientes ligeros sin infraestructura de servidor.
+- Procesamiento por lotes de archivos escaneados: el script de inferencia acepta carpetas completas y genera un `.txt` por página, útil para digitalizar archivos históricos.
+- Preprocesamiento para pipelines de NLP: la salida JSON con líneas y cajas permite alimentar sistemas posteriores de búsqueda o indexación de documentos tailandeses.
+- Verificación de documentos en kioscos o terminales de autoservicio: la ejecución exclusiva en CPU y el tamaño reducido permiten desplegarlo en hardware de bajo coste.
+- Anotación asistida de corpus: la salida estructurada en JSON puede servir como borrador para revisión humana en proyectos de etiquetado de texto tailandés.
 
 ## Benchmarks y rendimiento
 
-ThaiOCRBench, tareas OCR. Métrica NLS = 1 − distancia de edición normalizada (0–100, mayor es mejor). 30 páginas muestreadas por tipo de tarea.
+Resultados publicados por el autor en ThaiOCRBench (escala 0-100, mayor es mejor; NLS = 1 − distancia de edición normalizada). Los datos provienen de una ejecución propia del autor, no de un leaderboard oficial.
 
-| Tipo de tarea | NLS |
-|---|---:|
-| OCR de página completa | 70,8 |
-| Reconocimiento de texto | 53,1 |
-| Extracción de contenido manuscrito | 18,4 |
-| Reconocimiento de texto fino | 15,4 |
-| Media de las cuatro tareas OCR | 39,4 |
+| Modelo | OCR (NLS) | vs referencia |
+|---|---:|---:|
+| KaoOCR-General-1.0c | 39,8 | +2,5 |
+| KaoOCR-General-1.0a | 39,2 | +1,9 |
+| KaoOCR-General-1.0b | 38,8 | +1,5 |
+| OpenThai2.1-OCR-Text (referencia) | 37,3 | n/a |
 
-Validación retenida (solo reconocedor, CTC voraz), partición disjunta por frase:
+Validación retenida del reconocedor (solo reconocedor, CTC greedy; CER, menor es mejor):
 
-| CER (menor es mejor) | Antes | Después (enviado) | Relativo |
+| CER | Antes | Después | Relativo |
 |---|---:|---:|---:|
-| Líneas manuscritas | 0,9200 | 0,8036 | −12,7% |
-| Líneas impresas (renderizadas, sintéticas) | 0,0436 | 0,0290 | −33,5% |
+| Líneas manuscritas | 0,9200 | 0,8036 | −12,7 % |
+| Líneas impresas (sintéticas) | 0,0436 | 0,0290 | −33,5 % |
 
-Advertencias del autor: los evaluadores son propios, no los scripts oficiales del benchmark, y la muestra es n = 30 por tarea; no deben compararse con leaderboards. No hay columna de baseline porque la ejecución de referencia no completó limpiamente. El CER impreso se midió sobre líneas renderizadas con la misma familia de fuentes tailandesas que el replay de entrenamiento, por lo que debe interpretarse como "el texto impreso no empeoró", no como una afirmación sobre texto impreso real.
+El propio autor advierte que un CER de 0,80 indica que la escritura manual está lejos de resolverse, y que la cifra de texto impreso corresponde a líneas renderizadas, por lo que debe interpretarse como ausencia de regresión.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es CPU-only y no requiere GPU.
-- GPU recomendadas: ninguna; el runtime usa `CPUExecutionProvider` de ONNX Runtime.
-- Cabe en cualquier CPU consumer; el reconocedor tiene ~0,6 M de parámetros y el repositorio ocupa 0,0 GB.
-- Despliegue: ONNX Runtime en CPU, con la CLI `inference.py` o la clase `LineOCR` del runtime incluido en el repositorio. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Paralelismo: para trabajos por lotes, el autor recomienda N procesos con 1 hilo cada uno frente a 1 proceso con N hilos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: no requiere GPU; la inferencia se ejecuta en CPU mediante ONNX Runtime.
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU.
+- Cabe en cualquier CPU de consumo; el tamaño del repositorio es de 0,0 GB según Hugging Face y el reconocedor tiene ~0,6 M de parámetros.
+- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider`; el repositorio incluye `inference.py` y el módulo `runtime.line_engine.LineOCR`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles. El autor recomienda, para trabajos por lotes, usar N procesos con 1 hilo cada uno en lugar de 1 proceso con N hilos.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la información disponible. El autor indica explícitamente que no hay columna de baseline en ThaiOCRBench y que los números no deben alinearse con leaderboards de terceros. Como referencia de categoría, existen otros motores OCR ligeros (por ejemplo, Tesseract o PaddleOCR), pero no se dispone de datos comparativos medidos en la información proporcionada para establecer una tabla rigurosa.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| KAO-OCR General 1.0a | ~0,6 M (reconocedor) | no disponible | Apache 2.0 | Hugging Face, ONNX CPU |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto/entrada | OCR (NLS) en ThaiOCRBench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KaoOCR-General-1.0a | ~0,6 M (reconocedor) | Línea de hasta 1600×48 px | 39,2 | Apache 2.0 | Hugging Face |
+| KaoOCR-General-1.0c | ~0,6 M (reconocedor) | Línea de hasta 1600×48 px | 39,8 | Apache 2.0 | Hugging Face |
+| OpenThai2.1-OCR-Text | No disponible | No disponible | 37,3 | No disponible | Referencia del benchmark |
+| KaoOCR-Ledger-1.0a | No disponible | No disponible | No disponible (orientado a Markdown/tablas) | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es una versión alfa (1.0a); la API y los pesos pueden cambiar.
-- El CER de manuscrito es 0.8036: la escritura a mano está lejos de resolverse con un modelo de ~0,6 M de parámetros; requiere revisión humana en producción.
-- El CER impreso de 0.0290 se midió sobre texto renderizado sintéticamente con las mismas fuentes del entrenamiento; no garantiza rendimiento equivalente en texto impreso real.
-- Los resultados de ThaiOCRBench usan evaluadores propios y una muestra de 30 páginas por tarea; no son comparables con leaderboards oficiales.
-- No realiza tareas de parsing (tablas, gráficos, documentos): es un motor solo OCR y no genera Markdown.
+- Versión alfa (1.0a): el propio autor la califica como experimental de laboratorio; no debe asumirse estabilidad de API ni de resultados.
+- Reconocimiento de escritura manual todavía deficiente: CER de 0,8036 en validación, es decir, aproximadamente un 80 % de error a nivel de carácter en líneas manuscritas.
+- Solo OCR: no genera Markdown ni interpreta tablas; para esos casos el autor remite a KaoOCR-Ledger.
 - Idiomas limitados a tailandés e inglés; no se documenta soporte de otros idiomas.
-- Posibles sesgos derivados de los dos corpus públicos de manuscritos tailandeses utilizados; no se detalla su composición demográfica.
-- Riesgo de alucinación en la decodificación CTC: el reconocedor puede producir glifos plausibles en recortes de baja calidad o ruidosos.
-- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el aviso de licencia y el NOTICE del repositorio.
-- No se documentan límites de longitud de línea ni de resolución de imagen más allá de la anchura dinámica del tensor de entrada.
+- Los benchmarks proceden de una ejecución propia del autor con sus propios scorers, no de un leaderboard oficial; los deltas pueden diferir en 0,1 por redondeo.
+- Riesgo de alucinación y errores de transcripción inherente a los modelos CTC, especialmente en manuscritos y documentos de baja calidad.
+- No se documentan sesgos específicos ni evaluaciones de robustez fuera de los corpus de validación.
+- Licencia Apache 2.0: permite uso comercial, pero al ser una versión alfa conviene validar el rendimiento en los documentos propios antes de desplegarla en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kaopanboonyuen/KaoOCR-General-1.0a
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/kaopanboonyuen/KaoOCR-General-1.0a
+- KaoOCR-Ledger-1.0a (variante para Markdown y tablas): https://huggingface.co/kaopanboonyuen/KaoOCR-Ledger-1.0a
+- Perfil del autor en Hugging Face: https://huggingface.co/kaopanboonyuen

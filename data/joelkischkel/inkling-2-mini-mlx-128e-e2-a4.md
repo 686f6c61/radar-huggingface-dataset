@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLX-128E-e2-a4 es una requantizacion del modelo Inkling 2 Mini de Thinking Machines Lab (licencia Apache 2.0), publicada por el usuario joelkischkel. El objetivo concreto es hacer que el modelo completo, incluyendo los 128 expertos de su arquitectura MoE (mixture of experts), quepa en la memoria unificada de un Mac con Apple Silicon de 16 GB. Para ello se reduce la precision de los expertos de 3 bits a 2 bits (grupo 64) y la atencion de texto y la lm_head de 8 bits a 4 bits, aplicando un ajuste por minimos cuadrados por grupo en lugar de min/max.
+Inkling-2-Mini-MLX-128E-e2-a4 es una re-cuantizacion del modelo multimodal Inkling 2 Mini de Thinking Machines Lab, publicada por el usuario joelkischkel. El objetivo concreto es que el modelo completo, con sus 128 expertos, quepa en la memoria unificada de un Mac Apple Silicon de 16 GB. Para lograrlo, los expertos pasan de 3 bits a 2 bits (grupo de 64) y las capas de atencion de texto y el lm_head pasan de 8 bits a 4 bits, aplicando un ajuste por minimos cuadrados por grupo en lugar de min/max.
 
-El modelo es de tipo vision-lenguaje (mlx-vlm) y esta pensado para ejecutarse en local sobre Apple Silicon mediante la libreria MLX. Los pesos ocupan 9,2 GB y, medido en un M1 MacBook Pro de 16 GB con 6 expertos por token, alcanza unos 17 tok/s en decodificacion con una perplexity de 2,64 en texto neutro y 30/30 en una evaluacion de respuesta exacta de 30 preguntas. Es relevante porque demuestra que un MoE con 26.388 millones de parametros totales y 128 expertos puede correr en hardware de consumo Apple sin streaming desde SSD.
+El modelo base es VisualInference/Inkling-2-Mini-MLX-3bit, a su vez derivado de Inkling 2 Mini (licencia Apache 2.0). Se distribuye en formato MLX safetensors, con 26.388.641.280 parametros totales y un repositorio de 9,2 GB. Esta pensado para ejecutarse con mlx-vlm 0.8.1 y con la app Inkling, que anade kernels Metal personalizados y una API compatible con OpenAI en localhost.
 
-La ficha se basa exclusivamente en la informacion disponible en Hugging Face y en la model card del autor; los datos no publicados se indican como no disponibles.
+La relevancia de esta build es practica: demuestra que un MoE de ~26B con vision y tool calling puede correr a unos 18 tok/s en un portatil de 16 GB, a costa de una perdida medible de calidad (perplejidad 2,64 frente a 2,21 de la build de 3 bits con expertos en streaming desde SSD). Esta ficha documenta exclusivamente lo que declara la model card y los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con 128 expertos, vision-lenguaje, formato MLX (inkling2_loop) |
-| Parametros totales | 26.388.641.280 (26,4 mil millones) |
-| Parametros activos | no disponible (la model card indica 6 expertos por token en la medicion, sin detallar parametros activos) |
+| Arquitectura | MoE (mixture of experts) con vision, familia inkling2_loop, ejecutada con mlx-vlm |
+| Parametros totales | 26.388.641.280 |
+| Parametros activos | no disponible (la model card indica 5 expertos por token, ampliable a 6) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos a 2 bits (grupo 64), atencion de texto y lm_head a 4 bits, resto sin cambios respecto al build de 3 bits; repo etiquetado como 8-bit |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 9,2 GB de pesos |
+| Tipos de cuantizacion | Expertos 2 bits (grupo 64); atencion de texto y lm_head 4 bits; resto igual que la build de 3 bits; etiqueta 8-bit en metadatos |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 9,2 GB en repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un MoE vision-lenguaje de Thinking Machines Lab con 128 expertos y 26.388 millones de parametros totales. Esta version concreta es una requantizacion del build VisualInference/Inkling-2-Mini-MLX-3bit: los expertos pasan de 3 bits a 2 bits con grupo 64, la atencion de texto y la lm_head pasan de 8 bits a 4 bits, y el resto de componentes se mantiene igual que en el build de 3 bits. El ajuste de cuantizacion usa minimos cuadrados por grupo en lugar de min/max. La cabeza de decodificacion especulativa (mtp.safetensors) se elimina en esta build.
+La model card describe un MoE de la familia inkling2_loop con 128 expertos y capacidad multimodal (etiqueta mlx-vlm, base Inkling 2 Mini de Thinking Machines Lab). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La build original incluye una cabeza de decodificacion especulativa (mtp.safetensors) que esta re-cuantizacion deja fuera deliberadamente.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original dentro de la informacion proporcionada. La model card menciona que el modelo esta pensado para la app Inkling, que anade kernels Metal personalizados (aproximadamente un 18 % mas de velocidad de decodificacion en un M1), ajustes de memoria para contexto largo en 16 GB y una API compatible con OpenAI en http://127.0.0.1:8090/v1.
+La innovacion tecnica de esta publicacion es el esquema de cuantizacion: los expertos bajan a 2 bits con grupo de 64 mediante un ajuste por minimos cuadrados por grupo en lugar de min/max, y la atencion de texto y el lm_head bajan a 4 bits con el mismo metodo. Segun el autor, el resultado pasa los mismos tests que la build de 3 bits (30/30 en evaluacion de respuesta exacta, 12/12 en tool calling de OpenAI, 6/6 en tareas de codigo con el harness pi). La app Inkling anade kernels Metal personalizados que elevan la decodificacion de 14,5 a 18+ tok/s en un M1.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles.
-- Capacidades de vision al ser un modelo mlx-vlm (vision-lenguaje).
-- Soporte de tool calling: la model card reporta 12/12 casos de tool calling estilo OpenAI superados.
-- Soporte de agentes y razonamiento multi-paso: 6/6 tareas de codigo superadas a traves del harness pi.
-- Capacidades de codigo, segun las pruebas de agente reportadas.
-- Multilingue: limitado a ingles segun la etiqueta de idioma.
-- Modo de decodificacion especulativa disponible en el modelo base, aunque la cabeza mtp se excluye en esta build.
+- Generacion de texto y razonamiento conversacional en ingles.
+- Procesamiento multimodal (vision) por la integracion con mlx-vlm.
+- Tool calling / function calling: 12/12 casos de OpenAI tool-calling superados segun la model card.
+- Uso como agente: 6/6 tareas de codigo a traves del harness pi.
+- Ejecucion local en Apple Silicon con memoria unificada de 16 GB.
+- API compatible con OpenAI servida en http://127.0.0.1:8090/v1 mediante la app Inkling.
+- Ajuste de numero de expertos por token (5 por defecto; 6 con un coste de +4 % de velocidad).
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Asistente local en un Mac de 16 GB: el modelo cabe en memoria unificada y permite conversaciones privadas sin conexion, con una decodificacion de aproximadamente 17 tok/s en un M1.
-- Automatizacion de agentes con tool calling: los 12/12 casos OpenAI reportados lo hacen adecuado para orquestar llamadas a funciones en flujos de trabajo locales.
-- Generacion de codigo asistida en local: las 6/6 tareas de codigo a traves del harness pi indican viabilidad para autocompletado y refactorizacion en el editor.
-- Procesamiento de imagenes con instrucciones de texto: al ser un modelo vision-lenguaje, sirve para describir imagenes, extraer texto o responder preguntas sobre capturas.
-- Prototipado de pipelines de IA en Apple Silicon: util para desarrolladores que quieran validar un MoE de 128 expertos antes de desplegar en hardware mayor.
-- Servicio local compatible con OpenAI: la app Inkling expone una API en http://127.0.0.1:8090/v1, lo que permite integrar el modelo en herramientas existentes que esperan ese formato.
-- Evaluacion de cuantizacion extrema: referencia practica para estudiar el impacto de 2 bits en expertos sobre calidad (perplexity 2,64) y velocidad.
+- Asistente local en portatil: ejecutar el modelo en un MacBook de 16 GB con mlx-vlm o la app Inkling para tareas de chat y razonamiento sin conexion, aprovechando los ~9,4 GB en RAM y los ~18,3 tok/s de decodificacion.
+- Automatizacion de agentes con tool calling: integrar el endpoint compatible con OpenAI en flujos que requieran llamadas a funciones, dado que la build supera los 12 casos de tool calling declarados.
+- Generacion y revision de codigo en local: usar el modelo dentro del harness pi u otro orquestador para tareas de codigo en un entorno de desarrollo sin GPU dedicada.
+- Prototipado de pipelines multimodales: emplear la ruta mlx-vlm para experimentar con entrada de imagen y texto en un equipo de sobremesa Apple.
+- Evaluacion de cuantizacion extrema: servir como referencia para medir el impacto de bajar expertos a 2 bits frente a la build de 3 bits (perplejidad 2,64 frente a 2,21) en tareas de respuesta exacta.
+- Despliegue de bajo consumo en investigacion: montar un servidor local de inferencia para pruebas de agentes multi-paso con presupuesto de memoria ajustado.
+- Demos y entornos educativos: ejecutar un MoE de ~26B en hardware de consumo para explicar arquitecturas MoE y tecnicas de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en un M1 MacBook Pro de 16 GB, 6 expertos por token:
+Datos medidos por el autor en un MacBook Pro M1 de 16 GB, con 5 expertos por token:
 
-| Metrica | Esta build (en RAM) | Build de 3 bits (expertos desde SSD) |
+| Metrica | Esta build (en RAM) | Build 3 bits (expertos desde SSD) |
 |---|---|---|
 | Memoria | ~9,4 GB | ~7,5 GB |
-| Decodificacion | ~17 tok/s | ~7 tok/s |
-| Perplexity en texto neutro | 2,64 | 2,21 |
+| Decodificacion | ~18,3 tok/s | ~7 tok/s |
+| Perplejidad en texto neutro | 2,64 | 2,21 |
 | Evaluacion de 30 preguntas con respuesta exacta | 30/30 | 30/30 |
-| Tool calling OpenAI | 12/12 | no disponible |
-| Tareas de codigo (harness pi) | 6/6 | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Pruebas de agente declaradas: 12/12 en tool calling de OpenAI y 6/6 en tareas de codigo con el harness pi. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 9,4 GB en RAM para esta build en un Mac de 16 GB.
-- GPU recomendadas: Apple Silicon (M1 o superior); medido en M1 MacBook Pro de 16 GB.
-- Cabe en GPU de consumo Apple: si, en Macs de 16 GB de memoria unificada.
-- Opciones de despliegue: mlx-vlm 0.8.1 con `mlx_vlm.server --model <repo>`; app Inkling con kernels Metal personalizados y API compatible con OpenAI.
-- Latencia y throughput: aproximadamente 17 tok/s de decodificacion en M1; la app Inkling anade un 18 % adicional de velocidad en M1.
-- No se indica soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Memoria: ~9,4 GB en RAM para cargar el modelo completo con los 128 expertos; la build de 3 bits con streaming desde SSD requiere ~7,5 GB pero decodifica a ~7 tok/s.
+- Hardware objetivo: Apple Silicon con 16 GB de memoria unificada (medido en M1 MacBook Pro).
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por el formato MLX; no disponible su rendimiento en esas plataformas.
+- Cabe en GPU de consumo: no aplica en el sentido habitual; el destino es memoria unificada de Mac. No hay datos para GPUs NVIDIA o AMD.
+- Despliegue: mlx-vlm 0.8.1 (`mlx_vlm.server --model <repo>`) y la app Inkling, que expone una API compatible con OpenAI en http://127.0.0.1:8090/v1.
+- Latencia y throughput: ~18,3 tok/s en M1 con 5 expertos por token; 6 expertos cuesta un +4 % de velocidad. Los kernels Metal de la app Inkling elevan la decodificacion de 14,5 a 18+ tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-MLX-128E-e2-a4 (esta build) | 26,4 mil millones totales | no disponible | ~17 tok/s, perplexity 2,64 en M1 | Apache 2.0 | Hugging Face (MLX) |
-| VisualInference/Inkling-2-Mini-MLX-3bit | no disponible | no disponible | ~7 tok/s con streaming desde SSD | Apache 2.0 | Hugging Face (MLX) |
-| Inkling 2 Mini (original, Thinking Machines Lab) | 26,4 mil millones totales | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Esta build (Inkling-2-Mini-MLX-128E-e2-a4) | 26,4B | no disponible | Expertos 2 bits, atencion 4 bits | Apache 2.0 | MLX, 74 descargas |
+| VisualInference/Inkling-2-Mini-MLX-3bit | no disponible | no disponible | Expertos 3 bits, atencion 8 bits | Apache 2.0 (heredada) | MLX, base de esta build |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Original | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otras familias de modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la etiqueta de idioma; no se garantiza calidad en castellano.
-- La cuantizacion a 2 bits en expertos degrada la perplexity respecto al build de 3 bits (2,64 frente a 2,21), lo que puede afectar a tareas sensibles a la calidad.
-- La cabeza de decodificacion especulativa (mtp.safetensors) se excluye, por lo que se pierde esa optimizacion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se reportan evaluaciones especificas de factualidad.
-- No se dispone de informacion sobre sesgos conocidos.
-- La longitud de contexto no esta documentada; los ajustes de memoria para contexto largo dependen de la app Inkling.
-- Aunque la licencia es Apache 2.0, el modelo base y sus derivados pueden tener condiciones adicionales no detalladas; conviene revisar la licencia del modelo original antes de uso comercial.
-- El rendimiento medido es especifico de Apple Silicon; no hay datos para GPU NVIDIA u otro hardware.
-- El repo tiene 0 descargas y 1 like, por lo que su validacion por la comunidad es practicamente nula.
+- Perdida de calidad medible: la perplejidad sube de 2,21 (3 bits) a 2,64 (2 bits en expertos), aunque los tests de respuesta exacta y agente se mantienen.
+- Solo ingles segun los metadatos del modelo; no se declaran otros idiomas.
+- La cabeza de decodificacion especulativa (mtp.safetensors) se omite, por lo que no se aprovecha esa aceleracion.
+- Dependencia del ecosistema MLX y Apple Silicon; no es portable a CUDA sin conversion adicional, no documentada.
+- No se especifican sesgos conocidos ni tasas de alucinacion; al ser una re-cuantizacion agresiva, conviene validar en produccion.
+- La longitud de contexto no esta documentada; la app Inkling menciona ajustes de memoria para contexto largo en 16 GB, pero sin cifras.
+- Uso comercial permitido por Apache 2.0, sujeto a las condiciones de la licencia y a la licencia del modelo base.
+- Repositorio con muy poca traccion (74 descargas, 1 like) y sin pipeline declarado; menor soporte comunitario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joelkischkel/Inkling-2-Mini-MLX-128E-e2-a4
-- Modelo base de la requantizacion: https://huggingface.co/VisualInference/Inkling-2-Mini-MLX-3bit
+- Modelo base de la cuantizacion: https://huggingface.co/VisualInference/Inkling-2-Mini-MLX-3bit
 - Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

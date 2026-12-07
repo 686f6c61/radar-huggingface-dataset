@@ -25,12 +25,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 596070250,
-  "storage_human": "596 MB",
+  "storage_bytes": 66127776,
+  "storage_human": "66 MB",
   "context_length": null,
   "base_model": "Polygl0t/Tucano2-qwen-3.7B-Instruct",
   "formats": [

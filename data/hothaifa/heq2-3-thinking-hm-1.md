@@ -2,75 +2,98 @@
 
 ## Resumen
 
-HEQ2.3-Thinking-HM.1 es un modelo de lenguaje multimodal (imagen-texto a texto) desarrollado por Hothaifa como un ajuste fino (finetune) del modelo Hothaifa/HEQ2.3-Thinking-Final. Está construido sobre la arquitectura Gemma 4, según las etiquetas del repositorio, y fue entrenado con las librerías Unsloth y TRL de Hugging Face, lo que indica un proceso de optimización para acelerar el entrenamiento. Con aproximadamente 31.27 mil millones de parámetros, se posiciona en la gama de modelos grandes, aunque su tamaño de repositorio de 62.6 GB sugiere pesos en precisión completa (FP16 o BF16).
+HEQ2.3-Thinking-HM.1 es un ajuste fino (fine-tune) de tipo instruct/thinking desarrollado por Hothaifa Eqbal bajo la marca HEQ-AI, construido sobre el modelo base Hothaifa/HEQ2.3-Thinking-Final, que a su vez se etiqueta como derivado de la familia Gemma 4. El modelo está especializado en generación de código y razonamiento lógico, y se presenta explícitamente como una variante orientada a tareas técnicas frente a otras versiones del autor optimizadas para diálogo conversacional.
 
-El modelo está diseñado para tareas de generación de texto y conversación, con soporte para entrada de imágenes (pipeline image-text-to-text), lo que lo hace potencialmente útil en aplicaciones que requieren comprensión visual y textual. Sin embargo, al ser un lanzamiento muy reciente (agosto de 2026) y con cero descargas y cero likes, carece de validación externa y de documentación detallada sobre sus capacidades reales. Su licencia Apache 2.0 permite uso comercial y modificación, lo que facilita su adopción en proyectos de código abierto. La relevancia actual radica en su naturaleza multimodal y su base en Gemma 4, aunque la falta de información pública limita su evaluación objetiva.
+Con 31.273 millones de parámetros totales (31,27 B) y un repositorio de 62,6 GB en formato safetensors, se distribuye con licencia Apache 2.0 y pipeline declarado image-text-to-text, aunque la model card no documenta capacidades de visión ni detalles sobre el entrenamiento multimodal. La model card declara soporte de árabe e inglés y una puntuación subjetiva de calidad de código de aproximadamente 7,5/10, sin metodología de evaluación publicada.
+
+Su relevancia actual es limitada y de nicho: se trata de un modelo comunitario con 56 descargas y 0 likes en el momento de la consulta, sin benchmarks verificables ni paper asociado. Resulta interesante como ejemplo de fine-tuning ligero con Unsloth sobre una base grande, pero su adopción en producción exige validación propia debido a los bugs declarados por el propio autor (sensibilidad al prompt y alucinación de identidad en torno al 8 % de las respuestas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 (según etiquetas del repositorio) |
-| Parametros totales | 31.273.088.876 (≈31,27 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (familia Gemma 4, según etiquetas del autor); detalles no disponibles |
+| Parametros totales | 31.273.088.876 (31,27 B) |
+| Parametros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene safetensors en precisión completa) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | 4-bit documentada en el ejemplo de la model card (load_in_4bit vía Unsloth); no se listan otras variantes publicadas |
+| Idiomas soportados | Árabe (ar) e inglés (en); la metadata de Hugging Face solo lista en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repositorio de 62,6 GB); no se referencia GGUF |
+| Libreria | transformers |
+| Pipeline declarado | image-text-to-text |
+| Modelo base | Hothaifa/HEQ2.3-Thinking-Final |
+| Descargas / likes | 56 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Hothaifa/HEQ2.3-Thinking-Final, que a su vez se basa en la arquitectura Gemma 4. No se proporcionan detalles específicos sobre la arquitectura interna (número de capas, atención, etc.) ni sobre el proceso de entrenamiento más allá de que se utilizaron las librerías Unsloth y TRL. Unsloth es conocida por optimizar el entrenamiento de modelos transformer, reduciendo el uso de memoria y acelerando el proceso, mientras que TRL (Transformer Reinforcement Learning) se emplea típicamente para fine-tuning con técnicas como RLHF o DPO, aunque no se especifica cuál se usó. El pipeline declarado es image-text-to-text, lo que sugiere que el modelo puede procesar tanto imágenes como texto como entrada, pero no hay información sobre el dataset de entrenamiento, el número de tokens o las técnicas de alineación empleadas.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta `gemma4` y del pipeline `image-text-to-text` declarado en Hugging Face. Por el recuento de parámetros (31,27 B) y el tamaño del repositorio (62,6 GB en safetensors), se trata de un transformer decoder-only de gran tamaño, presumiblemente en precisión bf16/fp16, sin indicios de arquitectura MoE ni de mecanismos híbridos SSM. No se especifican número de capas, dimensión oculta, cabezas de atención ni vocabulario.
+
+Tampoco se publican datos sobre el corpus de entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo fases de RLHF, DPO o SFT supervisado. La model card sí menciona el uso de Unsloth para el ajuste fino y la carga en 4 bits, lo que sugiere un entrenamiento eficiente en memoria sobre el modelo base HEQ2.3-Thinking-Final. El autor reconoce un artefacto de entrenamiento heredado del modelo base que provoca alucinación de identidad (mención indebida del nombre del entrenador) en aproximadamente el 8 % de las respuestas, lo que apunta a una sobreajuste sobre datos con marcas de identidad del creador.
 
 ## Capacidades
 
-- Generación de texto y conversación: el modelo está etiquetado como "conversational", lo que indica su aptitud para diálogos multi-turno.
-- Procesamiento multimodal: el pipeline image-text-to-text sugiere que puede recibir imágenes como entrada y generar texto relacionado, aunque no se detallan las tareas específicas (descripción de imágenes, VQA, etc.).
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo se declara inglés (en).
-- Modo de pensamiento (thinking): el nombre del modelo incluye "Thinking", lo que podría indicar un modo de razonamiento extendido, pero no hay confirmación técnica.
+- Generación de código en múltiples lenguajes de programación, con calidad autoevaluada por el autor en torno a 7,5/10.
+- Razonamiento lógico y resolución de problemas técnicos, con un modo de "thinking" implícito en el nombre del modelo y en la familia base.
+- Combinación de código y explicación técnica cuando el prompt está bien estructurado.
+- Ejecución de tareas técnicas multi-paso descritas en lenguaje natural.
+- Conversación técnica en inglés y árabe, con calidad fuertemente dependiente de la claridad del prompt.
+- Soporte de tool calling / function calling: no documentado en la información disponible.
+- Capacidades de agente autónomo: no documentadas.
+- Capacidades de visión: el pipeline declarado es image-text-to-text, pero la model card no describe ni demuestra entrada de imágenes; debe considerarse no verificado.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-Dado que la información pública es escasa, los siguientes casos de uso son hipotéticos y basados en las características declaradas (multimodal, conversacional, 31B parámetros). Se recomienda validar el modelo antes de usarlo en producción.
-
-- Asistente virtual multimodal: el modelo podría integrarse en chatbots que necesiten interpretar imágenes enviadas por usuarios (por ejemplo, fotografías de productos o capturas de pantalla) y responder con texto. Su tamaño de 31B permite razonamiento complejo, aunque requeriría hardware potente.
-- Generación de descripciones de imágenes: al ser image-text-to-text, podría utilizarse para automatizar la creación de textos alternativos (alt text) en plataformas de contenido, mejorando la accesibilidad.
-- Análisis de documentos escaneados: combinando OCR con el modelo, se podría extraer información de documentos con formato visual y generar resúmenes o respuestas a preguntas específicas.
-- Soporte técnico con contexto visual: en entornos de atención al cliente, el modelo podría recibir capturas de pantalla de errores o configuraciones y ofrecer soluciones paso a paso.
-- Educación interactiva: podría usarse en aplicaciones educativas donde los estudiantes suban imágenes de problemas (matemáticas, diagramas) y el modelo explique la solución.
-- Moderación de contenido visual: aunque no está confirmado, un modelo multimodal podría ayudar a clasificar imágenes y generar informes textuales, pero esto requeriría fine-tuning adicional.
+- Asistente de programación en IDE: el modelo puede generar funciones completas y explicar su lógica cuando se le proporciona contexto de código y una instrucción explícita; su orientación a código lo hace adecuado para autocompletado y generación de snippets en entornos de desarrollo.
+- Generación de scripts de integración con bases de datos y APIs: el ejemplo de la model card (conexión a MongoDB y recuperación de usuarios en Python) ilustra el tipo de tarea para el que fue ajustado, como la escritura de conectores, clientes HTTP y capas de acceso a datos.
+- Explicación de código heredado: dado un fragmento de código y una pregunta concreta, el modelo puede describir el flujo de control y señalar posibles errores, siempre que el prompt sea específico.
+- Prototipado rápido de utilidades de línea de comandos: generación de scripts de automatización, parseo de ficheros y transformación de datos en tareas de un solo paso.
+- Traducción técnica bidireccional árabe-inglés en contextos de documentación de software, aprovechando el soporte declarado de ambos idiomas.
+- Tutoría de ejercicios de programación y algoritmia: el modelo puede proponer soluciones y explicar la complejidad, útil en entornos educativos con revisión humana posterior.
+- Generación de pruebas unitarias a partir de una función dada, como paso previo a su integración en un pipeline de CI, con validación obligatoria de los tests generados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre MMLU, HumanEval, GSM8K ni otras evaluaciones estándar. Tampoco se comparan con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica aportada por el autor es una puntuación subjetiva de calidad de código de aproximadamente 7,5/10, sin metodología, conjunto de evaluación ni comparación con otros modelos. No debe interpretarse como equivalente a HumanEval, MBPP, MMLU, GSM8K ni a ninguna otra métrica estandarizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 31.27B parámetros en FP16, se necesitan aproximadamente 62.5 GB solo para los pesos. En BF16, similar. Para inferencia con cuantización (por ejemplo, 8 bits o 4 bits), la VRAM podría reducirse a ~32 GB (8 bits) o ~16 GB (4 bits), pero no se proporcionan cuantizaciones oficiales.
-- GPU recomendadas: para ejecutar el modelo en FP16 sin cuantizar, se requiere una GPU con al menos 80 GB de VRAM, como una NVIDIA A100 (80GB) o H100 (80GB). Con cuantización de 8 bits, una RTX 4090 (24GB) no sería suficiente; se necesitaría al menos una A6000 (48GB) o similar. Con 4 bits, podría caber en una RTX 4090, pero no hay garantía de calidad.
-- Si cabe en consumer GPU: solo con cuantización agresiva (4 bits) y posiblemente con técnicas de offloading a CPU, pero no es recomendable para producción.
-- Opciones de despliegue: al ser un modelo de transformers, se puede servir con vLLM, TGI (Text Generation Inference) o llama.cpp (si se convierte a GGUF). No se indica compatibilidad con Ollama, pero sería posible tras conversión.
-- Latencia y throughput: no disponible. Dado el tamaño, se espera una latencia alta en GPUs de consumo y un throughput moderado en GPUs de datacenter.
+- VRAM estimada para inferencia en bf16/fp16: en torno a 62-64 GB solo para los pesos, más overhead de activaciones y caché KV; se requieren GPUs de 80 GB (A100 80GB, H100 80GB) o sharding multi-GPU.
+- VRAM estimada en cuantización 4-bit: aproximadamente 17-20 GB para los pesos, más overhead; cabe en una RTX 4090 (24 GB) o RTX 3090 (24 GB) con margen ajustado y contexto moderado.
+- Cuantización 8-bit: en torno a 33-35 GB, requiere A100 40GB o dos GPUs consumer de 24 GB.
+- GPUs recomendadas: A100 80GB o H100 para precisión completa; RTX 4090 / 3090 para 4-bit.
+- Despliegue: transformers con `load_in_4bit` y Unsloth según la model card; vLLM, TGI, llama.cpp y Ollama no están documentados para este modelo, y la ausencia de pesos GGUF publicados limita el uso directo en llama.cpp/Ollama sin conversión propia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo se basa en Gemma 4, pero no hay datos públicos sobre su rendimiento frente a otros modelos de tamaño similar (por ejemplo, Llama 3.1 30B, Mixtral 8x22B, Qwen 2.5 32B). Se recomienda consultar benchmarks independientes antes de elegir este modelo frente a alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| HEQ2.3-Thinking-HM.1 | 31,27 B | no disponible | Apache 2.0 | Hugging Face, 56 descargas | Fine-tune comunitario sin benchmarks publicados |
+| Gemma 2 27B (referencia de familia) | 27 B | 8K tokens (modelo original) | Gemma Terms of Use | Amplia, ecosistema maduro | No es el mismo modelo base; se incluye solo como referencia de tamaño y familia |
+| Qwen2.5-Coder 32B | 32,5 B | 128K tokens | Apache 2.0 | Muy amplia, benchmarks publicados | Especializado en código con evaluaciones HumanEval/MBPP verificables |
+| DeepSeek-Coder-V2-Lite | 15,7 B (2,4 B activos, MoE) | 128K tokens | DeepSeek License | Amplia | Menor tamaño, benchmarks publicados, licencia con restricciones |
+
+La comparación directa es difícil: el modelo de Hothaifa no publica contexto, benchmarks ni detalles de entrenamiento, y su licencia Apache 2.0 es más permisiva que la de Gemma, pero la falta de evaluación verificable impide situarlo con rigor frente a alternativas consolidadas.
 
 ## Limitaciones y advertencias
 
-- Falta de validación externa: el modelo tiene 0 descargas y 0 likes, por lo que no ha sido probado por la comunidad. Su rendimiento real es desconocido.
-- Documentación insuficiente: la model card no proporciona detalles sobre arquitectura, datos de entrenamiento, contexto máximo ni capacidades específicas. Esto dificulta su evaluación y despliegue seguro.
-- Sesgos y alucinaciones: al ser un finetune sin información sobre el dataset, no se pueden descartar sesgos heredados del modelo base o del proceso de ajuste. El riesgo de alucinación es inherente a los LLM y no se ha mitigado de forma documentada.
-- Limitaciones de idioma: solo se declara inglés, por lo que su uso en otros idiomas podría degradar la calidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe mantener la atribución y no se otorgan garantías. No hay restricciones adicionales conocidas.
-- Compatibilidad de producción: al no haber cuantizaciones oficiales ni benchmarks, no se recomienda su uso en entornos críticos sin una evaluación exhaustiva previa.
+- Alucinación de identidad declarada por el autor: en aproximadamente el 8 % de las respuestas el modelo puede mencionar el nombre del entrenador en contextos inapropiados, lo que invalida su uso sin filtros en aplicaciones orientadas al usuario final.
+- Sensibilidad extrema al prompt: la calidad conversacional se degrada con instrucciones vagas, aunque el autor afirma que la capacidad de código se mantiene.
+- Ausencia total de benchmarks publicados: no hay evidencia reproducible de rendimiento en código, matemáticas o razonamiento.
+- Contexto no documentado: se desconoce la ventana máxima, lo que impide planificar tareas de contexto largo.
+- Idiomas: la metadata de Hugging Face solo lista inglés, pese a que la model card declara árabe; el soporte real de otros idiomas no está verificado.
+- Capacidad multimodal no verificada: el pipeline image-text-to-text sugiere visión, pero no hay documentación ni ejemplos que la respalden.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base HEQ2.3-Thinking-Final podría arrastrar condiciones adicionales no aclaradas por el autor; conviene revisar la cadena de licencias antes de desplegar.
+- Modelo comunitario con tracción mínima (56 descargas, 0 likes) y sin mantenimiento documentado más allá de la actualización de noviembre de 2026.
+- No se han publicado pesos GGUF ni artefactos para vLLM/TGI, lo que obliga a conversión propia para despliegues optimizados.
+- Riesgo de sesgos: no evaluado; el corpus de entrenamiento es desconocido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Hothaifa/HEQ2.3-Thinking-HM.1
+- Modelo en Hugging Face: https://huggingface.co/Hothaifa/HEQ2.3-Thinking-HM.1
 - Modelo base: https://huggingface.co/Hothaifa/HEQ2.3-Thinking-Final
-- Unsloth (librería de entrenamiento): https://github.com/unslothai/unsloth
-- TRL (librería de Hugging Face): https://github.com/huggingface/trl
+- Perfil del autor: https://huggingface.co/Hothaifa
+- Unsloth (herramienta de ajuste fino citada): https://github.com/unslothai/unsloth
+- Paper, blog o demo oficial: no disponibles

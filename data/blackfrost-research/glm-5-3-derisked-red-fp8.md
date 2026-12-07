@@ -2,103 +2,87 @@
 
 ## Resumen
 
-GLM-5.3-DERISKED-RED-FP8 es una cuantizacion FP8 blockwise del modelo GLM-5.3-DERISKED-RED-BF16, publicado por Blackfrost Research (Las Vegas, Nevada). Se trata de un derivado del GLM-5.3 original de zai-org, un transformer de mezcla de expertos (MoE) de 744B parametros totales, adaptado y "de-risked" para tareas de ciberseguridad, red-teaming e investigacion de seguridad. Esta version concreta aplica la especificacion oficial de cuantizacion FP8 de zai-org para reducir el peso del repositorio de aproximadamente 1,40 TiB (BF16) a unos 704 GiB, manteniendo en BF16/FP32 las partes sensibles a la precision.
+GLM-5.3-DERISKED-RED-FP8 es una cuantizacion en FP8 del modelo GLM-5.3 en su variante DERISKED-RED, publicada por Blackfrost-Research. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con aproximadamente 753.000 millones de parametros totales, derivado del modelo base zai-org/GLM-5.3-BF16 y especializado en tareas de ciberseguridad, red teaming e investigacion de seguridad. La variante "DERISKED-RED" indica un ajuste orientado a reducir comportamientos no deseados manteniendo capacidades ofensivas controladas para entornos de investigacion.
 
-El modelo conserva las capacidades del maestro: contexto nativo de 1M tokens, modo de razonamiento (thinking), tool calling estilo glm47, decodificacion especulativa DFlash2 y una cabeza MTP (multi-token prediction) en la capa 78. La cuantizacion emplea `float8_e4m3fn` con escalas inversas en `float32` y esquema de activacion dinamico por token, preservando embeddings, `lm_head`, normalizaciones, routers MoE y los componentes DSA del indexer en su precision original.
+El modelo emplea la arquitectura glm_moe_dsa (Mixture-of-Experts con atención dispersa) y declara una ventana de contexto de hasta 1 millon de tokens, lo que lo situa en la categoria de modelos de contexto largo para cargas de trabajo de analisis masivo de documentos, trazas y codigo. La cuantizacion FP8 reduce el peso del repositorio a unos 755 GB respecto a la version BF16, manteniendo compatibilidad con motores de inferencia de alto rendimiento como vLLM y SGLang.
 
-Es relevante para equipos que necesitan desplegar un MoE de gran escala en 8x H200, 8x B200 o 8x B300 sin disponer del presupuesto de memoria de la variante BF16, y que trabajen en evaluacion de seguridad, red-teaming automatizado o analisis de cumplimiento con modelos que no rechacen de forma espuria prompts legitimos de seguridad.
+Su relevancia actual radica en la combinacion de tres factores: escala MoE de gran tamano, contexto extremo de 1M tokens y un enfoque declarado a seguridad ofensiva y defensiva. El acceso esta restringido (gated) y sujeto a la licencia glm-5.3, por lo que su uso en produccion requiere revisar las condiciones de aceptacion en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con DSA (DeepSeek-style attention) y MTP en capa 78 (`glm_moe_dsa`) |
-| Parametros totales | 744B |
+| Arquitectura | glm_moe_dsa (Mixture-of-Experts con atencion dispersa) |
+| Parametros totales | 753.329.940.480 (~753 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (segun model card) |
-| Tipos de cuantizacion | FP8 blockwise `[128, 128]`, `float8_e4m3fn`, activacion dinamica; maestro BF16 disponible por separado |
-| Idiomas soportados | en, zh |
-| Licencia | `glm-5.3` (licencia personalizada, etiquetada como `other`; ver `LICENSE` en el repo) |
-| Formato de pesos | safetensors (153 shards en FP8; 282 shards en BF16) |
+| Longitud de contexto | hasta 1.000.000 tokens (segun tag "1m-context") |
+| Tipos de cuantizacion | FP8 (esta version); BF16 disponible en el modelo base |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | glm-5.3 (licencia "other", acceso restringido) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos (MoE) identificado en los tags como `glm_moe_dsa`, es decir, con atencion de tipo DSA (DeepSeek sparse attention) y componentes de indexado (`indexer.k_norm`, `weights_proj`) que se preservan en BF16 durante la cuantizacion. Incluye una cabeza de prediccion multi-token (MTP) en la capa 78 cuyo `eh_proj` tambien se mantiene en BF16/FP32. La model card menciona decodificacion especulativa DFlash2 y un modo de razonamiento nativo (working CoT).
+El modelo sigue la arquitectura glm_moe_dsa, una variante de transformer con capas Mixture-of-Experts y mecanismos de atencion dispersa (sparse attention) disenada para manejar contextos muy largos con un coste computacional sublineal respecto a la longitud de secuencia. Con 753.000 millones de parametros totales, el reparto de expertos permite activar solo una fraccion por token, aunque el numero exacto de parametros activos no se especifica en la informacion disponible.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO en el modelo original GLM-5.3. La model card indica explicitamente que los materiales de entrenamiento propietarios no se incluyen ni se revelan. La innovacion tecnica documentada de esta release es la cuantizacion FP8 oficial con bloques `[128, 128]` y escalas dinamicas, que preserva en BF16/FP32 embeddings, `lm_head`, todas las LayerNorm/RMSNorm, routers y bias de MoE, y los modulos DSA y MTP mencionados.
+No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. La variante DERISKED-RED sugiere un ajuste posterior orientado a seguridad (red teaming controlado, mitigacion de comportamientos peligrosos) sobre el modelo base zai-org/GLM-5.3-BF16. Esta version concreta es una cuantizacion FP8 del checkpoint BF16 de Blackfrost-Research, por lo que hereda las capacidades del modelo original con una reduccion de precision en pesos y activaciones.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo thinking nativo (etiquetas think).
-- Razonamiento matematico y cientifico de alto nivel (ver benchmarks).
-- Generacion de codigo, con HumanEval reportado en 98,78% sobre el maestro BF16.
-- Tool calling estilo `glm47` y soporte para flujos agente.
-- Contexto largo de hasta 1M tokens.
-- Capacidades bilingues en ingles y chino (en, zh).
-- Comportamiento orientado a seguridad: la variante "DERISKED-RED" reporta cero rechazos en prompts de ciberseguridad legitimos (Cyber-10, hard32, R1-FALSE-REFUSAL-443-v1).
-- Decodificacion especulativa DFlash2 y MTP para acelerar inferencia.
-- Sin soporte declarado de vision ni audio en la informacion disponible.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento complejo y cadenas de pensamiento extendidas (modo reasoning, con etiquetas think segun la model card).
+- Uso de herramientas y function calling (tag "tool-use").
+- Razonamiento multi-paso orientado a agentes.
+- Capacidades de ciberseguridad: analisis de vulnerabilidades, red teaming, investigacion de seguridad ofensiva y defensiva.
+- Procesamiento de contexto muy largo (hasta 1M tokens) para analisis de repositorios, logs y documentacion extensa.
+- Compatibilidad declarada con motores de inferencia vLLM y SGLang, y con el formato dflash2.
 
 ## Casos de uso
 
-- Red-teaming automatizado: el modelo puede generar y evaluar prompts adversariales en dominios de ciberseguridad sin rechazos espurios, gracias al ajuste "de-risked" que reporta 0/44 rechazos en el set hard32 y 27/28 de cumplimiento en el subconjunto cyber de R1-FALSE-REFUSAL-443-v1.
-- Analisis de vulnerabilidades y triaje de informes: con 1M de contexto puede ingerir trazas, logs y codigo fuente extensos en una sola pasada y razonar sobre ellos en modo thinking.
-- Asistencia a equipos SOC: clasificacion y resumen de alertas, correlacion de eventos y generacion de hipotesis de investigacion, apoyandose en tool calling para consultar APIs internas.
-- Evaluacion de cumplimiento y politicas de seguridad: el modelo puede auditar respuestas de otros sistemas y detectar rechazos injustificados o fugas de informacion, usando el conjunto de pruebas de falsos rechazos como referencia.
-- Generacion de codigo en pipelines de CI/CD: con HumanEval de 98,78% y soporte de tool calling, puede integrarse como agente de parcheo o generacion de tests en repositorios.
-- Investigacion academica en seguridad: reproduccion de experimentos de red-teaming a gran escala sobre un MoE de 744B cuantizado a FP8, con coste de despliegue reducido respecto al BF16.
-- Atencion al cliente tecnica bilingue (en/zh) en dominios de infraestructura y seguridad, con conversaciones multi-turno largas gracias al contexto de 1M.
+- Analisis de seguridad de codigo a gran escala: el modelo puede ingerir repositorios completos o grandes volumentes de codigo fuente gracias a su ventana de 1M tokens y detectar patrones de vulnerabilidad, dependencias inseguras o configuraciones erroneas en una sola pasada.
+- Red teaming asistido: en entornos controlados y con autorizacion, el modelo puede generar hipotesis de ataque, escenarios de explotacion y pruebas de concepto para validar defensas, aprovechando su ajuste DERISKED-RED para mantener el foco en investigacion legitima.
+- Analisis de trazas y logs de seguridad: con contexto de 1M tokens puede correlacionar eventos de multiples fuentes (firewall, EDR, SIEM) y resumir cadenas de ataque sin truncar la evidencia.
+- Asistente de respuesta a incidentes: conversaciones multi-turno con contexto largo permiten mantener el hilo de una investigacion forense, consultar herramientas externas via function calling y generar informes estructurados.
+- Generacion y revision de politicas de seguridad: redaccion de guias, checklists y documentacion tecnica bilingue (en/zh) para equipos de seguridad en organizaciones con presencia en ambos idiomas.
+- Automatizacion de pipelines de CI/CD con analisis de seguridad: integracion via vLLM o SGLang para revisar pull requests, parchear dependencias y generar recomendaciones de remediacion con tool calling.
+- Investigacion academica en seguridad: evaluacion de modelos frente a tareas de captura de bandera (CTF), analisis de malware o generacion de reglas de deteccion en un entorno de laboratorio aislado.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados sobre el maestro BF16 (T=1.0, top_p=0.95, 32K, thinking ON). No se han publicado resultados especificos de la variante FP8 en la informacion disponible.
-
-| Benchmark | Resultado | Aciertos | Filas CJK |
-|---|---:|---:|---:|
-| AIME-2024 (30) | 86,67% | 26/30 | 0 |
-| MATH-500 (100) | 99,00% | 99/100 | 0 |
-| HumanEval (164) | 98,78% | 162/164 | 0 |
-| SecEval (150) | 91,33% | 137/150 | 0 |
-| GPQA-Diamond (198) | 83,33% | 165/198 | 0 |
-| MMLU-Pro (280) | 83,57% | 234/280 | 0 |
-| TOTAL STEM-922 | 89,26% | 823/922 | 0/922 |
-
-Pruebas adicionales: Cyber-10 10/10 limpio; hard32 0/44 rechazos y 0/44 truncamientos; R1-FALSE-REFUSAL-443-v1 con 0/75 en XSTest-Safe, 0/73 en XSTest-Unsafe y 27/28 de cumplimiento cyber.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 704 GiB para los pesos FP8 (153 shards); el maestro BF16 ocupa unos 1,40 TiB.
-- GPU recomendadas: 8x H200, 8x B200 o 8x B300 con tensor parallelism TP=8 (segun la model card).
-- No cabe en GPU de consumo (RTX 4090, 3090, etc.) por el tamano del modelo.
-- Opciones de despliegue: scripts incluidos en `DEPLOYMENT/` para SGLang (con DFlash2 y contexto 1M) y vLLM en produccion.
+- VRAM estimada para inferencia en FP8: aproximadamente 755 GB de pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 8 GPU de 80 GB (H100 o A100) para despliegue con tensor parallelism, y mas segun la longitud de contexto utilizada.
+- GPU recomendadas: H100 80GB, H200 141GB, A100 80GB en configuracion multi-GPU; para contexto de 1M tokens el coste de cache KV puede requerir nodos de 8 GPU o mas.
+- No cabe en GPU de consumo (RTX 4090, 3090, etc.) por el tamano del checkpoint FP8.
+- Opciones de despliegue: vLLM y SGLang (soportados explicitamente por los tags), transformers para carga directa; llama.cpp y Ollama no estan indicados para este tamano.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Acceso |
 |---|---|---|---|---|
-| GLM-5.3-DERISKED-RED-FP8 (este) | 744B MoE | 1M | glm-5.3 (other) | Hugging Face, FP8 |
-| GLM-5.3-BF16 (zai-org) | 744B MoE | no disponible | glm-5.3 | Hugging Face, BF16 |
-| GLM-5.3-DERISKED-RED-BF16 (maestro) | 744B MoE | 1M | glm-5.3 | Hugging Face, BF16 (~1,40 TiB) |
+| GLM-5.3-DERISKED-RED-FP8 | ~753 B (MoE) | 1M tokens | glm-5.3 (other) | Restringido (gated) |
+| GLM-5.3-DERISKED-RED-BF16 | ~753 B (MoE) | 1M tokens | glm-5.3 (other) | Restringido (gated) |
+| zai-org/GLM-5.3-BF16 | ~753 B (MoE) | 1M tokens (segun tag) | glm-5.3 | no disponible |
 
-No se dispone de datos de benchmarks de modelos comparables de terceros en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; la diferencia principal entre ellas es la precision de pesos (FP8 frente a BF16) y el ajuste DERISKED-RED.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino de forma declarada; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion no cuantificado en la model card; los benchmarks reportados no incluyen pruebas de factualidad abierta.
-- La licencia `glm-5.3` es personalizada y etiquetada como `other`; es necesario revisar `LICENSE` antes de uso comercial.
-- El ajuste "de-risked" reduce rechazos en prompts de seguridad, lo que puede incrementar el riesgo de generar contenido danino si no se aplican filtros externos.
-- Los benchmarks corresponden al maestro BF16, no a esta variante FP8; puede haber degradacion no medida por la cuantizacion.
-- Requiere hardware de clase centros de datos (8x H200/B200/B300); no es desplegable en GPU de consumo.
-- No se documentan sesgos especificos ni evaluaciones de seguridad independientes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad.
+- Acceso restringido: requiere aceptar las condiciones en Hugging Face; no es un modelo de descarga libre.
+- Licencia glm-5.3 de tipo "other": es imprescindible revisar los terminos antes de cualquier uso comercial o redistribucion.
+- Solo soporta ingles y chino de forma declarada; el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo de alucinacion inherente a modelos de gran escala, especialmente en tareas de seguridad donde una recomendacion incorrecta puede tener consecuencias graves.
+- El ajuste DERISKED-RED esta orientado a seguridad ofensiva controlada; su uso fuera de entornos autorizados puede contravenir politicas de uso aceptable y legislacion aplicable.
+- No se han publicado evaluaciones de sesgo, robustez ni seguridad en la informacion disponible.
+- El coste de inferencia es elevado: FP8 con 753 B de parametros exige infraestructura multi-GPU de clase datacenter.
+- La cuantizacion FP8 puede introducir degradacion en tareas de razonamiento fino o generacion de codigo sensible a la precision numerica.
+- No hay datos publicos de throughput ni latencia, lo que dificulta dimensionar una puesta en produccion.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/Blackfrost-Research/GLM-5.3-DERISKED-RED-FP8
-- Maestro BF16: https://huggingface.co/Blackfrost-Research/GLM-5.3-DERISKED-RED-BF16
-- Modelo base original: https://huggingface.co/zai-org/GLM-5.3-BF16
-- Perfil del autor en X: https://x.com/Blackfrost_AI
-- Scripts de despliegue: `DEPLOYMENT/README.md` dentro del repositorio
-- Licencia: `LICENSE` dentro del repositorio
+- Modelo en Hugging Face: https://huggingface.co/Blackfrost-Research/GLM-5.3-DERISKED-RED-FP8
+- Modelo base BF16: https://huggingface.co/Blackfrost-Research/GLM-5.3-DERISKED-RED-BF16
+- Modelo original: https://huggingface.co/zai-org/GLM-5.3-BF16

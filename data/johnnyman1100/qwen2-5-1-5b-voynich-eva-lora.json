@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.com/?hl=fr",
-      "snippet": "La saisie vocale n'est pas compatible avec ce navigateur Traduire avec la voix Activer l'écriture manuscriteSélectionner un outil de …"
-    },
-    {
-      "title": "DeepL Traducteur | Le meilleur traducteur au monde",
-      "url": "https://www.deepl.com/fr/translator",
-      "snippet": "Écrivez ou collez votre texte ici. Pour traduire des fichiers PDF, Word (.docx) ou Powerpoint (.pptx), déposez-les directement dans …"
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/",
-      "snippet": "La saisie vocale n'est pas compatible avec ce navigateur Traduire avec la voix Activer l'écriture manuscriteSélectionner un outil de …"
-    },
-    {
-      "title": "Reverso | Traduction gratuite, dictionnaire",
-      "url": "https://www.reverso.net/traduction-texte",
-      "snippet": "Traduire du texte 28 langues Traduire des documents Word, PDF, PowerPoint, ... NEWVocabulaire Voir mots sauvegardés, …"
-    },
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.ca/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    }
-  ]
+  "sources": []
 }

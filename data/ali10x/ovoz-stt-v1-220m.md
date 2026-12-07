@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Ovoz STT v1 220M es un modelo de reconocimiento automatico del habla (ASR) especializado en uzbeko, desarrollado por ali10x bajo la marca OvozAI. Se construye mediante fine-tuning del modelo GigaAM Multilingual 220M de ai-sage, un modelo CTC de la familia GigaAM (GigaChat Team), sobre aproximadamente 1.600 horas de audio en uzbeko. El resultado es un sistema que transcribe uzbeko en escritura latina, con mayusculas y puntuacion, y que se distribuye tanto en formato PyTorch como en ONNX, incluyendo una variante cuantizada a 8 bits que se ejecuta en el navegador.
+Ovoz STT v1 220M es un modelo de reconocimiento automatico del habla (ASR) especializado en uzbek, desarrollado por OvozAI. Se trata de un ajuste fino del modelo GigaAM Multilingual 220M de ai-sage, que emplea una arquitectura CTC (Connectionist Temporal Classification) sobre un encoder tipo transformer. El modelo transcribe audio en uzbek escribiendo en alfabeto latino, con mayusculas y puntuacion, y es el mismo que ejecuta la demo web de OvozAI en formato ONNX de 8 bits.
 
-El modelo aborda un problema concreto: la escasez de sistemas ASR de calidad para uzbeko, una lengua de unos 35 millones de hablantes con recursos limitados en herramientas de voz. Frente al modelo base, Ovoz STT v1 reduce el error de palabra (WER) de forma notable en dominios espontaneos y conversacionales, manteniendo un tamano compacto de 220 millones de parametros que permite inferencia en CPU y en el navegador.
+El modelo resuelve el problema de la transcripcion automatica de uzbek, un idioma con recursos limitados en comparacion con lenguas mayoritarias. El ajuste se realizo sobre aproximadamente 1.600 horas de audio en uzbek, combinando los pesos ajustados al 50/50 con los pesos originales del modelo base y reentrenando la capa de salida. Con 220 millones de parametros, esta pensado para inferencia eficiente, incluso en navegador mediante WebAssembly.
 
-Su relevancia practica radica en la combinacion de licencia Apache-2.0, pesos ONNX ligeros (235 MB en int8) y velocidad de inferencia (62x tiempo real en un Apple M2 Pro), lo que lo hace desplegable en entornos con recursos limitados y en aplicaciones web sin infraestructura GPU dedicada.
+Su relevancia actual radica en que ofrece una mejora sustancial frente al modelo base en dominios dificiles como podcasts y contenido espontaneo (reduccion del WER del 48,3% al 31,5% en podcasts de YouTube), manteniendo un tamano reducido que permite despliegue en entornos con recursos limitados y en el propio navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CTC sobre encoder de la familia GigaAM (transformer, segun modelo base) |
-| Parametros totales | 220M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como contexto de texto; entrenado con clips de hasta 30 s, uso recomendado de hasta ~25 s |
-| Tipos de cuantizacion | float32 (PyTorch y ONNX), int8 (ONNX) |
-| Idiomas soportados | uzbeko (uz) |
-| Licencia | Apache-2.0 (modelo); MIT para el modelo base y `modeling_gigaam.py` |
-| Formato de pesos | safetensors/PyTorch (via transformers) y ONNX (`features.onnx`, `ctc.onnx`, `ctc.int8.onnx`) |
+| Arquitectura | Encoder transformer con cabecera CTC (basado en GigaAM Multilingual) |
+| Parametros totales | 220 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana fija; entrenado con clips de hasta 30 s, recomendado procesar fragmentos de hasta ~25 s |
+| Tipos de cuantizacion | 8 bits (ONNX int8); pesos PyTorch en precision original |
+| Idiomas soportados | Uzbek (uz) |
+| Licencia | Apache-2.0 (modelo base y `modeling_gigaam.py` bajo MIT) |
+| Formato de pesos | PyTorch (safetensors/bin via transformers) y ONNX (features.onnx, ctc.onnx, ctc.int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura CTC sobre el encoder de GigaAM Multilingual 220M. La salida es una secuencia de log-probabilidades sobre un vocabulario de 59 caracteres mas el token blank de CTC (indice 59), que se decodifica de forma greedy: argmax por paso, fusion de repeticiones y eliminacion del blank. El frontend de caracteristicas (`features.onnx`) produce 64 dimensiones por frame a partir de audio mono a 16 kHz.
+El modelo parte de GigaAM Multilingual 220M, un sistema ASR con encoder transformer y decodificacion CTC. La salida consta de 60 clases: 59 caracteres del alfabeto uzbeko en latin mas el token blank de CTC en el indice 59. El pipeline se divide en dos etapas ONNX: un extractor de caracteristicas (`features.onnx`, 0,5 MB) que convierte audio float32 a 16 kHz mono en features de 64 dimensiones, y el modelo CTC propiamente dicho (`ctc.onnx`, 885 MB; version int8 de 235 MB).
 
-El entrenamiento consistio en un fine-tuning sobre aproximadamente 1.600 horas de voz en uzbeko, seguido de un promediado 50/50 con los pesos publicados del modelo base y un reentrenamiento de la capa de salida. No se especifican en la informacion disponible detalles sobre el dataset (composicion, hablantes, dominios), el uso de RLHF/DPO ni innovaciones adicionales mas alla del esquema CTC y la exportacion ONNX optimizada para navegador.
+El ajuste fino se realizo sobre aproximadamente 1.600 horas de habla en uzbek. El proceso consistio en promediar al 50/50 los pesos ajustados con los pesos originales del modelo base y posteriormente reentrenar la capa de salida. No se menciona en la informacion disponible el uso de RLHF ni DPO, lo cual es coherente con un modelo ASR basado en CTC. La decodificacion es greedy: argmax por paso, fusion de repeticiones y eliminacion del blank. El modelo fue entrenado con clips de hasta 30 segundos, y la memoria de atencion crece con el cuadrado de la longitud, por lo que se recomienda cortar grabaciones largas en pausas.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en uzbeko con escritura latina, mayusculas y puntuacion.
-- Decodificacion CTC greedy sobre vocabulario de 59 caracteres.
-- Inferencia en PyTorch mediante `transformers` con `trust_remote_code=True` y metodo `transcribe`.
-- Inferencia en ONNX, incluyendo variante int8 de 235 MB apta para WebAssembly en navegador.
-- Procesamiento de clips de hasta aproximadamente 25-30 s; se recomienda segmentar grabaciones largas en pausas.
-- Ejecucion en CPU con velocidad de 62x tiempo real en Apple M2 Pro con 4 hilos (nativa) y 13x en Chrome con WebAssembly.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada mas alla del ASR ni modo de razonamiento.
+- Transcripcion de voz a texto en uzbek con salida en alfabeto latino, incluyendo mayusculas y puntuacion.
+- Reconocimiento de habla espontanea y de dominios diversos (podcasts, noticias, contenido tecnologico).
+- Inferencia eficiente en CPU y en navegador mediante ONNX de 8 bits y WebAssembly.
+- Procesamiento de audio a 16 kHz mono con fragmentos de hasta ~25-30 segundos.
+- Decodificacion CTC greedy sin necesidad de modelo de lenguaje externo.
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla del ASR.
 
 ## Casos de uso
 
-- Transcripcion de podcasts y contenido de YouTube en uzbeko: el modelo muestra mejoras marcadas en dominios conversacionales (WER de 31,5 % en podcasts frente a 48,3 % del base), por lo que es adecuado para generar subtitulos y transcripciones de material espontaneo.
-- Subtitulado de noticias y contenido informativo: con un WER de 12,3 % en YouTube news, permite generar subtitulos con calidad utilizable en produccion para medios en uzbeko.
-- Aplicaciones web de dictado en el navegador: la variante ONNX int8 (235 MB) se ejecuta en Chrome via WebAssembly a 13x tiempo real, lo que habilita dictado o busqueda por voz sin backend.
-- Atencion al cliente por voz: la transcripcion de llamadas en uzbeko permite alimentar sistemas de analisis de conversaciones o enrutamiento automatico, segmentando el audio en clips de hasta 25 s.
-- Documentacion clinica o legal dictada: el modelo transcribe con mayusculas y puntuacion, lo que reduce el post-procesado necesario para integrar el texto en sistemas de registro.
-- Investigacion linguistica y creacion de corpus: permite transcribir grandes volumenes de audio en uzbeko a bajo coste, dado que corre en CPU y con licencia permisiva.
-- Integracion en pipelines de accesibilidad: generacion de subtitulos en directo o diferidos para plataformas de video dirigidas a hablantes de uzbeko.
+- Transcripcion de podcasts en uzbek: el modelo reduce el WER al 31,5% en podcasts de YouTube frente al 48,3% del base, lo que lo hace adecuado para generar transcripciones de contenido conversacional largo dividiendo el audio en fragmentos de 25 segundos.
+- Subtitulado de noticias y videos informativos: con un WER del 12,3% en noticias de YouTube, puede integrarse en pipelines de generacion automatica de subtitulos para medios uzbekos.
+- Transcripcion en el navegador sin servidor: la version ONNX int8 funciona a 13x tiempo real en Chrome con 4 hilos, permitiendo dictado y transcripcion local en aplicaciones web sin enviar audio a la nube.
+- Procesamiento por lotes en servidor: la version nativa int8 alcanza 62x tiempo real en un Apple M2 Pro con 4 hilos, adecuada para transcribir archivos de audio a gran escala en CPU.
+- Accesibilidad y documentacion: conversion de reuniones, entrevistas y material audiovisual en uzbek a texto para archivo y busqueda.
+- Integracion en asistentes de voz y bots: al ser un modelo ligero de 220M, puede formar parte de pipelines de voz en produccion con requisitos de latencia moderados.
+- Investigacion en ASR de bajos recursos: sirve como punto de partida para ajustes en otras lenguas turquicas o para estudiar tecnicas de promediado de pesos y reentrenamiento de capa de salida.
 
 ## Benchmarks y rendimiento
 
-Word error rate (%), texto normalizado (minusculas, sin puntuacion):
+Word error rate (%) con texto normalizado (minusculas, sin puntuacion):
 
-| Sistema | Benchmark | YouTube podcasts | YouTube news | YouTube IT | FLEURS | Common Voice | USC |
+| Modelo | Benchmark uzbeko | YouTube podcasts | YouTube news | YouTube IT | FLEURS | Common Voice | USC |
 |---|---|---|---|---|---|---|---|
-| GigaAM 220M, tal como se publico | 15,3 | 48,3 | 17,3 | 29,5 | 15,2 | 8,9 | 11,3 |
+| GigaAM 220M, original | 15,3 | 48,3 | 17,3 | 29,5 | 15,2 | 8,9 | 11,3 |
 | Ovoz STT v1 220M | 12,0 | 31,5 | 12,3 | 21,1 | 14,9 | 9,3 | 12,3 |
 
-El benchmark principal es el Uzbek Spontaneous Speech ASR Benchmark (311 clips, 2 h). La variante ONNX int8 obtiene 11,85 % en ese benchmark ejecutandose en Chrome.
+El benchmark uzbeko de referencia es el Uzbek Spontaneous Speech ASR Benchmark (311 clips, 2 horas). La version ONNX de 8 bits obtiene un 11,85% en ese benchmark ejecutandose en Chrome. Se observa una ligera degradacion en Common Voice (8,9 a 9,3) y USC (11,3 a 12,3) respecto al modelo base, compensada por mejoras notables en dominios espontaneos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 220M de parametros, la inferencia en float32 requiere aproximadamente 0,9 GB de pesos y en int8 unos 0,24 GB, mas memoria de activaciones.
-- GPU recomendadas: no se especifican; el modelo esta disenado para ejecucion en CPU.
-- Cabe en GPU de consumo: si, por tamano (cualquier GPU con al menos 2 GB de memoria libre en float32, menos en int8).
-- Despliegue: `transformers` (PyTorch, requiere `torch`, `torchaudio`, `hydra-core`, `omegaconf`, `sentencepiece`, `soundfile` y ffmpeg), ONNX Runtime (nativo o WebAssembly en navegador).
-- Latencia y throughput: 62x tiempo real en Apple M2 Pro con 4 hilos (ONNX int8 nativo); 13x en Chrome con WebAssembly y 4 hilos.
+- VRAM estimada: el modelo de 220M en precision completa ocupa aproximadamente 0,9 GB en pesos; la version ONNX int8 pesa 235 MB y puede ejecutarse en CPU sin GPU.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Para mayor throughput, cualquier GPU consumer moderna (RTX 3060 o superior) es mas que suficiente.
+- Cabe en cualquier GPU consumer e incluso en dispositivos de gama baja y en navegador.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (PyTorch), ONNX Runtime (nativo o WebAssembly), y el pipeline de dos etapas features + CTC.
+- Latencia y throughput: 62x tiempo real en Apple M2 Pro con 4 hilos (int8 nativo); 13x tiempo real en Chrome con WebAssembly y 4 hilos.
+- Dependencias PyTorch: transformers, torch, torchaudio, hydra-core, omegaconf, sentencepiece, soundfile y ffmpeg.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | WER benchmark uzbeko |
+| Modelo | Parametros | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ovoz STT v1 220M | 220M | clips hasta ~30 s | uzbeko | Apache-2.0 | 12,0 |
-| GigaAM Multilingual 220M (base) | 220M | clips hasta ~30 s | multilingue | MIT | 15,3 |
-| Otros ASR multilingues (Whisper, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ovoz STT v1 220M | 220M | Uzbek | Apache-2.0 | PyTorch, ONNX | Especializado en uzbek, inferencia en navegador |
+| GigaAM Multilingual 220M | 220M | Multilingue | MIT (modelo base) | PyTorch | Modelo base; peor WER en dominios espontaneos uzbekos |
+| Ovoz STT v1 600M | 600M | Uzbek | No disponible en la informacion | No disponible | Version mayor y mas precisa del mismo autor |
 
-La informacion disponible solo permite comparar de forma directa con el modelo base GigaAM Multilingual 220M, del que Ovoz STT v1 mejora el WER en todos los dominios salvo Common Voice (9,3 frente a 8,9) y USC (12,3 frente a 11,3).
+No se dispone en la informacion proporcionada de datos comparativos con otros sistemas ASR multilingues comerciales o abiertos (por ejemplo, Whisper) para uzbek, por lo que no se incluyen cifras de esos modelos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta uzbeko; no se documenta cobertura de otras lenguas.
-- Entrenado con clips de hasta 30 s; para audio mas largo es necesario segmentar en pausas, ya que la memoria de atencion crece con el cuadrado de la longitud.
-- El WER en dominios espontaneos sigue siendo alto (31,5 % en podcasts), lo que limita su uso en produccion sin revision humana en esos casos.
-- Riesgo de alucinacion y errores en nombres propios, terminos tecnicos y audio con ruido o acentos no representados en el dataset de entrenamiento.
-- No se documentan sesgos especificos ni la composicion del dataset de 1.600 horas, lo que impide evaluar su representatividad.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y `modeling_gigaam.py` estan bajo MIT con atribucion a GigaChat Team; conviene conservar los avisos de licencia.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion externa de la comunidad.
-- No se han publicado datos sobre robustez ante ruido, code-switching ni calidad en hablantes no nativos.
+- Solo soporta uzbek; no es un modelo multilingue a pesar de derivar de un base multilingue.
+- Entrenado con clips de hasta 30 segundos; el rendimiento puede degradarse con audio mas largo sin segmentar, y la memoria de atencion crece con el cuadrado de la longitud.
+- Ligera perdida de precision en Common Voice y USC respecto al modelo base, aunque mejora en dominios espontaneos.
+- Riesgo de alucinacion y errores en audio con ruido, acentos no representados o vocabulario tecnico poco frecuente.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el codigo `modeling_gigaam.py` estan bajo MIT con atribucion a GigaChat Team (2024); conviene conservar los avisos de licencia.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio; conviene revisarlo antes de desplegar en produccion.
+- No se documentan sesgos especificos ni evaluaciones de robustez mas alla de los benchmarks citados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ali10x/ovoz-stt-v1-220m
-- Demo en navegador: https://ovozai.uz/stt-v1
-- Modelo base: https://huggingface.co/ai-sage/GigaAM-Multilingual
-- Benchmark de referencia: https://huggingface.co/datasets/rustam1221/uzbek-asr-benchmark-spontaneous
+- Demo en navegador: https://ovozai.uz/en/stt-v1
+- Blog sobre como se creo: https://ovozai.uz/en/blog/ovoz-stt-v1
+- Modelo mayor (600M): https://huggingface.co/ali10x/ovoz-stt-v1-600m
+- Modelo TTS en uzbek: https://huggingface.co/ali10x/ovoz-tts-v1
+- OvozAI: https://ovozai.uz/en
+- Modelo base GigaAM Multilingual: https://huggingface.co/ai-sage/GigaAM-Multilingual
+- Dataset del benchmark: https://huggingface.co/datasets/rustam1221/uzbek-asr-benchmark-spontaneous

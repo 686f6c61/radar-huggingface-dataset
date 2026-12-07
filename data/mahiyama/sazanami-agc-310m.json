@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 61,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 314611968,
   "parameters_human": "314.6M",
@@ -66,31 +66,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mahiyama/splade-amagasaki-qna-310m at main - Hugging Face",
-      "url": "https://huggingface.co/mahiyama/splade-amagasaki-qna-310m/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "mahiyama (Masayuki Hiyama) - Hugging Face",
-      "url": "https://huggingface.co/mahiyama",
-      "snippet": "mahiyama (Masayuki Hiyama) - Hugging Face ... Search AI"
-    },
-    {
-      "title": "sazanami AI LoRA Model | PixAI",
-      "url": "https://pixai.art/en/model/1940874793592755341",
-      "snippet": "sazanami is an AI LoRA by 水無痕 on PixAI. Try it free."
-    },
-    {
-      "title": "Odyssey AI $310M Series B Amazon World Model Startup 2026",
-      "url": "https://angelinvestorsnetwork.com/venture-capital/odyssey-ai-310m-series-b-amazon-world-model-2026",
-      "snippet": "Odyssey raises $310M Series B at $1.45B backed by Amazon and GV. What world model AI means for accredited investors and how to access pre-IPO AI unicorns."
-    },
-    {
-      "title": "waifu2x",
-      "url": "https://www.waifu2x.net/index.html",
-      "snippet": "2024-02-29: website domain is changed from waifu2x.udp.jp to www.waifu2x.net"
-    }
-  ]
+  "sources": []
 }

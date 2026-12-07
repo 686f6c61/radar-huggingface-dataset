@@ -2,110 +2,108 @@
 
 ## Resumen
 
-`bert-turkish-ttc4900-text-classification` es un modelo de clasificación de texto en turco obtenido mediante fine-tuning de BERTurk (`dbmdz/bert-base-turkish-uncased`) sobre el corpus periodístico TTC4900. Lo publica el usuario melii0239 en Hugging Face como resultado de un trabajo académico de ajuste fino, y resuelve una tarea concreta: asignar una noticia en turco a una de siete categorías (tecnología, economía, salud, política, cultura, deporte y mundo). Su relevancia es práctica: ofrece un clasificador ligero, con licencia MIT y métricas verificables (accuracy de 0,9369 sobre 681 ejemplos de test) que cualquier equipo puede desplegar sin coste de licencia ni infraestructura pesada.
+bert-turkish-ttc4900-text-classification es un modelo de clasificación de texto en turco desarrollado por el usuario melii0239 (Hugging Face), resultado del ajuste fino (fine-tuning) del modelo base dbmdz/bert-base-turkish-uncased (BERTurk) sobre el conjunto de datos TTC4900 de noticias en turco. El modelo clasifica textos en 7 categorías periodísticas: tecnología, economía, salud, política, cultura, deporte y mundo. Se trata de un trabajo académico realizado en el marco de una asignatura universitaria de fine-tuning para clasificación de texto, entrenado en Google Colab con GPU gratuita.
 
-Arquitectónicamente es un transformer encoder de tipo BERT en su variante *uncased* para turco, con 110.622.727 parámetros totales (unos 110,6 M) y un repositorio de 0,4 GB en safetensors. No es un modelo generativo ni conversacional: es una cabeza de clasificación con 7 etiquetas sobre la representación del token `[CLS]`. La longitud de entrada efectiva es de 256 tokens, fijada durante el entrenamiento.
+Arquitectura BERT estándar (encoder transformer bidireccional) con 110.622.727 parámetros totales, derivada de BERTurk base, que emplea un vocabulario y tokenizador específicos para turco. El modelo opera sobre un máximo de 256 tokens de entrada y está diseñado exclusivamente para clasificación de noticias en turco, no para generación de texto ni tareas generativas.
 
-El modelo es relevante ahora porque demuestra que un ajuste fino pequeño y barato (entrenado en GPU gratuita de Google Colab, 4 épocas, 796 pasos totales) sobre un encoder turco bien establecido basta para superar el 93 % de accuracy en clasificación de noticias, lo que lo convierte en una línea base sólida para tareas de enrutado, etiquetado y filtrado de contenido en turco dentro de pipelines de NLP.
+Su relevancia radica en ofrecer un clasificador ligero y de código abierto (licencia MIT) con métricas sólidas en el conjunto de test (accuracy 0,9442, F1 macro 0,9452 sobre 681 ejemplos), útil como referencia para tareas de clasificación de noticias en turco y como ejemplo reproducible de fine-tuning de BERTurk.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (BERTurk, variante *uncased*) con cabeza de clasificación de 7 clases |
+| Arquitectura | BERT (encoder transformer bidireccional) |
 | Parametros totales | 110.622.727 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud máxima usada en entrenamiento; el backbone BERT admite hasta 512) |
-| Tipos de cuantizacion | No disponible (el autor no publica variantes cuantizadas; al ser safetensors fp32/fp16 es convertible a INT8/INT4 con herramientas estándar) |
-| Idiomas soportados | Turco (tr) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (max_length de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
+| Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repositorio de 0,4 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `dbmdz/bert-base-turkish-uncased` (BERTurk), un encoder BERT base adaptado al turco, y le añade una capa de clasificación lineal sobre la representación del token `[CLS]` para 7 etiquetas. El ajuste fino se realizó sobre el dataset `savasy/ttc4900` con partición estratificada 70/15/15 (semilla 42), preprocesamiento específico para turco (sustitución de `_` por espacio, minúsculas conforme a las reglas turcas con `I→ı` e `İ→i`, limpieza de espacios múltiples y eliminación de textos duplicados) y truncado a `max_length=256`.
+El modelo es un BERT base fine-tuneado para clasificación de secuencias. Parte de dbmdz/bert-base-turkish-uncased (BERTurk), un modelo uncased con tokenizador adaptado al turco, y añade una cabeza de clasificación sobre la representación del token [CLS] con 7 clases de salida. La longitud máxima de entrada durante el entrenamiento fue de 256 tokens.
 
-Los hiperparámetros publicados son: 4 épocas, learning rate 2e-05, batch de entrenamiento 16 y de evaluación 32, weight decay 0,01, 79 pasos de warmup, 199 pasos por época y 796 pasos totales, entrenamiento en fp16 con AdamW y scheduler lineal por defecto del `Trainer` de Hugging Face. Se seleccionó el mejor checkpoint por F1 macro (`load_best_model_at_end=True`). No se documenta uso de RLHF, DPO ni destilación; es un ajuste fino supervisado convencional sobre un encoder preentrenado.
+El entrenamiento se realizó sobre el dataset savasy/ttc4900, con una partición estratificada del 70 % para entrenamiento, 15 % para validación y 15 % para test (seed=42). El preprocesado incluyó sustitución de guiones bajos por espacios, conversión a minúsculas según reglas turcas (I→ı, İ→i), limpieza de espacios redundantes y eliminación de textos duplicados. Hiperparámetros: 4 épocas, learning rate 2e-05, batch de entrenamiento 16, batch de evaluación 32, weight decay 0,01, warmup de 79 pasos, 199 pasos por época (796 pasos totales), precisión fp16, optimizador AdamW, scheduler linear, selección del mejor modelo por F1 macro. No se documenta uso de RLHF, DPO ni innovaciones arquitectónicas adicionales.
 
 ## Capacidades
 
-- Clasificación de texto en turco en 7 categorías cerradas: `teknoloji`, `ekonomi`, `saglik`, `siyaset`, `kultur`, `spor`, `dunya`.
-- Etiquetado de noticias y artículos periodísticos con una sola pasada de inferencia (encoder, sin generación).
-- Manejo de entradas de hasta 256 tokens; el texto más largo se trunca y solo se clasifica el primer fragmento.
-- Funciona mejor con texto en minúsculas conforme a las reglas turcas; el autor recomienda normalizar antes de predecir.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo *thinking*.
-- No tiene capacidades multimodales (sin visión ni audio).
-- Multilingüismo: únicamente turco; no se ha evaluado su comportamiento en otros idiomas.
+- Clasificación de texto en turco en 7 categorías de noticias: tecnología, economía, salud, política, cultura, deporte y mundo.
+- Inferencia mediante pipeline de transformers (`text-classification`).
+- Compatible con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
+- No soporta generación de texto, razonamiento multi-paso, código, matemáticas ni visión.
+- No dispone de tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al turco.
+- No dispone de modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Enrutado automático de noticias en redacciones digitales: clasificar cada pieza entrante en una de las 7 secciones para asignarla al editor correspondiente, aprovechando la accuracy del 93,69 % y la velocidad de un encoder de 110 M de parámetros.
-- Moderación y organización de agregadores de contenido turco: etiquetar flujos RSS o scrapers de medios para separar deporte, economía y política antes de indexar o mostrar.
-- Filtrado temático en paneles de monitorización de medios: detectar menciones de temática sanitaria o económica en corpus de noticias y activar alertas por categoría.
-- Etiquetado de datasets para proyectos de NLP en turco: usar el modelo como anotador automático de un corpus no etiquetado y revisar manualmente solo los casos de baja confianza.
-- Clasificación de titulares y resúmenes en aplicaciones móviles de noticias: inferencia en CPU o GPU modesta para personalizar la sección de inicio del usuario.
-- Línea base en investigación académica sobre clasificación de texto en turco: comparar nuevos modelos contra unas métricas publicadas y reproducibles (accuracy, precision, recall y F1 macro y weighted) sobre la partición de test de TTC4900.
-- Prefiltrado en pipelines RAG o de búsqueda: asignar categoría a documentos turcos antes de la recuperación para restringir el espacio de búsqueda por sección.
+- Clasificación automática de noticias en turco: el modelo asigna una de las 7 categorías a titulares o cuerpos de noticia de hasta 256 tokens, adecuado para agregadores y portales de contenido que necesiten etiquetado temático rápido.
+- Enrutamiento de contenido en redacciones: integrado en un CMS, permite dirigir cada noticia al editor o sección correspondiente (deporte, economía, política, etc.) de forma automática.
+- Moderación y organización de archivos periodísticos: clasificación retrospectiva de hemerotecas digitales en turco para facilitar búsquedas por temática.
+- Análisis de tendencias mediáticas: procesar lotes de noticias y contar la distribución de categorías por periodo para estudios de cobertura informativa.
+- Filtrado temático en pipelines de datos: como paso previo en la construcción de datasets específicos (por ejemplo, extraer solo noticias de salud o tecnología) antes de otros procesos de NLP.
+- Prototipado y docencia: modelo ligero (110 M de parámetros) que cabe en GPU de consumo y sirve como referencia reproducible para prácticas de fine-tuning de BERTurk en turco.
+- Clasificación de titulares en aplicaciones de recomendación: etiquetar artículos para sugerir contenido por categoría en aplicaciones móviles o newsletters.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el conjunto de test de TTC4900 (681 ejemplos):
+Resultados del autor sobre el conjunto de test (681 ejemplos):
 
 | Metrica | Macro | Weighted |
 |---|---|---|
-| Accuracy | 0,9369 | 0,9369 |
-| Precision | 0,9389 | 0,9379 |
-| Recall | 0,9384 | 0,9369 |
-| F1-Score | 0,9380 | 0,9367 |
+| Accuracy | 0,9442 | 0,9442 |
+| Precision | 0,9459 | 0,9448 |
+| Recall | 0,9456 | 0,9442 |
+| F1-Score | 0,9452 | 0,9439 |
 
 Resultados por clase:
 
 | Clase | Precision | Recall | F1 | Support |
 |---|---|---|---|---|
-| teknoloji | 0,9271 | 0,9175 | 0,9223 | 97 |
-| ekonomi | 0,8807 | 0,9231 | 0,9014 | 104 |
+| tecnologia | 0,9192 | 0,9381 | 0,9286 | 97 |
+| economia | 0,9057 | 0,9231 | 0,9143 | 104 |
 | saglik | 0,9684 | 0,9684 | 0,9684 | 95 |
-| siyaset | 0,9074 | 0,9423 | 0,9245 | 104 |
-| kultur | 0,9432 | 0,9765 | 0,9595 | 85 |
-| spor | 0,9792 | 0,9895 | 0,9843 | 95 |
-| dunya | 0,9663 | 0,8515 | 0,9053 | 101 |
+| siyaset | 0,9167 | 0,9519 | 0,9340 | 104 |
+| kultur | 0,9651 | 0,9765 | 0,9708 | 85 |
+| spor | 0,9794 | 1,0000 | 0,9896 | 95 |
+| dunya | 0,9667 | 0,8614 | 0,9110 | 101 |
 
 No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp16 para inferencia (modelo de 110,6 M de parámetros, ~0,22 GB en fp16 y ~0,44 GB en fp32), más el overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona sin problema en RTX 3060, RTX 4090, T4, A100 y H100. El propio autor lo entrenó en una GPU gratuita de Google Colab.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Despliegue: `transformers` con `pipeline("text-classification")`, Hugging Face Text Embeddings Inference (el modelo está marcado como `text-embeddings-inference` y `endpoints_compatible`), ONNX Runtime, o exportación a GGUF para llama.cpp/Ollama si se convierte el encoder.
-- Latencia y throughput: no publicados por el autor. Por el tamaño del modelo se espera inferencia en el orden de milisegundos por muestra en GPU y decenas de milisegundos en CPU, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en fp32 (110 M de parámetros) y menos de 0,5 GB en fp16 o cuantización de 8 bits.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 y similares.
+- Cabe holgadamente en GPU de consumo e incluso puede ejecutarse en CPU para lotes pequeños.
+- Opciones de despliegue: transformers (pipeline), text-embeddings-inference, endpoints compatibles; también es viable exportarlo a ONNX o cuantizarlo para CPU.
+- Latencia y throughput: no disponibles en la información proporcionada; por su tamaño, se espera baja latencia en GPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `melii0239/bert-turkish-ttc4900-text-classification` | 110,6 M | 256 tokens | Clasificación de noticias turcas, 7 clases | MIT | Hugging Face |
-| `dbmdz/bert-base-turkish-uncased` (BERTurk) | ~110 M | 512 tokens | Modelo base preentrenado en turco, sin cabeza de clasificación | MIT | Hugging Face |
-| `dbmdz/bert-base-turkish-cased` (BERTurk) | ~110 M | 512 tokens | Modelo base preentrenado en turco, sin cabeza de clasificación | MIT | Hugging Face |
+| bert-turkish-ttc4900-text-classification | 110,6 M | 256 tokens | Clasificación de noticias en turco (7 clases) | MIT | Hugging Face |
+| dbmdz/bert-base-turkish-uncased (BERTurk) | ~110 M | 512 tokens | Modelo base sin ajuste, no clasificador | MIT | Hugging Face |
+| savasy/bert-base-turkish-sentiment-cased | ~110 M | 512 tokens | Análisis de sentimiento en turco | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada; la comparación se limita a parámetros, contexto, tarea y licencia.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce 7 categorías cerradas de noticias; cualquier texto fuera de ese dominio (correo, contratos, redes sociales) puede recibir una etiqueta incorrecta con alta confianza.
-- Entrenado con el lenguaje periodístico de TTC4900 (corpus de la década de 2010); el rendimiento puede degradarse en textos de otros dominios, registros o épocas.
-- Solo se procesan los primeros 256 tokens: la información relevante al final de un artículo largo se descarta.
-- Entrenado en minúsculas; sin normalización turca previa (`I→ı`, `İ→i`) la precisión puede caer.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y etiquetas erróneas en entradas ambiguas o fuera de distribución.
-- No se documenta una evaluación de sesgos; al ser un clasificador temático, puede heredar sesgos de cobertura del corpus periodístico original.
-- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las condiciones del dataset `savasy/ttc4900` y del modelo base BERTurk antes de un despliegue en producción.
-- Modelo de autor individual con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en producción ni mantenimiento continuado.
-- No hay cifras publicadas de latencia ni throughput; deben medirse en el entorno de despliegue real.
+- Solo reconoce 7 categorías de noticias; textos de otras temáticas o dominios recibirán una etiqueta forzada entre esas 7 clases.
+- Entrenado con el lenguaje periodístico de la década de 2010; el rendimiento puede degradarse en textos de otras épocas, registros o dominios.
+- Solo se utilizan los primeros 256 tokens del texto; la información posterior se descarta.
+- Modelo uncased: se recomienda convertir el texto a minúsculas según reglas turcas antes de la inferencia.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos o fuera de distribución.
+- No se documentan sesgos específicos, aunque al derivar de noticias turcas puede reflejar sesgos del corpus original.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del dataset TTC4900 y del modelo base.
+- Modelo de carácter académico con 56 descargas y sin validación externa; para producción conviene evaluarlo sobre datos propios antes de desplegarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/melii0239/bert-turkish-ttc4900-text-classification
-- Modelo base BERTurk: https://huggingface.co/dbmdz/bert-base-turkish-uncased
-- Dataset TTC4900: https://huggingface.co/datasets/savasy/ttc4900
-- Documentación de `pipeline` de transformers: https://huggingface.co/docs/transformers/main_classes/pipelines
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Hugging Face: https://huggingface.co/melii0239/bert-turkish-ttc4900-text-classification
+- Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-uncased
+- Dataset: https://huggingface.co/datasets/savasy/ttc4900

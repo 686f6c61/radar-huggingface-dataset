@@ -5,7 +5,7 @@
   "author": "bamnlp",
   "url": "https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-x-envent-experiencer",
   "created_at": "2026-11-24T03:01:47.000Z",
-  "updated_at": "2026-11-24T03:03:22.000Z",
+  "updated_at": "2026-12-06T08:29:09.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": 184432141,
   "parameters_human": "184.4M",

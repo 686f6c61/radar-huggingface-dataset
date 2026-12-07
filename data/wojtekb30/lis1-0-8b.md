@@ -1,110 +1,109 @@
 # Wojtekb30/LIS1-0.8B
 
 ## Resumen
+LIS1-0.8B es un modelo de segmentación de imágenes por referencia (referring image segmentation) y razonamiento visual desarrollado por Wojtekb30. Forma parte de la familia LIS1 (Linguistic Image Segmenter), construida sobre Qwen3.5 en cinco tamaños (0.8B, 2B, 4B, 9B y 27B). Resuelve el problema de segmentar objetos descritos mediante lenguaje natural, incluidas descripciones funcionales o adivinanzas ("algo que puedes beber"), sin generar tokens de forma autorregresiva.
 
-LIS1-0.8B (Linguistic Image Segmenter 0.8B) es un modelo de segmentación de imágenes por referencia (*referring image segmentation*) desarrollado por Wojtekb30. Forma parte de la familia LIS1, que incluye variantes de 0.8B, 2B, 4B, 9B y 27B construidas sobre Qwen3.5. El modelo resuelve la tarea de generar máscaras pixel-level a partir de consultas en lenguaje natural, incluyendo acertijos funcionales (por ejemplo, "algo que puedes beber" para referirse a un vaso).
+Su principal innovación es que combina el razonamiento y la decodificación de máscaras a nivel de píxel en un único forward pass, aprovechando el Vision Transformer nativo y los estados ocultos del LLM de Qwen3.5. Esto elimina la necesidad de un backbone SAM externo y de la generación autorregresiva de tokens que emplean modelos como LISA, lo que reduce la latencia y el coste computacional.
 
-La innovación principal es que realiza el razonamiento visual y la decodificación de máscaras en un único paso forward, sin generación autorregresiva de tokens y sin encoder SAM externo. Utiliza el Vision Transformer nativo de Qwen3.5 y los estados ocultos del LLM para producir máscaras directamente, lo que reduce la latencia frente a aproximaciones como LISA.
-
-El modelo se distribuye con licencia Apache 2.0, está etiquetado para inglés y su repositorio ocupa aproximadamente 0.1 GB. En el momento de la consulta no registra descargas ni likes en Hugging Face, lo que sugiere un lanzamiento reciente o de baja difusión.
+El modelo se entrenó exclusivamente sobre el dataset RefCOCO (RefCOCO, RefCOCO+ y RefCOCOg) con un 35 % de aumentación sintética de adivinanzas funcionales, y se evaluó zero-shot sobre ReasonSeg. La variante de 0.8B es la más ligera de la familia y está pensada para despliegues con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer + LLM de Qwen3.5 con cabeza de máscaras (no autorregresiva) |
-| Parametros totales | 0.8B (backbone Qwen3.5-0.8B más cabeza de máscaras) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer multimodal sobre Qwen3.5 (ViT nativo + LLM), decodificador de máscaras no autorregresivo en un solo paso |
+| Parametros totales | 0.8B (modelo base Qwen3.5-0.8B más cabeza de máscaras) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | 4-bit y 8-bit (bitsandbytes); bfloat16 completo |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y .pt (PyTorch) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors y .pt; adaptador LoRA PEFT separado |
 
 ## Arquitectura y entrenamiento
+LIS1 se apoya en el modelo base Qwen3.5, que aporta un Vision Transformer nativo y un LLM con atención lineal. Sobre esa base se añade una cabeza de decodificación de máscaras que consume los estados ocultos del LLM y produce máscaras a nivel de píxel en un único forward pass, sin generación autorregresiva de tokens y sin encoder SAM externo. El entrenamiento se realizó exclusivamente sobre el dataset RefCOCO de lichengunc (RefCOCO, RefCOCO+, RefCOCOg), con un 35 % de aumentación sintética de adivinanzas funcionales para dotar al modelo de razonamiento de sentido común.
 
-LIS1 combina el backbone multimodal Qwen3.5 (con su Vision Transformer nativo y el LLM) con una cabeza de decodificación de máscaras entrenada específicamente. A diferencia de LISA, que genera tokens de texto de forma autorregresiva y delega la segmentación a un SAM independiente, LIS1 aprovecha los estados ocultos del LLM en un único forward pass para producir máscaras directamente. El pipeline incluye kernels de atención lineal opcionales (`causal-conv1d`, `flash-linear-attention`) para acelerar en GPU.
-
-El entrenamiento se realizó exclusivamente sobre el dataset RefCOCO de lichengunc, que agrega RefCOCO, RefCOCO+ y RefCOCOg con un 35% de aumento sintético mediante acertijos funcionales. Se ofrecen dos variantes por tamaño: `noLora` (etapa 1, cabeza de máscaras entrenada con el Qwen3.5 base congelado) y `forLora` (etapa 2, cabeza más un adaptador LoRA con r=8 y alpha=16 aplicado solo a las 4 capas superiores del LLM). La evaluación se hizo zero-shot sobre ReasonSeg, sin ver imágenes de entrenamiento de ese benchmark.
+Cada tamaño se distribuye en dos variantes de checkpoint. La variante noLora (etapa 1) entrena solo la cabeza de máscaras con el modelo Qwen3.5 base completamente congelado. La variante forLora (etapa 2) entrena la cabeza de máscaras más un adaptador LoRA ligero de PEFT (r=8, alpha=16) aplicado únicamente a las 4 capas superiores del LLM. La evaluación se realizó zero-shot sobre ReasonSeg, sin que el modelo viera imágenes de entrenamiento de ese benchmark.
 
 ## Capacidades
-
-- Segmentación de imágenes por referencia a partir de consultas en lenguaje natural (etiquetas directas como "toast").
-- Razonamiento de sentido común para resolver acertijos funcionales ("something you can drink").
-- Segmentación multi-consulta simultánea con puntuaciones de confianza por máscara.
-- Decodificación de máscaras pixel-level en un solo paso forward, sin SAM externo.
+- Segmentación de imágenes por referencia a partir de descripciones directas de objetos ("toast", "red sauce").
+- Razonamiento visual de sentido común y resolución de adivinanzas funcionales ("something you can drink").
+- Decodificación de máscaras a nivel de píxel en un solo forward pass, sin generación autorregresiva.
+- Procesamiento de múltiples consultas simultáneas sobre una misma imagen con aislamiento por consulta (isolate_queries).
+- Salida de cajas delimitadoras y máscaras renderizadas con puntuaciones de confianza por consulta.
+- Caché de características visuales (cache_vision) para reutilizar el cómputo del ViT entre consultas.
 - Soporte de cuantización 4-bit y 8-bit para reducir requisitos de memoria.
-- Caché de visión (`cache_vision`) para reutilizar características visuales entre consultas.
-- Aislamiento de consultas (`isolate_queries`) para generar máscaras independientes por query.
-- No dispone de tool calling ni de capacidades de agente multi-paso según la información disponible.
 - Capacidades multilingües limitadas al inglés.
 
 ## Casos de uso
-
-- Anotación semiautomática de datasets de segmentación: el modelo puede generar máscaras a partir de descripciones textuales para preetiquetar imágenes, reduciendo el coste de anotación manual en pipelines de visión por computador.
-- Segmentación en robótica de manipulación: dado un objeto descrito funcionalmente ("algo que puedes beber"), el modelo devuelve la máscara para que el brazo robótico pueda localizarlo y agarrarlo.
-- Edición de imágenes asistida por lenguaje: integrar LIS1 en herramientas de retoque para que el usuario seleccione regiones mediante descripciones naturales sin dibujar polígonos.
-- Análisis de escenas en conducción autónoma o vigilancia: segmentar objetos descritos de forma indirecta permite consultas más flexibles que las clases fijas de un detector tradicional.
-- Moderación de contenido visual: localizar regiones descritas por el moderador ("la zona con texto superpuesto") para aplicar censura o revisión.
-- Asistencia a personas con discapacidad visual: describir verbalmente un objeto y obtener su ubicación precisa en la imagen para guiar la interacción.
-- Procesamiento en tiempo real en dispositivos con GPU de consumo: la variante 0.8B en 4-bit cabe en GPUs modestas, lo que permite despliegues de baja latencia sin SAM separado.
+- Anotación automática de datasets de segmentación: el modelo puede generar máscaras y cajas a partir de descripciones en lenguaje natural, acelerando el etiquetado de imágenes en pipelines de datos.
+- Robótica de manipulación guiada por lenguaje: dada una instrucción como "coge algo que puedas beber", el modelo localiza y segmenta el objeto relevante en la escena para el sistema de agarre.
+- Asistentes de accesibilidad visual: descripción y localización de objetos en imágenes para usuarios con discapacidad visual, aprovechando el razonamiento funcional sobre descripciones ambiguas.
+- Comercio electrónico y moderación de catálogo: segmentación de productos descritos por atributos funcionales o de uso en imágenes de listados.
+- Edición de imágenes asistida: selección automática de regiones a partir de instrucciones en lenguaje natural para herramientas de retoque o sustitución de fondos.
+- Análisis de escenas en vídeo o imágenes médicas de bajo coste: la variante de 0.8B permite desplegar segmentación por lenguaje en hardware modesto donde un modelo de 7B o 13B no cabría.
+- Automatización de control de calidad industrial: localización de piezas o defectos descritos funcionalmente en imágenes de línea de producción.
 
 ## Benchmarks y rendimiento
 
-Resultados en ReasonSeg (zero-shot, gIoU y cIoU):
+Resultados de ReasonSeg (gIoU y cIoU) publicados por el autor. Comparativa con modelos de referencia:
 
-| Metodo | Val overall gIoU | Val overall cIoU | Test overall gIoU | Test overall cIoU |
-|---|---:|---:|---:|---:|
-| LIS1-0.8B noLora | 31.7 | 32.5 | 27.5 | 29.6 |
-| LIS1-0.8B forLora | 32.4 | 31.7 | 29.4 | 28.6 |
-| LIS1-2B noLora | 37.4 | 33.1 | 34.6 | 32.6 |
-| LIS1-4B noLora | 42.3 | 38.3 | 42.8 | 38.7 |
-| LIS1-9B noLora | 45.2 | 38.3 | 42.8 | 37.0 |
-| LIS1-27B noLora | 54.1 | 54.3 | 49.3 | 49.0 |
-| LISA-7B | 44.4 | 46.0 | 36.8 | 34.1 |
-| LISA-7B (ft) | 52.9 | 54.0 | 47.3 | 48.4 |
-| LISA-13B (ft) | 56.2 | 62.9 | 51.7 | 51.1 |
+| Metodo | Val gIoU | Val cIoU | Test short gIoU | Test short cIoU | Test long gIoU | Test long cIoU | Test overall gIoU | Test overall cIoU |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| OVSeg | 28.5 | 18.6 | 18.0 | 15.5 | 28.7 | 22.5 | 26.1 | 20.8 |
+| GRES | 22.4 | 19.9 | 17.6 | 15.0 | 22.6 | 23.8 | 21.3 | 22.0 |
+| X-Decoder | 22.6 | 17.9 | 20.4 | 11.6 | 22.2 | 17.5 | 21.7 | 16.3 |
+| SEEM | 25.5 | 21.2 | 20.1 | 11.5 | 25.6 | 20.8 | 24.3 | 18.7 |
+| LISA-7B | 44.4 | 46.0 | 37.6 | 34.4 | 36.6 | 34.7 | 36.8 | 34.1 |
+| LISA-7B (ft) | 52.9 | 54.0 | 40.6 | 40.6 | 49.4 | 51.0 | 47.3 | 48.4 |
+| LISA-13B | 48.9 | 46.9 | 39.9 | 43.3 | 46.4 | 46.5 | 44.8 | 45.8 |
+| LISA-13B (ft) | 56.2 | 62.9 | 44.3 | 42.0 | 54.0 | 54.3 | 51.7 | 51.1 |
+| LISA-Llama2-13B (ft) | 60.0 | 67.8 | 43.9 | 45.8 | 54.0 | 53.8 | 51.5 | 51.3 |
+| LIS1-0.8B noLora | 31.7 | 32.5 | 28.6 | 23.7 | 27.3 | 30.6 | 27.5 | 29.6 |
+| LIS1-0.8B forLora | 32.4 | 31.7 | 30.4 | 23.9 | 29.1 | 29.6 | 29.4 | 28.6 |
+| LIS1-2B noLora | 37.4 | 33.1 | 35.1 | 27.2 | 34.5 | 33.6 | 34.6 | 32.6 |
+| LIS1-2B forLora | 37.5 | 33.1 | 35.5 | 27.1 | 34.6 | 34.3 | 34.8 | 33.1 |
+| LIS1-4B noLora | 42.3 | 38.3 | 39.9 | 29.9 | 43.5 | 40.5 | 42.8 | 38.7 |
+| LIS1-4B forLora | 43.5 | 39.6 | 40.1 | 29.7 | 42.9 | 39.2 | 42.4 | 37.7 |
+| LIS1-9B noLora | 45.2 | 38.3 | 43.1 | 35.7 | 42.7 | 37.3 | 42.8 | 37.0 |
+| LIS1-9B forLora | 45.1 | 40.0 | 40.8 | 33.3 | 44.7 | 40.9 | 43.9 | 39.6 |
+| LIS1-27B noLora | 54.1 | 54.3 | 46.9 | 44.0 | 49.9 | 49.8 | 49.3 | 49.0 |
+| LIS1-27B forLora | 54.0 | 54.8 | 47.1 | 44.6 | 50.7 | 51.4 | 50.0 | 50.4 |
 
-El autor afirma que las variantes de 4B en adelante superaron a Ultralytics MobileSAM y YOLOE Open Vocabulary en evaluación interna, aunque no se aportan cifras de esa comparación.
+Los resultados de los modelos de referencia provienen de la evaluación publicada por el equipo de LISA. Según el autor, LIS1 de 2B en adelante superó a Ultralytics MobileSAM y YOLOE Open Vocabulary en evaluación interna. La variante de 0.8B queda por debajo de LISA-7B y LISA-13B en todos los splits, pero compite con OVSeg, GRES, X-Decoder y SEEM con una fracción de los parámetros.
 
 ## Requisitos de hardware
-
-- VRAM estimada para LIS1-0.8B: aproximadamente 2-3 GB en 4-bit, 5-6 GB en 8-bit y en torno a 8-10 GB en bfloat16 (estimación a partir del tamaño del backbone y la cabeza de máscaras; no confirmada en la información disponible).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para 4-bit; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para variantes mayores de la familia.
-- Cabe en GPU de consumo: sí, la variante 0.8B en 4-bit es apta para GPUs de gama media y posiblemente para algunas integradas con suficiente memoria compartida.
-- Opciones de despliegue: el repositorio proporciona scripts propios (`example.py`, `lis1_infer.py`, `LIS1ModelCode.py`) basados en `transformers`, `peft`, `safetensors` y `bitsandbytes`. No se menciona soporte directo para vLLM, llama.cpp, Ollama ni TGI.
-- Aceleración opcional: `causal-conv1d` y `flash-linear-attention` para kernels de atención lineal en CUDA.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Con cuantización 4-bit, la variante de 0.8B cabe holgadamente en GPUs de consumo con 6-8 GB de VRAM; en bfloat16 completo requiere aproximadamente 2 GB para los pesos más la memoria del ViT y las activaciones.
+- GPUs recomendadas: RTX 3060, RTX 4060, RTX 4090 para despliegue local; A100 o H100 para procesamiento por lotes a gran escala.
+- Cabe en GPU de consumo (RTX 30/40 series, incluso modelos de gama media) en 4-bit u 8-bit.
+- Opciones de despliegue: script propio `lis1_infer.py` con PyTorch y Transformers; opcionalmente bitsandbytes y accelerate para cuantización, y causal-conv1d y flash-linear-attention para kernels de atención lineal de Qwen3.5 en CUDA.
+- Latencia y throughput: no disponible. El autor destaca el ahorro frente a modelos autorregresivos con SAM externo al eliminar la generación de tokens y el encoder SAM, pero no publica cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | ReasonSeg test overall gIoU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LIS1-0.8B | 0.8B | Single-pass, sin SAM | 27.5 (noLora) / 29.4 (forLora) | Apache 2.0 | Hugging Face |
-| LISA-7B | 7B | Autorregresivo + SAM | 36.8 | Apache 2.0 (repo original) | Hugging Face / GitHub |
-| LISA-13B (ft) | 13B | Autorregresivo + SAM | 51.7 | Apache 2.0 (repo original) | Hugging Face / GitHub |
-| X-Decoder | no disponible | Multitarea | 21.7 | no disponible | GitHub |
-| SEEM | no disponible | Promptable segmentation | 24.3 | no disponible | GitHub |
+| Modelo | Parametros | Enfoque | Test overall gIoU | Test overall cIoU | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| LIS1-0.8B | 0.8B | Un solo paso, sin SAM, sin autoregresión | 27.5-29.4 | 28.6-29.6 | apache-2.0 | Hugging Face |
+| LISA-7B | 7B | Autorregresivo + SAM | 36.8-47.3 | 34.1-48.4 | no disponible | Hugging Face / GitHub |
+| LISA-13B | 13B | Autorregresivo + SAM | 44.8-51.7 | 45.8-51.1 | no disponible | Hugging Face / GitHub |
+| SEEM | no disponible | Segmentación universal promptable | 24.3 | 18.7 | no disponible | Repositorio oficial |
 
-La ventaja de LIS1-0.8B no es la precisión absoluta, sino la eficiencia: con menos de una décima parte de parámetros que LISA-7B queda por debajo en gIoU, pero elimina la generación autorregresiva y el encoder SAM, lo que reduce la latencia y el consumo de memoria.
+LIS1-0.8B ofrece un coste computacional muy inferior al de LISA-7B y LISA-13B, con una calidad de segmentación inferior en ReasonSeg pero superior a propuestas como SEEM, X-Decoder, GRES y OVSeg. Su ventaja principal es la licencia Apache 2.0 y el despliegue en hardware de consumo.
 
 ## Limitaciones y advertencias
-
-- Precisión modesta en ReasonSeg: 27.5 gIoU en test, inferior a LISA-7B (36.8) y muy por debajo de LISA-13B (51.7). No es adecuada para tareas donde se requiera máxima exactitud de máscara.
-- Entrenada solo en RefCOCO y sus variantes; puede generalizar mal a dominios visuales muy distintos (imágenes médicas, satelitales, microscopía).
-- Soporte limitado a inglés; las consultas en castellano no están cubiertas oficialmente.
-- Sin datos publicados sobre sesgos demográficos o de clase en las máscaras generadas.
-- Riesgo de alucinación de objetos: si la consulta describe algo que no está en la imagen, el modelo puede devolver una máscara espuria con puntuación baja; se recomienda usar el umbral (`threshold=0.7` en el ejemplo) y validar las puntuaciones.
-- El repositorio tiene 0 descargas y 0 likes, lo que implica poca validación externa.
-- Aunque la licencia es Apache 2.0, conviene revisar la licencia del backbone Qwen3.5 y de los datasets de entrenamiento para uso comercial.
-- Dependencia de scripts propios para la inferencia; no hay integración con frameworks de despliegue estándar (vLLM, TGI), lo que complica el escalado en producción.
-- No se han publicado cifras de latencia ni throughput, lo que impide planificar capacity.
+- Rendimiento en ReasonSeg claramente por debajo de LISA-7B y LISA-13B; no es adecuado para aplicaciones que exijan la máxima precisión de segmentación.
+- Entrenado exclusivamente sobre RefCOCO y evaluado zero-shot en ReasonSeg; puede generalizar peor a dominios visuales muy distintos (imágenes médicas, satelitales, etc.).
+- Solo soporta inglés; las consultas en otros idiomas no están garantizadas.
+- Riesgo de segmentaciones incorrectas o de baja confianza en descripciones ambiguas o adivinanzas complejas; el umbral de confianza (por defecto 0.7) requiere ajuste por caso de uso.
+- El modelo requiere el modelo base Qwen3.5-0.8B por separado, además de los archivos `LIS1ModelCode.py` y `lis1_infer.py`; no es un pipeline autónomo de Transformers.
+- La cuantización 4-bit puede degradar la calidad de las máscaras; conviene validar en bfloat16 antes de producción.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5 subyacente.
+- No se han publicado análisis de sesgos ni evaluaciones de robustez fuera de los benchmarks citados.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Wojtekb30/LIS1-0.8B
 - Dataset de entrenamiento: https://huggingface.co/datasets/Wojtekb30/ref_coco_lichengunc
 - Split de validación ReasonSeg: https://huggingface.co/datasets/Ricky06662/ReasonSeg_val
 - Split de test ReasonSeg: https://huggingface.co/datasets/Ricky06662/ReasonSeg_test
-- Repositorio LISA (referencia comparativa): https://github.com/JIA-Lab-research/LISA
-- Tabla de evaluación original de LISA: https://github.com/JIA-Lab-research/LISA/blob/main/imgs/table1.jpg
+- Repositorio LISA (resultados de referencia): https://github.com/JIA-Lab-research/LISA
+- Tabla de resultados de LISA: https://github.com/JIA-Lab-research/LISA/blob/main/imgs/table1.jpg

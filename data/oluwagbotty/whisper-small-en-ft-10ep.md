@@ -2,93 +2,92 @@
 
 ## Resumen
 
-whisper-small-en-ft-10ep es un ajuste fino de openai/whisper-small, el modelo de reconocimiento automatico del habla (ASR) de OpenAI de unos 242 millones de parametros, especializado en ingles hablado por personas que tartamudean. Lo desarrolla el usuario oluwagbotty en el marco del Rwanda Innovation Sprint del Centre for Digital Language Inclusion (CDLI, UCL), y se entrena sobre la particion de entrenamiento del dataset cdli/rwandan_english_nonstandard_speech_v1.0, compuesto principalmente por adultos jovenes ruandeses que tartamudean.
+Whisper-small-en-ft-10ep es un ajuste fino del modelo openai/whisper-small para reconocimiento automático de voz en inglés, especializado en habla no estándar de personas que tartamudean. Lo desarrolla el usuario oluwagbotty en el marco de un proyecto de investigación (Rwanda Innovation Sprint, impulsado por CDLI) sobre reconocimiento de voz de bajo coste para personas con disfluencias. El modelo parte de la arquitectura transformer encoder-decoder de Whisper y conserva sus 241,7 millones de parámetros.
 
-El modelo resuelve un problema concreto: los sistemas ASR comerciales y genericos rinden mal con habla no estandar, y en particular con disfluencias como repeticiones, bloqueos y prolongaciones. Este ajuste busca mejorar la transcripcion de ese tipo de habla en un contexto de bajo coste, y publica resultados medidos con WER y CER sobre los splits de desarrollo y test del propio dataset.
+El problema que aborda es concreto: los sistemas ASR comerciales rinden mal con habla tartamudeante (repeticiones, bloqueos, prolongaciones), y este ajuste busca mejorar la transcripción en ese dominio con recursos limitados. Se ha entrenado exclusivamente sobre el split de entrenamiento del dataset CDLI Rwandan English non-standard speech, con hablantes jóvenes adultos que tartamudean, grabado en interiores con bajo ruido.
 
-Es relevante ahora porque ejemplifica el ajuste fino de un modelo pequeno y abierto (licencia Apache 2.0) para poblaciones infrarrepresentadas en los corpus de ASR, con una evaluacion honesta de sus limites: pocos hablantes, condiciones de grabacion controladas y advertencias explicitas contra usos clinicos o de identificacion de hablantes. No es un modelo de proposito general, sino una herramienta de investigacion acotada.
+Es relevante ahora porque demuestra que un ajuste fino ligero (hasta 10 épocas, learning rate 1e-5, batch 16) sobre un modelo pequeño de 244 M de parámetros puede reducir el WER en habla con disfluencias sin necesidad de infraestructura pesada. La licencia Apache 2.0 facilita su reutilización, aunque el acceso a los datos de entrenamiento está restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), segun el modelo base openai/whisper-small |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
 | Parametros totales | 241.734.912 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper-small procesa ventanas de audio de 30 segundos) |
+| Longitud de contexto | no disponible (Whisper-small usa ventanas de audio de 30 s) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers); pesos en la carpeta best/ |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper-small: un transformer encoder-decoder que recibe espectrogramas mel de audio y genera texto de forma autorregresiva, con capacidad multilingue en el modelo original pero orientado aqui exclusivamente al ingles. El ajuste fino parte de los pesos de openai/whisper-small y se realiza sobre la particion de entrenamiento del dataset CDLI de habla no estandar de Ruanda.
+El modelo es un ajuste fino de openai/whisper-small, un transformer encoder-decoder con 241,7 millones de parámetros diseñado originalmente para ASR multilingüe. El ajuste se realizó sobre el split de entrenamiento del dataset cdli/rwandan_english_nonstandard_speech_v1.0, con hasta 10 épocas, early stopping sobre el WER de validación (paciencia de 3 evaluaciones), semilla 42, learning rate 1e-5 y batch 16. El checkpoint final se eligió con el split de desarrollo y el split de test se evaluó una sola vez tras el entrenamiento; el split `extra` no se usó y ningún hablante aparece en más de un split.
 
-El entrenamiento usa hasta 10 epocas con parada temprana sobre el WER de desarrollo (paciencia de 3 evaluaciones), semilla 42, learning rate 1e-5 y batch de 16. Solo se emplea el split de train; el split de dev elige el checkpoint y el de test se evalua una unica vez tras el entrenamiento. El split `extra` no se usa y ningun hablante aparece en mas de un split. No se documenta en la informacion disponible el numero de tokens de audio ni si hubo tecnicas de RLHF o DPO (no aplicables de forma habitual en ASR). Las grabaciones se hicieron en Ruanda en 2026, en interiores con poco ruido, mediante una aplicacion de tablet, a partir de imagenes (descripcion libre) y de frases escritas (lectura).
+Los datos provienen de grabaciones realizadas en Ruanda en 2026, en interiores con bajo ruido, mediante una app de tablet, a partir de descripciones libres de imágenes y lectura de frases. El dataset está restringido (acceso con aceptación de términos de CDLI) y no se incluye en el repositorio. No se documentan innovaciones técnicas adicionales como decodificación especulativa ni atención lineal; el modelo mantiene el mecanismo estándar de Whisper.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles, con enfasis en habla no estandar y tartamudeo.
-- Transcripcion de audio con repeticiones de tartamudeo escritas de forma literal en los objetivos de entrenamiento (verbatim).
-- Manejo de dos modalidades de elicitacion: descripcion libre a partir de imagenes y lectura de frases.
-- Decodificacion greedy de una grabacion cada vez, segun la evaluacion publicada.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales mas alla del audio.
-- Capacidad multilingue limitada al ingles; no se reporta soporte de otros idiomas.
-- No se documentan modos especiales como thinking mode, vision o audio generation.
+- Reconocimiento automático de voz (ASR) en inglés, con especial énfasis en habla tartamudeante y no estándar.
+- Transcripción de habla leída y de descripciones libres de imágenes.
+- Manejo de repeticiones propias del tartamudeo, ya que los transcripts verbatim incluyen las repeticiones escritas.
+- Decodificación greedy, una grabación a la vez, según la evaluación publicada.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades de visión, audio más allá del ASR ni modo thinking.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Investigacion en ASR inclusivo: servir como punto de partida o linea base para estudiar como se comporta un modelo pequeno con disfluencias del habla, comparando WER y CER sobre el dataset CDLI y variantes.
-- Transcripcion asistida de entrevistas con personas que tartamudean: en entornos de investigacion social o linguistica, el modelo puede generar un borrador de transcripcion que despues revise una persona, aprovechando su ajuste a repeticiones y habla pausada.
-- Prototipos de accesibilidad de bajo coste: al tener 242 millones de parametros y licencia Apache 2.0, puede desplegarse en hardware modesto para probar interfaces de voz destinadas a usuarios con disfluencias.
-- Evaluacion comparativa de modelos ASR: usar sus resultados publicados (WER agrupado del 25,6 % en test) como referencia frente a otros ajustes sobre el mismo corpus.
-- Generacion de datos y anotacion semi-automatica: transcribir grabaciones del dominio para preanotar y acelerar el etiquetado humano, siempre con revision posterior del hablante.
-- Docencia y demostraciones sobre sesgos en ASR: ilustrar de forma practica como un modelo entrenado con pocos hablantes y condiciones controladas se degrada fuera de ese dominio, con las advertencias eticas correspondientes.
+- Transcripción asistida para personas que tartamudean: el modelo puede convertir grabaciones de habla con disfluencias en texto legible, pensado para que la persona revise y corrija la transcripción antes de actuar sobre ella.
+- Investigación en ASR inclusivo: sirve como punto de partida para estudiar cómo el ajuste fino ligero afecta al WER en habla no estándar, con métricas reproducibles (WER y CER pooled y por utterance).
+- Prototipos de bajo coste en contextos con recursos limitados: al ser un modelo de 244 M de parámetros, se puede desplegar en hardware modesto para pruebas de campo en regiones como Ruanda.
+- Herramientas de accesibilidad en educación: transcripción de descripciones de imágenes o frases leídas en entornos de aprendizaje con ruido controlado.
+- Generación de subtítulos en entornos indoor de baja contaminación acústica: adecuado para grabaciones de tablet con hablantes jóvenes adultos.
+- Evaluación comparativa de modelos ASR pequeños: útil como referencia en experimentos que comparen Whisper-small ajustado frente a CTC u otros enfoques en habla con disfluencias.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con decodificacion greedy, una grabacion cada vez y normalizador de texto basico de Whisper. El WER agrupado cuenta todas las palabras juntas; el WER y CER por enunciado son medias sobre grabaciones (cada una limitada al 100 %). Los bucles se refieren a grabaciones cuya salida se repite.
+Resultados publicados en la model card (decodificación greedy, normalizador de texto básico de Whisper):
 
-| Split | WER agrupado (%) | CER (%) | WER por enunciado (%) | CER por enunciado (%) | Bucles |
+| Split | WER pooled (%) | CER (%) | WER por utterance (%) | CER por utterance (%) | Bucles |
 |---|---|---|---|---|---|
 | test (9 hablantes) | 25,6 | 16,9 | 27,0 | 18,0 | 0 |
 | dev (6 hablantes) | 32,1 | 22,1 | 30,8 | 21,0 | 0 |
 
-El autor advierte que, con solo 9 hablantes en test, las diferencias inferiores a unos 3 puntos de WER entre dos modelos no pueden confirmarse. No se han publicado comparaciones con otros modelos en la informacion disponible.
+El autor advierte que, con solo 9 hablantes en test, las diferencias inferiores a unos 3 puntos de WER entre dos modelos no pueden confirmarse.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 242 millones de parametros, en FP32 los pesos ocupan aproximadamente 1 GB, y en FP16 alrededor de 0,5 GB, a lo que hay que sumar el coste de activaciones y del procesamiento de audio.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo es manejable en GPUs de consumo, aunque no se documentan modelos concretos.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: transformers (libreria indicada); el tag endpoints_compatible sugiere compatibilidad con endpoints de Hugging Face. No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 241,7 M de parámetros, en fp32 rondaría 1 GB de pesos y en fp16 unos 0,5 GB, más el overhead de activaciones y del encoder de audio.
+- GPU recomendadas: no documentadas por el autor; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) debería poder ejecutarlo.
+- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPU con 4 GB o más de VRAM, aunque no hay cifras oficiales.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | WER test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oluwagbotty/whisper-small-en-ft-10ep | 241.734.912 | no disponible (ventanas de 30 s en Whisper) | en | apache-2.0 | ASR de habla no estandar y tartamudeo |
-| openai/whisper-small | 0,2B (aprox. 242 M) | no disponible (ventanas de 30 s) | multilingue | apache-2.0 | ASR general |
-| openai/whisper-small.en | no disponible en la informacion | no disponible | en | apache-2.0 | ASR general en ingles |
+| oluwagbotty/whisper-small-en-ft-10ep | 241,7 M | no disponible (ventanas de 30 s) | 25,6 % (pooled) | apache-2.0 | Hugging Face |
+| openai/whisper-small | 241,7 M | no disponible (ventanas de 30 s) | no disponible en esta ficha | apache-2.0 | Hugging Face |
+| openai/whisper-base | 74 M | no disponible (ventanas de 30 s) | no disponible en esta ficha | apache-2.0 | Hugging Face |
 
-El ajuste parte de openai/whisper-small y comparte su tamano y licencia; la diferencia esta en el dominio de entrenamiento (habla no estandar de Ruanda) y en la evaluacion especifica sobre ese corpus. No se dispone de datos de rendimiento de los modelos base sobre el mismo test como para establecer una comparacion cuantitativa fiable.
+No se dispone de resultados de benchmarks comparables de los modelos alternativos en el mismo dataset en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pocos hablantes y condiciones estrechas: 9 hablantes en test, en su mayoria hombres adultos jovenes, grabaciones en interiores silenciosos, habla leida y descrita a partir de imagenes, no conversacional. Se desconoce el rendimiento con ninos, otras discapacidades, entornos ruidosos, audio de telefono o habla con cambio de codigo.
-- Objetivos verbatim: las repeticiones del tartamudeo se escriben en las transcripciones, y los modelos entrenados con ellas pueden reproducirlas o no; los bloqueos y prolongaciones no son visibles en el texto.
-- Las frases de los prompts de texto tambien aparecen en las transcripciones de entrenamiento, por lo que los resultados con prompts de imagen son la mejor guia para habla abierta.
-- No debe usarse para diagnosticar o evaluar ninguna condicion del habla, identificar hablantes ni tomar decisiones clinicas, legales o policiales. Los terminos del CDLI prohiben reidentificar hablantes y crear voces que imiten a una persona.
-- Riesgo de alucinacion y de errores de transcripcion: una transcripcion incorrecta puede cambiar el significado de lo dicho, por lo que debe mostrarse el texto al hablante antes de actuar sobre el.
-- Sesgos conocidos: no se documentan de forma explicita, pero la composicion demografica y las condiciones de grabacion del dataset limitan la generalizacion.
-- Restricciones de licencia: los pesos son Apache 2.0, pero el dataset esta sujeto a los terminos del CDLI (acceso restringido) y no se incluye en el repositorio ni puede compartirse desde el.
-- El repositorio ocupa 43,5 GB, muy por encima del tamano de los pesos, lo que conviene tener en cuenta al descargarlo.
+- Pocos hablantes y condiciones estrechas: 9 hablantes en test, mayoritariamente hombres jóvenes adultos, grabaciones indoor silenciosas, habla leída y descrita por imágenes, no conversacional. El rendimiento con niños, otras discapacidades, entornos ruidosos, audio telefónico o habla con cambio de código es desconocido.
+- Objetivos verbatim: las repeticiones del tartamudeo están escritas en los transcripts, y los modelos entrenados con ellos pueden escribirlas o no; los bloqueos y prolongaciones no son visibles en texto.
+- Los prompts de texto son más fáciles: las frases leídas también aparecen en los transcripts de entrenamiento; los resultados con prompts de imagen son la mejor guía para habla abierta.
+- No usar para decisiones sobre personas: no emplear para diagnosticar o evaluar ninguna condición del habla, identificar hablantes ni en decisiones clínicas, legales o de aplicación de la ley. Los términos de CDLI prohíben reidentificar hablantes y crear voces que imiten a una persona.
+- Una transcripción errónea puede cambiar el significado de lo que dijo una persona: mostrar el texto al hablante antes de actuar sobre él.
+- Restricciones de licencia: los pesos son Apache 2.0, pero el dataset de entrenamiento está restringido y no se puede compartir desde el repositorio.
+- Riesgo de alucinación no cuantificado más allá de la métrica de bucles (0 en test y dev); no se documentan sesgos específicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oluwagbotty/whisper-small-en-ft-10ep
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Variante en ingles del modelo base: https://huggingface.co/openai/whisper-small.en
-- Dataset: https://huggingface.co/datasets/cdli/rwandan_english_nonstandard_speech_v1.0
+- Dataset de entrenamiento: https://huggingface.co/datasets/cdli/rwandan_english_nonstandard_speech_v1.0
+- Repositorio del proyecto (referenciado en la model card): scripts/molab/run_experiments.py y experiments/finetune.yaml (no se proporciona URL directa)

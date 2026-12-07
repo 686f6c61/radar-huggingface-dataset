@@ -2,114 +2,107 @@
 
 ## Resumen
 
-VKU Schedule – ViT5-base es un modelo de generación texto-a-texto especializado en convertir peticiones de horario académico escritas en vietnamita por estudiantes de la Universidad de Danang (VKU) en objetos JSON estructurados que alimentan un motor de planificación automática. Lo desarrolla el usuario independiente conanWinner como un fine-tune completo del modelo base VietAI/vit5-base, un encoder-decoder T5 adaptado al vietnamita con 225,95 millones de parámetros.
+VKU Schedule – ViT5-base es un modelo de generación texto-a-texto especializado en convertir peticiones en vietnamita de estudiantes sobre la organización de su horario académico en un JSON estructurado de restricciones (esquema v2). Lo desarrolla el usuario `conanWinner` como parte de un proyecto de cinco modelos entrenados con los mismos datos y receta, y se obtiene mediante un fine-tuning completo sobre VietAI/vit5-base, un encoder-decoder T5 adaptado al vietnamita.
 
-El modelo resuelve un problema muy concreto de ingeniería de producto: transformar lenguaje natural ambiguo ("quiero clases por la mañana, no los sábados") en un contrato de restricciones legible por máquina (versión 2.0 del esquema JSON del proyecto), con campos como `prefer`, `avoid`, `limit`, `relation`, `scope` y `unsupported`. No es un modelo conversacional ni generalista: es un componente de extracción de información con salida determinista y validable contra esquema.
+El modelo resuelve un problema muy concreto: transformar lenguaje natural (a menudo con abreviaturas, teencode, nombres de asignaturas y profesores sin normalizar) en una representación formal que un motor de planificación pueda consumir. Su relevancia radica en que demuestra que un modelo pequeño (225,9 M de parámetros) puede, con un fine-tuning cuidadoso, ofrecer salidas estructuradas de forma fiable y con latencias muy bajas, ejecutándose incluso en CPU.
 
-Su relevancia práctica reside en que demuestra que un modelo de 226 millones de parámetros, entrenado con datos sintéticos y ajustado en fp32 durante 5 épocas, puede resolver una tarea de estructuración semántica de dominio estrecho con una latencia de 1,4 segundos en una GPU de consumo (GTX 1650). El autor publica además otros cuatro modelos comparables (Qwen3-0.6B, Qwen2.5-0.5B, Qwen2.5-1.5B y Qwen3.5-0.8B) entrenados con el mismo corpus y receta, lo que permite evaluar la tarea como un benchmark de destilación de conocimiento estructurado en modelos pequeños.
+La arquitectura es un transformer encoder-decoder T5 estándar con 225.952.512 parámetros reales según los pesos safetensors. La longitud de contexto no está declarada explícitamente en la información disponible; al derivar de ViT5-base, hereda el límite típico de T5 (512 tokens de entrada y 512 de salida), aunque el autor no lo confirma. La licencia es MIT y el modelo solo soporta vietnamita.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5), fine-tune completo de VietAI/vit5-base |
-| Parámetros totales | 225.952.512 (según safetensors) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada; el modelo base ViT5-base emplea posiciones relativas T5 y el autor limita la generación a 800 tokens nuevos |
-| Tipos de cuantización | no disponible en la información proporcionada; al ser safetensors fp32/fp16 es convertible a GGUF y cuantizaciones de llama.cpp, pero no se documenta |
+| Arquitectura | Transformer encoder-decoder (T5, base) |
+| Parámetros totales | 225.952.512 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (derivada de ViT5-base, presumiblemente 512 tokens) |
+| Tipos de cuantización | no disponible; pesos almacenados en fp16, cargados y calculados en fp32 |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Pipeline declarado | text-generation (la model card indica text2text-generation) |
-| Tamaño del repositorio | 1,8 GB |
-| Fecha de creación | 2026-11-29 |
-| Descargas | 418 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de VietAI/vit5-base, un T5-base adaptado al vietnamita con vocabulario específico y entrenamiento previo sobre corpus vietnamitas. Sobre esa base se aplica un fine-tune completo (no LoRA ni adaptadores) con tasa de aprendizaje 0,0002, 5 épocas y precisión fp32. La tarea es de secuencia a secuencia: la entrada es la frase original del estudiante, sin prompt ni plantilla, y la salida es un JSON v2.0. La decodificación recomendada es beam search con 4 haces, valor elegido sobre el conjunto de validación, y un límite de 800 tokens nuevos.
+El modelo parte de VietAI/vit5-base, un T5 base con vocabulario adaptado al vietnamita. El fine-tuning es completo (no LoRA ni adaptadores), con un learning rate de 0,0002, 5 épocas y precisión fp32 durante el entrenamiento. Los pesos se almacenan en fp16 para reducir el tamaño del repositorio (431 MB frente a 862 MB de la versión fp32), pero se recomienda cargarlos en fp32, ya que T5 sufre desbordamiento numérico en fp16 y produce salidas incorrectas.
 
-El corpus de entrenamiento es sintético: cubre 38 tipos de restricciones generadas por script en lenguaje natural, complementadas con reescrituras producidas por un LLM. La versión `main` (ronda R4) añade frases reescritas por LLM, teencode, abreviaturas de asignaturas y nombres sin diacríticos. El conjunto de test gold (50 frases escritas a mano y anotadas con cuidado) no se usó para generar datos de entrenamiento. No se documenta el número total de tokens de entrenamiento ni la composición exacta del dataset, que no es público. No hay evidencia de RLHF ni DPO; el ajuste es supervisado puro sobre pares entrada-JSON.
-
-Una decisión de diseño destacable es la normalización de entidades: a partir de la ronda R4, los nombres de asignaturas y profesores se copian literalmente tal como los escribe el estudiante ("Triết", "thầy Trương", "Le Viet Truong"), y la resolución a nombres canónicos del catálogo se delega a la aplicación consumidora. Esto separa la extracción lingüística de la normalización de datos maestros y reduce el espacio de salida del modelo.
+Los datos de entrenamiento son sintéticos: frases generadas por script que cubren 38 tipos de restricciones, complementadas con frases reescritas por un LLM, teencode, nombres abreviados y nombres sin diacríticos. La versión actual (R4) se reentrenó desde el modelo base incorporando estas variantes. El conjunto de datos de entrenamiento no se ha publicado. La decodificación recomendada es beam search con 4 haces, seleccionada sobre el conjunto de validación, sin necesidad de prompt de sistema: la entrada es directamente la frase original del estudiante.
 
 ## Capacidades
 
-- Conversión de frases en vietnamita a JSON v2.0 con restricciones de horario académico.
-- Extracción de preferencias y aversiones sobre sesión (mañana/tarde), día, profesor, zona y hora, con niveles `must` y `high`.
-- Extracción de límites cuantitativos: número de días, asignaturas por día, periodos consecutivos.
-- Extracción de relaciones de orden entre asignaturas (`before`) y de ámbitos (`scope`) que restringen una restricción a un día o asignatura concreta.
-- Gestión explícita de contenido no representable: las ideas fuera del esquema se copian literalmente en el campo `unsupported`.
-- Robustez ante teencode, abreviaturas de asignaturas y nombres sin diacríticos (mejora introducida en R4).
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito. No es multilingüe fuera del vietnamita.
+- Conversión de peticiones en vietnamita a JSON estructurado con esquema v2 de restricciones de horario.
+- Generación de restricciones de tipo `prefer` y `avoid` (franja horaria, día, profesor, zona, hora), `limit` (número de días, asignaturas por día, sesiones consecutivas), `relation` (orden entre asignaturas) y `scope` (aplicación a un día o asignatura concreta).
+- Asignación de niveles de prioridad (`must`, `high`) a cada restricción.
+- Detección de peticiones no representables, que se copian literalmente en el campo `unsupported`.
+- Manejo de teencode, nombres de asignaturas abreviados y nombres de profesores sin diacríticos o incompletos.
+- Preservación literal de nombres de asignaturas y profesores tal como los escribe el estudiante, delegando la normalización a la aplicación posterior.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Planificador de matrículas universitarias**: el modelo actúa como primer eslabón de un pipeline que recibe la petición del estudiante en lenguaje natural y entrega el JSON de restricciones al solver de horarios. Su ventana de salida de 800 tokens cubre con holgura los JSON de 38 tipos de restricción documentados.
-- **Formulario conversacional con validación de esquema**: en lugar de obligar al estudiante a rellenar campos, la aplicación acepta texto libre y valida la salida con JSON Schema; si el JSON falla, se pide reformulación. El autor recomienda explícitamente este patrón de validación y plan de contingencia.
-- **Preprocesado por lotes de solicitudes históricas**: con 418 descargas y un throughput no documentado, el modelo puede procesar miles de peticiones registradas en texto para reconstruir restricciones y analizar patrones de demanda de asignaturas y franjas horarias.
-- **Asistente de autoservicio en mostrador o chat de la universidad**: con 1,4 s de latencia en una GTX 1650, encaja en un servicio interactivo de bajo coste donde el estudiante describe su disponibilidad y el sistema devuelve una propuesta de horario.
-- **Generación de datos de entrenamiento para otros modelos**: al ser un modelo pequeño y determinista, puede usarse como etiquetador de frases sintéticas para ampliar corpus de extracción de restricciones en otros dominios administrativos (becas, aulas, exámenes) con el mismo esquema.
-- **Prueba de concepto de estructuración semántica en dominio estrecho**: sirve como referencia para equipos que quieran evaluar si un T5-base ajustado supera a LLMs de 0,5–1,5 mil millones de parámetros en una tarea de extracción cerrada; el autor publica los cuatro modelos comparables con la misma receta.
-- **Integración en sistemas de gestión académica legacy**: el JSON de salida es un contrato estable y versionado, lo que permite conectar el modelo con planificadores existentes sin reescribir su lógica interna.
+- **Planificación automática de horarios universitarios**: el motor de scheduling recibe el JSON de restricciones generado por el modelo y lo usa para construir un horario que respete las preferencias del estudiante. El modelo actúa como capa de traducción entre lenguaje natural y el solucionador.
+- **Formularios conversacionales de matrícula**: en lugar de obligar al estudiante a rellenar campos estructurados, la aplicación acepta una frase libre y el modelo extrae las restricciones, reduciendo la fricción en el proceso de inscripción.
+- **Preprocesado en pipelines de atención al estudiante**: integrado como primer paso de un sistema mayor, convierte consultas informales en datos explotables por reglas de negocio, con validación de esquema posterior.
+- **Prototipado rápido de asistentes académicos**: al ejecutarse en CPU a 15,4 s por frase y en GPU a 2,1 s, permite desplegar un prototipo funcional sin infraestructura dedicada.
+- **Sistemas de bajo coste en producción**: con 225 M de parámetros y 0,9 GB en memoria en fp32, cabe en instancias modestas o incluso en portátiles, lo que lo hace adecuado para entornos con presupuesto limitado.
+- **Investigación sobre salidas estructuradas en lenguas de bajos recursos**: sirve como referencia de hasta dónde llega un T5 base fine-tuneado para generar JSON fiable en vietnamita frente a modelos LLM decoder-only más grandes.
+- **Extracción de restricciones en encuestas o formularios abiertos**: el campo `unsupported` permite capturar peticiones no modeladas y derivarlas a revisión humana, manteniendo trazabilidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (ronda R4). La métrica "exacto" exige que todo el JSON coincida; los datos gold pasan por un postprocesado que corta tras el primer JSON y normaliza valores.
+| Métrica | Resultado |
+|---|---|
+| Gold dev (30 frases) | 90% de JSON completamente correcto |
+| Gold test (50 frases) | 64% (IC 95%: 50–76%) |
+| Frases largas de test | 10/19 correctas |
+| Atom F1 | 0,925 |
+| Set-exact sobre 2.867 frases de test | 0,935 |
+| Frases con teencode y nombres abreviados (40 propias) | 80% directo, 85% tras normalizar teencode |
+| Latencia en GTX 1650 4 GB | 1,4 s por frase (medido en R2) |
+| Latencia en CPU (i5-11400H, 6 hilos) | 15,4 s por frase |
 
-| Conjunto | Métrica | Resultado |
-|---|---|---|
-| Gold dev (30 frases) | Exacto | 90 % |
-| Gold test (50 frases) | Exacto | 64 % (IC 95 %: 50–76 %) |
-| Gold test, frases largas | Exacto | 10 de 19 |
-| Gold test | Atom F1 | 0,925 |
-| Test sintético (2.867 frases) | Set-exact | 0,935 |
-| Conjunto propio teencode/abreviaturas (40 frases) | Exacto, frase original | 80 % |
-| Conjunto propio teencode/abreviaturas (40 frases) | Exacto, tras normalizar teencode | 85 % |
-| Latencia (GTX 1650, medida en R2) | Por petición | 1,4 s |
-
-Advertencias del propio autor: el conjunto de 50 frases es pequeño y el intervalo de confianza es amplio; el conjunto de teencode es reducido y parte de sus errores se revisaron antes de construir los datos de R4, por lo que las cifras del 80 % y 85 % son optimistas. No se publican resultados de MMLU, HumanEval ni GSM8K, que no aplican a esta tarea.
+Los resultados gold se calculan tras un postprocesado del JSON (corte tras el primer objeto JSON y normalización de valores). El conjunto de test de 50 frases es pequeño, por lo que el intervalo de confianza es amplio. Los datos de las 40 frases propias son optimistas porque parte de sus errores se revisaron antes de generar los datos de R4.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: con 225,95 millones de parámetros, la inferencia en fp32 requiere aproximadamente 0,9 GB de pesos más activaciones y caché; en fp16 baja a unos 0,45 GB. Cabe holgadamente en cualquier GPU de consumo con 4 GB o más.
-- **GPU recomendadas**: el autor midió 1,4 s por petición en una GTX 1650. Una RTX 3060, RTX 4060 o superior reduce la latencia de forma notable; para servicio concurrente, una T4 o L4 son suficientes. No requiere A100 ni H100.
-- **Consumer GPU**: sí, cabe en GTX 1650, RTX 2060, RTX 3050 y cualquier modelo superior. También es viable en CPU, aunque la latencia aumenta.
-- **Opciones de despliegue**: transformers con `AutoModelForSeq2SeqLM` y `generate(num_beams=4, max_new_tokens=800)` es la vía documentada. Al ser un T5 estándar, es compatible con TGI, vLLM (soporte de encoder-decoder limitado, verificar versión), Optimum y exportación a ONNX. La conversión a GGUF para llama.cpp es posible pero no está documentada ni validada por el autor.
-- **Latencia y throughput**: 1,4 s por petición en GTX 1650 con beam 4; no se publican cifras de throughput por lote ni de latencia en otras GPU.
+- **VRAM estimada**: aproximadamente 0,9 GB en fp32; los pesos ocupan 431 MB en fp16 pero deben cargarse en fp32 para evitar desbordamiento numérico.
+- **GPU recomendadas**: cualquier GPU con al menos 2 GB de VRAM; el autor lo probó en una GTX 1650 de 4 GB. Funciona también en A100, H100, RTX 4090 y similares, aunque el modelo es demasiado pequeño para aprovecharlas.
+- **Consumer GPU**: sí, cabe en cualquier GPU de consumo moderna, incluidas GTX 1650, RTX 3060 y superiores.
+- **CPU**: viable; 15,4 s por frase en un i5-11400H con 6 hilos, con resultados idénticos a GPU en la prueba de 10 frases.
+- **Opciones de despliegue**: transformers con PyTorch (GPU o CPU). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- **Throughput**: no disponible de forma agregada; la latencia por frase en GPU es de 1,4 s y en CPU de 15,4 s.
 
 ## Comparativa con modelos similares
 
-El autor publica cuatro modelos entrenados con el mismo corpus y receta, lo que constituye la comparativa más directa. No se dispone de resultados por modelo en la información proporcionada, solo la lista de repositorios.
+El autor entrena cinco modelos con los mismos datos y receta, lo que permite una comparación directa dentro del proyecto:
 
-| Modelo | Parámetros | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VKU Schedule ViT5-base (este) | 225,95 M | T5 encoder-decoder | MIT | Hugging Face |
-| VKU Schedule Qwen3-0.6B | ~0,6 B | Decoder-only | no disponible en la información | Hugging Face |
-| VKU Schedule Qwen2.5-0.5B | ~0,5 B | Decoder-only | no disponible en la información | Hugging Face |
-| VKU Schedule Qwen2.5-1.5B | ~1,5 B | Decoder-only | no disponible en la información | Hugging Face |
-| VKU Schedule Qwen3.5-0.8B | ~0,8 B | Decoder-only | no disponible en la información | Hugging Face |
+| Modelo | Parámetros | Arquitectura | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VKU Schedule ViT5-base | 225,9 M | T5 encoder-decoder | no disponible | MIT | Hugging Face |
+| VKU Schedule Qwen3-0.6B | ~0,6 B | decoder-only | no disponible | no disponible | Hugging Face |
+| VKU Schedule Qwen2.5-0.5B | ~0,5 B | decoder-only | no disponible | no disponible | Hugging Face |
+| VKU Schedule Qwen2.5-1.5B | ~1,5 B | decoder-only | no disponible | no disponible | Hugging Face |
+| VKU Schedule Qwen3.5-0.8B | ~0,8 B | decoder-only | no disponible | no disponible | Hugging Face |
 
-Frente a los modelos Qwen, la ventaja de ViT5-base es su menor tamaño (unas 2 a 6 veces menos parámetros) y su naturaleza encoder-decoder, adecuada para mapear una frase a una estructura sin generación autoregresiva larga. La desventaja es que no aprovecha conocimiento general previo tan amplio como los modelos Qwen y depende por completo del corpus sintético de dominio. No se han publicado comparaciones de rendimiento entre los cinco modelos en la información disponible.
+No se han publicado en la información disponible resultados comparativos de rendimiento entre estos cinco modelos, solo la mención de que comparten datos y receta. Tampoco se dispone de comparación con modelos externos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- **Dominio cerrado**: solo cubre el contexto de horarios de VKU (asignaturas, zonas, sesiones, periodos). Frases fuera de ese ámbito pueden producir JSON incorrecto sin señal de error.
-- **Errores conocidos**: el fallo más frecuente es omitir restricciones por asignatura en frases largas y delimitar mal el campo `unsupported`.
-- **Riesgo de JSON inválido**: el autor advierte de que, aunque es raro, la salida puede no ser JSON parseable; es obligatorio validar con esquema y definir un plan de contingencia.
-- **Sesgo de datos sintéticos**: el entrenamiento usa frases generadas por script y reescritas por LLM, no un corpus real de estudiantes; el vocabulario y las construcciones pueden no reflejar la variedad real del lenguaje.
-- **Evaluación limitada**: el conjunto gold de test tiene 50 frases, con un intervalo de confianza del 50–76 % en exactitud; las cifras de teencode son optimistas según el propio autor.
-- **Monolingüe**: solo vietnamita; no hay soporte para otros idiomas ni para mezcla de idiomas.
-- **Licencia**: MIT permite uso comercial sin restricciones, pero el modelo base VietAI/vit5-base debe verificarse por separado para confirmar compatibilidad de licencias en producción.
-- **Sin garantías de mantenimiento**: proyecto individual con 0 likes y 418 descargas; no hay evidencia de soporte continuado ni de versiones posteriores a R4.
-- **Pipeline declarado inconsistente**: la plataforma indica `text-generation` mientras la model card y los tags indican `text2text-generation`; conviene usar la clase `AutoModelForSeq2SeqLM` y no asumir un modelo causal.
+- **Alcance restringido**: solo está diseñado para el contexto de horarios del VKU (asignaturas, zonas, franjas y sesiones concretas). Frases fuera de ese dominio pueden producir JSON incorrecto.
+- **Errores frecuentes**: omite restricciones por asignatura en frases largas y falla en los límites del campo `unsupported`.
+- **Riesgo de JSON malformado**: aunque el autor indica que es poco frecuente, recomienda validar la salida contra un esquema y disponer de un plan de contingencia.
+- **Idioma único**: solo vietnamita; no soporta castellano ni otras lenguas.
+- **Contexto limitado**: no se declara explícitamente, pero al derivar de T5 base es probable que esté limitado a 512 tokens, lo que restringe frases muy largas.
+- **Precisión numérica**: no debe cargarse en fp16, ya que T5 desborda y produce resultados erróneos.
+- **Datos de entrenamiento no publicados**: impide auditar la composición del dataset y reproducir el entrenamiento.
+- **Conjunto de evaluación pequeño**: el test gold de 50 frases ofrece un intervalo de confianza amplio (50–76%), por lo que la métrica de 64% debe interpretarse con cautela.
+- **Licencia MIT**: permite uso comercial, pero el modelo base ViT5-base puede tener sus propias condiciones que conviene verificar.
+- **Sesgos**: no se documentan sesgos específicos en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/conanWinner/vku-schedule-vit5-base
 - Modelo base: https://huggingface.co/VietAI/vit5-base
-- Versión anterior (tag r2): https://huggingface.co/conanWinner/vku-schedule-vit5-base/tree/r2
-- Modelo comparable Qwen3-0.6B: https://huggingface.co/conanWinner/vku-schedule-qwen3-0.6b
-- Modelo comparable Qwen2.5-0.5B: https://huggingface.co/conanWinner/vku-schedule-qwen2.5-0.5b
-- Modelo comparable Qwen2.5-1.5B: https://huggingface.co/conanWinner/vku-schedule-qwen2.5-1.5b
-- Modelo comparable Qwen3.5-0.8B: https://huggingface.co/conanWinner/vku-schedule-qwen3.5-0.8b
+- Modelo hermano Qwen3-0.6B: https://huggingface.co/conanWinner/vku-schedule-qwen3-0.6b
+- Modelo hermano Qwen2.5-0.5B: https://huggingface.co/conanWinner/vku-schedule-qwen2.5-0.5b
+- Modelo hermano Qwen2.5-1.5B: https://huggingface.co/conanWinner/vku-schedule-qwen2.5-1.5b
+- Modelo hermano Qwen3.5-0.8B: https://huggingface.co/conanWinner/vku-schedule-qwen3.5-0.8b

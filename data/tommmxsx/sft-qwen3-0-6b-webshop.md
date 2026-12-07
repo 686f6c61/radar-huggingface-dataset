@@ -2,11 +2,11 @@
 
 ## Resumen
 
-SFT-Qwen3-0.6B-WebShop es un checkpoint de ajuste supervisado (SFT) del modelo Qwen3-0.6B de Alibaba, publicado por el usuario tommmxsx en Hugging Face. El modelo está especializado en tareas de compra multi-paso dentro del entorno WebShop, un benchmark de agentes que simula una tienda online con un catálogo de 1.000 productos y requiere que el agente navegue, busque y seleccione artículos siguiendo instrucciones en lenguaje natural. Este checkpoint se guardó antes de la fase de aprendizaje por refuerzo (RL), por lo que representa la etapa inicial de un pipeline de entrenamiento orientado a agentes.
+SFT-Qwen3-0.6B-WebShop es un checkpoint de ajuste fino supervisado (SFT) del modelo Qwen3-0.6B de Alibaba, especializado en la tarea de compra asistida dentro del entorno WebShop. Lo publica el usuario tommmxsx en Hugging Face y esta pensado como punto de partida antes de aplicar aprendizaje por refuerzo (RL) sobre tareas de agente web.
 
-El modelo resuelve un problema concreto: dotar a un LLM pequeño (751 millones de parámetros reales según safetensors, pese a la denominación "0.6B" del modelo base) de la capacidad de emitir acciones estructuradas en formato `<action>...</action>` a partir de observaciones del entorno y hasta dos pares observación-acción previos. Es relevante para investigadores que trabajan en agentes ligeros desplegables en hardware modesto, ya que demuestra que un modelo de menos de 1.000 millones de parámetros puede alcanzar un 75,91% de Pass@1 en un holdout sintético de WebShop y un 39,00% en el test oficial de Princeton.
+El modelo resuelve un problema concreto: dado un entorno de compra simulado con 1.000 productos, el agente debe interpretar una instruccion de compra en lenguaje natural, navegar por el catalogo mediante acciones y seleccionar el producto correcto. Se entrena a partir de trayectorias exitosas generadas por un modelo mayor (GiGPO-Qwen2.5-7B-Instruct-WebShop), lo que lo convierte en un destilado de comportamiento experto en un modelo de apenas 0,75 mil millones de parametros.
 
-La arquitectura subyacente es la de Qwen3-0.6B, un transformer decoder-only de la familia Qwen3, con licencia no especificada en la información disponible. El contexto del modelo base Qwen3-0.6B no se detalla en la model card proporcionada, por lo que se indica como no disponible.
+Su relevancia es doble: por un lado, demuestra que un modelo de menos de 1B puede alcanzar un 75,91% de exito en el conjunto de validacion pequeno de WebShop; por otro, sirve como base ligera y reproducible para experimentos de RL en entornos de agente, donde el coste computacional de entrenamiento es bajo. La informacion publicada sobre licencia, idiomas y cuantizaciones es escasa.
 
 ## Especificaciones tecnicas
 
@@ -14,82 +14,88 @@ La arquitectura subyacente es la de Qwen3-0.6B, un transformer decoder-only de l
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen3) |
 | Parametros totales | 751.632.384 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors en BF16/FP32 segun repo) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-0.6B |
+| Tamano del repositorio | 3.0 GB |
+| Tipo de ajuste | SFT (supervised fine-tuning) sobre WebShop |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. El ajuste supervisado se realizó sobre los 751.632.384 parámetros totales (todos los parámetros, según indica la model card: "We fine-tuned all model parameters"). El entrenamiento se llevó a cabo durante 2 épocas con una tasa de aprendizaje de 1e-5 y un tamaño de batch global de 8, guardándose el checkpoint en el paso 582.
+El modelo hereda la arquitectura de Qwen3-0.6B, un transformer decoder-only denso de la familia Qwen3. No se trata de un modelo MoE ni de una arquitectura hibrida. El autor indica que se ajustaron todos los parametros (full fine-tuning) con una tasa de aprendizaje de 1e-5 y un tamano de batch global de 8. No se especifica el numero de tokens de entrenamiento ni la composicion del corpus mas alla del conjunto de trayectorias de WebShop.
 
-Los datos de entrenamiento se recopilaron utilizando el modelo langfeng01/GiGPO-Qwen2.5-7B-Instruct-WebShop como generador de trayectorias en el catálogo de 1.000 productos de WebShop. Se retuvieron 500 trayectorias exitosas distribuidas por categorías: moda (216), jardín (88), belleza (66), electrónica (66) y alimentación (64). La división se hizo por tarea antes de convertir las trayectorias en ejemplos a nivel de paso: el conjunto de entrenamiento contiene 2.330 ejemplos de 449 tareas y el conjunto de validación interno contiene 255 ejemplos de 51 tareas. Cada ejemplo incluye la instrucción de compra, la observación actual y hasta dos pares observación-acción previos, con el siguiente paso como objetivo en formato `<action>...</action>`. No se menciona el uso de RLHF, DPO ni técnicas de decodificación especulativa en la información disponible.
+Los datos de entrenamiento se generaron con langfeng01/GiGPO-Qwen2.5-7B-Instruct-WebShop sobre el entorno WebShop de 1.000 productos. Se conservaron 500 trayectorias exitosas y se dividieron en 2.330 ejemplos de entrenamiento y 255 de validacion; cada paso de una trayectoria se convierte en un ejemplo independiente. Cada ejemplo tiene como entrada la instruccion de compra, la observacion actual y hasta dos pares observacion-accion previos, y como salida la accion del experto. No se menciona RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de acciones estructuradas en formato `<action>...</action>` para entornos de agente tipo WebShop.
-- Razonamiento multi-paso limitado a un máximo de 15 pasos de interacción por rollout en la evaluación.
-- Procesamiento de instrucciones de compra en lenguaje natural junto con observaciones del entorno y hasta dos pares observación-acción previos.
-- Navegación por catálogo de productos: búsqueda, selección de artículos y finalización de compra simulada.
-- Soporte de tool calling / function calling: no disponible explícitamente; el modelo emite acciones en formato textual, no llamadas a funciones estructuradas.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Modo thinking, visión o audio: no disponible.
+- Generacion de acciones de agente en entornos de compra simulados (WebShop).
+- Interpretacion de instrucciones de compra en lenguaje natural y observaciones del entorno.
+- Razonamiento multi-paso limitado: el modelo esta entrenado con hasta dos pares observacion-accion previos en el contexto.
+- Formato conversacional (tag `conversational` en Hugging Face).
+- Compatible con text-generation-inference y endpoints compatibles.
+- No se documentan capacidades de vision, audio, tool calling generico ni modo thinking.
+- Capacidades multilingues: no documentadas; el entrenamiento se realizo sobre WebShop, que opera en ingles.
 
 ## Casos de uso
 
-- Evaluación de agentes ligeros en WebShop: el modelo sirve como baseline SFT para comparar con checkpoints posteriores a RL o con modelos de mayor tamaño en el benchmark WebShop, gracias a sus resultados publicados (75,91% Pass@1 en holdout sintético y 39,00% en test oficial).
-- Investigación en pipelines SFT+RL: al ser un checkpoint guardado antes de RL, es adecuado como punto de partida para experimentos de aprendizaje por refuerzo en entornos de compra, reduciendo el coste computacional frente a modelos de 7B.
-- Despliegue en hardware de consumo: con 751 millones de parámetros, cabe en GPUs consumer (por ejemplo, RTX 3060/4060 en cuantización de 8 bits o 4 bits) para prototipos de agentes de compra.
-- Generación de datos sintéticos de trayectorias: puede usarse para producir trayectorias de compra que luego se filtren y reutilicen en el entrenamiento de modelos mayores.
-- Simulación de atención al cliente en e-commerce: el modelo puede gestionar interacciones multi-paso con observaciones del catálogo, aunque limitado a las categorías y al catálogo de 1.000 productos de WebShop.
-- Estudio de generalización de instrucciones: permite analizar la brecha entre instrucciones sintéticas (holdout interno) e instrucciones humanas (test oficial de Princeton), con una diferencia de Pass@1 de 75,91% a 39,00%.
-- Prototipado de agentes con presupuesto de cómputo reducido: al requerir menos VRAM que alternativas de 7B, facilita iteraciones rápidas en investigación académica.
+- Investigacion en agentes web: usar el modelo como politica inicial ligera antes de aplicar RL (por ejemplo, GiGPO o PPO) sobre WebShop, aprovechando que el coste de entrenamiento es minimo con 0,75B parametros.
+- Reproduccion de experimentos de SFT: el checkpoint permite replicar el pipeline de destilacion desde un modelo experto de 7B a uno de 0,6B y comparar curvas de aprendizaje.
+- Baseline en benchmarks de agentes: sirve como referencia de partida para medir la mejora que aporta el RL sobre SFT en tareas de compra.
+- Prototipado de asistentes de compra: en un entorno controlado y simulado, el modelo puede generar acciones de navegacion y seleccion de producto a partir de instrucciones.
+- Evaluacion de destilacion de comportamiento: util para estudiar cuanto comportamiento experto se transfiere a un modelo pequeno con solo 2.330 ejemplos.
+- Docencia y experimentacion con bajo presupuesto: cabe en GPUs de consumo y permite a estudiantes experimentar con agentes y SFT sin infraestructura grande.
+- Generacion de datos sinteticos de trayectorias: el modelo puede emplearse para producir rollouts que alimenten pipelines de RL o de evaluacion.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Tareas | Intentos por tarea | Pass@1 | Pass@4 | Puntuación media (/100) |
-|---|---:|---:|---:|---:|---:|
-| WebShop small holdout | 495 | 4 | 75,91% | 78,38% | 86,69 |
-| Princeton official test | 500 | 1 | 39,00% | — | 64,31 |
+Resultados publicados por el autor en la model card, con un maximo de 15 pasos de interaccion:
 
-Pass@1 es la tasa de éxito por intento individual. Pass@4 es el porcentaje de tareas con al menos un rollout exitoso de cuatro. La puntuación media incluye crédito parcial y se promedia entre intentos. Cada rollout se limitó a 15 pasos de interacción. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Evaluacion | Tareas | Exito | Puntuacion |
+|---|---:|---:|---:|
+| WebShop small (validacion) | 495 | 75,91% | 86,69 |
+| WebShop official test | 500 | 39,00% | 64,31 |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; para un modelo de 751 millones de parámetros en fp16 se estiman aproximadamente 1,5 GB de pesos, más overhead de activaciones y KV cache, aunque esta estimación no procede de la model card.
-- GPU recomendadas: no disponible en la información proporcionada.
-- ¿Cabe en GPU consumer? No confirmado en la información disponible; por tamaño (751M parámetros) es plausible en GPUs consumer, pero no se aporta dato oficial.
-- Opciones de despliegue: la model card solo menciona `transformers` y la etiqueta `text-generation-inference`; no se detallan opciones como vLLM, llama.cpp, Ollama o TGI más allá de la etiqueta.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 1,5 GB solo para pesos; con overhead de contexto y runtime, entre 2 y 4 GB.
+- VRAM estimada en FP32: aproximadamente 3 GB para pesos.
+- Cabe en GPUs de consumo: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090, e incluso GPUs con 4-6 GB en cuantizacion de 8 bits o inferior.
+- GPU recomendadas para entrenamiento: una sola A100 40 GB o RTX 4090 24 GB es mas que suficiente para full fine-tuning con batch 8; tambien viable en RTX 3090.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM y llama.cpp si se generan pesos GGUF (no incluidos en el repo).
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano, se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Pass@1 WebShop (test oficial) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| SFT-Qwen3-0.6B-WebShop | 751.632.384 | no disponible | 39,00% | no disponible | Hugging Face |
-| langfeng01/GiGPO-Qwen2.5-7B-Instruct-WebShop | no disponible (base Qwen2.5-7B) | no disponible | no disponible | no disponible | Hugging Face |
-| Qwen/Qwen3-0.6B (base) | 751.632.384 (aprox.) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SFT-Qwen3-0.6B-WebShop | 751M | no disponible | Agente WebShop (SFT) | no disponible | Hugging Face |
+| Qwen/Qwen3-0.6B | 751M | no disponible | Generacion de texto general | Apache 2.0 (segun el modelo base) | Hugging Face |
+| langfeng01/GiGPO-Qwen2.5-7B-Instruct-WebShop | 7B | no disponible | Agente WebShop (RL) | no disponible | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 494M | no disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+El modelo se posiciona como una alternativa ligera frente al experto de 7B usado para generar los datos, con una fraccion del coste computacional. La comparacion directa de rendimiento con el modelo experto no se incluye en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: entrenado exclusivamente en el catálogo de 1.000 productos de WebShop y en cinco categorías (moda, jardín, belleza, electrónica, alimentación); no se espera generalización a otros dominios de compra.
-- Brecha de generalización: el Pass@1 cae del 75,91% en el holdout sintético al 39,00% en el test oficial con instrucciones humanas, lo que indica sobreajuste a la distribución sintética.
-- Checkpoint pre-RL: guardado antes del entrenamiento por refuerzo, por lo que no incorpora las mejoras que el pipeline completo pudiera aportar.
-- Licencia no disponible: no se especifica la licencia del checkpoint ni la del modelo base en la información proporcionada, lo que impide confirmar si se permite uso comercial.
-- Idiomas no disponibles: no se especifica qué idiomas soporta; el entrenamiento se realizó sobre instrucciones de WebShop, presumiblemente en inglés, pero no está confirmado.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de generación de acciones, puede emitir acciones inválidas o no alineadas con el catálogo.
-- Contexto limitado a dos pares observación-acción previos en el formato de entrenamiento; no se especifica la longitud de contexto del modelo base.
-- Sin datos de sesgos: no se han publicado evaluaciones de sesgo en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación por parte de la comunidad.
+- Especializado exclusivamente en WebShop: fuera de ese entorno, su comportamiento no esta validado y probablemente degrade.
+- Entrenado solo con 500 trayectorias exitosas y 2.330 ejemplos, lo que limita la diversidad de comportamientos aprendidos.
+- La brecha entre validacion small (75,91%) y test oficial (39,00%) sugiere sobreajuste al conjunto de validacion o diferencias de distribucion en el test.
+- No se documentan sesgos; al derivar de un modelo base general, puede heredar sesgos de Qwen3-0.6B.
+- Riesgo de alucinacion en la generacion de acciones no validas o productos inexistentes dentro del catalogo.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene verificar la licencia del modelo base Qwen3-0.6B (Apache 2.0) antes de reutilizarlo.
+- Idiomas no documentados; el entrenamiento se realizo en ingles.
+- Contexto maximo no documentado; el entrenamiento usa hasta dos pares observacion-accion previos, lo que sugiere ventanas cortas.
+- Es un checkpoint previo a RL: no incorpora las mejoras de un entrenamiento por refuerzo posterior.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tommmxsx/SFT-Qwen3-0.6B-WebShop
+- Modelo en Hugging Face: https://huggingface.co/tommmxsx/SFT-Qwen3-0.6B-WebShop
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Modelo generador de trayectorias: https://huggingface.co/langfeng01/GiGPO-Qwen2.5-7B-Instruct-WebShop
+- Modelo experto usado para generar datos: https://huggingface.co/langfeng01/GiGPO-Qwen2.5-7B-Instruct-WebShop
 - Repositorio WebShop: https://github.com/princeton-nlp/WebShop
-- Paper WebShop: https://arxiv.org/abs/2207.01206

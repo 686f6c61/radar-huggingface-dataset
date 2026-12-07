@@ -2,108 +2,116 @@
 
 ## Resumen
 
-Sico-GUI-4B es un agente de interfaz grafica (GUI agent) multimodal especializado en Android, desarrollado por Microsoft Research dentro del proyecto Sico. El modelo observa la pantalla del telefono mediante capturas y emite acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo en nombre del usuario. Se trata de un ajuste fino de Qwen3.5-4B sobre siete rondas de un proceso de co-evolucion datos-modelo, una metodologia de bucle cerrado en la que las interacciones del modelo generan nuevos datos de entrenamiento que refinan la siguiente iteracion.
+Sico-GUI-4B es un modelo multimodal de tipo vision-lenguaje desarrollado por Microsoft dentro del proyecto Sico, orientado a actuar como agente de interfaz grafica (GUI agent) en dispositivos Android. Observa la pantalla del telefono mediante capturas y emite acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo en nombre del usuario. Se trata de un ajuste fino del modelo base Qwen3.5-4B, con 4.539.265.536 parametros reales segun los pesos en safetensors, y una ventana de contexto de 262.144 tokens.
 
-Con 4.000 millones de parametros y una longitud de contexto de 262.144 tokens, el modelo se posiciona como la variante intermedia de una familia que incluye tambien los tamanos 0.8B, 2B y 9B. Su relevancia radica en que demuestra que un modelo de tamano contenido, entrenado con datos sintetizados a partir de trayectorias reales, puede superar ampliamente a su base en tareas de automatizacion movil: alcanza un 54,3 % de exito en AndroidWorld frente al 37,4 % de Qwen3.5-4B sin ajustar.
+La propuesta central del proyecto es la "coevolucion datos-modelo": un bucle cerrado en el que las interacciones del modelo generan nuevas trayectorias que enriquecen el grafo de maquina de estados (SMG) de cada aplicacion, produciendo nuevas tareas y datos de entrenamiento para la siguiente ronda. Sico-GUI-4B es el resultado de siete rondas de este proceso, entrenadas entre octubre y noviembre de 2026 sobre 8 GPU NVIDIA H20 durante 3,4 dias en total.
 
-La licencia MIT y su integracion con vLLM lo hacen directamente desplegable en produccion para escenarios de automatizacion de dispositivos Android, testing de aplicaciones y asistentes moviles.
+El modelo se publica bajo licencia MIT, lo que facilita su adopcion comercial, y forma parte de una familia de cuatro tamanos (0.8B, 2B, 4B y 9B). Su relevancia actual reside en que demuestra que un modelo de solo 4B parametros, mediante entrenamiento iterativo guiado por datos, puede alcanzar tasas de exito competitivas en tareas de automatizacion movil, un dominio tradicionalmente reservado a modelos mucho mayores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM multimodal decoder-only (imagen + texto → texto) |
-| Parametros totales | 4B |
+| Arquitectura | LM decoder-only multimodal (imagen + texto → texto) |
+| Parametros totales | 4.539.265.536 (4B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (via transformers/vLLM) |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Entradas | Tarea del usuario (texto), captura de pantalla actual, resumenes de pasos previos |
+| Salidas | Bloque de razonamiento y resumen de paso, seguido de un bloque de llamada a herramienta con accion JSON (etiquetado XML) |
+| Periodo de entrenamiento | Octubre 2026 – noviembre 2026 |
+| Computo de entrenamiento | 8 × NVIDIA H20, 3,4 dias en total en 7 rondas |
+| Fecha de publicacion | 4 de diciembre de 2026 |
+| Tamano del repositorio | 9,1 GB |
+| Libreria | transformers |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-Sico-GUI-4B es un transformer decoder-only multimodal que recibe como entrada la tarea del usuario en texto, la captura de pantalla actual y resumenes de los pasos previos. La salida se estructura en un bloque de razonamiento y resumen del paso, seguido de un bloque de llamada a herramienta con una accion JSON etiquetada en XML. El modelo parte de Qwen3.5-4B y se ajusta durante siete rondas de co-evolucion datos-modelo, un proceso en el que cada ronda acopla dos dinamicas: por un lado, un modelo mas fuerte explora el entorno y produce trayectorias que enriquecen el State Machine Graph (SMG) de cada aplicacion; por otro, ese grafo actualizado genera tareas de correccion y cobertura, ademas de datos sinteticos de capacidad para la siguiente ronda.
+Sico-GUI-4B es un transformer decoder-only multimodal que procesa conjuntamente imagenes (capturas de pantalla) y texto para generar acciones. Hereda la arquitectura de Qwen3.5-4B y anade la capacidad de recibir capturas como entrada visual. La salida se estructura en dos bloques: un bloque de razonamiento con resumen del paso y un bloque de llamada a herramienta que contiene una accion JSON etiquetada en XML. El modelo se entrena contra un system prompt especifico del harness de Sico, renderizado con un `scale_factor=1000` por defecto, que conviene reutilizar para obtener el mejor rendimiento.
 
-El entrenamiento se realizo entre octubre y noviembre de 2026 con un coste computacional de 6 a 8 GPU NVIDIA H20 durante 3,4 dias en total a lo largo de las siete rondas. No se especifica en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es el propio bucle de co-evolucion: cada iteracion del modelo genera datos que alimentan la siguiente, de modo que el modelo y el corpus de entrenamiento mejoran de forma conjunta.
+El entrenamiento sigue el paradigma de coevolucion datos-modelo en siete rondas. En cada ronda, un modelo mas potente explora nuevas trayectorias que enriquecen el grafo de maquina de estados (SMG) de cada aplicacion; a partir de ahi se generan tareas de correccion y cobertura, se sintetizan datos de capacidad y se ajusta el modelo sobre los datos acumulados. El computo total fue de 3,4 dias sobre 8 GPU NVIDIA H20. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Automatizacion de interfaz Android: interpreta capturas de pantalla y emite acciones estructuradas (click con coordenadas, escritura de texto, desplazamiento, navegacion y respuesta).
-- Razonamiento multi-paso: genera un bloque de razonamiento y un resumen de cada paso antes de la accion, lo que permite encadenar decisiones con contexto acumulado.
-- Llamada a herramientas estructurada: produce acciones JSON dentro de etiquetas XML de tool call, con `action_type` y `coordinate` entre otros campos.
-- Comprension visual de interfaces: procesa imagenes de pantalla como entrada multimodal junto al texto de la tarea.
-- Memoria de historial: incorpora resumenes de pasos anteriores para mantener coherencia en tareas largas.
-- Modo thinking: el chat template admite `enable_thinking`, activable mediante `--default-chat-template-kwargs`.
-- Multilingue: limitado a ingles segun la model card.
-- Integracion con endpoints compatibles con OpenAI a traves de vLLM.
+- Generacion de acciones GUI estructuradas sobre Android: tap, type, scroll, navigate y answer, emitidas como JSON dentro de un bloque de llamada a herramienta.
+- Razonamiento de multiples pasos: produce un bloque de razonamiento y un resumen de paso antes de cada accion, lo que facilita la trazabilidad de la decision.
+- Comprension de capturas de pantalla como entrada visual, combinada con la tarea del usuario y el historial de pasos previos.
+- Soporte de tool calling / function calling mediante el formato de accion JSON etiquetado en XML.
+- Capacidad de agente multi-paso orientada a completar tareas de extremo a extremo en el telefono.
+- Modo de pensamiento (thinking) activable mediante `enable_thinking` en el chat template.
+- Soporte de multiples imagenes por prompt (hasta 5 imagenes y 1 video en la configuracion de vLLM reportada).
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Automatizacion de tareas en dispositivos Android: el modelo puede encadenar acciones sobre la interfaz (activar Wi-Fi, navegar por menus, rellenar formularios) observando capturas de pantalla y emitiendo comandos estructurados, lo que permite construir asistentes que operan el telefono sin intervencion humana.
-- Testing automatizado de aplicaciones moviles: integrado en pipelines de CI/CD, puede recorrer flujos de usuario de extremo a extremo sobre emuladores Android, validando que las pantallas y acciones responden segun lo esperado gracias a su capacidad de razonar sobre cada paso.
-- Asistentes de accesibilidad: usuarios con dificultades motoras pueden delegar secuencias de acciones complejas (configurar ajustes, enviar mensajes, gestionar notificaciones) describiendo la tarea en lenguaje natural.
-- Automatizacion de tareas repetitivas de back-office en movil: por ejemplo, registrar datos en aplicaciones empresariales o actualizar estados en herramientas internas, aprovechando el contexto de 262.144 tokens para mantener el historial de una sesion larga.
-- Generacion de trayectorias sinteticas para entrenamiento: el propio modelo puede desplegarse para explorar aplicaciones y producir datos de interaccion que alimenten nuevas rondas de ajuste, siguiendo el paradigma de co-evolucion datos-modelo del proyecto Sico.
-- Investigacion en agentes GUI: sirve como linea base reproducible (licencia MIT, checkpoints publicos) para comparar estrategias de razonamiento, prompting y arquitecturas de agente en el benchmark AndroidWorld.
-- Prototipado de agentes de computer-use en movil: equipos que necesiten validar rapidamente un flujo de automatizacion pueden servirlo con vLLM y un endpoint compatible con OpenAI sin reentrenar.
+- Automatizacion de tareas repetitivas en Android: el modelo puede encadenar acciones como abrir una aplicacion, navegar por menus y rellenar formularios, gracias a su ventana de 262.144 tokens que le permite mantener el historial completo de pasos de una tarea larga.
+- Testing automatizado de aplicaciones moviles: integrado en pipelines de CI, puede ejecutar flujos de usuario definidos en texto y verificar que la interfaz responde correctamente, emitiendo acciones deterministas en formato JSON.
+- Asistencia a usuarios con movilidad reducida: el modelo traduce una instruccion en lenguaje natural ("activa el Wi-Fi") en una secuencia de acciones concretas sobre la pantalla, actuando como capa de accesibilidad.
+- Agentes de atencion al cliente en movil: puede gestionar conversaciones multi-turno y ejecutar acciones en la app del cliente (consultar un pedido, cambiar una direccion) combinando comprension de texto e imagen de la pantalla.
+- Extraccion y respuesta de informacion desde la interfaz: la accion `answer` permite al modelo leer datos visibles en pantalla y devolverlos como respuesta estructurada, util para tareas de scraping asistido sobre apps.
+- Prototipado de agentes de computer-use: al ser un modelo de 4B con licencia MIT, sirve como base para experimentacion en investigacion de agentes GUI sin restricciones de uso comercial.
+- Generacion de datos sinteticos de interaccion: el propio bucle de coevolucion puede replicarse para producir trayectorias de entrenamiento etiquetadas a partir de ejecuciones del modelo.
 
 ## Benchmarks y rendimiento
 
 Tasa de exito (%) en AndroidWorld (116 tareas). Las puntuaciones de Sico-GUI son la media de tres ejecuciones del checkpoint final; las de Base, la media de tres ejecuciones.
 
-| Modelo | Qwen3.5 (Base) | Sico-GUI | Delta |
-|---|---:|---:|---:|
+| Modelo | Qwen3.5 (Base) | Sico-GUI | Δ |
+|:---|---:|---:|---:|
 | Sico-GUI-0.8B | 12,4 | 29,0 | +16,7 |
 | Sico-GUI-2B | 12,1 | 41,1 | +29,0 |
-| Sico-GUI-4B | 37,4 | 54,3 | +17,0 |
+| **Sico-GUI-4B** | **37,4** | **54,3** | **+17,0** |
 | Sico-GUI-9B | 45,4 | 61,5 | +16,1 |
 
 No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; en bf16 un modelo de 4B requiere aproximadamente 8 GB solo para pesos, mas el coste de las imagenes y la cache KV, por lo que se recomienda una GPU con al menos 16-24 GB para contexto largo.
-- GPU recomendadas: el entrenamiento uso 6-8 NVIDIA H20; para inferencia se puede emplear A100, H100 o GPUs consumer de gama alta con memoria suficiente.
-- Cabe en GPU consumer: previsiblemente si en tarjetas con 16 GB o mas (por ejemplo RTX 4090, RTX 4080) en bf16 con contexto moderado; no confirmado en la informacion disponible.
-- Opciones de despliegue: vLLM 0.24.0 con Transformers 5.12.1 (configuracion validada por el autor); el modelo se sirve con `vllm serve` y expone un endpoint compatible con OpenAI. No se confirma soporte de llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia en bf16: aproximadamente 9 GB para los pesos (tamano del repo 9,1 GB), mas memoria para el contexto y las imagenes; se recomienda al menos 16-24 GB para margen operativo.
+- GPU recomendadas: NVIDIA H20 (usadas en entrenamiento), A100, H100 para despliegue a gran escala; RTX 4090 (24 GB) es suficiente para bf16 en consumer.
+- Cabe en GPU de consumo: si, en RTX 4090 y modelos con 24 GB o mas; en GPUs de 16 GB requeriria cuantizacion, no documentada en la informacion disponible.
+- Opciones de despliegue: vLLM 0.24.0 (version validada, con Transformers 5.12.1), que expone un endpoint compatible con OpenAI en `http://localhost:8000/v1`. No se documentan otras opciones como llama.cpp, Ollama o TGI.
+- Configuracion de servido reportada: `--max-model-len 65536 --limit-mm-per-prompt '{"image": 5, "video": 1}' --default-chat-template-kwargs '{"enable_thinking": true}'`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota de despliegue: el autor recomienda usar la plantilla de system prompt del harness de Sico con `scale_factor=1000` y limitar las entradas multimodales por prompt (`--limit-mm-per-prompt '{"image": 5, "video": 1}'`).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | AndroidWorld (TSR) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
+|:---|---:|---:|---:|:---|:---|
 | Sico-GUI-4B | 4B | 262.144 | 54,3 % | MIT | Hugging Face |
 | Sico-GUI-2B | 2B | no disponible | 41,1 % | MIT | Hugging Face |
 | Sico-GUI-9B | 9B | no disponible | 61,5 % | MIT | Hugging Face |
 | Qwen3.5-4B (base) | 4B | no disponible | 37,4 % | no disponible | Hugging Face |
 
-No se dispone en la informacion proporcionada de comparativas con otros agentes GUI de terceros (por ejemplo, modelos especializados de otros laboratorios) en AndroidWorld.
+No se dispone en la informacion proporcionada de datos de modelos comparables de otros fabricantes en el dominio de agentes GUI para Android.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre trayectorias de aplicaciones Android, puede heredar sesgos de las tareas y apps cubiertas en el SMG.
-- Riesgo de alucinacion: al emitir acciones con coordenadas, puede generar pulsaciones sobre elementos inexistentes o incorrectos; requiere validacion o mecanismos de recuperacion en produccion.
-- Limitacion de idioma: solo soporta ingles segun la model card.
-- Dependencia del system prompt: el modelo esta entrenado contra una plantilla concreta; desviarse de ella puede degradar el rendimiento.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-4B.
-- Caveat de produccion: el modelo esta especializado en Android; no es un asistente general ni un modelo de proposito general para texto, codigo o matematicas.
-- Contexto: aunque la ventana es de 262.144 tokens, el ejemplo de despliegue limita `--max-model-len` a 65.536, lo que sugiere que en la practica se opera con contextos menores.
-- Datos de benchmarks: solo se publica AndroidWorld; no hay evidencia de rendimiento en otras tareas.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre trayectorias de apps Android, puede heredar sesgos de cobertura de aplicaciones y regiones.
+- Riesgo de alucinacion: al emitir acciones estructuradas, puede generar acciones invalidas o incorrectas sobre la interfaz; se recomienda validacion y mecanismos de recuperacion en produccion.
+- Limitacion de idioma: solo se declara soporte de ingles (`language: en`).
+- Dependencia del system prompt: el modelo esta entrenado contra un system prompt especifico del harness de Sico con `scale_factor=1000`; usarlo con otro prompt puede degradar el rendimiento.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion; conviene revisar las condiciones del modelo base Qwen3.5-4B.
+- Caveat de produccion: el modelo esta especializado en Android y no es un asistente general; su uso fuera del dominio GUI puede dar resultados pobres.
+- La informacion disponible no detalla el numero de tokens de entrenamiento ni la composicion del dataset, lo que limita la evaluacion de riesgos de contaminacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/microsoft/Sico-GUI-4B
-- Coleccion Sico-GUI: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
+- Coleccion Sico-GUI en Hugging Face: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
 - Sico-GUI-0.8B: https://huggingface.co/microsoft/Sico-GUI-0.8B
 - Sico-GUI-2B: https://huggingface.co/microsoft/Sico-GUI-2B
 - Sico-GUI-9B: https://huggingface.co/microsoft/Sico-GUI-9B
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
 - Paper Sico-GUI: https://github.com/microsoft/Sico/blob/main/docs/papers/sico-gui.pdf
+- Position paper: https://github.com/microsoft/Sico/blob/main/docs/papers/position-paper.pdf
 - Repositorio GitHub del proyecto Sico: https://github.com/microsoft/Sico
-- Harness de agente (model-evolver): https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
+- Harness de Sico-GUI: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
 - Plantilla de system prompt: https://github.com/microsoft/Sico/blob/main/evolution/model-evolver/sico-gui/prompts/system.j2
-- Publicacion de Microsoft Research: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/
-- Benchmark AndroidWorld: https://github.com/google-research/android_world
+- AndroidWorld: https://github.com/google-research/android_world
 - vLLM: https://github.com/vllm-project/vllm

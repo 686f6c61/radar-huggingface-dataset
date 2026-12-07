@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "siriusahelp/zedpdf-voices",
+  "slug": "siriusahelp-zedpdf-voices",
+  "author": "siriusahelp",
+  "url": "https://huggingface.co/siriusahelp/zedpdf-voices",
+  "created_at": "2026-12-07T11:45:18.000Z",
+  "updated_at": "2026-12-07T11:59:16.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "piper",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "piper",
+    "onnx",
+    "text-to-speech",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4974486840,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

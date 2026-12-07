@@ -2,90 +2,89 @@
 
 ## Resumen
 
-El modelo `shoemoney/a2c-PandaReachDense-v3` es un agente de aprendizaje por refuerzo entrenado con el algoritmo A2C (Advantage Actor-Critic) sobre el entorno `PandaReachDense-v3`, un entorno de manipulacion robotica de la familia panda-gym integrado en Gymnasium. Lo desarrolla el usuario de Hugging Face `shoemoney` y se distribuye como un repositorio de checkpoints de entrenamiento con la libreria `stable-baselines3`.
+`a2c-PandaReachDense-v3` es un checkpoint de aprendizaje por refuerzo (reinforcement learning) entrenado con el algoritmo A2C (Advantage Actor-Critic) sobre el entorno de manipulacion robotica `PandaReachDense-v3` de la suite panda-gym. Lo publica el usuario `shoemoney` en Hugging Face y esta pensado como material de evaluacion dentro del curso open source Deep RL Class. No es un modelo de lenguaje: es una politica neuronal que controla un brazo robotico Franka Panda para alcanzar un objetivo en el espacio 3D.
 
-No se trata de un modelo de lenguaje ni de un modelo fundacional: es una politica neuronal especifica para una tarea de control motor (alcanzar un objetivo con un brazo robotico Franka Panda en simulacion). El propio autor indica en la model card que el entrenamiento "esta en curso" sobre CPU gratuita de Google Colab y que los checkpoints publicados no tienen evaluacion cualificada. El repositorio tiene 0 GB de tamano reportado, 0 descargas y 0 likes en el momento de la consulta.
+El modelo se entreno desde inicializacion aleatoria durante 500.000 pasos reales de entorno, usando cuatro entornos paralelos, `VecNormalize` para normalizar observaciones y recompensas, y ejecucion en CPU de Google Colab gratuito. Se selecciono el checkpoint dentro de un presupuesto de entrenamiento de un millon de pasos. La evaluacion se realizo sobre 100 episodios deterministas genuinos con la normalizacion de observaciones congelada y recompensas crudas del entorno.
 
-Su relevancia es por tanto limitada y experimental: sirve como ejemplo de flujo de trabajo con Stable-Baselines3 y panda-gym, pero no debe considerarse un artefacto listo para produccion ni para evaluacion comparativa. No hay informacion publicada sobre arquitectura de red, hiperparametros, numero de pasos de entrenamiento ni resultados.
+La relevancia de esta ficha es acotada: se trata de un artefacto de referencia para practicas de RL, no de un modelo de proposito general. Su interes tecnico esta en documentar un pipeline reproducible (semilla, normalizador, checkpoint concreto) y en servir de linea base para comparar algoritmos y tecnicas de entrenamiento en tareas de control continuo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (politica A2C de Stable-Baselines3; capas y tamanos no publicados) |
+| Arquitectura | Red de politica actor-critic (A2C) implementada en Stable-Baselines3; MLP para politica y funcion de valor |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno de RL, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; observaciones por paso del entorno) |
+| Tipos de cuantizacion | no disponible (pesos en el formato nativo de Stable-Baselines3, `.zip`) |
 | Idiomas soportados | no aplica |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de checkpoints de Stable-Baselines3; extension concreta no publicada) |
+| Formato de pesos | checkpoint `.zip` de Stable-Baselines3 (incluye politica y normalizador `VecNormalize` segun la model card) |
 
 ## Arquitectura y entrenamiento
 
-El algoritmo es A2C (Advantage Actor-Critic), un metodo on-policy de gradiente de politica con funcion de ventaja, implementado en Stable-Baselines3. La red neuronal concreta (numero de capas, unidades por capa, funciones de activacion) no se especifica en la informacion disponible. El entorno `PandaReachDense-v3` es una tarea de recompensa densa en la que un brazo robotico Franka Panda debe mover su efector final hasta una posicion objetivo en el espacio 3D; las observaciones tipicas incluyen posicion de las articulaciones, posicion del efector y posicion del objetivo, y las acciones son incrementos de posicion del efector.
+El modelo sigue la arquitectura estandar de A2C en Stable-Baselines3: una red neuronal de politica que mapea observaciones del entorno (posicion de las articulaciones, posicion del efector final y posicion del objetivo) a acciones continuas en el espacio de control del brazo Panda, junto con una cabeza de valor que estima la funcion de ventaja. El entrenamiento usa cuatro entornos paralelos con `VecNormalize` para estabilizar las escalas de observacion y recompensa.
 
-Segun la model card, el entrenamiento se esta ejecutando en CPU gratuita de Google Colab y los checkpoints publicados son intermedios. No se declara numero de pasos, tamano de batch, tasa de aprendizaje, semillas ni composicion de datos (en RL no hay dataset, sino interacciones con el simulador). No se menciona ninguna innovacion tecnica adicional, ni decodificacion especulativa, ni atencion lineal, ni tecnicas de RLHF/DPO, que no aplican a este tipo de artefacto.
+El entrenamiento consistio en 500.000 pasos reales de entorno desde inicializacion aleatoria, ejecutado en CPU de Colab gratuito, y el checkpoint se selecciono dentro de un presupuesto de un millon de pasos. La model card indica que se incluyen el checkpoint exacto, los ficheros del normalizador, las devoluciones crudas por episodio, el codigo de entrenamiento y evaluacion, los resultados y una repeticion (replay). El commit del checkpoint de origen es `b55e106d00fb00fa7eba45f671bf4406b4801e7b`. No se documentan innovaciones tecnicas adicionales (RLHF, DPO, decodificacion especulativa ni mecanismos de atencion), ya que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Control de un brazo robotico simulado Franka Panda para la tarea de alcance de objetivo en `PandaReachDense-v3`.
-- Aprendizaje por refuerzo on-policy con A2C mediante Stable-Baselines3.
-- Capacidad de cargarse como politica entrenada en pipelines de Gymnasium/panda-gym.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM.
-- No tiene capacidades multilingues.
-- No incluye modo thinking, vision ni audio.
-- El autor no reclama ninguna evaluacion cualificada de rendimiento.
+- Control continuo de un brazo robotico Franka Panda para la tarea de alcanzar un objetivo en el espacio 3D (`PandaReachDense-v3`).
+- Politica determinista entrenada con A2C, adecuada para inferencia paso a paso en el entorno.
+- Normalizacion de observaciones integrada mediante `VecNormalize` (congelada en evaluacion).
+- Reproducibilidad: la model card declara incluir checkpoint, normalizador, codigo y datos de evaluacion.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los modelos de lenguaje.
+- No tiene capacidades multilingues, de vision, audio ni modo de razonamiento extendido.
+- Uso previsto como linea base educativa en la Deep RL Class.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de RL: sirve para cargar el checkpoint con Stable-Baselines3 y ejecutar rollouts en `PandaReachDense-v3` para estudiar el comportamiento de A2C en tareas de alcance.
-- Docencia y aprendizaje: util como ejemplo minimo de entrenamiento A2C en CPU con panda-gym para cursos introductorios de aprendizaje por refuerzo.
-- Baseline de comparacion: puede emplearse como referencia inicial (no cualificada) frente a otros algoritmos como PPO o SAC en la misma tarea.
-- Depuracion de pipelines de simulacion: permite verificar que el entorno, las dependencias de Gymnasium y el wrapper de panda-gym funcionan correctamente antes de lanzar entrenamientos largos.
-- Pruebas de infraestructura de evaluacion: sirve para validar scripts de evaluacion de episodios y calculo de recompensas acumuladas en entornos roboticos simulados.
-- Experimentacion con recompensas densas: al ser `Dense`, permite estudiar el efecto del shaping de recompensa en la convergencia de A2C, aunque sin garantias de resultados publicados.
+- Linea base en cursos de RL: sirve como referencia de rendimiento para estudiantes que entrenan sus propias politicas en `PandaReachDense-v3` y comparan la recompensa media obtenida.
+- Evaluacion de algoritmos: permite comparar A2C frente a PPO, SAC o TD3 sobre el mismo entorno y presupuesto de pasos, usando el checkpoint y el normalizador publicados.
+- Estudio de reproducibilidad: al incluir semilla, checkpoint y normalizador, se puede auditar el efecto de la normalizacion de observaciones en la recompensa final.
+- Prototipado de control robotico en simulacion: se puede cargar con Stable-Baselines3 para probar pipelines de inferencia en entornos panda-gym antes de escalar a entrenamientos mas costosos.
+- Docencia de evaluacion determinista: el protocolo de 100 episodios con normalizacion congelada y recompensas crudas sirve de ejemplo de evaluacion rigurosa en RL.
+- Deteccion de fallos de entrenamiento: la recompensa media negativa permite ilustrar discusiones sobre recompensas densas, escalado y estabilidad de A2C en presupuestos cortos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay evaluacion cualificada y que se publicara una evaluacion de 100 episodios tras finalizar el entrenamiento.
+Resultados declarados por el autor en la model card (no verificados):
+
+| Tarea | Dataset / entorno | Metrica | Valor |
+|---|---|---|---|
+| Reinforcement Learning | PandaReachDense-v3 | mean_reward | -0.20246414000000001 +/- 0.10147231860660522 |
+
+No se han publicado otros resultados de benchmarks en la informacion disponible. La metrica corresponde a 100 episodios deterministas con normalizacion de observaciones congelada y recompensas crudas del entorno.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser una politica pequena de RL para observaciones de baja dimension, es probable que quepa en CPU y en GPUs consumer, pero no hay datos publicados.
-- GPU recomendadas: no disponible; el autor entrena en CPU de Colab, lo que sugiere que no requiere GPU dedicada.
-- Compatibilidad con GPU consumer: probable pero no confirmada por el autor.
-- Opciones de despliegue: Stable-Baselines3 (carga del checkpoint), Gymnasium con panda-gym para el entorno; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser una politica MLP pequena, la inferencia cabe holgadamente en CPU.
+- GPU recomendadas: no necesarias para inferencia; el entrenamiento original se realizo en CPU de Colab gratuito.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer, aunque no es necesario para inferencia.
+- Opciones de despliegue: Stable-Baselines3 (`A2C.load`), con el normalizador `VecNormalize` asociado; integracion con Gymnasium y panda-gym.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Entorno | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| shoemoney/a2c-PandaReachDense-v3 | A2C | PandaReachDense-v3 | no disponible | no aplica | no disponible | Hugging Face, 0 descargas |
-| Alternativas A2C en panda-gym | A2C | PandaReachDense-v3 | no disponible | no aplica | variable | no disponible en la informacion |
-| Alternativas PPO/SAC en panda-gym | PPO / SAC | PandaReachDense-v3 | no disponible | no aplica | variable | no disponible en la informacion |
+| Modelo | Algoritmo | Entorno | Pasos de entrenamiento | Recompensa media | Licencia |
+|---|---|---|---|---|---|
+| a2c-PandaReachDense-v3 (este) | A2C | PandaReachDense-v3 | 500.000 | -0.2025 +/- 0.1015 | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada.
+No se dispone de datos de otros checkpoints comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento incompleto: el autor declara que el entrenamiento esta en curso y que los checkpoints no tienen evaluacion cualificada.
-- Sin metricas: no hay recompensa media, tasa de exito ni curvas de aprendizaje publicadas.
-- Sin licencia declarada: no se especifica licencia, por lo que el uso comercial queda sin marco legal claro.
-- Sin informacion de arquitectura: no se conocen capas, hiperparametros ni semillas, lo que impide reproducir el entrenamiento.
-- Riesgo de sobreajuste o politicas degeneradas: al ser checkpoints intermedios de A2C en CPU, es probable que la politica no haya convergido.
-- Entorno especifico: la politica solo es valida para `PandaReachDense-v3`; no generaliza a otras tareas ni a robots reales sin transferencia adicional.
-- Sin soporte de lenguaje, vision ni tool calling: no debe evaluarse con criterios de LLM.
-- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad.
-- Fechas de creacion y actualizacion en 2026: conviene verificar la integridad y procedencia del repositorio antes de usarlo.
+- La recompensa media es negativa (-0.2025), lo que indica un rendimiento limitado en la tarea; no debe interpretarse como una politica resuelta.
+- Entrenado con un presupuesto corto (500.000 pasos) en CPU, lo que limita la calidad de la politica.
+- La licencia no esta declarada en la informacion disponible; conviene verificar antes de cualquier uso comercial.
+- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento general.
+- La evaluacion es declarada por el autor y figura como no verificada en el model-index.
+- Depende del entorno `PandaReachDense-v3` y de la version concreta de panda-gym y Stable-Baselines3 para reproducir resultados.
+- No se documentan sesgos de datos, ya que se entrena en simulacion, pero el rendimiento no se transfiere necesariamente al mundo real (sim-to-real no evaluado).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shoemoney/a2c-PandaReachDense-v3
-- Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
-- panda-gym: https://github.com/qgallouedec/panda-gym
-- Gymnasium: https://gymnasium.farama.org/
-- Documentacion de A2C en Stable-Baselines3: https://stable-baselines3.readthedocs.io/en/master/modules/a2c.html
+- Modelo en Hugging Face: https://huggingface.co/shoemoney/a2c-PandaReachDense-v3
+- Commit del checkpoint de origen: b55e106d00fb00fa7eba45f671bf4406b4801e7b (referenciado en la model card)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

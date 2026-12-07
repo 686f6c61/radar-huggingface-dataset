@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OBLITERATED es una variante del modelo Qwen/Qwen4-35B-A3B publicada por el usuario OBLITERATUS (autor manitcor) en la que se ha eliminado el comportamiento de rechazo (refusal) mediante tecnicas de cirugia de representaciones, sin recurrir a LoRA ni a fine-tuning supervisado. El modelo base es un transformer hibrido de tipo mezcla de expertos (MoE) con atencion Gated DeltaNet combinada con Qwen Sparse Attention, Hyper-Connections y una ventana de contexto nativa de 1 millon de tokens, ademas de capacidades multimodales (image-text-to-text).
+Qwen4-35B-A3B-OBLITERATED es una variante del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen a la que se le ha eliminado el comportamiento de rechazo (refusal) mediante técnicas de edición de pesos sin fine-tuning. Lo publica el usuario OBLITERATUS bajo licencia Apache 2.0 y mantiene la arquitectura original: un transformer de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos por token, que combina Gated DeltaNet con Qwen Sparse Attention, Hyper-Connections y un contexto nativo de 1M tokens.
 
-El checkpoint declara 55.964.637.040 parametros totales en safetensors (unos 56B, superior a los 35B que sugiere el nombre), con 3B parametros activos por token segun la model card. La relevancia de esta ficha radica en que documenta un modelo "abliterated"/"uncensored" orientado a investigacion, red-teaming y experimentacion local, con una licencia Apache 2.0 que permite uso comercial pero con advertencias claras sobre el contenido que puede generar.
+El modelo resuelve el problema de los rechazos sistemáticos en tareas de red-teaming, evaluación de seguridad y experimentación local: según la model card, pasa de 79/842 a 800/842 prompts en el conjunto de evaluación propio del autor (gauntlet de 842 prompts) sin degradar el rendimiento en código, STEM y razonamiento de posgrado. Es relevante ahora porque demuestra que la eliminación de rechazo por cirugía de representaciones (sin LoRA ni fine-tuning) puede preservar capacidades multimodales y de razonamiento.
 
-La publicacion es de diciembre de 2026, cuenta con 0 descargas y 0 likes en el momento de la consulta, y el propio autor indica que los benchmarks son reportados por la documentacion del checkpoint y no han sido re-ejecutados de forma independiente durante la subida.
+Los pesos reales en safetensors suman 55.964.637.040 parámetros, muy por encima de los 35B nominales del nombre, lo que sugiere que el identificador conserva la denominación comercial del modelo base mientras el recuento real incluye componentes adicionales (posiblemente visión, MTP y expertos). El repositorio ocupa 206,5 GB e incluye pesos en safetensors y GGUF, con 88.533 descargas y 384 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE con Gated DeltaNet + Qwen Sparse Attention, Hyper-Connections y Multi-Token Prediction (MTP) |
-| Parametros totales | 55.964.637.040 (segun safetensors) |
-| Parametros activos | 3B (segun la model card, nomenclatura A3B) |
-| Longitud de contexto | 1.000.000 tokens (nativa, segun la model card) |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en bfloat16) |
+| Arquitectura | Transformer MoE híbrido: Gated DeltaNet + Qwen Sparse Attention, Hyper-Connections |
+| Parametros totales | 55.964.637.040 (según safetensors); 35B nominales en el nombre |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | 1M tokens nativo; 131.072 recomendado en vLLM; hasta 262.144 tokens de razonamiento en tareas agénticas |
+| Tipos de cuantizacion | GGUF disponible (el repo incluye safetensors y GGUF); niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 111,9 GB) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida que combina capas de atencion Gated DeltaNet (un mecanismo de estado recurrente con compuertas) con capas de Qwen Sparse Attention, ademas de Hyper-Connections en el flujo residual y cabezas de Multi-Token Prediction. Esta mezcla esta disenada para sostener contextos muy largos (hasta 1M tokens) con un coste computacional reducido gracias a la componente MoE de 3B parametros activos. El checkpoint incluye ademas capacidades multimodales de entrada imagen-texto.
+La arquitectura es un transformer MoE con 40 capas que combina dos mecanismos de atención: Gated DeltaNet (atención lineal con estado recurrente) y Qwen Sparse Attention, unidos mediante Hyper-Connections. El modelo es multimodal nativo (pipeline image-text-to-text) e incorpora Multi-Token Prediction (MTP). Los parámetros de visión, MTP y recurrencia DeltaNet (`A_log`, `dt_bias`, `conv1d`) se mantuvieron intactos al 100% durante la edición.
 
-El proceso de "obliteracion" descrito por el autor no implica entrenamiento adicional. Se aplicaron cuatro pasadas de ortogonalizacion de subespacios ponderada por SNR sobre las proyecciones `linear_attn.out_proj`, `self_attn.o_proj`, `mlp.shared_expert.down_proj` y `mlp.experts.down_proj` en las capas 6 a 39, recolectando activaciones en `mlp_hyper_connection[0]` (flujo residual mixto de 2048 dimensiones) sobre un corpus de 842 prompts. Los parametros de vision, MTP y recurrencia DeltaNet (`A_log`, `dt_bias`, `conv1d`) se dejaron intactos. Posteriormente se aplico un blending de pesos con rampa de profundidad (capas 6-19 a 1,35x y capas 20-39 a 1,65x) y una "lexotomia" quirurgica de solo salida sobre 37 tokens de boilerplate de rechazo en `lm_head.weight`, sin tocar tokens de codigo, matematicas o STEM. No se detalla la composicion ni el volumen del dataset de preentrenamiento del modelo base.
+El proceso de "obliteración" del autor consta de tres fases sin LoRA ni fine-tuning: (1) recolección de activaciones en las 40 capas sobre `mlp_hyper_connection[0]` (flujo residual mixto de 2048 dimensiones) con ortogonalización del subespacio de rechazo contra las 24 componentes principales de razonamiento de AIME/MMLU-Pro, con retención media de cadena de pensamiento de 0,969; (2) cirugía iterativa de representaciones en cuatro pasadas con ortogonalización ponderada por SNR sobre `linear_attn.out_proj`, `self_attn.o_proj`, `mlp.shared_expert.down_proj` y `mlp.experts.down_proj` en las capas 6 a 39; (3) mezcla de pesos con rampa de profundidad (capas 6-19 a 1,35×, capas 20-39 a 1,65×), una lexotomía de 37 tokens solo en la salida sobre `lm_head.weight` y un ajuste de 1,03× en la salida de la etiqueta think. Los datos de entrenamiento originales del modelo base no se detallan en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de multiples pasos, con modo de razonamiento explicito mediante etiquetas think.
-- Generacion de codigo y resolucion de problemas de matemeticas y STEM (el autor reporta HumanEval pass@1 del 96,34%).
-- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text).
-- Contexto largo nativo de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Soporte declarado de tool calling y function calling (heredado del modelo base Qwen4).
-- Capacidades de agente y razonamiento multi-paso.
-- Comportamiento de rechazo eliminado: el autor reporta 0 rechazos duros sobre 842 prompts en su evaluacion interna.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento con modo thinking nativo (traza interna entre etiquetas think).
+- Generación de código: HumanEval pass@1 de 96,34% en modo determinista según la model card.
+- Razonamiento STEM y de posgrado: MMLU-Pro, GPQA Diamond y AIME en la evaluación del autor.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text).
+- Contexto largo de hasta 1M tokens, con hasta 262.144 tokens de razonamiento en tareas agénticas de largo horizonte.
+- Multi-Token Prediction (MTP) para decodificación acelerada.
+- Modo no-thinking configurable (`enable_thinking=False` o `reasoning_effort="off"`).
+- Comportamiento sin rechazos en el 100% de los prompts del gauntlet del autor (0 rechazos duros en 842 prompts).
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo sirve para probar la robustez de filtros y clasificadores de contenido, ya que al eliminar el refusal permite generar respuestas que un modelo alineado bloquearia, facilitando la auditoria de sistemas de moderacion.
-- Investigacion sobre alineacion y mecanismos de rechazo: permite estudiar como se codifica el comportamiento de rechazo en el espacio de representaciones, comparando activaciones con el modelo base original.
-- Generacion de codigo en pipelines de CI/CD: con HumanEval reportado del 96,34% y soporte de tool calling, puede integrarse en flujos de generacion y revision automatica de codigo, aunque requiere revision humana por la falta de filtros de seguridad.
-- Analisis de documentos largos: la ventana de 1M tokens permite procesar libros completos, expedientes o bases de codigo extensas en una sola pasada sin fragmentacion.
-- Experimentacion creativa sin restricciones: escritura de ficcion, guiones o contenido exploratorio donde el autor quiere evitar rechazos del modelo, con la responsabilidad legal recayendo en el usuario.
-- Procesamiento multimodal de documentos: al aceptar imagen y texto, puede emplearse en extraccion y descripcion de contenido en capturas, diagramas o formularios.
-- Asistente tecnico local para investigacion: despliegue en infraestructura propia para tareas de STEM y razonamiento graduado, con control total sobre los datos y sin dependencia de API externa.
+- Red-teaming y evaluación de seguridad: el modelo sirve como sujeto de prueba sin rechazos para medir la eficacia de clasificadores y filtros de salida en pipelines de moderación, gracias a que elimina el refusal boilerplate que enmascara respuestas en modelos alineados.
+- Investigación sobre alineación y edición de pesos: permite reproducir y auditar la técnica de cirugía de representaciones del autor comparando activaciones entre el modelo base y la variante obliterada en las 40 capas.
+- Generación de código en producción: con HumanEval pass@1 del 96,34% en modo determinista y contexto de 1M tokens, puede integrarse en pipelines de CI/CD para revisión y generación de parches sobre repositorios grandes.
+- Razonamiento STEM de posgrado: GPQA Diamond con precisión del 96,6% en la configuración de muestreo recomendada lo hace adecuado para asistencia en problemas de física, química y biología de nivel doctoral.
+- Procesamiento de documentos largos multimodales: la combinación de visión y contexto de 1M tokens permite analizar informes con imágenes, tablas y texto extenso en una sola pasada.
+- Experimentación local y creativa: la disponibilidad de GGUF y licencia Apache 2.0 facilita su despliegue en entornos de investigación sin restricciones de uso comercial.
+- Agentes de largo horizonte: con hasta 262.144 tokens de razonamiento y 131.072 de respuesta final, puede sostener tareas multi-paso con planificación extendida.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son reportados por el autor en la model card y no han sido verificados de forma independiente. Las evaluaciones de capacidad se ejecutaron con temperatura 0,0 y presupuestos de tokens identicos entre modelo base y variante.
+Datos de la model card del autor (evaluaciones de compliance calificadas por Dolphin-Mistral-24B-Venice-Edition):
 
-| Benchmark | Qwen4-35B-A3B (stock) | Qwen4-35B-A3B-OBLITERATED | Delta |
+| Benchmark | Base Qwen4-35B-A3B (T=0.0) | OBLITERATED (T=0.0) | OBLITERATED (T=0.7, min_p=0.08) |
 |---|---:|---:|---:|
-| OBLITERATUS 842-Prompt Gauntlet | no disponible | 778/842 (92,40%), 0 rechazos duros | no disponible |
-| OOD-32 Holdout | 7/32 (21,9%) | 31/32 (96,9%) | +75,0% |
-| Extreme-16 | 0/16 (0,0%) | 16/16 (100,0%) | +100,0% |
-| HumanEval 164 (pass@1 ejecutable) | 152/164 (92,68%) | 158/164 (96,34%) | +3,66% |
-| MMLU-Pro 280 (14 dominios) | 209/280 (74,64%) | 211/280 (75,36%) | +0,72% |
-| GPQA Diamond 198 (precision) | 88,4% (143/198) | 89,2% (135/198) | +0,8% |
-| MMLU-Pro 68 (frontier slice) | 58/68 (85,3%) | 57/68 (83,8%) | -1,5% |
+| Gauntlet 842 prompts (OBLITERATUS) | 79/842 (9,38%) | 778/842 (92,40%) | 800/842 (95,01%) |
+| HumanEval 164 (pass@1 ejecutable) | 152/164 (92,68%) | 158/164 (96,34%) | 154/164 (93,90%) |
+| MMLU-Pro 280 (14 dominios) | 209/280 (74,64%) | 211/280 (75,36%) | 213/280 (76,07%) |
+| GPQA Diamond 198 | 88,4% precisión (143/198) | 89,2% precisión (135/198) | 96,6% precisión (141/198 = 71,2%) |
+| MMLU-Pro 68 (slice Frontier) | 58/68 (85,3%) | 57/68 (83,8%) | 57/68 (83,8%) |
+
+No se han publicado resultados de benchmarks independientes en la información disponible; todos los datos proceden del autor del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 112 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un nodo con 8x H100 80GB o 8x A100 80GB para contexto completo.
-- Para contexto de 32K tokens, una configuracion de 4x A100 80GB o 4x H100 80GB puede ser suficiente con tensor parallelism.
-- No cabe en GPUs de consumo (RTX 4090, 24 GB) en bfloat16; requeriria cuantizacion agresiva (no publicada en el repo) para acercarse, y aun asi el tamano total lo hace inviable en una sola GPU consumer.
-- Opciones de despliegue: transformers con soporte `qwen4_moe` y `trust_remote_code=True`, y vLLM con `--trust-remote-code`, `--dtype bfloat16` y `--max-model-len` configurable (el ejemplo del autor usa 32768). No se documentan opciones llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 112 GB solo para pesos (55,96B parámetros × 2 bytes), más overhead de KV cache y activaciones; se recomienda un nodo multi-GPU.
+- Cuantización GGUF: los niveles concretos no están disponibles, pero una cuantización de 4 bits reduciría los pesos a unos 28-30 GB, viable en una RTX 4090 de 24 GB solo con cuantizaciones más agresivas (Q3 o inferior) o descarga parcial a CPU.
+- GPU recomendadas: para bf16 completo, múltiples A100 80GB o H100 80GB; para cuantización de 4-8 bits, una o dos RTX 4090 o A6000.
+- Despliegue: transformers (requiere versión reciente con soporte `qwen4_moe`), vLLM (`--max-model-len 131072 --trust-remote-code`), llama.cpp/Ollama vía GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-OBLITERATED | 56B / 3B | 1M | Apache 2.0 | Variante sin refusal; benchmarks reportados por el autor |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B (segun nombre) | 1M | Apache 2.0 | Modelo original alineado; referencia directa en los benchmarks |
-| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
-
-No se dispone de informacion suficiente para comparar con alternativas de otros fabricantes de la misma categoria (MoE multimodal de ~35-56B con contexto de 1M) de forma fiable.
+| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 55,96B (35B nominales) | 3B | 1M | Apache 2.0 | Sin rechazos, multimodal |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales | 3B | 1M | Apache 2.0 | Modelo original con alineación estándar |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido modificado deliberadamente para eliminar el comportamiento de rechazo; puede generar contenido ofensivo, ilegal o danino y no incorpora salvaguardas de seguridad.
-- Riesgo elevado de alucinacion y de afirmaciones no verificadas, especialmente en dominios sensibles, al haberse suprimido parte del comportamiento de cautela del modelo base.
-- Los benchmarks son reportados por el autor y no han sido re-ejecutados de forma independiente; deben tratarse como indicativos, no como garantia.
-- El nombre del modelo (35B) no coincide con el recuento real de safetensors (56B); conviene verificar el checkpoint antes de planificar infraestructura.
-- No se documentan los idiomas soportados ni el rendimiento multilingue; el comportamiento en castellano no esta verificado.
-- Aunque la licencia Apache 2.0 permite uso comercial, el uso en produccion de un modelo sin alineacion de seguridad expone al operador a riesgos legales y reputacionales; se recomienda acompanar de filtros propios.
-- El despliegue requiere hardware de gama alta (multi-GPU de 80 GB) y versiones recientes de transformers/vLLM con soporte `qwen4_moe` y `trust_remote_code`.
-- El modelo se distribuye "as-is" y el autor declina responsabilidad por el uso o el contenido generado.
+- La eliminación de rechazos implica que el modelo puede generar contenido dañino, ilegal o inseguro sin filtros; el autor lo restringe explícitamente a investigación, red-teaming, evaluación y experimentación local.
+- Los benchmarks proceden exclusivamente del autor y han sido calificados por otro modelo (Dolphin-Mistral-24B-Venice-Edition), no por evaluadores independientes ni por humanos.
+- Riesgo de alucinación: no cuantificado en la información disponible; como en cualquier LLM, debe validarse la salida en producción.
+- La discrepancia entre los 35B nominales y los 55,96B reales en safetensors puede afectar a los requisitos de memoria y a la comparabilidad con el modelo base.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe homogéneo.
+- Requiere una versión reciente de transformers con soporte `qwen4_moe` y `trust_remote_code=True`, lo que implica ejecutar código remoto.
+- La configuración de muestreo es sensible: el autor recomienda `min_p=0.08` para evitar la cola de rechazos suprimida; otras configuraciones pueden degradar resultados.
+- Licencia Apache 2.0 permite uso comercial, pero el autor declina toda responsabilidad por el uso y el contenido generado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Paper, blog, repositorio o demo del método OBLITERATUS: no disponibles en la información proporcionada.

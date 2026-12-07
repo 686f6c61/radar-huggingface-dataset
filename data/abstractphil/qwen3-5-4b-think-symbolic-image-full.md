@@ -2,86 +2,93 @@
 
 ## Resumen
 
-Lucia 4B es un ajuste fino completo (full fine-tune) del modelo multimodal Qwen/Qwen3.5-4B, desarrollado por AbstractPhil. El modelo está especializado en la generación de descripciones estructuradas de imágenes mediante cadenas de pensamiento (chain-of-thought) simbólicas: dado un cuadro, grabado, fotografía u objeto de museo, produce una secuencia de pasos de razonamiento visual en lenguaje natural, seguida de una leyenda, un prompt, etiquetas y preguntas de verificación con sus respuestas.
+Lucia 4B es un ajuste fino completo (full fine-tune) del modelo base Qwen/Qwen3.5-4B, desarrollado por AbstractPhil. Se trata de un modelo vision-lenguaje de 4.539 millones de parametros que, a partir de una imagen, genera una "fila" estructurada de pensamiento simbolico: una cadena corta de reflexiones en lenguaje natural, un paso nombrado por linea, seguida de formulaciones concretas (caption, prompt, etiquetas, critica por profundidad) y de las preguntas que un observador cuidadoso aun se plantearia, cada una con su respuesta y el criterio que la resuelve.
 
-El modelo resuelve el problema de la captioning interpretativa y estructurada en el dominio del arte y la fotografía, donde una descripción plana resulta insuficiente. Su salida sigue un formato aprendido con pasos nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say) y distingue entre hechos registrados, inferencias de la cadena y elementos desconocidos.
+El modelo forma parte de la familia Lucia ("the thinking lookers"), en la que cada tamano se entrena con las mismas filas y la misma receta; las diferencias entre tamanos estan en lo que cada uno puede retener. Segun la model card, esta version de 4B alcanza el nivel del 9B en la forma y en el termino medio (medium term), aunque respalda sus reflexiones con algo menos de frecuencia, lo que la convierte en la opcion practica cuando el 9B no cabe en el hardware disponible.
 
-Con 4.539.265.536 parámetros y un repositorio de 9,1 GB en safetensors, se posiciona como la variante de 4B de la familia Lucia, ofreciendo un equilibrio entre capacidad y requisitos de hardware frente al miembro de 9B. Está publicado bajo licencia Apache 2.0 y solo soporta inglés.
+El interes actual del modelo reside en su enfoque especializado: no es un asistente generalista, sino un generador de descripciones visuales con estructura de cadena de pensamiento explicita y verificable, orientado a dominios como arte, fotografia y catalogacion de museo. Su licencia Apache 2.0 y su compatibilidad con transformers 5 lo hacen desplegable en entornos de investigacion y produccion sin restricciones comerciales adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5-4B |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal vision-lenguaje (base Qwen3.5-4B, familia qwen3_5) |
+| Parametros totales | 4.539.265.536 (4,54 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en bfloat16; repo de 9,1 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card solo menciona bfloat16 para inferencia) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 9,1 GB |
+| Pipeline | image-text-to-text |
+| Libreria | transformers (requiere transformers 5) |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tipo de ajuste | full fine-tune |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal que procesa imágenes y texto, y se somete a un ajuste fino completo (no LoRA) sobre dos datasets propios del autor: AbstractPhil/thought-symbolic-image-captions y AbstractPhil/qwen-symbolic-thinking-image-training. El entrenamiento enseña al modelo a producir filas estructuradas de pensamiento simbólico sobre imágenes, con un vocabulario de pasos fijo y una distinción explícita entre respuestas registradas como hechos (`[record]`), derivadas por la cadena (`[chain]`) y desconocidas (`[unknown]`).
+El modelo hereda la arquitectura multimodal del Qwen3.5-4B: un transformer que procesa conjuntamente imagen y texto mediante un procesador (AutoProcessor) y un modelo de lenguaje multimodal (AutoModelForMultimodalLM). Sobre esa base, AbstractPhil aplica un ajuste fino completo (no un adaptador) entrenado para producir un formato de salida muy especifico: filas de pensamiento simbolico con pasos nombrados y un vocabulario controlado de operaciones (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say).
 
-La receta de entrenamiento es idéntica para todos los tamaños de la familia Lucia, y el autor indica que el modelo conserva la forma y el término medio al nivel del 9B, aunque respalda sus pensamientos con algo menos de frecuencia. El modelo se ejecuta con el modo thinking desactivado, decodificación greedy y sin system prompt; según la model card, introducir un turno de sistema no visto en entrenamiento provoca sobreescritura. Requiere transformers 5. El parser, scorer y trainer están disponibles en el repositorio qwen-symbolic-thinking.
+El entrenamiento se realizo sobre los datasets propios AbstractPhil/thought-symbolic-image-captions y AbstractPhil/qwen-symbolic-thinking-image-training. La receta ensena a cada tamano de la familia las mismas filas; la profundidad del razonamiento se controla mediante palabras de profundidad explicitas ("a quick look" para 1-2 pensamientos, "a closer look" para 3-5, "a long look" para 6-10). Las preguntas generadas se etiquetan con un marcador de procedencia: [record] (hecho de la imagen), [chain] (deducido por la cadena) o [unknown] (desconocido). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO. Existe una version equivalente en forma de adaptador LoRA (AbstractPhil/qwen3.5-4b-think-symbolic-image) que requiere peft 0.18 o superior.
 
 ## Capacidades
 
-- Generación de descripciones estructuradas de imágenes con cadena de pensamiento explícita y pasos nombrados.
-- Producción de leyendas (caption), prompts de generación de imagen, etiquetas y críticas por profundidad.
-- Formulación de preguntas de verificación con su respuesta y el criterio que la resuelve.
-- Comprensión de imágenes de arte y fotografía: pintura, grabado, dibujo, fotografía y objetos de museo.
-- Distinción entre hechos de la imagen, inferencias de la cadena y elementos desconocidos.
-- Control de profundidad mediante palabras clave: "a quick look" (1-2 pensamientos), "a closer look" (3-5), "a long look" (6-10).
-- Conversación multimodal multi-turno en inglés.
-- No se documenta soporte de tool calling ni de function calling en la información disponible.
+- Generacion de descripciones visuales estructuradas: a partir de una imagen produce una fila con cadena de pensamiento, caption, prompt, etiquetas y critica.
+- Razonamiento visual por pasos con profundidad controlable (1-2, 3-5 o 6-10 pensamientos segun la palabra de profundidad empleada).
+- Generacion de preguntas de seguimiento con marcado de procedencia ([record], [chain], [unknown]).
+- Descripcion de medios y tecnicas artisticas: tinta, grafito, aguada, tipos de imagen (pintura, grabado, dibujo, fotografia).
+- Analisis de composicion, luz, color, forma y estado de animo de una imagen.
+- Capacidad de captioning y generacion de prompts para dominios de arte, fotografia y museo.
+- Conversacion multimodal de un solo turno efectivo (la model card advierte que un turno de sistema no entrenado provoca sobreescritura).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, audio ni modo thinking nativo mas alla de las etiquetas think del formato aprendido.
 
 ## Casos de uso
 
-- Catalogación de colecciones de museo: el modelo genera filas estructuradas con medio, forma, color, estado de ánimo y preguntas abiertas, útiles para enriquecer fichas de catálogo de dibujos, grabados y fotografías.
-- Generación de metadatos para bancos de imágenes: produce captions, prompts y etiquetas en una sola pasada, lo que permite poblar campos de búsqueda y de generación de imagen de forma consistente.
-- Auditoría de descripciones existentes: al formular preguntas con respuesta y criterio de resolución, sirve para detectar lagunas o afirmaciones no respaldadas en fichas ya redactadas.
-- Asistencia a documentalistas e investigadores: la distinción entre `[record]`, `[chain]` y `[unknown]` permite separar lo observable de lo inferido en estudios de iconografía.
-- Aplicaciones educativas de análisis visual: el desglose por pasos (see, place, form, light, colour, mood) sirve como andamiaje para enseñar lectura de imágenes.
-- Preprocesado para pipelines de generación de imagen: el prompt de salida con el primer término indicando el tipo de imagen puede alimentar modelos texto-a-imagen en flujos de aumento de datos.
-- Prototipado en investigación multimodal: al ser un full fine-tune de 4B con licencia Apache 2.0, es adecuado como punto de partida para experimentos que requieran modificar pesos.
+- Catalogacion de fondos museisticos: el modelo genera filas estructuradas con medio, composicion y estado de animo para cada pieza, lo que permite poblar metadatos de colecciones de dibujo, grabado y fotografia de forma semiautomatica.
+- Generacion de pies de foto y prompts para bancos de imagenes artisticas: produce caption y prompt en una sola pasada, con vocabulario controlado (tipo de imagen, medio, vista) que facilita la indexacion y la busqueda.
+- Asistencia a documentalistas e historiadores del arte: las preguntas de seguimiento con marcado [record]/[chain]/[unknown] senalan que datos son hechos de la imagen y cuales quedan por verificar, lo que acelera la revision humana.
+- Enriquecimiento de datasets de vision-lenguaje: al generar descripciones por capas (forma, color, luz, mood) se obtienen anotaciones ricas para entrenar o evaluar otros modelos de captioning.
+- Herramientas educativas de lectura de imagenes: el formato de "pasos de un observador cuidadoso" sirve para ensenar analisis visual formal en cursos de arte o fotografia.
+- Moderacion y revision de contenido visual en dominios creativos: la critica por profundidad permite clasificar y comentar imagenes con un criterio consistente y explicito.
+- Despliegue ligero en produccion: al ser un modelo de 4,5B con licencia Apache 2.0, puede servirse en una unica GPU para pipelines de descripcion de imagenes a escala media sin coste de licencia.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa (Lucia 4B full fine-tune, Lucia 4B adapter y Lucia v1 de 9B) sobre 60 imágenes y 40 especificaciones no vistas en entrenamiento, además de dos conjuntos externos (500 imágenes de la National Gallery of Art y 200 de AIC, NGA, Cleveland y el Met). Sin embargo, el contenido de esa tabla está truncado en la información proporcionada y no se ofrecen cifras numéricas completas.
+La model card menciona una evaluacion sobre 60 imagenes y 40 especificaciones no vistas en entrenamiento, comparando la forma de la fila, el criterio "said / backed" y las definiciones, ademas de una prueba de termino medio sobre 500 imagenes de la National Gallery of Art y 200 imagenes de AIC, NGA, Cleveland y el Met. Sin embargo, la informacion proporcionada se corta antes de mostrar los valores numericos de la tabla comparativa (Lucia 4B full fine-tune, Lucia 4B adaptador y Lucia v1 9B).
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros estandares no aparecen en la model card).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4.539 millones de parámetros en bfloat16, los pesos ocupan aproximadamente 9 GB, por lo que se requiere margen adicional para el procesador de imagen y el contexto.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, una GPU con 16 GB o más de VRAM resulta adecuada en bfloat16.
-- Compatibilidad con GPU de consumo: probable en tarjetas de 16-24 GB (por ejemplo, RTX 4080/4090) en bfloat16; no confirmado por el autor.
-- Opciones de despliegue: transformers 5 con AutoModelForMultimodalLM y AutoProcessor; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos en bfloat16 ocupan aproximadamente 9,1 GB, por lo que se necesitan en torno a 10-12 GB de VRAM para el modelo mas el procesador de vision y las activaciones.
+- GPU recomendadas: A100, H100 o L40S para despliegue en produccion; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia comoda en bfloat16.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (RTX 4070 Ti, RTX 4080, RTX 4090), aunque con margen ajustado en las de 12 GB.
+- Opciones de despliegue: transformers 5 con AutoModelForMultimodalLM y AutoProcessor; la model card no menciona vLLM, llama.cpp, Ollama ni TGI, y el soporte de estos motores para la arquitectura qwen3_5 multimodal no esta confirmado en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card recomienda decodificacion greedy (do_sample=False) y max_new_tokens=800, lo que sugiere generaciones de varios cientos de tokens por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Lucia 4B (full fine-tune) | 4.539 M | no disponible | Apache 2.0 | Full fine-tune, requiere transformers 5 |
-| Lucia 4B (adapter LoRA) | 4.539 M (base + adapter) | no disponible | Apache 2.0 | Misma receta, más ligero de almacenar y desactivar; requiere peft 0.18+ |
-| Lucia v1 (9B) | no disponible | no disponible | no disponible | Mayor tamaño; según el autor, respalda sus pensamientos con más frecuencia |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | no disponible | Modelo base sin especialización en captioning simbólico |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lucia 4B (full fine-tune) | 4,54B | no disponible | Captioning estructurado con cadena de pensamiento | apache-2.0 | Hugging Face |
+| Lucia 4B (adaptador LoRA) | 4,54B (base + adaptador) | no disponible | Misma receta, mas ligero de almacenar y desactivar | apache-2.0 | Hugging Face |
+| Lucia v1 (9B) | no disponible | no disponible | Misma receta, mayor capacidad de retencion | no disponible | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Vision-lenguaje generalista | no disponible | Hugging Face |
+
+La comparativa con alternativas externas de la misma categoria (por ejemplo, otros modelos de captioning artistico) no esta disponible en la informacion proporcionada. La comparacion mas directa es interna a la familia Lucia: segun la model card, el 4B iguala al 9B en forma y termino medio, pero respalda sus reflexiones con algo menos de frecuencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta multilingüismo.
-- El modelo está especializado en un formato de salida muy concreto; usos fuera de ese formato pueden degradar la calidad.
-- Debe ejecutarse con thinking desactivado, decodificación greedy y sin system prompt; un turno de sistema no visto en entrenamiento provoca sobreescritura según el autor.
-- Según la model card, respalda sus pensamientos con algo menos de frecuencia que la variante de 9B, lo que puede aumentar las inferencias no justificadas.
-- Riesgo de alucinación en la identificación de elementos de la imagen; el propio formato mitiga parte del riesgo con la marca `[unknown]`, pero no lo elimina.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre datasets propios de arte y fotografía, puede heredar sesgos de selección de esas colecciones.
-- Licencia Apache 2.0, que permite uso comercial; no obstante, deben verificarse las condiciones del modelo base Qwen3.5-4B.
-- Requiere transformers 5, lo que puede limitar la compatibilidad con entornos de producción más antiguos.
-- Sin descargas ni validación comunitaria en el momento de la consulta (0 descargas, 0 likes), lo que reduce la evidencia externa sobre su comportamiento.
+- El modelo solo esta entrenado en ingles; las salidas en castellano no estan soportadas de forma nativa.
+- Requiere un protocolo de uso estricto: thinking desactivado (enable_thinking=False), decodificacion greedy y sin turno de sistema. Un system prompt no entrenado provoca sobreescritura de la salida.
+- Es un modelo especializado: fuera del dominio de descripcion visual artistica su comportamiento no esta documentado y probablemente degrade.
+- Riesgo de alucinacion en las preguntas marcadas [chain]: son deducciones de la cadena, no hechos de la imagen, y deben verificarse; el marcado [unknown] ayuda a identificar lo no resuelto.
+- La model card indica que esta version respalda sus reflexiones con menos frecuencia que el 9B, lo que implica mayor proporcion de afirmaciones no sustentadas.
+- No se documentan sesgos especificos, pero al entrenarse sobre catalogos de museos occidentales (NGA, AIC, Cleveland, Met) puede heredar sesgos de representacion de esos fondos.
+- La licencia Apache 2.0 permite uso comercial, pero la model card no ofrece garantias sobre exactitud en produccion.
+- La longitud de contexto no esta especificada, lo que limita la planificacion de cargas con imagenes de alta resolucion o conversaciones largas.
+- El soporte en motores de inferencia de alto rendimiento (vLLM, TGI) no esta confirmado para esta arquitectura.
 
 ## Enlaces
 
@@ -90,4 +97,4 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset de captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
 - Dataset de entrenamiento: https://huggingface.co/datasets/AbstractPhil/qwen-symbolic-thinking-image-training
-- Repositorio de código (parser, scorer, trainer): https://github.com/AbstractEyes/qwen-symbolic-thinking
+- Repositorio de codigo (parser, scorer, trainer): https://github.com/AbstractEyes/qwen-symbolic-thinking

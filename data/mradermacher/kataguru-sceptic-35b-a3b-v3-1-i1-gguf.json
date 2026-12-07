@@ -58,8 +58,6 @@
     "vllm",
     "en",
     "fi",
-    "base_model:kataguru/Kataguru-Sceptic-35B-A3B-v3.1",
-    "base_model:quantized:kataguru/Kataguru-Sceptic-35B-A3B-v3.1",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -67,7 +65,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 3465,
+  "downloads_30d": 3480,
   "trending_score": 0,
   "parameters": 35247133824,
   "parameters_human": "35.25B",

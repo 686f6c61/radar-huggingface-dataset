@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "ConstantQJ/constant-edge-sst2",
+  "slug": "constantqj-constant-edge-sst2",
+  "author": "ConstantQJ",
+  "url": "https://huggingface.co/ConstantQJ/constant-edge-sst2",
+  "created_at": "2026-12-07T11:12:52.000Z",
+  "updated_at": "2026-12-07T11:13:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "sentiment-analysis",
+    "edge",
+    "tinyml",
+    "knowledge-distillation",
+    "text-classification",
+    "en",
+    "dataset:stanfordnlp/sst2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1542385,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home [www.sba504packagers.com]",
+      "url": "https://www.sba504packagers.com/",
+      "snippet": "With extensive knowledge of the SBA 7A and 504 programs. We underwrite and package SBA 7A and 504 loans at the request of …"
+    }
+  ]
+}

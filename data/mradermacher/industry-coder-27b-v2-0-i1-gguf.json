@@ -46,8 +46,6 @@
     "et",
     "hu",
     "tr",
-    "base_model:kataguru/Industry-Coder-27B-v2.0",
-    "base_model:quantized:kataguru/Industry-Coder-27B-v2.0",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -55,7 +53,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 959,
+  "downloads_30d": 955,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

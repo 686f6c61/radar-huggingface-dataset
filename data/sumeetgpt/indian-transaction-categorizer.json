@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 58,
+  "downloads_30d": 64,
   "trending_score": 0,
   "parameters": 22713216,
   "parameters_human": "22.7M",
@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sumeetgpt (Sumeet Gupta) - Hugging Face",
-      "url": "https://huggingface.co/Sumeetgpt",
-      "snippet": "User profile of Sumeet Gupta on Hugging Face"
-    },
-    {
-      "title": "PDF Transaction Categorization using Machine Learning",
-      "url": "https://ijrpr.com/uploads/V6ISSUE5/IJRPR45425.pdf",
-      "snippet": "Transaction categorization is a part of financial management system, hence enabling detailed analysis of spending patterns, aiding fraud detection and permitting personalized financial advice."
-    },
-    {
-      "title": "GitHub - Neeraj4094/transaction_categorizer_ai",
-      "url": "https://github.com/Neeraj4094/transaction_categorizer_ai",
-      "snippet": "Contribute to Neeraj4094/transaction_categorizer_ai development by creating an account on GitHub."
-    },
-    {
-      "title": "Categorize Bank Statement Transactions with AI",
-      "url": "https://receiptsai.com/tools/bank-statement-categorizer",
-      "snippet": "Automatically categorize bank statement transactions with AI. Review expense, income, transfer, fee, and subscription categories before export."
-    },
-    {
-      "title": "Bank Transaction Categorization with Machine Learning - Neontri",
-      "url": "https://neontri.com/blog/ai-transaction-categorization/",
-      "snippet": "AI-based transaction categorization uses machine learning models to analyze transaction attributes such as merchant name, transaction description, amount patterns, and historical behavior."
-    }
-  ]
+  "sources": []
 }

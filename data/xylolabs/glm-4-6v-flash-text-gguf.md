@@ -2,105 +2,101 @@
 
 ## Resumen
 
-GLM-4.6V-Flash-Text-GGUF es una cuantización en formato GGUF del modelo de lenguaje zai-org/GLM-4.6V-Flash, publicada por Xylolabs. El autor ha convertido los pesos originales a GGUF y ha generado una única variante de cuantización (IQ4_XS con importance matrix) orientada a inferencia de solo texto mediante llama.cpp. El resultado es un fichero de 5,262 GB que permite ejecutar un modelo de aproximadamente 9.400 millones de parámetros en GPU de consumo con 24 GB de VRAM a contexto completo de 128K.
+GLM-4.6V-Flash-Text-GGUF es una cuantizacion en formato GGUF del modelo zai-org/GLM-4.6V-Flash, publicada por Xylolabs. Se trata de una conversion text-only del modelo multimodal original: se han descartado las capacidades de vision y se ha generado un unico fichero de pesos cuantizado en IQ4_XS con importancia matrix (imatrix), pensado para inferencia con llama.cpp. El resultado es un modelo de aproximadamente 9.400 millones de parametros totales que ocupa 5,26 GB en disco.
 
-La relevancia de esta ficha no reside en el modelo base (propiedad de zai-org, la organización detrás de la familia GLM), sino en el trabajo de cuantización: Xylolabs documenta de forma exhaustiva la pérdida de fidelidad frente a BF16 mediante divergencia KL y precisión top-1 sobre WikiText-2 y un conjunto held-out, lo que permite decidir con datos si IQ4_XS es aceptable para un caso de uso concreto. Es, por tanto, una ficha de despliegue más que de investigación.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de la familia GLM-V en hardware de consumo (una RTX 4090 o 3090 con 24 GB) manteniendo una ventana de contexto de 128K tokens, algo poco habitual en modelos de este tamano. El autor documenta la perdida de calidad frente a BF16 mediante divergencia KL y top-1 accuracy, lo que facilita evaluar el compromiso entre tamano y fidelidad.
 
-El modelo base es multimodal (GLM-4.6V), pero esta conversión elimina la torre de visión y expone únicamente la generación de texto. Los idiomas declarados en la model card son inglés y coreano, y la licencia es MIT tanto en el modelo base como en la conversión.
+La licencia es MIT, heredada del modelo base, lo que permite uso comercial sin restricciones adicionales. El modelo esta etiquetado para ingles y coreano, aunque al derivar de un modelo GLM multilingue su cobertura real puede ser mayor; no se documenta oficialmente en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia GLM-4.6V, base zai-org/GLM-4.6V-Flash); en esta conversión, solo ruta de texto |
+| Arquitectura | Transformer (familia GLM-4.6V; detalles de capas y atencion no disponibles en la informacion proporcionada) |
 | Parametros totales | 9.400.279.040 (9,4 B) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 128K tokens (según tabla de hardware de la model card) |
-| Tipos de cuantizacion | IQ4_XS con importance matrix (imat); el autor publica tablas comparativas de Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K, UD-Q6_K_XL, UD-Q5_K_XL, UD-Q4_K_XL, UD-IQ3_XXS, UD-Q2_K_XL e IQ4_XS, pero solo distribuye el fichero IQ4_XS-imat |
-| Idiomas soportados | en, ko |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 128K tokens (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | IQ4_XS con imatrix (unico fichero publicado) |
+| Idiomas soportados | en, ko (etiquetados oficialmente); cobertura adicional no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (fichero único `GLM-4.6V-Flash-Text-IQ4_XS-imat.gguf`, 5,262 GB) más `GLM-4.6V-Flash-Text.imatrix` (11,02 MB) |
+| Formato de pesos | GGUF (llama.cpp); fichero `GLM-4.6V-Flash-Text-IQ4_XS-imat.gguf` de 5,262 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia GLM-4.6V de zai-org, descrita en el paper GLM-V (arXiv:2507.01006), que cubre GLM-4.5V y GLM-4.1V-Thinking y su entrenamiento con aprendizaje por refuerzo escalable para razonamiento multimodal. La model card de esta conversión no aporta detalles sobre la arquitectura interna del transformer (número de capas, dimensión oculta, mecanismo de atención), el volumen de tokens de entrenamiento ni la composición del dataset; esos datos deben consultarse en la model card original de zai-org/GLM-4.6V-Flash.
+El modelo base zai-org/GLM-4.6V-Flash pertenece a la familia GLM-V de Zhipu AI (Z.ai), descrita en el paper arXiv:2507.01006 "GLM-4.5V and GLM-4.1V-Thinking: Towards Versatile Multimodal Reasoning with Scalable Reinforcement Learning". La familia combina un transformer multimodal con entrenamiento mediante aprendizaje por refuerzo escalable para razonamiento. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni los detalles de RLHF/DPO del modelo base.
 
-La aportación técnica de esta ficha es el proceso de cuantización. Xylolabs ha generado una importance matrix propia (11,02 MB) y la ha aplicado sobre IQ4_XS, una cuantización de 4 bits con mezcla de tipos. La model card compara el resultado con cuantizaciones de Unsloth y de llama.cpp sobre el mismo modelo, midiendo divergencia KL y precisión top-1 frente a BF16 en WikiText-2 y en un conjunto held-out. La conversión elimina la capacidad de visión del modelo original: es explícitamente text-only.
+Esta publicacion concreta no entrena ningun modelo: realiza la conversion de pesos a GGUF y su cuantizacion. La innovacion tecnica esta en el proceso de cuantizacion, que combina Full-Hessian Block-OBS con GPTQ intra-bloque y una importance matrix (`GLM-4.6V-Flash-Text.imatrix`, 11,02 MB) para preservar la fidelidad de los pesos. El autor publica actualizaciones periódicas del fichero IQ4_XS mejorando la divergencia KL media (de 0,03715 el 2026-12-06 a 0,04639 el 2026-12-07 en la metrica agregada reportada). Ademas, se ha eliminado la torre de vision del modelo original, por lo que solo procesa texto.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y coreano.
-- Razonamiento de un solo turno y multi-turno dentro de la ventana de 128K tokens.
-- Ejecución mediante llama.cpp con soporte de plantillas Jinja (`--jinja`), lo que habilita el formateo de chat del modelo base.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), pensada para servir el modelo detrás de una API compatible con OpenAI.
-- Capacidad de visión: no disponible en esta conversión (el autor la ha eliminado deliberadamente).
-- Soporte de tool calling / function calling: no documentado en la model card de esta conversión.
-- Modo thinking explícito: no documentado en esta conversión.
+- Generacion de texto conversacional y de un solo turno.
+- Razonamiento de multiples pasos y cadenas de pensamiento (el modelo base GLM-V soporta modo thinking; la model card no detalla si la conversion preserva todas las etiquetas think).
+- Generacion de codigo y matematicas (capacidades heredadas del modelo base GLM-4.6V, no verificadas de forma independiente en esta cuantizacion).
+- Ventana de contexto de 128K tokens, adecuada para documentos largos y conversaciones multi-turno extensas.
+- Soporte multilingue limitado oficialmente a ingles y coreano.
+- No soporta vision: la conversion es explicitamente text-only.
+- Soporte de tool calling y function calling: no documentado en la model card de esta cuantizacion; depende de la plantilla Jinja del modelo base (se recomienda `--jinja` en llama.cpp).
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo con RTX 4090 o RTX 3090: el fichero IQ4_XS-imat ocupa 5,3 GB y la model card indica que cabe con contexto de 128K en 24 GB de VRAM, lo que permite usar el modelo como asistente de código o de redacción sin conexión.
-- Servicio de chat de bajo coste en una sola GPU: con una H100 o una RTX 6000 Ada se puede servir el modelo con la ventana completa de 128K y atender conversaciones largas sin truncar el historial.
-- Procesamiento de documentos extensos en inglés o coreano: la ventana de 128K permite resumir contratos, informes o hilos de correo completos en una sola pasada, siempre que el contenido esté en uno de los dos idiomas soportados.
-- Inferencia en Apple Silicon: la model card valida Mac Studio M5 Max y M5 Ultra con memoria unificada de 128 a 512 GB, útil para prototipado y demos en portátil o sobremesa sin GPU dedicada.
-- Evaluación de cuantizaciones: las tablas de KL y top-1 permiten comparar IQ4_XS-imat con Q4_K_M o Q5_K_M antes de fijar un formato para producción, algo poco habitual en repositorios GGUF de terceros.
-- Integración en pipelines de CI/CD como generador de texto auxiliar: al ser un GGUF de llama.cpp con licencia MIT, se puede empaquetar en contenedores ligeros y ejecutar en runners con GPU para tareas de generación de changelogs, resúmenes de issues o clasificación de texto.
-- Base para fine-tuning ligero o LoRA sobre el modelo cuantizado: no recomendado directamente sobre GGUF, pero el modelo base en safetensors (zai-org/GLM-4.6V-Flash) sirve como punto de partida si se necesita adaptar el dominio.
+- Asistente conversacional local: con 5,26 GB de pesos cabe en una RTX 4090 o 3090 y permite desplegar un chatbot privado sin conexion externa, con contexto de 128K para conversaciones largas.
+- Procesamiento de documentos extensos: la ventana de 128K permite resumir o extraer informacion de contratos, informes o articulos de decenas de miles de palabras en una sola pasada, en equipos de consumo.
+- Generacion de codigo en entornos con GPU unica: el modelo puede integrarse en editores o pipelines locales (por ejemplo, con llama.cpp o servidores compatibles con la API de OpenAI) para autocompletar y explicar codigo sin enviar datos a terceros.
+- Razonamiento matematico y analisis paso a paso: util para prototipos de tutoria o verificacion de calculos donde se necesita trazabilidad del razonamiento.
+- Despliegue en hardware Apple Silicon: la model card documenta compatibilidad con Mac Studio M5 Max y M5 Ultra con memoria unificada, lo que permite ejecutar el modelo en estaciones de trabajo sin GPU dedicada.
+- Fine-tuning o evaluacion de la familia GLM-V: al ser un fichero GGUF ligero, sirve para pruebas rapidas de prompts y comparativas antes de invertir en el modelo completo en BF16.
+- Atencion al cliente automatizada en ingles o coreano: con contexto largo y licencia MIT, se puede desplegar en produccion sin coste de licencia, siempre que el caso de uso encaje con los idiomas soportados.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K). Lo que sí publica es la fidelidad de la cuantización frente a BF16, medida como divergencia KL y precisión top-1:
+Los unicos datos publicados corresponden a la fidelidad de la cuantizacion frente a BF16, no a benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.). No se han publicado resultados de benchmarks de capacidad en la informacion disponible.
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 (Unsloth / llama.cpp) | 10,000 GB | 0,000656 | 98,676% | 0,002286 | 98,402% |
-| UD-Q6_K_XL (Unsloth) | 8,886 GB | 0,001228 | 98,368% | 0,003733 | 97,833% |
-| Q6_K (Unsloth) | 8,267 GB | 0,001939 | 97,652% | 0,009151 | 97,069% |
-| Q5_K_M (Unsloth) | 7,051 GB | 0,005044 | 96,368% | 0,026171 | 95,137% |
-| Q4_K_M (Unsloth) | 6,167 GB | 0,015350 | 94,279% | 0,041618 | 92,873% |
-| IQ4_XS (Unsloth) | 5,282 GB | 0,023587 | 93,039% | 0,058819 | 91,392% |
-| **IQ4_XS-imat (esta ficha)** | **5,262 GB** | **0,023699** | **92,951%** | **0,072904** | **90,843%** |
-| Q3_K_M (Unsloth) | 4,975 GB | 0,053432 | 89,324% | 0,089136 | 87,725% |
-| Q2_K (Unsloth) | 4,006 GB | 0,178891 | 80,941% | 0,256926 | 78,069% |
-
-Lectura: IQ4_XS-imat queda prácticamente empatado con IQ4_XS de Unsloth en WikiText-2 (0,023699 frente a 0,023587 de KL) pero pierde algo más en el conjunto held-out (0,072904 frente a 0,058819), lo que sugiere un ligero sobreajuste de la importance matrix al corpus de calibración. Aun así, supera con claridad a Q3_K_M en ambos conjuntos y se queda a medio camino entre Q4_K_M y Q3_K_M en tamaño.
+| Metrica | IQ4_XS-imat (5,262 GB) |
+|---|---|
+| WikiText-2 KL | 0,019683 |
+| WikiText-2 top-1 | 93,534 % |
+| Held-out KL | 0,073105 |
+| Held-out top-1 | 92,078 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 5,3 GB de pesos en IQ4_XS-imat; con caché KV para 128K de contexto, la model card asume que cabe en 24 GB de VRAM.
-- GPU recomendadas según la model card: RTX 4090 / RTX 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB), B300 (288 GB).
-- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 4090 con 24 GB a contexto completo de 128K según el autor; en GPUs de 16 GB probablemente requiera reducir el contexto, aunque la model card no lo confirma.
-- Memoria unificada: validado en DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256 y 512 GB).
-- Opciones de despliegue: llama.cpp (build concreto enlazado en la model card, commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior), `llama-cli` con `--jinja`; la etiqueta `endpoints_compatible` sugiere compatibilidad con servidores de endpoints, pero no se detalla cuáles.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 5,3 GB solo para los pesos; con cache KV para 128K de contexto se necesita bastante mas, por lo que la model card recomienda 24 GB o mas para aprovechar la ventana completa.
+- GPU recomendadas: RTX 4090, RTX 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), B200 (192 GB), B300 (288 GB).
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 con 24 GB, segun la tabla del autor; tambien en configuraciones con 2 x 24 GB.
+- Memoria unificada: Mac Studio M5 Max y M5 Ultra, DGX Spark (128 GB unificados).
+- Opciones de despliegue: llama.cpp (build concreto enlazado en la model card, commit cd959bae99ff4bed22bef2604f45241c09bbb8c8 o superior); ejecucion con `llama-cli -m GLM-4.6V-Flash-Text-IQ4_XS-imat.gguf --jinja`. Otros runners compatibles con GGUF (Ollama, LM Studio, servidores con API OpenAI) no se mencionan explicitamente pero deberian funcionar si soportan la arquitectura GLM4.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
-|---|---|---:|---|---|---|
-| GLM-4.6V-Flash-Text (esta ficha, IQ4_XS-imat) | 9,4 B | 128K | GGUF, 5,262 GB | MIT | Solo texto; fidelidad medida frente a BF16 |
-| GLM-4.6V-Flash (base, zai-org) | 9,4 B | no disponible en esta ficha | safetensors (BF16) | MIT | Multimodal; referencia de calidad |
-| IQ4_XS de Unsloth sobre el mismo base | 9,4 B | 128K | GGUF, 5,282 GB | MIT | KL held-out 0,058819, algo mejor que la versión imat |
-| Q4_K_M de Unsloth sobre el mismo base | 9,4 B | 128K | GGUF, 6,167 GB | MIT | Mayor tamaño, mejor top-1 (94,279% en WikiText-2) |
+No se dispone de datos comparativos de rendimiento frente a otros modelos en la informacion proporcionada. A continuacion se comparan caracteristicas objetivas con alternativas plausibles de tamano similar, marcando los datos no verificados.
 
-No se dispone de datos de benchmarks de tareas para comparar con modelos de otros autores (Llama, Qwen, Mistral) de tamaño similar; la comparación se limita a variantes de cuantización del mismo modelo base.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| GLM-4.6V-Flash-Text-GGUF (esta ficha) | 9,4 B | 128K | IQ4_XS-imat (5,26 GB) | MIT | GGUF |
+| Modelo base zai-org/GLM-4.6V-Flash | no disponible | no disponible | BF16 (pesos completos) | MIT | safetensors |
+| Alternativas de ~8-9 B (p. ej. Llama 3.1 8B, Qwen2.5 7B) | 7-9 B | 32K-128K | multiples GGUF | licencias variables | GGUF |
+
+La comparativa de rendimiento real entre estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de visión del GLM-4.6V original se ha eliminado; no se pueden procesar imágenes.
-- Idiomas limitados: la model card declara únicamente inglés y coreano; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- Fidelidad de cuantización: IQ4_XS-imat pierde aproximadamente 1,7 puntos de top-1 en WikiText-2 y 1,6 en held-out frente a Q8_0; para tareas sensibles a la precisión (matemáticas, código) conviene subir a Q5_K_M o Q6_K.
-- Riesgo de alucinación: no cuantificado en la model card; es una limitación heredada del modelo base y no se mitiga con la cuantización.
-- Sesgos: no documentados en esta conversión; deben consultarse en la model card original de zai-org.
-- Restricciones de licencia: MIT permite uso comercial, pero conviene revisar los términos del modelo base y del paper GLM-V por si imponen condiciones adicionales sobre los datos de entrenamiento.
-- La model card no documenta soporte de tool calling, modo thinking ni plantilla de chat concreta más allá de `--jinja`; verificar el comportamiento del template antes de usarlo en producción.
-- El repositorio solo distribuye un fichero (IQ4_XS-imat) pese a listar muchas otras cuantizaciones en las tablas; no están disponibles para descarga en este repo.
+- Modelo text-only: la torre de vision del GLM-4.6V original ha sido eliminada; no procesa imagenes.
+- Idiomas oficiales limitados a ingles y coreano; el rendimiento en castellano no esta documentado y puede degradarse.
+- La cuantizacion IQ4_XS introduce perdida de calidad medible (KL en held-out de 0,073 y top-1 de 92,078 % frente a BF16); para tareas sensibles conviene validar contra el modelo completo.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas en esta conversion.
+- Sesgos: no se documentan evaluaciones de sesgo en la model card.
+- La plantilla de chat requiere `--jinja` en llama.cpp; sin ella el formato de conversacion puede romperse.
+- El uso de contexto de 128K en GPUs de 24 GB requiere cuantizar la cache KV; la model card asume 24 GB como suficiente pero no detalla la configuracion exacta.
+- Licencia MIT permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el modelo base; conviene revisar la licencia del modelo original zai-org/GLM-4.6V-Flash.
+- El fichero se ha actualizado varias veces (2026-12-05 a 2026-12-07); verificar el hash del fichero descargado si se necesita reproducibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/GLM-4.6V-Flash-Text-GGUF
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/Xylolabs/GLM-4.6V-Flash-Text-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-4.6V-Flash
-- Paper GLM-V (arXiv:2507.01006): https://arxiv.org/abs/2507.01006
-- Build de llama.cpp referenciado: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Licencia MIT del repo: https://huggingface.co/Xylolabs/GLM-4.6V-Flash-Text-GGUF/blob/main/LICENSE
+- Paper de la familia GLM-V: https://arxiv.org/abs/2507.01006
+- Build de llama.cpp recomendado: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Repositorio del autor (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks de cuantizacion del autor: https://huggingface.co/Xylolabs/GLM-4.6V-Flash-Text-GGUF/blob/main/BENCHMARKS.md

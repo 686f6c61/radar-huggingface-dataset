@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Flint-v1.1-abliterated-i1-GGUF es una colección de cuantizaciones GGUF, generadas mediante imatrix, del modelo orcarouter/Flint-v1.1-abliterated. El trabajo de cuantización lo firma mradermacher, un conocido publicador de versiones GGUF de modelos abiertos. El modelo subyacente es un transformer de tipo MoE (mixture of experts) orientado a razonamiento, generación de código, uso agéntico y conversación, con un total de 39.785.287.456 parámetros según los pesos en safetensors del modelo base.
+Flint-v1.1-abliterated-i1-GGUF es la version cuantizada en formato GGUF del modelo orcarouter/Flint-v1.1-abliterated, una variante "abliterated" (con las capas de rechazo eliminadas) del modelo Flint v1.1. La cuantizacion la realiza mradermacher, un conocido publicador de cuantizaciones GGUF para la comunidad de inferencia local, usando el metodo i1 (imatrix) que emplea un fichero de matriz de importancia para mejorar la calidad de las cuantizaciones de baja precision.
 
-La variante "abliterated" indica que el modelo base ha sido modificado para eliminar o atenuar los mecanismos de rechazo (refusals) mediante técnicas de abliteración, lo que lo orienta a casos de red teaming y evaluación de seguridad. El repositorio incluye cuantizaciones con y sin imatrix en una amplia gama de tipos (Q2_K hasta Q6_K, pasando por IQ1_S, IQ2, IQ3, IQ4 y Q5), lo que permite desplegarlo en hardware muy diverso.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 39.785.287.456 parametros totales (aproximadamente 39,8 mil millones), orientado a razonamiento, generacion de codigo, uso agentico y conversacion. Esta disenado para ingles y chino, y se distribuye bajo licencia Apache 2.0. La variante "abliterated" implica que se han modificado los pesos para reducir los comportamientos de rechazo, lo que lo hace relevante para casos de red-teaming y evaluacion de seguridad, pero tambien conlleva riesgos de uso.
 
-Es relevante ahora porque ofrece una vía práctica de ejecutar localmente un modelo MoE de casi 40.000 millones de parámetros en formato GGUF, con licencia Apache 2.0 y soporte para inglés y chino. No obstante, conviene señalar que el repositorio no documenta arquitectura detallada, datos de entrenamiento ni benchmarks, por lo que muchas especificaciones quedan como no disponibles.
+La relevancia de esta ficha radica en que ofrece un conjunto amplio de cuantizaciones (desde IQ1_S de 8,3 GB hasta Q6_K de 32,8 GB) que permiten ejecutar un modelo MoE de casi 40 mil millones de parametros en hardware de consumo, algo imposible con los pesos en precision completa. El repositorio ocupa 421,4 GB e incluye todas las variantes de cuantizacion generadas con imatrix.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer; detalles internos no disponibles |
-| Parametros totales | 39.785.287.456 (39,8 B) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) |
+| Parametros totales | 39.785.287.456 (aproximadamente 39,8 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_L, IQ3_XXS, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; versiones imatrix y estaticas |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, mas fichero imatrix |
 | Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma que el modelo es de tipo MoE (etiqueta "moe" en el repositorio) y que emplea una arquitectura transformer, pero no se detallan el número de expertos, el número de parámetros activos por token, la dimensión oculta ni el esquema de enrutamiento. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias.
+El modelo base Flint-v1.1-abliterated es un transformer con arquitectura de mezcla de expertos (MoE), segun las etiquetas de la model card. El numero total de parametros es de 39.785.287.456, aunque no se especifica en la informacion disponible cuantos parametros se activan por token ni cuantos expertos contiene la red. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación destacable de esta ficha no está en el modelo base sino en el proceso de cuantización: mradermacher publica versiones con imatrix, un método que calibra la cuantización con datos representativos para preservar mejor la calidad en bits bajos, especialmente útil en cuantizaciones de 2 a 4 bits. El repositorio también incluye el fichero imatrix (0,6 GB) para que terceros puedan generar sus propias cuantizaciones. La variante "abliterated" del modelo base implica una modificación post-entrenamiento orientada a suprimir los rechazos, sin que se detallen los métodos exactos empleados.
+La innovacion principal de esta publicacion concreta es la cuantizacion con imatrix (i1), que utiliza un fichero de matriz de importancia generado a partir de datos de calibracion para ponderar mejor los pesos durante la cuantizacion. Segun la model card, este metodo produce cuantizaciones de mayor calidad que las estaticas equivalentes, especialmente en rangos bajos (IQ2, IQ3). El autor incluye una tabla comparativa de tamanos y notas de calidad para cada variante, y advierte de que las cuantizaciones por debajo de Q2_K son de calidad muy baja y solo recomendables en situaciones de extrema limitacion de memoria. La variante "abliterated" del modelo base implica una modificacion de los pesos orientada a eliminar las respuestas de rechazo, un proceso habitual en la comunidad de red-teaming.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento (etiqueta "reasoning" en el repositorio).
-- Generación y asistencia en código (etiqueta "coding").
-- Uso agéntico y razonamiento multi-paso (etiqueta "agentic").
-- Capacidades multilingües limitadas a inglés y chino.
-- Comportamiento "abliterated"/"uncensored": menor tendencia a rechazar peticiones, orientado a red teaming y evaluación de seguridad (etiqueta "ai-red-team").
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Modo de razonamiento extendido (thinking mode): no disponible (no documentado).
-- Visión o audio: no disponible (no documentado).
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento (etiquetado como "reasoning" en la model card).
+- Generacion de codigo (etiquetado como "coding").
+- Uso agentico y razonamiento multi-paso (etiquetado como "agentic").
+- Capacidades de red-teaming y evaluacion de seguridad, gracias a la variante abliterated que reduce los rechazos.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Modo de pensamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación de seguridad y red teaming: la variante abliterated permite a equipos de seguridad probar la robustez de filtros y salvaguardas frente a un modelo con menor tasa de rechazos, en entornos controlados.
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones IQ2/IQ3, el modelo puede ejecutarse en GPUs de consumo con VRAM limitada, útil para prototipado sin dependencia de la nube.
-- Asistencia de código en local: con etiqueta "coding" y formato GGUF, puede integrarse en editores o pipelines mediante llama.cpp u Ollama para autocompletado y revisión de código.
-- Experimentación con arquitecturas MoE: investigadores pueden estudiar el comportamiento de un MoE de ~40 B en cuantizaciones bajas y comparar la degradación de calidad entre tipos de quant.
-- Generación de datos sintéticos en inglés y chino: su naturaleza menos restrictiva facilita la producción de corpus diversos para entrenamiento, con la debida revisión posterior.
-- Chat conversacional autoalojado: despliegue en servidores propios con vLLM o llama.cpp para conversaciones multi-turno sin enviar datos a terceros.
-- Flujos agénticos experimentales: la etiqueta "agentic" sugiere uso en pipelines de razonamiento multi-paso, aunque la ausencia de documentación sobre tool calling exige validación previa.
+- Evaluacion de seguridad y red-teaming: la variante abliterated permite a los equipos de seguridad probar la robustez de filtros y salvaguardas externas, ya que el modelo no incorpora rechazos internos y expone comportamientos que otros modelos ocultan.
+- Generacion de codigo en local: con cuantizaciones Q4_K_M (24,3 GB) o Q5_K_M (28,4 GB) se puede integrar en entornos de desarrollo sin conexion, usando llama.cpp u Ollama, para autocompletado y generacion de funciones en ingles.
+- Asistente conversacional en ingles y chino: el soporte bilingue permite desplegar un chatbot para atencion al cliente en mercados angloparlantes y sinofonos, con cuantizaciones IQ4_XS (21,4 GB) que caben en GPUs de 24 GB.
+- Razonamiento multi-paso y flujos agenticos: la etiqueta "agentic" sugiere uso en pipelines que requieren planificacion y ejecucion de pasos encadenados, aunque la ausencia de datos sobre tool calling obliga a validar esta capacidad empiricamente.
+- Investigacion sobre alineacion y sesgos: al carecer de capas de rechazo, el modelo sirve para estudiar como se distribuyen los sesgos y comportamientos no filtrados en modelos MoE de gran tamano.
+- Despliegue en hardware de consumo: las cuantizaciones IQ2_M (13,2 GB) o Q3_K_M (19,2 GB) permiten ejecutar el modelo en GPUs de 16-24 GB, algo inviable con los pesos completos, para tareas de generacion de texto y experimentacion.
+- Fine-tuning y destilacion: las cuantizaciones de mayor calidad (Q6_K, 32,8 GB) pueden servir como referencia para comparar el impacto de la cuantizacion en tareas especificas antes de decidir una variante para produccion.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; como referencia orientativa, un modelo de ~40 B en GGUF ocupa aproximadamente entre 10 y 12 GB en cuantizaciones IQ1/IQ2, entre 16 y 20 GB en Q3/IQ3, entre 22 y 26 GB en Q4, y entre 30 y 35 GB en Q5/Q6. Estas cifras son estimaciones por tamaño de fichero, no datos publicados.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar uso en A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) con cuantizaciones Q4 o inferiores.
-- GPU de consumo: probablemente viable en RTX 4090 (24 GB) con Q4_K_M o inferiores, y en GPUs de 16 GB solo con cuantizaciones IQ2/IQ3.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; vLLM y TGI requerirían los pesos originales en safetensors, no las cuantizaciones GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (segun cuantizacion, mas overhead de contexto y cache KV): IQ1_S 8,3 GB; IQ2_M 13,2 GB; IQ3_M 17,6 GB; IQ4_XS 21,4 GB; Q4_K_M 24,3 GB; Q5_K_M 28,4 GB; Q6_K 32,8 GB.
+- GPU recomendadas: para Q4_K_M o superiores, GPUs de 24 GB o mas (RTX 3090, RTX 4090, A100 40 GB, H100). Para IQ2_M o IQ3_M, GPUs de 16-24 GB (RTX 4080, RTX 4090, A10G).
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizaciones hasta Q4_K_M; en GPUs de 16 GB con IQ2_M o IQ3_XXS, con posible offload parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI, pero esta publicacion es exclusivamente GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas directamente comparables en la información proporcionada. A continuación se ofrece una comparación estructural mínima basada únicamente en datos verificables del repositorio.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Flint-v1.1-abliterated-i1-GGUF (este) | 39,8 mil millones (MoE) | no disponible | Apache 2.0 | GGUF (i1) | Variante abliterated, cuantizaciones desde 8,3 GB |
+| Flint-v1.1-abliterated (base) | 39,8 mil millones (MoE) | no disponible | Apache 2.0 | safetensors | Pesos completos, sin cuantizar |
+| Flint-v1.1-abliterated-GGUF (estatico) | 39,8 mil millones (MoE) | no disponible | Apache 2.0 | GGUF (estatico) | Mismo modelo con cuantizaciones estaticas, menor calidad en rangos bajos |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Flint-v1.1-abliterated (i1-GGUF) | 39,8 B (MoE) | no disponible | Apache 2.0 | GGUF |
-| Flint-v1.1-abliterated (base) | 39,8 B (MoE) | no disponible | Apache 2.0 | safetensors |
-| Alternativas de ~40 B MoE | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante abliterated está diseñada para reducir rechazos; esto implica un mayor riesgo de generar contenido dañino, ofensivo o inseguro. No es adecuada para producción orientada al público sin salvaguardas adicionales.
-- Riesgo de alucinación: no cuantificado en la documentación disponible; todo modelo generativo lo presenta.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- No se documentan la longitud de contexto ni el comportamiento en contextos largos.
-- Las cuantizaciones de 1 y 2 bits (IQ1_S, IQ2_XXS) degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso serio.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por una variante sin censura recae en el desplegador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación comunitaria.
-- No se dispone de información sobre sesgos específicos del modelo base.
+- La variante abliterated elimina los rechazos internos, por lo que el modelo puede generar contenido danino, ofensivo o inseguro sin filtros propios; es imprescindible anadir salvaguardas externas en produccion.
+- Riesgo elevado de alucinacion, especialmente en cuantizaciones de baja precision (IQ1, IQ2, Q2_K), que la propia model card califica de "calidad muy baja" o "para desesperados".
+- Soporte limitado a ingles y chino; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el uso de un modelo abliterated puede incumplir politicas de plataformas o normativas sectoriales; la responsabilidad recae en el desplegador.
+- No se dispone de informacion sobre la longitud de contexto, los parametros activos ni el proceso de entrenamiento, lo que dificulta evaluar su idoneidad para tareas de contexto largo.
+- El repositorio ocupa 421,4 GB; la descarga de todas las variantes no es practica y conviene seleccionar solo la cuantizacion necesaria.
+- No hay datos de benchmarks que permitan comparar su calidad con modelos similares; la evaluacion debe hacerse empiricamente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Flint-v1.1-abliterated-i1-GGUF
 - Modelo base: https://huggingface.co/orcarouter/Flint-v1.1-abliterated
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Flint-v1.1-abliterated-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#Flint-v1.1-abliterated-i1-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Flint-v1.1-abliterated-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Flint-v1.1-abliterated-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

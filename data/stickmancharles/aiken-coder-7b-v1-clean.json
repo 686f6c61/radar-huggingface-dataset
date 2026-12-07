@@ -5,7 +5,7 @@
   "author": "StickmanCharles",
   "url": "https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1-clean",
   "created_at": "2026-12-01T02:01:49.000Z",
-  "updated_at": "2026-12-01T02:03:42.000Z",
+  "updated_at": "2026-12-06T23:05:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -55,5 +55,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Odor-Neutralizing Cleaning Techniques: A Step-by-Step Guide",
+      "url": "https://pura.com/blogs/pura/odor-neutralizing-cleaning-techniques-a-step-by-step-guide",
+      "snippet": "Apr 14, 2025 · Unwanted smells can disrupt the comfort of your home, whether it’s a musty odor in home spaces or the lingering burn …"
+    },
+    {
+      "title": "How do I rid musty smell from room? : r/CleaningTips - Reddit",
+      "url": "https://www.reddit.com/r/CleaningTips/comments/10klo78/how_do_i_rid_musty_smell_from_room/",
+      "snippet": "Jan 25, 2023 · This can help to remove mold and mildew. Use odor eliminators: Charcoal, baking soda, and white vinegar can help …"
+    }
+  ]
 }

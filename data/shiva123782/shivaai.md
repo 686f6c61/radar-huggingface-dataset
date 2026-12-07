@@ -2,88 +2,97 @@
 
 ## Resumen
 
-ShivaAI es un ajuste fino mediante LoRA/QLoRA (PEFT) del modelo base Qwen/Qwen2.5-0.5B-Instruct de Alibaba Cloud, publicado en Hugging Face por el autor identificado como shiva123782 (Ram123). No se trata de un modelo entrenado desde cero, sino de un adaptador de bajo rango que modifica el comportamiento del modelo base de 0,5 mil millones de parámetros para tareas de generación de texto instruccional. El problema que aborda es acotado: proporcionar una identidad de marca propia ("ShivaAI", atribuida a Ram123) y un ajuste de estilo sobre instrucciones, algo que el autor declara como objetivo de entrenamiento y no como garantía.
+ShivaAI es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct, publicado en Hugging Face por el usuario shiva123782 (que la model card atribuye a un desarrollador llamado Ram). Se presenta como un "modelo de lenguaje pequeno (SLM) empresarial soberano", orientado a despliegues con requisitos de identidad controlada y cumplimiento normativo. El modelo hereda la arquitectura transformer causal decoder-only de Qwen2.5-0.5B, con 0,49 mil millones de parametros, y anade un adaptador LoRA de rango 16 y alpha 32 sobre todas las proyecciones lineales (q, k, v, o, gate, up y down).
 
-El modelo se distribuye como adaptador PEFT que requiere cargar primero Qwen2.5-0.5B-Instruct y después superponer los pesos LoRA. También se documenta la posibilidad de fusionar el adaptador en un modelo monolítico de aproximadamente 1 GB para servir con vLLM, Ollama o llama.cpp sin dependencia del runtime de PEFT. La relevancia práctica es limitada: es un experimento de ajuste fino de un SLM (small language model) con licencia Apache-2.0, orientado solo a inglés y con cero descargas en el momento de la consulta.
+La propuesta diferencial del autor no es de capacidades cognitivas sino de gobernanza: la model card afirma certificacion formal con el solver SMT Z3 para evitar fallos de memoria (OOM), una tasa de "fuga cero" del 100 % en un benchmark de identidad propio de 200 millones de consultas (20 crore) y conformidad declarada con el articulo 53 del Reglamento europeo de IA y con la seccion 12 de la DPDP Act india de 2025. Conviene tratar estas afirmaciones como declaraciones del autor, no como resultados verificados de forma independiente.
 
-Al estar construido sobre Qwen2.5-0.5B-Instruct, hereda la arquitectura transformer decoder-only del base, con una ventana de contexto de 32 768 tokens (dato del modelo base, no verificado en la model card de este adaptador). El dataset de ajuste declarado es yahma/alpaca-cleaned, un corpus de instrucciones en inglés de uso común para fine-tuning supervisado.
+El modelo esta entrenado sobre el dataset yahma/alpaca-cleaned y declara soporte unicamente de ingles. Su relevancia practica es limitada frente a la base Qwen2.5-0.5B-Instruct, pero puede interesar como ejemplo de pipeline de ajuste fino LoRA de bajo coste (3,2 GB de VRAM en entrenamiento) y como caso de estudio de model cards con envoltorio de cumplimiento regulatorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct), ajuste fino con LoRA/QLoRA (PEFT) |
-| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct); tamaño del adaptador no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32 768 tokens en el modelo base Qwen2.5-0.5B-Instruct; no confirmado en la model card del adaptador |
-| Tipos de cuantizacion | No especificados en la model card; el base admite cuantizacion (GGUF, AWQ, GPTQ) por herramientas externas, pero no se documenta para este adaptador |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 (licencia del base: Apache-2.0) |
-| Formato de pesos | Adaptador PEFT (LoRA); fusionable a safetensors monolítico (~1 GB) |
+| Arquitectura | Transformer causal decoder-only (Qwen2.5), ajuste fino con adaptador LoRA |
+| Parametros totales | 0,49 mil millones (base Qwen2.5-0.5B) mas adaptador LoRA de rango 16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (la base Qwen2.5-0.5B-Instruct soporta 32 768 tokens) |
+| Tipos de cuantizacion | Float16, Bfloat16, NF4 (4-bit NormalFloat) mencionada para el forward pass |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen2.5-0.5B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA/QLoRA sobre Qwen2.5-0.5B-Instruct. El base es un transformer decoder-only con atención causal estándar, 0,5 mil millones de parámetros y 32 768 tokens de contexto, entrenado originalmente por Alibaba Cloud con datos multilingües y alineamiento por instrucciones. Sobre esa base, el autor aplica un ajuste fino supervisado con el dataset yahma/alpaca-cleaned, un conjunto de instrucciones en inglés derivado de Alpaca. No se documentan hiperparámetros de entrenamiento, rango del LoRA, número de pasos, tokens vistos ni si hubo etapas de RLHF o DPO adicionales.
+El modelo es un ajuste fino con PEFT/LoRA sobre Qwen2.5-0.5B-Instruct. El adaptador usa rango r=16, alpha=32 y dropout 0,05, aplicado a las siete proyecciones lineales del transformer (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj). Se menciona un esquema LoRA+ con tasa de aprendizaje diferencial para la matriz B (eta_B = 8,0 * eta_A). El entrenamiento se realizo en precision de 16 bits con un pico de 3,2 GB de VRAM, lo que permite ejecutarlo en una GPU T4 de 15,5 GB o en hardware de consumo.
 
-La innovación técnica declarada es mínima: el autor menciona "Kaveri AI Autonomous Studio" y "SMT Assurance" como marco de construcción, sin detallar metodología verificable. El flujo de uso documentado incluye la fusión del adaptador (`merge_and_unload`) para generar un checkpoint monolítico servible. No se reportan técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas SSM.
+El dataset de ajuste es yahma/alpaca-cleaned, una coleccion de instrucciones en ingles derivada de Alpaca. La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo fases de RLHF o DPO. Tampoco detalla hiperparametros de optimizacion mas alla de las tasas diferenciales. Las innovaciones destacadas por el autor (verificacion formal Z3 de ausencia de OOM, benchmark de identidad de 20 crore, certificaciones regulatorias) son artefactos de evaluacion y documentacion, no cambios arquitectonicos.
 
 ## Capacidades
 
-- Generación de texto instruccional en inglés, heredada del base Qwen2.5-0.5B-Instruct.
-- Respuesta a preguntas de identidad: el modelo declara ser "ShivaAI", creado por "Ram123" (objetivo de entrenamiento, no garantía).
-- Seguimiento de instrucciones simples y conversación de un solo turno o pocos turnos, limitado por el tamaño del base (0,5B).
-- No se documenta soporte de tool calling ni function calling en la model card.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de visión, audio ni modo "thinking".
-- Capacidad multilingüe limitada al inglés según el campo `language`.
-- Capacidad de razonamiento y matemáticas no evaluada ni documentada.
+- Generacion de texto conversacional en ingles, heredada de la base Qwen2.5-0.5B-Instruct.
+- Respuesta a instrucciones y formato chat con etiquetas especiales de Qwen (im_start / im_end).
+- Identidad de modelo controlada: la model card enfatiza que el modelo responde sobre su propio origen y desarrollador sin "fugar" la identidad del proveedor base.
+- Capacidades de codigo y matematicas basicas, limitadas por el tamano de 0,5 B de la base.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la model card (la base Qwen2.5-Instruct lo soporta parcialmente).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales: modo thinking no disponible; vision y audio no disponibles.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales en inglés: al ser un adaptador de 0,5B parámetros, se puede cargar en una GPU consumer o incluso en CPU para validar flujos de diálogo antes de invertir en modelos mayores.
-- Experimentación educativa con PEFT y LoRA: sirve como ejemplo reproducible de cómo ajustar un SLM con alpaca-cleaned y cómo fusionar el adaptador para despliegue.
-- Pruebas de identidad de marca en chatbots: el ajuste fuerza una identidad concreta ("ShivaAI" / "Ram123"), útil para demostrar personalización de personaje o marca en demos.
-- Despliegue en entornos con recursos muy limitados: el modelo fusionado ocupa ~1 GB, por lo que puede servirse con llama.cpp u Ollama en hardware modesto para tareas de generación corta.
-- Generación de texto auxiliar de bajo coste: resúmenes breves, reformulación de frases o respuestas a preguntas simples en inglés donde no se requiera alta precisión.
-- Base para fine-tuning ulterior: al ser un adaptador pequeño sobre un base Apache-2.0, puede servir como punto de partida para ajustes específicos de dominio en inglés.
+- Despliegue en entornos con recursos muy limitados: el modelo cabe en GPUs de consumo y en CPU, lo que permite prototipar asistentes conversacionales en portatiles o dispositivos edge sin infraestructura dedicada.
+- Asistentes de identidad corporativa: si se valida la afirmacion de "fuga cero", puede usarse para bots internos que deben responder siempre con la identidad de la organizacion y no mencionar el proveedor del modelo base.
+- Clasificacion y extraccion de informacion simple: tareas de etiquetado, resumen corto o extraccion de entidades en ingles donde la latencia importa mas que la profundidad de razonamiento.
+- Generacion de respuestas FAQ en ingles: para bases de conocimiento acotadas con prompts cortos, aprovechando la baja latencia declarada (18,2 ms P99 y 198+ tok/s en estacion de trabajo).
+- Base para experimentos de ajuste fino LoRA: sirve como ejemplo reproducible de pipeline PEFT con requisitos de VRAM bajos (3,2 GB) para formacion o investigacion.
+- Evaluacion de cumplimiento regulatorio: util como caso de estudio de model cards con declaraciones de conformidad con EU AI Act y DPDP Act, aunque sin verificacion independiente.
+- Filtrado o preprocesado en pipelines de datos: por su tamano, puede actuar como primer filtro barato antes de invocar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card no publica resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Solo incluye el benchmark de identidad propio del autor:
+
+| Nivel | Consultas cubiertas | Tasa de colision | Retencion de identidad | Fuga del proveedor base | Estado |
+|---|---|---|---|---|---|
+| 1K | 1 000 | 0,0 % | 100,0 % | 0,0 % | PASS |
+| 1L | 100 000 | 0,0 % | 100,0 % | 0,0 % | PASS |
+| 1Cr | 10 000 000 | 0,0 % | 100,0 % | 0,0 % | PASS |
+| 10Cr | 100 000 000 | 0,0 % | 100,0 % | 0,0 % | PASS |
+| 20Cr | 200 000 000 | 0,0 % | 100,0 % | 0,0 % | VERIFIED |
+
+No se han publicado resultados de benchmarks estandar en la informacion disponible. Los datos de latencia (18,2 ms P99, 198+ tok/s) son declaraciones del autor sin metodologia detallada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base de 0,5B en fp16 requiere aproximadamente 1 GB de pesos; con el adaptador LoRA añadido, el consumo es marginalmente superior (tamaño exacto del adaptador no disponible).
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas e incluso en CPU.
-- Opciones de despliegue: transformers + PEFT (adaptador), o modelo fusionado con `merge_and_unload` para vLLM, Ollama, llama.cpp o TGI.
-- Latencia y throughput estimados: no disponibles; por el tamaño del base se espera baja latencia en GPU, pero no hay mediciones publicadas.
+- VRAM en inferencia: aproximadamente 1 GB en FP16 para los pesos base (0,5 B de parametros) mas el adaptador LoRA, que anade unos pocos MB; en NF4 puede bajar por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en T4, RTX 3060, RTX 4090, A100 y H100 sin aprovechar su capacidad.
+- GPU de consumo: si, cabe en practicamente cualquier GPU consumer e incluso en CPU para inferencia lenta.
+- Opciones de despliegue: transformers + peft (segun la model card), llama.cpp u Ollama si se fusiona el adaptador con la base y se convierte a GGUF (no documentado por el autor), vLLM y TGI mediante fusion del adaptador con el modelo base.
+- Latencia y throughput: 18,2 ms P99 y 198+ tok/s declarados en una estacion de trabajo estandar, sin especificar hardware ni tamano de lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
 |---|---|---|---|---|---|
-| ShivaAI | 0,5B (adaptador LoRA) | 32 768 (heredado del base, no confirmado) | Apache-2.0 | Hugging Face, 0 descargas | Ajuste de identidad sobre Qwen2.5-0.5B-Instruct; solo inglés |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32 768 | Apache-2.0 | Hugging Face, ampliamente usado | Modelo base original de Alibaba Cloud; multilingüe |
-| SmolLM2-360M-Instruct | 360M | 8 192 (aprox., según variante) | Apache-2.0 | Hugging Face | Alternativa SLM de Hugging Face; datos no verificados aquí |
-| TinyLlama-1.1B-Chat | 1,1B | 2 048 | Apache-2.0 | Hugging Face | SLM algo mayor; contexto más corto |
-
-Los datos de los modelos alternativos se incluyen como referencia de categoría y no proceden de la información proporcionada sobre ShivaAI; conviene verificarlos en sus respectivas model cards.
+| ShivaAI | 0,49 B (LoRA sobre Qwen2.5-0.5B) | no disponible (base: 32 768) | Apache 2.0 | Ingles | Ajuste fino sobre alpaca-cleaned; identidad controlada; sin benchmarks estandar |
+| Qwen2.5-0.5B-Instruct | 0,49 B | 32 768 | Apache 2.0 | Multilingue (incluye espanol) | Modelo base; soporte nativo de tool calling y contexto largo |
+| SmolLM2-360M-Instruct | 0,36 B | 8 192 | Apache 2.0 | Ingles | Alternativa de Hugging Face con benchmarks publicados |
+| TinyLlama-1.1B-Chat | 1,1 B | 2 048 | Apache 2.0 | Ingles | Mayor tamano, contexto corto |
 
 ## Limitaciones y advertencias
 
-- Sesgos: al entrenarse sobre yahma/alpaca-cleaned, hereda los sesgos de ese corpus y los del base Qwen2.5-0.5B-Instruct; no se documenta ninguna mitigación.
-- Riesgo de alucinación: alto en un modelo de 0,5B parámetros; no se reportan evaluaciones de fidelidad ni de tasas de alucinación.
-- Limitaciones de contexto e idioma: solo inglés declarado; el contexto de 32 768 tokens es el del base y no se confirma que el ajuste LoRA lo preserve.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor recomienda confirmar los términos del modelo base antes de uso comercial.
-- Caveat de producción: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción ni validación independiente.
-- La identidad "ShivaAI"/"Ram123" es un objetivo de entrenamiento declarado, no una garantía; puede fallar o ser inconsistente.
-- No se documentan hiperparámetros de entrenamiento ni evaluación, lo que dificulta reproducir o auditar el ajuste.
-- El modelo está pensado como demostración; no se recomienda para tareas que requieran razonamiento complejo, matemáticas o código en producción.
+- El modelo base de 0,5 B tiene capacidad de razonamiento y conocimiento limitados; las respuestas complejas, el codigo avanzado y las matematicas multi-paso fallaran con frecuencia.
+- Solo soporta ingles segun la model card; el rendimiento en espanol u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Riesgo de alucinacion elevado por el tamano reducido y el dataset de ajuste (alpaca-cleaned), que es pequeno y de calidad variable.
+- Las certificaciones (Z3, EU AI Act articulo 53, DPDP Act 2025, benchmark de 20 crore) son afirmaciones del autor sin verificacion independiente ni artefactos publicos auditables en la informacion disponible.
+- El benchmark de identidad es propietario y no comparable con metricas estandar; no demuestra calidad general del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen2.5-0.5B-Instruct, cuya licencia tambien debe respetarse.
+- El repositorio tiene un tamano declarado de 0,0 GB y 59 descargas, sin likes; la adopcion y validacion por la comunidad son practicamente nulas.
+- El autor indica que el adaptador debe cargarse junto al modelo base; no se publican pesos fusionados ni versiones GGUF.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shiva123782/ShivaAI
-- Visor de arquitectura: https://hfviewer.com/shiva123782/ShivaAI
+- Hugging Face: https://huggingface.co/shiva123782/ShivaAI
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Dataset de ajuste: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Referencia PEFT: https://github.com/huggingface/peft

@@ -49,21 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3-8B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-8B",
-      "snippet": "Text Generation model with 8B parameters, built with Transformers. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Qwen3-8B - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/models/qwen3_8b",
-      "snippet": "Qwen3-8B State‑of‑the‑art large language model useful on a variety of language understanding and generation tasks. The Qwen3‑8B is a state‑of‑the‑art multilingual base language model with 8 billion parameters, excelling in language understanding, generation, coding, and mathematics."
-    },
-    {
-      "title": "Store Finder - Lidl US",
-      "url": "https://www.lidl.com/c/store-finder/s10089075",
-      "snippet": "Store Finder & Opening Hours Search by your Zip Code or City to find your nearest Lidl and start saving!"
-    }
-  ]
+  "sources": []
 }

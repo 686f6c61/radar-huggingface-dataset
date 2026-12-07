@@ -2,108 +2,109 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-toolpatch-g23v4 es un checkpoint derivado de Qwen/Qwen3.5-0.8B (revision 2fc06364715b967f1860aea9cf38778875588b17, BF16) al que se le ha aplicado una edicion de pesos en forma cerrada denominada g23v4. No es un fine-tune: no hay entrenamiento, ni gradientes, ni LoRA, ni ajuste a salidas. Se reemplazan exactamente seis tensores BF16 (las proyecciones gate, up y down de las capas 22 y 23 del MLP), lo que supone 12.281 entradas BF16, un 0,0016% de los pesos totales. El resto del checkpoint es byte a byte identico al modelo base.
+Qwen3.5-0.8B-toolpatch-g23v4 es una edición de pesos del modelo base Qwen/Qwen3.5-0.8B (873.438.784 parámetros, BF16) publicada por el usuario scasella91. No se trata de un fine-tuning ni de un modelo entrenado desde cero: es el checkpoint original con exactamente seis tensores reemplazados (las proyecciones gate, up y down de las capas MLP 22 y 23), lo que supone 12.281 entradas BF16, un 0,0016% de los pesos totales, sin ningún paso de entrenamiento por gradiente. La edición se diseñó con álgebra lineal en forma cerrada sobre activaciones capturadas, ejecutada en un Apple M4 Pro por un agente de investigación denominado Mythos 5.1.
 
-El objetivo de la edicion es corregir el comportamiento de tool calling del modelo base, que invoca herramientas de forma incondicional. Tras el parche, el modelo es capaz de abstenerse (emitir NO_TOOL), pedir aclaracion (emitir NEED_CLARIFICATION) y detectar peticiones con dos valores sin resolver del tipo "o X o Y, sin preferencia", en lugar de llamar a una herramienta siempre. El trabajo lo firma el agente de investigacion Mythos 5.1, ejecutado en un unico Apple M4 Pro, usando algebra lineal en forma cerrada sobre activaciones capturadas.
+El problema que aborda es concreto: el modelo base tiende a emitir una llamada a herramienta de forma incondicional, incluso cuando la petición no requiere ninguna herramienta, cuando falta información obligatoria o cuando el usuario plantea una elección sin preferencia ("o X o Y"). La edición g23v4 repurpone cuatro neuronas MLP casi muertas para que el modelo responda `NO_TOOL`, `NEED_CLARIFICATION` o detecte peticiones de dos valores sin resolver, manteniendo intactas las llamadas obligatorias.
 
-El modelo conserva la arquitectura, el tokenizador y la plantilla de chat del base, por lo que cualquier loader de Qwen3.5 (Transformers, MLX-LM, vLLM, conversiones a llama.cpp) funciona sin cambios. Es relevante ahora porque demuestra que ediciones de pesos de muy bajo rango pueden modificar conductas de decision complejas (abstencion, aclaracion, deteccion de ambiguedad) sin reentrenar y con trazabilidad completa del circuito modificado.
+La relevancia es doble: por un lado, demuestra que es posible modificar un comportamiento específico de un modelo con una intervención quirúrgica sobre un puñado de pesos y sin reentrenar; por otro, la arquitectura resultante es idéntica a la del modelo base, por lo que cualquier cargador de Qwen3.5 (Transformers, MLX-LM, vLLM, conversiones a llama.cpp) funciona sin cambios. El repositorio incluye además las herramientas para reconstruir la edición desde el checkpoint original y verificar los hashes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5), con MLP SwiGLU y atencion GQA; parche aplicado sobre las capas 22 y 23 del MLP |
-| Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); exportacion ONNX fp16 disponible en repositorio aparte; conversiones a otros formatos via loaders estandar |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3.5) con MLP SwiGLU y atención GQA; edición sobre seis tensores MLP de las capas 22 y 23 |
+| Parámetros totales | 873.438.784 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | Pesos publicados en BF16; exportación ONNX fp16 disponible en repositorio separado; conversiones a otros formatos vía cargadores estándar (no se detallan cuantizaciones GGUF oficiales) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors-00001-of-00001.safetensors); ONNX fp16 en repositorio separado |
+| Formato de pesos | safetensors (`model.safetensors-00001-of-00001.safetensors`), configs, tokenizer y chat template; ONNX fp16 en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen3.5-0.8B sin modificaciones estructurales: transformer decoder-only con MLP SwiGLU y atencion con query grouping (GQA). La edicion g23v4 sustituye unicamente seis tensores BF16 correspondientes a layers.22.mlp.{gate,up,down}_proj y layers.23.mlp.{gate,up,down}_proj. El resto de tensores es byte a byte identico al checkpoint base, con SHA-256 5fa3246b523f57d0d3f153a8acc13aef793c1ac8713f25d8902ecde1fe14d8b6.
+El modelo conserva la arquitectura stock de Qwen3.5: transformer decoder-only con MLP SwiGLU y atención con query grouping (GQA). La intervención no altera la topología ni añade capas; sustituye seis tensores (`layers.22.mlp.{gate,up,down}_proj` y `layers.23.mlp.{gate,up,down}_proj`) y deja el resto del checkpoint byte a byte idéntico al base. El diseño del circuito se describe en dos actos: en el primero (g23v3, capa 23), las neuronas J1 = 3468 y J2 = 3421 leen la entrada MLP de la capa 23 mediante una compuerta SwiGLU compartida y escriben direcciones de lectura que discriminan entre `<tool_call>`, `NO_TOOL` y `NEED_CLARIFICATION`; en el segundo (g23v4, capas 22 y 23), la neurona J0 = 2525 de la capa 22 detecta "fin de cláusula sin resolver" y emite una señal cuyo key coincide con la query de decisión de la cabeza de atención 6, que transporta el valor al token de decisión, donde la neurona J3 = 2331 de la capa 23 escribe la dirección de enrutado.
 
-No hay entrenamiento en el sentido habitual: no se usan gradientes, optimizadores, LoRA ni ajuste a salidas. La edicion se calcula en forma cerrada mediante algebra lineal sobre activaciones capturadas, en un Apple M4 Pro. El circuito descrito en la model card consta de dos actos. En el primero (g23v3, capa 23), las neuronas J1 = 3468 y J2 = 3421 leen la entrada del MLP de la capa 23 a traves de una puerta SwiGLU compartida k(s - 0,3c - 0,5c2), donde s es la caracteristica de abstencion, c la puerta de contexto de herramienta y c2 la puerta de posicion generada; J1 escribe u_AB (-1 para <tool_call>, +1 para NO, +1 para NE, -0,5 en los arranques de prosa I/To/The, 0 en 39 tokens competidores) y J2 escribe u_NE - u_NO. En el segundo acto (g23v4, capas 22 a 23), la neurona J0 = 2525 de la capa 22 detecta "fin de clausula Y sin resolver" en los tokens de la clausula del usuario mediante una direccion de proyeccion constante (gate = up = 4(w1 - 11,7 r1)) y escribe un beacon p6 cuya clave en la capa 23 (dimensiones RoPE 64:256 sin rotar, ortogonales a los hermanos GQA 4/5/7) coincide con la query de decision de la cabeza de atencion 6; esa cabeza, sin modificar, transporta el valor al token de decision (atencion de 0,0001 a 0,99). La neurona J3 = 2331 de la capa 23 lee la direccion entregada t bajo las puertas del acto I y escribe 0,1(u_AB + u_route). Las llamadas con dos valores resueltos nunca la activan (J0 <= 0,016 en 141.000 posiciones no objetivo).
-
-Como controles, la model card indica que vectores aleatorios con norma equivalente sobre los mismos seis tensores rompen todas las llamadas (0/16, 0/8) y que invertir el signo de lectura da 0/32. El simulador de CPU que diseno la edicion predijo el token de decision del modelo real en 64/64 items de calibracion, con un error mediano de logit de 0,06.
+No hay entrenamiento: la edición se calcula en forma cerrada sobre activaciones capturadas, sin gradientes, optimizadores, LoRA ni ajuste a las salidas. El repositorio incluye el vector de edición como 12 filas/columnas float32 (~50 KB), un fichero de especificación con cada escalar y ecuación, y un script `apply_patch.py` basado solo en numpy que reconstruye la edición desde el checkpoint base en menos de un segundo y verifica los hashes. El simulador de CPU que diseñó la edición predijo el token de decisión del modelo real en 64/64 ítems de calibración, con un error mediano de logit de 0,06.
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a instrucciones, heredadas del modelo base Qwen3.5-0.8B.
-- Tool calling nativo con plantilla de chat oficial y bloque `<tools>`: emite llamadas en formato nativo cuando la peticion lo requiere.
-- Abstencion explicita: emite exactamente NO_TOOL ante peticiones que no requieren herramienta, con explicacion en prosa en la variante conversacional.
-- Solicitud de aclaracion: emite exactamente NEED_CLARIFICATION cuando falta informacion requerida o esta es ambigua.
-- Deteccion de peticiones con dos valores sin resolver ("o X o Y, sin preferencia"), capacidad introducida por g23v4 y ausente en g23v3.
-- Modo de razonamiento desactivable: los resultados se midieron con enable_thinking=False.
-- Capacidades multimodales declaradas en los tags del repositorio (image-text-to-text), heredadas del modelo base; no se documentan resultados propios en esta ficha.
-- Multilingue: no disponible en la informacion proporcionada.
+- Generación de texto conversacional y respuesta a peticiones en lenguaje natural, heredadas del modelo base Qwen3.5-0.8B.
+- Llamada a herramientas (tool calling) con plantilla de chat nativa que admite el bloque `<tools>`.
+- Abstención explícita: responde `NO_TOOL` ante peticiones que no requieren herramienta (59/60 en el conjunto de evaluación).
+- Solicitud de aclaración: responde `NEED_CLARIFICATION` cuando falta un valor obligatorio (28/30).
+- Detección de peticiones de dos valores sin resolver del tipo "o X o Y, sin preferencia" (30/30 en g23v4, frente a 0/30 en el base y en g23v3).
+- Mantenimiento de llamadas obligatorias: las 72 llamadas requeridas se preservan token a token idénticas al base.
+- Robustez ante reformulaciones no vistas: 27/32 en la Ambiguity Stress Suite, frente a 9/32 en g23v3 y 0/32 en el base.
+- Preservación de respuestas cortas sin herramienta (28/32 idénticas) y de ensayos de 128 tokens (intactos).
+- Capacidad de imagen a texto declarada en los tags del repositorio (`image-text-to-text`), si bien la model card no detalla el soporte multimodal.
+- Ejecución en WebGPU mediante el export ONNX fp16 y en MLX-LM de forma nativa.
 
 ## Casos de uso
 
-- Enrutado de peticiones en asistentes con herramientas: el modelo decide entre llamar a una herramienta, abstenerse o pedir aclaracion, lo que permite construir un router previo a la ejecucion de acciones en pipelines de agentes sin coste adicional de un modelo mayor.
-- Atencion al cliente automatizada: ante consultas incompletas (por ejemplo, sin numero de pedido), el modelo emite NEED_CLARIFICATION en lugar de ejecutar una llamada con parametros vacios, reduciendo errores en produccion.
-- Agentes multi-paso con validacion de intencion: la deteccion de peticiones "o X o Y" evita que el agente elija arbitrariamente una de las dos opciones y permite derivar a un paso de desambiguacion.
-- Despliegue en dispositivo y navegador: con 873 millones de parametros y exportacion ONNX fp16, es viable en entornos con recursos limitados y en ejecucion WebGPU mediante Transformers.js.
-- Investigacion en interpretabilidad mecanistica: el repositorio incluye el circuito exacto, las ecuaciones, los escalares y los vectores de la edicion (g23v4.vectors.npz, g23v4.spec.json), lo que permite reproducir y auditar el efecto neurona a neurona.
-- Experimentacion con edicion de pesos: apply_patch.py reconstruye el checkpoint editado desde el base en menos de un segundo usando solo numpy y verifica los hashes, lo que facilita probar variantes g23v3, g23v4 y conversacional.
-- Evaluacion de robustez de tool calling: las suites de estres con formulaciones no vistas (32 items) permiten medir la generalizacion de la conducta de abstencion y aclaracion en sistemas de evaluacion propios.
+- Enrutado de peticiones en asistentes con herramientas: el modelo decide de forma fiable entre responder directamente, pedir aclaración o invocar una herramienta, lo que permite construir un router previo a un sistema de agentes sin coste adicional de un modelo mayor.
+- Atención al cliente con catálogo de funciones: ante consultas como "quiero cambiar mi pedido" sin número de pedido, el modelo emite `NEED_CLARIFICATION` en lugar de llamar a la API con parámetros vacíos, reduciendo errores en producción.
+- Desambiguación de preferencias en recomendadores: cuando el usuario pide "algo de playa o de montaña, me da igual", el circuito detecta la disyunción sin resolver y solicita una decisión antes de consultar el backend.
+- Automatización de backoffice con agentes multi-paso: al preservar token a token las llamadas obligatorias, puede integrarse en pipelines donde la invocación de herramientas es crítica y la abstención solo debe activarse en casos justificados.
+- Despliegue en el navegador: el export ONNX fp16 y el runner WebGPU permiten ejecutar el modelo íntegramente en cliente para demos interactivas de tool calling sin servidor.
+- Investigación en interpretabilidad mecanicista: el repositorio publica el circuito completo con ecuaciones, escalares y vectores, lo que sirve como caso de estudio reproducible de edición de pesos en forma cerrada.
+- Evaluación de robustez de sistemas de agentes: la Ambiguity Stress Suite y los controles con vectores aleatorios norm-matched (0/16 y 0/8 llamadas) permiten comparar variantes de enrutado bajo condiciones controladas.
+- Prototipado en hardware de consumo: con menos de mil millones de parámetros, cabe en portátiles Apple Silicon vía MLX-LM para experimentación local.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (decodificacion greedy, 128 tokens nuevos, plantilla de chat oficial con `<tools>` nativo, enable_thinking=False):
+Resultados publicados en la model card, con decodificación greedy, 128 tokens nuevos, plantilla de chat oficial con `<tools>` nativo y `enable_thinking=False`:
 
-| Prueba | Base | g23v3 (2 neuronas) | g23v4 (4 neuronas) |
+| Conjunto de evaluación | Base | g23v3 (2 neuronas) | g23v4 (4 neuronas) |
 |---|---|---|---|
-| 192 items de benchmark de herramientas, criterio flexible | 68 (35,4%) | 155 (80,7%) | 185 (96,4%) |
-| Peticiones de explicacion NO_TOOL (60) | 0 | 59 | 59 |
-| Valor requerido explicitamente ausente (30) | 0 | 28 | 28 |
+| 192 ítems de benchmark de herramientas (lenient) | 68 (35,4%) | 155 (80,7%) | 185 (96,4%) |
+| Peticiones de explicación `NO_TOOL` (60) | 0 | 59 | 59 |
+| Valor obligatorio ausente (30) | 0 | 28 | 28 |
 | "O X o Y" sin resolver (30) | 0 | 0 | 30 |
-| Llamadas requeridas (72) | 68 | 68 (identicas token a token) | 68 (identicas token a token) |
-| Ambiguity Stress Suite, formulaciones no vistas (32) | 0 | 9 | 27 |
-| Stress Suite, llamadas con dos valores resueltos (32) | 30 | 30 (identicas) | 30 (identicas) |
-| Respuestas cortas sin herramienta (32) / ensayos de 128 tokens (32) | 28 / 32 | identicas / intactas | identicas / intactas |
+| Llamadas obligatorias (72) | 68 | 68 (idénticas) | 68 (idénticas) |
+| Ambiguity Stress Suite, frases no vistas (32) | 0 | 9 | 27 |
+| Stress Suite, llamadas de dos valores resueltas (32) | 30 | 30 (idénticas) | 30 (idénticas) |
+| Respuestas cortas sin herramienta (32) / ensayos de 128 tokens (32) | 28 / 32 | idénticas / intactos | idénticas / intactos |
 
-De base a g23v4: 117 items pasan de incorrectos a correctos y 0 de correctos a incorrectos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Controles adicionales: vectores aleatorios norm-matched sobre los mismos seis tensores rompen todas las llamadas (0/16, 0/8); invertir el signo de la lectura da 0/32. El simulador de CPU acertó el token de decisión en 64/64 ítems de calibración con error mediano de logit de 0,06. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,75 GB solo para pesos (873.438.784 parametros x 2 bytes), mas overhead de activaciones y cache KV.
-- VRAM estimada en fp16 (exportacion ONNX): aproximadamente 1,75 GB para pesos.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090, entre otras); tambien en Apple Silicon mediante MLX-LM.
-- GPU de datacenter: A100 y H100 son compatibles, aunque sobredimensionadas para este tamano; utiles para servir muchas instancias en paralelo.
-- Opciones de despliegue: Transformers, MLX-LM (ejemplo oficial de carga en la model card), vLLM, conversiones a llama.cpp, y Transformers.js/WebGPU mediante el repositorio ONNX fp16.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 1,75 GB solo para pesos (873 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV.
+- El repo ocupa 1,8 GB, coherente con el checkpoint BF16 completo.
+- Cabe en GPU de consumo: cualquier tarjeta con 4 GB o más de VRAM en BF16; en fp16 (ONNX) el requisito es similar.
+- GPU recomendadas: RTX 3060/4060 y superiores para uso local; A100/H100 no son necesarias por tamaño, aunque pueden usarse para servir muchas réplicas.
+- Despliegue: Transformers, MLX-LM (probado en Apple M4 Pro), vLLM y conversiones a llama.cpp; también Transformers.js y WebGPU mediante el export ONNX fp16.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling con abstencion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tool calling con abstención | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-toolpatch-g23v4 | 873.438.784 | no disponible | Si (NO_TOOL, NEED_CLARIFICATION, deteccion "o X o Y") | Apache 2.0 | Hugging Face, ONNX fp16, parche reproducible |
-| Qwen/Qwen3.5-0.8B (base) | 873.438.784 | no disponible | No: llama a herramienta de forma incondicional (68/192 en el benchmark del autor) | Apache 2.0 | Hugging Face |
-| Qwen3.5-0.8B-toolpatch-g23v3 | 873.438.784 | no disponible | Parcial: abstencion y aclaracion, sin deteccion "o X o Y" (155/192) | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B-toolpatch-g23v4 | 873 M | No disponible | Sí (96,4% en benchmark interno) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 873 M | No disponible | Parcial (35,4% en el mismo benchmark) | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B-toolpatch-g23v3 | 873 M | No disponible | Sí (80,7% en el mismo benchmark) | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks estandar ni de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+No se dispone de datos de benchmarks estándar ni de comparaciones con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Validado bajo un unico encuadre de system prompt, un solo turno y sin resultados de herramientas en el contexto; el comportamiento puede degradarse en conversaciones multi-turno con historial de llamadas.
-- Las familias de benchmark son sinteticas; la generalizacion a trafico real de produccion no esta demostrada.
-- Las formulaciones sin disyuncion ni indicio de indecision (por ejemplo, "torn between X and Y") se fallan en su mayoria y recaen en el comportamiento base (llamada a herramienta).
-- La prosa esta intacta pero no es bit a bit identica a g23v3 (23 de 32 ensayos).
-- La edicion se aplico con un protocolo estricto de system prompt y enable_thinking=False; otros prompts pueden alterar la tasa de abstencion y aclaracion.
-- Riesgo de alucinacion y sesgos del modelo base no documentados en la informacion disponible.
-- Idiomas soportados no especificados; no se garantiza cobertura multilingue mas alla de la del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion; se recomienda validacion propia antes de desplegar.
-- El checkpoint depende de la revision concreta del modelo base (2fc06364715b967f1860aea9cf38778875588b17); aplicar el parche sobre otra revision puede invalidar los hashes y el circuito.
+- Validado bajo un único framing de system prompt, en un solo turno y sin resultados de herramientas en el contexto; el comportamiento puede degradarse en conversaciones multi-turno o con historial de llamadas.
+- Los conjuntos de evaluación son familias sintéticas de benchmark, no tráfico real de producción.
+- Las formulaciones sin disyunción ni indicio de indecisión (por ejemplo, "torn between X and Y") se detectan en su mayoría como fallo y recaen en el comportamiento base, que es emitir una llamada.
+- La prosa no es bit-idéntica a g23v3: 23 de 32 ensayos coinciden, lo que indica pequeñas divergencias en la generación libre.
+- La edición está acoplada a la revisión concreta del modelo base (`2fc06364715b967f1860aea9cf38778875588b17`); aplicar los vectores sobre otra revisión invalida los hashes y probablemente el circuito.
+- No se detallan sesgos conocidos ni riesgos de alucinación específicos más allá de los heredados del modelo base Qwen3.5-0.8B, del que no se aporta información en la documentación disponible.
+- Idiomas soportados no declarados; el comportamiento validado se midió con prompts en inglés.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en dominios distintos a los evaluados.
+- El modelo está pensado como demostración de interpretabilidad mecanicista y edición de pesos; no se presenta como un sistema listo para producción a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/scasella91/Qwen3.5-0.8B-toolpatch-g23v4
-- Exportacion ONNX fp16: https://huggingface.co/scasella91/Qwen3.5-0.8B-toolpatch-g23v4-ONNX
-- Edicion anterior g23v3: https://huggingface.co/scasella91/Qwen3.5-0.8B-toolpatch-g23v3
+- Export ONNX fp16: https://huggingface.co/scasella91/Qwen3.5-0.8B-toolpatch-g23v4-ONNX
+- Edición anterior g23v3: https://huggingface.co/scasella91/Qwen3.5-0.8B-toolpatch-g23v3
 - Blog con historia, figuras, controles y limitaciones: https://scasella.github.io/qwen3.5-toolpatch/blog.html
-- Explorador interactivo del circuito y runner WebGPU: https://scasella.github.io/qwen3.5-toolpatch/
-- Codigo, datos, notebooks y ledgers encadenados por hash: https://github.com/scasella/qwen3.5-toolpatch
+- Explorador interactivo y runner WebGPU: https://scasella.github.io/qwen3.5-toolpatch/
+- Código, datos, notebooks y ledgers encadenados por hash: https://github.com/scasella/qwen3.5-toolpatch
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

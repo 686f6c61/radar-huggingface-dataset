@@ -2,93 +2,102 @@
 
 ## Resumen
 
-LiTiL-One es un modelo de lenguaje de 27.320 millones de parámetros orientado al dominio legal, desarrollado por litillabs. Está especializado en tareas de contratos, redlining (revisión y marcado de cambios en documentos contractuales), razonamiento agéntico y tool calling, según las etiquetas de su model card. La arquitectura declarada en las etiquetas es qwen3_5, lo que sugiere una base derivada de la familia Qwen 3.5, aunque no se detalla en la información disponible.
+LiTiL-One es un modelo de lenguaje de 27.320 millones de parametros desarrollado por LiTiL Labs, orientado especificamente al dominio legal: contratos, redlining, flujos agenticos y razonamiento sobre documentos largos. La ficha que nos ocupa es la cuantizacion estatica en formato GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados.
 
-El repositorio analizado es una cuantización estática en formato GGUF publicada por mradermacher, que facilita la ejecución del modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo original está publicado por litillabs bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales conocidas.
+El modelo base se etiqueta internamente como `qwen3_5`, lo que sugiere que LiTiL Labs parte de la familia Qwen 3.5 y aplica un ajuste fino orientado a tareas juridicas. Incorpora capacidades declaradas de tool calling, razonamiento multi-paso y contexto largo, ademas de un componente multimodal (los ficheros `mmproj` incluidos en el repo indican soporte de vision, presumiblemente para procesar documentos escaneados).
 
-La relevancia de esta ficha radica en que combina un tamaño intermedio (27B) con capacidades declaradas de contexto largo, razonamiento multi-paso y llamada a herramientas, orientadas a flujos de trabajo legales automatizados. Sin embargo, la información pública disponible es escasa: no hay benchmarks publicados, no se detalla la composición del dataset de entrenamiento y la model card del cuantizador es genérica.
+La relevancia actual radica en que es una de las pocas alternativas abiertas especializadas en legal con licencia Apache 2.0, lo que permite uso comercial sin restricciones y despliegue local. El repo GGUF ocupa 192,3 GB e incluye 12 cuantizaciones distintas, desde Q2_K (11,3 GB) hasta Q8_0 (29,1 GB).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta qwen3_5 en la model card; detalles no disponibles) |
-| Parámetros totales | 27.320.697.856 (27,3B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la etiqueta long-context sugiere contexto extendido, sin cifra concreta) |
-| Tipos de cuantización | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS (estáticas) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer (familia Qwen 3.5, segun tag `qwen3_5`); detalles no disponibles |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (etiquetado como `long-context`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
-| Modelo base | litillabs/LiTiL-One |
-| Tamaño del repo | 71,4 GB |
-| MMProj (multimodal) | disponible (mmproj-Q8_0 y mmproj-f16) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La model card del cuantizador no aporta detalles sobre la arquitectura interna más allá de la etiqueta qwen3_5, que apunta a una base de la familia Qwen 3.5. El recuento de parámetros (27,3B) es consistente con un transformer denso de tamaño intermedio. No se especifica si emplea atención lineal, decodificación especulativa u otras innovaciones. La presencia de ficheros mmproj indica soporte multimodal (probablemente visión), aunque no se detalla qué modalidad cubre.
+La informacion disponible no detalla la arquitectura interna mas alla del tag `qwen3_5`, que apunta a un transformer decoder-only de la familia Qwen 3.5. El modelo incorpora un proyector multimodal (`mmproj`) que sugiere un encoder de vision acoplado, aunque no se especifica si es un ViT independiente o una variante integrada. El tamano de 27,3 mil millones de parametros encaja con una variante densa de la familia Qwen, no con una configuracion MoE.
 
-No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o fine-tuning supervisado. Las etiquetas sugieren un entrenamiento orientado a tareas legales (legal, contracts, redlining), razonamiento agéntico (agentic, tool-calling, reasoning) y contexto largo (long-context), pero se desconoce la metodología concreta. Tampoco se documenta el proceso de alineación ni las fases de post-entrenamiento.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). Las etiquetas del modelo (`legal`, `contracts`, `redlining`, `agentic`, `tool-calling`, `reasoning`, `long-context`) indican que el ajuste fino se ha orientado a tareas juridicas y a flujos de agente con llamadas a herramientas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso (etiqueta reasoning).
-- Razonamiento agéntico y ejecución de tareas en varios pasos (etiqueta agentic).
-- Tool calling / function calling (etiqueta tool-calling).
-- Procesamiento de documentos legales: contratos y redlining (etiquetas legal, contracts, redlining).
-- Ventana de contexto extendida (etiqueta long-context; cifra no disponible).
-- Capacidad multimodal mediante ficheros mmproj (modalidad exacta no especificada).
-- Soporte de etiquetas think para modo de razonamiento (según la etiqueta reasoning; no confirmado en detalle).
-- Idioma: inglés exclusivamente según la model card.
+- Generacion de texto y razonamiento multi-paso, con etiquetas think para modos de pensamiento extendido.
+- Analisis de contratos y redlining: identificacion de clausulas, comparacion de versiones y propuesta de modificaciones.
+- Tool calling / function calling, orientado a flujos agenticos.
+- Razonamiento agentico multi-paso (etiqueta `agentic`).
+- Procesamiento de contexto largo (etiqueta `long-context`), aunque la longitud exacta no esta publicada.
+- Capacidades multimodales: los ficheros `mmproj` indican soporte de entrada visual, presumiblemente para documentos escaneados.
+- Multilingue: limitado a ingles segun la model card.
 
 ## Casos de uso
 
-- Revisión de contratos y redlining automatizado: el modelo puede analizar cláusulas, proponer modificaciones y marcar cambios en documentos contractuales, aprovechando su especialización declarada en el dominio legal.
-- Asistencia a equipos jurídicos internos: generación de borradores de cláusulas y resúmenes de contratos, con la ventaja de su contexto largo para procesar documentos extensos.
-- Extracción de información estructurada de contratos: combinado con tool calling, puede invocar funciones para volcar datos extraídos (partes, fechas, obligaciones) a sistemas de gestión documental.
-- Agentes de flujo legal multi-paso: encadenar pasos de búsqueda, comparación y redacción mediante razonamiento agéntico y llamadas a herramientas.
-- Automatización de due diligence documental: procesar lotes de contratos y generar informes comparativos, apoyándose en la ventana de contexto extendida.
-- Análisis de riesgos contractuales: identificar cláusulas problemáticas y clasificar riesgos, integrándose en pipelines internos de revisión.
-- Prototipado en local con GGUF: desplegar el modelo en estaciones de trabajo con GPU de consumo para pruebas de concepto legales sin enviar datos a la nube.
+- Revision de contratos en bufetes y departamentos juridicos: el modelo puede leer un contrato completo, identificar clausulas de riesgo y proponer redlines con justificacion, aprovechando su contexto largo y su ajuste especifico en `contracts` y `redlining`.
+- Due diligence documental: procesar lotes de contratos y extraer obligaciones, plazos y partes implicadas mediante tool calling hacia un motor de busqueda o base de datos.
+- Asistente agentico para equipos legales: encadenar pasos (leer documento, consultar plantilla, redactar propuesta) usando el modo agentico y las capacidades de function calling.
+- Extraccion estructurada de metadatos contractuales: convertir contratos en JSON con campos normalizados (fechas, importes, jurisdiccion) para alimentar un CLM (contract lifecycle management).
+- Generacion de resumenes ejecutivos de expedientes: sintetizar contratos y anexos extensos en un briefing para abogados senior, apoyandose en el contexto largo.
+- Despliegue on-premise en entornos con requisitos de confidencialidad: al ser Apache 2.0 y estar disponible en GGUF, puede ejecutarse en servidores propios sin enviar documentos a la nube.
+- Procesamiento de documentos escaneados: la variante multimodal (`mmproj`) permite extraer texto y estructura de PDFs e imagenes de contratos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la cuantización Q4_K_S ocupa 15,9 GB, por lo que requiere aproximadamente 16 GB de VRAM más el espacio para el contexto (KV cache). Las cuantizaciones de mayor calidad (Q8_0, f16) superan los 27 GB y 54 GB respectivamente.
-- GPU recomendadas: para Q4_K_S, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente. Para Q8_0 se recomienda A100 40 GB, H100 o RTX 6000 Ada. El modelo completo en f16 requiere A100 80 GB o H100 80 GB.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB, justo para Q4_K_S con contexto reducido) y GPUs con 16 GB o más para cuantizaciones Q4.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI.
-- Latencia y throughput: no disponibles. La etiqueta endpoints_compatible sugiere compatibilidad con endpoints tipo API, sin datos de rendimiento.
+- VRAM estimada para inferencia (solo pesos, sin overhead de KV cache):
+  - Q2_K: ~11,3 GB
+  - Q3_K_M: ~13,8 GB
+  - IQ4_XS: ~15,8 GB
+  - Q4_K_M: ~17,1 GB (recomendado por el autor)
+  - Q5_K_M: ~19,7 GB
+  - Q6_K: ~22,5 GB
+  - Q8_0: ~29,1 GB
+  - Anadir ~0,7-1,0 GB si se usa el proyector multimodal (`mmproj`).
+- GPU recomendadas:
+  - Consumer: RTX 4090 (24 GB) permite Q4_K_M y Q5_K_M; RTX 3090 (24 GB) similar; GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo admiten Q2_K o Q3_K_S.
+  - Profesional: A100 40/80 GB, H100 80 GB para Q8_0 y contextos largos con KV cache amplia.
+  - Multi-GPU: configuraciones de 2x RTX 4090 o 2x A6000 para Q6_K/Q8_0 con contexto extendido.
+- Despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para el modelo base en safetensors: vLLM, TGI o transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia orientativa para 27B en Q4_K_M sobre RTX 4090, se esperan decenas de tokens por segundo, pero no se confirma con datos publicados.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre benchmarks ni de modelos comparables documentados en la información proporcionada. Como referencia estructural, el modelo comparte tamaño (27B) con la familia Qwen 3.5, pero no se dispone de datos de rendimiento para establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| LiTiL-One (esta ficha) | 27,3 B | no disponible (long-context) | Apache 2.0 | Legal, agentico, multimodal | GGUF + safetensors |
+| Qwen 3.5 (base presumible) | variable | no disponible | Apache 2.0 | Generalista | safetensors, GGUF de terceros |
+| Modelos legales abiertos tipo Legal-Llama | 8-70 B | variable | variable (a menudo no comercial) | Legal | GGUF, safetensors |
+| Modelos generalistas 27-32 B (p. ej. familia Mistral/Qwen) | 24-32 B | 32k-128k | Apache 2.0 | Generalista | amplia |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LiTiL-One | 27,3B | no disponible | Apache 2.0 | GGUF y safetensors |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+La comparativa concreta con benchmarks no esta disponible. La ventaja diferencial de LiTiL-One es su especializacion legal con licencia Apache 2.0 y soporte multimodal, frente a modelos legales abiertos que suelen usar licencias mas restrictivas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la model card; no se garantiza calidad en castellano ni en otros idiomas.
-- No hay benchmarks publicados que permitan validar las capacidades declaradas (legal, reasoning, tool calling).
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente crítico en dominio legal donde los errores tienen consecuencias contractuales.
-- No se documentan sesgos conocidos ni el proceso de alineación, lo que dificulta evaluar riesgos en producción.
-- La model card del cuantizador es genérica y no aporta información sobre el entrenamiento del modelo original.
-- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de documentación sobre el dataset de entrenamiento impide descartar problemas de procedencia de datos.
-- El tamaño del repo (71,4 GB) y la cantidad de cuantizaciones pueden dificultar la selección; se recomienda Q4_K_S para pruebas iniciales.
-- No se especifica la longitud exacta de contexto, lo que impide planificar cargas de documentos largos con precisión.
+- Solo soporta ingles; no hay evidencia de capacidades en castellano ni en otros idiomas.
+- Riesgo de alucinacion en materia legal: no debe usarse como sustituto del criterio de un abogado; cualquier salida debe ser revisada por profesional cualificado.
+- No se han publicado benchmarks, por lo que el rendimiento real frente a modelos generalistas del mismo tamano es desconocido.
+- La longitud exacta de contexto no esta documentada; el tag `long-context` no especifica el numero de tokens.
+- La cuantizacion Q2_K y Q3_K_M degradan la calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
+- El modelo base es de LiTiL Labs; esta ficha corresponde a una cuantizacion de terceros (mradermacher), sin garantias del autor original.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado principalmente en ingles y en dominio legal, puede reflejar sesgos de jurisdicciones anglosajonas.
+- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar la licencia y condiciones del modelo base `litillabs/LiTiL-One`.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/LiTiL-One-GGUF
+- Repo GGUF (esta ficha): https://huggingface.co/mradermacher/LiTiL-One-GGUF
 - Modelo base: https://huggingface.co/litillabs/LiTiL-One
-- Página de descargas del cuantizador: https://hf.tst.eu/model#LiTiL-One-GGUF
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/LiTiL-One-i1-GGUF
+- Pagina de conveniencia del autor: https://hf.tst.eu/model#LiTiL-One-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

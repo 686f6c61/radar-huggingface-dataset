@@ -2,94 +2,91 @@
 
 ## Resumen
 
-`danxx891/shake-the-flass` es un modelo de lenguaje de tipo GPT minúsculo, entrenado desde cero en MLX (la libreria de aprendizaje automatico de Apple para Apple Silicon) por el autor independiente danxx891. Con 17.016.576 parametros, 6 capas, anchura 384 y 6 cabezas de atencion, es un experimento de investigacion sobre el fenomeno de *model collapse* (colapso de modelo): la degradacion progresiva de un modelo generativo cuando se entrena exclusivamente con datos generados por otro modelo, sin acceso a datos humanos originales.
+Shake the Flass es un modelo de lenguaje de tipo GPT minúsculo (17.016.576 parámetros) desarrollado por el usuario danxx891 como parte de un experimento divulgativo sobre colapso de modelos (model collapse). Concretamente, es la quinta generación de una cadena en la que cada modelo se entrena exclusivamente con el texto generado por su predecesor, sin acceso a datos humanos reales. La generación 0 se entrenó con 90 libros infantiles de Project Gutenberg; a partir de ahí, cada generación aprendió solo de las historias escritas por la anterior.
 
-El modelo es la quinta generacion de una cadena artificial. La generacion 0 se entreno con 90 libros infantiles reales de Project Gutenberg (6.548.384 tokens, tokenizer BPE byte-level de 8.192 piezas). Cada generacion posterior partio de pesos aleatorios y se entreno unicamente con las historias escritas por su generacion predecesora, en la misma cantidad de tokens. El resultado es un modelo que ha perdido la mayor parte de su vocabulario, repite frases de forma obsesiva, abre capitulos con formulas fijas ("There was once a...") y produce palabras inexistentes como "flass".
+El modelo es relevante no por su rendimiento —que es deliberadamente pobre— sino como demostración empírica de la degradación progresiva que sufre un sistema generativo cuando se alimenta con datos sintéticos. Tras cinco iteraciones, el vocabulario se ha reducido drásticamente, el modelo repite estructuras como "There was once a…" y produce palabras inexistentes como "flass". Es un caso de estudio útil para investigadores que trabajan en data curation, detección de datos sintéticos y dinámicas de entrenamiento recursivo.
 
-Es relevante ahora porque documenta de forma reproducible y con metricas cuantitativas el colapso de un modelo de lenguaje pequeno en solo cinco iteraciones de autoentrenamiento, un fenomeno de creciente interes para quien disena pipelines de datos sinteticos. No es un modelo de proposito general ni apto para produccion: es una pieza de divulgacion cientifica con pesos publicados bajo licencia MIT y scripts de inferencia en MLX y PyTorch.
+Arquitectura transformer decoder-only de 6 capas, dimensión 384 y 6 cabezas de atención, con posiciones aprendidas y una ventana de contexto de solo 256 tokens. Fue implementado desde cero en MLX (la librería de Apple) y se distribuye también con una implementación equivalente en PyTorch. El repositorio ocupa 0,1 GB y la licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT (6 capas, 384 de anchura, 6 cabezas de atencion, posiciones aprendidas) |
+| Arquitectura | Transformer decoder-only (GPT), 6 capas, 384 de dimensión, 6 cabezas de atención |
 | Parametros totales | 17.016.576 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente en precision completa; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors sin cuantizar; el repo no documenta variantes GGUF ni cuantizadas) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 0,1 GB) |
+| Formato de pesos | safetensors (MLX y PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only clasico escrito desde cero en MLX, sin componentes MoE, SSM ni hibridos. Usa embeddings posicionales aprendidos (no RoPE), atencion multi-cabeza estandar y una ventana de 256 tokens. El tokenizer es un BPE byte-level con la receta de GPT-2 y 8.192 piezas, entrenado sobre los 90 libros de entrenamiento; el token 0 (`<|endoftext|>`) delimita el final de cada libro. El total de 17.016.576 parametros incluye el embedding de tokens y el de posiciones.
+El modelo es un GPT clásico escrito desde cero en MLX: 6 capas transformer, dimensión de modelo 384, 6 cabezas de atención, embeddings posicionales aprendidos y contexto máximo de 256 tokens. El tokenizador es un BPE a nivel de byte con 8.192 piezas, entrenado sobre los 90 libros originales, con el token 0 (`<|endoftext|>`) como separador entre libros. No hay innovaciones arquitectónicas: ni atención lineal, ni MoE, ni decodificación especulativa. La elección de una arquitectura tan pequeña es intencionada para que el entrenamiento quepa en un Mac.
 
-El entrenamiento de cada generacion fue identico: optimizador AdamW, learning rate 0.0015 con warm-up corto y decaimiento coseno, batches de 32 x 256 tokens y 3.198 pasos, lo que supone cuatro pasadas sobre los 6.548.384 tokens del corpus. La generacion 0 leyo los 90 libros reales; escribio despues 6.548.384 tokens de historias propias (512 libros simultaneos, temperatura 0,8). La generacion 1 partio de pesos aleatorios y leyo solo esos textos sinteticos, cuatro veces, y asi sucesivamente hasta la generacion 5, que es este modelo. El coste fue de unos 10 minutos de entrenamiento y 2 de generacion por generacion en un M1 Max. No se documento RLHF, DPO ni ninguna fase de ajuste por preferencias.
+El entrenamiento sigue una cadena de cinco generaciones. La generación 0 leyó los 90 libros de entrenamiento (4,7 millones de palabras, 6.548.384 tokens) cuatro veces. Después generó 6.548.384 tokens de historias propias (512 libros, temperatura 0,8). La generación 1 partió de pesos aleatorios y entrenó solo con esas historias sintéticas, también cuatro pasadas, y así sucesivamente hasta la generación 5. Todas las generaciones usaron el mismo protocolo: AdamW, learning rate 0,0015 con warm-up corto y decaimiento coseno, batches de 32 × 256 tokens y 3.198 pasos. El entrenamiento tardó unos 10 minutos por generación en un M1 Max, más 2 minutos de generación de datos. No se documenta RLHF, DPO ni ningún ajuste posterior.
 
 ## Capacidades
 
-- Generacion de texto narrativo en ingles con formato de cuento infantil: aperturas del tipo "Once upon a time there lived...", dialogos con comillas y capitulos titulados en mayusculas.
-- Continuacion de prompt con ventana de 256 tokens y decodificacion por muestreo (temperatura configurable; 0,8 por defecto, 0 para decodificacion greedy).
-- Generacion por lotes de multiples historias con semilla reproducible (`--n`, `--seed`, `--tokens`).
-- Simulacion del estilo de libros infantiles de dominio publico (Gutenberg), incluyendo ecos de nombres y motivos de obras como *The Wonderful Wizard of Oz*.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- No es multilingue: solo ingles, y con vocabulario severamente degradado respecto al corpus original.
+- Generación de texto narrativo en inglés, específicamente en el dominio de cuentos infantiles al estilo de Project Gutenberg.
+- Continuación de prompts cortos ("Once upon a time", "The cat", "The little girl") con historias de hasta 300 tokens.
+- Generación de títulos de capítulo en mayúsculas, una convención aprendida de los libros originales.
+- Control de temperatura de muestreo (por defecto 0,8; 0 para greedy) y de semilla para reproducibilidad.
+- Generación de libros completos desde cero usando el token de inicio de libro como prompt vacío.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, código, visión ni audio.
+- Capacidad multilingüe nula: solo inglés, y degradado tras cinco generaciones.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Investigacion sobre model collapse: reproducir la cadena de cinco generaciones con los scripts incluidos y medir la perdida de vocabulario, la repeticion de n-gramas y la sorpresa sobre libros no vistos, usando la tabla de metricas del autor como referencia.
-- Docencia sobre entrenamiento de transformers: el modelo, de 17 M de parametros, se entrena en unos 10 minutos en un M1 Max, lo que permite explicar tokenizacion BPE, embeddings posicionales aprendidos y decodificacion por temperatura en una sola sesion practica.
-- Auditoria de pipelines de datos sinteticos: sirve como caso de control negativo que demuestra por que un pipeline que solo recicla salidas de modelo degenera en cinco iteraciones, argumento util para justificar mezclas con datos humanos.
-- Pruebas de inferencia en Apple Silicon: validacion de que el mismo modelo produce distribuciones de siguiente token casi identicas en MLX y PyTorch (diferencia maxima documentada de 0,0002), util para verificar portabilidad de implementaciones.
-- Generacion de texto creativo deliberadamente absurdo o surrealista: las salidas con palabras inventadas ("flass") y repeticiones obsesivas pueden usarse como material artistico o como ejemplo de texto no natural.
-- Benchmark de juguete para herramientas de perfilado: con 17 M de parametros y contexto de 256 tokens, es un banco de pruebas ligero para medir latencia de frameworks de inferencia sin coste de GPU.
+- Investigación sobre colapso de modelos: el modelo sirve como punto de comparación empírico para estudiar cómo se degrada la distribución de salida al entrenar recursivamente con datos sintéticos. Se puede reproducir la cadena completa con los scripts incluidos y comparar métricas entre generaciones.
+- Docencia y divulgación: demostración práctica y de bajo coste (10 minutos de entrenamiento en un portátil Apple Silicon) de cómo funciona un transformer a pequeña escala y de los riesgos de los datos sintéticos.
+- Detección de texto generado: las repeticiones características ("There was once a…", "he was a king, and he was a king") y los neologismos ("flass") son patrones útiles para calibrar detectores de datos sintéticos o de degeneración textual.
+- Pruebas de pipelines de inferencia: al ser tan pequeño y tener dos implementaciones (MLX y PyTorch) con paridad numérica verificada, sirve para validar herramientas de serving, tokenización o exportación de pesos sin consumir recursos.
+- Arte generativo y experimentos creativos: la producción de texto deliberadamente absurdo y repetitivo puede usarse en instalaciones, demos interactivas o proyectos de escritura experimental.
+- Benchmark de juguete para hardware: permite medir latencia y throughput de MLX frente a PyTorch en Apple Silicon con un modelo de 17M parámetros, sin necesidad de GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks estandar (MMLU, HumanEval, GSM8K u otros). Publica, en cambio, metricas propias de la cadena de generaciones sobre la semilla 3 (la mas cercana a la media de tres semillas):
+La model card incluye una tabla parcial sobre la evolución a lo largo de cinco generaciones (palabras reales retenidas, palabras raras que aún se usan, frases de cuatro palabras repetidas, sorpresa sobre libros no vistos y aperturas de capítulo). El texto proporcionado se interrumpe antes de mostrar los valores numéricos de esa tabla, por lo que no se pueden reproducir las cifras.
 
-| Generacion | Entrenado con | Palabras reales | Palabras poco frecuentes aun usadas | Frases de 4 palabras repetidas | Sorpresa en libros no vistos | Capitulos con apertura de cuento |
-|---|---|---|---|---|---|---|
-| 0 | 90 libros reales | 6.713 | 95,7 % | 0,8 % | 4,01 | 16 % |
-| 1 | historias de gen 0 | 2.828 | 42,8 % | 5,8 % | 4,63 | 34 % |
-| 2 | historias de gen 1 | 1.576 | 11,9 % | 20,7 % | 5,0 (dato truncado en la model card) | no disponible |
-
-Los datos de las generaciones 3 a 5 no estan completos en la informacion disponible. La tendencia documentada es monotona: caida del vocabulario real, aumento de la repeticion de n-gramas y aumento de la sorpresa (perplejidad) sobre el conjunto de test de libros reales.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en precision completa para los 17 M de parametros; cabe holgadamente en cualquier GPU consumer, incluida una GTX 1650 de 4 GB, y en CPU.
-- GPU recomendadas: ninguna en particular; el autor ejecuta en Apple Silicon (M1 o superior) mediante MLX. En el resto de plataformas se usa la ruta PyTorch, que funciona en CPU.
-- Cabe en GPU consumer: si, sin restricciones practicas.
-- Opciones de despliegue: scripts propios `generate.py` (MLX) y `generate_torch.py` (PyTorch + safetensors + tokenizers), ambos incluidos en el repo. No hay integracion documentada con vLLM, llama.cpp, Ollama ni TGI, ni pesos en GGUF.
-- Latencia y throughput: no disponibles de forma agregada; el autor indica que la generacion de 512 libros de 6,5 M tokens tardo unos 2 minutos en un M1 Max durante el experimento.
+- VRAM estimada para inferencia: inferior a 0,1 GB en precisión completa (17M parámetros en fp32 ocupan unos 68 MB); en la práctica cabe en cualquier dispositivo.
+- GPU recomendadas: no requiere GPU. Funciona en CPU y, de forma nativa y más rápida, en Apple Silicon (M1 o superior) mediante MLX.
+- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU; también en Raspberry Pi y en el navegador (existe una demo en Hugging Face Spaces que corre en el dispositivo del usuario).
+- Opciones de despliegue: MLX (`generate.py`) en Mac con Apple Silicon; PyTorch + safetensors (`generate_torch.py`) en cualquier plataforma; descarga vía `huggingface_hub`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numérica. El autor indica que la generación de 6,5 millones de tokens (512 libros) tardó unos 2 minutos en un M1 Max, lo que da una referencia aproximada de decenas de miles de tokens por minuto en ese hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Corpus de entrenamiento | Licencia | Proposito |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| danxx891/shake-the-flass | 17,0 M | 256 | Sintetico (historias de gen 4) | MIT | Demostracion de model collapse |
-| GPT-2 small (OpenAI) | 124 M | 1.024 | WebText (humano) | MIT | Generacion de texto general |
-| TinyStories-1M (Microsoft) | ~1 M | 512 | TinyStories (sintetico controlado) | MIT | Estudio de capacidades emergentes en modelos pequenos |
-| Karpathy nanoGPT (shakespeare) | ~10 M | 256 | Obras de Shakespeare | MIT | Referencia educativa de entrenamiento desde cero |
+| Shake the Flass (gen 5) | 17M | 256 | MIT | Hugging Face | Entrenado solo con datos sintéticos de su predecesor |
+| GPT-2 small | 124M | 1.024 | MIT | Hugging Face | Referencia clásica de GPT pequeño entrenado con datos humanos |
+| TinyStories (modelos de ~1M–33M) | 1M–33M | 512 | MIT / variable | Hugging Face | Entrenados con cuentos sintéticos generados por GPT-3.5/4, pero con datos de alta calidad |
+| Karpathy nanoGPT (variantes) | ~10M–124M | 256–1.024 | MIT | GitHub | Implementación educativa de referencia para GPT desde cero |
 
-La comparacion es estructural, no de rendimiento: no existen resultados de benchmarks comunes entre estos modelos en la informacion disponible. Frente a GPT-2 small, `shake-the-flass` tiene un septimo de parametros y un cuarto de contexto, y su corpus es integramente sintetico, lo que explica su degradacion linguistica.
+La comparación relevante no es de rendimiento sino de propósito: Shake the Flass es el único de la lista diseñado explícitamente para ilustrar el colapso por entrenamiento recursivo. TinyStories demuestra lo contrario: que modelos pequeños pueden producir texto coherente si los datos sintéticos son de alta calidad y supervisados.
 
 ## Limitaciones y advertencias
 
-- Colapso de modelo documentado: el vocabulario real cae de 6.713 a 1.576 palabras entre las generaciones 0 y 2, y las frases de cuatro palabras repetidas pasan del 0,8 % al 20,7 %. Las generaciones 3 a 5 agravan el fenomeno.
-- Alucinacion estructural: el modelo inventa palabras ("flass") y encadena formulas sin sentido ("he was a king, and he was a king").
-- Ventana de contexto de solo 256 tokens, insuficiente para cualquier tarea de contexto largo.
-- Solo ingles, con un tokenizer de 8.192 piezas entrenado sobre un corpus de 90 libros; el vocabulario fuera de ese dominio es practicamente inexistente.
-- Sesgos: el corpus son libros infantiles de autores fallecidos antes de 1955, con los sesgos de genero y culturales de la epoca; el autor excluyo explicitamente libros con insultos raciales, pero no se documenta ninguna otra mitigacion.
-- No apto para produccion: no hay evaluacion de seguridad, alineamiento, tool calling ni calidad sostenida. Cualquier uso comercial, aunque la licencia MIT lo permita, carece de garantias de calidad.
-- Reproducibilidad parcial: MLX y PyTorch dan las mismas probabilidades de siguiente token pero numeros aleatorios distintos, de modo que la misma semilla produce historias diferentes segun la ruta de inferencia.
-- El corpus de entrenamiento no se distribuye con el modelo, solo los pesos y los scripts.
+- El modelo está en un estado avanzado de colapso: vocabulario reducido, repeticiones patológicas, neologismos y pérdida de coherencia global. No es apto para producción.
+- Riesgo de alucinación total: el texto generado no tiene base factual y a menudo carece de sentido.
+- Contexto muy limitado (256 tokens), lo que impide mantener coherencia más allá de unos pocos párrafos.
+- Solo inglés, y con un registro restringido a cuentos infantiles antiguos (autores fallecidos antes de 1955).
+- Los datos de entrenamiento no se distribuyen con el modelo; solo se documenta su procedencia (Project Gutenberg).
+- La licencia MIT permite uso comercial, pero el autor no ofrece ninguna garantía sobre la calidad o idoneidad del modelo.
+- Las implementaciones MLX y PyTorch producen las mismas probabilidades pero distintas secuencias con la misma semilla, lo que puede confundir en experimentos de reproducibilidad.
+- No hay información sobre sesgos más allá de la mención del autor a que se excluyeron libros con insultos raciales del corpus original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/danxx891/shake-the-flass
-- Video del experimento "I Made an AI Learn Only From AI": https://www.youtube.com/watch?v=Ow7eIjz9ZBQ
-- Libreria MLX (Apple): https://github.com/ml-explore/mlx
-- Project Gutenberg (origen del corpus): https://www.gutenberg.org
+- Demo interactiva en el navegador: https://huggingface.co/spaces/danxx891/shake-the-flass
+- Vídeo del experimento (Simulated Seeds): https://www.youtube.com/watch?v=Ow7eIjz9ZBQ
+- Project Gutenberg: https://www.gutenberg.org
+- MLX (librería de Apple): https://github.com/ml-explore/mlx

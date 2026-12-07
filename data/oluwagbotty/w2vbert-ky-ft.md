@@ -2,98 +2,99 @@
 
 ## Resumen
 
-w2vbert-ky-ft es un modelo de reconocimiento automatico del habla (ASR) para kinyarwanda, desarrollado por el usuario de Hugging Face oluwagbotty. Parte de `badrex/w2v-bert-2.0-kinyarwanda-asr`, un w2v-BERT 2.0 con cabeza CTC de unos 600 millones de parametros entrenado sobre aproximadamente 1.000 horas de kinyarwanda, y lo afina durante una sola epoca sobre el split de entrenamiento del CDLI Rwandan Kinyarwanda Non-Standard Speech Dataset v1.0, cuyos hablantes son en su mayoria jovenes adultos con tartamudez.
+w2vbert-ky-ft es un modelo de reconocimiento automático del habla (ASR) para kinyarwanda, desarrollado por el usuario oluwagbotty a partir del modelo badrex/w2v-bert-2.0-kinyarwanda-asr. Se trata de un ajuste fino de una sola época sobre el conjunto de datos CDLI Rwandan Kinyarwanda non-standard speech v1.0, compuesto principalmente por hablantes jóvenes adultos con tartamudeo. El modelo emplea una arquitectura w2v-BERT 2.0 con cabeza CTC y cuenta con aproximadamente 580 millones de parámetros.
 
-El modelo resuelve un nicho concreto: la transcripcion de habla no estandar (repeticiones, bloqueos y prolongaciones) en un idioma de bajos recursos como el kinyarwanda. Al ser un modelo CTC, no puede entrar en bucles de repeticion durante la decodificacion, una ventaja practica frente a arquitecturas encoder-decoder autoregresivas en audio degradado o disfluente. La salida es texto en minusculas con espacios y apostrofos, sin puntuacion.
+La relevancia de este modelo radica en su enfoque sobre habla no estándar, un ámbito poco cubierto por los sistemas ASR comerciales. Al ser un modelo CTC, no puede entrar en bucles de repetición durante la decodificación, lo que lo hace robusto para transcripciones de audio con disfluencias. El autor indica explícitamente que esta es una versión temprana de una época y recomienda usar la variante de tres épocas (oluwagbotty/w2vbert-ky-ft-3ep) para producción.
 
-Es relevante ahora porque demuestra que un ajuste muy corto (721 pasos, una epoca) sobre un checkpoint ya adaptado al idioma mejora de forma medible el WER en habla disfluente, y porque el autor publica una version posterior de tres epocas (`oluwagbotty/w2vbert-ky-ft-3ep`) que recomienda usar en su lugar. Esta ficha cubre la version de una epoca, que debe considerarse un artefacto temprano y experimental.
+El modelo escribe kinyarwanda en minúsculas, con espacios y apóstrofos, sin puntuación. Está publicado bajo licencia CC-BY-4.0 y su uso está sujeto a las condiciones del dataset CDLI, que prohíben la reidentificación de hablantes y cualquier aplicación clínica o de vigilancia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | w2v-BERT 2.0 (transformer convolucional auto-supervisado) con cabeza CTC |
+| Arquitectura | w2v-BERT 2.0 con cabeza CTC (Wav2Vec2BertForCTC) |
 | Parametros totales | 580.525.920 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio dependiente del preprocesador; los clips del dataset se cortan a ~25 s por limite de la app) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Longitud de contexto | no disponible (audio de entrada; las grabaciones del dataset llegan a unos 25 segundos por límite de la app) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | kinyarwanda (rw) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un w2v-BERT 2.0 con cabeza de clasificacion temporal conexionista (CTC). w2v-BERT 2.0 combina capas convolucionales de extraccion de features con un encoder transformer entrenado de forma auto-supervisada; en este caso el checkpoint de partida ya estaba adaptado al kinyarwanda y contaba con una cabeza CTC, por lo que el afinamiento solo ajusta el modelo al dominio de habla no estandar. La decodificacion CTC es no autoregresiva, lo que elimina el riesgo de bucles de repeticion tipicos de los modelos encoder-decoder en audio con disfluencias.
+El modelo parte de badrex/w2v-bert-2.0-kinyarwanda-asr, un w2v-BERT 2.0 con cabeza CTC de unos 600 millones de parámetros entrenado con aproximadamente 1.000 horas de kinyarwanda. Sobre esa base se realizó un ajuste fino supervisado con CTC sobre el split de entrenamiento del dataset CDLI (11.536 grabaciones de 46 hablantes, 47,7 horas). El split de desarrollo (6 hablantes) se usó únicamente para seleccionar el checkpoint y el de test (9 hablantes) se evaluó una sola vez tras el entrenamiento.
 
-El entrenamiento uso exclusivamente el split de train del CDLI Rwandan Kinyarwanda Non-Standard Speech Dataset v1.0: 11.536 grabaciones de 46 hablantes, 47,7 horas, con hablantes mayoritariamente jovenes adultos (18-30 anos) y en su mayoria hombres (44 de 61 hablantes del dataset completo), grabados en interiores con bajo ruido en Ruanda en 2026 mediante una app de tableta, a partir de prompts de imagen (descripcion libre) y de texto (lectura de frases). Se empleo AdamW con learning rate 2e-5, scheduler lineal con 10 % de warm-up, batch efectivo de 16 (2 por GPU, 2 GPUs, 4 pasos de acumulacion), precision mixta y una epoca (721 pasos). El split de dev (6 hablantes) se uso solo para elegir el checkpoint (paso 500, epoca 0,69) y el de test (9 hablantes) se puntuo una unica vez tras el entrenamiento. Los targets se pasaron a minusculas y se redujeron al juego de caracteres del modelo, conservando las repeticiones de tartamudeo. No se documenta RLHF ni DPO.
+El entrenamiento empleó AdamW con tasa de aprendizaje 2e-5, schedule lineal con 10% de warm-up, batch efectivo de 16 (2 por GPU, 2 GPUs, 4 pasos de acumulación), precisión mixta y una época completa (721 pasos). Los objetivos se normalizaron a minúsculas y al conjunto de caracteres del modelo, conservando las repeticiones propias del tartamudeo. La elección de una cabeza CTC evita los bucles de repetición típicos de los modelos autorregresivos en audio disfluente.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en kinyarwanda mediante CTC, con salida en minusculas, espacios y apostrofos, sin puntuacion.
-- Manejo de habla disfluente: repeticiones de tartamudeo se transcriben de forma verbatim (por ejemplo, "mu mu mu mwaka").
-- Robustez frente a bucles de repeticion gracias a la decodificacion CTC no autoregresiva.
-- Procesamiento de audio mono a 16 kHz.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues: solo kinyarwanda.
-- No dispone de modo thinking, vision ni audio mas alla de la entrada de voz para ASR.
+- Transcripción de voz a texto en kinyarwanda para habla no estándar, incluyendo tartamudeo y otras diferencias del habla.
+- Salida en minúsculas con espacios y apóstrofos, sin puntuación ni mayúsculas.
+- Transcripción verbatim: reproduce repeticiones tal como se pronunciaron (por ejemplo, "mu mu mu mwaka").
+- Robusto frente a bucles de repetición gracias a la decodificación CTC.
+- Procesa audio mono a 16 kHz.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo puramente ASR.
+- No dispone de modo thinking, visión ni audio generativo.
+- Capacidad multilingüe limitada al kinyarwanda.
 
 ## Casos de uso
 
-- Transcripcion de entrevistas y testimonios con habla disfluente: el modelo esta afinado sobre hablantes que tartamudean, por lo que transcribe repeticiones tal como se pronuncian, util para investigacion linguistica o documentacion de corpus orales.
-- Generacion de subtitulos para contenido en kinyarwanda grabado en interiores con bajo ruido: la ventana de audio y el preprocesador de w2v-BERT permiten procesar clips de hasta aproximadamente 25 segundos, adecuados para segmentos cortos de video.
-- Creacion de corpus anotados para entrenamiento de ASR: al ser un modelo CTC de 580 millones de parametros, puede ejecutarse en una GPU consumer y servir para pre-anotar audio que luego se revisa manualmente.
-- Investigacion sobre habla no estandar: permite comparar el efecto del afinamiento sobre un checkpoint ya adaptado al idioma, con metricas WER y CER reproducibles sobre el split de test del CDLI.
-- Prototipado de accesibilidad para hablantes con tartamudez: el texto verbatim generado puede mostrarse al hablante para que lo verifique, tal como recomienda el autor, antes de cualquier uso posterior.
-- Evaluacion comparativa de modelos ASR en kinyarwanda: sirve como linea base de una epoca frente a la version de tres epocas y frente al checkpoint original, con la advertencia de que diferencias inferiores a unos 3 puntos de WER no son concluyentes con 9 hablantes de test.
+- Transcripción de entrevistas y testimonios con hablantes que tartamudean: el modelo conserva las repeticiones verbatim, lo que resulta útil para investigación lingüística y logopédica descriptiva (sin fines diagnósticos).
+- Subtitulado y documentación de audio en kinyarwanda para proyectos de preservación lingüística, aprovechando que el modelo parte de una base entrenada con unas 1.000 horas de kinyarwanda.
+- Generación de transcripciones preliminares en flujos de trabajo asistidos por humanos: el texto se muestra al hablante para su revisión antes de cualquier uso, tal como recomienda el autor.
+- Investigación sobre ASR para habla no estándar: sirve como línea base reproducible (WER 42,8% en test) para comparar futuros ajustes finos.
+- Prototipado de aplicaciones de accesibilidad para hablantes con disfluencias en Ruanda, siempre con revisión humana y sin decisiones automatizadas.
+- Análisis de corpus de habla espontánea grabada en interiores con bajo ruido, el dominio para el que se recogieron los datos.
+- Evaluación comparativa de modelos CTC frente a modelos autorregresivos en condiciones de audio disfluente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test del CDLI Kinyarwanda (1.169 grabaciones de 9 hablantes, decodificacion greedy, normalizador de texto basico de Whisper):
+Resultados declarados por el autor en el split de test del dataset CDLI (1.169 grabaciones de 9 hablantes, decodificación greedy, normalizador de texto básico de Whisper):
 
-| Metrica | Modelo base (badrex/w2v-bert-2.0-kinyarwanda-asr) | w2vbert-ky-ft (1 epoca) | Segunda ejecucion 1 epoca |
-|---|---|---|---|
-| WER | 49,7 % | 42,8 % | 42,3 % |
-| CER | 15,2 % | 12,8 % | 12,5 % |
-| WER por enunciado | no disponible | 44,6 % | no disponible |
+| Metrica | Antes del ajuste fino | Tras 1 época (checkpoint elegido) |
+|---|---|---|
+| WER | 49,7% | 42,8% |
+| CER | 15,2% | 12,8% |
+| WER por enunciado | no disponible | 44,6% |
 
-En el split de validacion (6 hablantes), el WER fue del 44,05 % en el checkpoint elegido (paso 500, epoca 0,69) y del 45,3 % tras la epoca completa. El autor advierte que el split de test tiene solo 9 hablantes y que no pueden confirmarse diferencias inferiores a unos 3 puntos de WER. El model-index del repositorio no declara resultados adicionales.
+Datos adicionales aportados por el autor: una segunda ejecución de una época con los mismos ajustes dio WER 42,3% y CER 12,5%. En el split de validación (6 hablantes), el WER fue 44,05% en el checkpoint elegido (paso 500, época 0,69) y 45,3% al final de la época completa. El model-index oficial no contiene resultados adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,3 GB solo para pesos, mas activaciones y buffers de audio; en la practica, entre 3 y 4 GB.
-- VRAM estimada en fp16/bf16: aproximadamente 1,2 GB para pesos, con un total practico de 2 a 3 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para lotes grandes, A100 o H100 aportan throughput, pero no son necesarias.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna de 4 GB o mas, e incluso en CPU para clips cortos.
-- Opciones de despliegue: transformers con `Wav2Vec2BertForCTC` y `AutoProcessor`; el tag `endpoints_compatible` indica compatibilidad con Inference Endpoints de Hugging Face. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 580 millones de parámetros, en fp32 ocuparía aproximadamente 2,3 GB de pesos, y en fp16 alrededor de 1,2 GB, más memoria para activaciones y audio.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, así como en A100 y H100 para lotes grandes.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM en fp16.
+- Opciones de despliegue: transformers (Wav2Vec2BertForCTC y AutoProcessor), con posibilidad de exportación a otros runtimes; el autor solo documenta el uso con transformers.
+- Latencia y throughput: no disponibles.
+- El autor entrenó con 2 GPUs y batch de 2 por GPU, lo que sugiere que el ajuste fino es viable en hardware modesto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (test CDLI) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / datos | WER (test CDLI) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| w2vbert-ky-ft (este) | 580,5 M | no disponible | 42,8 % | CC-BY-4.0 | Hugging Face |
-| badrex/w2v-bert-2.0-kinyarwanda-asr | ~600 M | no disponible | 49,7 % | no disponible | Hugging Face |
-| oluwagbotty/w2vbert-ky-ft-3ep | ~600 M | no disponible | no disponible (el autor lo recomienda frente a este) | no disponible | Hugging Face |
+| oluwagbotty/w2vbert-ky-ft | 580,5 M | 1 época, 47,7 h de ajuste fino | 42,8% | CC-BY-4.0 | Hugging Face |
+| oluwagbotty/w2vbert-ky-ft-3ep | no disponible | 3 épocas, mismo dataset | no disponible (el autor lo recomienda por mejores resultados) | no disponible | Hugging Face |
+| badrex/w2v-bert-2.0-kinyarwanda-asr | ~600 M | ~1.000 h de kinyarwanda | 49,7% (antes del ajuste) | no disponible | Hugging Face |
 
-No se dispone de datos de otros modelos ASR para kinyarwanda en la informacion proporcionada, por lo que la comparativa se limita a los checkpoints de la misma familia.
+No se dispone de datos de benchmarks de otros modelos ASR para kinyarwanda en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pocos hablantes de test: solo 9 (3 leves, 3 moderados, 3 severos); diferencias inferiores a unos 3 puntos de WER no son concluyentes, y cada grupo tiene solo 3 hablantes.
-- Salida verbatim: las transcripciones de entrenamiento conservan repeticiones, por lo que el modelo escribe tartamudeos tal cual; bloqueos y prolongaciones no son visibles en texto y hay que limpiar la salida si se necesita la frase fluida.
-- Ortografia y espaciado inconsistentes: alrededor de dos tercios de los errores de palabra son variantes de escritura o separacion (por ejemplo, "uyumunsi" frente a "uyu munsi"), por lo que el WER sobreestima la dificultad y el CER es la metrica mas justa.
-- Sesgo demografico y de condiciones: los datos son mayoritariamente de jovenes adultos (18-30), en su mayoria hombres, grabados en interiores con bajo ruido; el rendimiento en ninos, personas mayores, otros dialectos, entornos ruidosos, audio telefonico o susurros es desconocido.
-- Clips largos: cerca de una cuarta parte de las grabaciones se cortan a unos 25 segundos por limite de la app, por lo que el audio puede estar truncado.
-- Tipo de prompt: las frases leidas en los prompts de texto aparecen tambien en las transcripciones de train, asi que los resultados con prompt de texto son mas faciles; los de prompt de imagen son mejor guia para habla abierta.
-- Uso prohibido para decisiones sobre personas: no debe emplearse para diagnosticar o evaluar condiciones del habla, ni en decisiones legales, policiales o clinicas, ni para identificar hablantes o perfilar y monitorizar personas; los terminos del CDLI prohiben reidentificar hablantes, crear voces que imiten a una persona y entrenar modelos que promuevan exclusion o dano.
-- Riesgo de error con impacto: una transcripcion incorrecta puede cambiar el significado de lo dicho; debe mostrarse el texto al hablante para que lo verifique y no actuar automaticamente sobre el.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero el autor no documenta condiciones adicionales de uso comercial mas alla de las del dataset CDLI, cuyo acceso esta restringido y cuyos terminos y condiciones deben aceptarse por separado.
-- Artefacto temprano: es una version de una sola epoca; el propio autor recomienda usar `oluwagbotty/w2vbert-ky-ft-3ep` en su lugar.
+- El split de test tiene solo 9 hablantes; diferencias inferiores a unos 3 puntos de WER no pueden confirmarse estadísticamente.
+- Salida verbatim: el modelo reproduce repeticiones y disfluencias tal como se pronunciaron; si se necesita la frase fluida, hay que limpiar el texto tras la decodificación.
+- Convenciones ortográficas y de espaciado inconsistentes en las transcripciones (por ejemplo, "uyumunsi" frente a "uyu munsi"); cerca de dos tercios de los errores de palabra son variantes de escritura o espaciado, por lo que el WER sobreestima la dificultad y el CER es la métrica más justa.
+- Los hablantes son mayoritariamente jóvenes adultos (18 a 30 años) y hombres (44 de 61 en el dataset completo), grabados en interiores con bajo ruido; el rendimiento en niños, personas mayores, otros dialectos, entornos ruidosos o audio telefónico es desconocido. No cubre habla susurrada.
+- Alrededor de un cuarto de las grabaciones se cortan a unos 25 segundos por un límite de la app, por lo que puede haber habla truncada en los datos.
+- Las frases leídas en las pruebas de texto aparecen también en las transcripciones de entrenamiento, por lo que los resultados con prompts de texto son más fáciles que los de habla libre; los resultados con prompts de imagen son mejor guía para habla abierta.
+- Prohibido su uso para diagnosticar o evaluar condiciones del habla, así como en decisiones legales, policiales o clínicas, o para identificar, perfilar o monitorizar personas. Las condiciones CDLI prohíben la reidentificación de hablantes, la creación de voces que imiten a un hablante y el entrenamiento de modelos que promuevan exclusión o daño.
+- Un error de transcripción puede cambiar el significado de lo dicho; se recomienda mostrar el texto al hablante para su verificación y no actuar automáticamente sobre él.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el acceso al dataset está restringido y sujeto a las condiciones CDLI.
+- El propio autor desaconseja esta versión de una época y recomienda la de tres épocas para cualquier uso real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oluwagbotty/w2vbert-ky-ft
-- Version de tres epocas recomendada por el autor: https://huggingface.co/oluwagbotty/w2vbert-ky-ft-3ep
+- Versión de tres épocas: https://huggingface.co/oluwagbotty/w2vbert-ky-ft-3ep
 - Modelo base: https://huggingface.co/badrex/w2v-bert-2.0-kinyarwanda-asr
-- Dataset CDLI Rwandan Kinyarwanda Non-Standard Speech v1.0: https://huggingface.co/datasets/cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0
+- Dataset CDLI Rwandan Kinyarwanda non-standard speech v1.0: https://huggingface.co/datasets/cdli/rwandan_kinyarwanda_nonstandard_speech_v1.0

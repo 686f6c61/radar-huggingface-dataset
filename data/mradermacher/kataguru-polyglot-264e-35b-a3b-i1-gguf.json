@@ -51,8 +51,6 @@
     "ka",
     "cy",
     "tr",
-    "base_model:kataguru/Kataguru-Polyglot-264E-35B-A3B",
-    "base_model:quantized:kataguru/Kataguru-Polyglot-264E-35B-A3B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -60,7 +58,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 5079,
+  "downloads_30d": 5088,
   "trending_score": 0,
   "parameters": 36537721984,
   "parameters_human": "36.54B",

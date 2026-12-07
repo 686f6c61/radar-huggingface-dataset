@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models – Hugging Face",
-      "url": "https://huggingface.co/models?other=multilabel-classification",
-      "snippet": "Explore machine learning models. vtt-qsts-ai/multilabel-indicator-classification-roberta-base"
-    }
-  ]
+  "sources": []
 }

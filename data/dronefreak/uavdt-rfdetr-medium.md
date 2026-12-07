@@ -2,142 +2,122 @@
 
 ## Resumen
 
-`dronefreak/uavdt-rfdetr-medium` es un detector de objetos para imagen aerea obtenido mediante fine-tuning de `Roboflow/rf-detr-medium` sobre el conjunto de datos UAVDT (UAV-benchmark-M con anotaciones de vehiculos en secuencias grabadas por dron). Lo publica el autor `dronefreak` como parte de DetectionBench, un framework cuyo objetivo es reproducir recetas de entrenamiento y evaluacion identicas para comparar detectores modernos sobre varios conjuntos de datos reales. El modelo resuelve la tarea de deteccion de vehiculos (car, truck, bus) en imagenes capturadas desde plataformas aereas, un escenario con objetos pequenos, alta densidad y fuerte desbalance de clases.
+dronefreak/uavdt-rfdetr-medium es un detector de objetos basado en RF-DETR Medium, afinado por el autor dronefreak sobre el conjunto de datos UAVDT (UAV Detection and Tracking), un benchmark de deteccion de vehiculos en imagenes aereas capturadas por drones. El modelo parte de los pesos de Roboflow/rf-detr-medium y se ha entrenado y evaluado dentro del framework DetectionBench, cuyo objetivo es comparar detectores modernos con recetas de entrenamiento y metricas de evaluacion identicas.
 
-Arquitectura basada en RF-DETR, un detector tipo transformer (DETR) con backbone preentrenado, con 33,7 millones de parametros. El repositorio ocupa aproximadamente 0,1 GB y se distribuye con licencia Apache-2.0. No se especifican en la informacion disponible la longitud de contexto, los idiomas ni los formatos de cuantizacion, ya que se trata de un modelo puramente visual y no de un modelo de lenguaje.
+Se trata de un modelo especializado en deteccion de objetos pequenos en imagenes aereas, una tarea especialmente dificil por la escala reducida de los vehiculos, la variacion de altitud y los cambios de iluminacion. Con 33,49 millones de parametros (33,7M segun la model card), es un modelo compacto que puede desplegarse en hardware modesto y en entornos de borde.
 
-Su relevancia es acotada y muy especifica: constituye una referencia reproducible de RF-DETR Medium sobre UAVDT dentro del zoo de modelos de DetectionBench, con resultados declarados por el autor (mAP@50 de 15,02 %, mAP@50-95 de 8,76 %) y no verificados de forma independiente. Los resultados son modestos en terminos absolutos, lo que refleja la dificultad del conjunto UAVDT, y el modelo se comporta de forma muy desigual entre clases (mAP@50 de 34,58 % en `car` frente a 2,66 % en `truck`).
+Su relevancia actual radica en que ofrece una alternativa con licencia Apache 2.0 a los detectores YOLO para vigilancia de trafico aereo, y en que sus resultados se publican de forma transparente junto a los de una veintena de modelos comparables sobre el mismo split de test, lo que facilita la seleccion objetiva del detector.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (detector transformer tipo DETR con backbone preentrenado); base: Roboflow/rf-detr-medium |
-| Parametros totales | 33,7 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de deteccion de objetos; no se especifica la resolucion de entrada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision; no procesa texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible en detalle; se carga mediante la libreria `rfdetr` (checkpoint de PyTorch) |
+| Arquitectura | RF-DETR (transformer detector basado en DETR, variante Medium) |
+| Parametros totales | 33.491.168 (33,49M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en .pth; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | checkpoint_best_total.pth (PyTorch); repo con safetensors como tag |
+| Tamano del repositorio | 0,4 GB |
 | Tarea | object-detection |
-| Clases | car, truck, bus |
-| Dataset de entrenamiento y evaluacion | dronefreak/UAVDT |
-| FLOPs | no publicado (indicado como N/A en la model card) |
-| Tamano del repositorio | ~0,1 GB |
-| Fecha de creacion | 2026-09-18 |
-| Fecha de ultima actualizacion | 2026-09-18 |
+| Libreria | rfdetr |
+| Modelo base | Roboflow/rf-detr-medium |
+| Dataset de entrenamiento | dronefreak/UAVDT |
+| FLOPs | no publicado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del checkpoint `Roboflow/rf-detr-medium`, perteneciente a la familia RF-DETR. RF-DETR es un detector de la familia DETR (transformer sobre imagenes) que sustituye la necesidad de anclas y de supresion de no maximos por un emparejamiento conjunto entre predicciones y objetos reales; la variante *medium* de la familia se corresponde con un backbone de mayor capacidad que las variantes *nano* y *small* y con 33,7 M de parametros, segun los datos declarados en la model card. No se detalla en la informacion disponible el numero exacto de capas, la dimension del embedding ni el backbone concreto empleado.
+RF-DETR es un detector de objetos de la familia DETR (Detection Transformer), que combina un backbone convolucional con un decoder transformer para la prediccion de cajas y clases sin necesidad de anchors ni de supresion no maxima (NMS) posterior. La variante Medium es el punto intermedio de la familia RF-DETR, con 33,49M de parametros, y se ha preentrenado originalmente por Roboflow; este checkpoint es un fine-tuning sobre UAVDT.
 
-El entrenamiento se realizo sobre el conjunto UAVDT, con tres clases (`car`, `truck`, `bus`), dentro del pipeline de DetectionBench, cuyo proposito es aplicar recetas de entrenamiento y metricas de evaluacion identicas a varios detectores para permitir comparaciones honestas entre arquitecturas. La evaluacion se llevo a cabo sobre el split de test de UAVDT con la herramienta `detectionbench-evaluate` y con las metricas de deteccion de la libreria Supervision. No se documentan en la informacion proporcionada el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset, ni si se aplicaron fases de ajuste adicionales (por ejemplo, destilacion, aumento de datos o calibracion de umbrales). Tampoco se documentan innovaciones tecnicas especificas mas alla de las propias de RF-DETR.
+El entrenamiento se ha realizado dentro de DetectionBench, un marco que fija una receta comun (resolucion de entrada, aumentos de datos, hiperparametros de optimizacion y pipeline de evaluacion `detectionbench-evaluate`) para todos los modelos comparados, de modo que las diferencias de rendimiento reflejen la arquitectura y no el proceso de entrenamiento. No se detalla en la informacion disponible el numero de tokens, el numero de pasos de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en deteccion). La innovacion principal del checkpoint es la reproducibilidad: pesos, script de inferencia y metricas publicadas de forma abierta.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes aereas capturadas por dron (UAV), con salida de cajas delimitadoras y etiquetas de clase.
-- Deteccion de tres clases de vehiculos: `car`, `truck` y `bus`.
-- Deteccion de objetos pequenos en escenas aereas, segun la propia etiquetacion del autor (`small-object-detection`).
-- Aplicable a imagenes individuales y, por extension, a fotogramas de video procedentes de secuencias de dron (la model card incluye una demostracion en video sobre dos clips de test de UAVDT).
-- Integracion en pipelines de vision por computador mediante la libreria `rfdetr` y `huggingface_hub`.
-- Evaluacion estandarizada con las metricas de Supervision (mAP, precision, recall) a traves de DetectionBench.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente ni soporte multilingue: es exclusivamente un modelo de deteccion visual.
+- Deteccion de objetos en imagenes aereas y de dron, orientada a vehiculos (coches, autobuses, camiones) del dataset UAVDT.
+- Deteccion de objetos pequenos: el modelo esta afinado para vehiculos de pocos pixeles en fotogramas de alta altitud.
+- Salida de cajas delimitadoras con puntuacion de confianza por clase; umbral de confianza configurable en inferencia (`threshold=0.25` por defecto en el ejemplo de uso).
+- Inferencia sobre imagen individual mediante `model.predict("image.jpg", threshold=...)`.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente perceptivo.
+- No tiene capacidades multilingues ni de generacion de texto.
+- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales.
 
 ## Casos de uso
 
-- Monitorizacion de trafico urbano desde dron: el modelo puede procesar fotogramas de video aereo para localizar y contar vehiculos en carreteras y cruces, aprovechando su entrenamiento especifico sobre UAVDT, que recoge precisamente escenas de trafico grabadas desde plataformas aereas.
-- Analisis de congestion y aforo de vias: agregando las detecciones por fotograma se pueden estimar densidades de trafico y patrones de ocupacion a lo largo del tiempo, aunque la precision limitada en `truck` y `bus` obliga a tratar esas clases con cautela.
-- Auditoria de infraestructura viaria: deteccion de vehiculos estacionados o en circulacion sobre imagenes aereas para tareas de inventario y planificacion, usando principalmente la clase `car`, que es la que presenta mejor rendimiento (mAP@50 de 34,58 %).
-- Investigacion academica en deteccion aerea: el modelo sirve como referencia reproducible de RF-DETR Medium en UAVDT dentro de DetectionBench, util para comparar arquitecturas bajo una receta de entrenamiento y evaluacion comun.
-- Generacion de pseudoetiquetas para conjuntos aereos: puede emplearse como preanotador de imagenes de dron, siempre que se aplique una revision humana y un umbral de confianza alto para mitigar los falsos positivos ligados a su precision moderada (40,28 %).
-- Vigilancia de aparcamientos y recintos exteriores desde UAV: deteccion de vehiculos presentes en una zona acotada para tareas de conteo periodico, asumiendo que el modelo se ha entrenado con una perspectiva y altitud similares a las de UAVDT.
-- Sistemas de alerta temprana en carretera: integracion de las detecciones en un pipeline de video en tiempo real para detectar acumulaciones anomales de vehiculos, con la salvedad de que no se han publicado datos de latencia ni de throughput.
-- Prototipado rapido de aplicaciones de vision aerea: al ser un checkpoint de 33,7 M de parametros con licencia Apache-2.0 y ~0,1 GB de peso, resulta ligero para pruebas de concepto y despliegues en el borde antes de invertir en modelos mayores.
+- Vigilancia de trafico aereo con drones: el modelo detecta vehiculos en fotogramas aereos y permite contar y seguir el flujo de trafico en carreteras y aparcamientos; su entrenamiento especifico en UAVDT lo hace adecuado para altitudes y angulos de camara tipicos de dron.
+- Monitorizacion de aparcamientos: al detectar vehiculos individuales en imagenes aereas, puede alimentar un sistema de ocupacion de plazas en tiempo casi real con hardware de borde.
+- Analisis de congestion: integrado en un pipeline de procesamiento de video, las detecciones por fotograma permiten estimar densidad y velocidad media de vehiculos en una via.
+- Seguridad y respuesta ante emergencias: deteccion rapida de vehiculos en zonas de accidente o inundacion a partir de imagenes de dron, con la ventaja de una licencia Apache 2.0 que permite uso comercial sin restricciones.
+- Investigacion en deteccion de objetos pequenos: sirve como baseline reproducible frente a los detectores YOLO de la misma tabla comparativa, gracias a la receta comun de DetectionBench.
+- Prototipado en hardware de consumo: con 33,49M de parametros y pesos de 0,4 GB, puede ejecutarse en una GPU de gama media o incluso en CPU para pruebas, lo que abarata la experimentacion.
+- Integracion en sistemas de conteo de flota: las detecciones por fotograma pueden agregarse para estimar el numero de vehiculos que cruzan una region de interes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en la model card, evaluados sobre el split de test de UAVDT con el pipeline `detectionbench-evaluate` de DetectionBench. La model card marca estas metricas como no verificadas (`verified: false`).
+Resultados declarados por el autor sobre el split de test de UAVDT, con el pipeline `detectionbench-evaluate` (no verificados de forma independiente):
 
 | Metrica | Valor (%) |
 |---|---|
-| mAP@50 | 15,02 |
-| mAP@50-95 | 8,76 |
-| Precision | 40,28 |
-| Recall | 61,14 |
-| F1 | 48,56 |
-| Parametros | 33,7 M |
-| FLOPs | N/A (no publicado) |
+| mAP@50 | 33,28 |
+| mAP@50-95 | 20,54 |
+| Precision | 73,03 |
+| Recall | 70,03 |
+| F1 | 71,5 |
+| Parametros | 33,7M |
+| FLOPs | no publicado |
 
-Rendimiento por clase (test de UAVDT):
+Comparativa con los modelos del zoo de UAVDT de DetectionBench (mismos datos y receta):
 
-| Clase | mAP@50 (%) | mAP@50-95 (%) |
-|---|---|---|
-| car | 34,58 | 19,09 |
-| truck | 2,66 | 1,59 |
-| bus | 7,81 | 5,59 |
-
-Zoo de modelos de DetectionBench evaluados sobre UAVDT (datos de la model card, mismo protocolo de evaluacion):
-
-| Modelo | mAP@50 (%) | mAP@50-95 (%) | Precision (%) | Recall (%) |
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
 |---|---|---|---|---|
-| RF-DETR Medium (este modelo) | 15,02 | 8,76 | 40,28 | 61,14 |
-| RF-DETR Small | 14,89 | 8,92 | 38,83 | 61,65 |
-| YOLOv26s | 14,09 | 7,91 | 23,88 | 27,05 |
-| RF-DETR Nano | 12,96 | 7,33 | 37,12 | 55,40 |
-| YOLOv26m | 12,32 | 6,66 | 19,44 | 25,83 |
-| YOLOv8m | 12,28 | 7,05 | 19,73 | 25,33 |
-| YOLOv11x | 11,98 | 6,68 | 18,70 | 25,93 |
-| YOLOv8s | 11,48 | 6,71 | 19,34 | 23,39 |
-| YOLOv8n | 10,79 | 6,42 | 18,61 | 24,58 |
+| YOLO26m | 33,43 | 19,56 | 38,14 | 39,84 |
+| RF-DETR Medium (este) | 33,28 | 20,54 | 73,03 | 70,03 |
+| YOLO26s | 32,98 | 19,61 | 43,86 | 40,38 |
+| RF-DETR Nano | 32,78 | 20,31 | 73,60 | 66,98 |
+| YOLO26x | 32,65 | 19,22 | 41,85 | 38,19 |
+| RF-DETR Small | 32,62 | 20,21 | 73,83 | 71,63 |
+| YOLOv9s | 31,82 | 18,71 | 39,83 | 38,12 |
+| YOLOv8m | 31,42 | 18,80 | 40,27 | 37,79 |
+| YOLO11x | 31,05 | 18,31 | 37,40 | 36,38 |
+| YOLOv10m | 30,12 | 17,33 | 40,13 | 35,68 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: aproximadamente 135 MB en FP32 y 67 MB en FP16, calculado a partir de los 33,7 M de parametros. Esta cifra es una estimacion derivada del recuento de parametros, no un dato publicado por el autor.
-- VRAM total de inferencia: no disponible de forma oficial. Ademas de los pesos hay que contabilizar activaciones y buffers de imagen; al ser un detector de 33,7 M de parametros, es razonable esperar un consumo muy inferior a 2 GB en FP16, aunque no hay cifras confirmadas.
-- GPU recomendadas: no especificadas en la informacion disponible. Por tamano, el modelo es apto para GPU de consumo (por ejemplo, gamas RTX 3060/4070/4090) y para GPU de centro de datos (A100, H100), pero el autor no publica recomendaciones.
-- Cabe en GPU de consumo: si, segun el recuento de parametros (33,7 M) y el tamano del repositorio (~0,1 GB), aunque no hay confirmacion oficial ni cifras de VRAM medidas.
-- Opciones de despliegue: la model card indica la libreria `rfdetr` junto con `huggingface_hub` para cargar el checkpoint. No se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integraciones con servidores de inferencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 33,49M de parametros; en la practica, el pico de memoria depende de la resolucion de entrada y del batch, pero un modelo de este tamano cabe holgadamente en cualquier GPU moderna.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Para produccion de alto throughput, A100/H100 o L4.
+- Cabe en GPU de consumo: si, incluidas GTX 1650, RTX 3050 y superiores; tambien es viable en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: la libreria oficial `rfdetr` (PyTorch) es la via documentada; no se documentan exportaciones a ONNX, TensorRT, GGUF ni integraciones con vLLM, llama.cpp u Ollama (no aplicables a un detector).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa dentro del mismo conjunto de evaluacion (UAVDT) y con el mismo protocolo, segun los datos de la model card. Los parametros solo se conocen para el modelo de esta ficha (33,7 M); para el resto no se proporcionan.
+| Modelo | Parametros | mAP@50 (UAVDT) | mAP@50-95 (UAVDT) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RF-DETR Medium (este) | 33,49M | 33,28 | 20,54 | Apache 2.0 | Hugging Face |
+| YOLO26m | no disponible | 33,43 | 19,56 | no disponible en la informacion | DetectionBench |
+| RF-DETR Small | no disponible | 32,62 | 20,21 | no disponible en la informacion | DetectionBench |
+| RF-DETR Nano | no disponible | 32,78 | 20,31 | no disponible en la informacion | DetectionBench |
 
-| Modelo | mAP@50 (%) | mAP@50-95 (%) | Precision (%) | Recall (%) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| RF-DETR Medium (este modelo) | 15,02 | 8,76 | 40,28 | 61,14 | Apache-2.0 | Hugging Face (`dronefreak/uavdt-rfdetr-medium`) |
-| RF-DETR Small | 14,89 | 8,92 | 38,83 | 61,65 | no disponible | Zoo de UAVDT de DetectionBench |
-| RF-DETR Nano | 12,96 | 7,33 | 37,12 | 55,40 | no disponible | Zoo de UAVDT de DetectionBench |
-| YOLOv26s | 14,09 | 7,91 | 23,88 | 27,05 | no disponible | Zoo de UAVDT de DetectionBench |
-| YOLOv8m | 12,28 | 7,05 | 19,73 | 25,33 | no disponible | Zoo de UAVDT de DetectionBench |
-
-Observaciones: este checkpoint lidera el mAP@50 del zoo en la tabla publicada, pero la ventaja sobre RF-DETR Small es marginal (15,02 frente a 14,89), e incluso RF-DETR Small obtiene mejor mAP@50-95 (8,92 frente a 8,76). La precision y el recall son notablemente mas altos que los de los modelos YOLO comparados con este protocolo. No se dispone de comparativas con detectores especificos de imagen aerea (por ejemplo, variantes de YOLO adaptadas a UAV) fuera de las que aparecen en el zoo de DetectionBench.
+Frente a YOLO26m, el modelo pierde 0,15 puntos de mAP@50 pero gana casi un punto de mAP@50-95 y presenta una precision y un recall muy superiores (73,03/70,03 frente a 38,14/39,84), lo que sugiere un comportamiento mas conservador en las detecciones. Frente a RF-DETR Small y Nano, el Medium obtiene el mejor mAP@50 del conjunto RF-DETR y el mejor mAP@50-95 de toda la tabla.
 
 ## Limitaciones y advertencias
 
-- Rendimiento absoluto bajo: un mAP@50 de 15,02 % y un mAP@50-95 de 8,76 % sobre UAVDT indican que el modelo falla en la mayoria de las detecciones con umbrales IoU estrictos; no es adecuado para produccion sin una validacion exhaustiva en el dominio objetivo.
-- Fuerte desequilibrio entre clases: `car` alcanza 34,58 % de mAP@50, mientras que `truck` cae a 2,66 % y `bus` a 7,81 %. La deteccion de camiones es practicamente inutilizable en su estado actual.
-- Precision moderada (40,28 %) con recall mas alto (61,14 %): el modelo tiende a generar falsos positivos, lo que obliga a filtrar por confianza si se usa para conteo o alertas automaticas.
-- Metricas no verificadas: la model card marca todos los resultados como `verified: false`; no hay una evaluacion independiente publicada en la informacion disponible.
-- Dependencia del dominio: el modelo esta ajustado a UAVDT (perspectiva aerea, altitud y tipo de escenas concretos). Es previsible una degradacion notable en imagenes terrestres, con otra altitud, otros sensores o condiciones de iluminacion distintas a las del conjunto de entrenamiento. No se documentan pruebas de generalizacion fuera de UAVDT.
-- Sin informacion sobre sesgos: no se describen sesgos geograficos, de condiciones meteorologicas, de iluminacion ni de resolucion de sensor.
-- Riesgo de alucinacion: aplicable en su equivalente visual, es decir, detecciones de vehiculos inexistentes, especialmente en clases poco representadas.
-- Limitaciones de resolucion y objetos pequenos: aunque el modelo esta etiquetado como `small-object-detection`, la baja mAP global sugiere dificultades con objetos pequenos y densos, tipicos de la imagen aerea.
-- Licencia: Apache-2.0 para este checkpoint, lo que permite uso comercial. Conviene verificar de forma independiente la licencia del modelo base `Roboflow/rf-detr-medium` y las condiciones de uso del conjunto UAVDT, descritas en su dataset card, antes de un despliegue comercial.
-- Ausencia de datos operativos: no hay cifras publicadas de latencia, throughput ni VRAM medida, por lo que las estimaciones de despliegue deben validarse en el hardware objetivo.
-- Resultados de busqueda web: la busqueda realizada no devolvio ningun resultado relevante para este modelo (los resultados obtenidos correspondian a contenido sin relacion). No se han podido contrastar los datos de la model card con fuentes externas.
+- Los resultados no estan verificados de forma independiente (`verified: false` en el model-index); proceden del propio autor.
+- El modelo esta especializado en el dominio UAVDT: vehiculos vistos desde dron. Su rendimiento fuera de ese dominio (imagenes terrestres, otras clases, otras altitudes) no esta documentado y previsiblemente sera inferior.
+- Riesgo de falsos positivos y negativos en objetos muy pequenos u ocluidos; el recall del 70,03% implica que aproximadamente tres de cada diez vehiculos no se detectan.
+- No se documentan sesgos especificos, pero al entrenarse solo con UAVDT hereda los sesgos del dataset (condiciones de iluminacion, tipos de via y regiones geograficas cubiertas).
+- No se han publicado datos sobre calibracion de confianza ni sobre el comportamiento en condiciones meteorologicas adversas.
+- La licencia Apache 2.0 permite uso comercial y modificacion sin restricciones, pero no se ofrece garantia alguna sobre el rendimiento en produccion.
+- No se documentan cuantizaciones ni formatos alternativos de pesos, lo que puede limitar el despliegue en aceleradores no soportados por PyTorch/rfdetr.
+- El numero de descargas (61) y de likes (1) es muy bajo, por lo que no hay evidencia de uso en produccion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/uavdt-rfdetr-medium
-- Conjunto de datos UAVDT: https://huggingface.co/datasets/dronefreak/UAVDT
-- Repositorio DetectionBench (framework de evaluacion y zoo de modelos): https://github.com/dronefreak/DetectionBench
+- Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
 - Modelo base: https://huggingface.co/Roboflow/rf-detr-medium
-- Libreria Supervision (metricas de deteccion): https://github.com/roboflow/supervision
-- Referencias arXiv incluidas en las etiquetas del modelo (identificadores tal como aparecen en la model card; no se detalla a que trabajo corresponde cada uno):
-  - https://arxiv.org/abs/1804.00518
-  - https://arxiv.org/abs/2511.09554
-  - https://arxiv.org/abs/2304.07193
-  - https://arxiv.org/abs/2410.17725
-  - https://arxiv.org/abs/2606.03748
+- Dataset UAVDT: https://huggingface.co/datasets/dronefreak/UAVDT
+- Paper UAVDT (arXiv:1804.00518): https://arxiv.org/abs/1804.00518
+- Paper RF-DETR (arXiv:2511.09554): https://arxiv.org/abs/2511.09554
+- Paper DETR (arXiv:2304.07193): https://arxiv.org/abs/2304.07193

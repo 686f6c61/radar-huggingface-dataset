@@ -2,11 +2,11 @@
 
 ## Resumen
 
-BSIS Scam Detector es un modelo de 1.500 millones de parámetros derivado de Qwen2.5-1.5B-Instruct mediante un ajuste fino con LoRA en fp16 (r=16 sobre todas las proyecciones de atención y MLP, sin cuantización). Lo desarrolla el usuario de Hugging Face harshcasper y está diseñado como clasificador de estafas para tráfico SMS y WhatsApp dirigido a usuarios de India, con salida estructurada en JSON que incluye una probabilidad de estafa, las tácticas detectadas y un aviso localizado en el idioma del usuario.
+BSIS Scam Detector es un modelo de lenguaje de 1.500 millones de parámetros especializado en la detección de mensajes fraudulentos (smishing) en SMS y WhatsApp dirigidos a usuarios de la India. Lo desarrolla el usuario de Hugging Face harshcasper como un ajuste fino (LoRA) del modelo base Qwen2.5-1.5B-Instruct, y su función concreta es clasificar una ventana de mensajes y devolver un JSON estructurado con una probabilidad de fraude, las tácticas de ingeniería social identificadas y una advertencia localizada en el idioma del usuario.
 
-El modelo no es un generador conversacional: se ha entrenado con la pérdida calculada exclusivamente sobre los tokens de la respuesta JSON del asistente, de modo que aprende a emitir datos estructurados en lugar de texto libre. Requiere un system prompt exacto en cada petición; sin él, revierte al comportamiento conversacional del modelo base y deja de producir JSON.
+El modelo resuelve un problema acotado pero relevante: la falta de filtros de seguridad lingüísticamente adaptados al contexto indio, donde conviven el inglés, el hindi y una mezcla de ambos (hinglish) junto a más de veinte lenguas regionales. Frente a clasificadores genéricos, aquí el resultado no es una etiqueta sino un objeto JSON consumible por una aplicación, lo que facilita su integración en clientes de mensajería o pasarelas de SMS.
 
-Su relevancia es acotada y experimental: el conjunto de evaluación es sintético y el rendimiento en mensajes reales es bajo (recall de 0,2889 sobre 500 SMS anonimizados), por lo que debe tratarse como un filtro de primera pasada y no como un veredicto final. La licencia es Apache 2.0, heredada del modelo base.
+Técnicamente es un transformer decoder-only de 1.543.714.304 parámetros, con licencia Apache 2.0 y un tamaño de repositorio de 3,1 GB en fp16. Su relevancia es doble: por un lado demuestra un flujo de ajuste fino barato (una sola epoch en una Tesla T4 durante 250 minutos) y, por otro, publica métricas honestas de rendimiento real que revelan sus límites antes de cualquier despliegue.
 
 ## Especificaciones tecnicas
 
@@ -14,42 +14,42 @@ Su relevancia es acotada y experimental: el conjunto de evaluación es sintétic
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2), ajuste fino con LoRA |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct; el autor no la especifica) |
-| Tipos de cuantizacion | pesos publicados en fp16; el autor recomienda cuantizar para uso on-device (no se listan formatos concretos) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | fp16 en el repositorio; el autor recomienda cuantizar mas para uso on-device (GGUF/MLX no publicados) |
 | Idiomas soportados | hi, en, bn, mr, ta, te, gu, kn, ml, or, pa, ur, as, brx, doi, kok, ks, mai, mni, ne, sa, sat, sd |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros, y se ajusta mediante LoRA en fp16 puro con rango r=16 aplicado a todas las proyecciones de atención y MLP, sin cuantización. El entrenamiento se realizó en una Tesla T4 en fp16, durante 1 época (905 pasos de optimizador con batch efectivo de 32), con scheduler coseno y AdamW. Duró 250,2 minutos y alcanzó un pico de VRAM de 14,49 GB.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso con atención causal estándar, y se ajusta mediante LoRA en fp16 puro (r=16 aplicado a todas las proyecciones de atención y MLP, sin cuantización del adaptador). El entrenamiento se realizó sobre la configuración chatml del dataset `harshcasper/bsis`, con la particularidad de que la función de pérdida se calcula únicamente sobre los tokens de la respuesta JSON del asistente; de este modo el modelo aprende a emitir datos estructurados en lugar de texto conversacional.
 
-Los datos provienen del config chatml del dataset `harshcasper/bsis`, generado de forma sintética por la arena de red-team de BSIS en Sarvam Token Factory; no se usaron mensajes reales de usuarios. La innovación técnica principal es la función de pérdida: solo se calcula sobre los tokens de la respuesta JSON del asistente, lo que fuerza al modelo a producir estructuras `{"scam_probability", "tactics", "warning"}` en lugar de diálogo. La entrada es una ventana de mensajes con prefijo `SENDER:`.
+El ajuste consistió en una sola epoch, 905 pasos de optimizador con batch efectivo de 32, scheduler coseno y AdamW, ejecutado en una Tesla T4 en fp16 durante 250,2 minutos con un pico de VRAM de 14,49 GB. Los datos de entrenamiento son sintéticos, generados por la arena de red-team de BSIS en Sarvam Token Factory, sin mensajes reales de usuarios. No se documentan fases de RLHF ni DPO. Una restricción de diseño destacable: el modelo exige el mismo system prompt exacto del entrenamiento en cada petición; sin él revierte al comportamiento conversacional del modelo base y deja de producir JSON.
 
 ## Capacidades
 
-- Clasificación binaria de estafas con umbral configurable: emite `scam_probability` en el rango 0,0-1,0.
-- Etiquetado de tácticas de ingeniería social mediante identificadores (`social_friend_emergency`, `urgency`, `authority`, `pretexting`, `social_engineering`, entre otros vistos en entrenamiento).
-- Generación de avisos localizados en el idioma del usuario, incluidos casos de code-mixing como hinglish.
-- Salida estrictamente estructurada en JSON (98,5 % de validez estricta en el subconjunto de test sintético).
-- Cobertura declarada de 22 idiomas de India más inglés, aunque la evaluación real solo cubre inglés e inglés indio.
-- No soporta tool calling ni function calling de forma nativa; su interfaz es prompt de sistema fijo más mensaje de usuario.
-- No dispone de modo de razonamiento explícito (thinking mode), visión ni audio.
+- Clasificación binaria de fraude con salida de probabilidad calibrada entre 0,0 y 1,0.
+- Etiquetado de tácticas de ingeniería social (por ejemplo `social_friend_emergency`, `urgency`, `authority`, `pretexting`) mediante identificadores de la taxonomía BSIS.
+- Generación de advertencias localizadas en el idioma del usuario, incluido hinglish.
+- Salida en JSON estricto con las claves `scam_probability`, `tactics` y `warning`.
+- Procesamiento de ventanas de mensajes con prefijo `SENDER:`, lo que permite analizar conversaciones multi-turno.
+- Cobertura lingüística amplia declarada: hindi, inglés, bengalí, maratí, tamil, telugu, gujarati, kannada, malayalam, oriya, punyabí, urdu, asamés y lenguas minoritarias como bodo, dogri, konkani, cachemir, maithili, manipuri, nepalí, sánscrito, santali y sindhi.
+- No dispone de tool calling, function calling, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Filtro de primera pasada en pasarelas SMS: procesar cada mensaje entrante con el system prompt fijo y derivar a revisión humana o a un clasificador más pesado aquellos con `scam_probability` superior a 0,5. Adecuado por su tamaño reducido y su salida JSON parseable.
-- Moderación en clientes de mensajería: integrar el modelo en la app para marcar conversaciones sospechosas y mostrar el aviso localizado al usuario en su idioma, aprovechando la generación de `warning` en hinglish e idiomas indios.
-- Enriquecimiento de datasets de fraude: usar las etiquetas de tácticas como señal débil para preetiquetar grandes volúmenes de SMS y acelerar el etiquetado humano posterior, validando los identificadores contra la taxonomía BSIS.
-- Investigación en ciberseguridad: banco de pruebas para estudiar la transferencia de modelos sintéticos a tráfico real, dado que el autor publica métricas separadas para el conjunto sintético y el real.
-- Despliegue on-device en Android o iOS: con cuantización adicional sobre los 3,1 GB de pesos fp16, el modelo puede ejecutarse en dispositivos de gama alta mediante runtimes locales; el autor lo evaluó con mlx-lm en Apple M3.
-- Detección de campañas de emergencia falsa: el modelo reconoce patrones de "número nuevo" y solicitud urgente de dinero, útiles para alertas en tiempo real en banca móvil.
-- Prototipado rápido de pipelines de seguridad: al ser un modelo pequeño con licencia Apache 2.0, sirve para validar arquitecturas de detección antes de invertir en modelos mayores.
+- Filtro de primera pasada en pasarelas de SMS: el modelo analiza cada mensaje entrante y devuelve una probabilidad que un motor de reglas puede usar para marcar, retener o entregar el mensaje, aprovechando su bajo coste de inferencia en 1,5B parámetros.
+- Integración en clientes de mensajería on-device: al ser un modelo pequeño, puede cuantizarse y ejecutarse en dispositivos móviles para advertir al usuario sin enviar el contenido a un servidor, algo relevante para la privacidad en el contexto indio.
+- Moderación de WhatsApp Business: las plataformas que gestionan comunicaciones con clientes pueden usar el JSON de salida para bloquear campañas fraudulentas antes de que lleguen al usuario final.
+- Generación de avisos localizados: la advertencia devuelta ya viene redactada en el idioma del usuario, lo que permite mostrarla directamente en la interfaz sin capa de traducción adicional.
+- Investigación en seguridad lingüística: sirve como línea base reproducible para estudiar detección de fraude en hinglish y lenguas regionales, dado que publica métricas en conjuntos sintéticos y reales.
+- Enriquecimiento de pipelines antifraude: el campo `tactics` permite agregar estadísticas sobre qué técnicas de ingeniería social predominan en una red o campaña, alimentando paneles de amenazas.
+- Evaluación de sistemas de alerta temprana en banca: un banco podría usar la probabilidad como señal secundaria junto a sus propios modelos, siempre que se valide la tasa de falsos positivos (0,21 en el conjunto sintético).
 
 ## Benchmarks y rendimiento
 
-Subconjunto de test chatml de BSIS (400 filas, 200 estafas y 200 seguras), evaluado en Apple M3 con Metal y mlx-lm, decodificación greedy, max_tokens 384 y system prompt en cada petición:
+Resultados publicados por el autor en el subconjunto de test BSIS chatml (400 filas, 200 fraudulentas y 200 seguras), decodificación greedy, max_tokens 384:
 
 | Metrica | Valor |
 |---|---|
@@ -61,9 +61,9 @@ Subconjunto de test chatml de BSIS (400 filas, 200 estafas y 200 seguras), evalu
 | F1 | 0,6989 |
 | Tasa de falsos positivos | 0,21 |
 | Micro-F1 de tacticas | 0,2578 |
-| Estafas predichas con aviso | 100,0 % |
+| Fraudes predichos con advertencia | 100,0 % |
 
-Conjunto real reservado (500 SMS anonimizados, system prompt y prefijo `SENDER:`):
+Resultados en el conjunto real reservado (500 SMS anonimizados, solo inglés e inglés indio):
 
 | Metrica | Valor |
 |---|---|
@@ -74,40 +74,42 @@ Conjunto real reservado (500 SMS anonimizados, system prompt y prefijo `SENDER:`
 | F1 | 0,3768 |
 | Tasa de falsos positivos | 0,1375 |
 
-Seis de las 400 salidas del conjunto sintético alcanzaron el límite de 384 tokens y quedaron inválidas. No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos fp16: 3,1 GB en disco, según el autor.
-- VRAM estimada para inferencia en fp16: aproximadamente 3,5-4 GB contando pesos y caché KV para contextos moderados; no se proporciona una cifra oficial.
-- Entrenamiento: una sola Tesla T4 con 16 GB, pico de 14,49 GB de VRAM.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060, RTX 4090) en fp16; con cuantización de 4 bits cabría en GPUs de 4-6 GB.
-- Despliegue: transformers, text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`), mlx-lm en Apple Silicon; llama.cpp u Ollama requerirían conversión a GGUF, no publicada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Pesos en fp16: 3,1 GB en disco y aproximadamente 3,1 GB de VRAM para inferencia, más overhead de contexto y caché KV.
+- Cabe en GPU de consumo: RTX 3060 de 12 GB, RTX 4060 Ti, RTX 4070 y superiores; también en una Tesla T4 de 16 GB, la misma GPU usada para el entrenamiento.
+- Para uso on-device conviene cuantizar a 8 o 4 bits; el autor no publica versiones GGUF ni MLX, por lo que habría que generarlas.
+- Opciones de despliegue: transformers, text-generation-inference (el modelo está etiquetado como compatible con endpoints), vLLM y llama.cpp tras conversión a GGUF. La model card incluye un ejemplo con mlx-lm para Apple Silicon.
+- El autor reporta una evaluación local en Apple M3 con Metal y mlx-lm, aunque no publica cifras de latencia ni throughput.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BSIS Scam Detector | 1,5 B | no disponible | Deteccion de estafas en SMS, salida JSON | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct (base) | 1,5 B | no disponible en esta ficha | Asistente general | Apache 2.0 | Hugging Face |
-| Otros detectores de spam SMS | no disponible | no disponible | Clasificacion binaria | no disponible | no disponible |
+| BSIS Scam Detector | 1,5B | no disponible | Deteccion de fraude en SMS indios | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | no disponible | Asistente general | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 0,5B | no disponible | Asistente general, muy ligero | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada para establecer una comparación cuantitativa.
+La comparación directa con clasificadores especializados de spam no está disponible en la información proporcionada. Frente a su modelo base, la diferencia es funcional: Qwen2.5-1.5B-Instruct genera texto libre, mientras que este ajuste produce JSON estructurado y requiere un system prompt concreto.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento son sintéticos, generados por una arena de red-team; no se usaron mensajes reales, lo que limita la generalización.
-- El recall sobre el conjunto real es de 0,2889: el modelo deja pasar más de la mitad de los SMS de spam de ese conjunto. No debe usarse como veredicto final.
-- El modelo emite una probabilidad y un aviso; su salida no es verdad objetiva y requiere validación humana en flujos críticos.
-- La evaluación real cubre únicamente inglés e inglés indio, pese a la lista declarada de 22 idiomas.
-- Requiere el system prompt exacto de entrenamiento; sin él revierte a conversación del modelo base y deja de producir JSON.
-- Los identificadores de táctica no vistos en entrenamiento pueden alucinarse en mensajes atípicos; deben validarse contra la taxonomía BSIS.
-- La licencia del modelo es Apache 2.0, pero el dataset `harshcasper/bsis` tiene sus propios términos de uso para investigación, lo que puede condicionar el uso comercial derivado.
-- Los pesos fp16 ocupan 3,1 GB; para uso on-device el autor recomienda cuantizar adicionalmente.
+- Los datos de entrenamiento son sintéticos; no se usaron mensajes reales de usuarios, lo que puede introducir un sesgo de distribución respecto al tráfico real.
+- El recall en el conjunto real es de 0,2889: el modelo deja pasar más de la mitad de los SMS fraudulentos de ese conjunto. Debe tratarse como filtro de primera pasada, nunca como veredicto final.
+- La tasa de falsos positivos es de 0,21 en el conjunto sintético y de 0,1375 en el real, suficiente para generar molestias si se usa como bloqueo automático.
+- La evaluación en datos reales cubre únicamente inglés e inglés indio; el rendimiento en el resto de lenguas declaradas no está medido.
+- El modelo exige el system prompt exacto del entrenamiento; sin él deja de emitir JSON y revierte a conversación genérica.
+- Los identificadores de táctica pueden alucinarse en mensajes atípicos; deben validarse contra la taxonomía BSIS.
+- El 1,5 % de las salidas del conjunto sintético no fueron JSON válido, y 6 de 400 respuestas alcanzaron el límite de 384 tokens.
+- La licencia del modelo es Apache 2.0, pero el dataset `harshcasper/bsis` tiene sus propios términos de uso exclusivamente para investigación; conviene revisarlos antes de un uso comercial.
+- No se documentan sesgos demográficos ni evaluaciones de robustez frente a ataques adversariales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/harshcasper/bsis-qwen2.5-1.5b-scam-detector
 - Dataset BSIS: https://huggingface.co/datasets/harshcasper/bsis
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Repositorio mlx-lm citado en la model card: https://github.com/ml-explore/mlx-lm

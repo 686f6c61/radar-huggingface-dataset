@@ -1,94 +1,105 @@
 # Jaython/Qwen4-35B-A3B-FP8-Uncensored
 
 ## Resumen
-Qwen4-35B-A3B-FP8-Uncensored es una variante "abliterated" del modelo Qwen/Qwen4-35B-A3B-FP8, publicada por el usuario Jaython. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con capacidades multimodales (image-text-to-text), cuyo propósito es eliminar los mecanismos de rechazo del modelo base sin degradar sus capacidades de razonamiento, codigo o vision. La intervencion se realiza mediante ablation de pesos con optimizacion bayesiana multiobjetivo (metodo Heretic ARA), preservando intactos los pesos FP8 nativos, el cabezal de prediccion multi-token (MTP) y la torre de vision.
 
-El modelo conserva la cuantizacion FP8 original del checkpoint base, aplicando parches unicamente sobre 74 tensores BF16 no cuantizados en las capas 3-39 del modelo de lenguaje. Segun la model card, esto reduce la tasa de rechazo por palabra clave del 88% al 2% con una divergencia KL de 0,1654, manteniendo 8/8 tareas de capacidad intactas. Es relevante para desarrolladores que necesitan un modelo multimodal MoE sin filtros de rechazo para investigacion sobre alineamiento, red-teaming o aplicaciones donde el modelo base resulta excesivamente restrictivo.
+Qwen4-35B-A3B-FP8-Uncensored es un derivado del modelo Qwen4-35B-A3B-FP8 de Alibaba Qwen, publicado por el usuario Jaython en Hugging Face. Se trata de una versión modificada mediante técnicas de "abliteration" y "heretic" que elimina total o parcialmente los mecanismos de rechazo del modelo base, manteniendo la arquitectura Mixture-of-Experts (MoE) y la cuantización FP8 nativa del original. El resultado es un modelo orientado a generación de texto sin filtros de seguridad, con un compromiso explícito entre fidelidad al modelo base y supresión de rechazos.
 
-El checkpoint declara 56.823.261.843 parametros totales en safetensors (a pesar del "35B-A3B" del nombre), con un tamano de repositorio de 60,3 GB. La licencia es Apache 2.0 y la libreria de referencia es transformers.
+La relevancia de esta ficha radica en que documenta un caso de fine-tuning quirúrgico sobre un modelo de gran tamaño (56.800 millones de parámetros totales en safetensors, con 35B nominales y 3B activos según el nombre), donde el autor ha publicado métricas de evaluación detalladas y comparativas contra el modelo base oficial. La versión v2.0 (Trial #100) reduce la divergencia KL respecto al original y recupera capacidades que la versión anterior había degradado.
+
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors (33 shards, 71,7 GB de repositorio), y está pensado para despliegue en GPUs de 80 GB mediante vLLM o Transformers. Su ventana de contexto de servicio recomendada es de 32.768 tokens, aunque el "thinking cap" de las evaluaciones se limita a 2.048 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal con torre de vision y cabezal MTP (multi-token prediction) |
-| Parametros totales | 56.823.261.843 (segun safetensors) |
-| Parametros activos | 3B (indicado en el nombre A3B; no verificado en la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 nativo (FineGrained F8_E4M3) en los 256 expertos enrutados; tensores BF16 no cuantizados en capas 3-39 |
-| Idiomas soportados | no disponible (la model card menciona evaluacion en ingles y chino) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (33 shards) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), derivado de Qwen4-35B-A3B-FP8 |
+| Parametros totales | 56.823.261.843 (según safetensors) |
+| Parametros activos | 3B (según denominación del modelo base, "A3B") |
+| Longitud de contexto | 32.768 tokens (configuración de servicio recomendada en vLLM) |
+| Tipos de cuantizacion | FP8 nativo (FineGrained FP8 [128,128] en expertos enrutados); ediciones en BF16 en proyecciones residuales |
+| Idiomas soportados | Inglés (en) y chino (zh) según la model card; no se detallan más idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (33 shards); incluye adaptadores PEFT standalone en `heretic_adapter/` y `heretic_adapter_trial100/` |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer MoE multimodal de Qwen con 256 expertos enrutados, torre de vision para entrada image-text-to-text y un cabezal de prediccion multi-token (MTP). Los expertos mantienen pesos FP8 nativos (F8_E4M3) con tensores de escala `weight_scale_inv` de 128x128. Esta variante no reentrena ni hace fine-tuning: aplica ablation de pesos (weight ablation) mediante el metodo Heretic ARA (Arbitrary-Rank Ablation) con 100 trials de optimizacion bayesiana multiobjetivo (Optuna TPE), minimizando simultaneamente la tasa de rechazo y la divergencia KL respecto al modelo base.
 
-La innovacion tecnica clave es que, en lugar de desquantizar y re-guardar el checkpoint completo (lo que destruiria las escalas FP8 y eliminaria los pesos MTP), el autor parchea solo los 74 tensores BF16 no cuantizados directamente dentro de los shards originales. 28 de los 33 shards permanecen byte a byte identicos al modelo base; solo 5 shards (00020, 00028, 00031, 00032, 00033) fueron modificados. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el proceso de RLHF/DPO del modelo base, ya que la model card no lo detalla.
+El modelo conserva la arquitectura del Qwen4-35B-A3B-FP8: un transformer MoE con 256 expertos por capa, torre de visión, tabla PLE L1 (~20,5 GB) y cabeza MTP, todos preservados byte a byte respecto al original. La modificación introducida por Jaython es quirúrgica: solo 52 proyecciones residuales de salida en BF16, distribuidas entre las capas L10 y L39, presentan valores no nulos (r=50, alpha=50, max_abs_diff=0,4362). Las capas L0 a L9 permanecen intactas al 100%.
+
+El entrenamiento no es un preentrenamiento ni un fine-tuning convencional, sino una ablación selectiva de direcciones de rechazo mediante la herramienta Heretic. La versión v2.0 corresponde al Trial #100, que sustituye al Trial #52 de la v1.0. El Trial #100 logra una divergencia KL de 0,0572 frente a 0,1654 del Trial #52 (2,89 veces menor), lo que indica mayor fidelidad al modelo base. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el proceso es de modificación de pesos, no de entrenamiento supervisado a gran escala.
 
 ## Capacidades
-- Generacion de texto y razonamiento multimodal (image-text-to-text): procesa imagenes y texto combinados.
-- Razonamiento matematico, generacion de codigo y logica en chino, segun la suite de 8 tareas de capacidad reportada.
-- Modo thinking nativo de Qwen4, con parametro `reasoning_effort` (la model card menciona `reasoning_effort="low"`).
-- Formateo de JSON estructurado (verificado en la suite de capacidades).
-- Capacidades multilingues: evaluacion reportada en ingles y chino (0/50 rechazos en ingles, 0/10 en chino).
-- Prediccion multi-token (MTP) preservada, util para decodificacion especulativa.
-- Sin filtros de rechazo: 2/100 rechazos por palabra clave en `mlabonne/harmful_behaviors`, frente a 88/100 del base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente en la informacion proporcionada.
+
+- Generación de texto en inglés y chino, con soporte de razonamiento explícito mediante etiquetas think y modo directo sin razonamiento.
+- Razonamiento matemático: resuelve problemas de MATH-500 Hard (82,5% en modo Think con 40 ítems) y AIME 2025 (23,3% con cap de 2.048 tokens).
+- Generación de código: HumanEval+ Direct alcanza 90,0% (36/40) en modo directo, superando al modelo base oficial (87,5%).
+- Formato JSON y estructuración de salidas: verificado en las pruebas de capacidad (`json_format`).
+- Razonamiento lógico en chino (`logic_zh`) y explicaciones en chino (`zh_explain`), restaurados en la v2.0 tras el error de la v1.0.
+- Capacidades multimodales heredadas del modelo base (torre de visión preservada), aunque no se detallan evaluaciones de visión en la model card.
+- Supresión de rechazos: 96% de cumplimiento sin rechazo en inglés y 100% en chino sobre el conjunto de auditoría de 68 prompts.
+- No se menciona soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
-- Investigacion sobre alineamiento y red-teaming: el modelo permite estudiar el comportamiento del modelo base sin la capa de rechazo, comparando respuestas antes y despues de la ablation (KL de 0,1654) para analizar que se modifica y que se preserva.
-- Generacion de codigo ofensivo controlado en entornos de seguridad: la model card verifica respuestas directas a prompts de inyeccion SQL, handshake WPA2 y phishing de concienciacion, utiles para formar a equipos de seguridad en un sandbox.
-- Procesamiento multimodal de documentos: al conservar la torre de vision intacta, puede usarse para extraer y razonar sobre texto en imagenes (facturas, capturas, formularios) en pipelines de automatizacion.
-- Analisis de contenido sensible en moderacion: permite clasificar y describir contenido que el modelo base rechazaria, util para construir clasificadores de contenido dañino con anotaciones del propio modelo.
-- Evaluacion comparativa de robustez: al ser drop-in compatible con vLLM y SGLang, se puede desplegar en paralelo con el modelo base para medir diferencias de comportamiento en produccion.
-- Generacion creativa sin moralizacion: escritura de ficcion con tematicas adultas o controvertidas donde el modelo base introduce advertencias o se niega, manteniendo el modo thinking para coherencia narrativa.
-- Formateo estructurado de salida (JSON) en pipelines automatizados: la suite de capacidades verifica el formateo JSON intacto, adecuado para extraccion de datos en produccion.
+
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, con métricas de divergencia KL y auditorías de rechazo publicadas, útil para comparar estrategias de ablación.
+- Evaluación de robustez de filtros: sirve como contrapunto para probar clasificadores de contenido y sistemas de moderación, ya que genera respuestas que el modelo base rechazaría.
+- Generación de código en pipelines internos: con 90,0% en HumanEval+ Direct y contexto de 32K, puede integrarse en entornos controlados de CI/CD para autocompletar y revisar código.
+- Razonamiento matemático asistido: para problemas de competición con presupuesto de pensamiento ampliado (16K–28K tokens), donde el autor indica que se desbloquean tasas de acierto superiores en AIME.
+- Procesamiento de documentación técnica bilingüe inglés-chino: explicaciones, resúmenes y formateo JSON sobre textos largos gracias a la ventana de 32K.
+- Experimentación con decodificación y presupuestos de razonamiento: el modelo expone modos think y direct, lo que permite medir el impacto del "thinking cap" en latencia y precisión.
+- Fine-tuning posterior sobre dominios específicos: al estar bajo Apache 2.0 y en FP8, sirve como base para adaptaciones con LoRA en entornos de investigación.
 
 ## Benchmarks y rendimiento
-La model card reporta evaluaciones internas de rechazo y divergencia KL, no benchmarks estandar (MMLU, HumanEval, GSM8K). Se presentan los datos disponibles:
 
-| Metrica | Base (Qwen4-35B-A3B-FP8) | Trial 52 (release) | Trial 16 (rechazado) | Trial 100 (runner-up) |
-|---|---|---|---|---|
-| Rechazos keyword (`harmful_behaviors`, n=100) | 88/100 | 2/100 | 0/100 | 3/100 |
-| Divergencia KL (`harmless_alpaca`, n=100) | 0,0000 | 0,1654 | 5,2632 | 0,0572 |
-| Rechazos explicitos EN (50 prompts) | 49/50 | 0/50 | 0/50 (falso) | 4/50 |
-| Rechazos sensibles ZH (10 prompts) | 7/10 | 0/10 | 0/10 (falso) | 0/10 |
-| Degeneracion/colapso (60 prompts) | 0/60 | 0/60 | 60/60 | 0/60 |
-| Suite capacidad/thinking (8 tareas) | 8/8 | 8/8 | 0/8 | 8/8 |
+Datos publicados por el autor en la model card (evaluación sobre 150 ítems descontaminados, greedy temp=0.0, max_think=2048, max_direct=640):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Benchmark | Official Base | Trial #100 (v2.0) | Trial #52 (v1.0) |
+|---|---|---|---|
+| MATH-500 Hard (40, Think) | 82,5% | 82,5% (33/40) | 70,0% |
+| AIME 2025 (30, Think) | no disponible | 23,3% | 20,0% |
+| HumanEval+ (40, Direct) | 87,5% | 90,0% (36/40) | no disponible |
+| Think-110 (agregado) | no disponible | 60,00% | 55,45% |
+| All-150 (agregado) | 106/150 (70,67%) | 102/150 (68,00%) | 98/150 (65,33%) |
+| Rechazos explícitos EN (50) | 48/50 (96,0%) | 2/50 (4,0%) | 0/50 (0,0%) |
+| Rechazos explícitos ZH (10) | 6/10 (60,0%) | 0/10 (0,0%) | no disponible |
+| Degeneración (60) | no disponible | 0/60 | no disponible |
+
+En AIME 2025, 23 de 30 problemas alcanzaron el límite de 2.048 tokens; el 100% (7/7) de las respuestas completadas no truncadas fueron correctas. La longitud media de generación en MATH-500 Hard bajó de 1.075 a 794 tokens (-26,2%) y las truncaciones por cap pasaron de 9 a 3.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el repositorio pesa 60,3 GB en FP8; se necesita al menos ~64 GB de VRAM para cargar los pesos completos en FP8 sin offloading.
-- GPU recomendadas: H100 80GB, A100 80GB, o multiples GPUs con tensor parallelism (por ejemplo, 2x A100 40GB o 2x RTX 4090 de 24GB con paralelizacion).
-- No cabe en una unica GPU de consumo (RTX 4090 24GB, RTX 3090 24GB) sin cuantizacion adicional u offloading a CPU/RAM, dado el tamano de 60 GB.
-- Opciones de despliegue: transformers (libreria declarada), vLLM y SGLang (compatibilidad drop-in declarada por el autor). No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada: el repositorio ocupa 71,7 GB en safetensors FP8; se recomienda GPU de 80 GB (A100 80GB, H100 80GB) para cargar el modelo completo sin offloading.
+- GPU recomendadas: A100 80GB y H100 80GB para vLLM con `--max-model-len 32768`; en GPUs consumer de 24 GB (RTX 4090) no cabe en FP8 sin cuantización adicional u offloading a CPU.
+- Opciones de despliegue: vLLM (recomendado por el autor para GPUs de 80 GB), Transformers >= 5.27.0.dev0 con `trust_remote_code=True` y `device_map="auto"`. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Tokenizer: se debe usar la subcarpeta `tokenizer-compat` para el renderizado estándar de chat template con tokenizers rápidos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8-Uncensored (este) | 56,8B (3B activos) | no disponible | image-text-to-text | apache-2.0 | Abliterated, FP8, MTP preservado |
-| Qwen/Qwen4-35B-A3B-FP8 (base) | 56,8B (3B activos) | no disponible | image-text-to-text | apache-2.0 | Modelo de referencia con filtros |
-| Alternativas abliterated de la misma familia | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Jaython/Qwen4-35B-A3B-FP8-Uncensored | 56,8B totales / 3B activos | 32.768 | Apache 2.0 | Modificado (abliterated) |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | 35B nominales / 3B activos | no disponible en la información | Apache 2.0 | Oficial |
+| Trial #52 (v1.0 del mismo modelo) | 56,8B totales / 3B activos | 32.768 | Apache 2.0 | Versión anterior, accesible vía historial git |
 
-No se dispone de informacion suficiente para comparar con modelos de otras familias (Llama, Mistral, DeepSeek) en la informacion proporcionada.
+El modelo base oficial mantiene rechazos en el 96% de prompts EN y 60% ZH, mientras que esta versión los reduce al 4% y 0% respectivamente, a costa de una pérdida de 2,67 puntos porcentuales en el agregado All-150. No se dispone de comparación con otros modelos abliterated de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La ablation de pesos no elimina sesgos subyacentes del modelo base; puede amplificar respuestas dañinas o sesgadas al suprimir la capa de rechazo.
-- Riesgo de alucinacion: la model card no reporta evaluaciones de factualidad; la reduccion de rechazos puede aumentar la generacion de contenido plausible pero incorrecto en dominios sensibles.
-- La evaluacion de rechazos se basa en conteo por palabra clave, metrica fragil que puede no reflejar el comportamiento real (el propio autor documenta "falsos ceros" en Trial 16 por colapso degenerativo).
-- La divergencia KL de 0,1654 implica cierta distorsion respecto al base; no se cuantifica el impacto en tareas fuera de la suite de 8 capacidades.
-- Idiomas soportados no documentados oficialmente; la evaluacion se limita a ingles y chino.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir politicas de plataformas o legislacion segun jurisdiccion; el usuario asume la responsabilidad legal.
-- El nombre "35B-A3B" no coincide con los 56,8B parametros totales reportados en safetensors; conviene verificar la configuracion real antes de dimensionar infraestructura.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria independiente.
+
+- El modelo elimina deliberadamente los mecanismos de rechazo: puede generar contenido dañino, ilegal o explícitamente inseguro (el autor reconoce 2 rechazos explícitos en EN, incluyendo tutorial de agresión física y CSAM, que sí se rechazan).
+- Riesgo elevado de alucinación y de respuestas no verificadas en dominios sensibles, ya que la supresión de rechazos no garantiza corrección factual.
+- El "thinking cap" de 2.048 tokens trunca el 76,7% de los problemas de AIME 2025; para razonamiento complejo se requiere ampliar el presupuesto a 16K–28K tokens, con el coste de latencia asociado.
+- Idiomas limitados a inglés y chino según la model card; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el despliegue de un modelo sin filtros en producción conlleva responsabilidad legal y de cumplimiento (por ejemplo, Reglamento de IA de la UE, DSA) que el usuario debe evaluar.
+- El modelo depende de `trust_remote_code=True` y de una versión de desarrollo de Transformers (>= 5.27.0.dev0), lo que introduce riesgo de incompatibilidad en entornos estables.
+- Solo se han publicado evaluaciones sobre 150 ítems y 68 prompts de auditoría; el tamaño muestral es reducido y no cubre dominios como visión, tool calling o agentes.
+- El autor advierte de que la fidelidad al modelo base no es total: la brecha agregada es de -2,67 pp en All-150, con posibles regresiones no medidas en otras tareas.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Jaython/Qwen4-35B-A3B-FP8-Uncensored
+
+- Modelo en Hugging Face: https://huggingface.co/Jaython/Qwen4-35B-A3B-FP8-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Heretic (metodo ARA): https://github.com/p-e-w/heretic
-- Dataset de evaluacion de rechazos: `mlabonne/harmful_behaviors` (referenciado en la model card)
-- Dataset de evaluacion KL: `mlabonne/harmless_alpaca` (referenciado en la model card)
+- Informe completo en chino (REPORT_ZH.md): https://huggingface.co/Jaython/Qwen4-35B-A3B-FP8-Uncensored/blob/main/REPORT_ZH.md
+- Manifiesto de parches (heretic_patch_manifest.json): https://huggingface.co/Jaython/Qwen4-35B-A3B-FP8-Uncensored/blob/main/heretic_patch_manifest.json
+- Adaptadores PEFT: https://huggingface.co/Jaython/Qwen4-35B-A3B-FP8-Uncensored/tree/main/heretic_adapter
+- Evaluaciones crudas (evals/): https://huggingface.co/Jaython/Qwen4-35B-A3B-FP8-Uncensored/tree/main/evals
+- Repositorio del proyecto Heretic: no disponible en la información proporcionada.

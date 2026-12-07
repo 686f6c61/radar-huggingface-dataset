@@ -5,7 +5,7 @@
   "author": "onemira",
   "url": "https://huggingface.co/onemira/whisper-small-ggml",
   "created_at": "2026-12-02T10:59:43.000Z",
-  "updated_at": "2026-12-02T10:59:49.000Z",
+  "updated_at": "2026-12-07T01:58:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

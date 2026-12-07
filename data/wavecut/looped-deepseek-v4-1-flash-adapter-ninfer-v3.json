@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Looped-DeepSeek-V4.1-Flash-Adapter-NInfer-v3",
   "created_at": "2026-12-02T23:24:41.000Z",
-  "updated_at": "2026-12-03T01:09:38.000Z",
+  "updated_at": "2026-12-06T23:27:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 96,
+  "downloads_30d": 108,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

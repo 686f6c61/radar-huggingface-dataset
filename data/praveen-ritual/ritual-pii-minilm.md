@@ -2,95 +2,109 @@
 
 ## Resumen
 
-Ritual PII MiniLM es un modelo de clasificación de tokens (token classification) especializado en la detección de datos personales e identificadores sensibles (PII) en tráfico HTTP. Lo desarrolla el usuario `praveen-ritual` y parte de la arquitectura `microsoft/Multilingual-MiniLM-L12-H384`, un transformer BERT-like de 117,5 millones de parámetros con contexto de 512 tokens. El modelo continúa el entrenamiento del checkpoint `crp4222/privaite-pii-minilm`, manteniendo congelada la tabla de embeddings de 96 millones de parámetros para preservar el etiquetador original de 15 tipos de entidad.
+Ritual PII MiniLM es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en texto libre, JSON y código fuente. Lo publica el usuario praveen-ritual bajo el identificador `praveen-ritual/ritual-pii-minilm`, con una copia espejo en `Ritual-Net/ritual-pii-minilm`. Se trata de un finetune completo del checkpoint `crp4222/privaite-pii-minilm`, que a su vez se apoya en la arquitectura `microsoft/Multilingual-MiniLM-L12-H384`.
 
-Su relevancia radica en el enfoque de despliegue: está pensado para ejecutarse como sidecar en el propio salto HTTP, con un fichero ONNX cuantizado a INT8 de 113 MB que procesa un cuerpo JSON en unos 8 ms p50 en una CPU de 12 núcleos. El entrenamiento adicional es sintético y cubre dos carencias del checkpoint base: nombres personales dentro de campos JSON (`name`, `full_name`, `customer`, `patient`) y credenciales embebidas en código (`sk-proj-…`, `AKIA…`, `password=`, `api_key=`).
+El modelo resuelve un problema concreto: etiquetar 15 tipos de entidad sensibles (nombres, direcciones, contactos, identificadores gubernamentales y financieros, secretos, etc.) con un coste computacional bajo, apto para inferencia en CPU. Con 117,5 millones de parámetros y una ventana de 256 tokens, está pensado para integrarse en pipelines de redacción, filtrado y cumplimiento normativo más que como modelo generativo.
 
-El modelo no sustituye la capa de expresiones regulares del ejecutor para identificadores estructurados (tarjetas, IBAN, etc.); se presenta como un complemento para la detección semántica de PII no estructurada. La licencia es BSD-3-Clause, la misma que el checkpoint del que deriva.
+Su relevancia actual radica en el empaquetado: además de los pesos en safetensors para Transformers, publica un grafo ONNX con cuantización dinámica INT8 por canal (118 MB) que corre en CPU con ONNX Runtime, lo que facilita el despliegue en entornos con recursos limitados. La licencia BSD-3-Clause permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT-like (MiniLM, 12 capas), token classification |
+| Arquitectura | Transformer BERT (Multilingual-MiniLM-L12-H384): 12 capas, hidden size 384, 12 cabezas de atención |
 | Parametros totales | 117.517.855 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (heredada de MiniLM; no confirmada explicitamente en la model card) |
-| Tipos de cuantizacion | INT8 (ONNX); safetensors en precision original |
-| Idiomas soportados | multilingual, en |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (`model_max_length` del tokenizer) |
+| Tipos de cuantizacion | Dinámica INT8 por canal (ONNX); pesos originales en safetensors sin cuantizar |
+| Idiomas soportados | Multilingüe e inglés (según etiquetas de la model card) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors, ONNX (`onnx/model_int8.onnx`) |
-| Modelo base | microsoft/Multilingual-MiniLM-L12-H384 |
-| Checkpoint de partida | crp4222/privaite-pii-minilm (commit e5f6a01d465c9a2489a74a95ff1151359b759213) |
-| Etiquetas | 15 tipos de entidad PII (heredadas del checkpoint base) |
-| Tamano del fichero INT8 | 113 MB |
-| Latencia declarada | ~8 ms p50 (cuerpo JSON canary, CPU de 12 nucleos) |
+| Formato de pesos | safetensors (Transformers) y ONNX (`onnx/model_int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de tipo BERT con 12 capas y 384 dimensiones ocultas (MiniLM-L12), adaptado a clasificación de tokens mediante una cabeza de etiquetado secuencial. La tabla de embeddings, de 96 millones de parámetros, se congela durante el ajuste fino para no degradar el etiquetador de 15 tipos de PII que ya traía el checkpoint `crp4222/privaite-pii-minilm`. Solo se actualizan las capas superiores y la cabeza de clasificación.
+El modelo es un transformer encoder de tipo BERT con 12 capas, dimensión oculta 384 y 12 cabezas de atención, heredado de `microsoft/Multilingual-MiniLM-L12-H384`. La cabeza de clasificación de tokens produce logits por token sobre el esquema de etiquetas BIO con 15 tipos de entidad: `PERSON`, `CONTACT`, `ADDRESS`, `GOV_ID`, `FINANCIAL`, `SECRET`, `NETWORK_ID`, `RECORD_ID`, `DATE_OF_BIRTH`, `DATE`, `LOCATION`, `ORGANIZATION`, `AGE`, `DEMOGRAPHIC` y `OTHER`.
 
-El entrenamiento adicional utiliza datos sintéticos orientados a dos clases de error del checkpoint original: nombres propios en campos JSON estructurados y credenciales en fragmentos de código. No se especifican en la model card el volumen de tokens, la composición exacta del dataset, ni si hubo RLHF o DPO (en un modelo de token classification no sería el enfoque habitual). La innovación destacable no es arquitectónica sino de despliegue: exportación a ONNX con cuantización INT8 y una interfaz mínima de dos entradas (`input_ids`, `attention_mask`) que permite integrarlo como sidecar de red con latencia de milisegundos.
+El finetune parte de `crp4222/privaite-pii-minilm` (revisión `e5f6a01d465c9a2489a74a95ff1151359b759213`) y actualiza la red completa, incluidos los embeddings de tokens. Se realizó un barrido de hiperparámetros con cuatro configuraciones; la ganadora (run b) usó 2 épocas con learning rate 2e-5 y alcanzó un micro F1 de 0,8618 en el split de validación. El checkpoint seleccionado se exportó a ONNX con atención eager y se fusionó con `onnxruntime.transformers.optimizer` (`model_type="bert"`, 12 cabezas, hidden size 384); el archivo publicado es la versión INT8 dinámica por canal de ese grafo fusionado. No se detalla la composición exacta del dataset de entrenamiento ni el número de tokens utilizados.
 
 ## Capacidades
 
-- Detección de entidades PII a nivel de token sobre texto plano y sobre valores de campos JSON.
-- Reconocimiento de nombres personales en campos como `name`, `full_name`, `customer` o `patient`.
-- Detección de credenciales en código: claves de API con prefijos tipo `sk-proj-`, identificadores AWS `AKIA…`, asignaciones `password=` y `api_key=`.
-- Clasificación multilingüe (hereda el carácter multilingüe de MiniLM) con especial cobertura de inglés.
-- Inferencia en CPU con ONNX Runtime a partir de `onnx/model_int8.onnx`.
-- Etiquetado de 15 tipos de entidad PII heredados del checkpoint base (el conjunto exacto no se detalla en la model card).
-- No realiza generación de texto, razonamiento, tool calling ni function calling: es exclusivamente un clasificador de tokens.
+- Detección y etiquetado de 15 tipos de entidad PII en prosa, JSON y código fuente.
+- Reconocimiento de nombres de persona, direcciones, ubicaciones, organizaciones y fechas.
+- Detección de datos de contacto (email, teléfono) e identificadores gubernamentales y financieros.
+- Identificación de secretos en texto: claves de API, contraseñas en texto plano y otros secretos.
+- Detección de identificadores de red y de registro (`NETWORK_ID`, `RECORD_ID`).
+- Etiquetado de atributos demográficos y de edad.
+- Salida a nivel de token con scores por entidad, apta para umbralización configurable (por defecto 0,7 en el decodificador documentado).
+- Inferencia en CPU mediante ONNX Runtime con grafo INT8.
+- No soporta tool calling, agentes, visión ni audio; es un modelo exclusivamente de clasificación de tokens.
 
 ## Casos de uso
 
-- Redacción de PII en pasarelas HTTP: el modelo se carga como sidecar en el proxy y redacta los valores sensibles del cuerpo JSON antes de que la petición salga del perímetro, con una latencia p50 de ~8 ms que no penaliza el salto de red.
-- Cumplimiento de RGPD en logs de aplicaciones: se aplica sobre los eventos estructurados antes de escribirlos en el sistema de logging para eliminar nombres, credenciales y otros identificadores personales.
-- Filtrado de secretos en pipelines de CI/CD: detección de claves `sk-proj-…`, `AKIA…` y asignaciones `password=` en artefactos y diffs de código antes de publicarlos en repositorios.
-- Enmascaramiento en entornos sanitarios: el modelo cubre específicamente el campo `patient`, lo que permite anonimizar registros clínicos en formato JSON con nombres de pacientes.
-- Protección de datos en herramientas de atención al cliente: redacción de nombres y datos de contacto en el cuerpo de tickets y conversaciones antes de enviarlos a sistemas de analítica o modelos de terceros.
-- Preprocesado para entrenamiento de modelos: limpieza de datasets multilingües eliminando PII de los campos estructurados antes de usarlos en ajuste fino.
-- Auditoría de exportaciones de bases de datos: pasada por lotes sobre volcados JSON para localizar campos con datos personales y generar un informe de exposición.
+- Redacción de PII en logs y trazas: el modelo etiqueta nombres, emails, teléfonos e identificadores en texto de aplicaciones antes de persistirlo o enviarlo a un sistema de observabilidad, reduciendo el riesgo de filtrar datos personales.
+- Cumplimiento de RGPD en pipelines de datos: integrado como paso previo al almacenamiento, permite detectar y enmascarar campos sensibles en documentos y registros, con umbral ajustable según la política de la organización.
+- Anonimización de datasets para entrenamiento: al procesar corpus de texto antes de usarlos en el entrenamiento de otros modelos, se eliminan identificadores gubernamentales, financieros y de contacto.
+- Filtrado de secretos en repositorios de código: la detección de `SECRET`, `API_KEY` y `PASSWORD_IN_TEXT` permite construir un escáner de commits o de código en producción que bloquee credenciales expuestas.
+- Enmascaramiento en atención al cliente: en un pipeline de tickets o chats, el modelo marca datos personales en el texto entrante para que el sistema los oculte antes de mostrarlos a agentes o de enviarlos a un modelo generativo.
+- Preprocesado para LLMs: como paso previo a un modelo generativo, se usa para sustituir entidades sensibles por marcadores y evitar que la información personal llegue al prompt.
+- Auditoría de documentos JSON estructurados: al procesar campos de texto libre dentro de JSON, detecta PII que no está en campos claramente etiquetados y que podría pasar desapercibida en una validación por esquema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica declarada es de latencia: ~8 ms p50 para el cuerpo JSON de canary en una CPU de 12 núcleos con el fichero INT8, sin datos de precisión, recall ni F1 sobre conjuntos de evaluación.
+Resultados publicados en la model card sobre una muestra fija de 2.000 filas del split de test de `nvidia/Nemotron-PII` (semilla `random.Random(20261119)`), no usada en entrenamiento:
+
+| Metrica | Modelo base (parent) | Este modelo |
+|---|---:|---:|
+| Precision | 0,8963 | 0,9330 |
+| Recall | 0,8622 | 0,8735 |
+| F1 | 0,8789 | 0,9023 |
+
+Barrido de hiperparámetros (micro F1 exact-span en validación y comprobación HTTP separada de 400 documentos):
+
+| Run | Epocas | Learning rate | Micro F1 validacion | HTTP micro F1 |
+|---|---:|---:|---:|---:|
+| a | 1 | 1e-5 | 0,8564 | 1,0000 |
+| b | 2 | 2e-5 | 0,8618 | 1,0000 |
+| c | 2 | 1e-5 | 0,8488 | 1,0000 |
+| d | 2 | 2e-5 | 0,8508 | 1,0000 |
+
+Recall por tipo de entidad destacado (gold / parent / este modelo): `PERSON` 2883/2911 frente a 2873/2911; `ADDRESS` 439/442 frente a 436/442; `FINANCIAL` 684/697 frente a 603/697 (+11,62 puntos); `AGE` 141/156 frente a 124/156 (+10,90 puntos); `RECORD_ID` 1052/1062 frente a 990/1062 (+5,84 puntos). El tipo `OTHER` no se detecta (0/254 en ambos modelos).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el fichero `onnx/model_int8.onnx` (113 MB) está pensado para ejecutarse en CPU; el autor reporta ~8 ms p50 en un procesador de 12 núcleos.
-- VRAM estimada: no disponible. Por el tamaño del modelo (117,5 M de parámetros) cabría en cualquier GPU consumer con varios GB libres, pero no se han publicado cifras de VRAM ni de throughput en GPU.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU consumer: previsiblemente sí por tamaño, aunque no hay confirmación del autor ni cifras de rendimiento.
-- Opciones de despliegue: ONNX Runtime (formato declarado por el autor); también es compatible con `transformers` al publicar safetensors y tener `library_name: transformers`. vLLM, llama.cpp, Ollama y TGI no están indicados por el autor y no son adecuados para un clasificador de tokens de este tipo.
-- Latencia: ~8 ms p50 en CPU de 12 núcleos sobre el cuerpo JSON de canary (INT8). Throughput no disponible.
+- VRAM estimada: el modelo en fp32 ocupa aproximadamente 470 MB (117,5 M parámetros × 4 bytes); en INT8, unos 118 MB.
+- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU sin GPU.
+- El grafo ONNX INT8 está diseñado para CPU; el batch dimension es 1, por lo que no admite batching nativo en esa exportación.
+- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime con `CPUExecutionProvider`, y potencialmente vLLM/TGI para variantes encoder (aunque no es el caso de uso principal).
+- Latencia y throughput: no se publican cifras concretas; el tamaño reducido y la cuantización INT8 sugieren latencias de pocos milisegundos por documento de 256 tokens en CPU moderna.
+- El límite de 256 tokens obliga a trocear documentos largos en ventanas con solapamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ritual PII MiniLM | 117,5 M | 512 (heredado) | Token classification PII | BSD-3-Clause | safetensors, ONNX INT8 |
-| microsoft/Multilingual-MiniLM-L12-H384 | 117,5 M | 512 | Encoder multilingüe base | MIT (según el modelo original) | safetensors |
-| crp4222/privaite-pii-minilm | no disponible | no disponible | Token classification PII (15 tipos) | no disponible | no disponible |
-| Modelos NER genéricos tipo `dslim/bert-base-NER` | ~110 M | 512 | NER (PER, ORG, LOC, MISC) | MIT / Apache-2.0 según variante | safetensors |
+| Ritual PII MiniLM | 117,5 M | 256 | Token classification PII | BSD-3-Clause | Hugging Face (Transformers + ONNX INT8) |
+| crp4222/privaite-pii-minilm (parent) | no disponible | no disponible | Token classification PII | no disponible | Hugging Face |
+| microsoft/Multilingual-MiniLM-L12-H384 | ~117 M | 512 | Encoder multilingüe base | MIT (según modelo original) | Hugging Face |
 
-La comparación con alternativas de detección de PII específicas es limitada: no hay benchmarks publicados para este checkpoint ni para el de partida, por lo que la elección entre ellos debe basarse en la cobertura de etiquetas y en el formato de despliegue (ONNX INT8 para sidecar) más que en métricas de calidad.
+No se dispone de datos de benchmarks de otros modelos comparables de detección de PII en la información proporcionada, por lo que la comparación de rendimiento se limita al modelo base (parent) recogido en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No sustituye la capa de expresiones regulares del ejecutor para identificadores estructurados (tarjetas, IBAN, etc.); el propio autor lo indica.
-- El entrenamiento adicional es sintético y se limita a nombres en campos JSON y credenciales en código; puede no generalizar a dominios o formatos no representados.
-- El conjunto completo de 15 etiquetas PII no se documenta en la model card; conviene validarlo antes de confiar en la cobertura.
-- Cobertura lingüística declarada como multilingüe e inglés, pero sin evaluación publicada por idioma; el rendimiento en castellano no está medido.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, sin métricas de precisión/recall publicadas.
-- La licencia BSD-3-Clause permite uso comercial, pero conviene verificar la licencia del checkpoint de partida `crp4222/privaite-pii-minilm` para el uso combinado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-11-19; es un artefacto muy reciente y sin validación comunitaria.
-- La ventana de contexto de 512 tokens es heredada de MiniLM y no está confirmada explícitamente en la model card; cuerpos HTTP mayores requerirán troceado.
-- No apto para generación, razonamiento ni tool calling: cualquier uso fuera de token classification es inadecuado.
+- Ventana de contexto de solo 256 tokens: documentos largos requieren troceado y pueden perder entidades en los bordes.
+- El tipo `OTHER` no se detecta en absoluto (0/254 en la muestra evaluada).
+- La detección de `NETWORK_ID` es muy baja (275/1028 de recall) y `GOV_ID` también presenta recall limitado (127/337); no debe confiarse en el modelo como única barrera para identificadores gubernamentales o de red.
+- El modelo es un detector, no una determinación legal: los scores no constituyen una evaluación jurídica de cumplimiento.
+- Riesgo de falsos positivos y negativos; el umbral (0,7 por defecto en el decodificador documentado) debe ajustarse a cada aplicación.
+- Solo se declaran idiomas multilingüe e inglés; el rendimiento real en idiomas distintos del inglés no está cuantificado en la información disponible.
+- El ONNX exportado tiene batch dimension 1, lo que limita el throughput en despliegues por lotes.
+- Licencia BSD-3-Clause: permite uso comercial, pero exige conservar el aviso de copyright y la cláusula de no aval.
+- No se documenta la composición del dataset de entrenamiento, lo que dificulta evaluar sesgos demográficos o de dominio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/praveen-ritual/ritual-pii-minilm
-- Modelo base: https://huggingface.co/microsoft/Multilingual-MiniLM-L12-H384
-- Checkpoint de partida: https://huggingface.co/crp4222/privaite-pii-minilm
-- Repositorio del checkpoint de partida (commit referenciado): e5f6a01d465c9a2489a74a95ff1151359b759213
+- Modelo en Hugging Face: https://huggingface.co/praveen-ritual/ritual-pii-minilm
+- Copia espejo: https://huggingface.co/Ritual-Net/ritual-pii-minilm
+- Modelo base del finetune: https://huggingface.co/crp4222/privaite-pii-minilm
+- Arquitectura original: https://huggingface.co/microsoft/Multilingual-MiniLM-L12-H384
+- Dataset de evaluación: https://huggingface.co/datasets/nvidia/Nemotron-PII

@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "VoppleAI/Sana_Sprint_1.6B_1024px_diffusers-GGUF",
+  "renamed_at": "2026-12-07T06:00:38.419Z",
   "benchmarks": [],
   "sources": []
 }

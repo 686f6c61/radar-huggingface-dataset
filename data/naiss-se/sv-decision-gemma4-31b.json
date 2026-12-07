@@ -5,7 +5,7 @@
   "author": "naiss-se",
   "url": "https://huggingface.co/naiss-se/sv-decision-gemma4-31b",
   "created_at": "2026-12-06T12:47:40.000Z",
-  "updated_at": "2026-12-06T12:47:50.000Z",
+  "updated_at": "2026-12-06T22:56:56.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -36,8 +36,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 522883128,
-  "storage_human": "523 MB",
+  "storage_bytes": 524762474,
+  "storage_human": "525 MB",
   "context_length": null,
   "base_model": "google/gemma-4-31B-it",
   "formats": [
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "naiss-se/ting-gemma4-31b-v1",
+  "renamed_at": "2026-12-07T11:13:16.137Z",
   "benchmarks": [],
   "sources": []
 }

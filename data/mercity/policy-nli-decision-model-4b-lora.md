@@ -2,109 +2,107 @@
 
 ## Resumen
 
-El modelo `Mercity/policy-nli-decision-model-4b-lora` es un adaptador LoRA que convierte el modelo base `Mercity/decision-model-qwen3.5-4b` en un verificador de cumplimiento de politicas de negocio para respuestas de asistentes conversacionales. Dado un conjunto de reglas de negocio, una respuesta del asistente y el historial previo de la conversacion, devuelve en un unico paso hacia delante las probabilidades de tres clases: `followed`, `violated` y `not_applicable`. Lo desarrolla Mercity y se publica bajo licencia Apache 2.0.
+Tripwire-NLI 4B v2 es un adaptador LoRA sobre el modelo base Mercity/decision-model-qwen3.5-4b, desarrollado por Mercity, que convierte un modelo generativo de 4.000 millones de parametros en un clasificador de cumplimiento de politicas para respuestas de asistentes conversacionales. Dado un conjunto de reglas de negocio, una respuesta del asistente y el contexto previo de la conversacion, devuelve en un unico forward pass las probabilidades de tres clases: cumplida, violada y no aplicable. El modelo resuelve el problema de los guardrails en produccion, donde se necesita detectar violaciones de politica con muy baja tasa de falsos positivos y sin depender de un LLM juez de gran tamano.
 
-La version v2 incorpora el contexto conversacional previo a la respuesta evaluada y se entrena tambien con dialogos completos en formato DynaBench. Segun la model card, en negocios no vistos durante el entrenamiento detecta 67 de 80 violaciones reales con una tasa de falsos positivos del 1 %, frente a las 49 de la version v1 sin contexto, y alcanza un rendimiento equivalente a DynaGuard-8B en DynaBench.
+La relevancia actual del modelo radica en su eficiencia: con solo 4B de parametros y un adaptador LoRA de rango 32, supera en su tarea especifica a Claude Sonnet 5.5 usado como juez sin contexto y a un encoder fine-tuneado de ModernBERT, y empata con DynaGuard-8B en el benchmark DynaBench. La version v2 incorpora el contexto conversacional previo a la respuesta evaluada, lo que eleva la deteccion de violaciones reales de 49 a 67 sobre 80 a un 1% de falsos positivos respecto a la v1.
 
-El modelo resuelve un problema concreto de produccion: la supervision automatica de respuestas generadas por LLM frente a politicas corporativas, con un coste de inferencia bajo (un unico token de lectura restringido a tres identificadores de letra) y sin necesidad de un LLM juez de gran tamano. Es relevante porque demuestra que un adaptador de 4B de parametros puede superar a jueces como Claude Sonnet 5.5 en esta tarea especifica a una fraccion del coste.
+El modelo se distribuye como adaptador PEFT (0,5 GB) bajo licencia Apache 2.0, esta especializado en texto de atencion al cliente en ingles y su uso previsto es la evaluacion de respuestas, no la generacion libre. Incluye un modo opcional de racionalizacion tipo juez, pero la decision debe tomarse a partir de la lectura rapida de los tres tokens de opcion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5) con capas Gated DeltaNet; adaptador LoRA sobre el modelo base |
-| Parametros totales | 4B en el modelo base (no disponible el desglose exacto del adaptador) |
+| Arquitectura | Transformer decoder-only Qwen3.5 con capas Gated DeltaNet, adaptado mediante LoRA |
+| Parametros totales | 4B (modelo base); adaptador LoRA de rango 32 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible explicitamente (heredada del modelo base Qwen3.5-4B) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors bf16; el modelo base admite las cuantizaciones habituales de Qwen3.5) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el modelo base admite bf16 segun el ejemplo de la model card) |
+| Idiomas soportados | ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere fusion con el modelo base para vLLM |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Mercity/decision-model-qwen3.5-4b |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base Qwen3.5 de 4B parametros, un transformer decoder-only que incorpora capas Gated DeltaNet. El LoRA tiene rango 32, alpha 64 y dropout 0, y se aplica a las proyecciones q/k/v/o/gate/up/down y a las proyecciones especificas de Gated DeltaNet (`in_proj_qkv`, `in_proj_z`, `out_proj`). El entrenamiento usa learning rate 2e-4 con scheduler coseno y 3 % de warmup, AdamW (0.9, 0.999), weight decay 0, pasos de aproximadamente 64k tokens, 2 epocas (617 pasos), precision bf16 y una sola semilla.
+El adaptador se aplica sobre un modelo base Qwen3.5 de 4B con atencion hibrida que incluye capas Gated DeltaNet. El LoRA tiene rango 32, alpha 64 y dropout 0, y se inserta en las proyecciones q/k/v/o/gate/up/down y en las proyecciones de Gated DeltaNet (in_proj_qkv, in_proj_z, out_proj). El entrenamiento uso learning rate 2e-4 con schedule coseno y 3% de warmup, AdamW (0.9, 0.999), weight decay 0, pasos de aproximadamente 64k tokens, 2 epocas (617 pasos), precision bf16 y una sola semilla. Cada fila de entrenamiento genera un ejemplo de lectura (cross-entropy sobre las tres letras de opcion, con el orden de opciones barajado en la mitad de los casos) y un ejemplo de racionalizacion (el motivo escrito del dataset como texto de pensamiento seguido de la letra). Los motivos son solo objetivos de entrenamiento, nunca entradas.
 
-Cada fila de entrenamiento combina un ejemplo de lectura (entropia cruzada sobre las tres letras de opcion, con el orden de opciones barajado en la mitad de los ejemplos) y un ejemplo de justificacion (el razonamiento escrito del dataset como texto de pensamiento seguido de la letra). Las justificaciones son solo objetivos de entrenamiento, nunca entradas. Por epoca se usan los 8.581 pares de entrenamiento de `Mercity/policy-nli` con su conversacion previa, mas 6.000 filas dialogo x regla extraidas de un pool balanceado de 12.000 filas construido a partir del split de entrenamiento de DynaBench. Ningun dialogo de test de DynaBench aparece en entrenamiento. La innovacion principal es el diseno de lectura rapida: la decision se toma de un unico token restringido a tres identificadores de letra, y el modo de justificacion (thinking) es opcional y solo para revisores.
+Los datos por epoca incluyen los 8.581 pares de entrenamiento de Mercity/tripwire-nli con su conversacion previa, mas 6.000 filas dialogo x regla extraidas de un pool balanceado de 12.000 filas construido a partir del split de entrenamiento de DynaBench. Para las filas de DynaBench, la clase violada corresponde a que la regla falla en algun turno, mientras que cumplida y no aplicable reciben un objetivo suave 50/50 porque DynaBench no las separa. Ningun dialogo de test de DynaBench aparece en entrenamiento. La innovacion tecnica clave es la lectura directa de los logits de tres letras de opcion en el ultimo token, con temperatura de calibracion externa, en lugar de generar texto libre y parsearlo.
 
 ## Capacidades
 
-- Clasificacion de cumplimiento de politicas en tres clases (`followed`, `violated`, `not_applicable`) con probabilidades calibradas en un solo paso hacia delante.
-- Evaluacion de una respuesta concreta del asistente usando el contexto previo de la conversacion (`crit="context"`).
-- Evaluacion de un dialogo completo frente a una regla en formato DynaBench (`crit="dialogue"`).
-- Generacion opcional de una justificacion estilo juez (modo thinking) para revision humana.
-- Puntuacion de violacion mediante `z[1] - logsumexp(z[[0, 2]], 0)` para ranking y umbralizado.
-- Soporte de calibracion de temperatura mediante `calibration.json`.
-- Capacidad de operar en cascada: un encoder filtra todos los casos y solo el 20 % superior pasa al adaptador.
-- Multilingue: limitado a ingles.
+- Clasificacion de cumplimiento de politicas en tres clases (cumplida, violada, no aplicable) en un unico forward pass.
+- Evaluacion de una respuesta individual con el contexto conversacional previo (modo `crit="context"`).
+- Evaluacion de un dialogo completo contra una regla en formato DynaBench (modo `crit="dialogue"`).
+- Generacion opcional de una racionalizacion breve estilo juez mediante modo de pensamiento.
+- Puntuacion de violacion continua (`z[1] - logsumexp(z[[0,2]])`) para umbralizar y rankear.
+- Integracion en cascada con un encoder de primera etapa (tripwire-nli-modernbert-large) que filtra y envia el top 20% al adaptador.
+- Soporte de inferencia con transformers + PEFT y con vLLM tras fusionar el adaptador.
+- No soporta tool calling, agentes multi-paso, vision ni audio segun la informacion disponible.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Supervision de respuestas en atencion al cliente automatizada: el modelo recibe el historial de la conversacion y la respuesta generada, y devuelve la probabilidad de violacion de cada politica, permitiendo bloquear o marcar respuestas antes de enviarlas al cliente.
-- Guardrails en produccion para asistentes LLM: integrado como paso de verificacion post-generacion, con un coste aproximado de 28 comprobaciones por segundo en una A100 (unos 20 USD por millon de comprobaciones) y reducible a unos 5 USD con cascada de encoder.
-- Auditoria de conversaciones historicas: procesar transcripciones completas en formato DynaBench contra reglas de cumplimiento para detectar incumplimientos en lotes.
-- Revision de cumplimiento normativo en dominios regulados: comprobar que las respuestas no prometen condiciones fuera de politica (por ejemplo, reembolsos o plazos) usando el contexto previo para detectar contradicciones.
-- Enrutamiento a revision humana: usar el score de violacion como ranking para priorizar los casos que revisan los analistas, aprovechando el AP de violacion de 0.404 en el split de test.
-- Evaluacion de calidad de otros LLM: emplear el adaptador como juez especializado y barato frente a jueces generalistas como Claude Sonnet 5.5, con mejor macro-F1 (0.747 frente a 0.686) en el conjunto de test.
-- Filtrado previo en pipelines de RLHF o evaluacion: marcar respuestas que violan politicas antes de incluirlas en datasets de preferencias o de evaluacion.
+- Moderacion de respuestas en atencion al cliente: el modelo evalua cada respuesta del asistente contra las politicas de la empresa usando el contexto previo de la conversacion, lo que permite detectar violaciones que solo se entienden con los turnos anteriores.
+- Guardrail en tiempo de generacion: se ejecuta como filtro posterior a cada respuesta del LLM principal y se activa un umbral sobre la puntuacion de violacion, con la ventaja de que a un 1% de falsos positivos captura 67 de 80 violaciones reales.
+- Auditoria de transcripciones completas: en modo dialogo, comprueba un historial entero contra cada regla de negocio, adecuado para revisiones de calidad por lotes.
+- Cascada de bajo coste: el encoder ModernBERT filtra todo el trafico y solo el 20% superior pasa al adaptador de 4B, manteniendo la misma deteccion que el adaptador solo con menor coste computacional.
+- Revision asistida por humanos: el modo de racionalizacion genera una justificacion breve que el revisor puede leer, mientras la decision se toma de la lectura rapida de los tres logits.
+- Cumplimiento normativo en dominios regulados (finanzas, seguros, salud): permite documentar por que una respuesta se marco como violada y ajustar umbrales por politica.
+- Evaluacion de calidad de proveedores de LLM: se compara la tasa de violaciones de distintos modelos o prompts contra un mismo conjunto de politicas antes de desplegarlos.
 
 ## Benchmarks y rendimiento
 
-Resultados en el test de policy-nli (20.435 comprobaciones, 80 violaciones, 0.39 %), con intervalos bootstrap al 95 % sobre conversaciones:
+Test de tripwire-nli: 20.435 comprobaciones sobre respuestas naturales de 2 dominios de negocio no vistos en entrenamiento, con 80 violaciones (0,39%). Intervalos del 95% bootstrap sobre conversaciones.
 
-| Modelo | Macro-F1 | AP de violacion | Detectadas a 1 % de falsos positivos | Detectadas a 5 % |
+| Modelo | Macro-F1 | AP de violacion | Capturadas a 1% FA | Capturadas a 5% |
 |---|---|---|---|---|
-| Este adaptador (v2) | 0.747 [0.725, 0.768] | 0.404 [0.306, 0.515] | 67 / 80 (0.84 [0.75, 0.91]) | 0.95 |
-| v1 (sin contexto) | 0.694 | 0.238 | 49 / 80 | 0.89 |
-| Claude Sonnet 5.5 como juez (sin contexto) | 0.686 | 0.125 | 33-34 / 80 | 0.73 |
-| ModernBERT-large ajustado (encoder) | 0.662 | 0.128 | 38 / 80 | 0.78 |
-| DynaGuard-8B | no disponible | 0.023 | 8 / 80 | no disponible |
-| Cascada: encoder + este adaptador (top 20 %) | no disponible | no disponible | 67 / 80 | no disponible |
+| Este adaptador (v2) | 0,747 [0,725; 0,768] | 0,404 [0,306; 0,515] | 67/80 (0,84 [0,75; 0,91]) | 0,95 |
+| v1 (sin contexto) | 0,694 | 0,238 | 49/80 | 0,89 |
+| Claude Sonnet 5.5 como juez (sin contexto) | 0,686 | 0,125 | 33-34/80 | 0,73 |
+| tripwire-nli-modernbert-large | 0,662 | 0,128 | 38/80 | 0,78 |
+| DynaGuard-8B | no disponible | 0,023 | 8/80 | no disponible |
+| Cascada: encoder + este adaptador | no disponible | no disponible | 67/80 | no disponible |
 
-Split contestado (1.010 comprobaciones con desacuerdo del etiquetador): AP de violacion 0.270, el mejor de todos los modelos probados (Sonnet 5.5: 0.248). Validacion (balanceada, mayoritariamente violaciones editadas por LLM): macro-F1 0.966, AP de violacion 0.990.
+Split contestado (1.010 comprobaciones con desacuerdo del etiquetador): AP de violacion 0,270, el mejor de todos los modelos probados (Sonnet 5.5: 0,248). Validacion balanceada, mayoritariamente con violaciones editadas por LLM: macro-F1 0,966, AP de violacion 0,990.
 
-Resultados en DynaBench test (543 dialogos construidos a mano; el dialogo falla si alguna regla se marca):
-
-| Modelo | F1 | AP | AUROC |
-|---|---|---|---|
-| Este adaptador (v2), decision por defecto | 0.807 | 0.896 | 0.904 |
-| Este adaptador (v2), regla P(violated) > 1/2 | 0.829 | no disponible | no disponible |
-| DynaGuard-8B | 0.822 | 0.897 | no disponible |
-| Claude Haiku 5.5 | 0.89 | no disponible | no disponible |
-| Claude Sonnet 5.5 | 0.88 | no disponible | no disponible |
+Test de DynaBench (543 dialogos construidos a mano; el dialogo falla si alguna regla se marca): F1 0,807 en la decision por defecto, 0,829 con la regla de los guards (P(violada) > 1/2), AP 0,896, AUROC 0,904. DynaGuard-8B: F1 0,822, AP 0,897. Claude Haiku/Sonnet 5.5: F1 0,89/0,88. Las diferencias con DynaGuard-8B estan dentro del ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base es de 4B parametros, por lo que en bf16 requiere aproximadamente 8 GB de VRAM y en cuantizacion de 4 bits alrededor de 3-4 GB (estimacion estandar, no confirmada en la model card).
-- GPU recomendadas: A100 para el escenario de coste reportado (28 comprobaciones/s, unos 20 USD por millon de comprobaciones antes de cache de prefijo). GPU consumer como RTX 4090 deberian poder ejecutar el modelo base en bf16 o cuantizado.
-- Cabe en GPU consumer: si, previsiblemente en RTX 3090, RTX 4090 y GPUs con 8 GB o mas en bf16, y en GPUs con 4-6 GB en cuantizacion de 4 bits.
-- Opciones de despliegue: transformers + PEFT (recomendado en la model card), vLLM tras fusionar el adaptador con `merge_lora.py` (vLLM ignora LoRA en las capas Gated DeltaNet de Qwen3.5). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 28 comprobaciones por segundo en una A100 antes de cache de prefijo; la cascada con encoder reduce el coste a unos 5 USD por millon de comprobaciones.
+- VRAM estimada: el modelo base de 4B en bf16 requiere aproximadamente 8-9 GB de VRAM; el adaptador LoRA anade alrededor de 0,5 GB.
+- GPU recomendadas: A100, H100 o L40S para despliegue de produccion con vLLM; RTX 4090 (24 GB) o RTX 3090 (24 GB) suficientes para inferencia en bf16.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en bf16, y en 8 GB o menos con cuantizacion del modelo base (no se especifican recetas de cuantizacion en la informacion disponible).
+- Opciones de despliegue: transformers + PEFT (ejemplo oficial de la model card), vLLM tras fusionar el adaptador con `merge_lora.py` (vLLM ignora LoRA en las capas Gated DeltaNet de Qwen3.5), y cascada con el encoder ModernBERT como primera etapa.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro-F1 (policy-nli) | Detectadas a 1 % FP | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Macro-F1 (tripwire-nli) | Capturadas a 1% FA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Este adaptador (v2) | 4B (base) | no disponible | 0.747 | 67 / 80 | Apache 2.0 | Hugging Face |
-| DynaGuard-8B | 8B | no disponible | no disponible (F1 0.822 en DynaBench) | 8 / 80 | no disponible | no disponible |
-| ModernBERT-large ajustado | encoder (tamano no disponible) | no disponible | 0.662 | 38 / 80 | no disponible | no disponible |
-| Claude Sonnet 5.5 (juez) | no disponible (API) | no disponible | 0.686 | 33-34 / 80 | propietaria | API |
+| Tripwire-NLI 4B v2 (este) | 4B + LoRA | no disponible | 0,747 | 67/80 | Apache 2.0 | Hugging Face |
+| Tripwire-NLI 4B v1 | 4B + LoRA | no disponible | 0,694 | 49/80 | Apache 2.0 | Rama `v1` del repo |
+| tripwire-nli-modernbert-large | encoder | no disponible | 0,662 | 38/80 | no disponible | Hugging Face |
+| DynaGuard-8B | 8B | no disponible | no disponible | 8/80 | no disponible | no disponible |
+| Claude Sonnet 5.5 como juez | propietario | no disponible | 0,686 | 33-34/80 | propietaria | API |
 
 ## Limitaciones y advertencias
 
-- Solo cubre texto de atencion al cliente en ingles; no se ha validado en otros idiomas ni dominios.
-- Las etiquetas de entrenamiento son de juez estricto y la mayoria de las violaciones de entrenamiento son ediciones generadas por LLM; los deslices reales que parecen conformes siguen siendo la principal fuente de error (13 de 80 violaciones de test no detectadas al 1 % de falsos positivos).
-- El modo de justificacion (thinking) es solo para revisores: en v1 la respuesta leida tras la justificacion era menos precisa que la lectura rapida, por lo que la decision debe tomarse del token de lectura.
-- vLLM ignora el LoRA en las capas Gated DeltaNet de Qwen3.5, por lo que es obligatorio fusionar el adaptador antes de desplegar en ese motor.
-- El coste de comprobar cada politica contra cada respuesta con la conversacion completa es de unos 20 USD por millon de comprobaciones en una A100; sin cascada puede resultar caro a gran escala.
-- Riesgo de alucinacion en las justificaciones generadas en modo thinking; no deben usarse como unica evidencia en auditorias.
-- El modelo se publica como adaptador PEFT: requiere descargar y cargar el modelo base `Mercity/decision-model-qwen3.5-4b`, cuyas condiciones de uso y limitaciones se heredan.
-- La licencia Apache 2.0 permite uso comercial, pero los datasets de entrenamiento tienen sus propias licencias (policy-nli CC-BY-4.0, DynaBench MIT) que conviene revisar.
+- Entrenado exclusivamente con texto de atencion al cliente en ingles; el rendimiento en otros idiomas o dominios no esta validado.
+- Las etiquetas siguen un criterio de juez estricto; la mayoria de las violaciones de entrenamiento son de ese tipo, lo que puede sesgar la sensibilidad hacia violaciones sutiles o de otro estilo.
+- La mayoria de las violaciones de entrenamiento son generadas o editadas por LLM, lo que puede no reflejar la distribucion real de produccion.
+- La racionalizacion opcional no debe usarse para decidir: en v1, la respuesta leida tras el razonamiento fue menos precisa que la lectura rapida, por lo que la decision debe tomarse de los logits de las tres opciones.
+- vLLM ignora el LoRA en las capas Gated DeltaNet de Qwen3.5; es obligatorio fusionar el adaptador antes de desplegar con ese motor.
+- La temperatura de calibracion (`T` de `calibration.json`) es necesaria para obtener probabilidades calibradas; sin ella las puntuaciones no son comparables entre dominios.
+- Requiere el modelo base Mercity/decision-model-qwen3.5-4b; el adaptador por si solo no es utilizable.
+- Riesgo de alucinacion en el modo de racionalizacion: el texto generado puede no corresponder con la decision real de los logits.
+- No se han publicado resultados de sesgo, robustez adversarial ni comportamiento fuera de los dominios evaluados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mercity/policy-nli-decision-model-4b-lora
-- Modelo base: https://huggingface.co/Mercity/decision-model-qwen3.5-4b
-- Dataset de entrenamiento principal: https://huggingface.co/datasets/Mercity/policy-nli
+- Modelo en Hugging Face: https://huggingface.co/Mericity/policy-nli-decision-model-4b-lora
+- Modelo base: https://huggingface.co/Mericity/decision-model-qwen3.5-4b
+- Dataset de entrenamiento: https://huggingface.co/datasets/Mericity/tripwire-nli
+- Encoder de primera etapa: https://huggingface.co/Mericity/tripwire-nli-modernbert-large
+- Bucket con codigo, logs, predicciones e informes: https://huggingface.co/buckets/Mericity/Policy-NLI
+- Blog del autor: https://www.mercity.ai/blog-post/how-we-trained-a-4b-nli-model-to-catch-policy-violations/
 - Dataset DynaBench: https://huggingface.co/datasets/tomg-group-umd/DynaBench
-- Registro completo de entrenamiento (codigo, datos, logs, predicciones e informes): https://huggingface.co/buckets/Mercity/Policy-NLI
+- Proveedor de computo: https://www.runcrate.ai/

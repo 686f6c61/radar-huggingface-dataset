@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 61,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 1315758080,
   "parameters_human": "1.32B",
@@ -57,11 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "myt - best fixed, mobile, internet and TV services in Mauritius",
-      "url": "https://www.myt.mu/",
-      "snippet": "Send money, pay bills, top-up your phone and shop online — all from one app, available 24/7. Send money to any local bank or myt …"
-    }
-  ]
+  "sources": []
 }

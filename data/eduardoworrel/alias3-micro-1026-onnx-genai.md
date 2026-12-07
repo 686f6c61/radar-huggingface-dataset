@@ -2,127 +2,115 @@
 
 ## Resumen
 
-`alias3-micro-1026-ONNX-genai` es la conversión a ONNX del modelo `aliasrobotics/alias3-micro-1026`, un modelo de ~4B parámetros de la familia Qwen3.5 adaptado por Alias Robotics al dominio de ciberseguridad, etiquetado por sus autores como "research preview". Esta versión la publica un tercero (`eduardoworrel`) y no entrena pesos nuevos: empaqueta los pesos originales en tres artefactos listos para `onnxruntime-genai` (CUDA fp16, CUDA int4 y WebGPU int4), con el estado oculto expuesto para poder ejecutar las cabezas de "Sistema 1" descritas en el paper arXiv:2610.16550.
+alias3-micro-1026-ONNX-genai es una conversión a ONNX Runtime GenAI del modelo alias3-micro-1026 desarrollado por Alias Robotics, publicada por el usuario eduardoworrel. El modelo base está etiquetado por su autor como "research preview" y se enmarca en el ámbito de la ciberseguridad, implementando una arquitectura de doble sistema (System 1 / System 2) inspirada en el marco de procesos duales de Kahneman. Este repositorio proporciona los pesos cuantizados y empaquetados para su ejecución mediante onnxruntime-genai, con variantes específicas para WebGPU y CUDA.
 
-La relevancia técnica no está en el modelo base sino en el empaquetado: el fichero `webgpu/int4/model.onnx` (2,44 GB) se carga y ejecuta en Chrome con WebGPU sobre un Apple M2 Pro, con 0,54 s por decisión (mediana tras el calentamiento) y 42 ms por token en decodificación. Además de la generación convencional ("Sistema 2"), el repositorio incluye `head.bin` y `head_score.bin`, cabezas de lectura sobre el estado oculto que convierten al modelo en un clasificador tipado de decisión única (sí/no, opción múltiple, severidad) mediante un pointer head bilineal heredado de los pointer networks de Vinyals et al. (2015).
+La innovación principal del modelo es la exposición del estado oculto (hidden state) para alimentar cabeceras de decisión System 1, que realizan decisiones tipadas mediante un pointer head bilineal. Este mecanismo adapta la interfaz de typed-decision head de la línea Jev / System One de TypeSafe AI, que a su vez se apoya en pointer networks (Vinyals et al., 2015). El resultado es un modelo capaz de emitir decisiones estructuradas (sí/no, opción múltiple, severidad) en un único forward pass, además de generación de texto convencional mediante el bucle de decodificación habitual (System 2).
 
-Es un artefacto de despliegue, no un modelo nuevo: la fidelidad frente al original está medida en conjuntos de 50 a 65 preguntas por modo, con resultados estadísticamente indistinguibles (0 de 20 pruebas pareadas de McNemar significativas), aunque el int4 cambia la respuesta en el 17,4 % de las preguntas frente al 2,3 % del fp16. El repositorio no registra descargas y la model card del autor no documenta idiomas ni longitud de contexto.
+El repositorio incluye tres variantes de pesos: webgpu/int4 (2,44 GB), cuda/int4 (2,44 GB) y cuda/fp16 (8,48 GB). La variante int4 para WebGPU está optimizada para ejecución en navegador, con un tiempo de carga de 17,7 segundos y aproximadamente 0,54 segundos por decisión en Chrome sobre un Apple M2 Pro. El modelo base cuenta con referencias a los papers arXiv:2610.16550 y arXiv:1506.03134.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 24 capas de atención lineal Gated-DeltaNet + 8 capas de atención completa (arquitectura `qwen3_5_text`), exportado a ONNX con el estado oculto expuesto |
-| Parametros totales | ~4 000 millones (4B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer con cabeceras de decisión System 1 (pointer head bilineal) y generación System 2 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (block 32) y fp16 |
+| Tipos de cuantización | int4 (block 32) y fp16 |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX: `model.onnx` + datos externos `model.onnx.data`; cabezas en `head.bin` y `head_score.bin`; tokenizer y `genai_config.json` incluidos |
-
-Variantes incluidas en el repositorio (10,9 GB en total):
-
-| Fichero | Precisión | Tamano | Datos externos | Runtime medido |
-|---|---|---|---|---|
-| `webgpu/int4/model.onnx` (recomendado navegador) | int4 | 2,44 GB | 1 fichero | onnxruntime-web >= 1.30 WebGPU |
-| `cuda/int4/model.onnx` | int4 | 2,44 GB | 1 fichero | onnxruntime-genai 0.18.0 CUDA |
-| `cuda/fp16/model.onnx` | fp16 | 8,48 GB | 1 fichero | onnxruntime-genai 0.18.0 CUDA |
+| Formato de pesos | ONNX (onnxruntime-genai), con datos externos en model.onnx.data |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido de ~4B parámetros con 32 capas: 24 usan atención lineal Gated-DeltaNet y 8 mantienen atención completa, combinación que reduce el coste del contexto largo respecto a un transformer íntegramente cuadrático. Según los resultados de búsqueda, `aliasrobotics/alias3-micro-1026` deriva de la familia Qwen3.5-4B, aunque la información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El modelo está orientado a ciberseguridad y sus autores lo presentan como vista previa de investigación.
+El modelo sigue una arquitectura transformer con un diseño de doble sistema. El System 1 realiza decisiones tipadas en un único forward pass mediante una cabecera de puntero bilineal que lee el estado oculto del modelo; el System 2 emplea el bucle de decodificación estándar para generación de texto a partir de los mismos pesos. La interfaz de cabecera de decisión tipada proviene del paper arXiv:2610.16550, que adapta el linaje Jev / System One de TypeSafe AI y se apoya en pointer networks (arXiv:1506.03134). El repositorio expone explícitamente los hidden states para permitir que estas cabeceras operen.
 
-La contribución del paper (arXiv:2610.16550) es la separación entre "Sistema 1" y "Sistema 2" siguiendo el marco de procesos duales de Kahneman. El Sistema 1 resuelve decisiones tipadas en un único forward pass: el modelo emite tokens de sí/no, de opción o de dígito, y adicionalmente una cabeza de lectura bilineal (`head.bin`, y `head_score.bin` para severidad) lee el estado oculto y produce un puntero sobre las opciones, en la línea de los pointer networks de Vinyals et al. El Sistema 2 es el bucle de decodificación habitual sobre los mismos pesos. Esta conversión no modifica el código del builder oficial de onnxruntime-genai 0.18.0: usa un wrapper (`build_ct0.py`) que reetiqueta la arquitectura y pasa `-p int4|fp16`, `block 32`, `exclude_mtp` e `include_hidden_states`.
+Los pesos se generaron con onnxruntime-genai model builder 0.18.0 junto con un wrapper propio (build_ct0.py) que reetiqueta la arquitectura sin modificar el código del builder. Se emplearon las opciones `-p int4 -e webgpu` y `-p int4 -e cuda` con block 32, `exclude_mtp` e `include_hidden_states`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El modelo base está etiquetado como "research preview" por Alias Robotics.
 
 ## Capacidades
 
-- **Decisiones tipadas de un solo paso (Sistema 1)**: clasificación binaria sí/no, elección entre opciones múltiples y asignación de severidad, con lectura directa de logits o mediante las cabezas `head.bin` / `head_score.bin`.
-- **Generación de texto (Sistema 2)**: bucle de decodificación estándar sobre los mismos pesos, con el tokenizer y la configuración de generación incluidas en cada carpeta.
-- **Dominio de ciberseguridad**: el modelo base está ajustado por Alias Robotics para tareas de seguridad; los tags del repositorio incluyen `cybersecurity`.
-- **Lectura aumentada del estado oculto**: la exportación incluye `include_hidden_states`, de modo que las cabezas pueden puntuar directamente la representación interna en lugar de depender solo de los logits.
-- **Ejecución en navegador**: el artefacto `webgpu/int4` funciona con onnxruntime-web >= 1.30 sobre WebGPU en Chrome, sin servidor.
-- **Tool calling, agentes, visión, audio y modo "thinking"**: no disponibles en la información proporcionada.
+- Generación de texto mediante el bucle de decodificación System 2 a partir de los pesos del modelo base.
+- Decisiones tipadas System 1 en un único forward pass: preguntas de sí/no, opción múltiple y estimación de severidad.
+- Exposición de estados ocultos para alimentar cabeceras de decisión externas (head.bin para sí/no y opción múltiple, head_score.bin para severidad).
+- Lectura directa de logits para respuestas sí/no, opción o dígitos sin necesidad de cabecera adicional.
+- Ejecución en navegador mediante onnxruntime-web WebGPU (variante int4).
+- Ejecución en servidor con onnxruntime-genai CUDA (variantes int4 y fp16).
+- Capacidades orientadas a ciberseguridad según las etiquetas del repositorio (cybersecurity, system-1, system-2, dual-system, decision-head).
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Triaje binario de alertas de seguridad**: el Sistema 1 responde preguntas de tipo sí/no en un único forward pass (0,54 s por decisión en Chrome WebGPU sobre M2 Pro), lo que permite filtrar grandes volúmenes de eventos antes de escalarlos a un analista o a un modelo mayor.
-- **Puntuación de severidad en pipelines de vulnerabilidades**: `head_score.bin` produce una estimación de severidad leída del estado oculto; en el conjunto de prueba de 50 casos acierta 26/50 de forma exacta y 47/50 con tolerancia ±1. Válido como proof of concept, no como scorer de producción sin reetiquetar datos.
-- **Clasificación de opción múltiple sobre taxonomías cerradas**: el pointer head elige entre opciones declaradas en el prompt, útil para mapear hallazgos a categorías CWE, tácticas MITRE ATT&CK o niveles de criticidad internos sin generar texto libre (48/57 aciertos en int4 con cabeza, frente a 39/57 leyendo solo logits).
-- **Asistente de seguridad embebido en el navegador**: con 2,44 GB de pesos y carga en 17,7 s, el modelo cabe en una pestaña de Chrome y permite consultas locales sobre datos sensibles sin enviarlos a un servidor, un requisito habitual en entornos con restricciones de confidencialidad.
-- **Generación de borradores de informes y resúmenes técnicos**: el Sistema 2 reutiliza los mismos pesos para producir texto explicativo a partir de un hallazgo o de un fragmento de código, con 42 ms por token en decodificación en el banco de pruebas citado.
-- **Preprocesado en pipelines de análisis estático**: usar el modelo como clasificador de primera etapa (¿es explotable?, ¿requiere revisión manual?) antes de invocar herramientas más costosas, aprovechando que la decisión se resuelve en un solo paso.
-- **Prototipado de interfaces de decisión tipadas**: el par de cabezas y el formato ONNX permiten integrar el modelo en aplicaciones web o de escritorio con onnxruntime-web o onnxruntime-genai sin reescribir la lógica de inferencia.
+- Clasificación de decisiones de seguridad en navegador: la variante webgpu/int4 permite ejecutar el modelo directamente en Chrome WebGPU con un tiempo de decisión de aproximadamente 0,54 segundos, adecuado para herramientas de análisis que requieren privacidad local sin enviar datos a un servidor.
+- Triaje de alertas de ciberseguridad: el modelo puede emitir decisiones sí/no y de severidad mediante las cabeceras System 1, lo que permite clasificar incidentes en un único forward pass y priorizar la respuesta.
+- Evaluación de severidad de vulnerabilidades: la cabecera head_score.bin proporciona una estimación de severidad (con precisión exacta de 26/50 y ±1 de 47/50 en el conjunto de prueba), útil como señal preliminar en pipelines de gestión de parches.
+- Despliegue en entornos con GPU de consumo: la variante cuda/int4 (2,44 GB) cabe en GPUs consumer y permite servir el modelo con onnxruntime-genai 0.18.0 CUDA sin necesidad de hardware de datacenter.
+- Asistente de decisión con doble modo: combinar System 1 para respuestas rápidas y tipadas con System 2 para generación de explicaciones textuales a partir de los mismos pesos, reduciendo la huella de memoria frente a desplegar dos modelos separados.
+- Investigación en procesos duales: el modelo sirve como banco de pruebas para estudiar la interacción entre decisiones rápidas (System 1) y razonamiento generativo (System 2) en tareas de ciberseguridad, con pesos abiertos bajo licencia Apache 2.0.
+- Prototipado de aplicaciones web sin backend: la variante WebGPU permite integrar capacidades de decisión en aplicaciones cliente con carga inicial de 17,7 segundos y sin dependencia de infraestructura servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados del conjunto de decisión del Sistema 1 publicados en la model card. La referencia es el modelo original en PyTorch bf16; entre paréntesis, el número de preguntas de cada prueba.
+Resultados del conjunto de prueba de decisión System 1 (logits / cabecera por modo), comparando las variantes ONNX con el original en PyTorch bf16:
 
-| Fichero | Sí/no (65), logits | Sí/no (65), head.bin | Opción múltiple (57), logits | Opción múltiple (57), head.bin | Severidad (50) exacta, logits | Severidad (50) exacta, head_score.bin | Severidad (50) ±1, head_score.bin | Respuestas cambiadas vs original |
+| Archivo | Sí/no (65) · logits | Sí/no (65) · head.bin | Opción múltiple (57) · logits | Opción múltiple (57) · head.bin | Severidad (50) exacta · logits | Severidad (50) exacta · head_score.bin | Severidad (50) ±1 · head_score.bin | Respuestas cambiadas vs original |
 |---|---|---|---|---|---|---|---|---|
 | Original (PyTorch bf16) | 54/65 | 54/65 | 39/57 | 46/57 | 20/50 | 26/50 | 47/50 | — |
-| `cuda/fp16` | 54/65 | 54/65 | 38/57 | 46/57 | 20/50 | 26/50 | 47/50 | 2,3 % |
-| `cuda/int4` = `webgpu/int4` | 55/65 | 54/65 | 38/57 | 48/57 | 20/50 | 26/50 | 47/50 | 17,4 % |
+| cuda/fp16 | 54/65 | 54/65 | 38/57 | 46/57 | 20/50 | 26/50 | 47/50 | 2,3% |
+| cuda/int4 = webgpu/int4 | 55/65 | 54/65 | 38/57 | 48/57 | 20/50 | 26/50 | 47/50 | 17,4% |
 
-Rendimiento en navegador (Chrome WebGPU, Apple M2 Pro):
+La precisión no es estadísticamente distinguible de la del original (0 de 20 pruebas pareadas, McNemar, antes y después de corrección de Holm). Las decisiones individuales cambian entre el 2,3% y el 17,4% de las preguntas, y el conjunto de prueba (50-65 preguntas por modo) solo detecta pérdidas grandes.
 
-| Metrica | Valor |
-|---|---|
-| Tamano del fichero `webgpu/int4` | 2,44 GB |
-| Carga en Chrome | 17,7 s |
-| Tiempo por decisión (mediana tras calentamiento) | 0,54 s |
-| Decodificación | 42 ms/token |
-| Coincidencia con CUDA int4 | 380/394 decisiones (159/172 preguntas) |
+Detalles de ejecución en navegador (Chrome WebGPU, Apple M2 Pro):
 
-El autor advierte que los conjuntos de prueba (50–65 preguntas por modo) solo permiten detectar pérdidas grandes, y que 0 de 20 pruebas pareadas de McNemar resultaron significativas antes y después de la corrección de Holm. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Archivo | Tamaño | Cabe en navegador | Carga (Chrome) | Tiempo por decisión | Decisiones en Chrome = servidor |
+|---|---|---|---|---|---|
+| webgpu/int4/model.onnx | 2,44 GB | Sí | 17,7 s | 0,54 s (mediana por sonda, tras warmup), decodificación 42 ms/token | 380/394 decisiones (159/172 preguntas) vs CUDA int4 |
+| cuda/int4/model.onnx | 2,44 GB | Sí (grafo CUDA) | — | — | — |
+| cuda/fp16/model.onnx | 8,48 GB | No (> 4 GB) | — | — | — |
 
 ## Requisitos de hardware
 
-- **fp16 CUDA (8,48 GB)**: requiere GPU con al menos ~10-12 GB de VRAM contando caché KV y overhead; encaja en A100, H100, L40S, RTX 4090 y RTX A6000. No cabe en el navegador (el límite práctico citado es de ~4 GB).
-- **int4 CUDA / WebGPU (2,44 GB)**: cabe en GPUs de consumo con 4-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) y en portátiles Apple Silicon vía WebGPU.
-- **Navegador**: validado en Chrome con WebGPU sobre Apple M2 Pro; requiere onnxruntime-web >= 1.30. El autor señala que la ruta ONNX/ort-web está limitada por el techo de ~4 GB de WASM, lo que obliga al truco de embeddings en int4.
-- **Opciones de despliegue**: onnxruntime-genai 0.18.0 (CUDA) y onnxruntime-web (WebGPU). No se proporcionan artefactos para vLLM, llama.cpp, Ollama ni TGI; para esos runtimes habría que reconvertir desde el modelo base.
-- **Latencia y throughput**: 0,54 s por decisión (mediana) y 42 ms/token en decodificación en el entorno citado; no hay datos de throughput agregado ni de latencia en CUDA.
+- VRAM estimada para inferencia: aproximadamente 2,44 GB para las variantes int4 (cuda/int4 y webgpu/int4); aproximadamente 8,48 GB para la variante cuda/fp16.
+- GPU recomendadas: la variante cuda/fp16 requiere una GPU con al menos 8,48 GB de memoria (por ejemplo, A100, H100 o RTX 4090). La variante cuda/int4 con 2,44 GB cabe en GPUs de consumo con esa capacidad de VRAM.
+- Cabe en GPU consumer: sí, la variante int4 (2,44 GB) cabe en GPUs de consumo; la variante fp16 (8,48 GB) también cabe en GPUs consumer de gama alta con 12 GB o más, aunque el repositorio la marca como no apta para navegador por superar los 4 GB.
+- Opciones de despliegue: onnxruntime-genai 0.18.0 para CUDA; onnxruntime-web ≥ 1.30 WebGPU para navegador (Chrome). El repositorio incluye genai_config.json y tokenizer en cada carpeta.
+- Latencia y throughput: en Chrome WebGPU sobre Apple M2 Pro, 0,54 segundos por decisión (mediana tras warmup) y 42 ms/token en decodificación; carga inicial de 17,7 segundos. No se dispone de datos de latencia para las variantes CUDA en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Variantes de despliegue del mismo modelo base publicadas por el mismo autor:
+No se dispone de información sobre modelos comparables de la misma categoría (doble sistema con cabeceras de decisión tipadas para ciberseguridad) en la información proporcionada. El repositorio referencia otras conversiones del mismo modelo base (ONNX transformers.js, ONNX decode-only, MLC q4f32_1, MLC q4f16_1, LiteRT.js), que comparten pesos pero difieren en runtime y formato:
 
-| Variante | Runtime | Formato | Tamano | Precisión | Licencia |
-|---|---|---|---|---|---|
-| `ONNX-genai` (esta ficha) | onnxruntime-genai / onnxruntime-web | ONNX + `genai_config.json` | 2,44 GB (int4) / 8,48 GB (fp16) | int4, fp16 | apache-2.0 |
-| `ONNX` | transformers.js | ONNX | no disponible | no disponible | apache-2.0 |
-| `ONNX-decode-only` | transformers.js | ONNX | no disponible | no disponible | apache-2.0 |
-| `MLC q4f32_1` | WebLLM (WebGPU) | MLC | no disponible | q4f32_1 | apache-2.0 |
-| `MLC q4f16_1` | WebLLM (WebGPU) | MLC | no disponible | q4f16_1 | apache-2.0 |
-| `LiteRT.js` | LiteRT.js | LiteRT | no disponible | no disponible | apache-2.0 |
-
-Comparación con modelos de propósito general del mismo tamano (~4B): no disponible en la información proporcionada, ya que el modelo base es un ajuste vertical de ciberseguridad sin benchmarks públicos de MMLU, HumanEval o GSM8K.
+| Variante | Runtime | Formato | Tamaño | Licencia |
+|---|---|---|---|---|
+| ONNX GenAI (este repo) | onnxruntime-genai / onnxruntime-web | ONNX int4 / fp16 | 2,44 GB / 8,48 GB | apache-2.0 |
+| ONNX transformers.js | transformers.js | ONNX | no disponible | no disponible |
+| ONNX decode-only | onnxruntime | ONNX | no disponible | no disponible |
+| MLC q4f32_1 | MLC | MLC | no disponible | no disponible |
+| MLC q4f16_1 | MLC | MLC | no disponible | no disponible |
+| LiteRT.js | LiteRT | LiteRT | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Vista previa de investigación**: el propio autor del modelo base califica los pesos como "research preview"; no hay garantías de robustez para producción.
-- **Evaluación estadísticamente débil**: los conjuntos de decisión tienen 50–65 preguntas; el autor reconoce que solo detectan pérdidas grandes y que no puede afirmar equivalencia, solo ausencia de diferencias significativas.
-- **Deriva por cuantización**: el int4 cambia la respuesta en el 17,4 % de las preguntas frente al original (el fp16, en el 2,3 %), aunque el recuento agregado de aciertos se mantenga.
-- **Cabeza de severidad no validada**: `head_score.bin` se ajustó sobre 30 casos sintéticos; usarla como scorer real exige un conjunto etiquetado más amplio e independiente.
-- **Sesgos**: no documentados en la información disponible. Al ser un ajuste de dominio sobre un modelo general, puede heredar sesgos del modelo base sin que el autor los caracterice.
-- **Riesgo de alucinación**: no cuantificado; el modo generación (Sistema 2) produce texto libre y no se han publicado evaluaciones de factualidad.
-- **Idiomas y contexto**: la model card no declara idiomas soportados ni longitud de contexto, lo que impide planificar despliegues multilingües o de contexto largo con garantías.
-- **Licencia**: el artefacto es apache-2.0, pero el modelo base puede arrastrar condiciones adicionales; conviene revisar la licencia de `aliasrobotics/alias3-micro-1026` antes de un uso comercial.
-- **Sin tracción comunitaria**: 0 descargas y 1 like en el momento de la consulta, sin issues ni validación independiente del empaquetado.
-- **Restricciones de plataforma**: el fp16 (8,48 GB) no cabe en el navegador y la ruta WebGPU depende de una versión concreta de onnxruntime-web y del soporte de WebGPU en Chrome.
+- El modelo base está etiquetado por Alias Robotics como "research preview", lo que desaconseja su uso en producción sin validación adicional.
+- La cabecera de severidad (head_score.bin) es una prueba de concepto ajustada sobre 30 casos sintéticos; usarla como scorer de severidad requiere un conjunto más amplio y etiquetado de forma independiente.
+- El conjunto de prueba System 1 (50-65 preguntas por modo) solo detecta pérdidas grandes de precisión; la equivalencia estadística con el original no garantiza ausencia de degradación en dominios no evaluados.
+- Las decisiones individuales cambian entre el 2,3% y el 17,4% de las preguntas respecto al original, lo que puede afectar a la reproducibilidad de resultados entre variantes.
+- La variante cuda/fp16 (8,48 GB) no cabe en navegador por superar el límite de 4 GB.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación, limitaciones de contexto o idioma en la información proporcionada.
+- La licencia apache-2.0 permite uso comercial, pero el estado de "research preview" del modelo base debe tenerse en cuenta para cualquier despliegue en producción.
+- No se dispone de información sobre el número de parámetros, longitud de contexto ni composición del dataset de entrenamiento, lo que limita la evaluación de su idoneidad para tareas específicas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/eduardoworrel/alias3-micro-1026-ONNX-genai
 - Modelo base: https://huggingface.co/aliasrobotics/alias3-micro-1026
-- Paper del modelo (System 1 / System 2): https://arxiv.org/abs/2610.16550
-- Pointer networks (Vinyals et al., 2015): https://arxiv.org/abs/1506.03134
+- Paper del modelo: https://arxiv.org/abs/2610.16550
+- Paper de pointer networks: https://arxiv.org/abs/1506.03134
 - Documentación de TypeSafe AI: https://docs.typesafe.ai
-- Variante ONNX para transformers.js: https://huggingface.co/eduardoworrel/alias3-micro-1026-ONNX
+- Variante ONNX transformers.js: https://huggingface.co/eduardoworrel/alias3-micro-1026-ONNX
 - Variante ONNX decode-only: https://huggingface.co/eduardoworrel/alias3-micro-1026-ONNX-decode-only
 - Variante MLC q4f32_1: https://huggingface.co/eduardoworrel/alias3-micro-1026-MLC-q4f32_1
 - Variante MLC q4f16_1: https://huggingface.co/eduardoworrel/alias3-micro-1026-MLC-q4f16_1
 - Variante LiteRT.js: https://huggingface.co/eduardoworrel/alias3-micro-1026-LiteRT
-- Exportación ONNX (CT0) con detalle de arquitectura: https://huggingface.co/eduardoworrel/ct0-alias3-micro-onnx
-- Pesos MLC (CT0): https://huggingface.co/eduardoworrel/ct0-alias3-micro-mlc

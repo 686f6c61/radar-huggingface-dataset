@@ -19,7 +19,7 @@
     "sound-effects",
     "experimental",
     "base_model:OpenMOSS-Team/MOSS-SoundEffect-v2.0",
-    "base_model:finetune:OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+    "base_model:quantized:OpenMOSS-Team/MOSS-SoundEffect-v2.0",
     "license:apache-2.0",
     "region:us"
   ],

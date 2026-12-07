@@ -2,89 +2,108 @@
 
 ## Resumen
 
-Qwen2.5-7B-Instruct-V-CORE-L1-v9 es una cuantizacion post-entrenamiento del modelo Qwen/Qwen2.5-7B-Instruct publicada por el usuario UniversalMetricMismatch (Efim Sergeevich Markov). El modelo base es el transformer denso Qwen2.5-7B-Instruct de Alibaba, con 7.6 mil millones de parametros y una ventana de contexto nativa de 32.768 tokens (extensible hasta 131.072). Esta version aplica un esquema de cuantizacion hibrida denominado V-CORE L-1 Certified v6.0, que combina INT4 por bloques en las matrices de atencion y MLP, codificacion esferica hiperbolica E8 en los embeddings y FP16 sin perdida en las normas y sesgos.
+Qwen2.5-7B-Instruct-V-CORE-L1-v9 es una cuantización post-entrenamiento del modelo Qwen2.5-7B-Instruct de Alibaba, publicada por el usuario UniversalMetricMismatch (Efim Sergeevich Markov) bajo el paraguas de un motor propio denominado V-CORE L1 Certified v6.0. El objetivo declarado es comprimir el checkpoint original de 14,53 GB hasta un contenedor binario único de 3,91 GB (ratio 3,73x) manteniendo la capacidad nominal de 7,6B parámetros, de modo que el modelo quepa en GPU de consumo de 6-8 GB.
 
-El atractivo principal de la publicacion es la reduccion de huella: el checkpoint original de 14,53 GB se comprime a un bundle binario unico de 3,91 GB (ratio de 3,72x), lo que permite ejecutar el modelo en GPUs de consumo con 6-8 GB de VRAM. El autor acompania la cuantizacion con un "pasaporte" de verificacion formal en Lean 4 (27 modulos, 0 sorry) y una comprobacion de matrices de Freivalds, presentando el artefacto como "certificado" frente a la cuantizacion convencional.
+La propuesta técnica combina tres ideas: cuantización por bloques INT4 (group_size 32) en las 196 matrices densas de atención y MLP, rotaciones de gauge H8 (Walsh-Hadamard) para reducir valores atípicos, y mapeo de las dos tablas de vocabulario (embed_tokens y lm_head, 151.936 x 3.584 cada una) sobre esferas hiperbólicas E8 a aproximadamente 1 bit por peso. Los 141 tensores 1D (RMSNorm y sesgos) se conservan en FP16.
 
-La relevancia es doble: por un lado, demuestra una via de compresion agresiva sobre un modelo ampliamente utilizado; por otro, el ecosistema es no estandar (libreria `vcore-l1-certified`, formato `.vcore`, runtime C++ propio), lo que limita la integracion directa con herramientas como vLLM, llama.cpp o TGI y obliga a evaluar con cautela su idoneidad en produccion.
+Es relevante ahora porque propone un formato de despliegue alternativo (`.vcore`) con runtime nativo C++17/AVX2 e integración Python, y porque adjunta una supuesta certificación formal en Lean 4 (27 módulos, sin `sorry`) del error de cuantización. Conviene tratar estas afirmaciones con cautela: el modelo se publica sin resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) y con una única descarga verificable en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen2.5-7B-Instruct) con cuantizacion hibrida V-CORE (INT4 por bloques + E8 esferico + FP16) |
-| Parametros totales | 3.740.525.016 (segun safetensors del repo cuantizado); 7.6B en el modelo base original |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no especificada en la model card; el modelo base Qwen2.5-7B-Instruct soporta 32.768 tokens nativos (131.072 con RoPE scaling) |
-| Tipos de cuantizacion | INT4 por bloques (196 matrices), E8 esferico ~1.0 b/w (2 tablas embedding/head), FP16 lossless (141 tensores 1D); tags indican 4-bit, 8-bit y 1.58-bit |
-| Idiomas soportados | en (declarado); el modelo base soporta multilingue (29 idiomas), pero esta version solo declara ingles |
+| Arquitectura | Transformer decoder-only (Qwen2.5), cuantización híbrida INT4 / E8 esférico / FP16 |
+| Parametros totales | 7,6B nominales (3.740.525.016 según safetensors del repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens, pero la model card no lo confirma para esta cuantización) |
+| Tipos de cuantizacion | INT4 blockwise (group_size 32) en 196 matrices; E8 esférico (~1,0 b/peso) en 2 tablas de vocabulario; FP16 en 141 tensores 1D |
+| Idiomas soportados | en (inglés, según la model card; el modelo base es multilingüe, pero la ficha declara solo inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | `.vcore` (bundle binario unico); repo en safetensors; runtime nativo C++17/AVX2 opcional |
+| Formato de pesos | safetensors en el repo; runtime propietario `.vcore` (contenedor binario único) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen2.5-7B-Instruct es un transformer decoder-only denso con atencion causal, RMSNorm, SwiGLU en el MLP y RoPE para codificacion posicional. Fue entrenado por Alibaba con un corpus multilingue de aproximadamente 18 billones de tokens, seguido de un pipeline de alineamiento que incluye SFT y optimizacion por preferencias (DPO). Esta publicacion no reentrena el modelo: aplica una cuantizacion post-entrenamiento sobre los pesos ya alineados.
+El modelo subyacente es Qwen2.5-7B-Instruct, un transformer decoder-only con atención de múltiples cabezas con QKV bias y capas MLP con activación SwiGLU. Sobre él se aplica una cuantización post-entrenamiento sin reentrenamiento ni ajuste fino adicional documentado: no se mencionan pasos de RLHF, DPO ni calibración con datos supervisados más allá del propio proceso de cuantización.
 
-La innovacion tecnica declarada por el autor es el motor V-CORE L-1 Certified v6.0, que combina tres componentes: (1) filtrado de outliers "Optimus v6" antes de la cuantizacion INT4 por bloques; (2) rotacion de gauge Walsh-Hadamard H8 sobre 196 pares de matrices para reducir el error de cuantizacion; y (3) mapeo de las tablas `embed_tokens` y `lm_head` sobre esferas hiperbolicas E8 (aproximadamente 1.0 bit por peso). El autor reporta una cota certificada de deriva por bloque (`certified_max_block_drift = 0.1283`) y un error relativo L1 del 10,55% en pesos, verificados mediante un certificado Lean 4 de 27 modulos sin `sorry` y una comprobacion de Freivalds con hash SHA-256. No se documentan en la model card los datos de calibracion, el tamano del conjunto de calibracion ni la metodologia de evaluacion de calidad mas alla de una comprobacion aritmetica puntual (17 × 24 = 408).
+La innovación técnica declarada es el motor V-CORE L1 Certified v6.0, que combina medianas L1 para la selección de puntos de cuantización, compensación de curvatura entre capas (`Cross-Layer curvature compensation`, aunque la propia model card indica `0` pares efectivamente compensados), rotaciones de gauge H8 Walsh-Hadamard aplicadas a las 196 matrices densas, y codificación esférica hiperbólica E8 para las matrices de embeddings y de salida. El autor afirma que el error relativo L1 de pesos es del 10,55% y que la desviación máxima por bloque está acotada en 0,1283, con verificación formal en Lean 4 (27 módulos, `0 sorry`) y comprobación de matrices de Freivalds superada. El runtime incluye decodificación con `VCoreDynamicCache` en modo esférico y un binario nativo C++17 con instrucciones AVX2 y modo `integer-only` Q14.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de instrucciones, heredada del modelo base Qwen2.5-7B-Instruct.
-- Razonamiento, matematicas y generacion de codigo (capacidades del base, sujetas a la degradacion introducida por la cuantizacion INT4/E8).
-- Soporte de tool calling y function calling (propio del base Qwen2.5-Instruct).
-- Capacidad de agentes y razonamiento multi-paso (propio del base).
-- Capacidades multilingues del base (29 idiomas), aunque esta version solo declara `en`.
-- No se declaran capacidades de vision, audio ni modo thinking en esta publicacion.
-- Runtime nativo C++17/AVX2 con modo "integer-only" Q14 para ejecucion sin dependencias de PyTorch.
+- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-7B-Instruct.
+- Razonamiento multi-paso y respuesta a instrucciones (el modelo base está ajustado por instrucciones).
+- Generación de código y matemáticas (capacidad del modelo base; no verificada en esta cuantización).
+- Soporte de tool calling / function calling (heredado del modelo base; no confirmado explícitamente en la model card).
+- Capacidades de agente y razonamiento multi-paso (heredadas del modelo base, sin verificación específica).
+- Multilingüismo limitado: la model card declara únicamente `en`.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode) en esta variante.
+- Verificación aritmética exacta citada por el autor: `17 * 24 = 408` en inferencia en vivo.
 
 ## Casos de uso
 
-- Despliegue en GPUs de consumo con 6-8 GB de VRAM: el bundle de 3,91 GB permite ejecutar un modelo de 7B en tarjetas como RTX 3060 12GB o superiores, habilitando asistentes locales sin depender de la nube.
-- Prototipado rapido de asistentes conversacionales en ingles: el modelo conserva el comportamiento instructivo del base, adecuado para demos y pruebas de concepto con contexto moderado.
-- Generacion de codigo en entornos con memoria limitada: el soporte de tool calling del base permite integrarlo en pipelines ligeros de autocompletado o revision de codigo, siempre que se valide la calidad tras la cuantizacion.
-- Investigacion en cuantizacion: el artefacto sirve como caso de estudio de esquemas hibridos INT4/E8 con verificacion formal, util para comparar deriva de pesos y calidad de salida frente a otras tecnicas.
-- Ejecucion en CPU con el runtime nativo C++17/AVX2: el modo integer-only Q14 permite inferencia sin GPU en entornos embebidos o servidores sin acelerador, con latencia mayor.
-- Educacion y divulgacion: la documentacion del certificado Lean 4 y la comprobacion de Freivalds son material didactico sobre verificacion formal aplicada a compresion de modelos.
-- Evaluacion de riesgos en produccion: util para medir el impacto real de una cuantizacion agresiva (10,55% de error L1) en tareas de razonamiento y codigo antes de adoptar esquemas similares.
+- Despliegue en GPU de consumo: con 3,91 GB de huella, el modelo cabe en tarjetas de 6-8 GB (RTX 3060 12 GB, RTX 4060 Ti 8 GB, Tesla T4), lo que permite ejecutar un modelo de 7,6B en hardware de gama media para prototipado y demos.
+- Asistente conversacional en inglés para entornos con VRAM limitada: el modelo base está ajustado por instrucciones y la cuantización INT4 conserva la estructura conversacional, adecuado para chatbots de soporte en inglés.
+- Generación de código en pipelines locales: el modelo base Qwen2.5-7B-Instruct tiene capacidad de código; esta variante puede integrarse en editores o CI/CD siempre que se valide la calidad tras la cuantización.
+- Investigación sobre cuantización: útil como caso de estudio reproducible del motor V-CORE, con certificado Lean 4 y comparativa de kernels AVX2 (FP32 vs BitNet vs V-CORE 1.58-bit vs E8 LUT) publicada por el autor.
+- Inferencia en CPU con AVX2: el binario `vcore-run` con modo `integer-only` Q14 permite ejecutar el modelo sin GPU en servidores x86_64, útil para entornos sin acelerador.
+- Educación y experimentación con formatos de pesos: el contenedor `.vcore` con tokenizer BPE embebido y pasaporte de drift facilita estudiar el efecto de distintas estrategias de cuantización sobre un mismo modelo base.
+- Evaluación comparativa de runtimes: la benchmark A/B de kernels (matriz 4096x4096) sirve para medir latencia de decodificación en distintas configuraciones de hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una comprobacion aritmetica puntual (`17 * 24 = 408`) y estimaciones de throughput teórico limitadas por ancho de banda de memoria: ~52 tok/s en Tesla T4 (320 GB/s), ~62 tok/s en RTX 3060 12GB (360 GB/s) y ~160 tok/s en RTX 4090 (1008 GB/s). No se aportan resultados de MMLU, HumanEval, GSM8K ni comparaciones con el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo publica una comparativa de kernels a nivel de matriz y estimaciones de throughput:
+
+| Metodo | Bits/peso | Memoria (MB) | Error rel. L1 | Latencia (ms) | Speedup vs FP32 |
+|---|---|---|---|---|---|
+| PyTorch FP32 (baseline) | 32,00 | 64,00 | 0,0000 | 5,897 | 1,00x |
+| BitNet (absmean) | 1,58 | 5,00 | 0,5097 | 5,703 | 1,03x |
+| V-CORE 1.58-bit (L1-median) | 1,58 | 5,00 | 0,4089 | 5,339 | 1,10x |
+| V-CORE E8 LUT (sub-1-bit) | 0,99 | 6,00 | 0,5476 | 3,792 | 1,56x |
+
+Throughput estimado por el autor (decodificación single-batch, limitada por ancho de banda):
+
+| GPU | Ancho de banda | Tokens/s estimados |
+|---|---|---|
+| Tesla T4 | 320 GB/s | ~52 |
+| RTX 3060 12 GB | 360 GB/s | ~62 |
+| RTX 4090 | 1.008 GB/s | ~160 |
+
+Tiempo de carga en frío en CPU: 21,14 s (según texto) y 7,98 s con `mmap` zero-copy en `vcore-run v6.0.5`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~4-5 GB con el bundle `.vcore` de 3,91 GB (INT4/E8) mas overhead de cache KV; el checkpoint original en FP16 requiere ~14,5 GB.
-- GPUs recomendadas: Tesla T4, RTX 3060 12GB, RTX 4090; tambien valido en A100/H100 para mayor throughput, aunque el modelo es pequeno para esas tarjetas.
-- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o mas (RTX 3060, RTX 4060 Ti, RTX 4070, RTX 4090).
-- Opciones de despliegue: libreria propia `vcore-l1-certified` con `VCoreModelForCausalLM` sobre PyTorch/Transformers, o runtime nativo C++17/AVX2 (`vcore-run`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: ~52 tok/s en T4, ~62 tok/s en RTX 3060 12GB, ~160 tok/s en RTX 4090 (estimaciones del autor basadas en ancho de banda); carga en frio en CPU de 21,14 s segun la model card.
+- VRAM estimada para inferencia: ~4 GB para los pesos en el formato `.vcore`; añadir KV cache según contexto y batch (no cuantificado, no disponible el tamaño exacto).
+- GPU recomendadas: Tesla T4, RTX 3060 12 GB, RTX 4090; cualquier GPU con 6-8 GB o más.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070 y superiores; en 6 GB con margen ajustado.
+- Opciones de despliegue: runtime propio `vcore-l1-certified` (Python/PyTorch con `VCoreModelForCausalLM` y `VCoreDynamicCache`) y binario nativo C++17/AVX2 `vcore-run` con modo `--integer-only`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de la sección anterior (~52 tok/s en T4, ~62 tok/s en RTX 3060, ~160 tok/s en RTX 4090, estimaciones del autor).
+- CPU: ejecución posible con AVX2 en x86_64; carga en frío 7,98 s con `mmap`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-V-CORE-L1-v9 | 3,74B efectivos (base 7,6B) | no especificado (base 32K) | INT4 + E8 + FP16 | apache-2.0 | Hugging Face, runtime propio |
-| Qwen/Qwen2.5-7B-Instruct (base) | 7,6B | 32.768 (131.072 con RoPE) | FP16/BF16 | apache-2.0 | Hugging Face, vLLM, TGI, llama.cpp |
-| Qwen2.5-7B-Instruct-GGUF (cuantizaciones comunitarias) | 7,6B | 32.768 | Q4_K_M, Q5_K_M, Q8_0, etc. | apache-2.0 | Hugging Face, llama.cpp, Ollama |
-| Meta-Llama-3.1-8B-Instruct | 8,0B | 131.072 | FP16, GGUF, AWQ, GPTQ | Llama 3.1 Community | Hugging Face, amplio ecosistema |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen2.5-7B-Instruct-V-CORE-L1-v9 | 7,6B (3,74B safetensors) | no disponible | INT4 + E8 + FP16 | apache-2.0 | safetensors / `.vcore` | HF, runtime propio |
+| Qwen/Qwen2.5-7B-Instruct (base) | 7,6B | 131.072 tokens (documentado en el modelo base) | FP16/BF16 | apache-2.0 | safetensors | HF, vLLM, TGI, llama.cpp, Ollama |
+| Qwen2.5-7B-Instruct-GGUF (cuantizaciones comunitarias) | 7,6B | 131.072 tokens | Q4_K_M, Q5_K_M, Q8_0, etc. | apache-2.0 | GGUF | HF, llama.cpp, Ollama |
+| Qwen2.5-7B-Instruct-AWQ / GPTQ | 7,6B | 131.072 tokens | INT4 AWQ/GPTQ | apache-2.0 | safetensors | HF, vLLM, TGI |
 
-La principal diferencia frente a las cuantizaciones GGUF/AWQ/GPTQ es el ecosistema: estas ultimas se integran con llama.cpp, vLLM y Ollama, mientras que V-CORE requiere su propia libreria y runtime. En terminos de compresion, el bundle de 3,91 GB es comparable a un GGUF Q4 de un modelo de 7B (~4,4 GB), pero sin datos publicados de calidad que permitan comparar la degradacion.
+La ventaja declarada de esta variante es la huella de 3,91 GB y la certificación formal del error de cuantización; la desventaja es la falta de benchmarks de calidad publicados, el soporte limitado a un runtime propietario y la ausencia de contexto documentado.
 
 ## Limitaciones y advertencias
 
-- Error relativo L1 de pesos del 10,55% y deriva certificada por bloque de hasta 0,1283: la degradacion de calidad frente al base no esta cuantificada con benchmarks, por lo que el impacto real en razonamiento y codigo es desconocido.
-- Solo declara idioma `en`; aunque el base es multilingue, no hay garantia de calidad en otros idiomas tras la cuantizacion.
-- Ecosistema no estandar: formato `.vcore`, libreria `vcore-l1-certified` y runtime C++ propio, sin soporte documentado en vLLM, llama.cpp, TGI u Ollama. Riesgo de mantenimiento y de dependencia de un unico autor.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: sin validacion externa ni adopcion comunitaria.
-- Riesgo de alucinacion inherente al modelo base, potencialmente amplificado por la cuantizacion agresiva en tareas de matematicas y hechos.
-- Posibles sesgos heredados del corpus de entrenamiento de Qwen2.5, no reevaluados en esta version.
-- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el certificado Lean 4 ni sobre el comportamiento en produccion.
-- La model card incluye afirmaciones de verificacion formal que no han sido auditadas de forma independiente en la informacion disponible.
-- El tag `1.58-bit` aparece en los metadatos pero la propia card indica `0` capas en 1.58-bit, lo que genera ambiguedad sobre el esquema real.
+- No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) que permitan verificar la degradación real frente al modelo base.
+- El error relativo L1 de pesos declarado es del 10,55%, con desviación máxima por bloque de 0,1283; el impacto en precisión de tareas no está cuantificado.
+- La model card declara únicamente inglés; el multilingüismo del modelo base no está confirmado para esta cuantización.
+- La longitud de contexto no se documenta; no se debe asumir la ventana de 131.072 tokens del modelo base sin verificación.
+- El runtime es propietario (`vcore-l1-certified`); no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad a producción.
+- Las afirmaciones de verificación formal en Lean 4 y de comparativas de kernels provienen exclusivamente del autor y no han sido replicadas de forma independiente en la información disponible.
+- El número de parámetros reportado por safetensors (3.740.525.016) no coincide con los 7,6B nominales del modelo base; el autor lo atribuye al empaquetado cuantizado, pero conviene verificarlo antes de asumir capacidades.
+- Riesgo de alucinación y sesgos heredados del modelo base Qwen2.5-7B-Instruct, no evaluados en esta variante.
+- Licencia apache-2.0 permite uso comercial, pero la licencia del runtime y del contenedor `.vcore` debe revisarse por separado en el repositorio del autor.
+- Fecha de creación del repo (2026-12-03) y bajo número de likes (1) sugieren un proyecto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UniversalMetricMismatch/Qwen2.5-7B-Instruct-V-CORE-L1-v9
 - Repositorio del motor V-CORE: https://github.com/fomamarkov-creator/vcore-l1-certified
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- No se han encontrado en la informacion disponible papers, blogs ni demos adicionales.

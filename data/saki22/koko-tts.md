@@ -2,95 +2,87 @@
 
 ## Resumen
 
-Koko-TTS es un modelo de sintesis de voz (text-to-speech) basado en flow-matching, desarrollado por el usuario saki22 y publicado en Hugging Face bajo licencia Apache-2.0. Con 24.593.097 parametros (aproximadamente 24,6 millones), se posiciona como un modelo ultraligero orientado a sintesis en tiempo real con un coste computacional muy bajo. La arquitectura es una UNet de estilo Matcha condicionada por representaciones de texto con RoPE (rotary position embeddings), y la generacion de audio final se delega en el vocoder Vocos Mel a 24 kHz.
+Koko-TTS es un modelo de síntesis de voz (text-to-speech) ultraligero desarrollado por el usuario saki22 y publicado en Hugging Face bajo licencia Apache 2.0. Con aproximadamente 24,6 millones de parámetros, emplea un marco de flow matching con una arquitectura UNet de estilo Matcha, condicionada por representaciones de texto basadas en RoPE, y se apoya en el vocoder neuronal Vocos de 24 kHz para generar la forma de onda final. El modelo está pensado para síntesis de voz en tiempo real con una huella computacional mínima.
 
-El modelo esta entrenado exclusivamente en ingles sobre el dataset `jano3/libritts-r-128spk-vocos-mel`, compuesto por 23.165 muestras, y ofrece 128 identidades de voz (spk_id de 0 a 127) seleccionables en inferencia. La generacion controla temperatura, fuerza de classifier-free guidance (cfg_strength) y numero de pasos de integracion (n_steps), lo que permite ajustar el equilibrio entre calidad y velocidad.
+El modelo se entrena sobre el dataset saki22/libritts-r-128spk-vocos-mel y ofrece 128 identidades de hablante (IDs de 0 a 127). Aunque está entrenado en inglés, el tokenizador es multilingüe. La síntesis se controla mediante parámetros de inferencia como la temperatura, la fuerza de classifier-free guidance, el número de pasos del solver ODE, el tipo de solver (euler o midpoint), el coeficiente de sway y el length_scale para ajustar la velocidad del habla.
 
-Su relevancia actual radica en que demuestra que es posible obtener sintesis de voz inteligible y de calidad razonable con un modelo dos ordenes de magnitud mas pequeno que alternativas como XTTS-v2, ejecutable en CPU o en cualquier GPU de consumo. No obstante, al tratarse de un repositorio con 0 descargas y 0 likes, 0.2 GB de tamano y codigo personalizado (`trust_remote_code=True`), debe considerarse un modelo emergente y no validado por la comunidad.
+Su relevancia radica en la combinación de un tamaño muy reducido (repo de 0,1 GB) con una calidad de audio declarada como alta y una latencia baja, lo que lo hace adecuado para despliegues en entornos con recursos limitados, incluidos dispositivos de consumo. No obstante, la información pública disponible es escasa: no se han publicado resultados de benchmarks ni detalles completos sobre el volumen de datos de entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | UNet de estilo Matcha (flow-matching) con condicionamiento de texto mediante RoPE |
-| Parametros totales | 24.593.097 (aprox. 24,6 M) |
-| Longitud de contexto | no disponible (modelo TTS; procesa secuencias de texto de longitud variable) |
-| Tipos de cuantizacion | no disponible (no se documentan versiones cuantizadas; pesos en safetensors) |
-| Idiomas soportados | Ingles (en). El tokenizer integrado cubre caracteres latinos, cirilicos, arabes e IPA, lo que permite adaptacion a otros idiomas mediante fine-tuning |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con codigo personalizado (`custom_code`, requiere `trust_remote_code=True`) |
-| Frecuencia de muestreo | 24.000 Hz |
-| Vocoder | Vocos Mel 24 kHz (`charactr/vocos-mel-24khz`) |
-| Voces disponibles | 128 identificadores de hablante (0 a 127) |
-| Tamano del repositorio | 0,2 GB |
+| Arquitectura | Flow matching con UNet estilo Matcha y representaciones de texto basadas en RoPE; vocoder Vocos Mel 24 kHz |
+| Parámetros totales | 24.593.097 (~24,6 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (tokenizador multilingüe) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (código custom con `trust_remote_code`) |
 
 ## Arquitectura y entrenamiento
 
-Koko-TTS sigue el paradigma de flow-matching aplicado a sintesis de voz, en la linea de los modelos Matcha-TTS: se aprende un campo de velocidad que transforma ruido gaussiano en una representacion mel, integrado mediante un solver ODE con un numero configurable de pasos (`n_steps=16` en el ejemplo oficial). El backbone es una UNet y la entrada de texto se codifica en representaciones condicionadas por RoPE. Sobre esta representacion mel actua el vocoder Vocos Mel de 24 kHz, que la convierte en forma de onda. El modelo incorpora un predictor de duraciones, ya que la perdida de entrenamiento se descompone en `flow_loss` y `duration_loss`, y el bucle de entrenamiento documentado recibe `durations`, `mel_target`, `mel_lengths` y `spk_id` como entradas.
+Koko-TTS sigue un paradigma de flow matching: el modelo aprende un campo de velocidad que transforma una distribución de ruido en mel-espectrogramas de 100 canales, resueltos mediante un solver ODE (euler o midpoint) con un número configurable de pasos (16 por defecto). La red principal es una UNet de estilo Matcha condicionada por representaciones de texto basadas en posiciones rotatorias (RoPE). La salida mel se convierte en audio a 24 kHz mediante el vocoder Vocos Mel 24 kHz (`charactr/vocos-mel-24khz`), que actúa como decodificador neuronal.
 
-El entrenamiento se realizo sobre el dataset `jano3/libritts-r-128spk-vocos-mel` (23.165 filas), derivado de LibriTTS-R y preprocesado con mels de Vocos, con 128 hablantes. No se documenta el numero total de tokens ni de horas de audio, y tampoco se especifica si hubo fases de RLHF o DPO (poco habituales en TTS; no se mencionan). La model card incluye una guia de fine-tuning detallada que cubre la extraccion de mel con Vocos, el alineamiento de duraciones, la carga de pesos en modo entrenamiento y un bucle de optimizacion con AdamW (lr 1e-5, weight decay 1e-2, recorte de gradiente a norma 1.0). No se describen innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizó sobre el dataset `saki22/libritts-r-128spk-vocos-mel`, derivado de LibriTTS-R con 128 hablantes y mel-espectrogramas extraídos con Vocos. No se especifican en la información disponible el número total de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo incluye una guía de fine-tuning que requiere extraer mel-espectrogramas de 100 dimensiones y duraciones por token mediante alineamiento forzado (por ejemplo, con `torchaudio.pipelines.MMS_FA`), lo que facilita su adaptación a voces y dominios propios.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a partir de texto, con salida a 24 kHz.
-- Seleccion de voz entre 128 hablantes mediante el parametro `spk_id` (0 a 127).
-- Control de generacion en inferencia: `temperature`, `cfg_strength` y `n_steps`.
-- Inferencia en GPU y CPU (el codigo de ejemplo selecciona `cuda` si esta disponible y cae a `cpu` en caso contrario).
-- Fine-tuning sobre nuevos datasets, con soporte de entrenamiento end-to-end documentado.
-- Adaptacion multilingue potencial: el tokenizer nativo cubre alfabetos latino, cirilico, arabe y simbolos IPA, aunque el modelo base solo fue entrenado en ingles.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Síntesis de voz a partir de texto en inglés con 128 voces predefinidas (IDs de hablante 0 a 127).
+- Control fino de la generación mediante temperatura, classifier-free guidance, número de pasos ODE, solver (euler o midpoint), coeficiente de sway y length_scale para modificar la velocidad del habla.
+- Salida de audio a 24 kHz mediante el vocoder Vocos.
+- Tokenizador multilingüe, aunque el modelo está entrenado en inglés.
+- Fine-tuning modular sobre datasets propios con mel-espectrogramas de 100 canales y duraciones por token.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Locucion de articulos y blogs: dado su tamano de 24,6 M de parametros y su velocidad de inferencia, puede generar versiones en audio de textos largos fragmento a fragmento en un pipeline por lotes, con una de las 128 voces fijas para mantener consistencia de narrador.
-- Asistentes de voz embebidos: al ejecutarse en CPU o en GPUs de gama baja, es adecuado para dispositivos con recursos limitados que necesiten respuestas habladas en ingles sin depender de la nube.
-- Prototipado rapido de interfaces conversacionales: permite iterar sobre la experiencia de usuario de un asistente de voz sin incurrir en costes de API de TTS comerciales, ajustando `temperature` y `cfg_strength` para variar prosodia y estabilidad.
-- Generacion de audiolibros con multiples personajes: los 128 identificadores de hablante permiten asignar voces distintas a narrador y personajes dentro de una misma produccion.
-- Investigacion en sintesis de voz: su arquitectura flow-matching compacta y su guia de fine-tuning lo convierten en una base accesible para experimentar con adaptacion a nuevos idiomas o dominios con recursos de computo modestos.
-- Pruebas de regresion y validacion de pipelines de audio: su bajo coste permite generar grandes lotes de muestras sinteticas para comprobar integraciones de vocoder, remuestreo o postprocesado sin consumir presupuesto significativo.
-- Accesibilidad: conversion de contenido textual en ingles a voz para lectores de pantalla o aplicaciones de apoyo a personas con discapacidad visual.
-- Generacion de datos sinteticos de voz: util para aumentar datasets de audio con 128 voces distintas en tareas de reconocimiento de hablante o entrenamiento de sistemas de deteccion.
+- Lectura de artículos y documentos: el modelo convierte texto en voz con una huella de 24,6 M de parámetros, lo que permite integrarlo en aplicaciones de lectura por voz sin depender de servicios en la nube.
+- Asistentes de voz embebidos: su tamaño reducido y su inferencia con 16 pasos ODE permiten ejecutarlo en dispositivos con recursos limitados para respuestas habladas en tiempo real.
+- Generación de audiolibros con múltiples voces: los 128 IDs de hablante permiten asignar voces distintas a personajes o secciones, y el length_scale ajusta el ritmo de narración.
+- Sistemas de accesibilidad: conversión de texto a voz para personas con discapacidad visual o dificultades de lectura, con control de velocidad mediante length_scale.
+- Prototipado de interfaces conversacionales: la API de inferencia sencilla y la licencia Apache 2.0 facilitan experimentar con TTS en productos de voz antes de escalar a modelos mayores.
+- Personalización de voces mediante fine-tuning: la guía incluida permite adaptar el modelo a un hablante concreto extrayendo mel-espectrogramas Vocos y duraciones con alineamiento forzado.
+- Generación de avisos y notificaciones habladas en aplicaciones de productividad o domótica, donde la latencia baja y el consumo mínimo son prioritarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas como MOS, WER, MCD ni comparaciones cuantitativas con otros sistemas TTS, y unicamente aporta muestras de audio de ejemplo para los hablantes 0, 46 y 123.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos del modelo ocupan aproximadamente 98 MB en fp32 y 49 MB en fp16/bf16; sumando el vocoder Vocos Mel 24 kHz y los buffers intermedios, el consumo total es inferior a 1 GB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo no requiere A100, H100 ni tarjetas de gama alta. Una RTX 3060, RTX 4090 o incluso una GPU integrada reciente pueden ejecutarlo sin problemas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo e incluso en CPU, como refleja el propio codigo de ejemplo del autor.
-- Opciones de despliegue: PyTorch con `transformers` (`AutoModel.from_pretrained(..., trust_remote_code=True)`) y la libreria `vocos`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables directamente a este tipo de modelo con codigo personalizado. Tampoco se documenta exportacion a ONNX.
-- Latencia y throughput estimados: no disponible. No se publican mediciones de RTF (real-time factor) ni de tiempo por frase. El unico parametro relacionado es `n_steps=16` en la configuracion de ejemplo.
+- VRAM estimada para inferencia: muy baja; con 24,6 M de parámetros, los pesos en precisión completa ocupan aproximadamente 0,1 GB, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; tarjetas como RTX 3060, RTX 4060 o superiores son más que suficientes. También puede ejecutarse en CPU para aplicaciones no críticas en latencia.
+- Cabe en GPU de consumo: sí, en prácticamente todas las GPU modernas, e incluso en entornos integrados.
+- Opciones de despliegue: la model card documenta el uso mediante `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)` y el vocoder Vocos. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor declara inferencia ultrarrápida en tiempo real, pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de Koko-TTS que permitan una comparacion cuantitativa. La siguiente tabla recoge unicamente datos estructurales y de licencia; los valores de los modelos de referencia proceden de conocimiento publico general y no de la informacion proporcionada en esta ficha, por lo que deben verificarse antes de usarse en una decision.
-
-| Modelo | Parametros | Licencia | Idiomas | Formato | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Koko-TTS (saki22) | 24,6 M | Apache-2.0 | Ingles (entrenamiento) | safetensors + codigo personalizado | Vocoder Vocos; 128 voces; 24 kHz |
-| Kokoro-82M | aprox. 82 M | Apache-2.0 | Multiples idiomas | safetensors / ONNX | Referencia publica en la misma categoria de TTS ligero |
-| XTTS-v2 (Coqui) | aprox. 467 M | CPML (no comercial) | Multiples idiomas | safetensors | Clonacion de voz; licencia restrictiva |
-| Piper | Variable segun voz | MIT | Multiples idiomas | ONNX | Orientado a dispositivos embebidos |
+| Koko-TTS | ~24,6 M | no disponible | inglés (tokenizador multilingüe) | Apache 2.0 | Hugging Face |
+| Piper | no disponible | no disponible | múltiples | MIT | GitHub / Hugging Face |
+| VITS | no disponible | no disponible | múltiples | MIT | GitHub |
+| Matcha-TTS | no disponible | no disponible | inglés | MIT | GitHub |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros, licencia y disponibilidad; los datos de contexto y benchmarks de las alternativas no están disponibles en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entrena sobre LibriTTS-R, un corpus derivado de audiolibros en ingles con una distribucion de hablantes limitada; las 128 voces heredan ese sesgo de acento, edad y estilo de locucion.
-- Riesgo de alucinacion acustica: como todo modelo generativo de audio, puede producir artefactos, ruido, silencios anomalos o pronunciaciones incorrectas en palabras poco frecuentes, nombres propios y siglas.
-- Limitacion idiomatica: el modelo base solo esta entrenado en ingles. Usar el tokenizer con otros alfabetos no implica que el modelo pronuncie correctamente otros idiomas sin un fine-tuning previo.
-- Limitaciones de contexto: no se documenta una longitud maxima de texto por llamada; en la practica los modelos TTS de este tipo requieren fragmentar entradas largas, lo que puede introducir discontinuidades de prosodia entre fragmentos.
-- Codigo personalizado: el repositorio usa `custom_code` y exige `trust_remote_code=True`, lo que implica ejecutar codigo del autor no auditado. Es un riesgo de seguridad relevante en entornos de produccion.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente ni benchmarks publicados.
-- Licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se atribuya al autor. Conviene revisar tambien la licencia del vocoder Vocos y la del dataset de entrenamiento, que son componentes separados.
-- Fecha de publicacion: la model card indica el ano 2026 y el repositorio fue creado el 2026-09-20, lo que dificulta contrastar su historial de mantenimiento.
+- El modelo está entrenado únicamente en inglés; aunque el tokenizador es multilingüe, la calidad en otros idiomas no está garantizada.
+- No se han publicado evaluaciones objetivas de calidad (MOS, WER) ni benchmarks, por lo que el rendimiento real frente a alternativas no está cuantificado.
+- Riesgo de alucinación o artefactos en la síntesis ante texto fuera de dominio, puntuación atípica o secuencias muy largas; no se documentan límites de longitud de entrada.
+- El uso de `trust_remote_code=True` implica ejecutar código personalizado del autor, lo que requiere revisión de seguridad antes de usarlo en producción.
+- La licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales sobre las voces de LibriTTS-R ni sobre el dataset de entrenamiento.
+- Los 128 hablantes están fijados por el entrenamiento; para voces nuevas es necesario fine-tuning con mel-espectrogramas Vocos y duraciones alineadas.
+- No se documentan sesgos específicos de género, acento o edad en las voces disponibles.
+- El repo tiene un tamaño de 0,1 GB y 56 descargas en el momento de la consulta, lo que indica una adopción aún limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/saki22/koko-tts
-- Dataset de entrenamiento: https://huggingface.co/datasets/jano3/libritts-r-128spk-vocos-mel
+- Modelo en Hugging Face: https://huggingface.co/saki22/koko-tts
+- Dataset de entrenamiento: https://huggingface.co/datasets/saki22/libritts-r-128spk-vocos-mel
 - Vocoder Vocos Mel 24 kHz: https://huggingface.co/charactr/vocos-mel-24khz
-- Muestra de audio del hablante 0: https://raw.githubusercontent.com/laki35/sempls/main/spkr0.wav
-- Muestra de audio del hablante 46: https://raw.githubusercontent.com/laki35/sempls/main/spkr46.wav
-- Muestra de audio del hablante 123: https://raw.githubusercontent.com/laki35/sempls/main/spkr123.wav
-- Busqueda web: no se han encontrado resultados relevantes sobre el modelo; los resultados devueltos correspondian a servicios de correo no relacionados con esta ficha.
+- Muestras de audio: https://raw.githubusercontent.com/laki35/sempls/main/spkr0.wav, https://raw.githubusercontent.com/laki35/sempls/main/spkr46.wav, https://raw.githubusercontent.com/laki35/sempls/main/spkr123.wav

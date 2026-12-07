@@ -2,89 +2,99 @@
 
 ## Resumen
 
-ZygAI-Creative-7B-ov-int4 es una distribución del modelo Qwen2.5-7B-Instruct convertida a formato OpenVINO en cuantización INT4 simétrica (tamaño de grupo 128) y orientada a escritura creativa. Lo publica ZygAI, un proyecto que reutiliza el build INT4 oficial del equipo de OpenVINO (`OpenVINO/Qwen2.5-7B-Instruct-int4-ov`) sin aplicar ningún ajuste fino: el comportamiento "creativo" proviene exclusivamente de un system prompt literario que el autor recomienda inyectar en tiempo de inferencia. El resultado es un artefacto ligero (4,5 GB de repositorio) pensado para ejecutarse en CPU Intel sin GPU dedicada.
+ZygAI-Creative-7B-ov-int4 es una distribucion del modelo Qwen2.5-7B-Instruct de Alibaba Cloud, convertido a formato OpenVINO IR con cuantizacion INT4 simetrica y empaquetado para ejecucion local en CPU e iGPU de Intel. Lo publica ZygAI en colaboracion con Manikineko.nl y ZygHosting. El objetivo declarado es ofrecer escritura creativa de ficcion en equipos de consumo con 16 GB de RAM y sin GPU dedicada, un escenario donde un modelo de 7B en bf16 no cabria.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-7B-Instruct, con aproximadamente 7.600 millones de parámetros y una ventana de contexto de 32.768 tokens en su versión original. Su interés práctico reside en la combinación de tres factores: una licencia Apache 2.0 sin restricciones comerciales, un empaquetado OpenVINO que elimina la fricción de despliegue en hardware de consumo y un conjunto de instrucciones de sistema probado para tareas de ficción.
+La particularidad del paquete es que los pesos no han sido reentrenados ni ajustados: el comportamiento "creativo" proviene de un system prompt de oficio literario incrustado en la plantilla de chat del repositorio (tokenizer_config.json y los ficheros de tokenizer/detokenizer de OpenVINO). El autor lo explicita en la model card para no sugerir un fine-tuning que no existe. La cuantizacion la realiza el equipo de OpenVINO de Intel sobre el modelo base.
 
-La relevancia es acotada pero concreta: cubre el nicho de generación literaria local en equipos modestos (un i5-1235U con 16 GB de RAM alcanza unas 6 tok/s), a costa de renunciar al ajuste fino real y de un rendimiento multilingüe limitado, ya que la model card declara únicamente inglés como idioma soportado y advierte que funciona mejor en esa lengua.
+Es relevante para desarrolladores que quieran desplegar un modelo conversacional de 7B con licencia Apache-2.0 en portatiles Intel sin conexion a la nube, asumiendo un rendimiento modesto (del orden de 6 tok/s en CPU) y una calidad de prosa correcta pero no especializada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | Aproximadamente 7,6 mil millones (modelo base Qwen2.5-7B-Instruct) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-7B-Instruct; no verificada en el artefacto OpenVINO) |
-| Tipos de cuantizacion | INT4 simetrica con tamano de grupo 128 (formato OpenVINO IR) |
-| Idiomas soportados | Ingles (declarado); el prompt recomienda escribir en el idioma del usuario, pero el autor advierte que rinde mejor en ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (INT4), consumible via `openvino-genai` |
+| Arquitectura | Transformer decoder-only (Qwen2), pesos en OpenVINO IR |
+| Parametros totales | 7B (aproximado, heredado de Qwen2.5-7B-Instruct; no se detalla en la model card) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | INT4 simetrica, group size 128 (unica variante publicada en este repo) |
+| Idiomas soportados | Ingles (mejor rendimiento); comprende otros idiomas, lituano "serviceable but ungrammatical at times" |
+| Licencia | Apache-2.0 |
+| Formato de pesos | OpenVINO IR (modelo de ~4.5 GB en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no introduce cambios arquitectónicos sobre Qwen2.5-7B-Instruct: es un transformer decoder-only estándar de la familia Qwen2, con atención completa y sin mecanismos híbridos ni decodificación especulativa. La única transformación aplicada es la conversión a OpenVINO IR con pesos INT4 simétricos y group size 128, realizada por el equipo de OpenVINO y reutilizada tal cual por ZygAI. No hay destilación, pruning ni fusión de capas documentada.
+El modelo subyacente es Qwen2.5-7B-Instruct, un transformer decoder-only de la familia Qwen2.5 entrenado por el equipo de Qwen (Alibaba Cloud), con alineamiento por instrucciones del que no se detallan en esta ficha los datos exactos de entrenamiento ni las tecnicas de RLHF/DPO empleadas. La conversion a OpenVINO IR con cuantizacion INT4 simetrica y group size 128 la realiza el equipo de OpenVINO de Intel y se publica como `OpenVINO/Qwen2.5-7B-Instruct-int4-ov`.
 
-El entrenamiento subyacente es el de Qwen2.5-7B-Instruct, que incluye preentrenamiento a gran escala seguido de ajuste supervisado e instrucción alineada; la model card de ZygAI no aporta cifras de tokens, composición del dataset ni detalles sobre RLHF o DPO. El autor declara explícitamente que no pudo realizar ajuste fino por limitaciones de hardware (una portátil con CPU y 16 GB de RAM), por lo que el comportamiento creativo se obtiene mediante prompting: un system message que instruye al modelo a planificar en silencio, mantener consistencia de nombres y hechos, mostrar en lugar de explicar, limitar el reparto a 2-3 personajes y cerrar con una imagen concreta. Los parámetros de muestreo recomendados son temperature 0.8, top_p 0.92, repetition_penalty 1.08 y max_new_tokens 700.
+ZygAI no aplica entrenamiento adicional: los pesos son identicos a la build cuantizada de Intel. Lo unico que modifica el autor es el system prompt por defecto incrustado en `tokenizer_config.json`, `openvino_tokenizer.xml` y `openvino_detokenizer.xml`, con reglas de oficio literario (un protagonista, un deseo claro, un punto de giro, coherencia de nombres y edades, mostrar en lugar de explicar, reparto de 2-3 personajes, cierre en imagen concreta). El autor indica que su despliegue propio anade ademas un relato de ejemplo como turno few-shot, que no se incluye en el repositorio.
 
 ## Capacidades
 
-- Generación de texto y ficción literaria: relatos cortos con título, estructura narrativa planificada y cierre en imagen o acción concreta.
-- Conversación multi-turno en inglés, heredada del ajuste de instrucción de Qwen2.5.
-- Razonamiento y matemáticas básicas: capacidades propias del modelo base, no evaluadas en esta distribución.
-- Generación de código: disponible por herencia de Qwen2.5-7B-Instruct, aunque no es el objetivo del empaquetado.
-- Soporte de tool calling y function calling: presente en el modelo base Qwen2.5, no verificado en el artefacto OpenVINO.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en esta distribución.
-- Multilingüismo: el prompt pide responder en el idioma del usuario, pero la model card declara solo inglés y advierte que el rendimiento decae fuera de esa lengua.
-- Modo thinking, visión y audio: no disponibles.
-- Ejecución en CPU mediante `openvino_genai.LLMPipeline` con dispositivo `"CPU"`.
+- Generacion de texto conversacional y narrativo en ingles, orientada a ficcion breve y relatos cortos.
+- Escritura creativa guiada por system prompt: planificacion implicita, consistencia de personajes y arco narrativo.
+- Comprension de otros idiomas distinta del ingles, con calidad irregular (lituano calificado como "serviceable but ungrammatical at times").
+- Generacion con sampling configurable (temperature, top_p, repetition_penalty, max_new_tokens) mediante `openvino_genai.GenerationConfig`.
+- Uso de system prompt propio: si se pasa un mensaje `system`, se sustituye el prompt creativo por defecto.
+- Ejecucion en CPU o iGPU de Intel mediante `LLMPipeline`.
+- Soporte de tool calling, function calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada (no se documenta en la model card).
 
 ## Casos de uso
 
-- Generación de relatos cortos en local: el modelo produce ficción de 700 tokens con estructura planificada usando el system prompt recomendado, lo que permite iterar sobre borradores literarios en una portátil sin GPU.
-- Prototipado de asistentes creativos: sirve para validar prompts de escritura (reglas de estilo, consistencia de personajes, longitud) antes de invertir en un modelo mayor o en un ajuste fino real.
-- Herramientas de escritura asistida sin conexión: al ejecutarse en CPU con OpenVINO, encaja en aplicaciones de escritorio que deben funcionar offline y sin depender de APIs externas.
-- Generación de variantes narrativas: con temperature 0.8 y top_p 0.92 se pueden producir múltiples versiones de una misma escena para selección editorial posterior.
-- Docencia y experimentación con cuantización: el artefacto INT4 permite medir el impacto de la cuantización OpenVINO sobre la coherencia narrativa frente al modelo en FP16, con una línea de código.
-- Despliegue en hardware Intel de gama baja: un i5-1235U con 16 GB sostiene unas 6 tok/s, suficiente para generación por lotes de textos cortos en segundo plano.
-- Base para experimentos de prompting: dado que no hay ajuste fino, el modelo es un banco de pruebas limpio para evaluar system prompts literarios sin contaminación de pesos.
+- Escritura de ficcion flash en local: generar relatos de menos de 250 palabras con el prompt por defecto, adecuado porque el system prompt incrustado ya impone estructura (protagonista, deseo, giro, cierre concreto) sin configuracion adicional.
+- Asistencia a escritores en portatiles sin GPU: redactar borradores y variaciones de escenas en un Intel Core i5-1235U con unos 8 GB de RAM ocupados, sin depender de servicios en la nube.
+- Prototipado de aplicaciones narrativas offline: integrar `ov_genai.LLMPipeline` en herramientas de escritura o generadores de prompts que deban funcionar sin conexion.
+- Generacion de contenido de ficcion para demos y pruebas: producir textos de relleno coherentes en pipelines de desarrollo donde no se requiere calidad editorial pero si coherencia basica.
+- Experimentacion con cuantizacion INT4: usar el paquete como referencia para medir el impacto de la cuantizacion OpenVINO en calidad de prosa frente al modelo bf16 original.
+- Educacion y talleres de escritura: ejercicios guiados donde el modelo propone aperturas, giros o cierres sobre una premisa dada, con la ventaja de ejecutarse en hardware de aula.
+- Evaluacion comparativa de prompts: banco de pruebas para medir como distintos system prompts afectan a la coherencia y a la repeticion de cliches en un 7B cuantizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una comparación cualitativa con `ZygAI/ZygAI-Creative-1.5B-v2-ov-int4` en cinco prompts, en la que el modelo de 7B produjo historias más coherentes, y una medida de velocidad: aproximadamente 6 tok/s en un Intel i5-1235U con 16 GB de RAM.
+La model card incluye una evaluacion informal sobre cinco prompts en ingles (pareja casada 50 anos, relato sobre el amor, apertura de farero, limpieza del taller de un padre, hermanos distanciados en un funeral), con temperature 0.8, top-p 0.92, repetition penalty 1.08 y ejecucion en CPU.
+
+| Modelo | tok/s | Tiempo medio por relato | Palabras medias | Repeticion de 3-gramas | Cliches por relato |
+|---|---|---|---|---|---|
+| ZygAI-Creative-7B (prompted) | 6,1 | 50 s | 248 | 0,5 % | 0,2 |
+| ZygAI-Creative-1.5B-v2 (LoRA fine-tuned) | 24,1 | 12 s | 249 | 0,4 % | 0,2 |
+
+El autor advierte que estas metricas automaticas no miden calidad: en lectura manual, el 7B es mas coherente (personajes consistentes, arco claro, cierre concreto), mientras que el 1.5B ajustado con LoRA produce prosa sensorial mas vivida pero pierde la trama. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para ejecución en CPU; el repositorio ocupa 4,5 GB, por lo que se recomienda al menos 8 GB de RAM libre para cargar los pesos INT4.
-- GPU recomendadas: no documentadas; el pipeline de referencia usa el dispositivo `"CPU"`. OpenVINO permite también `"GPU"` en iGPU Intel, aunque el autor no reporta cifras.
-- Cabe en GPU de consumo: previsiblemente en tarjetas con 6-8 GB de VRAM en INT4, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: `openvino-genai` (`ov_genai.LLMPipeline`) es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato OpenVINO IR no es directamente compatible con ellos sin conversión.
-- Latencia y throughput: aproximadamente 6 tok/s en CPU Intel i5-1235U con 16 GB; no hay cifras para GPU.
+- VRAM/RAM estimada: unos 8 GB de RAM en CPU para el modelo INT4 de ~4,5 GB mas overhead de ejecucion.
+- Hardware de referencia del autor: Intel Core i5-1235U, con ~6 tok/s en CPU y ~5 tok/s en su iGPU.
+- GPU dedicadas: no se documentan requisitos ni rendimiento en A100, H100 o RTX 4090; el paquete esta pensado para CPU/iGPU Intel.
+- Cabe en equipos de consumo: si, en portatiles Intel con 16 GB de RAM; no se documenta compatibilidad con GPU NVIDIA.
+- Opciones de despliegue: `openvino-genai` (`pip install openvino-genai`) con `LLMPipeline` sobre "CPU" o "GPU"; descarga via `huggingface-cli download`.
+- Latencia y throughput: ~50 s por relato de ~248 palabras en el hardware de referencia; ~6 tok/s en CPU y ~5 tok/s en iGPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZygAI-Creative-7B-ov-int4 | ~7,6B | 32.768 (heredado) | Apache 2.0 | OpenVINO IR INT4 | Sin ajuste fino; comportamiento creativo via system prompt; ~6 tok/s en CPU |
-| Qwen/Qwen2.5-7B-Instruct | ~7,6B | 32.768 | Apache 2.0 | safetensors | Modelo base original; sin cuantización; requiere GPU o CPU con más memoria |
-| OpenVINO/Qwen2.5-7B-Instruct-int4-ov | ~7,6B | 32.768 | Apache 2.0 | OpenVINO IR INT4 | Build INT4 oficial reutilizado por ZygAI; sin prompt creativo |
-| ZygAI/ZygAI-Creative-1.5B-v2-ov-int4 | ~1,5B | No disponible | Apache 2.0 | OpenVINO IR INT4 | Alternativa más pequeña del mismo autor; menos coherente según la model card |
+| ZygAI-Creative-7B-ov-int4 | 7B | no disponible | ~6 tok/s en CPU; 50 s/relato | Apache-2.0 | Hugging Face, formato OpenVINO INT4 |
+| ZygAI-Creative-1.5B-v2-ov-int4 | 1,5B | no disponible | ~24 tok/s en CPU; 12 s/relato | no disponible en la informacion | Hugging Face, formato OpenVINO INT4 |
+| Qwen2.5-7B-Instruct (base) | 7B | no disponible en la informacion | no disponible | Apache-2.0 | Hugging Face, safetensors/bf16 |
+| OpenVINO/Qwen2.5-7B-Instruct-int4-ov | 7B | no disponible | no disponible | Apache-2.0 | Hugging Face, OpenVINO INT4 |
+
+La diferencia practica frente al base y a la build de Intel es el system prompt creativo incrustado y el empaquetado para `openvino-genai`; los pesos y la cuantizacion son los mismos que en la build de Intel.
 
 ## Limitaciones y advertencias
 
-- No hay ajuste fino: el comportamiento creativo depende por completo del system prompt; sin él, el modelo responde con la persona por defecto de la plantilla de chat, que el autor describe como un asistente lituano distinto del deseado.
-- Sesgos: no documentados por el autor; se heredan los del modelo base Qwen2.5-7B-Instruct, sin evaluación específica en esta distribución.
-- Alucinación: el autor advierte que el modelo sigue siendo propenso a clichés ("tears welled up", "found closure", "bittersweet") pese a las instrucciones en contra.
-- Idioma: solo inglés declarado; el prompt pide adaptarse al idioma del usuario, pero el rendimiento fuera del inglés no está garantizado.
-- Contexto: la ventana de 32.768 tokens es la del modelo base y no se verifica en el artefacto OpenVINO; además, la model card no documenta comportamiento en contextos largos.
-- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene verificar las condiciones del modelo base Qwen2.5 y del build OpenVINO de origen.
-- Producción: el rendimiento de ~6 tok/s en CPU limita su uso a generación por lotes o interactiva de baja exigencia; no hay datos de throughput en GPU ni pruebas de carga publicadas.
-- Ecosistema: el formato OpenVINO IR restringe las herramientas de despliegue disponibles en comparación con GGUF o safetensors.
+- No es un modelo especializado: pese al prompt, la prosa puede recurrir a imagenes de stock ("silver wedding rings", "memories and dreams").
+- Riesgo de alucinacion: el autor lo desaconseja para usos factuales o de seguridad critica.
+- La evaluacion se basa en cinco prompts, una muestra muy pequena; los resultados variaran.
+- La cuantizacion a INT4 degrada la calidad respecto al modelo bf16 original.
+- Idioma: optimizado para ingles; otros idiomas, incluido el lituano, presentan errores gramaticales.
+- El comportamiento creativo depende del system prompt incrustado; si se sustituye por uno propio, el modelo se comporta como Qwen2.5-7B-Instruct estandar.
+- El ejemplo few-shot usado en el despliegue del autor no esta incluido en el repositorio, por lo que los resultados pueden diferir de los reportados.
+- Licencia Apache-2.0 permite uso comercial, pero se heredan las limitaciones del modelo base Qwen2.5-7B-Instruct.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ZygAI/ZygAI-Creative-7B-ov-int4
+- Modelo en Hugging Face: https://huggingface.co/ZygAI/ZygAI-Creative-7B-ov-int4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Build OpenVINO INT4 de origen: https://huggingface.co/OpenVINO/Qwen2.5-7B-Instruct-int4-ov
-- Alternativa del mismo autor: https://huggingface.co/ZygAI/ZygAI-Creative-1.5B-v2-ov-int4
-- OpenVINO GenAI (librería de inferencia): no se proporciona enlace en la informacion disponible
+- Build INT4 de OpenVINO: https://huggingface.co/OpenVINO/Qwen2.5-7B-Instruct-int4-ov
+- Modelo hermano 1.5B: https://huggingface.co/ZygAI/ZygAI-Creative-1.5B-v2-ov-int4
+- ZygAI: https://zygai.app
+- Manikineko.nl: https://manikineko.nl
+- ZygHosting: https://zyghosting.online

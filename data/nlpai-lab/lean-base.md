@@ -2,99 +2,98 @@
 
 ## Resumen
 
-LEAN-base es un compresor de contexto extractivo de tipo ligero desarrollado por el laboratorio nlpai-lab para su uso en pipelines de generación aumentada por recuperación (RAG). Se trata de un modelo de 149 millones de parámetros construido sobre el encoder ModernBERT-base, cuyo cometido es decidir, a nivel de frase, qué oraciones de los pasajes recuperados deben conservarse y cuáles descartarse antes de enviar el contexto a un LLM lector. El modelo se presenta en el artículo *LEAN: Lightweight Evidence Extraction for Advanced Context Compression through Goal-aligned Training* (arXiv:2612.03679), aceptado en AAAI 2027.
+LEAN-base es un compresor de contexto extractivo de tipo sentence-level disenado para pipelines de generacion aumentada por recuperacion (RAG). Lo desarrolla el laboratorio nlpai-lab y se presenta en el paper "LEAN: Lightweight Evidence Extraction for Advanced Context Compression through Goal-aligned Training", aceptado en AAAI 2027. Su funcion es reducir el numero de frases que se envian al modelo lector sin perder la evidencia necesaria para responder la pregunta, de modo que el contexto comprimido sea siempre un subconjunto literal del texto recuperado original.
 
-El problema que resuelve es el coste y la latencia asociados a inyectar veinte pasajes recuperados en la ventana de contexto de un LLM: LEAN-base comprime esos veinte pasajes en aproximadamente 20 ms por consulta con solo 0,1B de parámetros, alcanzando un CES de 0,968, el mejor equilibrio calidad-compresión-latencia entre ocho compresores comparados, incluidos varios basados en LLM de 7B. Frente a alternativas generativas que reescriben el contexto, LEAN-base opera de forma puramente extractiva: el contexto comprimido es siempre un subconjunto literal del texto original, lo que elimina el riesgo de introducir contenido alucinado durante la compresión.
+El modelo parte de un encoder ModernBERT-base y anade un pooling de atencion de 8 cabezas y una cabeza de decision keep/drop. Con 149 millones de parametros, procesa cada pasaje en una unica pasada del encoder y decide, frase a frase, si se conserva o se descarta. Segun la model card, comprime los 20 pasajes recuperados en unos 20 ms por consulta y alcanza un CES de 0,968, el mejor equilibrio calidad-compresion-latencia entre ocho compresores comparados, incluidos varios basados en LLM de 7B.
 
-La relevancia actual del modelo radica en que ofrece una alternativa económica y determinista a los compresores basados en LLM grandes para sistemas RAG en producción, con licencia MIT y un coste computacional que permite ejecutarlo en GPU de consumo. Está entrenado exclusivamente en inglés y su arquitectura es un transformer encoder bidireccional con pooling de atención de 8 cabezas y una cabeza de decisión keep/drop.
+La relevancia actual esta en el coste del contexto en RAG: enviar 20 pasajes completos a un lector de 8B o mayor multiplica tokens, latencia y coste por consulta. LEAN-base ofrece una alternativa de 0,1B parametros que se ejecuta en CPU o GPU consumer y que, al ser extractiva, mantiene la trazabilidad de la evidencia conservada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-base) con pooling de atención de 8 cabezas y cabeza de clasificación keep/drop por frase |
+| Arquitectura | Encoder ModernBERT-base con pooling de atencion de 8 cabezas y cabeza de clasificacion keep/drop por frase |
 | Parametros totales | 149.014.272 (0,1B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por entrada (consulta + pasaje) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; soporta carga en bfloat16) |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens por entrada (pregunta + pasaje) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; la model card no detalla cuantizaciones oficiales) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-LEAN-base parte de ModernBERT-base como encoder y añade un mecanismo de pooling de atención de 8 cabezas que agrega las representaciones de los tokens de cada frase, seguido de una cabeza que emite una decisión binaria keep/drop por oración. Cada pasaje se procesa en una única pasada del encoder: la consulta y todas las frases del pasaje se codifican juntas (hasta 512 tokens por entrada), y todas las decisiones de conservación se derivan de esa misma forward pass, lo que explica su baja latencia. El modelo es extractivo a nivel de frase: el contexto comprimido es siempre un subconjunto del texto original, sin reescritura.
+LEAN-base es un transformer encoder basado en ModernBERT-base. Sobre el encoder se anaden dos componentes: un pooling de atencion de 8 cabezas que agrega las representaciones de tokens a nivel de frase, y una cabeza que emite una decision binaria keep/drop por frase. La entrada es un par (pregunta, pasaje) tokenizado hasta 512 tokens, con identificadores de frase que permiten al pooling agrupar tokens por oracion; todas las decisiones de una pasada salen de un unico forward pass por pasaje.
 
-El entrenamiento combina dos fases. Primero, un calentamiento supervisado sobre los hechos de soporte de HotpotQA (dataset `hotpotqa/hotpot_qa`). Después, la política se optimiza con RLOO (REINFORCE leave-one-out) contra un lector congelado Llama-3.1-8B-Instruct, con la recompensa `EM + F1 - F1^2 * (frases conservadas / frases totales)`, que equilibra la retención de calidad de respuesta con la tasa de compresión. Los datos de entrenamiento incluyen también `google-research-datasets/natural_questions`. La segmentación de frases en los datos de entrenamiento se realizó con spaCy `en_core_web_sm`, plegando el título del pasaje en su primera frase con el formato `"{title}\n{sentence}"`.
+El entrenamiento tiene dos fases. Primero, un calentamiento supervisado sobre los hechos de soporte de HotpotQA. Despues, la politica se optimiza con RLOO (REINFORCE leave-one-out) contra un lector congelado Llama-3.1-8B-Instruct, con recompensa `EM + F1 - F1^2 * (frases conservadas / frases totales)`, que premia mantener la calidad de respuesta y penaliza conservar demasiado texto. Los datasets citados son HotpotQA y Natural Questions. El split de frases usado en el entrenamiento fue spaCy `en_core_web_sm`, con el titulo del pasaje plegado en la primera frase con el formato `"{title}\n{sentence}"`. La decodificacion en inferencia es greedy (argmax sobre la cabeza keep/drop).
 
 ## Capacidades
 
-- Compresión extractiva de contexto a nivel de frase: decide qué oraciones de cada pasaje recuperado se conservan y cuáles se descartan.
-- Procesamiento de hasta 20 pasajes recuperados por consulta con una sola pasada del encoder por pasaje.
-- Toma de decisiones de conservación en una única forward pass por (consulta, pasaje), sin generación autoregresiva.
-- Optimización alineada con el lector: la política se entrena contra las respuestas de un lector Llama-3.1-8B-Instruct congelado.
-- Soporte de carga en bfloat16 y de `flash_attention_2` para mejorar el throughput en GPU.
-- Capacidad de batching de pasajes para aumentar el rendimiento.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un componente especializado de compresión, no un modelo generativo.
-- Sin capacidades multimodales ni de audio.
-- Capacidades multilingües limitadas al inglés.
+- Compresion extractiva de contexto a nivel de frase: conserva o descarta oraciones completas de los pasajes recuperados, sin reescribirlas.
+- Decisiones keep/drop en una sola pasada del encoder por pasaje, lo que abarata el coste frente a compresores generativos.
+- Integracion en pipelines RAG: la salida es texto plano con las frases conservadas en su orden original, listo para alimentar al lector.
+- Soporte de lotes (batching) de pasajes en GPU con bfloat16 y FlashAttention 2 para mejorar el throughput.
+- Entrenado contra un lector Llama-3.1-8B-Instruct, por lo que su politica esta alineada con las respuestas de ese lector.
+- No incluye tool calling, function calling, capacidades de agente, vision ni audio: es un componente de compresion, no un modelo generativo.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Compresión de contexto en pipelines RAG de producción: antes de enviar los veinte pasajes recuperados al LLM lector, LEAN-base filtra las frases irrelevantes en unos 20 ms por consulta, reduciendo el número de tokens de entrada y el coste por llamada al LLM sin reescribir el contenido.
-- Reducción de latencia en asistentes de pregunta-respuesta sobre documentación: al recortar el contexto a las frases de evidencia, se acorta el prompt del lector y disminuye el tiempo hasta el primer token, manteniendo la calidad de respuesta medida en NQ, TriviaQA, HotpotQA, 2WikiMultihopQA y MuSiQue.
-- RAG multi-salto sobre corpus enciclopédicos: el modelo está entrenado con hechos de soporte de HotpotQA y Natural Questions, por lo que es adecuado para preguntas que requieren combinar evidencia de varios pasajes, conservando las frases puente necesarias.
-- Despliegue en entornos con GPU de consumo: con 149M de parámetros y carga en bfloat16, cabe en GPUs consumer y permite ejecutar la compresión en la misma máquina que el servicio de recuperación, sin depender de un LLM grande adicional.
-- Control de costes en sistemas de búsqueda aumentada a gran escala: al ser extractivo y determinista, el contexto comprimido es auditable (subconjunto literal del original), lo que facilita la trazabilidad y evita contenido alucinado en la fase de compresión.
-- Preprocesado en pipelines de evaluación o anotación: puede usarse para seleccionar automáticamente las frases de evidencia de un conjunto de pasajes recuperados antes de pasarlos a un anotador humano o a un modelo de evaluación.
+- Compresion de contexto en RAG de atencion al cliente: el modelo recibe la pregunta del usuario y los top-k pasajes recuperados, y descarta las frases irrelevantes antes de enviar el contexto al LLM generador, reduciendo tokens de entrada y coste por consulta.
+- Reduccion de latencia en asistentes documentales: al comprimir 20 pasajes en unos 20 ms por consulta, el cuello de botella pasa al lector, no al preprocesado, lo que permite mantener respuestas interactivas con lectores de 8B.
+- Preprocesado de pipelines de question answering sobre Natural Questions o HotpotQA: el modelo esta entrenado en esos dominios y puede actuar como etapa intermedia entre el retriever y el reader.
+- Control de coste en despliegues con API de LLM de pago: al recortar el contexto, se factura menos por token de entrada sin reentrenar el lector.
+- Investigacion en compresion de contexto: sirve como baseline extractivo ligero (0,1B) frente a compresores basados en LLM de 7B en experimentos de QCE y CES.
+- Filtrado de evidencia trazable: al ser extractivo, cada frase conservada es literal del documento original, lo que facilita auditar que evidencia se uso para responder y citar la fuente.
+- Despliegue en hardware modesto: con 149M parametros cabe en CPU y en GPU consumer, por lo que puede ejecutarse en el mismo nodo que el retriever sin GPU dedicada adicional.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. QCE es la media armónica de la retención de calidad de respuesta y la tasa de compresión; CES añade la latencia de compresión como tercer término. Ambos se promedian macro sobre cinco benchmarks (NQ, TriviaQA, HotpotQA, 2WikiMultihopQA y MuSiQue); mayor es mejor. La latencia es el tiempo de reloj por consulta.
+La model card reporta la evaluacion sobre NQ, TriviaQA, HotpotQA, 2WikiMultihopQA y MuSiQue. QCE es la media armonica de retencion de calidad y tasa de compresion; CES anade la latencia de compresion como tercer termino. Ambos se promedian macro sobre los cinco benchmarks y valores mas altos son mejores. La latencia es el tiempo de pared del compresor por consulta.
 
 | Modelo | Parametros | Latencia (ms) | QCE (EM) | QCE (F1) | CES (EM) | CES (F1) |
 |---|---|---|---|---|---|---|
-| CompAct | 7B | 3.106 | 0,939 | 0,940 | 0,481 | 0,481 |
-| Refiner | 7B | 3.698 | 0,910 | 0,918 | 0,447 | 0,448 |
-| LEAN-base | 0,1B | 20 | no disponible en el extracto | no disponible en el extracto | 0,968 | no disponible en el extracto |
+| CompAct (top-5) | 7B | 3.106 | 0,939 | 0,940 | 0,481 | 0,481 |
+| Refiner (top-5) | 7B | 3.698 | 0,910 | 0,918 | 0,447 | 0,448 |
+| LEAN-base (top-20) | 0,1B | ~20 | no disponible en el extracto | no disponible en el extracto | 0,968 | no disponible en el extracto |
 
-Nota: la model card indica que LEAN-base alcanza un CES de 0,968, el mejor equilibrio entre los ocho compresores comparados, pero el extracto disponible no incluye la fila completa de LEAN-base ni las del resto de comparadores en la tabla de resultados. Los valores de CompAct y Refiner corresponden a la configuración top-5.
+Nota: el extracto de la model card disponible solo incluye las filas de CompAct y Refiner en top-5 y el valor CES (EM) de 0,968 para LEAN-base; el resto de celdas de la tabla original no estan disponibles en la informacion proporcionada. No se han publicado en esta ficha cifras de MMLU, HumanEval o GSM8K porque el modelo no es generativo y la model card no las reporta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,6 GB en precisión completa (fp32) y aproximadamente 0,3 GB en bfloat16, dado el tamaño del repositorio (0,6 GB) y los 149M de parámetros.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en A100, H100, RTX 4090 y GPUs consumer de gama media.
-- Cabe holgadamente en GPU de consumo (por ejemplo, RTX 3060, RTX 4060 o superiores).
-- Opciones de despliegue: la clase del modelo vive en el repositorio GitHub de LEAN (`src.models.compressor.SentenceCompressor`), no en `transformers`; se carga con `from_checkpoint` y se recomienda `torch_dtype=torch.bfloat16` y `attn_implementation="flash_attention_2"` en GPU, con batching de pasajes.
-- Latencia: aproximadamente 20 ms por consulta al comprimir los top-20 pasajes recuperados, según la model card.
-- Throughput: no disponible de forma explícita; se recomienda el batching de pasajes para maximizarlo.
+- VRAM estimada: menos de 1 GB en bfloat16 para los 149M parametros (unos 0,3 GB de pesos mas activaciones); en float32, alrededor de 0,6 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona bien en RTX 3060, RTX 4060, RTX 4090, A100 y H100, aunque para este tamano la GPU no es imprescindible.
+- Cabe en GPU consumer y en CPU: al ser un encoder de 0,1B, puede ejecutarse en CPU con latencias de decenas de milisegundos por pasaje.
+- Opciones de despliegue: el modelo no usa la clase estandar de `transformers`; requiere el repositorio LEAN (`src.models.compressor.SentenceCompressor`) con PyTorch y `transformers`. Para throughput, la model card recomienda cargar con `torch_dtype=torch.bfloat16` y `attn_implementation="flash_attention_2"` en GPU y agrupar pasajes en lotes. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: unos 20 ms por consulta al comprimir los top-20 pasajes, segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Latencia (ms) | CES (EM) | Licencia |
-|---|---|---|---|---|---|
-| LEAN-base | 0,1B | Extractivo, nivel de frase | 20 | 0,968 | MIT |
-| CompAct | 7B | Compresión basada en LLM | 3.106 | 0,481 | no disponible |
-| Refiner | 7B | Compresión basada en LLM | 3.698 | 0,447 | no disponible |
+| Modelo | Parametros | Tipo de compresion | Latencia (ms) | QCE (EM) | CES (EM) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| LEAN-base | 0,1B | Extractiva, sentence-level | ~20 | no disponible | 0,968 | MIT | Hugging Face + GitHub |
+| CompAct | 7B | LLM-based | 3.106 | 0,939 | 0,481 | no disponible | no disponible |
+| Refiner | 7B | LLM-based | 3.698 | 0,910 | 0,447 | no disponible | no disponible |
 
-LEAN-base logra un CES (EM) de 0,968 frente a 0,481 de CompAct y 0,447 de Refiner, con dos órdenes de magnitud menos de latencia y 70 veces menos parámetros. La comparación completa con los ocho compresores del artículo no está disponible en el extracto proporcionado.
+La comparativa se limita a los dos baselines que aparecen en el extracto de la model card. LEAN-base es dos ordenes de magnitud mas pequeno y unas 150 veces mas rapido que los compresores de 7B citados, con un CES (EM) superior segun los datos disponibles. No se dispone de informacion sobre otros compresores extractivos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo está entrenado y evaluado exclusivamente en inglés; su rendimiento en otros idiomas no está caracterizado.
-- Modelo especializado, no generativo: no produce texto, no responde preguntas por sí mismo y no soporta tool calling ni razonamiento multi-step; debe integrarse con un lector LLM.
-- Dependencia del lector: la política se optimizó contra Llama-3.1-8B-Instruct congelado; su comportamiento con otros lectores puede diferir del reportado.
-- Ventana de 512 tokens por (consulta, pasaje): los pasajes más largos deben truncarse o dividirse.
-- Riesgo de descartar evidencia: al ser una decisión binaria por frase, puede eliminar oraciones relevantes en preguntas que requieren matices; el contexto comprimido es un subconjunto del original, lo que evita alucinación en la compresión pero no errores de selección.
-- Integración no estándar: la clase del modelo no está en `transformers` y requiere clonar el repositorio de LEAN y usar su código de tokenización de pasajes.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento (HotpotQA y Natural Questions) para usos derivados.
-- Sin datos publicados sobre sesgos; no se han caracterizado sesgos demográficos o culturales en la información disponible.
+- Solo ingles: el modelo esta entrenado y evaluado en ingles; su uso en castellano u otros idiomas no esta validado.
+- Ventana de 512 tokens por par (pregunta, pasaje): pasajes mas largos deben truncarse o dividirse, lo que puede perder evidencia al final del texto.
+- Es extractivo: no reescribe ni sintetiza; si la evidencia relevante esta repartida en frases que el modelo descarta, el lector no podra recuperarla.
+- Dependencia del lector: la politica se optimizo contra Llama-3.1-8B-Instruct; con otros lectores el equilibrio calidad-compresion puede degradarse.
+- Riesgo de descartar evidencia en preguntas multihop o con contexto ambiguo; la model card no reporta tasas de error por tipo de pregunta.
+- No es un modelo generativo: no responde preguntas por si mismo, no soporta tool calling ni agentes.
+- Requiere codigo externo: la clase `SentenceCompressor` vive en el repositorio GitHub, no en `transformers`, lo que anade dependencia de mantenimiento del repo.
+- Licencia MIT: permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento (HotpotQA y Natural Questions) si se redistribuye el modelo en productos derivados.
+- No se han publicado datos de sesgo, robustez ante dominios fuera de NQ/HotpotQA ni comportamiento con texto adversarial en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nlpai-lab/LEAN-base
 - Repositorio GitHub: https://github.com/dltmddbs100/LEAN
-- Artículo arXiv: https://arxiv.org/abs/2612.03679
+- Paper (arXiv): https://arxiv.org/abs/2612.03679
 - Conferencia AAAI 2027: https://aaai.org/conference/aaai/aaai-27/
 - Modelo base ModernBERT-base: https://huggingface.co/answerdotai/ModernBERT-base
 - Dataset HotpotQA: https://huggingface.co/datasets/hotpotqa/hotpot_qa

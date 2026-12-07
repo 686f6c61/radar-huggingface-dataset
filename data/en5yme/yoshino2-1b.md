@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Yoshino2 1B es un modelo de razonamiento de pequeno tamano desarrollado por el usuario en5yme, obtenido mediante destilacion del estilo de razonamiento de Nemotron Lightning 30B-A3B sobre la arquitectura de MiniCPM5 1B de OpenBMB. El objetivo declarado por el autor es mejorar las capacidades de razonamiento general de un modelo de 1B parametros para llevarlas a dispositivos de borde (edge), manteniendo un tamano manejable para inferencia local.
+Yoshino2 1B es un ajuste fino (fine-tune) de razonamiento sobre el modelo MiniCPM5 1B de OpenBMB, desarrollado por el autor independiente en5yme. El objetivo del proyecto es trasladar el estilo de razonamiento de un modelo profesor de mayor escala (Nemotron Lightning 30B A3B) a una arquitectura compacta de aproximadamente 1.080 millones de parámetros, de modo que un modelo de borde (edge) pueda exhibir cadenas de razonamiento más elaboradas sin requerir hardware de datacenter.
 
-El modelo cuenta con 1.080.632.832 parametros y se distribuye en formato safetensors con licencia MIT en el repositorio de la ficha (aunque el autor advierte que la licencia del modelo base es Apache 2.0 y que el repositorio original de MiniCPM5 1B no incluia fichero de licencia). Esta entrenado exclusivamente en ingles y se presenta como un experimento a pequena escala, no como un modelo listo para produccion.
+El modelo se entrena mediante destilación sobre un conjunto sintético de 10.817 pares pregunta-respuesta (unos 135 MB) generado con un mecanismo de auto-prompt y un framework de destilación propio, seguido de un SFT con LoRA de 3 épocas usando Unsloth. La arquitectura subyacente es la del transformer de MiniCPM5 1B, con licencia MIT para el ajuste y herencia de la licencia Apache 2.0 del modelo base según el autor.
 
-Su relevancia actual radica en el interes por modelos de razonamiento compactos que puedan ejecutarse en hardware de consumo, un segmento donde la oferta de modelos destilados con estilos de razonamiento tipo "thinking" sigue siendo limitada. No obstante, los benchmarks publicados muestran mejoras marginales o mixtas frente al modelo base, por lo que debe evaluarse con cautela.
+Es relevante ahora porque ejemplifica la tendencia de destilar capacidad de razonamiento desde modelos MoE de 30B hacia modelos de ~1B parámetros para despliegue en dispositivos, y porque publica benchmarks comparativos frente al base que permiten evaluar si la destilación aporta mejoras medibles. El autor advierte explícitamente que no es un modelo listo para producción, sino un experimento personal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de MiniCPM5 1B; detalles de atencion no disponibles) |
-| Parametros totales | 1.080.632.832 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (derivada de MiniCPM5 1B) |
+| Parámetros totales | 1.080.632.832 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la ficha principal; existe version GGUF en repositorio separado |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT (fine-tune); modelo base Apache 2.0 segun el autor |
-| Formato de pesos | safetensors (GGUF disponible en repositorio aparte) |
+| Tipos de cuantización | no disponible en la información proporcionada (existe versión GGUF en repo aparte) |
+| Idiomas soportados | en (inglés) |
+| Licencia | MIT (ajuste); Apache 2.0 heredada del modelo base según el autor |
+| Formato de pesos | safetensors (repo de 2,2 GB); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de MiniCPM5 1B de OpenBMB y se entrena mediante SFT con LoRA durante 3 epochs usando el framework Unsloth. El conjunto de datos de entrenamiento es sintetico: 10.817 pares pregunta/respuesta (aproximadamente 135 MB) generados con un mecanismo de auto-prompt y un framework de destilacion propio del autor. El dataset incluye tanto muestras one-shot como muestras de contexto profundo con 4 prompts, y esta publicado como en5yme/Nemotron-Lightning-30B-A3B-Distill.
+El modelo parte de MiniCPM5 1B de OpenBMB, un transformer denso de ~1.080 millones de parámetros. Sobre esa base se aplica destilación de razonamiento desde Nemotron Lightning 30B A3B (un MoE de 30B con ~3B activos), buscando que el modelo pequeño adopte el estilo de salida y las cadenas de razonamiento del profesor. El autor indica que el resultado "parece haber adoptado el estilo de razonamiento y salida del profesor".
 
-La innovacion tecnica principal es la transferencia del estilo de razonamiento del profesor Nemotron Lightning 30B-A3B (un modelo MoE de 30B con 3B activos) a una arquitectura densa de 1B. Segun el autor, el modelo resultante adopta el estilo de razonamiento y de salida del profesor. No se documentan detalles sobre la arquitectura interna de atencion, la composicion exacta del dataset ni si se aplicaron tecnicas adicionales como DPO o RLHF.
+El entrenamiento se realizó en dos fases descritas: generación sintética de 10.817 pares Q/A (~135 MB) mediante auto-prompt y un framework de destilación interno, con muestras de tipo one-shot y de contexto profundo con 4 prompts; y posteriormente SFT con LoRA de 3 épocas usando Unsloth sobre el CSV sintético. No se especifican el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF/DPO. El dataset de destilación está publicado como `en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles, con estilo de salida heredado del profesor Nemotron Lightning.
-- Razonamiento multi-paso con cadenas de pensamiento, segun el autor.
-- Capacidad de manejar contexto profundo en las muestras de entrenamiento (hasta 4 prompts de contexto).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: limitadas al ingles.
-- Vision, audio u otras modalidades: no disponibles.
-- Modo thinking explicito: no confirmado en la informacion proporcionada.
+- Generación de texto y razonamiento en inglés, con estilo de cadena de razonamiento heredado del profesor (etiquetas think según la model card).
+- Razonamiento multi-paso orientado a tareas de sentido común y conocimiento general.
+- Respuesta a preguntas de opción múltiple (evaluado en tinyArc, tinyHellaswag, tinyMMLU, tinyTruthfulQA).
+- Soporte de contexto profundo limitado: el dataset incluye muestras con 4 prompts de contexto, aunque no se documenta la ventana máxima.
+- Capacidades multilingües: solo inglés declarado.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Visión, audio: no disponible (modelo de texto).
 
 ## Casos de uso
 
-- Razonamiento local en dispositivos de borde: con 1B parametros, el modelo puede ejecutarse en portatiles y mini-PC sin GPU dedicada, adecuado para prototipos de asistentes que resuelven problemas logicos o matematicos simples sin conexion.
-- Experimentacion academica con destilacion: sirve como caso de estudio de como transferir estilos de razonamiento de un MoE de 30B a un modelo denso de 1B mediante SFT con LoRA y datos sinteticos.
-- Generacion de explicaciones paso a paso en ingles: util para tareas educativas donde se necesita ver el razonamiento intermedio, aunque con la cautela de que el modelo no es de produccion.
-- Filtrado y clasificacion de texto con razonamiento: el modelo puede clasificar o etiquetar contenido explicando brevemente su decision, aprovechando su estilo de salida razonado.
-- Base para fine-tunes posteriores: al ser un modelo pequeno con licencia MIT en el fine-tune, puede servir como punto de partida para experimentos de ajuste en dominios especificos en ingles.
-- Evaluacion de pipelines de destilacion: util para investigadores que quieran reproducir o comparar el framework de destilacion del autor con otras tecnicas de compresion de conocimiento.
+- Experimentación en investigación sobre destilación: usar el modelo como caso de estudio para medir cuánto razonamiento se transfiere de un MoE de 30B a un denso de 1B, comparando con el base en los mismos benchmarks tiny.
+- Prototipado en dispositivos de borde: al ocupar ~2,2 GB en safetensors (y menos en GGUF cuantizado), puede ejecutarse en portátiles o mini-PC para demos de razonamiento local sin GPU dedicada.
+- Generación de explicaciones razonadas en inglés: útil para producir borradores de soluciones paso a paso en tareas de lógica y sentido común, revisables por un humano.
+- Evaluación comparativa de estilos de razonamiento: comparar las cadenas de salida del modelo con las del profesor Nemotron para estudiar fidelidad de destilación.
+- Filtrado y clasificación con justificación: tareas donde se requiere una breve cadena de razonamiento antes de una etiqueta, en pipelines de bajo coste.
+- Base para nuevos fine-tunes comunitarios: al ser MIT y de tamaño reducido, sirve como punto de partida para ajustes específicos de dominio en inglés.
+- Docencia y demostraciones: ilustrar en clase cómo un modelo de 1B puede adoptar un estilo de razonamiento estructurado tras SFT con LoRA.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (tareas tinyBenchmarks, sin desviacion estandar reportada):
+Resultados publicados en la model card (harness tiny, sin desviación estándar disponible):
 
-| Tarea | Yoshino2 1B | MiniCPM5 1B |
-|---|---|---|
-| tinyArc (25-shot, acc_norm) | 0.4221 | 0.4278 |
-| tinyHellaswag (10-shot, acc_norm) | 0.5092 | 0.5038 |
-| tinyMMLU (0-shot, acc_norm) | 0.5143 | 0.4897 |
-| tinyTruthfulQA (0-shot, acc) | 0.4362 | 0.4199 |
+| Tarea | Yoshino2 1B | MiniCPM5 1B (base) | Delta |
+|---|---|---|---|
+| tinyArc (25-shot, acc_norm) | 0,4221 | 0,4278 | -0,0057 |
+| tinyHellaswag (10-shot, acc_norm) | 0,5092 | 0,5038 | +0,0054 |
+| tinyMMLU (0-shot, acc_norm) | 0,5143 | 0,4897 | +0,0246 |
+| tinyTruthfulQA (0-shot, acc) | 0,4362 | 0,4199 | +0,0163 |
 
-El fine-tune mejora en tinyHellaswag, tinyMMLU y tinyTruthfulQA, pero empeora ligeramente en tinyArc. Las diferencias son pequenas y no se reportan intervalos de confianza, por lo que la significancia estadistica no esta establecida.
+La mejora es modesta y se concentra en MMLU y TruthfulQA; en Arc el ajuste queda ligeramente por debajo del base. No se han publicado resultados en benchmarks estándar completos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,2 GB en FP16 (coincide con el tamano del repo); alrededor de 0,6-0,7 GB en cuantizacion de 4 bits.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien cabe en GPUs integradas y en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM en FP16.
-- Opciones de despliegue: llama.cpp y Ollama mediante la version GGUF publicada en en5yme/Yoshino2-1B-GGUF; vLLM y TGI son viables en FP16 aunque sobredimensionados para este tamano.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en FP16/BF16: ~2,2 GB de pesos más overhead de activaciones y KV cache; en la práctica ~4-6 GB para contexto moderado.
+- Cuantización GGUF (disponible en repo separado): Q8 ~1,1 GB, Q4 ~0,6-0,7 GB, lo que permite ejecución en CPU.
+- GPU recomendadas: cualquier GPU consumer con ≥6 GB (RTX 3060, RTX 4060, RTX 4090) para FP16; A100/H100 no necesarias.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con ≥6 GB; también en Apple Silicon vía Metal.
+- Opciones de despliegue: llama.cpp y Ollama mediante la versión GGUF; vLLM y TGI para el formato safetensors; transformers con Unsloth/PEFT para fine-tuning.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Yoshino2 1B | 1,08B | no disponible | MIT (fine-tune) | Hugging Face (safetensors y GGUF) |
-| MiniCPM5 1B (base) | 1B | no disponible | Apache 2.0 segun el autor | Hugging Face |
-| Yoshino-0.8B | 0,8B | no disponible | no disponible | Hugging Face (GGUF) |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Notas |
+|---|---|---|---|---|---|
+| Yoshino2 1B | ~1,08B | no disponible | MIT (ajuste) / Apache 2.0 (base) | Destilación de razonamiento | Mejora modesta en tinyMMLU y tinyTruthfulQA |
+| MiniCPM5 1B (base) | ~1,08B | no disponible | Apache 2.0 | Modelo generalista | Punto de partida del ajuste; sin estilo de razonamiento destilado |
+| Nemotron Lightning 30B A3B (profesor) | 30B totales / ~3B activos (MoE) | no disponible | no disponible | MoE de razonamiento | Fuente del estilo destilado; requiere hardware muy superior |
 
-No se dispone de datos de benchmarks comparativos con otros modelos destilados de razonamiento de tamano similar en la informacion proporcionada. La comparativa mas directa es con el propio modelo base, cuyos resultados se incluyen en la seccion de benchmarks.
+No se dispone de datos de benchmarks comparables con otras familias de ~1B (p. ej. Qwen o Llama 3.2 1B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el modelo no es un modelo frontier listo para produccion, sino un experimento a pequena escala para uso personal y experimental.
-- Entrenado unicamente en ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Riesgo de alucinacion inherente a un modelo de 1B con datos de entrenamiento sinteticos; el estilo de razonamiento del profesor no garantiza correccion factual.
-- Posible contaminacion o sesgo derivado de los datos sinteticos generados por auto-prompt, sin documentacion sobre filtrado o diversidad del dataset.
-- Ambiguedad de licencia: el autor indica que el fine-tune es MIT, pero el modelo base es Apache 2.0 y el repositorio original no incluia fichero de licencia; conviene verificar la procedencia antes de un uso comercial.
-- Sin soporte documentado de tool calling, agentes ni multimodalidad, lo que limita su uso en pipelines complejos.
-- Longitud de contexto no documentada; no se recomienda para tareas que requieran ventanas largas sin verificacion previa.
-- Metricas de benchmarks sin intervalos de confianza y con diferencias minimas frente al base; las mejoras no estan estadisticamente contrastadas.
+- El autor declara explícitamente que no es un modelo listo para producción y que está pensado para uso experimental y personal.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- Riesgo de alucinación elevado por su tamaño y por el entrenamiento sobre datos sintéticos generados automáticamente.
+- Sesgos potenciales heredados del modelo base y del profesor, no auditados en la model card.
+- Las mejoras en benchmarks son marginales y algunas negativas (tinyArc), por lo que no debe asumirse una superioridad general frente al base.
+- Ambigüedad de licencia: el autor indica que el ajuste es MIT pero que la licencia Apache 2.0 del base no está incluida en el repo; conviene verificar los términos antes de uso comercial.
+- Longitud de contexto no documentada; no se recomienda asumir ventanas largas.
+- Sin soporte documentado de tool calling ni de flujos de agentes.
+- El dataset de destilación es sintético y de tamaño reducido (~10.817 pares), lo que limita la cobertura de dominios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/en5yme/Yoshino2-1B
-- Version GGUF: https://huggingface.co/en5yme/Yoshino2-1B-GGUF
-- Dataset de destilacion: https://huggingface.co/datasets/en5yme/Nemotron-Lightning-30B-A3B-Distill
+- Versión GGUF: https://huggingface.co/en5yme/Yoshino2-1B-GGUF
+- Dataset de destilación: https://huggingface.co/datasets/en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
-- Perfil del autor: https://huggingface.co/en5yme
-- Modelos del autor: https://huggingface.co/en5yme/models

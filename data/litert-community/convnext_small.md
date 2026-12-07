@@ -2,100 +2,95 @@
 
 ## Resumen
 
-ConvNeXt Small es un modelo de clasificación de imágenes de tipo red neuronal puramente convolucional (CNN) desarrollado originalmente por Zhuang Liu, Hanzi Mao, Chao-Yuan Wu, Christoph Feichtenhofer, Trevor Darrell y Saining Xie, y publicado en el artículo "A ConvNet for the 2020s" (arXiv:2201.03545). Esta ficha concreta corresponde a la conversión a formato TensorFlow Lite publicada por la comunidad `litert-community`, que adapta los pesos originales de PyTorch Vision para su ejecución en el runtime LiteRT (anteriormente TensorFlow Lite).
+ConvNeXt Small es una red neuronal convolucional (CNN) pura de tipo backbone para clasificación de imágenes, publicada originalmente por Zhuang Liu, Hanzi Mao, Chao-Yuan Wu, Christoph Feichtenhofer, Trevor Darrell y Saining Xie en el paper "A ConvNet for the 2020s" (2022). Este repositorio concreto, `litert-community/convnext_small`, es una conversión del checkpoint original de PyTorch Vision al formato LiteRT/TFLite, mantenida por el colectivo litert-community, pensada para despliegue en dispositivos con recursos limitados.
 
-El modelo resuelve el problema de clasificación de imágenes en 1.000 categorías de ImageNet-1K y se posiciona como una alternativa "modernizada" a ResNet: adopta decisiones de diseño propias de los Vision Transformers (convoluciones depthwise de 7x7, cuellos de botella invertidos y un número reducido de capas de activación y normalización) manteniendo la eficiencia de una CNN pura. Con aproximadamente 50 millones de parámetros y 8,7 GFLOPs, compite en precisión y throughput con Swin-T en tareas generales de visión.
+El modelo resuelve el problema de clasificación de imágenes en 1.000 categorías de ImageNet-1K con un rendimiento cercano al de los Vision Transformers de su generación, pero manteniendo la eficiencia de una CNN. Con aproximadamente 50,2 millones de parámetros y 8,7 GFLOPs, se posiciona como una alternativa modernizada a ResNet que compite con Swin-T en precisión y throughput.
 
-Su relevancia actual radica en el formato de despliegue: al estar empaquetado como `.tflite` para LiteRT, permite ejecutar un backbone de visión de alto rendimiento en dispositivos con recursos limitados (móvil, edge, navegador) sin necesidad de un stack de PyTorch, lo que facilita su integración en aplicaciones de inferencia en local.
+La relevancia actual de esta ficha reside en su formato: frente a los pesos PyTorch habituales, aquí se distribuye un artefacto `.tflite` ejecutable con `ai-edge-litert`, lo que facilita la inferencia en móviles, edge devices y entornos embebidos sin necesidad de un runtime de PyTorch. No es un modelo generativo ni multimodal: es un clasificador discriminativo de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt (CNN pura con diseño inspirado en Transformers) |
-| Parámetros totales | 50.223.688 (~50M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 224x224 píxeles) |
-| Tipos de cuantización | no disponible (el repo publica pesos en formato TFLite; no se detallan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; las etiquetas de salida son las 1.000 clases de ImageNet-1K) |
+| Arquitectura | CNN (ConvNeXt, familia de transformers modernizados con convoluciones) |
+| Parametros totales | 50.223.688 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224x224 px) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (se distribuye un `.tflite` de precisión completa; el ecosistema LiteRT admite cuantización post-entrenamiento, pero no se declara en la model card) |
+| Idiomas soportados | no aplica (clasificación de imágenes, etiquetas en inglés de ImageNet-1K) |
 | Licencia | no disponible (la model card remite a las licencias de PyTorch Vision y del dataset de entrenamiento) |
 | Formato de pesos | TFLite (`.tflite`), ejecutable con `ai-edge-litert` |
-| Cómputo | 8,7 GFLOPs |
-| Tamaño del repo | 0,4 GB |
-| Entrada | imagen RGB 224x224, normalizada con media [0.485, 0.456, 0.406] y desviación [0.229, 0.224, 0.225] |
 
 ## Arquitectura y entrenamiento
 
-ConvNeXt Small es una red convolucional pura que moderniza el diseño de ResNet incorporando elementos habituales en los Vision Transformers: kernels depthwise de 7x7, proporción de expansión invertida en los bloques (ratio 4), uso de GELU en lugar de ReLU, LayerNorm en lugar de BatchNorm, y una etapa de downsample con capas separadas. El resultado es una arquitectura con una escalabilidad y un rendimiento por FLOP superiores a los de las CNN clásicas, sin depender de mecanismos de atención.
+ConvNeXt Small adopta decisiones de diseño propias de los Vision Transformers trasladadas al dominio convolucional: convoluciones depthwise de 7x7, bottlenecks invertidos, menos capas de activación y normalización, y un macro-diseño en cuatro etapas con proporciones de canales 96/192/384/768. El resultado es una CNN pura que escala de forma más favorable que ResNet y que, según el paper original, alcanza precisión comparable a Swin-T con mayor throughput.
 
-Los pesos publicados en este repositorio se han convertido desde un checkpoint de PyTorch Vision; el modelo original fue entrenado sobre ImageNet-1K. La model card no detalla el número de tokens/imágenes de entrenamiento, la composición exacta del dataset más allá de ImageNet-1K, ni si se aplicaron técnicas de ajuste fino adicionales (RLHF/DPO no aplican a un modelo de visión). Tampoco se documenta el proceso de conversión a TFLite ni posibles pérdidas de precisión asociadas a la misma.
+El entrenamiento se realizó sobre ImageNet-1K (split de validación para las métricas reportadas) siguiendo la receta del paper "A ConvNet for the 2020s". No se documenta en la model card el número exacto de tokens/imágenes vistas, la composición del dataset más allá de ImageNet-1K, ni si hubo etapas de RLHF/DPO (no aplicables a un clasificador). La conversión a LiteRT se hizo desde el checkpoint preentrenado de PyTorch Vision, por lo que el modelo hereda las limitaciones y sesgos de ese origen.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 categorías de ImageNet-1K (single-label, top-1 y top-5).
-- Extracción de características visuales de propósito general (backbone convolucional reutilizable para tareas downstream).
-- Inferencia en dispositivos edge y móviles mediante el runtime LiteRT (`ai-edge-litert`).
-- Ejecución sin dependencias de PyTorch: solo requiere NumPy, Pillow, `huggingface_hub` y `ai-edge-litert`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de capacidades multilingües ni de modalidades distintas de la imagen.
-- No incluye modo "thinking", visión generativa, audio ni otras capacidades especiales.
+- Clasificación de imágenes en las 1.000 clases de ImageNet-1K (top-1 y top-5).
+- Extracción de características visuales de propósito general (backbone reutilizable para tareas downstream como detección o segmentación, aunque este repo solo expone la cabeza de clasificación).
+- Inferencia en dispositivos edge mediante LiteRT/TFLite, sin dependencia de PyTorch.
+- Preprocesado documentado: redimensionado bilineal a lado corto 230 px, recorte central 224x224 y normalización con medias/desviaciones estándar de ImageNet.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente discriminativo.
+- No soporta modo thinking, visión generativa, audio ni diálogo multilingüe.
 
 ## Casos de uso
 
-- Clasificación de imágenes en aplicaciones móviles: el formato TFLite y los ~50M de parámetros permiten ejecutar la inferencia en el propio dispositivo sin enviar imágenes a un servidor, reduciendo latencia y preservando la privacidad.
-- Moderación de contenido visual en el edge: el modelo puede etiquetar imágenes entrantes en tiempo real en pasarelas o dispositivos intermedios para filtrar categorías sensibles antes de su procesado posterior.
-- Etiquetado automático de catálogos de producto: usar las 1.000 clases de ImageNet como taxonomía aproximada para preclasificar imágenes de inventario y reducir la carga de anotación manual.
-- Backbone para transfer learning: congelar o afinar las capas convolucionales para tareas de visión específicas (detección, segmentación, clasificación fine-grained) cuando se busca una CNN eficiente y bien documentada.
-- Sistemas de visión embebidos en robótica o IoT: los 8,7 GFLOPs y el formato TFLite permiten integrar el modelo en dispositivos con presupuesto energético y de cómputo limitado.
-- Preprocesado en pipelines de datos: clasificación rápida de grandes volúmenes de imágenes para enrutarlas a modelos más costosos solo cuando corresponda a una categoría relevante.
-- Aplicaciones web en el navegador: mediante runtimes compatibles con TFLite/WASM se puede desplegar la clasificación del lado del cliente sin backend.
+- Clasificación de imágenes en aplicaciones móviles: el artefacto `.tflite` se integra con `ai-edge-litert` en Android/iOS, permitiendo etiquetar fotos en el propio dispositivo sin enviar datos a la nube, con un modelo de ~50 M de parámetros y 8,7 GFLOPs por inferencia.
+- Moderación de contenido visual en edge: filtrado previo de imágenes en gateways o cámaras IP para descartar categorías irrelevantes antes de un análisis más costoso en servidor, aprovechando la baja latencia de una CNN pequeña.
+- Etiquetado automático de catálogos de producto: clasificación de fotos de inventario en categorías genéricas de ImageNet como paso de triaje, combinable después con un clasificador específico del dominio.
+- Preprocesado en pipelines de visión por computador: uso del backbone ConvNeXt Small como extractor de features congelado para tareas downstream (detección, recuperación por similitud) cuando se necesita un modelo ligero y bien validado.
+- Prototipado rápido de sistemas de clasificación: al estar disponible en formato TFLite con un script de inferencia mínimo, sirve para validar la viabilidad de un producto de visión antes de invertir en un modelo propio.
+- Investigación en eficiencia de modelos: referencia reproducible para comparar CNNs modernizadas frente a ViTs en términos de precisión/FLOPs y para estudiar el impacto de la conversión a LiteRT en la precisión final.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| ImageNet-1k (validation) | Top-1 Accuracy (Full Precision) | 0,8356 (83,56 %) |
-| ImageNet-1k (validation) | Top-5 Accuracy (Full Precision) | 0,9666 (96,66 %) |
+| ImageNet-1K (validation) | Top-1 Accuracy (precisión completa) | 0,8356 |
+| ImageNet-1K (validation) | Top-5 Accuracy (precisión completa) | 0,9666 |
 
-La model card original de PyTorch Vision reporta para el mismo modelo acc@1 = 83,616 % y acc@5 = 96,65 %, coherentes con los valores anteriores. No se han publicado en la información disponible resultados de throughput, latencia ni precisión tras la conversión a TFLite.
+La model card original de PyTorch Vision reporta acc@1 de 83,616 % y acc@5 de 96,65 %, coherentes con los valores anteriores. No se han publicado en la información disponible resultados comparativos adicionales (por ejemplo, throughput medido en LiteRT ni precisión tras cuantización).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~50M de parámetros en fp32 el peso ronda los 200 MB, y el repo completo ocupa 0,4 GB.
-- GPU recomendadas: no se especifican; al ser un modelo TFLite orientado a edge, el objetivo principal son CPU, GPU integradas, NPU móviles y aceleradores LiteRT.
-- ¿Cabe en GPU de consumo? Sí, con amplio margen en cualquier GPU consumer moderna (RTX 3060 o superior); el cuello de botella no es la memoria sino el runtime LiteRT.
-- Opciones de despliegue: `ai-edge-litert` (Python, Android, iOS), TensorFlow Lite, y runtimes compatibles con TFLite. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al ser un modelo de ~50 M de parámetros, los pesos en FP32 ocupan aproximadamente 200 MB; en FP16, unos 100 MB; una cuantización INT8 (no distribuida en este repo) reduciría a ~50 MB.
+- GPU recomendadas: cualquier GPU moderna es suficiente; para lotes grandes se recomienda A100 o H100, aunque el modelo está pensado para CPU/NPU en edge.
+- Cabe en GPU de consumo: sí, en cualquier RTX (incluso series 20xx en adelante) y en iGPUs; también en móviles y SBCs compatibles con LiteRT.
+- Opciones de despliegue: `ai-edge-litert` (documentado en la model card), TFLite runtime, y conversión a otros runtimes si se dispone del grafo. No se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerá del hardware y del backend LiteRT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cómputo | Top-1 ImageNet-1K | Licencia | Formato |
+| Modelo | Parametros | Contexto/entrada | Top-1 ImageNet-1K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ConvNeXt Small (esta ficha) | ~50M | 8,7 GFLOPs | 83,56 % | no disponible | TFLite |
-| ConvNeXt Tiny | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
-| Swin-T | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
-| ResNet-50 | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
+| ConvNeXt Small (este repo) | ~50,2 M | 224x224 px | 83,56 % (declarado) | no disponible | Hugging Face (TFLite) |
+| ConvNeXt Tiny | ~28,6 M | 224x224 px | ~82,1 % (paper original) | no disponible | Hugging Face / PyTorch Vision |
+| Swin-T | ~28,3 M | 224x224 px | ~81,3 % (paper original) | no disponible | Hugging Face / timm |
+| ResNet-50 | ~25,6 M | 224x224 px | ~76,1 % (referencia clásica) | no disponible | Hugging Face / PyTorch Vision |
 
-La model card indica que ConvNeXt Small compite favorablemente con Swin-T en precisión y throughput, pero no se aportan cifras comparativas concretas en la información disponible.
+Los valores de los modelos alternativos provienen de sus respectivos papers y pueden variar según la receta de entrenamiento; se incluyen como referencia orientativa. No se dispone de comparativas de throughput en LiteRT en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificación cerrada: solo predice entre las 1.000 clases de ImageNet-1K; no generaliza a categorías fuera de esa taxonomía.
-- Licencia no especificada: la model card remite a las condiciones de PyTorch Vision y del dataset de entrenamiento, por lo que el uso comercial requiere verificación legal independiente.
-- Sesgos heredados de ImageNet-1K: la distribución del dataset condiciona el rendimiento en dominios alejados (imágenes médicas, satelitales, industriales) y puede reflejar sesgos de representación.
-- Riesgo de alucinación en sentido figurado: el modelo siempre devolverá una de las 1.000 clases, incluso ante imágenes sin relación, sin señal de confianza calibrada más allá del softmax.
-- No se documenta el impacto de la conversión a TFLite sobre la precisión; los valores reportados corresponden a "Full Precision" y podrían no coincidir con variantes cuantizadas.
-- Sin soporte de texto, audio ni multimodalidad; no es adecuado para tareas generativas.
-- Repositorio de comunidad: 48 descargas y 1 like en el momento de la consulta, lo que implica poca validación externa.
-- No se especifican requisitos de preprocesado más allá del resize a 230 px con recorte central a 224 px ni tolerancias a otras resoluciones.
+- Modelo puramente discriminativo: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- Restringido a las 1.000 clases de ImageNet-1K; cualquier uso fuera de ese vocabulario requiere reentrenamiento o adaptación de la cabeza.
+- Riesgo de sesgos heredados de ImageNet-1K: desequilibrios de representación por clase, geografía y demografía que pueden traducirse en errores sistemáticos.
+- Riesgo de alucinación en sentido estricto no aplica, pero sí de clasificaciones erróneas con alta confianza en imágenes fuera de distribución.
+- La licencia no está declarada explícitamente en el repositorio; la model card remite a las licencias de PyTorch Vision y del dataset, por lo que el uso comercial requiere verificación legal por parte del usuario.
+- El artefacto es un `.tflite` de precisión completa; no se documenta si la conversión introduce degradación respecto al checkpoint original, aunque las métricas declaradas coinciden con las de PyTorch Vision.
+- No se documentan limitaciones específicas de idioma porque el modelo no procesa texto; las etiquetas de salida están en inglés.
+- Para producción en edge conviene validar el rendimiento real en el hardware objetivo, ya que no se publican cifras de latencia ni throughput.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/convnext_small
+- Repositorio Hugging Face: https://huggingface.co/litert-community/convnext_small
 - Paper original "A ConvNet for the 2020s": https://arxiv.org/abs/2201.03545
-- Repositorio oficial de ConvNeXt (Facebook Research): no disponible en la información proporcionada
-- Pesos originales en PyTorch Vision: no disponible como enlace directo en la información proporcionada
-- Runtime LiteRT (`ai-edge-litert`): no disponible como enlace directo en la información proporcionada
-- Etiquetas ImageNet-1K (`huggingface/label-files`): https://huggingface.co/datasets/huggingface/label-files
+- PyTorch Vision (origen del checkpoint): https://github.com/pytorch/vision
+- LiteRT / ai-edge-litert: https://github.com/google-ai-edge/LiteRT
+- Etiquetas ImageNet-1K: https://huggingface.co/datasets/huggingface/label-files
+- Dataset ImageNet-1K: https://huggingface.co/datasets/imagenet-1k

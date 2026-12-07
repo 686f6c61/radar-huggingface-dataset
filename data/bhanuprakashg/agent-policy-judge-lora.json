@@ -5,7 +5,7 @@
   "author": "bhanuprakashg",
   "url": "https://huggingface.co/bhanuprakashg/agent-policy-judge-lora",
   "created_at": "2026-12-06T01:43:10.000Z",
-  "updated_at": "2026-12-06T03:47:40.000Z",
+  "updated_at": "2026-12-06T09:01:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

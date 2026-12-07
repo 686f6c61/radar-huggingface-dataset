@@ -2,105 +2,106 @@
 
 ## Resumen
 
-LSLM beta (Logical Small Language Model) es un adaptador LoRA publicado por el usuario NoMusic que convierte IBM Granite 4.2 3B en un asistente especializado en recuperación aumentada (RAG) con citación obligatoria. La idea central es que el modelo no memorice hechos, sino que aprenda a consultarlos en "packs de conocimiento" locales e intercambiables mediante la herramienta `search_knowledge`, respondiendo únicamente a partir de los pasajes recuperados y citando cada dato con la etiqueta `[n]`.
+LSLM beta (Logical Small Language Model) es un adaptador LoRA desarrollado por NoMusic que transforma el modelo IBM Granite 4.2 3B en un asistente orientado a recuperacion aumentada (RAG) y uso de herramientas. La idea central es que el modelo no memorice hechos, sino que los busque en "packs de conocimiento" en disco intercambiables mediante una herramienta `search_knowledge`, responda unicamente a partir de los pasajes recuperados y cite cada afirmacion con `[n]`. El adaptador ensena al modelo a buscar antes de responder, a admitir cuando los packs no contienen la informacion y a responder en ingles claro independientemente del idioma de la pregunta.
 
-El adaptador es deliberadamente pequeño: 31,1 millones de parámetros entrenables sobre una base de 3B, con un repositorio de 0,2 GB. Se distribuye en dos formatos, safetensors para PEFT/transformers y GGUF para llama.cpp, lo que permite ejecutarlo en hardware de consumo. Según el autor, el modelo LSLM propio (entrenado desde cero para lenguaje y lógica) está en desarrollo y sustituirá a Granite manteniendo la app y los packs.
+El repositorio contiene unicamente el adaptador (31,1 millones de parametros en safetensors), no el modelo completo. Se distribuye en dos formatos: pesos PEFT para transformers sobre `ibm-granite/granite-4.2-3b` y un fichero GGUF (`lslm-lora-v1.gguf`) para cargar como LoRA en llama.cpp junto al modelo base cuantizado. El autor publica una hoja de ruta hacia un modelo propio entrenado desde cero (LSLM 1 de ~250M, LSLM 4 de ~3B), pero esta beta depende enteramente de Granite.
 
-La relevancia actual está en su enfoque: en lugar de competir en conocimiento paramétrico, el adaptador entrena el comportamiento de "buscar primero, citar siempre y admitir cuando no hay respuesta". En la evaluación del autor sobre 150 conversaciones retenidas, la precisión global pasa del 72 % (base) al 92 % (con adaptador) en llama.cpp con cuantización Q4_K_M.
+La relevancia actual es practica: demuestra que un ajuste fino pequeno (rango 16, 1.800 conversaciones generadas, 11 horas en un MacBook Air M4) puede convertir un modelo generalista de 3B en un asistente RAG con citas verificables y comportamiento disciplinado ante preguntas sin respuesta en la base documental, un patron muy demandado en despliegues empresariales con conocimiento privado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer denso (IBM Granite 4.2 3B) |
-| Parametros totales | 31.129.600 (adaptador); base de 3B |
+| Arquitectura | LoRA sobre transformer decoder (IBM Granite 4.2 3B) |
+| Parametros totales | 31.129.600 (adaptador); modelo base ~3B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 3.072 tokens en entrenamiento; contexto nativo de la base no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (usada en la evaluacion); safetensors en bf16 para PEFT |
-| Idiomas soportados | ingles (entrada en otros idiomas, respuesta en ingles) |
+| Longitud de contexto | no disponible en la model card; entrenamiento con secuencias de hasta 3.072 tokens |
+| Tipos de cuantizacion | GGUF Q4_K_M documentado para el base; el adaptador se aplica como LoRA GGUF |
+| Idiomas soportados | Ingles (el modelo responde en ingles aunque la pregunta sea en otro idioma) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (PEFT) y GGUF (LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 32 y dropout 0,05 aplicado sobre todas las proyecciones de atención y MLP del modelo base (`q/k/v/o_proj`, `gate/up/down_proj`). El entrenamiento usó 1.800 conversaciones generadas con llamadas reales a herramientas y resultados de búsqueda extraídos del pack de Simple English Wikipedia: hechos, pasajes contrafactuales editados, preguntas sin respuesta, segundas búsquedas, seguimientos, resúmenes de tema, tareas, charla trivial y preguntas en otros idiomas.
+El adaptador es un LoRA de rango 16 y alpha 32 con dropout 0,05 aplicado a todas las proyecciones de atencion y MLP del modelo base (`q/k/v/o_proj`, `gate/up/down_proj`). No modifica la arquitectura subyacente de Granite 4.2 3B; solo anade matrices de bajo rango entrenables. El entrenamiento se realizo con 1.800 conversaciones generadas que incluyen llamadas reales a herramientas y resultados de busqueda extraidos del pack de Wikipedia en ingles simple: hechos, pasajes contrafactuales editados, preguntas sin respuesta, busquedas secundarias, preguntas de seguimiento, resumenes de tema, tareas de resumen y reescritura, charla trivial y preguntas en otros idiomas.
 
-La configuración fue de 1 época, 224 pasos, batch efectivo 8, learning rate 1e-4 con decaimiento coseno, secuencias de hasta 3.072 tokens y bf16, con pérdida calculada solo sobre los tokens que el modelo debe escribir. El entrenamiento se realizó en un MacBook Air M4 de 16 GB con PyTorch sobre Apple Silicon durante unas 11 horas. La pérdida de evaluación en el conjunto retenido bajó de 1,07 a 0,039. No se menciona RLHF ni DPO.
+Detalles del proceso: una epoca, 224 pasos, batch efectivo de 8, learning rate 1e-4 con decaimiento coseno, secuencias de hasta 3.072 tokens y precision bf16. La perdida se calcula solo sobre los tokens que el modelo debe generar, no sobre el contexto de entrada. El entrenamiento se ejecuto en un MacBook Air M4 con 16 GB de RAM usando PyTorch sobre Apple Silicon durante aproximadamente 11 horas. La perdida de evaluacion en el conjunto reservado bajo de 1,07 a 0,039. La innovacion principal no es arquitectonica sino de comportamiento: forzar el patron "buscar primero, citar siempre, admitir ignorancia".
 
 ## Capacidades
 
-- Generación de texto con recuperación obligatoria: las preguntas factuales se dirigen a la herramienta `search_knowledge` antes de responder.
-- Citación sistemática: cada hecho va acompañado de `[n]` apuntando al pasaje de origen.
-- Abstención controlada: cuando los packs no contienen la respuesta, el modelo lo declara en lugar de inventar.
-- Reintento de búsqueda con otras palabras clave si los primeros resultados son insuficientes.
-- Gestión de preguntas de seguimiento manteniendo el hilo de la conversación.
-- Tareas simples sin búsqueda: resumir, reescribir y matemáticas sencillas.
-- Charla trivial sin activar herramientas.
-- Comprensión multilingüe de entrada con respuesta siempre en inglés.
-- Integración con tool calling en llama.cpp mediante el adaptador GGUF.
+- Generacion de texto con recuperacion aumentada: busca en packs de conocimiento en disco antes de responder a preguntas factuales.
+- Citacion de cada hecho con marcadores `[n]` que apuntan al pasaje de origen.
+- Uso de herramientas (tool calling) mediante la herramienta `search_knowledge`.
+- Busqueda iterativa: reformula palabras clave y realiza una segunda busqueda cuando los primeros resultados no bastan.
+- Manejo de preguntas de seguimiento manteniendo el contexto de la conversacion.
+- Tareas simples sin busqueda: resumen, reescritura y charla trivial.
+- Respuesta en ingles claro sea cual sea el idioma de la pregunta.
+- Reconocimiento de ausencia de informacion: indica que los packs no contienen la respuesta en lugar de inventarla.
+- Capacidad multilingue de entrada limitada: comprende preguntas en otros idiomas pero responde en ingles.
 
 ## Casos de uso
 
-- Asistente documental con trazabilidad: desplegado sobre un pack de manuales internos, el modelo responde citando el pasaje exacto, lo que permite auditar cada afirmación en entornos regulados.
-- Atención al cliente sobre base de conocimiento: al responder solo desde los packs habilitados y admitir cuando no hay cobertura, reduce respuestas inventadas en consultas de producto o políticas.
-- Base para pipelines RAG propios: el adaptador enseña el patrón "buscar, citar, abstenerse", que puede reutilizarse con packs intercambiables sin reentrenar el modelo.
-- Verificación de contradicciones: en la evaluación, el caso "el pack contradice la memoria del modelo" mejora del 71 % al 88 %, útil para sistemas donde la fuente documental debe prevalecer sobre el conocimiento paramétrico.
-- Despliegue en hardware de consumo: el adaptador GGUF sobre Granite 4.2 3B Q4_K_M cabe en equipos modestos; el autor lo entrenó en un MacBook Air M4 de 16 GB, lo que facilita prototipos locales sin GPU dedicada.
-- Asistente de consulta sobre Wikipedia en inglés simple: el pack de entrenamiento procede de Simple English Wikipedia, adecuado para prototipos educativos o de investigación.
-- Resumen y reescritura de pasajes recuperados: las tareas sin búsqueda suben del 36 % al 93 %, útil para postprocesar documentos antes de mostrarlos al usuario.
+- Atencion al cliente con base documental propia: el modelo consulta el pack de manuales o FAQ de la empresa y responde citando el pasaje exacto, lo que permite auditar cada respuesta y reduce las alucinaciones en consultas de producto.
+- Asistente interno sobre documentacion tecnica: desplegado con llama.cpp y un pack de wiki interna, responde preguntas de procedimientos citando la fuente, util para equipos de soporte y operaciones.
+- Sistemas RAG con requisito de trazabilidad: en entornos donde cada afirmacion debe ser verificable (legal, sanitario, compliance), el patron de citacion `[n]` permite enlazar la respuesta al documento original.
+- Sustitucion de conocimiento sin reentrenar: al ser los packs ficheros en disco intercambiables, se puede actualizar la base de conocimiento sin tocar el modelo, ideal para catalogos o normativas que cambian con frecuencia.
+- Prototipado rapido en hardware modesto: el adaptador GGUF se carga con llama.cpp sobre el base Q4_K_M en equipos de consumo, lo que permite validar un asistente RAG documental sin infraestructura GPU dedicada.
+- Deteccion de vacios de conocimiento: cuando el modelo responde "no esta en los packs", el equipo puede identificar lagunas en la documentacion y ampliar el pack correspondiente.
+- Asistente de resumen y reescritura sobre material recuperado: para condensar pasajes largos o reformular respuestas a partir de la documentacion encontrada.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre 150 conversaciones retenidas, base Granite frente a Granite + adaptador, mismos prompts y herramientas, llama.cpp con Q4_K_M:
+Evaluacion con 150 conversaciones reservadas (no usadas en entrenamiento), comparando Granite base frente a Granite + adaptador LSLM con los mismos prompts y herramientas (llama.cpp, Q4_K_M):
 
-| Tipo | n | Base | LSLM beta |
+| Tipo de prueba | n | Base | LSLM beta |
 |---|---|---|---|
-| Hechos del pack | 75 | 80 % | 95 % |
-| El pack contradice la memoria del modelo | 17 | 71 % | 88 % |
-| Requiere segunda búsqueda | 10 | 0 % | 60 % |
-| Tareas (resumir, reescribir, matemáticas simples) | 14 | 36 % | 93 % |
-| Resumen de un tema | 2 | 0 % | 100 % |
-| Pregunta en otro idioma, respuesta en inglés | 9 | 89 % | 100 % |
-| Preguntas de seguimiento | 4 | 100 % | 100 % |
-| Charla trivial | 5 | 100 % | 100 % |
-| "No está en los packs" | 14 | 100 % | 93 % |
-| Total | 150 | 72 % | 92 % |
+| Hechos del pack | 75 | 80% | 95% |
+| Pack contradice la memoria del modelo | 17 | 71% | 88% |
+| Requiere segunda busqueda | 10 | 0% | 60% |
+| Tareas (resumen, reescritura, matematicas simples) | 14 | 36% | 93% |
+| Vision general de un tema | 2 | 0% | 100% |
+| Pregunta en otro idioma, respuesta en ingles | 9 | 89% | 100% |
+| Preguntas de seguimiento | 4 | 100% | 100% |
+| Charla trivial | 5 | 100% | 100% |
+| "No esta en los packs" | 14 | 100% | 93% |
+| Total | 150 | 72% | 92% |
 
-Con el adaptador, todas las respuestas factuales llevan cita (en la base, el 95 %). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Con el adaptador, el 100% de las respuestas factuales llevan cita (frente al 95% del base) y el modelo deja de describir su proceso de busqueda. La perdida de evaluacion reservada paso de 1,07 a 0,039.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador suma 0,2 GB; la base Granite 4.2 3B en Q4_K_M ronda los 2 GB, por lo que el conjunto completo cabe en GPUs de 4-6 GB.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090); en profesional, A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, y también en CPU o Apple Silicon; el autor entrenó en un MacBook Air M4 de 16 GB.
-- Opciones de despliegue: llama.cpp (`llama-server -m granite-4.2-3b-Q4_K_M.gguf --lora lslm-lora-v1.gguf`), PEFT/transformers sobre `ibm-granite/granite-4.2-3b`; vLLM, TGI y Ollama no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el adaptador en si ocupa unos 0,2 GB; el modelo base Q4_K_M en GGUF requiere aproximadamente 2-2,5 GB de memoria, por lo que el conjunto cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM para el base cuantizado; para precision completa del base (bf16, ~6 GB) se recomienda 8-12 GB. A100/H100 no son necesarias para esta beta.
+- Cabe en GPU de consumo: si; RTX 3060, RTX 4060, RTX 4090 y similares, asi como en Apple Silicon con memoria unificada (el autor entreno en un M4 de 16 GB).
+- Opciones de despliegue: llama.cpp (`llama-server -m granite-4.2-3b-Q4_K_M.gguf --lora lslm-lora-v1.gguf`), PEFT/transformers sobre el base, y teoricamente vLLM o TGI cargando el adaptador LoRA sobre el modelo base.
+- Latencia y throughput: no disponibles de forma oficial; con Q4_K_M en GPU de consumo se espera inferencia interactiva, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LSLM beta (este) | 31,1 M de adaptador sobre 3B | 3.072 tokens en entrenamiento | RAG con citación y abstención | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| IBM Granite 4.2 3B (base) | 3B | no disponible | Modelo generalista | Apache 2.0 | Hugging Face, GGUF oficial |
-| Alternativas RAG con citación de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LSLM beta (este) | ~3B base + 31M adaptador | no disponible (entrena a 3.072) | RAG con citas y tool calling | Apache 2.0 | Hugging Face, GGUF + PEFT |
+| IBM Granite 4.2 3B (base) | ~3B | no disponible | Modelo generalista | Apache 2.0 | Hugging Face, GGUF oficial |
+| Adaptadores RAG genericos sobre modelos 3B | variable | variable | Recuperacion sin disciplina de citacion estricta | variable | variable |
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores RAG en la información proporcionada.
+La comparativa directa mas relevante es contra el propio Granite 4.2 3B: LSLM beta mejora el total del 72% al 92% en la evaluacion del autor, a costa de especializarse en el patron de busqueda y citacion. Frente a otros adaptadores RAG de la misma categoria no hay datos publicados comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Aritmética de varios dígitos: punto débil reconocido; el autor planea añadir una herramienta de calculadora.
-- Consejos generales fuera de los packs: el modelo no los cubre bien y puede abstenerse en exceso o responder de forma limitada.
-- Idioma: aunque entiende preguntas en otros idiomas, responde siempre en inglés; no hay soporte de salida en castellano.
-- Dependencia de los packs: la calidad de las respuestas está acotada por la cobertura y actualidad de los packs habilitados.
-- Sesgos: no se documentan sesgos específicos; hereda los del modelo base Granite y los de Simple English Wikipedia (CC BY-SA 4.0).
-- Alucinación: mitigada por diseño (abstención y citación), pero la tasa de "no está en los packs" baja del 100 % al 93 %, lo que indica un pequeño margen de respuestas incorrectas.
-- Estado beta: el modelo propio LSLM está en desarrollo y este adaptador es una etapa intermedia; la API y los packs pueden cambiar.
-- Uso comercial: permitido por Apache 2.0, pero conviene revisar la atribución de los contenidos de Wikipedia en los packs (CC BY-SA 4.0).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario inexistentes.
+- Aritmetica de varios digitos: punto debil reconocido; el autor planea anadir una herramienta de calculadora.
+- Solicitudes de consejo general fuera de los packs: el modelo puede no cubrir peticiones de opinion o asesoramiento no documentado.
+- Dependencia total del modelo base: esta beta no es un modelo autonomo; requiere Granite 4.2 3B y no funciona sin el.
+- Idioma: solo responde en ingles, aunque entienda preguntas en otros idiomas; no es adecuado para produccion en castellano sin trabajo adicional.
+- Riesgo de alucinacion: reducido por el patron de citacion, pero no eliminado; el 88% en pruebas contrafactuales implica que aun falla en algunos casos donde el pack contradice la memoria del modelo.
+- Cobertura de la evaluacion limitada: 150 conversaciones generadas por el propio autor; no hay evaluacion independiente ni benchmarks estandar (MMLU, HumanEval, GSM8K).
+- Datos de entrenamiento sinteticos: las conversaciones fueron generadas, lo que puede introducir sesgos de estilo y no refleja necesariamente distribuciones reales de consultas.
+- Contenido de terceros: las conversaciones citan Wikipedia en ingles simple bajo CC BY-SA 4.0, con obligaciones de atribucion si se redistribuyen.
+- Madurez: version beta con 115 descargas y 0 likes en el momento de la consulta; sin garantias de soporte ni mantenimiento a largo plazo.
+- Licencia: el adaptador es Apache 2.0, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base Granite y del pack de conocimiento utilizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NoMusic/LSLM-beta
-- Repositorio de la app LSLM (código, instalador y packs): https://github.com/andrewtab4-commits/LSLM
+- Repositorio Hugging Face: https://huggingface.co/NoMusic/LSLM-beta
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-3b
 - Base en GGUF: https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF
+- Aplicacion LSLM (codigo, instalador y packs): https://github.com/andrewtab4-commits/LSLM

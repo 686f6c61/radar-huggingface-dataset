@@ -2,85 +2,102 @@
 
 ## Resumen
 
-GreenBitAI/Qwen3.6-35B-A3B-8bit-paged es una cuantización de 8 bits del modelo Qwen3.6-35B-A3B de Alibaba, empaquetada con una técnica de paginación de expertos que permite ejecutar el modelo en equipos que no pueden alojar la totalidad de los pesos en memoria. El modelo base es un MoE multimodal de 35 mil millones de parámetros totales con solo 3 mil millones activos por token, que ofrece una ventana de contexto nativa de 262 144 tokens ampliable hasta aproximadamente 1,01 millones. Su licencia Apache 2.0 y su capacidad para razonamiento de contexto largo lo hacen relevante para desarrollo de agentes, generación de código y tareas de visión y lenguaje.
+Qwen3.6-35B-A3B-8bit-paged es una redistribución del modelo multimodal Qwen/Qwen3.6-35B-A3B, publicada por GreenBitAI, en la que los pesos se han cuantizado a 8 bits y se han reorganizado en disco para permitir la ejecución de un modelo de mezcla de expertos (MoE) en máquinas que no pueden mantener todos los pesos en memoria. El repositorio no altera los pesos en sí: según la model card, la salida es bit a bit idéntica a la de los mismos pesos en su disposición ordinaria, y esa comprobación se realiza durante la construcción del repositorio y queda registrada en él.
 
-La innovación de esta variante reside en el formato de almacenamiento: los pesos de los expertos se guardan en un archivo independiente (`experts.bin`) y se leen desde disco bajo demanda cuando la memoria no es suficiente, manteniendo una salida bit-idéntica a la misma cuantización en su disposición habitual. No requiere configuración adicional y sirve tanto para máquinas con memoria suficiente como para las que no la tienen. La limitación principal es que el streaming de expertos solo funciona para una petición simultánea.
+La innovación principal es el esquema de paginación de expertos. En un MoE solo se activan unos pocos expertos por token, pero un checkpoint convencional mantiene todos residentes en memoria. Aquí los tensores de los expertos se almacenan por separado con una disposición que permite leer cualquier experto de forma individual. En tiempo de carga, el motor detecta la memoria disponible: si cabe el modelo completo, los expertos se leen en memoria y la ejecución es idéntica al original; si no cabe, los expertos permanecen en disco y cada capa mantiene una caché acotada de los que está usando, leyendo el resto según lo pida el enrutamiento.
 
-## Especificaciones técnicas
+El modelo está pensado para Apple Silicon (macOS 15 o superior, sin build para Intel) mediante la librería mlx y para NVIDIA DGX Spark (GB10) en Linux con gbx-lm v0.8.1 o posterior. El pipeline declarado es image-text-to-text, por lo que conserva la capacidad multimodal del modelo base. La licencia es Apache 2.0 y el repositorio ocupa 38,6 GB.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer |
-| Parametros totales | 35B (modelo base); el checkpoint cuantizado ocupa 37.7 GB en disco |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 262 144 tokens nativos; extensible hasta ~1 010 000 |
-| Tipos de cuantizacion | 8-bit (int8) |
-| Idiomas soportados | No especificado en la cuantización; el modelo base Qwen3.6-35B-A3B es multilingüe (incluye inglés, chino, español, entre otros) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, familia Qwen3.5 (tag `qwen3_5_moe`) |
+| Parametros totales | 2.894.927.216 según safetensors del repo; el nombre del modelo base indica 35B-A3B (35B totales, 3B activos), dato no verificado en la información disponible |
+| Parametros activos | 3B según la nomenclatura A3B del modelo base (no confirmado en la model card) |
+| Longitud de contexto | no disponible (se han probado prompts de 54k tokens en las mediciones de rendimiento) |
+| Tipos de cuantizacion | 8 bits (variante paged); no se detallan otros formatos en este repositorio |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (`model.safetensors`) + `experts.bin` (binario independiente) + `experts_index.json` |
+| Formato de pesos | safetensors con expertos almacenados en disposición paginable; librería mlx; ejecución mediante gbx-lm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B es un transformer de tipo Mixture of Experts con 35B de parámetros totales y 3B activos por token. Es multimodal, acepta entradas de imagen y texto (image-text-to-text) y está entrenado para razonamiento de contexto largo, tareas de agente y generación de código. Los detalles del dataset de entrenamiento, el número de tokens procesados y las técnicas de alineación (RLHF, DPO, etc.) no se han publicado en la información disponible.
+El modelo base es Qwen/Qwen3.6-35B-A3B, un transformer de mezcla de expertos de la familia Qwen3.5, con capacidad multimodal image-text-to-text. GreenBitAI no entrena ni afina el modelo: su aportación es exclusivamente de empaquetado y cuantización. Los pesos se cuantizan a 8 bits y los tensores de los expertos se extraen de los ficheros safetensors para almacenarse en una disposición que permite lectura individual por experto, sin duplicar tensores, de modo que el repositorio no crece por ello.
 
-La innovación de esta cuantización es el sistema de expert paging: los pesos de los expertos se almacenan por separado en un archivo binario, de modo que cada experto puede leerse de forma independiente. En tiempo de carga, el motor `gbx-lm` decide si puede cargar todos los expertos en memoria o si debe leerlos desde disco con una caché limitada por capa. El resultado es bit-idéntico a la misma cuantización en disposición normal, verificado en el momento de la construcción del repositorio. No se duplica ningún peso: los tensores de expertos se mueven fuera de los safetensors, no se copian.
+El mecanismo de paginación funciona en dos modos automáticos según la memoria del equipo. Con memoria suficiente, todos los expertos se cargan y el resultado es idéntico al del checkpoint original. Sin memoria suficiente, cada capa mantiene una caché acotada de expertos residentes y el resto se lee del disco cuando el router los selecciona. La variable de entorno `GBX_PAGING=off` desactiva el streaming por completo. El motor gbx-lm incluye además un cabezal de borrador (draft head) para decodificación especulativa, que eleva el throughput de decodificación de 53 a 83 tok/s en prompts cortos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step con cadena de pensamiento.
-- Codificación de software de alto nivel: 73.4 % en SWE-bench con solo 3B activos.
-- Razonamiento de contexto largo: maneja hasta 262 144 tokens nativos, útil para documentos extensos y conversaciones de muchas vueltas.
-- Visión y lenguaje: el modelo base acepta imágenes como entrada, aunque la cuantización no especifica el soporte exacto de la librería `gbx-lm`.
-- Soporte de agentes y workflows multi-step, con preservación del contexto de razonamiento entre turnos.
-- Capacidades multilingües heredadas del modelo base Qwen3.6.
-- No se documenta soporte explícito de tool/function calling en la información proporcionada, aunque el modelo base probablemente lo incluye.
+- Generación de texto conversacional multi-turno con API compatible con OpenAI.
+- Comprensión de imágenes: acepta entradas `image_url` (URL http(s) o data URL en base64) junto con texto.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3.6-35B-A3B.
+- Ejecución en memoria limitada mediante paginación de expertos desde SSD.
+- Decodificación especulativa mediante cabezal de borrador, con mejora medida en código (93 tok/s) y en prompts cortos en general.
+- Caché de prompt para reutilizar trabajo en conversaciones continuadas.
+- Servidor HTTP con endpoint `/v1/chat/completions` en el puerto 11688 por defecto.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Cobertura multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Asistente de programación en entornos con memoria limitada**: un desarrollador con una GPU de gama media (por ejemplo, RTX 3090 o 4090) puede ejecutar la cuantización 8-bit con paging de expertos para recibir sugerencias de código y refactorizaciones, gracias a los 3B activos y la capacidad de SWE-bench del 73.4 %.
-- **Análisis de documentos largos**: con una ventana de 262K tokens, se pueden procesar manuales técnicos, informes anuales o libros completos en una sola pasada, sin necesidad de dividir el texto.
-- **Agentes autónomos en entornos locales**: el modelo puede ejecutar tareas multi-paso con razonamiento encadenado, por ejemplo, orquestar consultas a una base de datos, procesar resultados y generar un informe, todo en una sola sesión de contexto largo.
-- **Sistema de visión-lenguaje en hardware de consumo**: al aceptar imágenes, permite crear aplicaciones de descripción de imágenes o análisis de capturas de pantalla en un equipo con poca VRAM, gracias al paging de expertos.
-- **Despliegue en entornos con memoria limitada**: en un MacBook o un servidor sin GPU dedicada, el paging permite ejecutar el modelo aunque no haya memoria suficiente para todos los expertos, sacrificando velocidad de primer token pero manteniendo la corrección.
-- **Investigación y prototipado de modelos MoE**: al ser Apache 2.0 y bit-idéntico al modelo cuantizado, sirve para estudiar el comportamiento de la cuantización 8-bit y el enrutamiento de expertos sin costes de licencia.
+- Asistencia conversacional local en Mac: el modelo se sirve con `gbx_lm --model GreenBitAI/Qwen3.6-35B-A3B-8bit-paged` y expone una API compatible con OpenAI, lo que permite conectar clientes existentes sin adaptar código y mantener los datos en la máquina.
+- Análisis de imágenes en flujos de trabajo de escritorio: al aceptar partes `image_url`, se puede enviar una captura o fotografía junto a una pregunta y obtener una descripción o extracción de información en la misma conversación.
+- Prototipado en equipos con memoria ajustada: en un Mac con menos memoria que el tamaño completo del modelo, la paginación mantiene la caché de expertos acotada y lee del SSD el resto, permitiendo ejecutar un MoE de 35B donde de otro modo no cabría.
+- Evaluación de modelos multimodal en DGX Spark: en un equipo de 128 GB el modelo cabe entero y no se pagina; con gbx-lm v0.8.3 se miden 5015 tok/s en prompts de 4k tokens y 4059 tok/s en prompts de 54k, adecuado para procesar documentos largos con imágenes.
+- Generación de código interactiva: la decodificación alcanza 93 tok/s en código con el cabezal de borrador en DGX Spark, lo que hace viable un asistente de programación con respuesta fluida en local.
+- Procesamiento por lotes de prompts largos: la caché de prompt reduce el coste de las conversaciones continuadas, por lo que es apto para tareas iterativas sobre un mismo documento o hilo.
+- Despliegue de un endpoint interno compatible con OpenAI: el servidor en el puerto 11688 permite integrar el modelo en herramientas internas que ya hablan el protocolo de OpenAI, sin depender de servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para esta cuantización específica. El modelo base Qwen3.6-35B-A3B reporta un 73.4 % en SWE-bench según fuentes externas, pero no se incluyen datos de MMLU, HumanEval, GSM8K ni otras pruebas en los resultados de la búsqueda.
+La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). Sí incluye mediciones de rendimiento de inferencia en NVIDIA DGX Spark (128 GB), donde el modelo cabe en memoria y no se pagina, con la mediana de tres ejecuciones sobre las mismas máquinas y prompts:
+
+| Metrica | gbx-lm v0.8.2 | gbx-lm v0.8.3 |
+|---|---|---|
+| Prompt de 4k tokens (tok/s) | 2838 | 5015 |
+| Prompt de 16k tokens (tok/s) | 2829 | 4927 |
+| Prompt de 54k tokens (tok/s) | 2531 | 4059 |
+| Decodificación en prompts cortos (tok/s) | 48 | 53 |
+| Decodificación con cabezal de borrador (tok/s) | no disponible | 83 (93 en código) |
+
+En un Mac Studio de 512 GB con memoria de sobra, el modelo se estabiliza en unos 35 GB residentes. El rendimiento con paginación activa depende de la memoria disponible y de la velocidad del SSD; el autor no proporciona cifras para máquinas que paginan.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: con cuantización 8-bit y 3B activos, los pesos activos por token ocupan aproximadamente 3 GB, pero el modelo completo en 8-bit pesa unos 37.7 GB. Con el paging de expertos, se puede ejecutar en un dispositivo con menos memoria que el modelo completo, siempre que se tenga suficiente para los pesos no-experto (model.safetensors) y la caché de expertos.
-- **GPU recomendadas**: según guías externas, el modelo base funciona en RTX 3090, RTX 4090, RTX 5070 Ti, configuraciones con doble RTX 5060 Ti y Apple M3 Ultra. La cuantización 8-bit con paging reduce la presión de VRAM, por lo que una RTX 3090 de 24 GB podría ser suficiente para la mayoría de tareas.
-- **Adecuado para GPU de consumo**: sí, especialmente con el paging; en una RTX 4090 de 24 GB debería caber el modelo completo en memoria sin streaming.
-- **Opciones de despliegue**: únicamente a través de la librería `gbx-lm` con soporte de expert paging. No es compatible con vLLM, Ollama, llama.cpp ni TGI en este formato.
-- **Latencia y throughput**: el streaming de expertos desde disco es más lento que la memoria, sobre todo en el primer procesamiento de un prompt largo. Las conversaciones continuadas se ven menos afectadas gracias a la caché de prompt. No hay cifras exactas publicadas.
+- Mac: macOS 15.0 o superior, chip Apple Silicon (arm64) exclusivamente; no existe build para Intel. El binario incluye todo lo necesario, sin Python.
+- Linux: únicamente NVIDIA DGX Spark (GB10), arm64 con glibc 2.39 o superior (DGX OS / Ubuntu 24.04) y driver NVIDIA con soporte CUDA 13; no se requiere toolkit de CUDA.
+- VRAM/memoria: no es una cifra fija en un build paginado; el modelo llena lo que cabe y transmite el resto desde disco. En un Mac Studio de 512 GB ocupa unos 35 GB residentes. En DGX Spark (128 GB) cabe completo.
+- GPU de consumo: no se documenta soporte para GPUs consumer tipo RTX 4090; las plataformas soportadas son Apple Silicon y DGX Spark.
+- Despliegue: exclusivamente mediante el binario gbx-lm (versión v0.8.1 o posterior en Linux), que sirve una API compatible con OpenAI en el puerto 11688. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en DGX Spark, 5015 tok/s de procesamiento de prompt a 4k tokens, 4059 tok/s a 54k, y 53 tok/s de decodificación (83 con cabezal de borrador). En máquinas con paginación activa, la latencia depende de la velocidad del SSD y del porcentaje de expertos residentes; el autor no da cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B (base) | 35B | 3B | 262K | Apache 2.0 | Hugging Face |
-| GreenBitAI/Qwen3.6-35B-A3B-8bit-paged | 35B | 3B | 262K | Apache 2.0 | Hugging Face (cuantización 8-bit + paging) |
-| Qwen3.6-27B dense | 27B | 27B | 262K | Apache 2.0 | Hugging Face |
-| Qwen2.5-32B | 32B | 32B | 128K | Apache 2.0 | Hugging Face |
+| GreenBitAI/Qwen3.6-35B-A3B-8bit-paged | 35B-A3B (nomenclatura del base; safetensors del repo: 2,89B) | no disponible | 8 bits paged | Apache 2.0 | Apple Silicon, DGX Spark |
+| Qwen/Qwen3.6-35B-A3B (modelo base) | 35B-A3B | no disponible | pesos originales | Apache 2.0 (según herencia del repo derivado) | requiere memoria para el modelo completo |
+| Otras cuantizaciones de Qwen3.6-35B-A3B | 35B-A3B | no disponible | no disponible | Apache 2.0 | no disponible |
 
-La ventaja principal de esta variante frente a la versión original es la posibilidad de ejecutarla en hardware con menos memoria, manteniendo la misma calidad que la cuantización 8-bit estándar. Frente a un modelo denso de tamaño similar (Qwen3.6-27B), el MoE ofrece menor latencia por token gracias a los 3B activos, aunque el modelo denso puede ser más sencillo de desplegar sin herramientas específicas.
+No se dispone de datos de benchmarks que permitan comparar la calidad frente al modelo base ni frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- **Una sola petición concurrente**: el caché de expertos es estado por modelo, por lo que el streaming solo funciona con una petición a la vez. Si se reciben peticiones concurrentes, el motor desactiva el streaming y carga todos los expertos en memoria, lo que puede causar fallos de memoria en equipos con recursos limitados.
-- **Rendimiento de streaming**: la lectura de expertos desde disco es más lenta que la memoria, especialmente en el primer procesamiento de un prompt largo. Para aplicaciones de producción con alta concurrencia, se recomienda un hardware con memoria suficiente para el modelo completo.
-- **Pérdida por cuantización**: aunque la salida es bit-idéntica a los pesos cuantizados en 8-bit en su disposición normal, la cuantización a 8-bit introduce pérdida respecto al modelo en FP16/FP32. La model card no cuantifica esta pérdida.
-- **Dependencia de la librería `gbx-lm`**: el formato no es reconocido por otras librerías; se requiere una versión de `gbx-lm` con soporte de expert paging, y el formato no es portable a otros frameworks.
-- **Sesgos y alucinación**: no se han publicado evaluaciones de sesgos para esta cuantización. Como modelo de lenguaje de gran tamaño, existe riesgo de alucinación, especialmente en tareas de razonamiento de largo contexto.
-- **Licencia**: Apache 2.0 permite uso comercial y modificación, pero la cuantización incluye pesos del modelo base Qwen3.6, que también es Apache 2.0; no hay restricciones adicionales conocidas.
+- La paginación de expertos desde disco es más lenta que mantener el modelo en memoria; el impacto es mayor en el primer procesamiento de un prompt largo y menor en conversaciones continuadas gracias a la caché de prompt.
+- El rendimiento con paginación depende de la memoria disponible y de la velocidad del SSD; el autor no ha medido este comportamiento en distintos tamaños de máquina.
+- Soporte de plataformas muy restringido: solo Apple Silicon en macOS 15 o superior y NVIDIA DGX Spark en Linux. No hay build para Intel ni soporte general para otras máquinas Linux.
+- El repositorio no incluye información sobre sesgos, tasas de alucinación ni cobertura idiomática; estos riesgos deben evaluarse sobre el modelo base Qwen3.6-35B-A3B.
+- Los parámetros totales declarados en safetensors (2.894.927.216) no concuerdan con la nomenclatura 35B-A3B del modelo base; conviene verificar la configuración real antes de dimensionar el despliegue.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben confirmarse por separado.
+- El binario gbx-lm se distribuye desde GitHub, no desde el Hub; la instalación requiere descargar y ejecutar un binario externo.
+- `GBX_PAGING=off` desactiva el streaming y exige memoria suficiente para el modelo completo.
+- En Mac, un `Killed: 9` indica restos de una versión anterior en el directorio de desempaquetado; hay que borrar `~/.libra/cache/onefile/gbx_lm` antes de actualizar.
 
 ## Enlaces
 
-- [GreenBitAI/Qwen3.6-35B-A3B-8bit-paged en Hugging Face](https://huggingface.co/GreenBitAI/Qwen3.6-35B-A3B-8bit-paged)
-- [Qwen/Qwen3.6-35B-A3B (modelo base) en Hugging Face](https://huggingface.co/Qwen/Qwen3.6-35B-A3B)
-- [Guía de Qwen 3.6 en insiderllm.com](https://insiderllm.com/guides/qwen-3-6-local-ai-guide/)
-- [Cómo ejecutar Qwen 3.6 35B MoE localmente (VRAM, velocidad)](https://insiderllm.com/guides/best-way-run-qwen-3-6-35b-moe-locally/)
-- [Ficha del modelo en theresanaiforthat.com](https://theresanaiforthat.com/model/qwen3-6-35b-a3b/)
-- [Guía completa de Qwen 3.6-35B-A3B en aimadetools.com](https://www.aimadetools.com/blog/qwen-3-6-35b-a3b-complete-guide/)
+- Repositorio en Hugging Face: https://huggingface.co/GreenBitAI/Qwen3.6-35B-A3B-8bit-paged
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Releases de gbx-lm (binarios): https://github.com/GreenBitAI/gbx-lm/releases/latest
+- Organización GreenBitAI en GitHub: https://github.com/GreenBitAI

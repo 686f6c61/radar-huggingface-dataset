@@ -2,90 +2,91 @@
 
 ## Resumen
 
-YUBA-XV es un checkpoint "stealth" publicado por Compiwer AI, una empresa con sede en Marruecos, bajo licencia Apache-2.0. Se trata de un modelo multimodal de tipo image-text-to-text con aproximadamente 9.400 millones de parámetros (9.409.813.744 según los pesos en safetensors), construido como un fine-tuning de una familia de modelos abiertos que el autor no revela explícitamente en la model card. El modelo se presenta como un anticipo de un lanzamiento mayor que se desvelará en el evento Compile '26 el 28 de noviembre de 2026.
+YUBA-XV es un checkpoint "stealth" publicado por Compiwer AI, una empresa marroquí fundada por Ayham Habbad. Se trata de un modelo multimodal de tipo image-text-to-text con aproximadamente 9.400 millones de parámetros (9.409.813.744 según los pesos en safetensors), afinado a partir de una familia de modelos abiertos que el autor no identifica explícitamente, aunque la etiqueta `qwen3_5` en el repositorio sugiere un origen en la familia Qwen 3.5. El modelo se distribuye bajo licencia Apache-2.0 y su pipeline declarado es la conversión imagen-texto a texto.
 
-El modelo está diseñado para razonar antes de responder (thinking mode), procesar imágenes y generar texto en inglés, francés, árabe y dariya marroquí. La model card indica que fue entrenado de forma que ninguna métrica de evaluación seguida por el equipo empeorase respecto al punto de partida, aunque no se publican los resultados concretos.
+La propuesta del modelo se centra en tres ejes: razonamiento previo a la respuesta (modo de pensamiento), capacidad de lectura de imágenes y cobertura multilingüe que incluye inglés, francés, árabe y dariya marroquí. Este último punto es poco habitual en modelos abiertos y resulta relevante para aplicaciones dirigidas al Magreb. El autor declara además un proceso de entrenamiento con una "puerta" de validación: cada ronda de entrenamiento se conserva solo si ninguna métrica de test empeora más de un margen predefinido.
 
-Su relevancia actual es doble: por un lado, introduce soporte explícito de dariya marroquí, un idioma poco cubierto en modelos abiertos; por otro, su naturaleza de checkpoint "stealth" lo convierte en un objeto de evaluación temprana para la comunidad, que está invitada a probarlo y reportar fallos antes del lanzamiento oficial.
+El modelo se publicó el 18 de noviembre de 2026 como anticipo de un anuncio completo previsto para el 28 de noviembre de 2026 en el evento Compile '26. Por tanto, la información técnica disponible es deliberadamente parcial: no se detallan la arquitectura exacta, el volumen de datos de entrenamiento ni los resultados de benchmarks. El modelo acumula 57 descargas y ningún "like" en el momento de redactar esta ficha.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `qwen3_5` en Hugging Face; familia base no confirmada) |
-| Parámetros totales | 9.409.813.744 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer multimodal image-text-to-text (familia no confirmada; etiqueta `qwen3_5` en el repo) |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; se desconoce si hay GGUF oficial) |
-| Idiomas soportados | inglés, árabe, francés, dariya marroquí |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; se asume compatibilidad con cuantizacion estándar vía Transformers/vLLM) |
+| Idiomas soportados | inglés (en), árabe (ar), francés (fr) y dariya marroquí (declarado en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamaño del repo: 18,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna. La etiqueta `qwen3_5` en Hugging Face sugiere que el modelo deriva de la familia Qwen 3.5, y la carga mediante `AutoModelForImageTextToText` confirma que se trata de un modelo multimodal con torre de visión y decoder de lenguaje, compatible con la interfaz estándar de Transformers para modelos image-text-to-text. No se especifica si emplea atención lineal, decodificación especulativa ni otras innovaciones de eficiencia.
+La información pública no detalla la arquitectura interna más allá de su naturaleza multimodal image-text-to-text y su encaje en una familia de modelos abiertos preexistente. El tamaño de 9.400 millones de parámetros y el peso del repositorio (18,8 GB, coherente con pesos en bf16/fp16) apuntan a un transformer denso con un codificador visual acoplado, aunque no se confirma ni el tipo de atención, ni la dimensión del contexto, ni el diseño del proyector visual.
 
-Respecto al entrenamiento, el autor indica únicamente que es un fine-tuning de pesos abiertos y que se entrenó con la restricción de no degradar ninguna métrica de evaluación respecto al modelo de partida. No se publican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o similares. Tampoco se detalla el proceso de alineación para el modo de razonamiento previo a la respuesta.
+En cuanto al entrenamiento, el autor solo declara dos elementos: que se trata de un fine-tuning sobre pesos abiertos y que se aplicó una política de selección de rondas basada en un umbral de degradación sobre métricas de test. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o preferencias sintéticas. Tampoco se documenta la innovación técnica del "thinking mode" más allá de la afirmación de que el modelo razona antes de responder. La model card incluye las licencias y avisos del modelo base, pero no las reproduce en el texto visible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento previo a la respuesta (thinking mode): el modelo "piensa antes de contestar" según la model card.
-- Comprensión de imágenes y respuesta en texto (image-text-to-text).
-- Multilingüismo: inglés, francés, árabe y dariya marroquí.
-- Integración con Transformers mediante `AutoModelForImageTextToText` y `AutoProcessor`.
-- Despliegue en vLLM mediante `vllm serve CompiwerAI/YUBA-XV`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
+- Generación de texto conversacional multi-turno en inglés, francés, árabe y dariya marroquí.
+- Razonamiento previo a la respuesta mediante un modo de pensamiento declarado por el autor.
+- Comprensión de imágenes y respuesta en texto (pipeline image-text-to-text).
+- Procesamiento conjunto de entradas visuales y textuales en una misma conversación.
+- Capacidad multilingüe con cobertura explícita de árabe y dariya, poco frecuente en modelos abiertos.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte explícito de agentes o razonamiento multi-paso más allá del modo de pensamiento.
+- No se documenta soporte de audio ni de vídeo.
 
 ## Casos de uso
 
-- Atención al cliente en dariya marroquí: el modelo puede gestionar conversaciones en un idioma coloquial poco cubierto por modelos abiertos, útil para empresas marroquíes que atienden a usuarios que escriben en dariya y no en árabe estándar.
-- Asistencia multimodal en francés y árabe: análisis de imágenes con respuesta en texto para sectores como seguros, inmobiliaria o educación en el Magreb, aprovechando el soporte de los tres idiomas principales del modelo.
-- Digitalización de documentos con OCR asistido: al ser image-text-to-text, puede emplearse para extraer y resumir información de facturas, formularios o capturas, con salida en francés o árabe.
-- Evaluación temprana y red teaming: dado que el autor invita explícitamente a "intentarlo romper", es adecuado para pruebas de robustez, sesgos y alucinación antes del lanzamiento oficial.
-- Prototipado de asistentes con razonamiento visible: el modo de pensamiento previo permite construir asistentes que muestran su cadena de razonamiento antes de la respuesta final, útil en entornos educativos o de soporte técnico.
-- Investigación en multilingüismo de bajos recursos: sirve como punto de comparación para estudiar el rendimiento en dariya frente a árabe estándar y francés en tareas de generación y comprensión de imágenes.
-- Despliegue en infraestructura propia: al publicarse en safetensors con licencia Apache-2.0 y soporte de vLLM, puede integrarse en pipelines internos sin restricciones de uso comercial.
+- Atención al cliente en el Magreb: el modelo puede gestionar conversaciones multi-turno en dariya, árabe y francés, lo que permite atender a usuarios que alternan registros lingüísticos dentro de una misma sesión sin cambiar de modelo.
+- Digitalización de documentos con OCR asistido: al aceptar imagen y texto, puede transcribir y resumir facturas, formularios o carteles en árabe y francés, y responder preguntas sobre el contenido extraído.
+- Asistencia en comercio electrónico: descripción automática de productos a partir de fotografías, con generación de fichas en varios idiomas para catálogos dirigidos a Marruecos, Francia y mercados anglófonos.
+- Soporte a la accesibilidad: descripción de imágenes para usuarios con discapacidad visual, con salida en el idioma preferido del usuario y capacidad de mantener contexto conversacional.
+- Análisis de contenido en redes sociales: clasificación y resumen de publicaciones que combinan imagen y texto en árabe dialectal, útil para monitorización de marca en la región.
+- Prototipado de asistentes multimodales: al cargarse con `AutoModelForImageTextToText` y servirse con vLLM, sirve como base para experimentar con razonamiento visual en entornos de desarrollo sin coste de licencia.
+- Evaluación de robustez y red-teaming: el propio autor invita a "intentar romperlo", por lo que encaja en ejercicios de evaluación de sesgos y alucinaciones en modelos multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor afirma que ninguna métrica seguida empeoró respecto al modelo base, pero no proporciona cifras ni identifica qué métricas se evaluaron.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica que las puntuaciones completas se revelarán el 28 de noviembre de 2026 en el evento Compile '26.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18,8 GB solo para pesos (9.409.813.744 parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB para contextos cortos.
-- VRAM estimada en cuantización de 8 bits: en torno a 10-12 GB de pesos, más overhead; viable en GPUs de 16-24 GB.
-- VRAM estimada en cuantización de 4 bits: en torno a 5-6 GB de pesos, más overhead; viable en GPUs consumer de 8-12 GB, aunque la calidad y el soporte multimodal pueden degradarse.
-- GPUs recomendadas: A100 40/80 GB, H100 80 GB para despliegue en producción con contexto largo; RTX 4090 (24 GB) para FP16 en contextos moderados; RTX 3090/4080 (16-24 GB) para cuantización 8 bits.
-- ¿Cabe en GPU consumer? Sí, en FP16 en RTX 4090 y en cuantización en GPUs de 12-16 GB, siempre que se valide el soporte multimodal en el backend elegido.
-- Opciones de despliegue: Transformers (con `AutoModelForImageTextToText` y `device_map="auto"`) y vLLM (`vllm serve`). No se confirma soporte oficial de llama.cpp, Ollama ni TGI en la información disponible.
+- VRAM estimada para inferencia en bf16/fp16: en torno a 19-20 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB para contexto corto.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 10-11 GB de pesos, con margen para contexto moderado en GPUs de 16 GB.
+- VRAM estimada en cuantización de 4 bits: aproximadamente 5-6 GB de pesos, viable en GPUs de consumo de 8 GB con contexto limitado.
+- GPU recomendadas para producción: A100 40/80 GB, H100, L40S o A10G para servicio concurrente; RTX 4090 (24 GB) para inferencia en bf16 con contexto moderado.
+- GPU de consumo: cabe en RTX 4090, RTX 3090 y, con cuantización agresiva, en RTX 4070 Ti o superiores de 12-16 GB.
+- Opciones de despliegue: Transformers (`AutoModelForImageTextToText`), vLLM (`vllm serve CompiwerAI/YUBA-XV`); llama.cpp, Ollama y TGI no están confirmados por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas (contexto, parámetros activos, rendimiento) que permitan una comparación rigurosa. La model card no identifica el modelo base ni ofrece alternativas comparables. Se indica, por tanto, "no disponible" para una comparativa cuantitativa.
-
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Estado |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Idiomas declarados |
 |---|---|---|---|---|---|
-| YUBA-XV | 9,4 B | no disponible | Apache-2.0 | Sí | Checkpoint stealth |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CompiwerAI/YUBA-XV | 9,4 B | no disponible | Sí (imagen-texto) | Apache-2.0 | en, ar, fr, dariya |
+| Qwen2.5-VL-7B (referencia de familia) | 7 B | 128 K (según versión) | Sí | Apache-2.0 | multilingüe amplio |
+| Llama 3.2 11B Vision | 11 B | 128 K | Sí | Llama 3.2 Community License | multilingüe limitado |
+| Pixtral 12B | 12 B | 128 K | Sí | Apache-2.0 | multilingüe |
+
+La comparación es orientativa: el autor no confirma el modelo base ni el contexto, y no hay benchmarks publicados de YUBA-XV que permitan contrastar rendimiento. La principal diferencia frente a las alternativas es la cobertura declarada de dariya marroquí, ausente en los modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- Modelo "stealth": el autor no revela el nombre real, el proceso de entrenamiento ni los resultados de benchmarks; la información pública es deliberadamente incompleta.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación; en un modelo con thinking mode, las cadenas de razonamiento pueden contener errores que no se reflejen en la respuesta final.
-- Sesgos conocidos: no disponibles; al ser un fine-tuning de una familia abierta, hereda los sesgos del modelo base, que no se documentan.
-- Cobertura idiomática desigual: el soporte de dariya marroquí es una novedad, pero no se han publicado métricas de calidad por idioma; el rendimiento en dariya podría ser inferior al de inglés o francés.
-- Longitud de contexto desconocida: no se puede garantizar el comportamiento en conversaciones largas o documentos extensos.
-- Licencia Apache-2.0: permite uso comercial, pero el autor indica que la licencia y avisos del modelo base están incluidos en el repositorio; conviene revisarlos antes de desplegar en producción.
-- Madurez: con 0 descargas y 0 likes en el momento de la consulta y un lanzamiento oficial pendiente, no hay evidencia de uso en producción ni validación externa.
-- Soporte de cuantización y backends alternativos no confirmado: la viabilidad en llama.cpp, Ollama o TGI no está documentada.
+- Información técnica incompleta: no se publican arquitectura exacta, contexto, datos de entrenamiento ni benchmarks, lo que impide evaluar su calidad de forma rigurosa.
+- Estado "stealth": el modelo se presenta como anticipo de un anuncio posterior; su nombre, origen y evaluación pueden cambiar el 28 de noviembre de 2026.
+- Riesgo de alucinación: no se documentan técnicas de mitigación ni tasas de error en tareas de razonamiento o visión.
+- Sesgos: al no detallarse la composición del dataset, no es posible evaluar sesgos lingüísticos, culturales o de género; la cobertura de dariya puede estar infrarrepresentada frente a inglés y francés.
+- Limitaciones de idioma: solo se declaran cuatro lenguas; no hay soporte documentado de castellano ni de otras lenguas peninsulares.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben conservarse los avisos del modelo base incluidos en el repositorio; conviene revisarlos antes de desplegar en producción.
+- Madurez: 57 descargas y ningún "like" en el momento de la ficha; no hay evidencia de uso en producción ni de comunidad que valide su comportamiento.
+- Tool calling y agentes: no documentados, por lo que no debería asumirse su disponibilidad en pipelines que dependan de function calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CompiwerAI/YUBA-XV
-- Evento Compile '26: https://www.compiwer.ai/compile
+- Evento Compile '26 (revelación completa): https://www.compiwer.ai/compile
 - Cuenta de X del autor: https://x.com/compiwer_ai
 - Contacto: hello@compiwer.ai

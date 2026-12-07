@@ -2,92 +2,90 @@
 
 ## Resumen
 
-glires es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B desarrollado por el usuario plantwaterer, disenado especificamente para responder preguntas de opcion multiple sobre imagenes devolviendo una probabilidad para cada opcion. No se trata de un modelo generativo al uso: el sistema combina un adaptador de bajo rango sobre los pesos del modelo base, una cabeza lineal de 26 salidas y un motor de vision denominado Decision Index. El repositorio aloja unicamente la actualizacion (2,3 GB en safetensors), no el modelo base completo.
+Glires es un adaptador de decisión visual construido sobre Qwen/Qwen3.8-27B, publicado por el usuario plantwaterer en Hugging Face bajo licencia Apache-2.0. No es un modelo generativo al uso: responde preguntas de elección múltiple sobre imágenes devolviendo una distribución de probabilidad sobre las opciones disponibles, en lugar de decodificar texto libre. Se distribuye como un update de bajo rango (2,3 GB) más una cabeza lineal de 26 vías, y requiere descargar los pesos base de Qwen en una revisión fijada.
 
-La relevancia de glires radica en su enfoque de evaluacion: en lugar de generar texto y parsear la respuesta, realiza una unica pasada forward y lee directamente la distribucion de probabilidad sobre las letras de las opciones. Esto elimina la variabilidad de la decodificacion y permite medir calibracion. Ademas, el sistema integra un modelo OCR (PP-OCRv5 en su variante mobile) que extrae el texto de las imagenes antes de formular la pregunta, de modo que el modelo puede razonar sobre contenido textual presente en la imagen.
+El sistema combina dos modelos: un motor OCR (PP-OCRv5 en tamaño mobile, unos 20 MB) que extrae el texto de cada imagen y lo inserta en el prompt, y el modelo base con el adaptador aplicado. La respuesta se obtiene de una única pasada forward en bf16, leyendo la cabeza en fp32 sobre el hidden state del último token del prompt. No hay decodificación de letras ni uso de logits del vocabulario.
 
-El modelo hereda la arquitectura hibrida de Qwen3.8-27B, con capas de atencion completa y capas recurrentes Gated DeltaNet, y se distribuye bajo licencia Apache-2.0. Su uso esta orientado a benchmarks de razonamiento visual y toma de decisiones, no a generacion de texto libre ni a conversacion abierta.
+Es relevante porque ejemplifica un patrón emergente: adaptar un LLM grande a una tarea de decisión cerrada con evaluación probabilística calibrada, en lugar de generación abierta. El contexto de Qwen3.8-27B y su arquitectura híbrida (atención completa más capas recurrentes Gated DeltaNet) condicionan el diseño del motor, que modifica el patrón de atención para que sea bidireccional en las capas de atención completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (capas de atencion completa + capas recurrentes Gated DeltaNet) sobre Qwen3.8-27B; adaptador de bajo rango + cabeza lineal de 26 salidas |
-| Parametros totales | No disponible (el adaptador ocupa 2,3 GB; el modelo base Qwen3.8-27B no se copia en el repositorio) |
+| Arquitectura | Adaptador de bajo rango sobre Qwen3.8-27B (transformer híbrido con capas de atención completa y capas recurrentes Gated DeltaNet) más cabeza lineal de 26 vías |
+| Parametros totales | No disponible (el adaptador ocupa 2,3 GB; los pesos base no se incluyen en el repositorio) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el modelo base es Qwen3.8-27B; la longitud efectiva no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | No disponible (la inferencia se ejecuta en bf16 para el modelo y fp32 para la cabeza) |
-| Idiomas soportados | No disponible (el OCR de reconocimiento es en ingles: en_PP-OCRv5_mobile_rec) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.8-27B) |
+| Tipos de cuantizacion | No disponible (inferencia en bf16 para el modelo y fp32 para la cabeza) |
+| Idiomas soportados | No disponible (el OCR de reconocimiento incluido es en inglés: `en_PP-OCRv5_mobile_rec`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (glires_update.safetensors, 2,3 GB; glires_head.safetensors) |
+| Formato de pesos | safetensors (`glires_update.safetensors`, `glires_head.safetensors`) más script de motor `glires.py` |
 
 ## Arquitectura y entrenamiento
 
-glires se construye como un ajuste fino sobre Qwen/Qwen3.8-27B, cuyo diseno combina capas de atencion completa con capas recurrentes Gated DeltaNet. El adaptador de bajo rango modifica los pesos del modelo de lenguaje, mientras que una cabeza lineal de 26 salidas lee el estado oculto del ultimo token del prompt y produce un logit por letra de opcion. La respuesta final es la softmax sobre las opciones de la pregunta a temperatura 1, sin decodificacion de texto.
+Glires es una media ponderada de cinco fine-tunes de Qwen/Qwen3.8-27B. El repositorio guarda los updates de esos cinco fine-tunes por separado (2,3 GB) y una cabeza lineal de 26 salidas cuya lectura sobre el último token del prompt constituye la respuesta. La media se seleccionó y midió con el pipeline OCR activado, de modo que el sistema está pensado para ejecutarse siempre con el texto OCR inyectado en el prompt. Uno de los cinco fine-tunes (peso 0,375 en la media) se entrenó con ese texto presente.
 
-El entrenamiento incorpora una innovacion clave: en las capas de atencion completa, todos los tokens del prompt atienden a todos los tokens del prompt (atencion bidireccional), mientras que las capas recurrentes permanecen causales. El modelo fue entrenado de esta forma y, segun la model card, la atencion causal estandar produce respuestas distintas. Ademas, una de las variantes promediadas en el ajuste (con peso 0,375) se entreno con el texto OCR insertado en el prompt, por lo que el sistema esta disenado para ejecutarse con OCR activo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El motor impone dos modificaciones sobre el comportamiento estándar del base. Primero, en las capas de atención completa todos los tokens del prompt atienden a todos los tokens del prompt (atención bidireccional), mientras que las capas recurrentes Gated DeltaNet permanecen causales; el modelo se entrenó así y la atención causal estándar produce respuestas distintas. Segundo, la respuesta no se decodifica: la cabeza lee el hidden state del último token del prompt. El pipeline incluye OCR PP-OCRv5 mobile (detección y reconocimiento en inglés, Apache-2.0, de PaddlePaddle), con detección hasta 960 píxeles en el lado largo, líneas con score de reconocimiento mínimo 0,5, ordenadas en bandas de 12 píxeles y luego de izquierda a derecha, con un máximo de 60 líneas y 1.200 caracteres por imagen. No se han publicado detalles sobre volumen de datos de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Respuesta a preguntas de opcion multiple sobre imagenes, con una probabilidad asociada a cada opcion (hasta 12 opciones, letras A a L, aunque la cabeza tiene 26 salidas).
-- Lectura de texto en imagenes mediante OCR integrado (PP-OCRv5 mobile, deteccion y reconocimiento en ingles), con hasta 60 lineas y 1.200 caracteres por imagen.
-- Razonamiento visual y toma de decisiones en un unico paso forward, sin generacion autoregresiva.
-- Procesamiento de imagenes a resolucion nativa de hasta 1.638.400 pixeles por imagen.
-- Modo de pensamiento desactivado de forma explicita (enable_thinking=False) en el prompt de inferencia.
-- Soporte de preguntas cuyas opciones estan dibujadas en la propia imagen (se omiten las lineas de opciones en el prompt).
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, audio ni generacion de texto libre.
+- Respuesta a preguntas de elección múltiple sobre imágenes, devolviendo una probabilidad por opción en lugar de texto generado.
+- Lectura de texto en imágenes mediante OCR integrado (inglés) e incorporación de ese texto al prompt antes de la pregunta.
+- Procesamiento de imágenes a resolución nativa hasta 1.638.400 píxeles por imagen (el kit reescala las mayores).
+- Soporte de preguntas cuyas opciones están dibujadas en la propia imagen (se omiten las líneas de opciones en el prompt).
+- Soporte de prefijos de lectura (read-out prefix) añadidos tras la cabecera del asistente.
+- Modo thinking desactivado de forma explícita (`enable_thinking=False`).
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido habitual: la salida es una distribución sobre opciones fijas.
+- Capacidades multilingües: no disponibles; el reconocimiento OCR incluido es solo en inglés.
 
 ## Casos de uso
 
-- Evaluacion de benchmarks de razonamiento visual: el modelo responde preguntas de opcion multiple sobre imagenes con una distribucion de probabilidad, lo que permite medir calibracion y comparar con otros sistemas en suites publicas como la vision suite del kit Decision Index.
-- Analisis de documentos con texto: gracias al OCR integrado, puede responder preguntas sobre formularios, tickets, carteles o capturas que contengan texto, insertando las lineas reconocidas en el prompt antes de la pregunta.
-- Toma de decisiones automatizada en entornos controlados: al devolver probabilidades por opcion, es adecuado para sistemas que necesitan umbrales de confianza (por ejemplo, derivar a revision humana cuando la probabilidad maxima es baja).
-- Moderacion de contenido visual con criterios predefinidos: se pueden plantear preguntas de opcion multiple sobre si una imagen cumple ciertas politicas, con la ventaja de obtener una puntuacion de confianza por categoria.
-- Investigacion en interpretabilidad y atencion: la atencion bidireccional en las capas completas y la lectura directa del estado oculto facilitan estudiar como el modelo integra imagen, OCR y pregunta sin la interferencia de la decodificacion.
-- Clasificacion visual con opciones textuales: cualquier tarea que pueda formularse como "elegir entre A, B, C..." sobre una imagen (tipo de objeto, presencia de un elemento, comparacion entre dos entidades) se puede resolver en una sola pasada.
-- Prototipado de pipelines de vision-lenguaje en Linux x86_64 con GPU: el motor se instala con uv y expone una API Python (Engine) que devuelve respuestas estructuradas con probabilidades.
+- Evaluación automática de preguntas visuales de opción múltiple: el modelo devuelve probabilidades por opción, lo que permite medir calibración y confianza además de la respuesta elegida, útil en suites de evaluación de visión.
+- Clasificación de documentos escaneados con texto: el OCR extrae el contenido y el adaptador decide entre categorías predefinidas (tipo de documento, presencia de campos, validez), aprovechando que el texto va en el prompt.
+- Verificación de capturas de pantalla en control de calidad: dado un pantallazo de una aplicación, decidir entre opciones como "error visible", "estado correcto" o "carga incompleta", con probabilidad asociada para umbralizar revisiones manuales.
+- Triaje de imágenes en pipelines de datos: descartar o etiquetar imágenes según una pregunta cerrada (por ejemplo, "¿contiene una persona?") usando la probabilidad como criterio de confianza.
+- Asistencia a accesibilidad: responder preguntas cerradas sobre el contenido de una imagen para generar descripciones o alertas, con la ventaja de que el OCR aporta el texto que un modelo puramente visual podría perder.
+- Investigación sobre adaptadores de decisión: servir como referencia reproducible de cómo convertir un LLM grande en un clasificador probabilístico de 26 vías mediante media de fine-tunes y cabeza lineal, comparando con enfoques de generación libre.
+- Automatización de encuestas o formularios con imagen: decidir entre opciones predefinidas a partir de una fotografía y su texto, devolviendo una distribución que permite detectar casos ambiguos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el sistema fue seleccionado y medido con el OCR activo y que todas las cifras de la tarjeta corresponden al conjunto de los dos modelos, pero no se incluyen tablas numericas de MMLU, HumanEval, GSM8K ni de la vision suite.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El adaptador ocupa 2,3 GB en disco, pero el modelo base Qwen3.8-27B debe cargarse adicionalmente; en bf16, un modelo de ese tamano requiere del orden de decenas de GB de VRAM (la cifra exacta no se proporciona).
-- GPU recomendadas: no se especifican modelos concretos; el motor se ejecuta en CUDA (por defecto "cuda:0", configurable con --option device=cuda:1) y compila kernels de flash-linear-attention y Triton para las capas recurrentes.
-- Cabe en GPU de consumo: no disponible; dado el tamano del modelo base, es poco probable en GPUs de consumo con VRAM limitada, pero no se confirma en la informacion.
-- Opciones de despliegue: el sistema se ejecuta mediante el motor Decision Index (glires.py) con PyTorch SDPA y uv; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card indica que el tiempo de OCR forma parte de todas las cifras de latencia, pero no se aportan numeros.
-- Requisitos de sistema: Linux x86_64, uv, Python 3.12 gestionado por uv, y wheel de GPU de PaddlePaddle para el OCR.
+- VRAM estimada: no disponible con precisión; requiere cargar Qwen3.8-27B en bf16 (los pesos base se descargan aparte) más el adaptador de 2,3 GB y la cabeza en fp32, además del OCR (unos 20 MB). El tamaño del base condiciona el requisito, que no se detalla en la información.
+- GPU recomendadas: no disponibles de forma explícita; el motor usa PyTorch SDPA y permite seleccionar dispositivo con `--option device=cuda:1`. Por el tamaño del base, se orienta a GPU de datacenter (A100, H100) más que a consumer.
+- Cabeza en consumer GPU: no disponible; el base de 27B en bf16 excede la VRAM de las GPU consumer habituales.
+- Opciones de despliegue: motor propio `decision_index` con `glires.py`, ejecutado con `uv` y Python 3.12 sobre Linux x86_64. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles como cifras; la model card indica que el tiempo de OCR forma parte de toda cifra de latencia, pero no publica valores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| glires | No disponible (base Qwen3.8-27B + adaptador 2,3 GB) | No disponible | Opcion multiple visual con probabilidades y OCR integrado | Apache-2.0 | Hugging Face (plantwaterer/glires) |
-| Qwen/Qwen3.8-27B | 27B (segun denominacion) | No disponible | Modelo base generativo vision-lenguaje | No disponible en la informacion | Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| glires | No disponible (base 27B + adaptador 2,3 GB) | No disponible | Elección múltiple visual con probabilidades | Apache-2.0 | Hugging Face, requiere descargar base y OCR |
+| Qwen/Qwen3.8-27B | 27B (según nombre) | No disponible | Generación multimodal general | No disponible en la información | Hugging Face |
+| PP-OCRv5 mobile | Unos 20 MB | No aplica | OCR (detección y reconocimiento) | Apache-2.0 | Hugging Face / PaddlePaddle |
 
-No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoria (clasificacion visual por opcion multiple con probabilidades). La informacion proporcionada solo identifica el modelo base Qwen/Qwen3.8-27B.
+No se dispone de datos de benchmarks ni de otros adaptadores de decisión comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El sistema depende de tres componentes no opcionales: el texto OCR en el prompt, la atencion bidireccional en las capas completas y la cabeza lineal. Ejecutarlo con atencion causal estandar o sin OCR produce respuestas distintas a las esperadas.
-- El OCR de reconocimiento es en ingles (en_PP-OCRv5_mobile_rec); el texto en otros idiomas puede no reconocerse correctamente, lo que afecta a las respuestas.
-- El OCR puede contener errores; el propio prompt lo advierte ("may contain errors"). Lineas con puntuacion de reconocimiento inferior a 0,5 se descartan, y hay limites de 60 lineas y 1.200 caracteres por imagen.
-- Una sola pregunta por peticion, con un maximo de 12 opciones (A a L); no hay truncacion ni filtrado de opciones.
-- No es un modelo generativo: no produce texto libre, no soporta conversacion multi-turno ni tool calling, y su uso esta acotado a la seleccion entre opciones.
-- Riesgo de alucinacion: no se documenta explicitamente, pero al leer directamente el estado oculto sin decodificacion, la calibracion de las probabilidades depende del entrenamiento y no se han publicado metricas de fiabilidad.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen3.8-27B y los modelos OCR de PaddlePaddle tienen sus propias licencias (el OCR es Apache-2.0 segun la model card); deben verificarse por separado.
-- Requiere Linux x86_64 y uv; no se documenta soporte para otros sistemas operativos ni para despliegue en entornos sin GPU CUDA.
-- El repositorio no incluye el modelo base ni los modelos OCR: el motor los descarga del Hub en revisiones fijas, lo que exige conectividad o snapshots locales.
+- El sistema depende de tres componentes no opcionales (texto OCR en el prompt, atención bidireccional en capas completas y cabeza lineal); ejecutarlo de otra forma produce respuestas distintas.
+- El OCR incluido reconoce solo inglés; texto en otros idiomas puede degradar la decisión.
+- El OCR puede introducir errores en el prompt (la propia model card lo advierte), lo que afecta a preguntas que dependan del texto de la imagen.
+- La salida está limitada a 26 opciones; no es un modelo generativo y no produce texto libre.
+- Requiere Linux x86_64, `uv` y descarga de pesos base y modelos OCR en revisiones fijadas; no es un despliegue autónomo de un único archivo.
+- No se han publicado datos de sesgos, tasas de alucinación ni evaluación en benchmarks; la calibración de las probabilidades no está documentada.
+- Licencia Apache-2.0 para los pesos y el código del repositorio, pero los pesos base y el OCR tienen sus propias licencias y deben respetarse por separado.
+- El repositorio tiene 60 descargas y 0 likes, sin validación comunitaria amplia; úsese con cautela en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/plantwaterer/glires
+- Hugging Face: https://huggingface.co/plantwaterer/glires
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Decision Index (repositorio del motor): https://github.com/apolinario/decision-index
+- Decision Index (kit y motor): https://github.com/apolinario/decision-index
 - PP-OCRv5 (PaddleOCR): https://github.com/PaddlePaddle/PaddleOCR
-- Modelo de deteccion OCR: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det
-- Modelo de reconocimiento OCR: https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec
+- Modelo OCR de detección: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det
+- Modelo OCR de reconocimiento: https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec

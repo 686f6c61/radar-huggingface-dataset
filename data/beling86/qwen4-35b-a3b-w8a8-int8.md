@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W8A8-INT8 es una cuantizacion mixta de precision del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario Beling86 bajo licencia Apache 2.0. Se trata de un checkpoint "fidelity-first" y text-only que convierte la mayoria de las capas MoE a INT8 simetrico por canal (W8A8) usando el formato `compressed-tensors`, manteniendo en BF16 intacto todo el backbone denso, las conexiones hiper (hyper-connections), el modulo MTP y la tabla PLE. El objetivo es servir el modelo en GPUs Ampere (sm_80/sm_86, como la CMP 170HX de 64 GB o la A100) con vLLM, reduciendo el peso de los expertos sin degradar la fidelidad respecto al profesor BF16.
+Qwen4-35B-A3B-W8A8-INT8 es una cuantización mixta de precisión en formato W8A8 INT8 del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario Beling86 bajo licencia Apache 2.0. El objetivo declarado es preservar la fidelidad del modelo original mejor que la cuantización oficial FP8, manteniendo intactos en BF16 todos los pesos densos, de atención, de hyper-conexiones, MTP y PLE, y cuantizando únicamente las capas de expertos del MoE. Está pensada específicamente para GPUs Ampere (sm_80/sm_86, como la A100 o la CMP 170HX de 64 GB) y para servir con vLLM.
 
-La relevancia de esta ficha es practica: demuestra una metodologia de cuantizacion basada en analisis de outliers de activacion y seleccion empirica de capas calientes, con evaluacion de divergencia KL sobre el vocabulario completo (248.320 tokens) frente al modelo original. El resultado es un checkpoint que ocupa 78,16 GiB en disco (20 shards safetensors, 56.357 tensores) y que cabe en una sola GPU de 64 GB con la tabla PLE descargada a disco o CPU.
+El checkpoint deriva de un modelo de arquitectura MoE con 40 capas (30 GDN y 10 QSA), 256 expertos con top-8, hyper-conexiones de 4 flujos, una tabla PLE de 20,48B y una capa MTP QSA. Los pesos safetensors reales suman 56.376.690.595 parámetros totales, aunque el nombre comercial "35B-A3B" sugiere del orden de 35B totales y unos 3B activos por token. El repositorio ocupa 83,9 GB en disco.
 
-Arquitectura MoE de 40 capas (30 GDN + 10 QSA), 256 expertos con top-8, conexiones hiper de 4 flujos, 20,48B de parametros en PLE y una capa MTP QSA. El modelo base declara 35B de parametros totales y 3B activos, segun el nombre del checkpoint. La torre de vision ha sido eliminada (`language_model_only: true`), por lo que la entrada es exclusivamente texto.
+La relevancia de esta ficha es doble: por un lado documenta una técnica de cuantización concreta (protección de capas calientes en BF16, calibración de 524.288 tokens, SmoothQuant frente a MSE-clipping) y, por otro, ofrece métricas de divergencia KL frente al modelo profesor en BF16 y frente a la versión FP8 oficial, lo que permite evaluar el coste real de comprimir a INT8 un MoE de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4MoeForConditionalGeneration): 40 capas, 30 GDN + 10 QSA, 256 expertos top-8, 4-stream hyper-connections, PLE de 20,48B, 1 capa MTP QSA |
-| Parametros totales | 35B (segun denominacion del modelo base) |
-| Parametros activos | 3B (segun denominacion del modelo base) |
-| Longitud de contexto | No disponible de forma explicita; la evaluacion usa contextos de 512 y 4096 tokens, y se reportan 295.393 tokens KV QSA FP8 en una GPU de 64 GB |
-| Tipos de cuantizacion | W8A8 INT8 simetrico por canal (pesos INT8 con escalas FP32, activaciones INT8 dinamicas por token); 4 capas MoE calientes en BF16; backbone, MTP y PLE en BF16 |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Arquitectura | MoE transformer (Qwen4MoeForConditionalGeneration): 40 capas, 30 GDN + 10 QSA, 256 expertos top-8, hyper-conexiones de 4 flujos, tabla PLE de 20,48B, 1 capa MTP QSA |
+| Parametros totales | 56.376.690.595 (dato real de safetensors); el nombre comercial indica 35B-A3B |
+| Parametros activos | Aproximadamente 3B por token segun la nomenclatura A3B (no confirmado en la informacion disponible) |
+| Longitud de contexto | No disponible como cifra explicita; la model card reporta 295.393 tokens de KV QSA FP8 en una GPU de 64 GB, lo que sugiere ventanas de contexto muy largas |
+| Tipos de cuantizacion | W8A8 INT8 (compressed-tensors, pesos simetricos per-channel con escalas FP32, activaciones INT8 dinamicas per-token); 4 capas MoE calientes y todos los tensores no-expertos en BF16; modo alternativo W8A16 via backend humming |
+| Idiomas soportados | Ingles, chino y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (20 shards, formato `compressed-tensors`, `int-quantized`) |
+| Formato de pesos | safetensors (compressed-tensors), 20 shards, 56.357 tensores |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no entrena un modelo nuevo: cuantiza el modelo base Qwen/Qwen4-35B-A3B (commit `849378c8db0d4537b7c6731738147378729d8920`). La arquitectura del base es un MoE de 40 capas con dos tipos de capa (30 GDN y 10 QSA), 256 expertos con enrutado top-8, conexiones hiper de 4 flujos, una tabla PLE de 20,48B de parametros y una capa MTP de tipo QSA. La cuantizacion conserva el 100% del backbone denso, atencion, hyper-connections, MTP y PLE en BF16, y solo convierte a INT8 las 36 capas MoE no protegidas; las 4 capas con mayores outliers de activacion (L0, L6, L7, L22) se mantienen en BF16.
+El modelo base es un transformer MoE de 40 capas que combina 30 capas GDN (gated delta network) con 10 capas QSA, 256 expertos con enrutamiento top-8, hyper-conexiones de 4 flujos, una tabla PLE (parameter lookup embedding) de 20,48B y una capa MTP (multi-token prediction) basada en QSA. Esta ficha no describe el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO), ya que esa información no aparece en la documentación disponible; solo se documenta el proceso de cuantización.
 
-El proceso de calibracion uso 524.288 tokens (256 secuencias de 2048) en seis dominios: chat, codigo agentico, codigo, matematicas/razonamiento, contexto largo y prosa general, tokenizados con el encoder nativo tiktoken de Qwen4. Se detectaron picos extremos en `down_proj` de SwiGLU (L22 hasta 9.920) y se comparo SmoothQuant exacto con recorte MSE por canal, eligiendo este ultimo y protegiendo las 4 capas calientes. La evaluacion se hizo con divergencia KL sobre el vocabulario completo (248.320 tokens) contra el profesor BF16, con dos modos de servicio en vLLM: backend `triton` (W8A8 INT8 real) y backend `humming` (W8A16, pesos float8e0m7 sin cuantizacion de activaciones).
+La cuantización se construyó con una calibración de 524.288 tokens en seis dominios (chat, código agéntico, código, matemáticas/razonamiento, contexto largo y prosa general), usando el tokenizador tiktoken nativo de Qwen4 con preservación de tokens de protocolo. Se detectaron picos extremos en la proyección intermedia SwiGLU de capas concretas (L22 con pico 9.920, L33 con 716, L39 con 632, L37 con 576) y el mayor error de activación en L0, L6 y L7. La estrategia final protege esas cuatro capas calientes (L0, L6, L7, L22) en BF16 y cuantiza las 36 capas MoE restantes con INT8 simétrico per-channel con clipping MSE. Se comparó SmoothQuant exacto (potencias de 2) frente a clipping MSE; la protección de capas calientes redujo la KL media de 0,03889 a 0,03487 y la KL de contexto largo de 0,07624 a 0,06499. El checkpoint admite dos backends en vLLM sobre SM80: triton para W8A8 INT8 real y humming para W8A16 sin error de activación.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multilingue (ingles, chino y otros idiomas).
-- Generacion de codigo y codigo agentico, segun los dominios incluidos en la calibracion.
-- Razonamiento matematico y de contexto largo (evaluado hasta 4096 tokens).
-- Soporte de tool calling y function calling heredado del modelo base (no se detalla en la model card, pero es coherente con el pipeline text-generation y el tokenizador de chat nativo).
-- Capacidades de agente y razonamiento multi-paso, con tokens de protocolo de chat (`<|im_start|>`, `<|im_end|>`, etiquetas think) preservados en la tokenizacion.
-- Modo de pensamiento (thinking mode) a traves de las etiquetas think del tokenizador nativo.
-- Doble modo de servicio en vLLM: W8A8 INT8 (backend triton) o W8A16 (backend humming).
-- Sin capacidad de vision: la torre visual fue eliminada del checkpoint.
+- Generación de texto y razonamiento multi-turno, heredadas del modelo base Qwen4-35B-A3B.
+- Procesamiento de código y matemáticas (el calibrado incluye dominios específicos de código agéntico y razonamiento matemático).
+- Capacidades de agente y razonamiento multi-paso, con soporte de tokens de protocolo de chat (`<|im_start|>`, `<|im_end|>`) y etiquetas think.
+- Multi-token prediction (MTP) disponible en BF16, útil para decodificación especulativa.
+- Soporte multilingüe (inglés, chino y otros idiomas).
+- Capacidad de contexto largo gracias a las capas QSA y a la ventana de KV reportada.
+- Tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Visión: la torre visual fue eliminada (`language_model_only: true`), por lo que este checkpoint es solo texto.
 
 ## Casos de uso
 
-- Servicio de inferencia en GPU Ampere de 64 GB: el checkpoint cabe con la tabla PLE descargada a disco o CPU, lo que permite desplegar un MoE de 35B en una unica CMP 170HX o A100 sin clúster multi-GPU.
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con tokens de protocolo de chat preservados y contexto largo, adecuado para historiales extensos de soporte.
-- Generacion de codigo en produccion: los dominios de codigo y codigo agentico estan incluidos en la calibracion, y el soporte de tool calling permite integrarlo en pipelines de CI/CD para revision y generacion de parches.
-- Razonamiento matematico asistido: util para tutoria o verificacion de problemas paso a paso, con modo de pensamiento activable mediante etiquetas think.
-- Procesamiento de documentos largos: la evaluacion a 4096 tokens y los 295.393 tokens KV QSA en 64 GB permiten analisis de contratos, informes o articulos extensos.
-- Despliegue con vLLM en produccion: la doble configuracion de kernel (triton para W8A8, humming para W8A16) permite elegir entre menor huella y mayor fidelidad segun el SLA.
-- Investigacion en cuantizacion: el checkpoint sirve como referencia reproducible de cuantizacion mixta con evaluacion KL de vocabulario completo, util para comparar metodologias.
+- Servicio de inferencia en GPUs Ampere de 64 GB: el checkpoint cabe en una sola GPU con 39,97 GiB de backbone más MTP en BF16 y permite servir con vLLM usando el backend triton o humming, lo que lo hace adecuado para despliegues en A100 o CMP 170HX sin necesidad de clústeres multi-GPU.
+- Atención al cliente y asistentes conversacionales de contexto largo: los 295.393 tokens de KV QSA FP8 permiten gestionar conversaciones multi-turno con historiales extensos y documentos adjuntos en una única GPU.
+- Generación de código en pipelines de CI/CD: el modelo conserva capacidades de código y puede integrarse en herramientas de revisión automática o generación de parches, aunque el soporte de tool calling no está confirmado.
+- Razonamiento matemático y análisis técnico: útil para asistentes de resolución de problemas y explicación de cálculos, con la ventaja de que la cuantización mantiene una divergencia KL baja frente al profesor.
+- Despliegue con offload de la tabla PLE: los 38,15 GiB de PLE en BF16 pueden descargarse a disco o CPU con `--engram-config`, lo que libera VRAM para aumentar el tamaño de lote o la longitud de contexto.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de INT8 frente a FP8 en modelos MoE, gracias a sus métricas de KLD publicadas.
+- Investigación en eficiencia de modelos: el checkpoint documenta una metodología replicable de calibración y protección de capas, útil para estudiar técnicas de compresión.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estandar (MMLU, HumanEval, GSM8K). En su lugar reporta divergencia KL de vocabulario completo frente al profesor BF16:
+| Modelo / modo | KL media (48×512) | KL mediana | KL P99.9 | ΔNLL | Top-1 |
+|---|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B-W8A8-INT8, triton W8A8 | 0,03487 | 0,00696 | 2,416 | -0,00070 | 93,77% |
+| Qwen4-35B-A3B-W8A8-INT8, humming W8A16 | 0,03447 | 0,00658 | no disponible | -0,00422 | 93,83% |
+| Qwen4-35B-A3B-FP8 oficial (W8A8 Hopper 1×128 E4M3) | 0,044428 | 0,008866 | no disponible | no disponible | no disponible |
 
-| Candidato | KL media | KL mediana | KL P99 | KL P99.9 | Delta NLL | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| W8A16 RTN uniforme (control) | 0,034330 | 0,006508 | 0,44396 | 2,5660 | -0,00444 | 93,93% |
-| W8A8 INT8 RTN uniforme (control) | 0,038885 | 0,007385 | 0,52425 | 2,9085 | -0,00110 | 93,33% |
-| Este checkpoint, triton (W8A8 INT8) | 0,034869 | 0,006961 | 0,45528 | 2,4156 | -0,00070 | 93,77% |
-| Este checkpoint, humming (W8A16) | 0,034474 | 0,006576 | 0,44800 | 2,6096 | -0,00422 | 93,83% |
-
-En contexto largo (4 x 4096), la KL media es 0,06499 con triton (14,8% mejor que W8A8 uniforme) y 0,05669 con humming (11,4% mejor que W8A16 uniforme). El profesor BF16 reporta NLL 2,1805 / PPL 8,850 en el conjunto core (24.528 posiciones) y NLL 2,3662 / PPL 10,657 en contexto largo (16.380 posiciones).
+En contexto largo (4×4096), la KL media es de 0,06499 con triton W8A8 y de 0,05669 con humming W8A16, frente a la referencia FP8 oficial. La model card indica que la perturbación mínima en BF16 (sin cuantización) ya produce KL de 0,0338 y 93,05% de top-1, por lo que el margen de mejora es limitado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM del backbone: 39,97 GiB con MTP en BF16; 38,57 GiB en carga sin MTP.
-- Tabla PLE: 38,15 GiB en BF16, descargable a disco o CPU mediante `--engram-config '{"disk_offload":true}'` o `'{"cpu_offload":true}'` en vLLM (0 GiB de VRAM).
-- GPU recomendadas: Ampere sm_80/sm_86 (CMP 170HX de 64 GB, A100) y tambien Ada/Hopper para servicio vLLM.
-- Cabe en GPU consumer: no de forma directa; requiere al menos 64 GB de VRAM con la PLE descargada. No cabe en RTX 4090 (24 GB).
-- Despliegue: vLLM con `--kernel-config '{"moe_backend":"triton"}'` o `'{"moe_backend":"humming"}'`, y `--engram-config` para la PLE. Requiere `trust_remote_code=True` por el tokenizador nativo tiktoken.
-- Capacidad KV: 295.393 tokens KV QSA en FP8 en una GPU de 64 GB con utilizacion 0,88.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 39,97 GiB para el backbone más MTP en BF16; 38,57 GiB en VRAM viva sin MTP; la tabla PLE añade 38,15 GiB que pueden descargarse a CPU o disco.
+- GPU recomendadas: Ampere sm_80/sm_86 (A100, CMP 170HX de 64 GB) y Ada/Hopper para servir con vLLM.
+- Cabe en GPU de consumo: no de forma completa; requiere al menos 40 GiB para el backbone, por lo que no cabe en RTX 4090 (24 GB) sin offload agresivo.
+- Opciones de despliegue: vLLM con backend triton (W8A8 INT8) o humming (W8A16); compatible con `--engram-config` para offload de PLE a disco o CPU.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Beling86/Qwen4-35B-A3B-W8A8-INT8 | 35B totales / 3B activos | No disponible (evaluado a 4K) | W8A8 INT8 mixta, PLE/MTP en BF16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | BF16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B totales / 3B activos | No disponible | FP8 E4M3 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-W8A8-INT8 (este) | 56,38B totales, ~3B activos | No disponible (KV de 295.393 tokens) | W8A8 INT8 mixta | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-FP8 oficial | 35B-A3B | No disponible | FP8 E4M3 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (base BF16) | 35B-A3B | No disponible | BF16 | Apache 2.0 | Hugging Face |
 
-Frente al checkpoint FP8 oficial, esta version reporta una distorsion L2 de pesos de expertos entre 0,76% y 1,06%, frente al 2,66% del FP8, segun la model card. No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de otros modelos de la misma categoría en la información proporcionada. El checkpoint INT8 logra una KL media entre un 16% y un 22% inferior a la FP8 oficial, con un coste de 3,0 GiB adicionales de VRAM y 22,1 GiB más de disco por la PLE en BF16.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de vision fue eliminada, por lo que no admite entradas de imagen pese al tag `image-text-to-text` del repositorio.
-- El checkpoint no ha sido entrenado ni ajustado; hereda los sesgos y riesgos de alucinacion del modelo base Qwen4-35B-A3B.
-- La evaluacion de fidelidad se limita a KL y top-1 sobre conjuntos de 24.528 y 16.380 posiciones; no hay benchmarks de tareas (MMLU, HumanEval, GSM8K) que confirmen el rendimiento downstream.
-- El top-1 de aproximadamente 93,8% se presenta como suelo arquitectonico del modelo base, pero implica que cerca del 6% de las decisiones de siguiente token difieren del profesor BF16.
-- Requiere `trust_remote_code=True` y el tokenizador nativo tiktoken, lo que anade dependencia de codigo remoto en produccion.
-- El despliegue exige vLLM con configuracion de kernel y engram especifica; no es plug-and-play en otros runtimes.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el checkpoint cuantizado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por la comunidad.
+- La torre visual fue eliminada: el modelo es solo texto y no procesa imágenes.
+- La cuantización INT8 introduce una divergencia mínima pero no nula (KL media de 0,03487 en el mejor caso), con un top-1 del 93,77% frente al profesor BF16.
+- El rendimiento en tareas de razonamiento o código no está validado con benchmarks estándar en la información disponible; las métricas publicadas son de divergencia KL, no de calidad de tarea.
+- El soporte de tool calling y function calling no está confirmado explícitamente.
+- El tamaño del repositorio (83,9 GB) y la tabla PLE de 38,15 GiB complican el despliegue en entornos con poca VRAM o disco.
+- Requiere `trust_remote_code=True` por el tokenizador tiktoken personalizado.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; se heredan del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base.
+- La model card advierte de que parte de las métricas se midieron con semillas de calibración concretas; no se reportan evaluaciones independientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Beling86/Qwen4-35B-A3B-W8A8-INT8
+- Hugging Face del checkpoint: https://huggingface.co/Beling86/Qwen4-35B-A3B-W8A8-INT8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Cuantización FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

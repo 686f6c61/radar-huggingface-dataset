@@ -1,86 +1,82 @@
 # oualid2003/fastAPI-docs-lora
 
 ## Resumen
+fastAPI-docs-lora es un adaptador LoRA (QLoRA de 4 bits) entrenado sobre el modelo base Qwen2.5-3B-Instruct. Lo desarrolla el usuario oualid2003 como proyecto de portafolio, no como modelo de produccion. Su proposito concreto es responder preguntas sobre la documentacion de FastAPI dentro de un pipeline RAG, siguiendo la metodologia RAFT (Retrieval-Augmented Fine-Tuning): recibe cuatro fragmentos recuperados (uno relevante y varios distractores) y una pregunta, y genera un razonamiento breve con citas literales antes de la respuesta final.
 
-`oualid2003/fastAPI-docs-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario oualid2003 sobre el modelo base Qwen/Qwen2.5-3B-Instruct. Se trata de un ajuste fino ligero orientado a generacion de texto conversacional, presumiblemente especializado en documentacion de FastAPI segun sugiere el nombre del repositorio, aunque la model card no documenta el dataset ni el procedimiento de entrenamiento utilizado. El repositorio contiene unicamente los pesos del adaptador en formato safetensors (0,1 GB), no el modelo completo.
+El adaptador no anade conocimiento propio: esta disenado para trabajar exclusivamente sobre los documentos recuperados y no para preguntas fuera de ese contexto. El interes practico esta en que ejemplifica un patron de ajuste fino barato (entrenado en una GPU T4 de Kaggle) para forzar al modelo a citar textualmente las fuentes y a razonar antes de responder, algo util para reducir alucinaciones en dominios tecnicos.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-3B-Instruct, con aproximadamente 3.000 millones de parametros, y el adaptador LoRA anade un conjunto reducido de matrices de bajo rango entrenables sobre las capas del modelo base. Al ser un adaptador PEFT, requiere cargar el modelo base completo junto con los pesos LoRA para su uso en inferencia. La relevancia de este repositorio es limitada: cuenta con cero descargas y cero likes, la model card es la plantilla por defecto de Hugging Face sin rellenar, y no se especifican licencia, idiomas, datos de entrenamiento ni evaluaciones.
-
-Por tanto, esta ficha documenta lo que puede verificarse objetivamente a partir de los metadatos y de las caracteristicas conocidas del modelo base Qwen2.5-3B-Instruct, marcando explicitamente como "no disponible" cualquier dato que el autor no haya publicado.
+El repositorio ocupa 0,1 GB y contiene unicamente los pesos del adaptador en safetensors, no el modelo completo. El modelo base Qwen2.5-3B-Instruct aporta una ventana de contexto de 32 768 tokens (configurable hasta 131 072 con RoPE scaling), aunque la model card no declara explicitamente el contexto usado en el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-3B-Instruct |
-| Parametros totales | Adaptador LoRA: no disponible (repo de 0,1 GB); modelo base: ~3.000 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; el modelo base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens (con extension a 131.072 mediante YaRN, segun documentacion de Qwen) |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base admite cuantizacion en 8 bits, 4 bits (bitsandbytes) y GGUF (Q4, Q5, Q8) mediante llama.cpp |
-| Idiomas soportados | No disponible en la model card; el modelo base Qwen2.5 soporta principalmente ingles y chino, con capacidad multilingue limitada |
-| Licencia | No disponible (el modelo base Qwen2.5-3B-Instruct se distribuye bajo licencia Apache 2.0, pero el adaptador no declara licencia propia) |
-| Formato de pesos | Safetensors (adaptador PEFT); requiere el modelo base en safetensors o GGUF para su uso |
+| Arquitectura | LoRA (QLoRA 4 bits NF4) sobre transformer decoder-only Qwen2.5-3B-Instruct |
+| Parametros totales | no disponible (adaptador LoRA sobre un base de 3,09 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el base Qwen2.5-3B-Instruct soporta 32 768 tokens nativos |
+| Tipos de cuantizacion | adaptador en safetensors; el base se carga en 4 bits NF4 con doble cuantizacion (segun ejemplo de uso) |
+| Idiomas soportados | en (ingles) |
+| Licencia | qwen-research (Qwen Research License) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre Qwen2.5-3B-Instruct, un transformer decoder-only de 3,09 mil millones de parametros. El ajuste se realizo con QLoRA en 4 bits NF4, rango LoRA 16, alpha 32, dropout 0,05 y aplicado a todas las capas lineales. La perdida se calcula solo sobre los tokens de respuesta, con learning rate 1e-4, scheduler coseno, 10 pasos de calentamiento, weight decay 0,01 y tamano de lote efectivo 4. El entrenamiento se ejecuto en una GPU T4 de Kaggle durante hasta 5 epocas con early stopping.
 
-El repositorio contiene exclusivamente un adaptador LoRA entrenado con la libreria PEFT (version 0.21.3 segun la model card). La tecnica LoRA congela los pesos del modelo base e inserta matrices de descomposicion de bajo rango en las capas de atencion y, opcionalmente, en las capas feed-forward, reduciendo drasticamente el numero de parametros entrenables. El adaptador se aplica sobre Qwen2.5-3B-Instruct, un transformer decoder-only con atencion causal, RoPE, GQA (grouped-query attention) y activacion SwiGLU, que fue entrenado por Alibaba con aproximadamente 18 billones de tokens segun la documentacion oficial de Qwen2.5.
-
-No se dispone de informacion sobre el dataset de entrenamiento del adaptador, el numero de tokens utilizados, la composicion de los datos, el rango LoRA, el alpha, la tasa de aprendizaje ni si se aplicaron tecnicas de RLHF o DPO adicionales. La model card no documenta ningun detalle del procedimiento de ajuste fino, y no se ha publicado ningun paper, blog o repositorio asociado. El nombre "fastAPI-docs-lora" sugiere que los datos podrian consistir en documentacion de FastAPI, pero esta hipotesis no esta confirmada por el autor.
+El conjunto de datos es sintetico y pequeno: 264 ejemplos (235 de entrenamiento, 26 de validacion) generados a partir de fragmentos de la documentacion de FastAPI. Un LLM externo (gpt-oss-120b via Groq) genero tres preguntas por fragmento y una respuesta razonada con citas literales. Cada ejemplo incluye cuatro documentos: el fragmento fuente (presente en aproximadamente el 80 % de los casos) mas fragmentos vecinos como distractores duros. Se aplicaron filtros automaticos para eliminar fragmentos plantilla, preguntas dependientes del pasaje, citas mal formadas o no literales y respuestas que filtraban el prompt de generacion. La perdida de entrenamiento bajo de aproximadamente 1,85 a 0,12; la de validacion alcanzo su minimo (aproximadamente 0,56) en el paso 116 (epoca 2) y luego subio hasta aproximadamente 0,8, por lo que el repositorio contiene el checkpoint del paso 116.
 
 ## Capacidades
-
-- Generacion de texto conversacional en formato chat, heredada del modelo base Qwen2.5-3B-Instruct.
-- Razonamiento basico y respuesta a preguntas, condicionado al ajuste fino del adaptador.
-- Generacion de codigo y posible asistencia sobre la API de FastAPI, segun el dominio implicito en el nombre del repositorio (no confirmado).
-- Soporte de tool calling y function calling heredado del modelo base (Qwen2.5-Instruct incluye plantillas para function calling).
-- Capacidad multilingue limitada, principalmente ingles y chino, segun el modelo base.
-- No se documentan capacidades de vision, audio, thinking mode ni agentes multi-paso especificas del adaptador.
+- Generacion de respuestas sobre documentacion de FastAPI a partir de fragmentos recuperados.
+- Razonamiento con citas literales: produce un bloque `Reasoning` con citas delimitadas por `##begin_quote##` y `##end_quote##` seguidas de una etiqueta `<ANSWER>`.
+- Manejo de distractores: entrenado para identificar el fragmento relevante entre cuatro documentos.
+- Formato de prompt estricto basado en etiquetas `<DOC>` y `</DOC>`, con cuatro fragmentos separados por lineas en blanco.
+- No soporta tool calling ni function calling de forma nativa en el adaptador.
+- No esta disenado para agentes ni razonamiento multi-paso fuera del esquema RAFT.
+- Capacidades multilingues limitadas al ingles.
+- No dispone de modo thinking explicito, vision ni audio.
 
 ## Casos de uso
-
-- Asistente de documentacion de FastAPI: el adaptador podria emplearse para responder preguntas sobre endpoints, modelos Pydantic y middlewares, aprovechando el ajuste fino sobre documentacion tecnica, aunque la ausencia de evaluacion publica impide garantizar la calidad.
-- Generacion de ejemplos de codigo en Python: integrado en un IDE o chatbot, el modelo puede producir fragmentos de codigo de API REST a partir de descripciones en lenguaje natural, apoyandose en la capacidad de generacion de codigo del modelo base.
-- Chatbot de soporte para desarrolladores: con una ventana de contexto de hasta 32.768 tokens (heredada del modelo base), puede gestionar conversaciones multi-turno con historial largo y documentacion adjunta.
-- Prototipado rapido de asistentes tecnicos: al ser un adaptador de 0,1 GB, permite experimentar con ajuste fino sobre el modelo base en entornos con recursos limitados, sin necesidad de reentrenar los 3.000 millones de parametros.
-- Fine-tuning incremental en dominios especificos: sirve como ejemplo de referencia para construir adaptadores LoRA sobre Qwen2.5-3B-Instruct en tareas de documentacion tecnica.
-- Despliegue en entornos con GPU de gama media: combinado con el modelo base cuantizado en 4 bits, puede ejecutarse en GPUs consumer para tareas de generacion de texto de baja latencia.
+- Asistente de documentacion interna de FastAPI: el adaptador responde preguntas tecnicas citando textualmente el fragmento recuperado, lo que permite al usuario verificar la fuente en la propia respuesta.
+- Pipeline RAG de soporte a desarrolladores: integrado con un retriever que aporte los cuatro fragmentos, el modelo genera respuestas trazables sobre endpoints, dependencias o validacion de modelos Pydantic.
+- Generacion de FAQ tecnicas: a partir de la documentacion oficial se pueden producir pares pregunta-respuesta con citas verificables para una base de conocimiento.
+- Evaluacion de pipelines RAG: sirve como referencia para medir la calidad de recuperacion, ya que el modelo esta entrenado para ignorar distractores y citar solo lo relevante.
+- Prototipo educativo de RAFT: util para demostrar como el ajuste fino con citas literales reduce respuestas inventadas en dominios acotados.
+- Filtrado y validacion de respuestas: la comprobacion posterior de que cada cita aparece en los fragmentos recuperados permite descartar respuestas no fundamentadas antes de mostrarlas.
+- Base para adaptaciones a otras documentaciones tecnicas: el mismo esquema de datos y prompt puede replicarse sobre otros frameworks con un coste de entrenamiento bajo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones (MMLU, HumanEval, GSM8K ni ninguna otra metrica), y el repositorio no enlaza a ningun informe de evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no existe una evaluacion formal; solo se probaron seis preguntas seleccionadas manualmente, con respuestas correctas en la mayoria de los casos dentro del alcance y con invencion ocasional de citas cuando la respuesta no estaba en los fragmentos recuperados.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el adaptador LoRA anade un consumo marginal (0,1 GB en disco); el modelo base Qwen2.5-3B-Instruct requiere aproximadamente 6-7 GB en FP16, 3-4 GB en cuantizacion 8 bits y 2-3 GB en 4 bits.
-- GPU recomendadas: NVIDIA A100, H100 o L40S para inferencia en FP16 con throughput alto; RTX 4090, RTX 3090 o RTX A6000 para despliegue en una sola GPU.
-- GPU consumer: cabe en RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070 (12 GB) y RTX 4090 (24 GB), especialmente con cuantizacion 4 u 8 bits.
-- Opciones de despliegue: vLLM y TGI para servir el modelo base con el adaptador LoRA cargado dinamicamente (multi-LoRA); llama.cpp y Ollama para el modelo base cuantizado en GGUF (el adaptador requeriria fusion previa con los pesos base); transformers + PEFT para uso directo en Python.
-- Latencia y throughput estimados: no disponibles para este adaptador concreto; para el modelo base de 3.000 millones de parametros en una RTX 4090 se pueden esperar decenas de tokens por segundo en FP16, pero no hay mediciones publicadas para esta combinacion.
+- VRAM estimada para inferencia: con el base en 4 bits NF4 y el adaptador en fp16, el modelo completo cabe en aproximadamente 2-3 GB de VRAM; en fp16 completo requiere alrededor de 6-7 GB.
+- GPU recomendadas: T4 (usada en el entrenamiento), RTX 3060 12 GB, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas en cuantizacion de 4 bits.
+- Opciones de despliegue: transformers con PEFT y bitsandbytes (segun el ejemplo de la model card), vLLM con soporte de adaptadores LoRA, llama.cpp u Ollama tras convertir el adaptador a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| oualid2003/fastAPI-docs-lora | Adaptador LoRA sobre 3B | No disponible (base: 32.768) | No disponible | Hugging Face (0 descargas) | Sin evaluacion publica |
-| Qwen/Qwen2.5-3B-Instruct | 3B | 32.768 (131.072 con YaRN) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base sin ajuste de dominio |
-| meta-llama/Llama-3.2-3B-Instruct | 3B | 131.072 | Llama 3.2 Community License | Hugging Face | Alternativa de tamano similar, requiere aceptacion de licencia |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7B | 32.768 | Apache 2.0 | Hugging Face | Mayor tamano y contexto similar, mas coste de inferencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| fastAPI-docs-lora | adaptador sobre 3,09 B | no disponible (base 32 768) | RAFT con citas sobre documentacion FastAPI | qwen-research |
+| Qwen2.5-3B-Instruct | 3,09 B | 32 768 | modelo base generalista, sin adaptacion | qwen-research |
+| Adaptadores RAG genericos sobre Llama 3.2 3B | 3,2 B | 128 000 | ajuste para RAG sin formato de citas especifico | llama 3.2 community |
+
+La comparativa se limita a modelos de la misma categoria por tamano; no hay datos publicos de rendimiento del adaptador frente a alternativas.
 
 ## Limitaciones y advertencias
-
-- La model card es la plantilla por defecto de Hugging Face y no documenta proposito, datos, licencia ni limitaciones; cualquier uso en produccion requiere validacion propia.
-- No se declara licencia para el adaptador; el uso comercial depende de la licencia del modelo base (Apache 2.0 en Qwen2.5-3B-Instruct), pero la ausencia de licencia explicita en el adaptador genera incertidumbre juridica.
-- Riesgo elevado de alucinacion en contenidos tecnicos sobre FastAPI: no hay evidencia de que el ajuste fino haya sido evaluado contra documentacion oficial.
-- El repositorio tiene cero descargas y cero likes, sin senales de validacion por parte de la comunidad.
-- El ajuste fino sobre un modelo de 3.000 millones de parametros puede degradar capacidades generales del modelo base (olvido catastrofico) si el dataset era muy estrecho.
-- Idiomas no declarados; el modelo base esta optimizado para ingles y chino, por lo que el rendimiento en castellano puede ser limitado.
-- No se especifican sesgos conocidos ni mitigaciones; se heredan los sesgos del modelo base Qwen2.5.
-- La fecha de creacion indicada (2026-11-14) es futura respecto a la informacion disponible, lo que sugiere posibles inconsistencias en los metadatos del repositorio.
+- Proyecto de portafolio: el autor advierte explicitamente que no es un modelo de produccion.
+- Riesgo de alucinacion: cuando la respuesta no esta en los fragmentos recuperados, el modelo puede inventar citas y responder de memoria. Es obligatorio verificar que cada texto entre `##begin_quote##` y `##end_quote##` aparece literalmente en los fragmentos y descartar la respuesta si no es asi.
+- Dependencia del formato de prompt: otros formatos distintos al entrenado producen peores resultados.
+- Conocimiento acotado: no es un modelo de conocimiento autonomo y no debe usarse para preguntas fuera de los documentos recuperados.
+- Dataset muy pequeno (264 ejemplos) y sintetico, lo que limita la generalizacion.
+- Idioma: solo ingles.
+- Licencia qwen-research: conviene revisar sus terminos antes de cualquier uso comercial, ya que no es una licencia permisiva estandar.
+- Los datos de entrenamiento derivan de la documentacion de FastAPI, con las obligaciones de atribucion que correspondan.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/oualid2003/fastAPI-docs-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Paper de LoRA (referenciado en los tags, arXiv:1910.09700): https://arxiv.org/abs/1910.09700
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Calculadora de impacto medioambiental (referenciada en la model card): https://mlco2.github.io/impact
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Codigo, dataset y write-up: https://github.com/Oualidlaib/fastapi-raft
+- Registro de entrenamiento en Weights & Biases: https://wandb.ai/laiboualid2003-none/fastapi_tune-v2/runs/7rwzlo9n

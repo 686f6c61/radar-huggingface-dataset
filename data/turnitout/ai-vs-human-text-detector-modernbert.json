@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 149606402,
   "parameters_human": "149.6M",
@@ -50,5 +50,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "TurnItOut — AI humanizer that beats Turnitin’s AI detection",
+      "url": "https://www.turnitout.org/",
+      "snippet": "Paste AI-written text, or upload your Word file or Turnitin AI report. TurnItOut rewrites it so it reads like a person wrote it and passes …Read more"
+    },
+    {
+      "title": "Turnitout - Intelligent Stylistic Enhancer & Similarity Checker",
+      "url": "https://turnitout.streamlit.app/",
+      "snippet": "Nov 4, 2026 · So I built Turnitout to solve this once and for all. It is 100% free, private, and has no word caps. It does not use AI to fix …Read more"
+    },
+    {
+      "title": "GitHub - officialjae/turnitout-humanizer",
+      "url": "https://github.com/officialjae/turnitout-humanizer",
+      "snippet": "Turnitout does NOT use AI to eliminate AI. It is 100% programmatic, rule-based, and deterministic, mathematically disrupting …Read more"
+    },
+    {
+      "title": "GitHub - AhmadHassan-BTed/Turnitout-Humanizer: FREE …",
+      "url": "https://github.com/AhmadHassan-BTed/Turnitout-Humanizer",
+      "snippet": "Turnitout solves this deterministically, guaranteeing to remove Claude watermarks, bypass SynthID, purge hidden Unicode, and strip …Read more"
+    },
+    {
+      "title": "turnitout.cn - LangDiversifier",
+      "url": "https://turnitout.cn/",
+      "snippet": "OntoWriter 先构造目标感更强的 essay，再交给自进化 humanizer 做细化润色。 参考教育科技产品官网的清晰层级，我们把本地系统 …Read more"
+    }
+  ]
 }

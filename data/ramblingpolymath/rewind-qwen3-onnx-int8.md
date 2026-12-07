@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`ramblingpolymath/rewind-qwen3-onnx-int8` es una conversión a formato ONNX con cuantización INT8 de dos modelos de la familia Qwen3 orientados al procesamiento de voz: Qwen3-ASR-0.6B (reconocimiento automático del habla) y Qwen3-ForcedAligner-0.6B (alineamiento forzado de transcripciones con audio). El autor, ramblingpolymath, publica únicamente las conversiones de formato, sin entrenamiento ni ajuste fino adicional, con el objetivo declarado de ejecutar estos modelos en Windows mediante ONNX Runtime 1.28 o superior, dentro del proyecto Rewind.
+Rewind Qwen3 ONNX INT8 es un paquete de conversión de formato que empaqueta dos modelos de Qwen en ONNX cuantizado a INT8: Qwen3-ASR-0.6B (reconocimiento automático del habla) y Qwen3-ForcedAligner-0.6B (alineamiento forzado entre audio y transcripción). Lo publica el usuario ramblingpolymath como parte del proyecto Rewind para Windows, y no introduce ningún entrenamiento ni ajuste fino: son exclusivamente conversiones de los pesos originales de Qwen a un formato ejecutable con ONNX Runtime 1.28 o superior.
 
-El paquete incluye tres grafos separados: un codificador de audio, un decodificador de texto y el alineador forzado completo. Los pesos de las operaciones MatMul se almacenan como `MatMulNBits` de 8 bits en bloques de 32 con una escala por bloque, una técnica de cuantización por bloques que reduce el peso del repositorio hasta 2,4 GB. La relevancia de esta ficha radica en que permite desplegar ASR de la familia Qwen3 en hardware de consumo Windows sin depender de CUDA, aunque con limitaciones concretas de proveedor de ejecución documentadas por el autor.
+El interés práctico está en que permite ejecutar ASR y alineamiento temporal de audio en Windows sobre CPU y GPU (DirectML, TensorRT-RTX) sin depender de PyTorch, con pesos de 8 bits en bloques de 32 con una escala por bloque (`MatMulNBits` de com.microsoft). El paquete incluye además una variante FP16 del encoder pensada para proveedores de GPU, y una tabla de embeddings en GGUF Q8_0 que el decoder necesita como entrada.
 
-Ambos modelos base tienen 0,6 mil millones de parámetros, licencia Apache-2.0 y están pensados para transcripción y alineamiento temporal de audio. Esta conversión hereda esa licencia y está etiquetada con el pipeline `automatic-speech-recognition`.
+El tamaño real de los pesos safetensors declarados es de 155.582.464 parámetros (aproximadamente 0,6B), coherente con los modelos base. El repositorio ocupa 3,0 GB e incluye tanto los grafos ONNX como los ficheros auxiliares (config, vocab, merges, tokenizer). Es un artefacto muy especializado: útil si ya se trabaja con el stack de Rewind o con ONNX Runtime en Windows, y poco relevante fuera de ese contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (codificador de audio + decodificador de texto) para ASR; modelo completo para alineamiento forzado |
-| Parametros totales | 0,6 mil millones por modelo base (Qwen3-ASR-0.6B y Qwen3-ForcedAligner-0.6B) |
+| Arquitectura | Transformer (Qwen3) para ASR y para alineamiento forzado; exportado a grafos ONNX |
+| Parametros totales | 155.582.464 (pesos safetensors declarados) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 con `MatMulNBits` (com.microsoft), bloques de 32, una escala por bloque |
+| Tipos de cuantizacion | INT8 (`MatMulNBits`, bloques de 32, una escala por bloque); encoder tambien en FP16; embeddings en GGUF Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`.onnx` + `.data`) para ONNX Runtime 1.28+ |
+| Formato de pesos | ONNX (`.onnx` + `.data`), GGUF (tabla de embeddings) y safetensors (pesos de referencia) |
 
 ## Arquitectura y entrenamiento
 
-La conversión no introduce entrenamiento ni ajuste fino: son transformaciones de formato sobre los checkpoints originales. El codificador de audio (`encoder.onnx`) recibe mel-espectrogramas de forma `[1,128,T]` y produce características `[1,N,1024]`; se exportó en FP32 desde `andrewleech/qwen3-asr-0.6b-onnx` (commit `4fc24a14`) y después se cuantizó. El decodificador de texto (`decoder.onnx` + `.data`) se generó a partir del checkpoint de Qwen3-ASR-0.6B (commit `5eb14417`) usando el model builder de onnxruntime-genai 0.20.0 con opciones `-p int8 -e cpu` y `exclude_embeds`, y luego se editó para emitir logits de la última posición y calcular la longitud total a partir de la suma de la máscara de atención.
+El paquete contiene dos modelos independientes. Por un lado, Qwen3-ASR-0.6B se divide en un encoder de audio (entrada `mel` de forma [1,128,T], salida `audio_features` de forma [1,N,1024]) y un decoder de texto autorregresivo que recibe `inputs_embeds`, `attention_mask` y `past_key_values.*`, y devuelve logits de la última posición y las claves/valores presentes. Por otro, Qwen3-ForcedAligner-0.6B se exporta como un grafo único que recibe `input_ids`, `input_features`, `attention_mask` y `feature_attention_mask`, y produce logits de forma [1,T,5000] para alinear tokens con tramos de audio.
 
-El alineador forzado (`model.onnx` + `.data`) se exportó en FP32 desde `valoomba/Qwen3-ForcedAligner-0.6B-ONNX` (commit `261c9ed1`) y se cuantizó después. Acepta `input_ids`, `input_features`, `attention_mask` y `feature_attention_mask`, y devuelve logits de forma `[1,T,5000]`. Dos detalles técnicos son críticos: el decodificador consume embeddings de token, no identificadores, porque la tabla de embeddings no está incluida; y el decodificador solo funciona con el proveedor CPU, ya que DirectML calcula incorrectamente los pesos de 8 bits de ese grafo.
+No hay entrenamiento ni ajuste fino: el autor lo declara explícitamente como conversión de formato. El encoder INT8 deriva de una exportación FP32 de andrewleech/qwen3-asr-0.6b-onnx (commit 4fc24a14) y se cuantiza; la variante FP16 se obtiene expandiendo las operaciones fusionadas de ONNX Runtime y convirtiendo con onnxconverter-common 1.16.0, de modo que usa solo operadores estándar y carga también en TensorRT-RTX. El decoder se construye con onnxruntime-genai 0.20.0 (`-p int8 -e cpu`, `exclude_embeds`) a partir del checkpoint de Qwen3-ASR-0.6B (commit 5eb14417), con ediciones para emitir logits de la última posición y calcular la longitud total a partir de la suma de la máscara. El alineador se cuantiza desde una exportación FP32 de valoomba/Qwen3-ForcedAligner-0.6B-ONNX (commit 261c9ed1).
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) mediante Qwen3-ASR-0.6B.
-- Alineamiento forzado entre una transcripción dada y el audio, con salida de logits sobre un vocabulario de 5000 unidades para obtener marcas temporales.
-- Ejecución en ONNX Runtime 1.28+ en Windows, con soporte de proveedor DirectML o CPU según el grafo.
-- Inferencia con pesos INT8 de 8 bits por bloque, orientada a reducir huella de memoria.
-- No incluye tabla de embeddings en el decodificador: requiere aportar embeddings externamente.
-- Soporte de tool calling, agentes, visión, audio generativo o modo thinking: no disponible (no aplica a este pipeline).
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Reconocimiento automático del habla (ASR) a partir de características mel, mediante el encoder y el decoder de Qwen3-ASR-0.6B.
+- Alineamiento forzado entre audio y transcripción, con salida de logits por token sobre 5000 clases, útil para obtener marcas temporales.
+- Ejecución sobre ONNX Runtime 1.28+ en Windows, con proveedores CPU y DirectML, y compatibilidad con TensorRT-RTX para la variante FP16 del encoder.
+- Inferencia con caché KV explícita (`past_key_values.*` / `present.*`), adecuada para decodificación incremental.
+- Paquete autocontenido: cada carpeta incluye `config.json`, `vocab.json`, `merges.txt` y `tokenizer_config.json`.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, agentes, visión o audio más allá del pipeline ASR: no disponible.
 
 ## Casos de uso
 
-- Transcripción local en Windows: usar `encoder.onnx` y `decoder.onnx` con ONNX Runtime para convertir reuniones o notas de voz en texto sin enviar audio a la nube, aprovechando que el paquete está pensado para el proyecto Rewind en Windows.
-- Generación de subtítulos con marcas temporales: combinar la transcripción del ASR con `qwen3-forcedaligner-0.6b-onnx-int8/model.onnx` para alinear cada palabra o segmento con su intervalo de tiempo en el audio.
-- Indexación y búsqueda de archivos de audio: transcribir una biblioteca de grabaciones y almacenar el texto junto con los tiempos de alineamiento para permitir búsquedas por palabra con salto al instante exacto.
-- Herramientas de accesibilidad: producir subtítulos sincronizados para vídeos o transcripciones en vivo en equipos Windows con gráficos integrados Intel, usando el proveedor DirectML en el codificador y el alineador.
-- Anotación de corpus de voz: emplear el alineador forzado para verificar y ajustar los límites temporales de transcripciones humanas en pipelines de preparación de datasets.
-- Integración en aplicaciones de escritorio .NET o Python: cargar los grafos ONNX con ONNX Runtime y distribuir los 2,4 GB del repositorio como recurso local de la aplicación, sin dependencias de CUDA.
-- Validación de pipelines ASR: usar el par ASR más alineador como referencia para comparar la calidad de transcripción y los tiempos obtenidos frente a otros motores en la misma máquina.
+- Transcripción por lotes en Windows: usar el encoder INT8 y el decoder en el proveedor CPU para convertir ficheros de audio en texto sin instalar PyTorch, aprovechando el grafo ya cuantizado.
+- Subtitulado con marcas temporales: combinar el ASR con el alineador forzado para obtener los límites temporales de cada token o palabra a partir de la transcripción y el audio.
+- Aplicaciones de escritorio nativas: integrar los grafos ONNX en una app Windows que distribuya el modelo dentro del propio instalador, dado que el paquete es autocontenido y pesa 3,0 GB.
+- Aceleración en GPU con DirectML: usar `encoder-fp16.onnx` en equipos con GPU compatible (por ejemplo, RTX Spark N1X en ARM64), validando antes la corrección frente al proveedor CPU.
+- Aceleración con TensorRT-RTX: desplegar el encoder FP16 en pipelines NVIDIA que exijan operadores ONNX estándar y no admitan operadores fusionados de com.microsoft.
+- Búsqueda y análisis de audio a escala: transcribir y alinear entrevistas, reuniones o archivos de archivo para indexar por fragmentos temporales, ejecutando el decoder en CPU y el encoder en GPU.
+- Prototipado de investigación en ASR: usar los grafos como referencia reproducible de Qwen3-ASR-0.6B para experimentos de cuantización o comparación de proveedores de ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Huella en disco: 2,4 GB para el repositorio completo (tres grafos ONNX más ficheros `.data`).
-- VRAM/RAM estimada: no disponible de forma explícita; con 0,6 mil millones de parámetros en INT8, la carga de pesos ronda los cientos de MB por grafo, pero el autor no publica cifras exactas.
-- GPU recomendadas: no disponible; el autor solo confirma pruebas en un equipo con Intel Core Ultra 7 355 e gráficos integrados Intel en Windows 11.
-- Compatibilidad con GPU de consumo: el codificador y el alineador pueden ejecutarse en DirectML o CPU; el decodificador solo con proveedor CPU, por lo que no se recomienda confiar en GPU para ese grafo.
-- Opciones de despliegue: ONNX Runtime 1.28+ (DirectML o CPU), onnxruntime-genai 0.20.0 para la generación del decodificador.
-- Latencia y throughput: no disponibles; el autor recomienda validar cualquier GPU frente al proveedor CPU antes de usarla con estos ficheros.
+- VRAM estimada: no disponible de forma numérica; el paquete ocupa 3,0 GB en disco y los pesos declarados son 155,6M de parámetros, por lo que la huella en memoria es moderada.
+- GPU probadas por el autor: NVIDIA RTX Spark N1X (ARM64) con DirectML y TensorRT-RTX; en esa máquina el encoder INT8 produjo resultados incorrectos y el encoder FP16 funcionó correctamente.
+- Cabe en GPU de consumo: no hay lista oficial, pero el tamaño del modelo (0,6B) sugiere que sí; el autor no lo confirma.
+- CPU probada: Intel Core Ultra 7 355 con gráficos integrados Intel, Windows 11.
+- Proveedores de ejecución: CPU y DirectML; el decoder es solo para CPU porque DirectML calcula mal sus pesos de 8 bits.
+- Opciones de despliegue: ONNX Runtime 1.28+ (y onnxruntime-genai 0.20.0 para construir el decoder); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| rewind-qwen3-onnx-int8 (esta ficha) | 0,6 B por modelo | no disponible | ONNX INT8 | Apache-2.0 | Solo conversión de formato; decodificador limitado a CPU |
-| Qwen/Qwen3-ASR-0.6B | 0,6 B | no disponible | safetensors (formato original) | Apache-2.0 | Modelo base sin cuantizar |
-| Qwen/Qwen3-ForcedAligner-0.6B | 0,6 B | no disponible | safetensors (formato original) | Apache-2.0 | Alineador forzado base |
-| andrewleech/qwen3-asr-0.6b-onnx | 0,6 B | no disponible | ONNX FP32 | no disponible | Exportación FP32 de origen del codificador |
-| valoomba/Qwen3-ForcedAligner-0.6B-ONNX | 0,6 B | no disponible | ONNX FP32 | no disponible | Exportación FP32 de origen del alineador |
+| ramblingpolymath/rewind-qwen3-onnx-int8 | 155,6M | no disponible | ONNX INT8/FP16, GGUF Q8_0 | Apache-2.0 | Conversion para Windows, sin entrenamiento |
+| Qwen/Qwen3-ASR-0.6B | no disponible | no disponible | safetensors | no disponible | Modelo base original de ASR |
+| Qwen/Qwen3-ForcedAligner-0.6B | no disponible | no disponible | safetensors | no disponible | Modelo base original de alineamiento forzado |
+| andrewleech/qwen3-asr-0.6b-onnx | no disponible | no disponible | ONNX FP32 | no disponible | Exportacion FP32 de origen del encoder |
+| valoomba/Qwen3-ForcedAligner-0.6B-ONNX | no disponible | no disponible | ONNX FP32 | no disponible | Exportacion FP32 de origen del alineador |
 
 ## Limitaciones y advertencias
 
-- Conversión de formato únicamente: no hay entrenamiento, ajuste fino ni evaluación de calidad asociada a esta versión.
-- El decodificador solo funciona con el proveedor CPU de ONNX Runtime; DirectML calcula incorrectamente sus pesos de 8 bits.
-- El decodificador no incluye la tabla de embeddings: hay que aportar los embeddings de token desde fuera.
-- Solo probado en un equipo (Intel Core Ultra 7 355, gráficos integrados Intel, Windows 11); el propio autor recomienda validar cada GPU contra el proveedor CPU antes de confiar en ella.
-- Requiere ONNX Runtime 1.28 o superior; versiones anteriores pueden no soportar los grafos o los `MatMulNBits`.
-- Idiomas soportados no documentados en esta conversión.
-- Riesgo de alucinación y sesgos del modelo base: no evaluado en esta versión.
-- Licencia Apache-2.0 heredada de los modelos y exportaciones de origen; permite uso comercial, pero conviene revisar las condiciones de los repositorios fuente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- Es una conversión de formato, no un modelo nuevo: hereda los sesgos y errores de Qwen3-ASR-0.6B y Qwen3-ForcedAligner-0.6B.
+- El decoder solo funciona con el proveedor CPU; DirectML calcula incorrectamente sus pesos de 8 bits.
+- En la máquina NVIDIA probada, el encoder INT8 con DirectML produjo salidas erróneas que hacían entrar en bucle al decoder; hay que validar cada GPU frente al proveedor CPU antes de usarla.
+- `encoder-fp16.onnx` no es apto para el proveedor CPU: ONNX Runtime vuelve a fusionar GELU en una operación sin kernel FP16 de CPU.
+- El decoder recibe embeddings, no ids de token; hay que cargar `embed_tokens.gguf` (Q8_0) por separado.
+- Idiomas soportados no documentados; no se puede garantizar cobertura multilingüe sin verificar el modelo base.
+- Riesgo de alucinación y de transcripciones incorrectas en audio con ruido o solapamiento de hablantes: no hay evaluación publicada en la información disponible.
+- Licencia Apache-2.0, permisiva para uso comercial, pero conviene revisar también las condiciones de los modelos base y de las exportaciones de origen.
+- Dependencia de ONNX Runtime 1.28+ y de Windows como entorno probado; otros sistemas no están validados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ramblingpolymath/rewind-qwen3-onnx-int8
-- Modelo base ASR: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Modelo base alineador: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
-- Exportación FP32 del codificador: https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx
-- Exportación FP32 del alineador: https://huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX
+- https://huggingface.co/ramblingpolymath/rewind-qwen3-onnx-int8
+- https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
+- https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx
+- https://huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX

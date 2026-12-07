@@ -2,105 +2,97 @@
 
 ## Resumen
 
-PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA es un adaptador LoRA de tipo query-side que forma parte del sistema PEARL (Personalized Streaming Video Understanding with Runtime-Defined Concepts). No es un modelo generativo autonomo: es un componente de recuperacion que modifica unicamente la forma en que el modelo base Qwen3-VL-Embedding-2B codifica las consultas de texto contra una memoria de embeddings de clips de video. El adaptador lo publica el usuario zyh200727 como parte del material del paper PEARL (arXiv 2603.20422), desarrollado por Yuanhong Zheng y colaboradores.
+PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA es un adaptador LoRA de consulta (query-side) que forma parte de PEARL, un sistema de comprensión de vídeo en streaming personalizado con conceptos definidos en tiempo de ejecución. Lo desarrolla el equipo de Yuanhong Zheng y colaboradores, y se publica junto al artículo arXiv 2603.20422. El adaptador no es un modelo autónomo: se monta sobre el modelo de embeddings Qwen3-VL-Embedding-2B y modifica únicamente cómo se codifican las consultas de texto de memoria, dejando intacto el codificador de vídeo.
 
-El problema que resuelve es concreto: en la comprension de video en streaming con conceptos definidos en tiempo de ejecucion (entidades como personas u objetos que el usuario introduce dinamicamente), el recuperador debe localizar clips pasados relevantes dentro de una memoria acumulada. El encoder base de Qwen3-VL-Embedding-2B no esta alineado con ese tipo de consultas; el LoRA ajusta solo la rama de texto para mejorar el recall sin tocar el encoder de video.
+El problema que resuelve es la recuperación de clips pasados en un flujo de vídeo continuo cuando el usuario define conceptos sobre la marcha (por ejemplo, una persona concreta o un objeto). PEARL mantiene una memoria de embeddings de clips; ante una pregunta sobre el pasado, reescribe la consulta y recupera los clips relevantes de esa memoria. El adaptador mejora esa recuperación sin invalidar memorias ya construidas, porque los clips siguen codificándose con el modelo base congelado.
 
-Tecnicamente es un adaptador LoRA de rango 16 (alpha 32, dropout 0.05) aplicado a las proyecciones q_proj, k_proj, v_proj y o_proj de las 28 capas del language model, con 6,4 millones de parametros entrenables y pesos en FP32 de 25,7 MB. Su relevancia radica en que mejora el Recall@1 de 7,85 a 14,66 y el Recall@4 de 22,25 a 32,46 sobre PSVU-Bench, manteniendo valida cualquier memoria de clips construida previamente con el encoder congelado.
+Es relevante para quienes construyen sistemas de vídeo en streaming con memoria a largo plazo y conceptos abiertos, un escenario poco cubierto por los retrievers multimodales genéricos. El adaptador es pequeño (6,4 M de parámetros entrenables, 25,7 MB en FP32), se distribuye bajo licencia Apache-2.0 y está pensado para ejecutarse dentro del pipeline PEARL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen3-VL-Embedding-2B; adaptador en proyecciones de atencion del language model |
-| Parametros totales | 6,4 M entrenables (adaptador); modelo base Qwen3-VL-Embedding-2B |
+| Arquitectura | LoRA sobre Qwen3-VL-Embedding-2B (transformer multimodal con codificador de visión y 28 capas de lenguaje) |
+| Parametros totales | 6,4 M entrenables en el adaptador; el modelo base Qwen3-VL-Embedding-2B no se especifica en la informacion disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (longitud maxima de entrada en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en FP32; el base admite las de Qwen3-VL-Embedding-2B) |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 (adaptador); el modelo base se rige por su propia licencia |
+| Longitud de contexto | 8.192 tokens de entrada máxima durante el entrenamiento |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache-2.0 (sujeta además a la licencia del modelo base) |
 | Formato de pesos | safetensors (adapter_model.safetensors, FP32, 25,7 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 32 y dropout 0.05, aplicado exclusivamente a `q_proj`, `k_proj`, `v_proj` y `o_proj` en las 28 capas del language model del modelo base. El vision encoder permanece congelado y sin modificaciones. Se aplica solo a consultas de memoria en texto: los clips de video y las referencias a conceptos se codifican con el modelo base congelado, de modo que una memoria de clips construida con el encoder original sigue siendo valida sin reconstruccion.
+El adaptador es un LoRA de rango 16, alpha 32 y dropout 0,05 aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 28 capas del modelo de lenguaje de Qwen3-VL-Embedding-2B. El codificador de visión permanece congelado y sin modificar. Solo se entrena la rama de codificación de consultas de texto; los clips de vídeo y las referencias a conceptos se codifican con el modelo base congelado, de modo que una memoria de clips construida con el encoder original sigue siendo válida.
 
-El entrenamiento usa PSVU-10K, el conjunto liberado con PEARL, compuesto por 10.000 grupos de preguntas construidos a partir de videos de YouTube de 155 obras fuente, divididos por obra en 9.000 grupos de entrenamiento y 1.000 de validacion, con conceptos de tipo entidad. El recuperador se entrena sobre las 5.384 preguntas de tipo Past-Time; cada consulta es la query de recuperacion que produce el reescritor de preguntas de PEARL con el Qwen3-VL-8B base, con los clips de evidencia anotados como positivos y clips negativos verificados como negativos. La perdida es contrastiva multi-positivo con softmax a temperatura tau = 0,07 sobre evidencias y negativos, promediada sobre todas las evidencias. Los embeddings de clips provienen del modelo base congelado y permanecen fijos. Hiperparametros: 2.244 pasos, learning rate 2e-5, AdamW con weight decay 0,01, gradient clipping 1,0, batch efectivo 8, precision BF16, semilla 42.
+El entrenamiento usa PSVU-10K, un conjunto de 10.000 grupos de preguntas construido a partir de vídeos de YouTube de 155 obras fuente, dividido por obra en 9.000 grupos de entrenamiento y 1.000 de validación. El retriever se entrena sobre las 5.384 preguntas de tipo Past-Time; cada consulta es la reescritura que produce el pipeline con Qwen3-VL-8B, con los clips de evidencia anotados como positivos y clips negativos verificados. La pérdida es contrastiva multi-positivo con softmax a temperatura τ = 0,07 sobre evidencias y negativos, promediada sobre todas las evidencias. Hiperparámetros: 2.244 pasos, learning rate 2e-5, AdamW con weight decay 0,01, gradient clipping 1,0, batch efectivo 8, BF16 y semilla 42.
 
 ## Capacidades
 
-- Recuperacion de clips de video en texto-a-video dentro de una memoria de streaming, orientada a preguntas sobre el pasado (Past-Time).
-- Codificacion de consultas de texto alineadas con conceptos definidos en tiempo de ejecucion (entidades personalizadas).
-- Mejora del ranking de evidencias pasadas sin reindexar la memoria de clips existente.
-- Integracion como componente de un pipeline mayor (PEARL) junto a un VLM respondedor entrenado.
-- Compatibilidad con multiples respondedores: Qwen3-VL-8B, LLaVA-OV-7B y Qwen2-VL-7B mediante sus respectivos adaptadores.
-- No realiza generacion de texto, razonamiento abierto, codigo ni matematicas por si mismo: es un modulo de embeddings para retrieval.
-- Soporte de tool calling / function calling: no disponible (no aplica).
-- Soporte de agentes y multi-step reasoning: no disponible en el adaptador; el razonamiento multi-paso reside en el pipeline PEARL.
-- Capacidades multilingues: limitadas a ingles segun la model card.
+- Codificación de consultas de texto de memoria para recuperación de clips de vídeo en streaming.
+- Recuperación de evidencia pasada (Past-Time) sobre conceptos definidos en tiempo de ejecución por el usuario.
+- Integración con el pipeline PEARL para preguntas y respuestas sobre vídeo en streaming.
+- Compatibilidad con memorias de clips ya construidas con el encoder base, sin necesidad de reindexar.
+- Funciona como adaptador de recuperación para varios VLMs de respuesta entrenados (Qwen3-VL-8B, LLaVA-OV-7B, Qwen2-VL-7B).
+- Soporte multilingüe: solo inglés.
+- No incluye tool calling, function calling ni modo de razonamiento explícito; es un componente de recuperación, no un modelo generativo autónomo.
 
 ## Casos de uso
 
-- Vigilancia y analisis de video en directo con conceptos definidos por el operador: el adaptador permite consultar la memoria de clips acumulada por entidades introducidas en tiempo de ejecucion ("que llevaba <Alice> cuando salio de la cocina") con mejor recall que el encoder base.
-- Asistentes de revision de retransmisiones largas: recuperar los fragmentos pasados relevantes para responder preguntas retrospectivas sobre un stream sin reprocesar el video, ya que los clips siguen codificados por el encoder congelado.
-- Analisis de contenido audiovisual para produccion: localizar apariciones de una entidad concreta en material grabado de YouTube para tareas de catalogacion o montaje.
-- Investigacion en comprension de video en streaming: punto de partida reproducible para experimentar con recuperacion personalizada sobre PSVU-10K y PSVU-Bench.
-- Sistemas de memoria de agentes multimodales: usar el adaptador como recuperador de evidencia pasada que alimenta a un VLM respondedor (Qwen3-VL-8B, LLaVA-OV-7B o Qwen2-VL-7B) en arquitecturas de agente con memoria episodica de video.
-- Evaluacion comparativa de recuperadores texto-video: banco de pruebas para medir Recall@k y Hit frente al encoder base en tareas de conceptos personalizados.
-- Despliegue de bajo coste en pipelines existentes: al ser un adaptador de 25,7 MB sobre un base de 2B, se puede anadir a un sistema ya en produccion sin reconstruir el indice de clips.
+- Vigilancia y análisis de vídeo en directo: mantener una memoria de clips y recuperar momentos pasados cuando el operador pregunta por una persona u objeto definido sobre la marcha, usando el adaptador para codificar la consulta.
+- Asistentes de reuniones y clases grabadas en streaming: responder preguntas del tipo "¿qué mostró el ponente cuando habló de X?" recuperando los clips de evidencia pasados de la memoria.
+- Búsqueda personalizada en archivos de vídeo: definir conceptos en tiempo de ejecución (por ejemplo, un vehículo o una prenda) y recuperar los clips donde aparecen sin reentrenar el encoder de vídeo.
+- Sistemas de accesibilidad: describir o localizar eventos pasados en un flujo de vídeo para usuarios con discapacidad visual, recuperando evidencia concreta antes de que el VLM de respuesta genere la descripción.
+- Investigación en comprensión de vídeo en streaming: banco de pruebas reproducible para evaluar recuperación personalizada sobre PSVU-Bench con el pipeline PEARL.
+- Moderación de contenido en directo: recuperar clips pasados que coincidan con conceptos definidos por el operador para revisión posterior, reutilizando la memoria de clips existente.
+- Análisis deportivo o de eventos: localizar repeticiones o momentos concretos definidos en tiempo de ejecución dentro de una retransmisión, con recuperación de evidencia antes de la respuesta del VLM.
 
 ## Benchmarks y rendimiento
 
-Resultados de recuperacion sobre los conceptos de entidad de PSVU-Bench con Qwen3-VL-8B + PEARL. Recall@k cuenta las preguntas Past-Time cuya evidencia anotada aparece entre los top-k clips recuperados; Hit incluye tambien los clips adyacentes que PEARL pasa al VLM respondedor.
+Resultados de recuperación sobre los conceptos de entidad de PSVU-Bench con Qwen3-VL-8B + PEARL. Recall@k cuenta las preguntas Past-Time cuya evidencia anotada está entre los top-k clips recuperados; Hit incluye también los clips adyacentes que PEARL pasa al VLM de respuesta.
 
-| Recuperador | R@1 | R@4 | Hit |
+| Retriever | R@1 | R@4 | Hit |
 |---|---:|---:|---:|
-| Qwen3-VL-Embedding-2B (base) | 7,85 | 22,25 | 34,82 |
+| Qwen3-VL-Embedding-2B | 7,85 | 22,25 | 34,82 |
 | + PEARL query LoRA (este adaptador) | 14,66 | 32,46 | 44,50 |
 
-Precision global del pipeline con respondedores entrenados sobre PSVU-Bench:
-
-| Configuracion | Overall | Real-Time | Past-Time |
-|---|---:|---:|---:|
-| Qwen3-VL-8B + PEARL (sin entrenar) | 52,38 | no disponible | no disponible |
-| Qwen3-VL-8B + PEARL (con PEARL-Qwen3-VL-8B-LoRA) | 61,41 | 62,62 | 60,19 |
-| LLaVA-OV-7B + PEARL (PEARL-LLaVA-OV-7B-LoRA) | 45,07 | no disponible | no disponible |
-| Qwen2-VL-7B + PEARL (PEARL-Qwen2-VL-7B-LoRA) | 47,01 | no disponible | no disponible |
+Con el VLM de respuesta entrenado `PEARL-Qwen3-VL-8B-LoRA`, el pipeline Qwen3-VL-8B + PEARL alcanza una precisión global (Overall) de 61,41 en PSVU-Bench (Real-Time 62,62; Past-Time 60,19), frente a 52,38 sin entrenamiento. El mismo adaptador de retriever sirve también para LLaVA-OV-7B (`PEARL-LLaVA-OV-7B-LoRA`, Overall 45,07) y Qwen2-VL-7B (`PEARL-Qwen2-VL-7B-LoRA`, Overall 47,01).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador anade solo 25,7 MB en FP32; el coste dominante es el modelo base Qwen3-VL-Embedding-2B (2B parametros). En BF16 el base requiere aproximadamente 4-5 GB de VRAM; en cuantizacion de 8 bits, alrededor de 2-3 GB; en 4 bits, en torno a 1,5-2 GB (estimaciones para el base, no publicadas en la model card).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el base en BF16; A100, H100 o L40S para procesar lotes grandes de clips y consultas.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB), RTX 4080/4070 Ti (16 GB) y previsiblemente en RTX 4060 Ti (16 GB) o GPUs de 8 GB con cuantizacion.
-- Opciones de despliegue: el adaptador se carga con PEFT (`PeftModel.from_pretrained`) dentro del repositorio PEARL; el base puede servirse con las herramientas habituales compatibles con Qwen3-VL-Embedding-2B (vLLM, TGI, llama.cpp/Ollama segun soporte del base). No se documentan opciones adicionales en la model card.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma específica; el adaptador añade 25,7 MB en FP32 sobre el modelo base Qwen3-VL-Embedding-2B, cuyo consumo no se detalla en la información proporcionada.
+- GPU recomendadas: no disponible; depende del modelo base y del VLM de respuesta del pipeline (Qwen3-VL-8B, LLaVA-OV-7B o Qwen2-VL-7B).
+- Cabe en GPU de consumo: no disponible para el pipeline completo; el adaptador por sí solo es de tamaño despreciable.
+- Opciones de despliegue: carga con `peft.PeftModel` dentro del pipeline PEARL (repositorio `Yuanhong-Zheng/PEARL`), usando el embedder `Qwen3VLEmbedder` de `third_party/Qwen3-VL-Embedding`. No se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | R@1 / R@4 en PSVU-Bench | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA (este) | 6,4 M (adaptador) sobre base 2B | 8.192 tokens | 14,66 / 32,46 | Apache-2.0 | Hugging Face |
-| Qwen3-VL-Embedding-2B (base, sin adaptador) | 2B | no disponible | 7,85 / 22,25 | no disponible | Hugging Face |
-| Recuperadores genericos texto-video de proposito general | no disponible | no disponible | no disponible | no disponible | no disponible |
+| PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA (este) | LoRA de consulta sobre retriever multimodal | 6,4 M entrenables | 8.192 tokens | Apache-2.0 | Hugging Face y ModelScope |
+| Qwen3-VL-Embedding-2B (base, sin adaptador) | Retriever multimodal | no disponible | 8.192 tokens (entrenamiento del adaptador) | sujeta a la licencia del modelo base | Hugging Face |
+| PEARL-Qwen3-VL-8B-LoRA | LoRA de VLM de respuesta | no disponible | no disponible | no disponible | Hugging Face (referenciado) |
+| PEARL-LLaVA-OV-7B-LoRA | LoRA de VLM de respuesta | no disponible | no disponible | no disponible | Hugging Face (referenciado) |
 
-La comparativa directa solo es posible frente al encoder base, ya que la model card no incluye otros recuperadores de referencia. Frente al base, el adaptador duplica aproximadamente el Recall@1 (de 7,85 a 14,66) y mejora el Hit de 34,82 a 44,50.
+No se dispone de datos de otros retrievers de vídeo personalizado comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el pipeline PEARL y un VLM respondedor entrenado para producir respuestas; por si solo solo devuelve embeddings.
-- El adaptador solo debe activarse al codificar consultas de memoria en texto; usarlo sobre clips de video o referencias de concepto rompe la coherencia con la memoria construida por el encoder congelado.
-- Entrenado exclusivamente en ingles; el rendimiento en otros idiomas no esta documentado.
-- Entrenado sobre PSVU-10K, con conceptos de tipo entidad y videos de YouTube de 155 obras fuente: puede generalizar mal a otros dominios de video o a tipos de concepto distintos de entidades.
-- Riesgo de sesgo heredado del modelo base y del corpus de YouTube (seleccion de contenido, distribucion de entidades); no se documentan analisis de sesgo.
-- Riesgo de alucinacion: el adaptador no genera texto, pero un recall bajo puede llevar al VLM respondedor a responder sin evidencia suficiente.
-- Restricciones de licencia: el adaptador es Apache-2.0, pero el uso del modelo base Qwen3-VL-Embedding-2B queda sujeto a su propia licencia, que debe verificarse para uso comercial.
-- Sin descargas ni likes en el momento de la consulta (0/0) y repositorio de 0,0 GB: ecosistema muy reciente, sin validacion comunitaria independiente.
-- No se publican latencias ni throughput, lo que dificulta estimar costes de produccion.
+- No es un modelo autónomo: requiere el pipeline PEARL y un VLM de respuesta entrenado para responder preguntas; por sí solo solo codifica consultas.
+- El adaptador debe activarse únicamente al codificar consultas de texto de memoria; los clips y las referencias a conceptos deben codificarse con el adaptador desactivado (`disable_adapter`), o las memorias dejarán de ser válidas.
+- Solo soporta inglés.
+- Entrenado sobre conceptos de tipo entidad en PSVU-10K (vídeos de YouTube de 155 obras fuente); puede generalizar peor a otros dominios, idiomas o tipos de concepto.
+- Riesgo de alucinación y de recuperación incorrecta: la calidad final depende de la reescritura de consultas con Qwen3-VL-8B y del VLM de respuesta.
+- Sesgos heredados del modelo base Qwen3-VL-Embedding-2B y del dataset de vídeos de YouTube, no documentados en la información disponible.
+- Licencia Apache-2.0 para los pesos del adaptador, pero el uso del modelo base queda sujeto a su propia licencia.
+- Repositorio con 56 descargas y 0 likes en el momento de la consulta; ecosistema de validación todavía reducido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zyh200727/PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA
-- Paper: https://arxiv.org/abs/2603.20422
-- Codigo: https://github.com/Yuanhong-Zheng/PEARL
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B
-- Dataset: https://huggingface.co/datasets/zyh200727/PSVU-10K
+- Paper: https://arxiv.org/abs/2603.20422
+- Código: https://github.com/Yuanhong-Zheng/PEARL
+- Mirror en ModelScope: https://www.modelscope.cn/models/YuanhongZheng/PEARL-Retriever-Qwen3-VL-Embedding-2B-LoRA
+- Dataset PSVU-10K: https://huggingface.co/datasets/zyh200727/PSVU-10K

@@ -2,85 +2,94 @@
 
 ## Resumen
 
-OnoAI Basalt 2.5 Pro es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-7B-Instruct, publicado por el usuario onocloud en Hugging Face. El modelo parte de la versión cuantizada en 4 bits del Qwen2.5-Coder-7B-Instruct distribuida por Unsloth (`unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`) y se ha entrenado con Unsloth y la librería TRL de Hugging Face, lo que, segun la model card, permite un entrenamiento aproximadamente 2 veces mas rapido.
+OnoAI Basalt 2.5 Pro es un modelo de generación de texto especializado en código y entornos ERP, desarrollado por OnoCloud bajo su licencia propietaria "OnoCloud Sovereign License". Se construye a partir de un ajuste fino del modelo Qwen2.5-Coder-7B-Instruct (en su variante cuantizada a 4 bits de Unsloth) y se distribuye en formato safetensors con la librería propietaria `basalt`. El modelo está etiquetado como "soberano" y "empresarial", lo que sugiere un enfoque en despliegues controlados y cumplimiento normativo dentro de organizaciones.
 
-Se trata de un modelo de generacion de texto basado en la arquitectura Qwen2, orientado a tareas conversacionales y de codigo, con licencia Apache 2.0. El repositorio, sin embargo, esta practicamente vacio (0.0 GB) y no incluye pesos publicados, lo que limita seriamente su uso practico en el momento de redactar esta ficha. No se dispone de informacion sobre el dataset de ajuste fino, el numero de tokens de entrenamiento ni los hiperparametros utilizados.
+Con 7.615.616.512 parámetros totales (aproximadamente 7,6 mil millones), se posiciona en la categoría de modelos de tamaño medio, adecuado para inferencia en hardware de gama alta consumer o GPUs de centro de datos de una sola unidad. El repositorio ocupa 29,4 GB, lo que indica que los pesos se distribuyen probablemente en precisión completa (fp16/bf16) o en múltiples archivos safetensors.
 
-La relevancia de esta ficha es principalmente documental: sirve para registrar la existencia del modelo, identificar su linaje (Qwen2.5-Coder-7B-Instruct) y advertir a desarrolladores e investigadores de que, sin pesos disponibles ni benchmarks publicados, no es un candidato viable para produccion en su estado actual.
+La relevancia actual del modelo radica en su especialización vertical: frente a modelos generalistas, Basalt 2.5 Pro declara capacidades orientadas a código y ERP, un nicho donde los equipos de desarrollo empresarial necesitan asistentes que comprendan dominios de negocio específicos. Sin embargo, la información pública disponible es muy limitada: no hay model card extendida, benchmarks publicados ni documentación técnica accesible sin aceptar las condiciones de acceso restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parametros totales | 7B (heredados del modelo base Qwen2.5-Coder-7B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-Coder-7B-Instruct soporta hasta 32 768 tokens, pero no se confirma en este ajuste) |
-| Tipos de cuantizacion | no disponible (el punto de partida es bnb-4bit; no se publican pesos) |
-| Idiomas soportados | en (segun la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (segun tags del repo; no hay pesos publicados) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2, según tag `qwen2`) |
+| Parametros totales | 7.615.616.512 (≈7,6 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el modelo base se distribuye en bnb-4bit, pero no se confirman cuantizaciones del modelo final) |
+| Idiomas soportados | Inglés (`en`); el tag `ar` aparece pero no se confirma árabe en la información de idiomas |
+| Licencia | OnoCloud Sovereign License (propietaria, `license:other`) |
+| Formato de pesos | Safetensors |
+| Libreria | `basalt` (propietaria) |
+| Acceso | Restringido (gated) |
+| Tamano del repo | 29,4 GB |
+| Pipeline | text-generation |
+| Modelo base | unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen2, un transformer decoder-only con atencion causal estandar, RoPE y capas densas, propia de la familia Qwen2.5-Coder-7B-Instruct. El ajuste fino se ha realizado sobre la version cuantizada en 4 bits (bnb-4bit) del modelo base, utilizando Unsloth y TRL. Segun la model card, esta combinacion permite entrenar aproximadamente 2 veces mas rapido que un pipeline convencional.
+La arquitectura subyacente es un transformer decoder-only de la familia Qwen2, según el tag `qwen2` y el modelo base declarado (Qwen2.5-Coder-7B-Instruct). Qwen2.5-Coder-7B emplea atención con RoPE, normalización RMSNorm y activación SwiGLU, con un diseño estándar de transformer denso. El ajuste fino se realizó presumiblemente sobre la variante cuantizada a 4 bits de Unsloth, lo que sugiere un proceso de entrenamiento eficiente en memoria (QLoRA o similar), aunque no se documenta el método exacto.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni de tecnicas adicionales como decodificacion especulativa o atencion lineal. La model card es minimalista y no documenta hiperparametros, semillas ni metodologia de evaluacion. Esta ausencia de documentacion es un caveat importante para cualquier uso en investigacion reproducible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. La librería `basalt` es propietaria y no está documentada públicamente en la información proporcionada. Tampoco se confirman innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. La etiqueta `onospark` podría referirse a un componente o framework interno de OnoCloud, pero no hay detalles disponibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen2.5-Coder-7B-Instruct.
-- Generacion y edicion de codigo en multiples lenguajes de programacion (capacidad del modelo base, no verificada en este ajuste).
-- Razonamiento matematico basico y resolucion de problemas (capacidad del modelo base, no verificada).
-- Soporte de tool calling / function calling (el modelo base Qwen2.5-Coder-Instruct lo soporta; no confirmado en este ajuste).
-- Capacidades multilingues limitadas al ingles segun la model card, aunque el modelo base soporta varios idiomas.
-- No se documentan modos especiales como thinking mode, vision o audio.
+- Generación de texto conversacional en inglés.
+- Especialización declarada en código (tag `code`) y entornos ERP (tag `erp`).
+- Orientación a uso empresarial y despliegue "soberano" (tag `sovereign`, `enterprise`).
+- Soporte de tool calling / function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües: solo inglés confirmado; el tag `ar` no se traduce en soporte documentado.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Integración con la librería propietaria `basalt` y posible ecosistema `onospark`.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes de codigo en ingles: el modelo puede emplearse como base para experimentar con ajustes finos adicionales, aunque la ausencia de pesos publicados obliga a reproducir el entrenamiento desde el modelo base.
-- Generacion de snippets de codigo en entornos de desarrollo internos: adecuado por su linaje Qwen2.5-Coder, siempre que se obtengan los pesos y se valide la calidad del ajuste.
-- Experimentacion academica sobre fine-tuning con Unsloth: util como referencia de pipeline (Unsloth + TRL sobre bnb-4bit) para investigadores que quieran replicar el flujo.
-- Chatbot tecnico en ingles para documentacion de APIs: puede gestionar conversaciones multi-turno, aunque la ventana de contexto efectiva no esta documentada.
-- Base para distillation o ajustes posteriores: al ser un ajuste fino de Qwen2.5-Coder-7B, puede servir como punto de partida para experimentos de alineacion.
-- Evaluacion comparativa de tecnicas de cuantizacion: interesante para estudiar el impacto de partir de bnb-4bit en la calidad final, si se publican pesos y evaluaciones.
+- Asistencia en desarrollo sobre sistemas ERP: el modelo puede generar y explicar código de integración con plataformas ERP, gracias a su ajuste específico sobre Qwen2.5-Coder y su etiqueta `erp`. Adecuado para equipos que trabajan con módulos de negocio (facturación, inventario, contabilidad).
+- Autocompletado y generación de código en IDE: al derivar de Qwen2.5-Coder-7B, mantiene capacidades sólidas de generación de código en múltiples lenguajes, útil para asistentes integrados en editores.
+- Documentación técnica automatizada: generación de docstrings, comentarios y documentación de APIs internas a partir de código fuente, aprovechando el contexto conversacional del modelo.
+- Chatbot interno de soporte a desarrolladores: despliegue dentro de la infraestructura de la organización (dado el carácter "soberano") para responder dudas sobre APIs y procedimientos internos sin enviar datos a terceros.
+- Migración y refactorización de código legacy: el modelo puede proponer transformaciones y explicar diferencias entre versiones de código, útil en proyectos de modernización de sistemas ERP.
+- Generación de consultas y scripts de base de datos: creación de SQL y scripts de automatización para tareas de integración de datos empresariales.
+- Evaluación controlada en entornos regulados: su licencia propietaria y acceso restringido permiten a las organizaciones negociar términos de uso compatibles con requisitos de cumplimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision, ya que no se publican pesos ni cuantizaciones. Como referencia, un modelo de 7B en fp16 requiere aproximadamente 14-16 GB de VRAM; en 4 bits, alrededor de 4-6 GB.
-- GPU recomendadas: no disponible. Para un 7B en fp16 serian adecuadas A100 40GB, H100 o RTX 4090 (24 GB); en 4 bits, RTX 3060 12 GB o superiores.
-- Cabe en consumer GPU: probablemente si, en cuantizacion 4 bits, en GPUs con 8 GB o mas, pero no confirmado por el autor.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI serian viables una vez convertidos los pesos, pero no hay pesos publicados que permitan confirmarlo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~7,6 B parámetros, en fp16/bf16 requiere aproximadamente 15-16 GB de VRAM; en cuantización 8 bits, ~8-9 GB; en 4 bits, ~4-5 GB (estimaciones basadas en el tamaño, no confirmadas para este modelo).
+- GPU recomendadas: A100 40GB, H100, L40S para despliegue en producción con contexto largo; RTX 4090 (24 GB) para fp16; RTX 3090/4080 para cuantizaciones.
+- Cabe en GPU consumer: sí, en RTX 4090 en fp16 y en GPUs con 8-12 GB usando cuantización (si se publican pesos GGUF, no confirmado).
+- Opciones de despliegue: la librería `basalt` es propietaria; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI. El acceso restringido limita la evaluación de opciones estándar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|
-| onocloud/onoai-basalt-2.5-pro | 7B | no disponible | Apache 2.0 | No publicados (repo 0.0 GB) |
-| Qwen/Qwen2.5-Coder-7B-Instruct | 7B | 32 768 tokens | Apache 2.0 | Si, safetensors y GGUF |
-| unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit | 7B | 32 768 tokens | Apache 2.0 | Si, bnb-4bit |
-| Codellama-7B-Instruct | 7B | 16 384 tokens | Llama 2 custom | Si, safetensors y GGUF |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Especializacion |
+|---|---|---|---|---|---|
+| OnoAI Basalt 2.5 Pro | ≈7,6 B | No disponible | OnoCloud Sovereign (propietaria) | Restringido | Código + ERP |
+| Qwen2.5-Coder-7B-Instruct | 7,6 B | 32.768 tokens (según model card pública de Qwen) | Apache 2.0 | Abierto | Código |
+| CodeLlama-7B-Instruct | 6,7 B | 16.384 tokens | Llama 2 Community | Abierto | Código |
+| DeepSeek-Coder-6.7B-Instruct | 6,7 B | 16.384 tokens | DeepSeek License | Abierto | Código |
+
+La comparativa se basa en características públicas de los modelos alternativos; los datos de contexto y rendimiento de Basalt 2.5 Pro no están disponibles. Frente a sus alternativas abiertas, la principal diferencia es la licencia propietaria y el acceso restringido, que limitan la reproducibilidad y la comparación directa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos publicados (tamano 0.0 GB), por lo que el modelo no es utilizable tal cual.
-- No se documenta el dataset de ajuste fino, lo que impide evaluar sesgos introducidos por el entrenamiento.
-- Riesgo de alucinacion inherente a modelos de 7B ajustados con datos no documentados.
-- Idioma declarado: solo ingles, lo que limita su uso en castellano u otros idiomas.
-- Longitud de contexto efectiva no confirmada en este ajuste.
-- No hay benchmarks ni evaluaciones publicadas, por lo que no se puede verificar la calidad frente al modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de pesos y de documentacion hace arriesgado desplegarlo en produccion.
-- Al partir de una version bnb-4bit, puede haber perdida de calidad respecto al modelo original en fp16.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que impide su uso sin aprobación explícita de OnoCloud.
+- Licencia propietaria: la OnoCloud Sovereign License puede imponer restricciones al uso comercial, redistribución o despliegue; es imprescindible revisar los términos antes de usarlo en producción.
+- Idiomas: solo inglés confirmado; no apto para aplicaciones en castellano u otros idiomas sin evaluación previa.
+- Sesgos: no documentados; al derivar de Qwen2.5-Coder, puede heredar sesgos del corpus de entrenamiento original.
+- Riesgo de alucinación: no evaluado; como todo modelo generativo, puede producir código o afirmaciones incorrectas, especialmente en dominios ERP específicos.
+- Contexto: longitud no disponible, lo que dificulta planificar casos de uso con documentos largos.
+- Ecosistema propietario: la librería `basalt` y el posible framework `onospark` no están documentados públicamente, lo que eleva el coste de integración.
+- Sin benchmarks: no hay evidencia pública de rendimiento que respalde las afirmaciones de especialización.
+- Madurez: con 62 descargas y 0 likes, el modelo tiene muy poca adopción y validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/onocloud/onoai-basalt-2.5-pro
-- Modelo base (Unsloth, bnb-4bit): https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
-- Modelo original Qwen2.5-Coder-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
-- Libreria TRL: https://github.com/huggingface/trl
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
+- Modelo original de referencia: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct

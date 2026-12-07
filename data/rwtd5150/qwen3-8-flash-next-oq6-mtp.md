@@ -2,58 +2,50 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-oQ6-mtp es una cuantizacion de 6 bits del modelo Qwen3.8-Flash-Next, publicada por el usuario rwtd5150 bajo licencia MIT. El modelo resultante conserva los pesos en formato safetensors y mantiene la cabeza MTP (multi-token prediction) del modelo original, lo que permite decodificacion especulativa durante la inferencia. El repositorio ocupa 151,3 GB y contiene 179.999.981.459 parametros totales, lo que situa al modelo base en la escala de los 180.000 millones de parametros.
+Qwen3.8-Flash-Next-oQ6-mtp es una cuantizacion a 6 bits del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario rwtd5150 en Hugging Face. El modelo base pertenece a la familia Qwen y se distribuye bajo la licencia comunitaria qwen-community-1.0. Esta version concreta ha sido generada con la herramienta oMLX v0.7.3, un pipeline de cuantizacion orientado a ejecucion en hardware Apple Silicon, y preserva el mecanismo de prediccion multi-token (MTP) del modelo original.
 
-La relevancia de esta publicacion es practica: ofrece una version reducida en precision (6 bits) de un modelo de gran tamano, pensada para reducir los requisitos de memoria frente a los pesos en BF16 o FP16. La cuantizacion se realizo con oMLX v0.7.3, una herramienta de cuantizacion orientada a entornos Apple Silicon (MLX), y se preservo explicitamente la MTP, un detalle poco habitual en cuantizaciones de terceros.
+El repositorio contiene pesos en formato safetensors con un total de 179.999.981.459 parametros (aproximadamente 180 mil millones) y ocupa 151,3 GB. La cuantizacion a 6 bits reduce el peso en disco y en memoria respecto a los pesos originales en precision completa, manteniendo presumiblemente una degradacion de calidad contenida. El tag qwen4_exp sugiere que el modelo base emplea la arquitectura experimental Qwen4, aunque no se dispone de documentacion tecnica detallada al respecto en la informacion proporcionada.
 
-No se dispone de informacion publicada sobre arquitectura interna, composicion del dataset de entrenamiento, idiomas soportados ni resultados de benchmarks, ni en la model card ni en los metadatos de Hugging Face. La ficha se limita a los datos verificables del repositorio y advierte explicitamente alli donde el dato no esta disponible.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamano con requisitos de memoria mas asequibles que la version completa, manteniendo el soporte de decodificacion multi-token. No obstante, la informacion publicada es muy limitada: no hay datos de benchmarks, idiomas, contexto ni detalles de entrenamiento en la model card del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-Flash-Next; probable familia transformer, sin confirmar) |
-| Parametros totales | 179.999.981.459 |
+| Arquitectura | no disponible (tag qwen4_exp sugiere arquitectura experimental Qwen4) |
+| Parametros totales | 179.999.981.459 (~180B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits (oQ6, generado con oMLX v0.7.3) |
+| Tipos de cuantizacion | 6-bit (oQ6, generada con oMLX v0.7.3) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Licencia | qwen-community-1.0 (license: other) |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 151,3 GB |
-| Modelo base | Qwen/Qwen3.8-Flash-Next |
-| Cabeza MTP | preservada |
-| Herramienta de cuantizacion | oMLX v0.7.3 |
-| Fecha de creacion | 2026-11-18 |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del modelo base Qwen3.8-Flash-Next en los datos disponibles: no se confirma si es un transformer denso, un MoE, un modelo hibrido o una variante con atencion lineal. El unico dato estructural verificable es el numero de parametros totales (aproximadamente 180.000 millones) y la presencia de una cabeza de prediccion multi-token (MTP), que en la familia Qwen se ha utilizado para decodificacion especulativa y aceleracion de la generacion. La cuantizacion preserva esa cabeza, lo que sugiere que el autor considero relevante mantener la capacidad de decodificacion especulativa en la version de 6 bits.
+No se dispone de informacion detallada sobre la arquitectura del modelo base Qwen3.8-Flash-Next en la documentacion proporcionada. El tag qwen4_exp apunta a una arquitectura experimental de la familia Qwen4, pero no se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) u otra variante. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Tampoco se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas del modelo base. La unica informacion de proceso es la herramienta de cuantizacion empleada (oMLX v0.7.3), que indica un flujo de trabajo orientado a MLX y, por tanto, a hardware Apple Silicon, aunque el formato de pesos publicado es safetensors y no necesariamente MLX.
+El aspecto tecnico destacable de esta publicacion es la preservacion del mecanismo MTP (multi-token prediction) tras la cuantizacion, segun indica el autor. La cuantizacion se realizo con oMLX v0.7.3, herramienta orientada a la ejecucion eficiente en Apple Silicon. No se documenta la metodologia de cuantizacion (por ejemplo, si es group-wise, con que tamano de grupo, o si se aplicaron tecnicas de calibracion), ni el impacto esperado en la perplejidad o en las capacidades del modelo.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje de 180.000 millones de parametros, aunque no se documenta en la model card.
-- Razonamiento y matematicas: no disponible en la informacion proporcionada.
-- Generacion de codigo: no disponible en la informacion proporcionada.
-- Vision: no disponible; no se menciona soporte multimodal.
+- Generacion de texto: capacidad presumible del modelo base, aunque no se documenta explicitamente en la model card.
+- Razonamiento y decodificacion multi-token: el autor indica que el mecanismo MTP se conserva tras la cuantizacion, lo que podria mantener la capacidad de predecir varios tokens por paso.
+- Codigo y matematicas: no disponible en la informacion proporcionada.
+- Vision: no disponible.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; los idiomas no estan listados en los metadatos.
+- Capacidades multilingues: no disponible (los idiomas no estan listados en el repositorio).
 - Modo thinking: no disponible.
-- Decodificacion especulativa: si, gracias a la preservacion de la cabeza MTP.
-- Audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware con memoria limitada: la cuantizacion a 6 bits reduce el peso en memoria frente a los pesos originales, lo que permite ejecutar un modelo de 180.000 millones de parametros en entornos con menos VRAM o memoria unificada que la version completa. Es el caso de uso principal de esta publicacion.
-- Experimentacion con decodificacion especulativa: al conservar la MTP, el modelo permite probar tecnicas de generacion acelerada en pipelines de investigacion sin necesidad de cargar los pesos completos.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de una cuantizacion de 6 bits frente al modelo base en tareas de generacion y razonamiento.
-- Prototipado en Apple Silicon: al haberse generado con oMLX, encaja en flujos de trabajo sobre macOS con memoria unificada, donde la cuantizacion reduce la presion de memoria.
-- Servicio de inferencia interno: con 151,3 GB de pesos, puede desplegarse en nodos con suficiente memoria para tareas de generacion de texto en entornos controlados, siempre que se validen previamente las capacidades reales del modelo base.
-- Fine-tuning ligero o adaptacion: el formato safetensors facilita cargar el modelo en frameworks de entrenamiento para adaptaciones posteriores, aunque el coste de memoria sigue siendo elevado.
+- Inferencia local en hardware Apple Silicon: la cuantizacion oQ6 generada con oMLX esta pensada para ejecutarse en equipos con chip de Apple, aprovechando la reduccion de memoria del formato de 6 bits para cargar un modelo de ~180B en estaciones de trabajo de gama alta con memoria unificada amplia.
+- Experimentacion con decodificacion multi-token: al preservar MTP, el modelo sirve para evaluar el rendimiento de tecnicas de prediccion multi-token en entornos de investigacion, comparando la version cuantizada con la original.
+- Investigacion sobre cuantizacion: util para estudiar la degradacion de calidad de un modelo de gran tamano al pasar a 6 bits, midiendo perplejidad y resultados en tareas estandar frente al modelo base.
+- Prototipado de asistentes conversacionales de contexto largo: si el modelo base soporta ventanas de contexto amplias (dato no confirmado), podria emplearse en prototipos de atencion al cliente o analisis de documentos extensos, siempre que la memoria disponible lo permita.
+- Despliegue en entornos con restricciones de memoria: la reduccion a 151,3 GB en disco frente a los pesos completos facilita el almacenamiento y la carga en servidores con memoria limitada, aunque sigue requiriendo hardware de gama alta.
+- Evaluacion comparativa de pipelines de cuantizacion: sirve como referencia para comparar oMLX v0.7.3 con otras herramientas (llama.cpp, GPTQ, AWQ) en terminos de fidelidad y rendimiento.
 
 ## Benchmarks y rendimiento
 
@@ -61,38 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia aritmetica, 179.999.981.459 parametros a 6 bits suponen aproximadamente 135 GB solo para los pesos, a los que hay que sumar overhead de activaciones, cache KV y el propio runtime. El tamano del repositorio (151,3 GB) es coherente con esa estimacion.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el volumen de pesos, no cabe en GPUs de consumo de 24 GB ni de 48 GB; requeriria configuraciones multi-GPU o nodos con memoria muy alta.
-- Cabe en consumer GPU: no, con los datos disponibles no es viable en una GPU de consumo convencional.
-- Opciones de despliegue: no se documentan en la model card. El formato safetensors es compatible con frameworks habituales (vLLM, TGI, transformers), pero no hay confirmacion de que el modelo funcione en ellos ni de que la cuantizacion de 6 bits sea soportada por esos runtimes. La herramienta de cuantizacion (oMLX) sugiere MLX como via natural.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 151,3 GB, por lo que se requiere al menos esa cantidad de memoria (unificada o de GPU) para cargar los pesos en 6 bits, mas el overhead de activaciones y cache KV.
+- GPU recomendadas: no disponibles en la informacion. Por el tamano, se requeririan aceleradores con 160 GB o mas de memoria, como multiples A100/H100 o configuraciones de memoria unificada de Apple Silicon de gama alta.
+- Cabe en GPU de consumo: no, un modelo de ~180B en 6 bits no cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB, etc.).
+- Opciones de despliegue: la cuantizacion esta orientada a oMLX (Apple Silicon). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-oQ6-mtp (este) | 179.999.981.459 | no disponible | 6 bits | MIT | Hugging Face, 0 descargas |
-| Qwen/Qwen3.8-Flash-Next (base) | 179.999.981.459 (segun este repo) | no disponible | pesos originales | no disponible en esta ficha | Hugging Face |
+| Qwen3.8-Flash-Next-oQ6-mtp | ~180B | no disponible | 6-bit (oQ6) | qwen-community-1.0 | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | Completa | qwen-community-1.0 | Hugging Face |
 | Alternativas de ~180B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento, contexto ni licencia de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a esta cuantizacion.
+No se dispone de informacion suficiente sobre modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de terceros: la cuantizacion la publica el usuario rwtd5150, no el equipo de Qwen; no hay garantia de equivalencia funcional con el modelo base.
-- Sin validacion publicada: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de que la cuantizacion haya sido evaluada.
-- Perdida de calidad por cuantizacion: la precision de 6 bits puede degradar el rendimiento respecto al modelo base, especialmente en tareas sensibles a la precision numerica.
-- Compatibilidad de runtime incierta: no se documenta que frameworks soportan esta cuantizacion concreta; el soporte de 6 bits no es universal en vLLM, TGI o llama.cpp.
-- Idiomas no declarados: no se puede garantizar cobertura multilingue sin datos del modelo base.
-- Contexto desconocido: sin longitud de contexto documentada, no es posible planificar casos de uso con ventanas largas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay informacion sobre alineamiento o mitigaciones.
-- Sesgos: no documentados.
-- Licencia MIT: permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.8-Flash-Next, ya que la cuantizacion hereda las obligaciones del original.
-- Fecha de creacion futura respecto a la consulta: el repositorio figura creado el 2026-11-18, lo que conviene contrastar antes de usarlo en produccion.
+- La cuantizacion a 6 bits puede introducir degradacion en la calidad de las respuestas respecto al modelo base; no se documenta el impacto medido.
+- No hay informacion sobre sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma.
+- La licencia qwen-community-1.0 impone condiciones de uso comunitario; es necesario revisar el archivo LICENSE para conocer las restricciones de uso comercial.
+- El repositorio tiene muy poca traccion (56 descargas, 0 likes) y no procede del equipo oficial de Qwen, sino de un usuario independiente; conviene validar la integridad de los pesos antes de usarlos en produccion.
+- La herramienta de cuantizacion (oMLX) esta orientada a Apple Silicon, lo que limita la portabilidad a otros entornos de despliegue.
+- El tag qwen4_exp indica caracter experimental; no se garantiza estabilidad ni soporte a largo plazo.
+- No se documentan los idiomas soportados, lo que impide evaluar su idoneidad para aplicaciones multilingues.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/rwtd5150/Qwen3.8-Flash-Next-oQ6-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Herramienta de cuantizacion oMLX: no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponible en la informacion proporcionada
+- Licencia: https://huggingface.co/rwtd5150/Qwen3.8-Flash-Next-oQ6-mtp/blob/main/LICENSE

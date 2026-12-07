@@ -2,103 +2,95 @@
 
 ## Resumen
 
-El modelo `trap-qwen3-1.7b-tone-dpo-ojousama` es un adaptador LoRA de tipo DPO (con variante RPO) entrenado sobre el modelo base Qwen3-1.7B-Base. Lo desarrolla el usuario ebisen1444 en el contexto de un taller de QLoRA denominado "traP QLoRA Workshop", y su objetivo es ajustar el tono de las respuestas del modelo para que adopte el registro lingüístico japonés conocido como "ojousama" (お嬢様口調), es decir, la forma de hablar refinada y elegante asociada a personajes de clase alta en la ficción japonesa. Se trata de un ajuste puramente estilístico de persona, no de capacidades.
+El modelo `trap-qwen3-1.7b-tone-dpo-ojousama` es un adaptador LoRA publicado por el usuario ebisen1444 dentro del taller traP, construido sobre el modelo base Qwen/Qwen3-1.7B-Base. No se trata de un modelo completo, sino de un adaptador PEFT (LoRA/QLoRA entrenado con Unsloth) que modifica el tono de las respuestas del modelo base para aproximarlas a un registro "ojousama" (estilo de personaje femenino de clase alta en el imaginario japonés), partiendo de un adaptador SFT previo del mismo autor.
 
-El adaptador se construye en dos etapas: primero un SFT (etapa previa, publicada como `trap-qwen3-1.7b-tone-sft`) y después esta etapa de DPO/RPO sobre pares de preferencia que contrastan respuestas en tono ojousama frente a respuestas estándar. El resultado es un adaptador ligero (repo de 0,2 GB) que debe cargarse junto al modelo base Qwen3-1.7B-Base mediante PEFT, no un modelo autónomo.
+El adaptador se ha entrenado en dos fases: primero un ajuste supervisado (SFT) sobre datos de matemáticas en japonés, GSM8K traducido, respuestas en keigo (lenguaje cortés) y conversación general, y después una fase de preferencia (RPO/DPO) con 160 pares de conversación generados por DeepSeek V4.1 Flash 1017, donde la respuesta "chosen" es el tono ojousama y la "rejected" el tono estándar. El resultado es un único artefacto LoRA que incorpora los pesos de ambas fases y se aplica directamente sobre el modelo base.
 
-Su relevancia es acotada y de nicho: demuestra un flujo completo de ajuste de estilo con QLoRA, DPO y RPO sobre un modelo pequeño, útil como referencia metodológica para quien quiera reproducir la técnica de ajuste de tono con pares de preferencia en modelos de 1-2 mil millones de parámetros.
+Su relevancia es acotada y muy específica: demuestra un flujo de trabajo reproducible de personalización de tono en modelos pequeños (1.700 millones de parámetros) con recursos mínimos, orientado a la comunidad japonesa de aficionados y a experimentos de estilización de personajes. No está pensado como modelo de propósito general ni como base de producción seria, y su volumen de descargas y ausencia de likes reflejan un alcance muy minoritario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen3-1.7B-Base |
-| Parámetros totales | No disponible (el adaptador LoRA no declara su recuento; el base tiene 1,7B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como valor propio; el entrenamiento usó MAX_LENGTH=640 y MAX_PROMPT_LENGTH=320 |
-| Tipos de cuantización | No disponible de forma explícita; entrenado con QLoRA (cuantización de 4 bits del base durante el entrenamiento). El adaptador puede combinarse con el base cuantizado en GGUF/AWQ si el usuario lo convierte |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
+| Parametros totales | 1.700 millones en el modelo base; el adaptador LoRA añade un conjunto reducido de parámetros (cuantía no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen3-1.7B-Base) |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors; admite combinación con el base en cuantizaciones habituales (no especificadas) |
 | Idiomas soportados | Japonés (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA, librería peft) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3-1.7B-Base, un transformer decoder-only de 1,7 mil millones de parámetros. El ajuste se realizó mediante QLoRA, es decir, con el modelo base cuantizado en 4 bits y entrenando únicamente los pesos del adaptador LoRA. La etapa descrita en esta ficha es la segunda: un entrenamiento DPO con variante RPO (loss_type=["sigmoid", "sft"], loss_weights=[1.0, 3.0]), con hiperparámetros lr=1.2e-4, beta=0.20, 75 pasos, MAX_LENGTH=640 y MAX_PROMPT_LENGTH=320, sobre 250 pares de preferencia (chosen=ojousama frente a rejected=estándar), de los cuales 160 son de dominio general y 90 de un dominio denominado CS.
+El adaptador se monta sobre Qwen3-1.7B-Base, un transformer decoder-only de 1.700 millones de parámetros. El entrenamiento se realizó con Unsloth y técnicas QLoRA, produciendo un adaptador LoRA de bajo rango. La fase de preferencia empleó DPO/RPO con `beta=0.2`, `lr=8e-05`, `sft_weight=0.5`, `max_length=512` y 50 pasos de actualización sobre 160 pares de conversación, con el tono ojousama como respuesta preferida frente al tono estándar.
 
-La combinación de las pérdidas sigmoid y sft en RPO busca preservar la calidad general del modelo mientras se desplaza la distribución hacia el estilo objetivo, evitando el colapso que a veces produce un DPO puro sobre pares de estilo. El dataset de entrenamiento es `ebisen1444/trap-qwen3-1.7b-tone-data`. Las herramientas declaradas son TRL y Unsloth. No se especifica el número total de tokens de entrenamiento ni la composición detallada del corpus más allá del desglose general/CS de los pares.
+Los datos de la fase SFT (que el adaptador incorpora) proceden de cuatro fuentes con licencia Apache-2.0: 1.000 ejemplos de instrucciones matemáticas en japonés de `magpie-japanese-math-instruction-17k-qwen2.5-bakeneko-32b-instruct` (filtrados por `score == '1'`), 500 de `magpie-math-japanese-instruction-evolved`, 500 del split `train` de `gsm8k-ja` y 349 respuestas en keigo del subconjunto japonés de `aya_dataset`. Los pares DPO (160) fueron generados por DeepSeek V4.1 Flash 1017 bajo licencia MIT. En cada fuente se reservaron 200 ejemplos finales para evaluación.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés con un registro estilístico concreto (ojousama).
-- Ajuste de persona y tono: el adaptador modifica la forma de expresarse, no los conocimientos del modelo base.
-- Conversación multi-turno heredada del base Qwen3-1.7B-Base.
-- Razonamiento y generación de código básicos, limitados por el tamaño del modelo base (1,7B).
-- Capacidad multilingüe limitada: el entrenamiento de estilo es exclusivamente en japonés; el resto de idiomas conserva solo lo que aporta el base.
-- No se documenta soporte de tool calling, function calling ni modo thinking específico en este adaptador.
-- No se documenta capacidad de visión ni audio.
+- Generación de texto en japonés con un registro estilizado "ojousama" (tono aristocrático femenino).
+- Conversación general de varios turnos, heredada del modelo base.
+- Razonamiento matemático básico y resolución de problemas aritméticos, gracias a los datos SFT de matemáticas y GSM8K en japonés.
+- Respuestas en keigo (lenguaje cortés japonés) por influencia del corpus aya.
+- Estilización de personajes y role-play conversacional en japonés.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- No se documentan capacidades de visión ni audio.
+- No se documenta un modo de razonamiento explícito (thinking mode).
 
 ## Casos de uso
 
-- Prototipado de personajes conversacionales: el adaptador permite dotar a un chatbot de un registro ojousama coherente en japonés sin reentrenar el modelo base, útil para demos de juegos narrativos o ficción interactiva.
-- Investigación sobre ajuste de estilo con DPO/RPO: sirve como caso reproducible de cómo pares de preferencia de tono (chosen/rejected) desplazan la distribución estilística en modelos pequeños.
-- Evaluación de metodologías QLoRA: al ser un repo de 0,2 GB y entrenarse en una Tesla T4, es un ejemplo de bajo coste para estudiar flujos Unsloth + TRL.
-- Generación de diálogo para doblaje o localización de personajes: puede emplearse para producir líneas con registro formal-elegante en japonés en pipelines de preproducción.
-- Base para ajustes posteriores de persona: al ser un adaptador PEFT, puede combinarse o continuarse con otros adaptadores para experimentar con mezclas de estilo.
-- Docencia y talleres: material de referencia para un taller de QLoRA sobre ajuste de tono en dos etapas (SFT y luego DPO).
+- Prototipado de personajes conversacionales en japonés: el adaptador permite dotar a un chatbot de un registro ojousama coherente sin reentrenar el modelo base, útil para demos de ficción interactiva o novelas visuales.
+- Experimentación académica con DPO sobre modelos pequeños: sirve como ejemplo reproducible de cómo un par de preferencia (chosen/rejected) modifica el tono de un modelo de 1.700 millones de parámetros con 50 pasos de entrenamiento.
+- Generación de diálogos estilizados para guiones o contenido narrativo: el tono aristocrático resulta adecuado para borradores de escenas con personajes de ese arquetipo.
+- Evaluación de técnicas de personalización con LoRA/QLoRA y Unsloth: el repositorio documenta hiperparámetros concretos (beta, lr, sft_weight, max_length) que sirven de referencia para replicar el flujo.
+- Asistente de conversación en japonés para entornos de bajo recursos: al ser un adaptador sobre un modelo de 1.700 millones, puede ejecutarse en hardware modesto para pruebas de interacción.
+- Investigación sobre sesgos de estilo y registro lingüístico: permite estudiar cómo el DPO desplaza la distribución de respuestas hacia un registro muy marcado y qué efectos secundarios tiene sobre la corrección factual.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son evaluaciones internas del autor, no benchmarks estándar de la comunidad:
-
-| Evaluación | Resultado |
-|---|---|
-| CS Benchmark 15 / Persona | 9/15 (60,0%) |
-| TM | 4/5 |
-| SKI | 2/5 |
-| Hamming | 3/5 |
-| Tasa de EOS | 15/15 |
-| Marcadores CS | 5,50 |
-| Marcadores Gen | 1,50 |
-| Tiempo en Tesla T4 | 313,4 s |
-| Held-out Eval 12 | 12/12 paradas limpias con `<|endoftext|>`; 3/6 CS resueltos en persona |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 0,2 GB; el modelo base Qwen3-1.7B-Base en precisión completa requiere aproximadamente 3,4 GB en FP16, y en cuantización de 4 bits alrededor de 1-1,5 GB.
-- Cabe en GPUs de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, e incluso en tarjetas de 6-8 GB con cuantización del base.
-- El autor reporta evaluación en una Tesla T4, lo que confirma viabilidad en GPUs de gama media con 16 GB.
-- Despliegue: al ser un adaptador PEFT, se carga con transformers + peft sobre el base; para producción puede fusionarse con el base y servirse con vLLM o TGI, o convertirse a GGUF para llama.cpp/Ollama.
-- Latencia y throughput: no disponibles más allá del tiempo de evaluación (313,4 s para el conjunto CS Benchmark 15 en T4, sin desglose de tokens por segundo).
+- El adaptador LoRA ocupa 0,3 GB en el repositorio; requiere cargar además el modelo base Qwen3-1.7B-Base.
+- VRAM estimada para inferencia en FP16: en torno a 3,5-4 GB solo para los pesos del base, más overhead de activaciones y contexto.
+- En cuantización de 8 bits: aproximadamente 2 GB; en 4 bits: en torno a 1-1,5 GB.
+- Cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070 y superiores; también en GPUs de 8 GB con cuantización 4 bits.
+- Despliegue posible con llama.cpp/Ollama (tras convertir el base a GGUF y fusionar el adaptador), vLLM o TGI con soporte de adaptadores PEFT, y transformers + peft directamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables publicados para este adaptador. Como referencia estructural, se compara con el base y con la etapa previa:
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| trap-qwen3-1.7b-tone-dpo-ojousama | 1.700 M (base) + LoRA | No disponible | Apache-2.0 | Adaptador de tono en japonés sobre Qwen3-1.7B-Base |
+| Qwen/Qwen3-1.7B-Base | 1.700 M | No disponible | Apache-2.0 | Modelo base de propósito general, multilingüe |
+| trap-qwen3-1.7b-tone-sft (mismo autor) | 1.700 M (base) + LoRA | No disponible | Apache-2.0 | Adaptador SFT previo, sin fase DPO |
+| Modelos de personaje japoneses de la comunidad (p. ej. variantes de Qwen o Llama afinadas) | Variable | Variable | Variable | Estilización conversacional; datos comparativos no disponibles |
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| trap-qwen3-1.7b-tone-dpo-ojousama | Adaptador LoRA DPO/RPO | No disponible (base 1,7B) | No disponible (entreno a 640) | Apache 2.0 | Hugging Face, 18 descargas |
-| Qwen/Qwen3-1.7B-Base | Modelo base | 1,7B | No disponible en la información | Apache 2.0 | Hugging Face |
-| trap-qwen3-1.7b-tone-sft | Adaptador LoRA SFT (etapa 1) | No disponible (base 1,7B) | No disponible | Apache 2.0 | Hugging Face |
-
-No se identifican en la información proporcionada otros adaptadores de estilo ojousama directamente comparables.
+La comparación cuantitativa de rendimiento con alternativas no está disponible, ya que el autor no publica métricas de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de estilo, no un modelo de conocimiento: no mejora las capacidades del base y puede degradar ligeramente la coherencia factual al forzar el registro.
-- Entrenado solo en japonés: el tono ojousama no se transfiere a otros idiomas; en castellano o inglés el comportamiento será el del base sin ajuste.
-- Riesgo de alucinación heredado del base de 1,7B, agravado por el ajuste de persona, que prioriza el estilo sobre la precisión.
-- Dataset de preferencias pequeño (250 pares) y entrenamiento corto (75 pasos): la robustez del estilo fuera de los prompts de evaluación es limitada; el propio autor reporta 9/15 en el benchmark de persona.
-- No se documentan salvaguardas específicas ni evaluación de sesgos; el registro ojousama puede arrastrar estereotipos de género y clase propios del arquetipo.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse también la licencia del modelo base Qwen3-1.7B-Base al redistribuir.
-- Para producción conviene fusionar el adaptador con el base y validar el comportamiento en dominios ajenos al de entrenamiento, dado el escaso volumen de datos.
-- El repositorio tiene muy poca tracción (18 descargas, 0 likes) y no ha pasado revisión de la comunidad.
+- El adaptador está entrenado exclusivamente en japonés; su comportamiento en castellano u otros idiomas no está validado y probablemente degradado.
+- El tono ojousama es muy marcado y puede resultar inadecuado para aplicaciones profesionales o de atención al cliente real.
+- Riesgo de alucinación heredado del modelo base de 1.700 millones, agravado por el sesgo de estilo introducido por el DPO.
+- El corpus de preferencia es muy pequeño (160 pares), lo que limita la robustez y la generalización del ajuste de tono.
+- La fase SFT se apoya en datos matemáticos y de conversación cortés; no hay garantía de calidad en dominios ajenos a esos datos.
+- No se documentan evaluaciones de seguridad, sesgos de género o toxicidad; el arquetipo ojousama puede reforzar estereotipos.
+- La licencia Apache-2.0 permite uso comercial, pero el material generado por DeepSeek V4.1 Flash 1017 está sujeto a su propia licencia MIT, que debe respetarse en la redistribución.
+- El repositorio tiene un volumen muy bajo de descargas (65) y ningún like, por lo que no hay validación comunitaria del comportamiento real del modelo.
+- Al ser un adaptador PEFT, requiere fusionarse o cargarse junto al base; no es un modelo autónomo listo para usar sin pasos adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ebisen1444/trap-qwen3-1.7b-tone-dpo-ojousama
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Etapa previa SFT: https://huggingface.co/ebisen1444/trap-qwen3-1.7b-tone-sft
-- Dataset de entrenamiento: https://huggingface.co/datasets/ebisen1444/trap-qwen3-1.7b-tone-data
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Adaptador SFT previo: https://huggingface.co/ebisen1444/trap-qwen3-1.7b-tone-sft
+- Dataset de tono: https://huggingface.co/datasets/ebisen1444/trap-qwen3-1.7b-tone-data
+- Dataset de matemáticas japonés (magpie): https://huggingface.co/datasets/Kendamarron/magpie-japanese-math-instruction-17k-qwen2.5-bakeneko-32b-instruct
+- Dataset de matemáticas evolucionado: https://huggingface.co/datasets/Kendamarron/magpie-math-japanese-instruction-evolved
+- GSM8K en japonés: https://huggingface.co/datasets/ryota39/gsm8k-ja
+- Dataset Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset

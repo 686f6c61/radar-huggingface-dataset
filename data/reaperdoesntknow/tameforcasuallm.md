@@ -2,89 +2,93 @@
 
 ## Resumen
 
-TameForCasualLM es un modelo de lenguaje de aproximadamente 1B parametros publicado por el usuario reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC. Se presenta como una variante ampliada del modelo TAMELM-AFMoER de 421M, incorporando un mecanismo denominado Blackhole Rope (BHR), descrito por el autor como un sistema de enrutamiento dinamico basado en campos que actua como atractor gravitacional sobre las decisiones de los expertos. La arquitectura combina un esquema MoE disperso con 16 expertos y dinamicas de multiples escalas temporales (fast, mid, slow) inspiradas en osciladores.
+TameForCasualLM es un modelo de generacion de texto publicado por el usuario reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC. Segun su model card, se trata de la variante de 1B parametros de la familia TAMELM-AFMoER (Time Aware Model of Emergence / Adaptive Fuzzy Model of Expert Routers), que introduce un mecanismo denominado Blackhole Rope: un sistema de enrutamiento dinamico basado en "atractores gravitacionales" que pretende estabilizar el flujo de informacion entre multiples escalas temporales (rapida, media y lenta).
 
-El modelo esta orientado a generacion de texto conversacional con enfasis declarado en razonamiento matematico y fisica, y se distribuye con licencia Apache 2.0. Su relevancia practica es limitada: el autor indica que el entrenamiento se realizo exclusivamente en CPU en FP32, con aproximadamente 1M de tokens vistos y una perdida final de 3.8, lo que situa al modelo en fase de preentrenamiento y no en un estado listo para produccion. El repositorio ocupa 4.3 GB y acumula 2079 descargas.
+La arquitectura declarada combina 26 capas, dimension de embedding de 512, 16 expertos con enrutamiento disperso (4 activos por paso) y tres escalas temporales con dt de 0,1, 0,02 y 0,0005. El entrenamiento se realizo exclusivamente en CPU en FP32 sobre dos datasets (OpenO1-SFT e Intelligent-Content-Understanding), con un total declarado de aproximadamente 1 millon de tokens, una cifra extraordinariamente baja para un modelo de 1B parametros.
 
-La model card emplea terminologia idiosincratica (vortex simplectico, discrepancia cuantica, tension de rope) sin referencias a papers revisados por pares ni resultados de evaluacion estandar. Debe interpretarse, por tanto, como un artefacto de investigacion experimental mas que como un modelo desplegable en entornos reales.
+El modelo es relevante como experimento de investigacion sobre enrutamiento MoE y eficiencia computacional, no como modelo de produccion: la propia model card indica que la perdida se situa en 3,8 y que el modelo sigue en fase de preentrenamiento. La licencia es Apache 2.0 y el idioma declarado es unicamente el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TAMELM con Adaptive Vortex + Blackhole Rope (AFMoER-BHR), MoE disperso |
-| Parametros totales | ~1B (2,5x respecto al base de 421M) |
-| Parametros activos | 4 expertos por paso sobre 16 totales (dim. de experto 128) |
-| Longitud de contexto | 1024 tokens (longitud de secuencia usada en entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | TAMELM con Adaptive Vortex + Blackhole Rope (AFMoER-BHR), transformer con enrutamiento MoE disperso y escalas temporales multiples |
+| Parametros totales | ~1B (escalado 2,5x sobre la base de 421M) |
+| Parametros activos | 4 expertos de 16 por paso (dimension de experto 128); total de parametros activos no disponible |
+| Longitud de contexto | 1024 tokens (longitud de secuencia usada en entrenamiento); contexto maximo no disponible |
+| Tipos de cuantizacion | no disponible (entrenado en FP32; no se documentan pesos cuantizados) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 4,3 GB en transformers/pytorch) |
+| Formato de pesos | safetensors via transformers (repo de 4,3 GB); no se documentan GGUF ni otras variantes |
 
-Otros parametros declarados: 26 capas, dimension de embedding 512, dimension de fase 64, 3 escalas temporales (dt = 0,1 / 0,02 / 0,0005), amplificacion de energia 1e4, regularizacion de entropia de routing lambda = 0,01, terminos de discrepancia lambda_discrepancy = 0,3 y lambda_quantum = 0,001.
+Otros parametros declarados: 26 capas, dimension de embedding 512, dimension de fase 64, tres escalas temporales (dt = 0,1 / 0,02 / 0,0005), amplificacion de energia 1e4, regularizacion de entropia de enrutamiento lambda = 0,01, terminos de discrepancia lambda_discrepancy = 0,3 y lambda_quantum = 0,001.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos dispersa (16 expertos, 4 activos por forward pass) sobre el que se anaden dos mecanismos propietarios: las dinamicas de vortex adaptativo, que modelan tres escalas temporales de "velocidad de pensamiento" mediante osciladores multiphase, y el Blackhole Rope, que actua como atractor estabilizador del enrutamiento para evitar divergencias entre escalas. El autor describe el sistema como simbiotico y estabilizado mediante amplificacion controlada de gradientes de discrepancia.
+La arquitectura es un transformer modificado con enrutamiento MoE disperso (16 expertos, 4 activos por paso) sobre el que se superpone el mecanismo Blackhole Rope: osciladores multifase que simulan distintas "velocidades de pensamiento" (rapida, media, lenta) y un conjunto de atractores que mantienen las trayectorias de los tokens acotadas. Segun la model card, el rope actua como ancla de las decisiones de enrutamiento, estabiliza los relojes multiescala, amplifica gradientes de discrepancia y preserva la acotacion de la dinamica incluso con amplificacion de energia de 1e4. El enrutamiento se regula con entropia (lambda = 0,01) y se describe una especializacion por fases de los expertos: los primeros 5-8 aprenden tareas comunes y el resto se activa al saturarse los primeros.
 
-El entrenamiento se realizo unicamente en CPU con FP32, sobre dos datasets: O1-OPEN/OpenO1-SFT y WeMake/Intelligent-Content-Understanding, con aproximadamente 500k tokens de cada uno (total ~1M de tokens). Se usaron tamanos de batch 8, 16 y 32, longitudes de secuencia 512 y 1024, y optimizador AdamW con learning rate 5e-4. No se menciona RLHF, DPO ni ninguna fase de alineacion posterior. La perdida final reportada es 3.8, lo que confirma que el modelo no ha completado el preentrenamiento. El autor afirma una reduccion de ~1000x en tokens necesarios para la emergencia de razonamiento, una afirmacion no verificada con benchmarks publicos.
+El entrenamiento se realizo en CPU exclusivamente en FP32, con AdamW (lr = 5e-4), tamanos de batch de 8, 16 y 32 y longitudes de secuencia de 512 y 1024. Los datos son OpenO1-SFT (aproximadamente 500k tokens) e Intelligent-Content-Understanding (aproximadamente 500k tokens), sumando alrededor de 1M de tokens en total. No se documenta RLHF, DPO ni ninguna fase de alineacion posterior. La model card afirma una reduccion de aproximadamente 1000x en tokens necesarios para la emergencia de razonamiento y tiempos por paso de 3-7 segundos en FP32 con secuencia 1024 y batch 16, frente a unos 22 segundos del modelo base de 421M. La perdida declarada es de 3,8, lo que confirma que el modelo no ha completado el preentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento declarado en matematicas y fisica (segun los tags de la model card), sin evidencia empirica publicada.
-- Soporte de cadenas de razonamiento (tag CoT en los metadatos).
-- Enrutamiento disperso con especializacion progresiva de expertos.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso verificado.
-- Multilingue: solo ingles.
-- No se documenta vision, audio ni modo thinking explicito.
+- Generacion de texto conversacional en ingles, orientada a conversaciones multi-turno segun la etiqueta Conversational.
+- Razonamiento con cadena de pensamiento (etiquetas think) y etiqueta CoT en los metadatos del modelo.
+- Enfasis declarado en matematicas y fisica (tags math y physics), aunque sin benchmarks que lo respalden.
+- Enrutamiento MoE con especializacion por fases de expertos, lo que en teoria permite diversidad de patrones por paso.
+- Capacidades multilingues: no disponibles; solo se declara ingles.
+- Tool calling / function calling: no disponible; no se documenta soporte.
+- Soporte de agentes y razonamiento multi-paso: no disponible; no se documenta.
+- Vision, audio u otras modalidades: no disponibles.
+- Modo thinking explicito: la model card menciona etiquetas think, pero no se detalla su comportamiento.
 
 ## Casos de uso
 
-- Investigacion sobre enrutamiento MoE: el modelo permite estudiar la especializacion por fases de 16 expertos con solo 4 activos por paso, util para experimentos academicos sobre balanceo de carga.
-- Experimentacion con dinamicas multiescala: las tres escalas temporales (dt 0,1 / 0,02 / 0,0005) sirven como banco de pruebas para tecnicas de estabilizacion de gradientes en arquitecturas hibridas.
-- Reproduccion de bajo coste: al haberse entrenado en CPU, sirve como referencia para validar pipelines de entrenamiento sin acceso a GPU.
-- Estudio de mecanismos de atencion/rope alternativos: el Blackhole Rope puede compararse contra rope estandar en tareas controladas de juguete.
-- Generacion de texto exploratoria en ingles: util para prototipos internos donde la calidad no sea critica y se priorice la experimentacion.
-- Docencia sobre arquitecturas MoE: el modelo y su model card detallada permiten ilustrar conceptos de routing, entropia de enrutamiento y especializacion de expertos.
+- Investigacion sobre enrutamiento MoE: el modelo sirve como banco de pruebas para estudiar la especializacion por fases de expertos y el efecto de la regularizacion de entropia en el balanceo de carga, gracias a sus 16 expertos con 4 activos por paso.
+- Experimentos de dinamica multiescala: las tres escalas temporales (dt 0,1 / 0,02 / 0,0005) y el mecanismo Blackhole Rope permiten investigar como la estabilizacion de atractores afecta a la persistencia del razonamiento en modelos pequenos.
+- Reproduccion de entrenamiento en CPU: al haberse entrenado en FP32 sobre CPU con aproximadamente 1M de tokens, es replicable por investigadores sin acceso a GPU, lo que facilita la validacion de resultados.
+- Estudio de eficiencia muestral: la afirmacion de una reduccion de 1000x en tokens para la emergencia de razonamiento puede contrastarse experimentalmente con este checkpoint como punto de partida.
+- Prototipado de asistentes conversacionales en ingles de baja latencia: con 1B parametros y 4 expertos activos, el coste de inferencia es bajo, adecuado para pruebas de concepto internas, no para produccion.
+- Analisis de fallos y alucinacion en modelos infraentrenados: util para estudiar como se comporta un modelo con perdida 3,8 en tareas de matematicas y fisica y para calibrar metricas de discrepancia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta una perdida de entrenamiento de 3.8 y tiempos por paso de 3-7 segundos en FP32 con secuencia 1024 y batch 16 sobre CPU.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento documentada es la perdida de entrenamiento (3,8), que indica que el modelo sigue en fase de preentrenamiento y no es comparable con modelos instructivos alineados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con ~1B parametros, en FP16 requeriria aproximadamente 2 GB de pesos mas overhead, y en FP32 alrededor de 4 GB, coherente con el tamano del repo (4,3 GB).
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU consumer con 8 GB o mas (RTX 3060, 4060, 4090) seria suficiente en teoria.
-- Cabe en GPU consumer: si, por volumen de parametros, aunque no hay pesos cuantizados publicados.
-- Opciones de despliegue: transformers (libreria declarada); no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI al no haber formatos GGUF ni safetensors documentados.
-- Latencia y throughput: no disponibles; el autor solo reporta tiempos de entrenamiento en CPU (3-7 s por paso).
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2 GB para los pesos de 1B parametros, mas overhead de activaciones y cache KV; en FP32, unos 4 GB.
+- Cuantizacion: no se distribuyen pesos GGUF ni cuantizados; habria que generarlos a partir de los safetensors.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente para FP16; para FP32 basta con 6-8 GB.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 8 GB o mas; tambien es viable en CPU, dado que el autor entreno en CPU.
+- Opciones de despliegue: transformers (libreria declarada), con posibilidad de exportar a llama.cpp u Ollama si se generan pesos GGUF; vLLM y TGI no estan documentados para esta arquitectura personalizada y su compatibilidad no esta garantizada.
+- Latencia y throughput: no disponibles; el autor solo reporta tiempos de entrenamiento (3-7 s por paso en FP32, secuencia 1024, batch 16).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| TameForCasualLM (este) | ~1B (MoE, 4/16 activos) | 1024 | Apache 2.0 | Preentrenamiento (loss 3.8) |
-| TAMELM-AFMoER base | 421M | no disponible | no disponible | Base del anterior |
-| Modelos 1B convencionales (p. ej. TinyLlama, Qwen2.5-1.5B) | 1-1,5B | 2k-32k | Apache 2.0 | Entrenados con billones de tokens |
+| TameForCasualLM (TAMELM-AFMoER 1B) | ~1B (MoE, 4 de 16 expertos activos) | 1024 (entrenamiento) | Apache 2.0 | Preentrenamiento, perdida 3,8 |
+| TinyLlama 1.1B | 1,1B | 2048 | Apache 2.0 | Entrenado con ~3T tokens, benchmarks publicos |
+| Qwen2.5-1.5B | 1,5B | 32 768 | Apache 2.0 | Alineado, benchmarks publicos |
+| SmolLM2-1.7B | 1,7B | 8192 | Apache 2.0 | Alineado, benchmarks publicos |
 
-La comparacion con modelos de su categoria es desfavorable en tokens de entrenamiento (~1M frente a billones) y en contexto (1024 frente a decenas de miles), aunque la propuesta arquitectonica es original. No se dispone de datos de rendimiento para comparar calidad.
+La comparacion es estructural: TameForCasualLM comparte escala con TinyLlama, Qwen2.5-1.5B y SmolLM2-1.7B, pero se diferencia en el volumen de entrenamiento (aproximadamente 1M tokens frente a billones), en la ausencia de fase de alineacion y en la falta de benchmarks publicados. No es un sustituto funcional de esos modelos en produccion.
 
 ## Limitaciones y advertencias
 
-- Modelo en fase de preentrenamiento: perdida de 3.8 y solo ~1M de tokens vistos; la calidad de generacion sera muy inferior a la de modelos 1B convencionales.
-- Entrenado exclusivamente en ingles; no soporta castellano ni otros idiomas.
-- Contexto maximo de 1024 tokens, insuficiente para la mayoria de aplicaciones conversacionales reales.
-- Terminologia de la model card no respaldada por publicaciones revisadas por pares; las afirmaciones de eficiencia (1000x) no estan verificadas.
-- Riesgo elevado de alucinacion y de texto incoherente por el estado temprano del entrenamiento.
-- No se documentan sesgos, pero al derivarse de datasets SFT de O1 y contenido generico, puede heredar sesgos de esas fuentes.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de benchmarks y de formato de pesos estandar desaconseja su uso en produccion.
-- No hay garantia de compatibilidad con herramientas de inferencia optimizada (vLLM, TGI, llama.cpp).
+- Modelo en fase de preentrenamiento: perdida de 3,8 y solo aproximadamente 1M de tokens de entrenamiento; la calidad de generacion sera muy inferior a la de modelos de 1B alineados.
+- Riesgo elevado de alucinacion y de texto incoherente: sin RLHF ni DPO, no hay garantia de seguir instrucciones ni de mantener coherencia en conversaciones largas.
+- Contexto limitado: la longitud de secuencia usada en entrenamiento es de 1024 tokens; no se documenta extension de contexto.
+- Solo ingles: no se declara soporte multilingue, por lo que el rendimiento en castellano sera previsiblemente pobre.
+- Arquitectura no estandar: el enrutamiento AFMoER-BHR con escalas temporales y atractores no es compatible con implementaciones optimizadas convencionales (vLLM, TGI) sin trabajo de adaptacion; el despliegue queda limitado a transformers.
+- Terminologia no verificada: conceptos como "Blackhole Rope", "discrepancy calculus" o "quantum terms" no cuentan con publicaciones revisadas por pares citadas en la model card; deben tratarse como afirmaciones del autor.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un checkpoint infraentrenado, el uso en produccion no es recomendable sin un entrenamiento adicional significativo.
+- Sin datos de sesgo: no se documenta ninguna evaluacion de sesgos, toxicidad o seguridad.
+- Repo de 4,3 GB para un modelo de 1B: el tamano sugiere pesos en FP32; conviene verificar los ficheros antes de descargar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/TameForCasualLM
 - Perfil del autor (Convergent Intelligence LLC: Research Division): https://huggingface.co/reaperdoesntknow
-- Dataset O1-OPEN/OpenO1-SFT: https://huggingface.co/datasets/O1-OPEN/OpenO1-SFT
-- Dataset WeMake/Intelligent-Content-Understanding: https://huggingface.co/datasets/WeMake/Intelligent-Content-Understanding
+- Dataset OpenO1-SFT: https://huggingface.co/datasets/O1-OPEN/OpenO1-SFT
+- Dataset Intelligent-Content-Understanding: https://huggingface.co/datasets/WeMake/Intelligent-Content-Understanding

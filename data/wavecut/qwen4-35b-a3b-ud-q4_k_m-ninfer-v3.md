@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, desarrollado por el equipo Qwen de Alibaba. Este artefacto concreto, publicado por el usuario WaveCut, es una conversión del cuantizado dinámico UD-Q4_K_M de Unsloth a un formato propietario denominado NInfer v3, un contenedor de pesos binario pensado exclusivamente para el motor de inferencia NInfer-all. No se trata de un modelo nuevo, sino de un empaquetado alternativo del mismo modelo base con una política de cuantización mixta por tensor.
+Qwen4-35B-A3B-UD-Q4_K_M-NInfer-v3 es un artefacto de cuantizacion mixta para el motor de inferencia NInfer, derivado del GGUF UD-Q4_K_M de Unsloth para el modelo Qwen4-35B-A3B. No se trata de un modelo entrenado desde cero, sino de una conversion del checkpoint oficial de Qwen (un mixture of experts de 35B parametros totales y aproximadamente 3B activos por token) a un formato propietario del motor NInfer-all, que preserva bloque a bloque las cuantizaciones ggml originales y re-cuantiza selectivamente algunos tensores (matrices de hyper-connection del bloque MTP de Q5_K a Q8_0). El autor es WaveCut, un desarrollador independiente que mantiene el fork iamwavecut/ninfer-all.
 
-El modelo combina 40 capas (30 de tipo Gated DeltaNet y 10 de atención dispersa QSA) con 256 expertos enrutados por capa, de los cuales se activan ocho más un experto compartido por token. Incorpora además una torre de visión, un bloque MTP (multi-token prediction) para decodificación especulativa y una tabla de embeddings n-gram con hashing. El pipeline declarado es image-text-to-text, por lo que admite entradas multimodales.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida con 40 capas: 30 capas Gated DeltaNet y 10 capas de atencion dispersa (QSA), con 256 expertos enrutados por capa (ocho activos mas un experto compartido), una tabla de embeddings n-gram con hash, una torre de vision y un bloque MTP (multi-token prediction) para decodificacion especulativa. El artefacto incluye la torre de vision en BF16 y el bloque MTP con su cabeza de propuesta, lo que lo habilita para tareas image-text-to-text.
 
-La relevancia de esta ficha es acotada: el artefacto solo funciona con builds de NInfer-all posteriores al commit `cd09a9043d`, y las builds estándar de NInfer lo rechazan. Está pensado para servir el modelo en una única RTX A6000 de 48 GB, con opción de mantener los expertos en memoria de host.
+La relevancia de esta ficha radica en que documenta un formato de despliegue no estandar (NInfer v3) que solo funciona con builds especificos del motor, orientado a GPUs de consumo como la RTX 3090 y estaciones de trabajo como la A6000. El archivo principal ocupa 23,11 GiB, lo que lo hace viable en GPUs con 24 GB de VRAM. La licencia del modelo base es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida: 30 capas Gated DeltaNet + 10 capas de atención dispersa (QSA), con torre de visión y bloque MTP |
-| Parámetros totales | 35B (aproximado, según nomenclatura del modelo) |
-| Parámetros activos | ~3B (8 expertos enrutados + 1 compartido por token, sobre 256 expertos por capa) |
-| Longitud de contexto | 32.768 tokens en los comandos de ejemplo; máximo real no disponible |
-| Tipos de cuantización | Mixta por tensor: Q4_K, Q5_K, Q6_K, IQ4_XS, Q8_0, BF16, FP32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer hibrido MoE: 30 capas Gated DeltaNet + 10 capas de atencion dispersa (QSA), con torre de vision y bloque MTP |
+| Parametros totales | 35B (aproximado, segun nomenclatura del modelo base) |
+| Parametros activos | Aproximadamente 3B por token (8 expertos enrutados + 1 compartido de 256 por capa) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Mixta: Q4_K, Q5_K, Q6_K, IQ4_XS, Q8_0, BF16, FP32 segun tensor; formato contenedor .ninfer |
+| Idiomas soportados | No disponible (la model card menciona 1.024 tokens rusos frecuentes en la cabeza de propuesta, pero no una lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` propietario (24.525.416.192 bytes / 22,84 GiB); no es GGUF ni safetensors |
+| Formato de pesos | .ninfer (formato propietario de NInfer v3), no safetensors ni GGUF estandar |
+| Tamano del archivo | 24.811.153.152 bytes (23,11 GiB) |
+| Repositorio | 49,3 GB (incluye tabla n-gram en repo separado) |
+| Libreria | ninfer |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una MoE híbrida de 40 capas: 30 capas Gated DeltaNet (un mecanismo de estado recurrente lineal con compuertas) y 10 capas de atención dispersa QSA. Cada capa contiene 256 expertos enrutados, con activación de 8 más un experto compartido, lo que resulta en unos 3.000 millones de parámetros activos. El modelo incluye un embedding n-gram con hashing, una torre de visión y un bloque MTP para predicción multi-token. Los routers se almacenan en BF16 (provenientes de valores F32 del GGUF original que son exactamente representables en BF16).
+El modelo base Qwen4-35B-A3B es un mixture of experts con 40 capas. Treinta de ellas son capas Gated DeltaNet (un mecanismo de state space model lineal con compuertas) y diez son capas de atencion dispersa (QSA). Cada capa contiene 256 expertos enrutados, de los cuales se activan ocho por token junto con un experto compartido, resultando en unos 3B parametros activos sobre 35B totales. Ademas incorpora una tabla de embeddings n-gram con hash (componente `ngram`), una torre de vision para entrada de imagen y video, y un bloque MTP (multi-token prediction) que actua como cabeza de propuesta para decodificacion especulativa.
 
-La cuantización de este artefacto es mixta y por tensor: los expertos enrutados usan Q4_K en 24 capas (proyecciones gate y up), Q5_K en 8 capas, IQ4_XS en 8 capas, y las proyecciones down usan Q5_K en 32 capas y Q6_K en 8. Los expertos compartidos, las proyecciones de atención dispersa y las de Gated DeltaNet están en Q8_0. Las matrices de hiperconexión del bloque MTP se re-cuantizaron de Q5_K a Q8_0. La tabla n-gram no está incluida en este archivo: se publica por separado como `WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-v3` con filas IQ4_NL y hash SHA-256 `cd720cc0…`. No se dispone de información sobre el volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+El artefacto NInfer v3 no reentrena el modelo: convierte el GGUF UD-Q4_K_M de Unsloth preservando los bloques ggml byte a byte, con la excepcion de las matrices de hyper-connection del bloque MTP, que se re-cuantizan de Q5_K a Q8_0. Los expertos enrutados usan Q4_K (24 capas), Q5_K (8 capas) e IQ4_XS (8 capas) en las proyecciones gate y up, y Q5_K (32 capas) y Q6_K (8 capas) en down. Los expertos compartidos, las proyecciones de atencion dispersa, las capas Gated DeltaNet y la cabeza de salida usan Q8_0. Los routers se almacenan en BF16. La cabeza de propuesta contiene 131.072 filas de la cabeza de salida en sus bloques Q8_0, seleccionadas por frecuencia en un corpus de ranking del repositorio. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 32.768 tokens en la configuración de ejemplo.
-- Procesamiento de imagen y vídeo mediante la torre de visión incluida (preprocesadores de imagen y vídeo de la release).
-- Decodificación especulativa mediante el bloque MTP, con `--draft-tokens 3` en el ejemplo de despliegue.
-- Inferencia con expertos residentes en GPU o en memoria de host paginada, con caché de los expertos más usados en la GPU.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modelo base Qwen4-35B-A3B probablemente lo soporta; no confirmado para este artefacto.
+- Generacion de texto y razonamiento multi-turno, heredadas del modelo base Qwen4-35B-A3B.
+- Procesamiento de imagen y video mediante la torre de vision incluida en BF16 (0,9 GB), con pipeline image-text-to-text.
+- Decodificacion especulativa mediante el bloque MTP y su cabeza de propuesta de 131.072 filas, que acelera la generacion al proyectar borradores de tokens.
+- Capacidades multilingues: no se detalla una lista de idiomas, pero la cabeza de propuesta incluye 1.024 tokens rusos frecuentes, lo que sugiere soporte para ese idioma.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Modo thinking: no confirmado en la informacion disponible.
+- Arquitectura MoE con 3B parametros activos, lo que reduce el coste computacional por token frente a un modelo denso de 35B.
 
 ## Casos de uso
 
-- Despliegue en una única GPU de 48 GB: el artefacto está dimensionado para caber en una RTX A6000 con todos los expertos, el bloque MTP y la torre de visión en la GPU, lo que permite servir un MoE de 35B en hardware de gama profesional sin clúster.
-- Inferencia multimodal en local: al incluir la torre de visión en BF16 (0,9 GB), se puede usar para descripción de imágenes, respuesta a preguntas visuales o extracción de información de documentos escaneados sin depender de APIs externas.
-- Servicio de chat con contexto largo: los 32.768 tokens de contexto permiten gestionar conversaciones multi-turno extensas o resumir documentos largos en una sola pasada.
-- Decodificación de baja latencia: el bloque MTP con 3 tokens de borrador acelera la generación en escenarios interactivos donde la latencia por token es crítica.
-- Experimentación con cuantización mixta: útil para investigadores que quieran evaluar el impacto de la política Q4_K/Q5_K/IQ4_XS/Q8_0 por tensor frente al GGUF original de Unsloth.
-- Evaluación de motores de inferencia alternativos: sirve como banco de pruebas para comparar NInfer-all frente a llama.cpp en perplejidad y throughput sobre el mismo texto y modelo.
-- Despliegue con memoria de host: la opción `--expert-residency host` permite ejecutar el modelo cuando la VRAM es insuficiente, a costa de latencia, útil para entornos de desarrollo o pruebas.
+- Despliegue en GPU de consumo: el artefacto de 23,11 GiB cabe en una RTX 3090 (24 GB) o RTX A6000 (48 GB), permitiendo ejecutar un MoE de 35B con 3B activos en hardware de gama alta de consumo. Se usaria con el motor NInfer-all y la tabla n-gram descargada aparte.
+- Asistente multimodal local: gracias a la torre de vision en BF16, puede procesar imagenes y video junto con texto para tareas de descripcion, respuesta a preguntas visuales o extraccion de informacion de documentos escaneados, sin depender de APIs externas.
+- Generacion de texto con decodificacion acelerada: el bloque MTP y la cabeza de propuesta permiten generar varios tokens por paso, lo que resulta adecuado para aplicaciones interactivas donde la latencia importa, como chatbots o autocompletado.
+- Investigacion en arquitecturas hibridas: las 30 capas Gated DeltaNet combinadas con 10 capas de atencion dispersa lo convierten en un banco de pruebas para estudiar el equilibrio entre coste lineal y atencion completa en tareas de contexto largo.
+- Procesamiento de documentos multilingues: la inclusion de tokens rusos frecuentes en la cabeza de propuesta sugiere utilidad en flujos que combinan castellano, ingles y ruso, aunque la lista completa de idiomas no esta documentada.
+- Entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin las restricciones de licencias copyleft, siempre que se respete la atribucion.
+- Prototipado de agentes con tool calling: si el modelo base soporta function calling (no confirmado), el artefacto permitiria probar pipelines de agentes en local con una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son de perplejidad y comparación con llama.cpp:
-
-| Métrica | Valor |
-|---|---|
-| Perplejidad (WikiText, 9.450 targets, contexto 4.096, stride 2.048, KV BF16) | 6,586407 con tabla IQ4_NL |
-| Diferencia de NLL media frente a llama.cpp `llama-perplexity` (2.048 targets comunes) | +0,35 % |
-| Hardware de la medición | 1× RTX A6000 (48 GB, 300 W), CUDA 13.4.3, código `sm_86` |
-| Fecha de la medición | 4 de diciembre de 2026 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. No se han publicado cifras de throughput (tokens/s) ni latencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 22,84 GiB; con overhead de KV cache (BF16) y contexto de 32.768 tokens, se recomienda al menos 40-48 GB para el modo con todos los expertos en GPU.
-- GPU recomendada: RTX A6000 (48 GB) es la plataforma validada por el autor. GPU de 80 GB (A100, H100) dan margen adicional para contexto mayor o lotes más grandes.
-- ¿Cabe en GPU de consumo? No de forma holgada: 22,84 GiB de pesos más KV cache y torre de visión exceden los 24 GB de una RTX 4090 para contexto largo. Con contexto corto y cuantización más agresiva podría intentarse, pero no está validado.
-- Opciones de despliegue: exclusivamente `ninfer-serve` de NInfer-all (rama `master`, commit `cd09a9043d` o posterior). Las builds estándar de NInfer rechazan el archivo. Hay imagen Docker disponible en el repositorio.
-- Modos de residencia: `--expert-residency host` para expertos en memoria de host paginada con caché en GPU, o todos los expertos en GPU (único modo medido para velocidad).
-- Latencia y throughput: no disponibles; solo se documenta que el modo con todos los expertos en GPU fue el único ejecutado para medir velocidad.
+- VRAM estimada para inferencia: aproximadamente 23,11 GiB para el archivo principal, mas la tabla n-gram en un repositorio separado (tamano no especificado). Se necesita margen adicional para el contexto y el estado del motor.
+- GPU recomendadas: RTX 3090 (24 GB) y RTX A6000 (48 GB), segun los tags del repositorio. Una GPU con menos de 24 GB no puede alojar el archivo completo.
+- Cabe en GPU de consumo: si, en RTX 3090 (24 GB) y modelos con 24 GB o mas. No cabe en GPUs de 16 GB o menos.
+- Opciones de despliegue: exclusivamente el motor NInfer-all (rama master, commit e626020593 o posterior). Los builds estandar de NInfer rechazan este archivo. No es compatible con llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La decodificacion especulativa via MTP deberia reducir la latencia frente a generacion autoregresiva pura, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Formato | Licencia | Motor |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B (UD-Q4_K_M, Unsloth) | 35B | ~3B | no disponible | GGUF | Apache 2.0 | llama.cpp y compatibles |
-| Este artefacto (NInfer v3) | 35B | ~3B | 32.768 (config. ejemplo) | `.ninfer` | Apache 2.0 | NInfer-all únicamente |
-| Qwen4-35B-A3B (original Qwen) | 35B | ~3B | no disponible | safetensors (presumible) | Apache 2.0 | Transformers, vLLM, etc. |
+| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B / ~3B | No disponible | Safetensors (original) | Apache 2.0 | Hugging Face (Qwen) |
+| Unsloth Qwen4-35B-A3B-GGUF (UD-Q4_K_M) | 35B / ~3B | No disponible | GGUF | Apache 2.0 | Hugging Face (unsloth) |
+| WaveCut NInfer-v3 (este) | 35B / ~3B | No disponible | .ninfer | Apache 2.0 | Hugging Face (WaveCut) |
 
-La comparativa relevante es de formato y motor, no de capacidades: el modelo subyacente es el mismo. La diferencia práctica es que el GGUF de Unsloth funciona en llama.cpp y ecosistema amplio, mientras que este artefacto solo funciona en NInfer-all. No se dispone de comparativas con otros modelos MoE de tamaño similar en la información proporcionada.
+La comparativa con modelos de otros fabricantes no esta disponible en la informacion proporcionada. Las tres variantes comparten el mismo modelo base y difieren unicamente en el formato de pesos y el motor de inferencia compatible.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: solo funciona con NInfer-all desde el commit `cd09a9043d`; las builds estándar de NInfer lo rechazan. No es portable a llama.cpp, Ollama, vLLM ni TGI.
-- Dependencia de dos archivos: requiere descargar por separado la tabla n-gram (`WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-v3`); sin ella el modelo no funciona correctamente.
-- Formato propietario: `.ninfer` no es un estándar abierto; la longevidad del formato depende del mantenimiento del proyecto NInfer-all.
-- Riesgo de alucinación: no evaluado en la información disponible; es un riesgo inherente a los modelos de lenguaje y no hay datos específicos para este artefacto.
-- Sesgos: no documentados en la información proporcionada.
-- Idiomas: no se especifican los idiomas soportados.
-- Contexto: los 32.768 tokens son la configuración de ejemplo, no necesariamente el máximo del modelo; el máximo real no está documentado.
-- Licencia Apache 2.0 permite uso comercial, pero el formato y el motor pueden imponer restricciones prácticas de despliegue.
-- El artefacto tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
-- La única medición de calidad publicada es perplejidad sobre un fragmento de WikiText; no hay evaluación de capacidades (razonamiento, código, matemáticas, visión).
+- Formato propietario: el archivo .ninfer solo funciona con NInfer-all desde el commit e626020593; los builds estandar de NInfer lo rechazan. Esto limita la portabilidad y obliga a usar un motor mantenido por un desarrollador independiente.
+- Dependencia de dos repositorios: el modelo y la tabla n-gram estan en repositorios separados; sin la tabla, el componente n-gram no funciona.
+- Requisito de VRAM: 23,11 GiB solo para los pesos, lo que excluye GPUs de 16 GB y deja poco margen en tarjetas de 24 GB para contextos largos.
+- Idiomas no documentados: la model card no ofrece una lista de idiomas soportados; la presencia de tokens rusos en la cabeza de propuesta no garantiza calidad en ese idioma.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para este artefacto.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Soporte de tool calling y agentes: no confirmado; no debe asumirse en produccion sin verificacion.
+- Licencia Apache 2.0: permite uso comercial, pero el artefacto deriva de un modelo base de Qwen y de una cuantizacion de Unsloth; conviene revisar las condiciones de ambos.
+- Mantenimiento: el autor solicita patrocinio para costear las GPUs de desarrollo, lo que introduce riesgo de continuidad en el proyecto.
+- Sin benchmarks publicados: no hay datos de rendimiento que permitan comparar este artefacto con el GGUF original o con el modelo en safetensors.
 
 ## Enlaces
 
-- Artefacto en Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-v3
+- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-v3
 - Tabla n-gram: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-v3
-- Modelo base GGUF (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio NInfer: https://github.com/Neroued/ninfer
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Commit de referencia: https://github.com/iamwavecut/ninfer-all/commit/cd09a9043d639a0eeadd315f60e6db1c4c4542f1
-- Página de releases: https://github.com/iamwavecut/ninfer-all/releases
-- Documentación Qwen4-35B-A3B en NInfer-all: https://github.com/iamwavecut/ninfer-all/blob/master/docs/qwen4-35b-a3b.md
-- Documentación de placements (Qwen3.8-Flash-Next): https://github.com/iamwavecut/ninfer-all/blob/master/docs/qwen3-8-flash-next.md
-- Sección Docker: https://github.com/iamwavecut/ninfer-all#docker
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Motor NInfer: https://github.com/Neroued/ninfer
+- Fork NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Commit de referencia: https://github.com/iamwavecut/ninfer-all/commit/e626020593
+- Pagina de releases: https://github.com/iamwavecut/ninfer-all/releases
+- Contacto del autor: https://selit.ski/#contact

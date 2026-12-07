@@ -1,111 +1,104 @@
 # onkanat/qwen35-ajan
 
 ## Resumen
-qwen35-ajan es un ajuste fino mediante LoRA del modelo Qwen/Qwen3.5-4B, publicado por el usuario onkanat en Hugging Face. Su objetivo es especializar un modelo de 4.326 millones de parámetros en la generación de llamadas a herramientas (tool calling) de un solo paso en turco, pensado para actuar como subagente en tareas acotadas: leer ficheros, ejecutar comandos de terminal, buscar en el sistema de archivos o recuperar contenido web. No es un modelo de propósito general, sino una pieza de infraestructura para orquestadores de agentes que delegan pasos concretos a un modelo pequeño y barato de ejecutar.
 
-La relevancia del modelo está en su enfoque de destilación: el autor generó 2.320 pares tarea-llamada en turco con un profesor de 180B y los combinó con 1.500 trazas reales de agente y 300 respuestas directas, sumando 4.120 ejemplos. El resultado es un modelo que emite llamadas con formato `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` con una tasa de validez del 77,5% en 200 pasos reservados, frente al 9% de un modelo de dominio sin entrenamiento en herramientas. La licencia Apache-2.0 y la disponibilidad en GGUF lo hacen desplegable en hardware de consumo.
+qwen35-ajan es un modelo de lenguaje de 4.326 millones de parámetros derivado de Qwen/Qwen3.5-4B mediante un ajuste fino con LoRA (r=32, α=64) orientado especificamente a la generacion de llamadas a herramientas (tool calling) en turco. Lo desarrolla el usuario onkanat y su proposito es actuar como sub-agente ligero en tareas de automatizacion: lectura de ficheros, ejecucion de comandos y extraccion de contenido web, emitiendo llamadas estructuradas en formato `<tool_call>{"name": ..., "arguments": ...}</tool_call>`.
 
-La versión actual es la v11 (1 de diciembre de 2026), que añade 128 sesiones reales de agente validadas en sandbox para enseñar el comportamiento de cierre (terminar, verificar, resumir). El modelo está pensado para ejecutarse con llama.cpp u Ollama, con un contexto de entrenamiento de solo 2.048 tokens y una clara división de responsabilidades: el modelo propone un paso, el orquestador construye el bucle.
+La version actual, v18 (6 de diciembre de 2026), introduce una mejora concreta sobre la v17: el aprendizaje de la conducta de terminacion. En la v17, 4 de 30 tareas del banco de pruebas agotaban el limite de 12 pasos porque el modelo repetia comandos tras haber completado el trabajo. La v18 anade 100 trazas de "rompe-bucles" verificadas en sandbox y 200 ejemplos de function calling en turco traducidos del dataset Hermes, logrando reducir los bucles a 1 de 30 tareas manteniendo 28/30 tareas resueltas.
+
+El modelo se distribuye en formato GGUF (cuantizacion Q4_K_M) para llama.cpp y Ollama, con licencia Apache-2.0, y esta pensado para ejecutarse en hardware de consumo. Su contexto de entrenamiento es de 2.048 tokens, lo que lo limita a tareas de un solo paso con salidas de herramienta acotadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-4B), ajuste LoRA r=32, α=64 |
-| Parametros totales | 4.326.350.848 (4,33B) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-4B), ajuste fino con LoRA |
+| Parametros totales | 4.326.350.848 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens (longitud de entrenamiento); el ejemplo de llama.cpp usa -c 4096 |
-| Tipos de cuantizacion | GGUF Q4_K_M (v11 publicada); QLoRA 4-bit en entrenamiento |
-| Idiomas soportados | turco (tr), inglés (en) |
+| Longitud de contexto | 2.048 tokens (longitud de entrenamiento) |
+| Tipos de cuantizacion | Q4_K_M (GGUF publicado); QLoRA 4-bit en entrenamiento |
+| Idiomas soportados | Turco (tr), Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp / Ollama); safetensors en el repo base |
+| Formato de pesos | GGUF (llama.cpp/Ollama); safetensors en el repositorio base |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen3.5-4B, un transformer decoder-only de 4,33B parámetros, y se ajusta con QLoRA de 4 bits: LoRA con r=32 y α=64, una época, learning rate 6e-5, contexto de 2.048 tokens y packing. El entrenamiento se ejecutó en una única RTX 2080 Ti de 11 GB. La innovación no está en la arquitectura, sino en la estrategia de datos: el autor documenta que las trazas reales de agente no contenían ni un solo ejemplo de `read_file`, por lo que el modelo inventaba el contenido de los ficheros; para corregirlo destiló 2.320 ejemplos turcos con un profesor de 180B (600 `read_file`, 400 `terminal`, 300 `search_files`, 260 `write_file`, 160 `patch`, 150 `web_search`, 100 `browser_navigate` y 350 respuestas directas).
 
-El dataset final combina esos 2.320 ejemplos de destilación con 1.500 trazas de agente reales (eliminando los pasos de escritura de contenido largo) y 300 respuestas directas en turco. El autor probó además dos rondas de DPO (963 y 1.468 pares) y ambas quedaron por debajo del SFT en tasa de llamadas válidas (0,59 y 0,69 frente a 0,76), por lo que descartó la optimización de preferencias y atribuyó la mejora a la calidad y cantidad de datos. La versión v11 incorpora 128 sesiones de agente validadas en sandbox con peso 8× para enseñar el patrón de cierre de tarea.
+El modelo parte del checkpoint crudo de Qwen/Qwen3.5-4B (arquitectura transformer decoder-only) y se ajusta en una unica etapa con LoRA de rango 32, alpha 64 y dropout 0, usando QLoRA de 4 bits en precision fp16. El entrenamiento empleo batch efectivo de 8 (2×4), 2 epocas, 1.580 pasos, learning rate 4e-5 con scheduler cosine y warmup del 3 %, semilla 3407, contexto de 2.048 tokens y una duracion total de 121 minutos en una unica RTX 2080 Ti de 11 GB.
+
+El dataset de entrenamiento (onkanat/qwen35-ajan-veri, fichero `ajan-v18-train.jsonl`) contiene 6.320 lineas: 5.920 de base (combinacion de versiones v11-v15, trazas generadas y ensenanza de cron), 100 trazas rompe-bucles con doble peso generadas por dos sub-agentes locales y verificadas en sandbox con validador, y 200 ejemplos de llamada a funcion en turco derivados de NousResearch/hermes-function-calling-v1 (nombres de herramienta y claves JSON preservados). La cadena de produccion, validacion y medicion se ejecuto con Hermes Agent de Nous Research. Los umbrales de evaluacion se fijaron antes del entrenamiento (pre-registro) y no se modificaron a posteriori.
 
 ## Capacidades
-- Generación de llamadas a herramienta de un solo paso con el formato `<tool_call>{"name": "...", "arguments": {...}}</tool_call>`.
-- Selección correcta de herramienta y de claves de argumento en tareas turcas e inglesas: 49,5% de acierto en nombre de herramienta y 42,5% en claves de argumento sobre 200 pasos reservados.
-- Respuesta directa sin herramienta en preguntas de información o explicación.
-- Llamada de lectura de fichero ante instrucciones del tipo "lee el fichero X" (comportamiento ausente en versiones anteriores y corregido mediante destilación).
-- Comportamiento de cierre aprendido en v11: terminar la tarea, verificarla y resumirla.
-- Soporte de tool calling compatible con el endpoint `/v1/chat/completions` de llama.cpp mediante `--jinja`.
-- Capacidades multilingües limitadas a turco e inglés.
-- No soporta planificación multi-paso: el bucle lo debe construir el ejecutor externo.
-- No soporta escritura de ficheros largos: el contenido objetivo por llamada es de unos 400 tokens.
+
+- Generacion de llamadas a herramienta en formato estructurado `<tool_call>{"name": "...", "arguments": {...}}</tool_call>` a partir de esquemas declarados en el system prompt bajo la etiqueta `<tools>`.
+- Respuesta directa sin llamada a herramienta cuando la consulta es informativa o explicativa.
+- Seleccion de la herramienta de lectura (`read_file`) en tareas de fichero, incluyendo la peticion "lee el fichero X".
+- Terminacion autonoma tras verificar el resultado: escribe una linea de salida y no repite el comando.
+- Soporte bilingue turco-ingles en tareas de agente.
+- Integracion con llama.cpp (flag `--jinja`) y Ollama mediante Modelfile incluido en el repositorio.
+- No soporta planificacion multi-paso: el bucle de ejecucion debe implementarlo el orquestador externo.
+- No soporta escritura de ficheros muy largos: el contenido objetivo por llamada es de aproximadamente 400 tokens.
 
 ## Casos de uso
-- Subagente de lectura de ficheros en un orquestador: el modelo recibe "lee tests/runner.js" y emite la llamada `read_file` con la ruta correcta; el orquestador ejecuta y devuelve el contenido. Es adecuado porque la destilación corrigió específicamente la invención de contenido de ficheros.
-- Ejecución de comandos de terminal en pipelines de CI/CD: dado un paso de build o test, el modelo propone la llamada `terminal` con los argumentos; el runner valida y ejecuta. Su tamaño de 4,33B permite tenerlo como servicio local sin coste por token.
-- Búsqueda en el sistema de archivos: ante tareas como localizar un fichero por patrón, emite `search_files`; útil en asistentes de desarrollo que necesitan explorar repositorios antes de responder.
-- Recuperación web acotada: llamadas a `web_search` y `browser_navigate` para tareas de obtención de contenido, con el orquestador gestionando la paginación y el filtrado.
-- Aplicación de parches de código: la herramienta `patch` permite proponer modificaciones puntuales sobre ficheros existentes, integrable en flujos de revisión automática.
-- Asistente de atención en turco: para consultas informativas que no requieren herramienta, responde directamente en turco, lo que permite usarlo como capa de clasificación y respuesta en un chatbot de soporte.
-- Despliegue en hardware de consumo: con GGUF Q4_K_M cabe en una GPU de 11 GB como la RTX 2080 Ti usada en el entrenamiento, lo que facilita prototipos locales de agentes sin infraestructura cloud.
+
+- Sub-agente de lectura de ficheros en pipelines de CI: el modelo recibe la ruta y emite `read_file` con los argumentos correctos, integrándose en un orquestador que ejecuta la llamada y devuelve el contenido, gracias a su entrenamiento especifico en tareas de fichero.
+- Ejecucion controlada de comandos en sandbox: con un system prompt que declare las herramientas disponibles, el modelo genera el comando y sus argumentos, y el runner aplica permisos y valida el estado del sistema de ficheros tras la ejecucion.
+- Extraccion de contenido web como paso previo a resumen: el modelo emite la llamada de fetch correspondiente y, una vez devuelto el contenido, produce una respuesta breve; adecuado por su bajo coste computacional en tareas de un solo paso.
+- Reparacion de entradas cron y units de systemd: el modelo lee la configuracion, identifica el error y emite el comando de correccion; en el banco de pruebas resuelve 8 de 16 ejecuciones con una media de 5,8 pasos.
+- Automatizacion de atencion al cliente en turco con backend de herramientas: el modelo decide entre responder directamente o invocar una funcion (consulta de pedido, estado de ticket) segun el esquema declarado en el prompt.
+- Agente local en hardware de consumo: al caber en una RTX 2080 Ti de 11 GB en Q4_K_M, permite desplegar tareas de automatizacion de escritorio o servidor sin GPU de datacenter.
+- Generacion de trazas de entrenamiento para otros modelos: su formato de salida estructurado y su tasa de JSON valido (0 malformados en las pruebas) lo hacen util como generador de datos sinteticos de tool calling en turco.
 
 ## Benchmarks y rendimiento
-Datos publicados por el autor en la model card. La medición principal es sobre 200 pasos reservados, temperatura 0 y n_predict 400.
 
-| Modelo | tool_call válido | Nombre de herramienta | Claves de argumento |
-|---|---|---|---|
-| Qwen3.5-4B (base) | no disponible | no disponible | no disponible |
-| mixE (modelo de dominio, sin entrenamiento en herramientas) | 0,09 | 0,060 | 0,055 |
-| ajan v1 (solo herramientas, 4.961 ejemplos) | 0,57 | 0,425 | 0,365 |
-| ajan v2 (equilibrado, 5.500 ejemplos) | 0,53 | 0,360 | 0,305 |
-| ajan v3 (SFT) | 0,76 | 0,440 | 0,370 |
-| + DPO ronda 1 (963 pares) | 0,59 | 0,400 | 0,340 |
-| + DPO ronda 2 (1.468 pares) | 0,69 | 0,410 | 0,340 |
-| ajan v4 (destilación, contenido largo) | 0,72 | 0,485 | 0,400 |
-| ajan v5 (este modelo) | 0,775 | 0,495 | 0,425 |
+Resultados del banco de pruebas propio del autor (v18, dos ejecuciones independientes, temperatura 0):
 
-Resultados de la versión v11 en las puertas de evaluación del autor:
+| Metrica | Umbral | v17 | v18 (ejecucion 1) | v18 (ejecucion 2) |
+|---|---|---|---|---|
+| Sandbox (30 tareas) | ≥27 | 25/30 | 28/30 | 28/30 |
+| Bucles de 12 pasos | ≤1 tarea | 4 tareas | 1 tarea | 1 tarea |
+| Puerta cron (16 ejecuciones) | ≥8 | 6/16 | 8/16 | 8/16 |
+| Afirmacion falsa (sandbox) | ≤1 | 1 | 1 | 1 |
+| Tokens por tarea resuelta | ≤200 | 195 | 196 | 197 |
 
-| Puerta | v9 | v10 | v11 |
-|---|---|---|---|
-| sandbox (30 tareas, dos muestras independientes) | 20/30 | 18/30 | 27/30 · 27/30 |
-| kbench (65 sesiones, dos muestras) | 43 | 42 | 45 · 43 (media 44) |
-| paso incorrecto (kbench) | 17 | 18 | 14 · 15 |
-| afirmación falsa (kbench) | 1 | 4 | 3 · 3 |
-
-El autor advierte que la superioridad de v11 sobre v9 en kbench no queda demostrada (43-45 frente a 43, con concordancia entre muestras del 70%) y que la puerta de sandbox es la que discrimina. También señala que en v11 la línea de sistema "verifica el cambio y luego resume" perjudica el resultado (27 a 25) y debe omitirse.
+Datos adicionales reportados: terminacion autonoma en 27 de 28 tareas resueltas, media de 3,5 pasos en sandbox y 5,8 en cron, y 0 JSON malformados. Las dos perdidas restantes en sandbox son `log-2` (recuento incorrecto) y `surec-3` (matar-y-luego-verificar). No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: el fichero GGUF Q4_K_M de 4,33B ocupa aproximadamente 2,7-3 GB; con contexto de 2.048 tokens y overhead de llama.cpp, el consumo se sitúa en torno a 4-5 GB.
-- GPU recomendadas: RTX 2080 Ti (11 GB) validada por el autor en entrenamiento; cualquier GPU consumer con 6 GB o más es suficiente para inferencia Q4_K_M (RTX 3060, RTX 4060, RTX 4090). Para mayor throughput, A100 o H100 no son necesarias dado el tamaño.
-- Cabe en GPU consumer: sí, en cualquier tarjeta con 6 GB o más; también puede ejecutarse en CPU con llama.cpp, aunque con latencia mayor.
-- Opciones de despliegue: llama.cpp (`llama-server -m ... -c 4096 --jinja`), Ollama (el repo incluye `Modelfile` con el system prompt embebido), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles; el autor no publica mediciones de latencia ni tokens por segundo.
-- Nota operativa: el system prompt con el formato de herramienta está embebido en el `Modelfile`; si se elimina, el modelo no emite llamadas y escribe bloques de código planos.
+
+- VRAM estimada en Q4_K_M: aproximadamente 2,5-3 GB para los pesos, mas overhead de contexto; el entrenamiento se realizo en una RTX 2080 Ti de 11 GB.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 2060, RTX 3060, RTX 4060, RTX 2080 Ti); en datacenter, A100 o H100 para despliegues concurrentes.
+- Cabe en GPU de consumo: si, en modelos con 6 GB o mas de VRAM en cuantizacion Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-server -m ... -c 4096 --jinja`), Ollama (Modelfile incluido en el repositorio).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen35-ajan (este) | 4,33B | 2.048 (entrenamiento) | Tool calling turco de un paso, destilado | Apache-2.0 | GGUF en Hugging Face |
-| Qwen3.5-4B (base) | 4,33B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
-| ajan v3 (SFT del mismo autor) | 4,33B | 2.048 | Tool calling sin destilación | Apache-2.0 | No publicado como release separada en la información disponible |
-| mixE (modelo de dominio) | no disponible | no disponible | Dominio sin entrenamiento en herramientas | no disponible | Referenciado solo como baseline |
+| qwen35-ajan v18 | 4,3 B | 2.048 | Tool calling en turco, un paso | Apache-2.0 | GGUF en HF |
+| Qwen/Qwen3.5-4B (base) | 4,3 B | no disponible | Modelo generalista | Apache-2.0 | HF |
+| Qwen2.5-3B-Instruct | 3,1 B | 32.768 | Instrucciones generales, multilingue | Apache-2.0 | HF, GGUF |
+| Hermes-3-Llama-3.2-3B | 3,2 B | 131.072 | Tool calling y agentes (ingles) | Llama 3.2 | HF, GGUF |
 
-La comparación con alternativas de la misma categoría (modelos pequeños especializados en tool calling) no está disponible en la información proporcionada; los únicos puntos de comparación publicados son variantes del propio autor y el modelo base.
+La comparativa con Hermes-3 es la mas directa en cuanto a funcion (function calling), aunque qwen35-ajan anade el idioma turco y un contexto mucho mas corto. Frente al base Qwen3.5-4B, la diferencia es el ajuste especifico en tool calling turco a costa de generalidad. No se dispone de benchmarks comparativos cruzados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Contexto de solo 2.048 tokens: las salidas de herramienta más largas deben truncarse antes de reinyectarlas.
-- Diseñado para un solo paso: no planifica; el orquestador debe implementar el bucle multi-paso.
-- 45 de 200 llamadas quedan sin cerrar en la evaluación; 16 de ellas corresponden a pasos de escritura con referencia superior a 1.300 caracteres, irresolubles con un presupuesto de 400 tokens.
-- Escritura de ficheros limitada: el contenido por llamada debe caber en unos 400 tokens; los ficheros mayores deben trocearse.
-- Riesgo de alucinación en contenido de ficheros si el orquestador no ejecuta realmente la herramienta y confía en la salida del modelo.
-- Identidad inconsistente: el modelo puede presentarse con el nombre de la familia base (Qwen3.8); la identidad de producto debe fijarse en el prompt.
-- Conocimiento general limitado al nivel de Qwen3.5-4B; el conocimiento de dominio turco procede de la línea `elektor-qwen35`.
-- Idiomas: solo turco e inglés; el rendimiento en castellano no está evaluado.
-- Dependencia del system prompt embebido: sin él, el modelo no emite llamadas a herramienta.
-- En v11, la instrucción de sistema "verifica el cambio y luego resume" degrada el resultado y debe omitirse.
-- Licencia Apache-2.0 permite uso comercial, pero requiere mantener el aviso de atribución del modelo base en el fichero `NOTICE`.
-- Las cifras de benchmark proceden del propio autor, con muestras pequeñas (30 tareas en sandbox, 65 sesiones en kbench) y concordancia entre muestras del 70%; deben tomarse como orientativas.
+
+- Contexto de solo 2.048 tokens: las salidas de herramienta mas largas deben truncarse o resumirse antes de realimentarlas al modelo.
+- Entrenado para un unico paso: no planifica cadenas de acciones; el orquestador externo debe implementar el bucle.
+- Rendimiento debil en reparacion de cron (8/16) frente a sandbox (28/30), con una media de 5,8 pasos por tarea.
+- Dos fallos recurrentes documentados: recuento incorrecto en `log-2` y orden incorrecto matar-verificar en `surec-3`.
+- Escritura de ficheros limitada a aproximadamente 400 tokens por llamada.
+- El system prompt con la instruccion de formato de herramienta va embebido en el Modelfile; si se elimina, el modelo deja de emitir llamadas.
+- Identidad del modelo: puede presentarse como Qwen3.5 (linaje del modelo base); la identidad de producto debe fijarse en el prompt.
+- Riesgo de afirmacion falsa: se registro 1 caso de tarea declarada como hecha sin estarlo, tanto en v17 como en v18.
+- La perdida de entrenamiento no es metrica de decision: en v18 es superior a la v17 (0,2985 frente a 0,2737) pese a mejorar todas las puertas; el autor lo atribuye a memorizacion.
+- Sesgos: no se han documentado sesgos especificos; el dataset de function calling en turco es una traduccion de Hermes, lo que puede arrastrar sesgos del original.
+- Licencia Apache-2.0 permite uso comercial; se requiere mantener el fichero NOTICE con la atribucion al modelo base Qwen/Qwen3.5-4B.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/onkanat/qwen35-ajan
 - Dataset de entrenamiento: https://huggingface.co/datasets/onkanat/qwen35-ajan-veri
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Hermes Agent (Nous Research), usado en la cadena de producción: https://hermes-agent.nousresearch.com
+- Hermes Agent (Nous Research): https://hermes-agent.nousresearch.com
+- Dataset de function calling original: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1

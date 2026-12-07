@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "oluwagbotty/w2vbert-ky-ft · Hugging Face",
-      "url": "https://huggingface.co/oluwagbotty/w2vbert-ky-ft",
-      "snippet": "Automatic Speech Recognition model with 0.6B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

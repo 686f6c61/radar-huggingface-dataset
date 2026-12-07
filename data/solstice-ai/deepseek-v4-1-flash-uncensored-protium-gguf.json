@@ -5,7 +5,7 @@
   "author": "Solstice-AI",
   "url": "https://huggingface.co/Solstice-AI/DeepSeek-V4.1-Flash-UNCENSORED-Protium-GGUF",
   "created_at": "2026-09-12T08:00:10.000Z",
-  "updated_at": "2026-12-06T06:58:48.000Z",
+  "updated_at": "2026-11-29T08:34:39.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 12,
-  "downloads_30d": 32194,
+  "downloads_30d": 32476,
   "trending_score": 0,
   "parameters": 748494684784,
   "parameters_human": "748.49B",

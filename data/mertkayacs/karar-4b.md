@@ -2,108 +2,101 @@
 
 ## Resumen
 
-Karar-4B es un modelo de 4B parámetros especializado en clasificación de texto y toma de decisiones con probabilidades calibradas, desarrollado por Eschatia Labs y publicado por Mert Kaya en Hugging Face. Parte de `internlm/Intern-Decision-4B` y está orientado a enviar una situación, una pregunta y un conjunto de opciones para obtener una probabilidad por cada opción, con posibilidad de abstención mediante una categoría `unknown`.
+Karar-4B es un modelo de lenguaje de 4.539 millones de parámetros (4B) especializado en clasificación de texto y toma de decisiones con probabilidades calibradas, desarrollado por Eschatia Labs (laboratorio independiente sin ánimo de lucro) y publicado por el autor mertkayacs. No es un modelo generativo de propósito general: está diseñado para recibir una situación, una pregunta y un conjunto de opciones, y devolver una decisión con una probabilidad asociada, con soporte para abstención y preguntas de tipo sí/no.
 
-El modelo resuelve un problema concreto: enrutamiento, triaje y decisiones cerradas en turco con incertidumbre explícita, algo poco habitual en modelos pequeños. El autor reporta un 96,8 % de exactitud en decisiones turcas held-out frente al 87,1 % de Kev-4B, y un Brier score de 0,058 frente a 0,214. También declara una menor sensibilidad a instrucciones plantadas: 19,0 % de cambios frente al 36,0 % de Kev-4B.
+El modelo parte de `internlm/Intern-Decision-4B` mediante fine-tuning y se distribuye bajo licencia Apache 2.0. Su enfoque técnico combina razonamiento opcional, calibración de probabilidades y predicción conformal, orientado a casos de enrutamiento, triaje y clasificación en producción. Está optimizado para turco e inglés, con pesos completos en safetensors y builds GGUF para ejecución local.
 
-Su relevancia práctica está en que la versión GGUF Q4_K_M ocupa 2,71 GB y alcanza un pico de 3,03 GB de RAM con contexto de 4k, por lo que puede ejecutarse en local y en dispositivos con recursos limitados. La model card insiste en que las instrucciones y los ejemplos deben escribirse en turco; los idiomas declarados son turco e inglés.
+Su relevancia actual radica en que ofrece un modelo pequeño (4B) que cabe en hardware de consumo (unos 3 GB de RAM en Q4_K_M) y que prioriza la fiabilidad probabilística sobre la generación libre de texto, un nicho poco cubierto por los modelos generalistas. La model card reporta un 96,8% de precisión en decisiones turcas retenidas, frente al 87,1% de un modelo comparable (Kev-4B).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only; fine-tune de `internlm/Intern-Decision-4B`. La etiqueta de Hugging Face indica `qwen3_5`, pero la model card no detalla la arquitectura interna ni confirma si es dense o MoE |
-| Parámetros totales | 4.539.265.536 (4,54 B) |
-| Longitud de contexto | No disponible; el ejemplo local documentado usa 4k de contexto |
-| Tipos de cuantización | GGUF Q4_K_M (2,71 GB); pesos completos en safetensors. No se listan otras cuantizaciones |
-| Idiomas soportados | Turco (`tr`) e inglés (`en`); las instrucciones y ejemplos de decisión están en turco |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors en el repositorio principal; GGUF en `mertkayacs/Karar-4B-GGUF` |
-| Modelo base | `internlm/Intern-Decision-4B` |
-| Pipeline declarado | `text-classification` |
+| Arquitectura | transformer (base: internlm/Intern-Decision-4B, tag qwen3_5) |
+| Parámetros totales | 4.539.265.536 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (se menciona contexto de 4k en pruebas de RAM) |
+| Tipos de cuantización | Q4_K_M (GGUF); pesos completos en safetensors |
+| Idiomas soportados | turco (tr), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Karar-4B es un fine-tune del modelo `internlm/Intern-Decision-4B`. La model card no documenta el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se especifica si la arquitectura interna es dense o MoE; no se declaran parámetros activos, por lo que no hay evidencia de que sea un modelo MoE. La etiqueta `qwen3_5` aparece en Hugging Face, pero no se desarrolla en la información disponible.
+El modelo se basa en `internlm/Intern-Decision-4B`, un transformer afinado para tareas de decisión. La model card etiqueta la arquitectura con `qwen3_5`, lo que sugiere una base derivada de la familia Qwen 3.5, aunque no se detalla la composición interna (número de capas, atención, etc.). El fine-tuning se realizó sobre el dataset `mertkayacs/jevalt-data`, orientado a decisiones con opciones y criterios, y el modelo conserva un formato de "decision-token" que el backend de JevAlt respeta para mantener la calibración.
 
-El modelo conserva un formato de “decision-token” y un sistema de calibración para devolver probabilidades por opción. Las etiquetas del repositorio incluyen `calibration` y `conformal-prediction`, aunque el procedimiento concreto de calibración conforme no se detalla. El entrenamiento usa el dataset `mertkayacs/jevalt-data`; el conjunto de test procede de la misma pipeline de datos que el entrenamiento, un caveat importante para interpretar la exactitud del 96,8 %. El autor también reporta un 19,0 % de cambios de decisión ante instrucciones plantadas, frente al 36,0 % de Kev-4B.
+La innovación principal es el tratamiento de la incertidumbre: el modelo produce probabilidades calibradas (Brier score de 0,058) y admite predicción conformal, además de una opción de abstención (`abstain: true`) que devuelve una categoría `unknown`. También soporta un modo de razonamiento opcional (`reasoning: on/off`). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de texto en un conjunto cerrado de opciones, devolviendo una probabilidad calibrada por cada opción.
-- Preguntas de elección (`choice`), preguntas de sí/no, puntuaciones ordenadas y opción `unknown` con `abstain: true`.
-- Enrutamiento y triaje: asignación de tickets, incidencias, leads o correos a una categoría predefinida.
-- Modo de razonamiento configurable: con `reasoning: "on"` escribe una breve justificación en turco antes de decidir; con `reasoning: "off"` responde directamente.
-- Capacidad multilingüe limitada a turco e inglés, con instrucciones y ejemplos principales en turco.
-- Uso local y on-device mediante GGUF, Ollama, llama.cpp o el servidor JevAlt.
-- No se documentan tool calling, function calling, agentes multi-paso, visión ni audio. Aunque las etiquetas de Hugging Face incluyen `image-text-to-text`, la model card y los ejemplos son exclusivamente de texto.
+- Clasificación de texto con probabilidades por clase (choice, sí/no, puntuaciones ordenadas).
+- Toma de decisiones con criterios definidos por el usuario (por ejemplo, asignar un ticket a un equipo según reglas).
+- Abstención explícita cuando la información es insuficiente (opción `unknown`).
+- Modo de razonamiento opcional para decisiones más complejas.
+- Calibración de probabilidades y predicción conformal.
+- Soporte de instrucciones en turco e inglés.
+- Ejecución local en formato GGUF mediante llama.cpp y Ollama.
+- Integración con servidor local vía API compatible (endpoint `/v1/systemone`).
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y las categorías disponibles, y devuelve probabilidades para facturación, soporte técnico, ventas o cuenta. Es adecuado porque permite aplicar umbrales y derivar a revisión humana cuando la probabilidad máxima es baja.
-- Triaje de incidencias: clasificación de una incidencia como crítica, alta o baja usando la etiqueta y la probabilidad asociada. El ejemplo registrado de caída de checkout devuelve “Kritik” con 83,7 %, lo que permite priorizar colas de atención.
-- Cualificación de leads comerciales: clasificación de un contacto como caliente, tibio o frío antes de asignarlo a un comercial. El ejemplo registrado de lead cualificado devuelve “Sıcak” con 91,0 %.
-- Validación de devoluciones y garantías: respuesta sí/no a preguntas como si un pedido está dentro del plazo de devolución de 14 días. El ejemplo registrado devuelve “Hayır” con 97,0 %, útil para automatizar la primera validación.
-- Filtrado y cuarentena de correo sospechoso: clasificación de correos con instrucciones plantadas o indicios de phishing en categorías como cuarentena. El ejemplo registrado devuelve “Karantina” con 84,2 %, aunque no sustituye un motor antiphishing especializado.
-- Detección de información incompleta: cuando falta un dato clave, el modelo puede abstenerse y devolver `unknown`. El ejemplo registrado de un mensaje de hotel sin el detalle de la reserva devuelve “bilinmiyor” con 96,6 %, lo que evita una decisión forzada.
-- Asistencia a decisiones en escenarios de emergencia: clasificación de la acción recomendada ante un incidente, con probabilidad asociada y posibilidad de derivar a un operador humano. El ejemplo registrado de un incendio en un granero devuelve “Yangını söndürmeye yardım et” con 64,0 %, una confianza moderada que exige revisión humana.
-- Clasificación local de textos sensibles: ejecución en local con Q4_K_M para procesar tickets, correos o formularios sin enviar datos a la nube, usando el servidor JevAlt o llama.cpp.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y las categorías de equipo (facturación, técnico, ventas, cuenta) y devuelve la asignación con probabilidad, como muestra el ejemplo de la model card (Fatura al 91,4%).
+- Triaje de incidencias: clasificar la gravedad de un incidente (por ejemplo, "Kritik" al 83,7%) para priorizar la respuesta operativa.
+- Cualificación de leads comerciales: etiquetar prospectos como "caliente" u otras categorías con una puntuación de confianza (ejemplo: Sıcak al 91,0%).
+- Verificación de políticas: responder preguntas de sí/no sobre reglas de negocio, como si un cliente está dentro de la ventana de devolución de 14 días (Hayır al 97,0%).
+- Detección de phishing con instrucciones inyectadas: clasificar correos sospechosos en cuarentena (Karantina al 84,2%), con resistencia medida a "planted instruction flips" del 19,0%.
+- Gestión de datos incompletos: detectar mensajes que carecen de información clave y devolver `unknown` en lugar de forzar una respuesta (ejemplo: reserva de hotel sin detalle, 96,6%).
+- Asistencia en decisiones operativas locales: el ejemplo del incendio de un granero devuelve una acción recomendada con un 64,0% de confianza, útil en sistemas de apoyo a la decisión.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Exactitud en decisiones turcas held-out | Brier score | Cambios por instrucción plantada | Prueba en vivo |
-|---|---:|---:|---:|---:|
-| Karar-4B | 96,8 % | 0,058 | 19,0 % | 113/130 (4 de octubre de 2026) |
-| Kev-4B | 87,1 % | 0,214 | 36,0 % | No disponible |
+| Métrica | Karar-4B | Kev-4B (comparación) |
+|---|---|---|
+| Precisión en decisiones turcas retenidas | 96,8% | 87,1% |
+| Brier score | 0,058 | 0,214 |
+| Planted instruction flips | 19,0% | 36,0% |
+| Test en vivo (4 oct 2026) | 113/130 | no disponible |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generativos en la información disponible. La comparación publicada se centra en exactitud de decisiones, calibración y robustez a instrucciones plantadas. El propio autor indica que el conjunto de test procede de la misma pipeline que el entrenamiento, por lo que la exactitud held-out no debe interpretarse como una medida de generalización fuera de distribución.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- GGUF Q4_K_M: archivo de 2,71 GB y pico de RAM de 3,03 GB con contexto de 4k, según la model card.
-- Pesos completos: el repositorio principal ocupa 9,4 GB; la inferencia con safetensors requiere al menos ese espacio más el overhead del backend. No hay una cifra oficial de VRAM para pesos completos.
-- VRAM estimada para Q4_K_M: no hay requisito oficial de VRAM. Como referencia, los pesos ocupan 2,71 GB y el pico medido en RAM es de 3,03 GB a 4k; en GPU hay que sumar KV cache y overhead del backend.
-- GPU recomendadas: no hay una lista oficial del autor. Por huella de memoria, Q4_K_M es apto para tarjetas consumer como RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB; también puede ejecutarse en CPU. Para pesos completos es prudente una GPU de 16-24 GB o más. Son estimaciones por tamaño, no validaciones publicadas.
-- A100 y H100 pueden ejecutar el modelo, pero no son necesarias para Q4_K_M y no se ha publicado throughput para estos aceleradores.
-- Despliegue documentado: llama.cpp mediante el servidor JevAlt, Ollama (`ollama run mertkayacs/karar-4b`) y backend Transformers de JevAlt para pesos completos.
-- vLLM y TGI no están documentados en la información disponible.
+- VRAM/RAM estimada: Q4_K_M ocupa 2,71 GB en disco y consume 3,03 GB de RAM en contexto de 4k.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con 4 GB o más de VRAM puede ejecutar la versión cuantizada.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 4 GB de VRAM (por ejemplo, RTX 3050, RTX 4060) y en CPU.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run mertkayacs/karar-4b`), servidor JevAlt (`jevalt serve`), backend Transformers con pesos completos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Karar-4B | 4,54 B | No disponible; prueba local a 4k | 96,8 % de exactitud; Brier 0,058; 19,0 % de cambios por instrucción plantada | Apache-2.0 | Hugging Face con safetensors, GGUF y Ollama |
-| Kev-4B | No disponible; el nombre sugiere 4B, sin confirmar | No disponible | 87,1 % de exactitud; Brier 0,214; 36,0 % de cambios por instrucción plantada | No disponible | No disponible en la información proporcionada |
-| Intern-Decision-4B | No disponible; el nombre sugiere 4B, sin confirmar | No disponible | No disponible | No disponible | Hugging Face como modelo base |
+| Modelo | Parámetros | Contexto | Precisión turca | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Karar-4B | 4,5B | no disponible | 96,8% | Apache 2.0 | Hugging Face, GGUF, Ollama |
+| Kev-4B | no disponible | no disponible | 87,1% | no disponible | no disponible |
+| Intern-Decision-4B (base) | 4B | no disponible | no disponible | no disponible | Hugging Face |
 
-La única comparación cuantitativa publicada es con Kev-4B. No hay datos suficientes para comparar con modelos turcos de clasificación de otros proveedores, ni con modelos generativos del mismo tamaño en MMLU, HumanEval o GSM8K.
+La comparación se limita a Kev-4B, citado en la propia model card; no se dispone de datos de otros modelos de decisión comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El benchmark principal procede de la misma pipeline de datos que el entrenamiento. La exactitud del 96,8 % no equivale a un test independiente ni a generalización fuera de distribución.
-- La prueba en vivo reportada es de 113/130, inferior a la exactitud held-out, lo que refuerza la necesidad de validar con datos propios.
-- El modelo está centrado en turco. Aunque declara inglés, las instrucciones y ejemplos documentados están en turco; el rendimiento en inglés no está cuantificado.
-- No se documentan sesgos conocidos. Al ser un modelo entrenado para decisiones cerradas en turco, puede heredar sesgos culturales, léxicos o de anotación del dataset `mertkayacs/jevalt-data`.
-- Riesgo de sobreconfianza fuera de distribución: las probabilidades calibradas pueden no ser fiables ante dominios, jergas o idiomas distintos de los de entrenamiento.
-- El 19,0 % de cambios ante instrucciones plantadas sigue siendo relevante para aplicaciones expuestas a prompt injection; no debe usarse como único filtro de seguridad.
-- Las probabilidades calibradas requieren el servidor JevAlt o el backend que preserve el formato de decisión. Ollama responde con la letra de la opción; la capa de calibración la añade JevAlt.
-- No se documentan tool calling, agentes multi-paso, visión ni audio. La etiqueta `image-text-to-text` no está respaldada por ejemplos o documentación en la model card.
-- La longitud máxima de contexto no está publicada; el único dato operativo es el ejemplo con 4k de contexto.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base `internlm/Intern-Decision-4B` y del dataset de entrenamiento antes de un despliegue en producción.
-- No debe utilizarse como única autoridad en decisiones médicas, legales, financieras o de seguridad. En esos casos es necesario un humano en el circuito y umbrales de abstención conservadores.
+- El conjunto de test procede del mismo pipeline de datos que el entrenamiento, lo que puede inflar la precisión reportada.
+- Solo soporta turco e inglés; no se ha validado en otros idiomas.
+- El modelo está diseñado para clasificación y decisión, no para generación libre de texto.
+- Riesgo de alucinación en la selección de opciones cuando la situación es ambigua; la abstención mitiga pero no elimina el problema.
+- Los "planted instruction flips" del 19,0% indican cierta vulnerabilidad a instrucciones inyectadas en el texto de entrada.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `internlm/Intern-Decision-4B`.
+- No se especifican sesgos conocidos ni evaluación de robustez fuera del dominio turco.
 
 ## Enlaces
 
-- [Modelo Karar-4B en Hugging Face](https://huggingface.co/mertkayacs/Karar-4B)
-- [Página del proyecto Karar-4B](https://jevalt.mertkayacs.com/models/karar-4b/)
-- [Repositorio JevAlt en GitHub](https://github.com/mertkayacs/jevalt)
-- [Demo en Hugging Face Spaces](https://huggingface.co/spaces/mertkayacs/JevAlt)
-- [Builds GGUF de Karar-4B](https://huggingface.co/mertkayacs/Karar-4B-GGUF)
-- [Dataset de entrenamiento jevalt-data](https://huggingface.co/datasets/mertkayacs/jevalt-data)
-- [Resultados de benchmark jevalt-bench](https://huggingface.co/datasets/mertkayacs/jevalt-bench)
-- [Evaluador JevOss](https://github.com/mertkayacs/jevoss)
-- [Página de benchmarks de Eschatia Labs](https://eschatialabs.com/benchmarks/jevalt-bench/)
-- [Karar-4B en Ollama](https://ollama.com/mertkayacs/karar-4b)
-- [Colección JevAlt decision models](https://huggingface.co/collections/mertkayacs/jevalt-decision-models)
-- [Colección Turkish and German AI models](https://huggingface.co/collections/mertkayacs/turkish-and-german-ai-models)
+- Modelo en Hugging Face: https://huggingface.co/mertkayacs/Karar-4B
+- Builds GGUF: https://huggingface.co/mertkayacs/Karar-4B-GGUF
+- Página del proyecto: https://jevalt.mertkayacs.com/models/karar-4b/
+- Repositorio GitHub JevAlt: https://github.com/mertkayacs/jevalt
+- Demo Emberwick: https://emberwick.mertkayacs.com
+- Dataset de entrenamiento: https://huggingface.co/datasets/mertkayacs/jevalt-data
+- Resultados de benchmark: https://huggingface.co/datasets/mertkayacs/jevalt-bench
+- Evaluador JevOss: https://github.com/mertkayacs/jevoss
+- Página de benchmarks: https://eschatialabs.com/benchmarks/jevalt-bench/
+- Ollama: https://ollama.com/mertkayacs/karar-4b
+- Guía de ejecución local: https://github.com/mertkayacs/jevalt/blob/main/docs/local.md

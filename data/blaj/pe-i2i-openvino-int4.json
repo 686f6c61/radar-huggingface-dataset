@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "blaj/Qwen-Image-2.1-PE-I2I-int4-ov",
+  "renamed_at": "2026-12-07T07:06:40.127Z",
   "benchmarks": [],
   "sources": []
 }

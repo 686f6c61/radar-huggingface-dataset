@@ -2,92 +2,105 @@
 
 ## Resumen
 
-Vultrix-multilabel-v2 es un modelo publicado en Hugging Face por el usuario Arshit1616 bajo licencia Apache 2.0. El nombre y la etiqueta de la búsqueda web asociada sugieren que se trata de un modelo de clasificación multietiqueta (multilabel classification), aunque la model card publicada no contiene ninguna descripción, documentación técnica ni instrucciones de uso más allá de la declaración de licencia.
+Vultrix multilabel-v2 es un modelo de clasificación de texto especializado en la detección de vulnerabilidades en contratos inteligentes escritos en Solidity. Lo desarrolla Arshit1616 como parte de su proyecto personal Vultrix, un escáner local de contratos. Se trata de un fine-tuning de GraphCodeBERT, el modelo de Microsoft preentrenado sobre código con información de flujo de datos, y su tarea es estimar, para ocho tipos de vulnerabilidad, la probabilidad de que un contrato las contenga.
 
-En el momento de redactar esta ficha, el repositorio no registra descargas ni interacciones, y no se ha publicado información sobre arquitectura, tamaño, datos de entrenamiento o rendimiento. La fecha de creación y actualización del repositorio es el 6 de noviembre de 2026, lo que indica una publicación reciente y sin mantenimiento posterior documentado.
+El modelo aborda un problema clásico en el ámbito de la seguridad blockchain: la revisión manual de contratos es costosa y los analizadores estáticos tradicionales generan muchos falsos positivos. Vultrix no intenta sustituir a un auditor, sino ofrecer una primera criba automática que señale los contratos sospechosos antes de una revisión humana. Cada etiqueta es una decisión binaria independiente (sigmoide), de modo que un contrato puede acumular varias vulnerabilidades o ninguna.
 
-La relevancia práctica del modelo es, por tanto, muy limitada: sin model card sustantiva ni resultados de evaluación, cualquier evaluador debería tratar el artefacto como no verificado y realizar su propia validación antes de considerarlo en un pipeline de producción. Esta ficha recoge de forma explícita qué datos faltan para que el lector pueda decidir con información completa sobre su ausencia.
+Técnicamente es un transformer encoder de 124,6 millones de parámetros con una ventana de 512 tokens, ampliada en la práctica mediante una estrategia de ventanas deslizantes de 510 tokens con agregación por máximo. Se entrenó sobre 35.533 contratos reales de Ethereum del dataset SmartBugs Wild y se publica bajo licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer encoder (GraphCodeBERT, basado en RoBERTa) con atención de flujo de datos |
+| Parametros totales | 124.651.784 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (ventana de 510 tokens + tokens especiales) |
+| Tipos de cuantizacion | No disponible (pesos en fp32/fp16; compatible con cuantización estándar de PyTorch) |
+| Idiomas soportados | Código (Solidity); no disponible para lenguaje natural |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La única referencia disponible es la etiqueta de búsqueda web asociada al término "multilabel-classification", que apunta a la familia de modelos de clasificación multietiqueta, habitualmente basados en encoders tipo transformer (por ejemplo, variantes de BERT o RoBERTa) con una cabeza de clasificación sigmoidea. Esta inferencia es una hipótesis basada en el nombre y no está confirmada por la model card.
+El modelo parte de microsoft/graphcodebert-base, un transformer encoder de tipo RoBERTa que incorpora información de flujo de datos (data flow) además del texto del código y su estructura sintáctica. Sobre esa base se añade una cabeza de clasificación multi-etiqueta con activación sigmoide, de modo que cada una de las ocho etiquetas se predice de forma independiente. La ventana de contexto es de 512 tokens, insuficiente para muchos contratos, por lo que el autor define un procedimiento de inferencia por ventanas: se limpia el código (normalización de saltos de línea, eliminación de comentarios), se trocea en ventanas de 510 tokens, se puntúa cada ventana y se conserva la puntuación máxima por etiqueta.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, el número de etiquetas objetivo ni sobre si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO. No se documenta ninguna innovación técnica (atención lineal, decodificación especulativa, destilación u otras).
+El entrenamiento se realizó sobre el split de entrenamiento del dataset Arshit1616/vultrix-smartbugs-processed, excluyendo 138 contratos duplicados con validación y test. La función de pérdida es entropía cruzada binaria, con ponderación de las etiquetas raras (ratio negativos/positivos, acotado entre 1 y 10). Se usaron hasta 8 ventanas aleatorias por contrato y paso, AdamW con learning rate 2e-5, weight decay 0.01, warmup del 6 %, 3 épocas, tamaño de lote de 16 contratos, fp16 y checkpointing de gradientes, con semilla 42. La mejor época se seleccionó por macro-F1 de validación. El entrenamiento se ejecutó en 2 × NVIDIA T4 (Kaggle). Las etiquetas no provienen de auditoría humana, sino de la votación de al menos 2 de 9 herramientas automáticas de análisis, lo que introduce el sesgo y los falsos positivos de dichas herramientas en el propio modelo.
 
 ## Capacidades
 
-- Clasificación multietiqueta: capacidad sugerida por el nombre del modelo, sin confirmación documental ni especificación del conjunto de etiquetas.
-- Generación de texto: no disponible; no se indica que el modelo sea generativo.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el campo de idiomas del repositorio está vacío.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Clasificación multi-etiqueta de vulnerabilidades en contratos Solidity: ocho categorías (Other, access_control, arithmetic, denial_service, front_running, reentrancy, time_manipulation, unchecked_low_calls).
+- Detección de reentrancy con F1 de 0,795 y de arithmetic con F1 de 0,846, las dos categorías con mejor rendimiento.
+- Procesamiento de contratos de longitud arbitraria mediante ventanas de 510 tokens con agregación por máximo.
+- Umbrales por etiqueta ajustados en validación para maximizar F1, incluidos en el repositorio (thresholds.json).
+- Salida probabilística continua por etiqueta, lo que permite ajustar la sensibilidad del escáner según el caso de uso.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un clasificador.
+- No tiene capacidades multimodales (visión, audio) ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-Dado que no se documenta la tarea concreta, el conjunto de etiquetas ni el dominio de entrenamiento, los casos de uso siguientes son escenarios genéricos de clasificación multietiqueta que requerirían validación previa con datos propios:
-
-- Etiquetado de documentos en pipelines de ingestión: si el modelo es un clasificador multietiqueta de texto, podría asignar varias categorías a un mismo documento (por ejemplo, tema y sensibilidad) en un paso previo a un sistema RAG, siempre que se verifique su precisión con un conjunto de validación propio.
-- Moderación de contenido con etiquetas múltiples: un clasificador multietiqueta puede marcar simultáneamente varias categorías de riesgo (spam, toxicidad, contenido comercial) en un mismo mensaje; sería necesario confirmar que el modelo cubre dichas etiquetas.
-- Enrutado de tickets de soporte: asignación de varias etiquetas por incidencia (producto, tipo de fallo, urgencia) para dirigir tickets al equipo adecuado, previa comprobación de la matriz de confusión por etiqueta.
-- Clasificación de reseñas o feedback de usuario: detección conjunta de sentimiento y aspectos mencionados (precio, envío, calidad) en un único paso de inferencia.
-- Anotación asistida para curación de datasets: uso del modelo como preetiquetador para reducir el coste de anotación humana, con revisión posterior obligatoria dado que no hay métricas publicadas.
-- Filtrado previo en sistemas de búsqueda o recomendación: asignación de múltiples etiquetas temáticas a ítems de un catálogo para construir índices facetados.
-
-En todos los casos, la ausencia de model card y de métricas obliga a realizar una evaluación propia antes de cualquier despliegue.
+- Cribado previo en auditorías de smart contracts: el modelo puntúa un contrato y señala las categorías con probabilidad alta antes de que un auditor humano lo revise, reduciendo el tiempo dedicado a contratos limpios y priorizando los sospechosos.
+- Integración en CI/CD para contratos Solidity: un pipeline puede ejecutar el modelo sobre cada commit y bloquear la fusión si alguna etiqueta supera su umbral, actuando como primera barrera automática de seguridad.
+- Análisis de reentrancy en DeFi: es la categoría con mejor F1 (0,795) y la más crítica en protocolos con llamadas externas; el modelo puede marcar contratos con patrones de llamada externa antes de la actualización de estado.
+- Detección de access control defectuoso: con un umbral de 0,75 y F1 de 0,667, sirve para señalar funciones sensibles sin restricciones de acceso en contratos heredados o de terceros.
+- Monitorización de contratos desplegados en Ethereum: al ser un modelo pequeño (0,5 GB) y rápido en inferencia, puede ejecutarse sobre lotes de contratos descargados de la cadena para clasificar carteras o repositorios completos.
+- Investigación y docencia en seguridad blockchain: permite estudiar la distribución de vulnerabilidades en el corpus SmartBugs y comparar patrones entre versiones de Solidity, con la salvedad de que las etiquetas reflejan herramientas automáticas, no auditoría humana.
+- Filtrado de falsos positivos de analizadores estáticos: combinado con las 9 herramientas originales, el modelo puede priorizar las alertas que coinciden con sus predicciones de alta confianza.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados sobre 4.459 contratos de test no vistos durante el entrenamiento. La línea base siempre predice la etiqueta más común (arithmetic).
+
+| Etiqueta | Contratos con ella | Precision | Recall | F1 | F1 baseline |
+|---|---|---|---|---|---|
+| Other | 628 | 0,537 | 0,635 | 0,582 | 0,000 |
+| access_control | 72 | 0,619 | 0,722 | 0,667 | 0,000 |
+| arithmetic | 2.680 | 0,815 | 0,879 | 0,846 | 0,751 |
+| denial_service | 282 | 0,710 | 0,780 | 0,743 | 0,000 |
+| front_running | 117 | 0,518 | 0,487 | 0,502 | 0,000 |
+| reentrancy | 545 | 0,841 | 0,754 | 0,795 | 0,000 |
+| time_manipulation | 100 | 0,635 | 0,660 | 0,647 | 0,000 |
+| unchecked_low_calls | 116 | 0,707 | 0,560 | 0,625 | 0,000 |
+| Macro-F1 | | | | 0,676 | 0,094 |
+| Micro-F1 | | 0,752 | 0,799 | 0,775 | 0,596 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de un tamaño de parámetros que no se documenta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con la librería `transformers`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 para los pesos (124,6 M de parámetros), con un pico de 1-2 GB al procesar ventanas en lote; en fp16 baja a unos 0,25 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una NVIDIA T4 es suficiente y fue la usada en entrenamiento. Una RTX 3060 o superior ofrece margen de sobra.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 2060, RTX 3060, RTX 4090) e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (PyTorch) con AutoModelForSequenceClassification, exportación a ONNX Runtime, TorchScript o integración en un backend Python (FastAPI). No es un modelo generativo, por lo que vLLM, llama.cpp u Ollama no son aplicables directamente; se puede servir con Text Embeddings Inference o un servidor propio.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño del modelo y la ventana de 512 tokens, la inferencia por ventana es del orden de milisegundos en GPU, pero el coste total depende del número de ventanas por contrato.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen el tamaño, la arquitectura y la tarea exacta del modelo. Como referencia de categoría, se incluyen clasificadores multietiqueta publicados con documentación completa:
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vultrix multilabel-v2 | 124,6 M | 512 tokens (ventanas) | Detección multi-etiqueta de vulnerabilidades Solidity | Apache-2.0 | Hugging Face |
+| microsoft/graphcodebert-base | 124,6 M | 512 tokens | Representación de código (preentrenamiento) | MIT | Hugging Face |
+| SmartBugs (herramientas estáticas) | No aplica | No aplica | Análisis estático de vulnerabilidades | Varía por herramienta | GitHub |
+| CodeBERT base | 124,6 M | 512 tokens | Representación de código | MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Arshit1616/vultrix-multilabel-v2 | no disponible | no disponible | Apache 2.0 | Solo declaración de licencia |
-| vtt-qsts-ai/multilabel-indicator-classification-roberta-base | Base tipo RoBERTa (tamaño no verificado en esta ficha) | no disponible | no disponible | Model card publicada |
-| Clasificadores multietiqueta basados en BERT/RoBERTa de uso común | ~110M-125M (rango habitual de la familia base) | 512 tokens (habitual en encoders BERT) | Variable según autor | Model cards con métricas |
-
-Los datos de la fila de modelos comparables de la familia BERT/RoBERTa reflejan rangos habituales de esa familia y no una verificación específica de cada repositorio; deben confirmarse en sus respectivas model cards.
+La comparación directa con otros clasificadores de vulnerabilidades publicados no está disponible en la información proporcionada. Frente a las herramientas estáticas clásicas de SmartBugs, la ventaja de Vultrix es que aprende de la combinación de sus salidas y ofrece una puntuación probabilística única; la desventaja es que hereda sus sesgos y no localiza la línea del fallo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre arquitectura, datos de entrenamiento, etiquetas objetivo ni uso previsto, lo que impide evaluar su idoneidad para cualquier tarea.
-- Sin métricas publicadas: no existen resultados de precisión, recall, F1 ni matrices de confusión por etiqueta; el riesgo de falsos positivos y falsos negativos es desconocido.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de dominio, idioma o demográficos.
-- Riesgo de alucinación: no aplicable si el modelo es exclusivamente clasificador; indeterminado en caso contrario.
-- Idiomas: el campo de idiomas del repositorio está vacío, por lo que no se garantiza soporte de castellano ni de ningún otro idioma.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero la licencia no sustituye la falta de documentación técnica ni exime de validar el modelo con datos propios.
-- Repositorio sin actividad: cero descargas y cero likes en la fecha de consulta, sin actualizaciones posteriores a la creación; no hay evidencia de mantenimiento.
-- Recomendación para producción: no desplegar sin una evaluación propia sobre un conjunto de validación representativo del dominio objetivo y sin inspeccionar los archivos de pesos del repositorio.
+- Las etiquetas significan "al menos 2 de 9 herramientas automáticas marcaron esto", no una auditoría humana; el modelo aprende también los puntos ciegos y falsos positivos de esas herramientas.
+- Los contratos de entrenamiento son mayoritariamente de 2019 y Solidity 0.4.x; el código moderno 0.8 es menos familiar, y el modelo puede seguir prediciendo "arithmetic" aunque Solidity 0.8 comprueba el desbordamiento por defecto.
+- Las etiquetas más débiles son front_running (F1 0,502) y unchecked_low_calls (F1 0,625); sus predicciones deben tratarse con cautela.
+- No indica la ubicación del problema: dice qué sospecha, no en qué línea.
+- No es una auditoría de seguridad: un resultado limpio no prueba que un contrato sea seguro.
+- La ventana de 512 tokens obliga a trocear y agregar por máximo, lo que puede perder relaciones entre fragmentos alejados del contrato.
+- El modelo no genera explicaciones ni texto; solo devuelve probabilidades por etiqueta.
+- Licencia Apache-2.0 para el modelo; el modelo base GraphCodeBERT es MIT y el dataset deriva de SmartBugs Wild, cuyas condiciones deben respetarse.
+- No se han publicado datos de sesgo lingüístico ni de robustez frente a código ofuscado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Arshit1616/vultrix-multilabel-v2
-- Listado de modelos de clasificación multietiqueta en Hugging Face: https://huggingface.co/models?other=multilabel-classification
-- Modelo de referencia de la búsqueda web: vtt-qsts-ai/multilabel-indicator-classification-roberta-base (enlace directo no disponible en la información proporcionada)
+- Modelo en Hugging Face: https://huggingface.co/Arshit1616/vultrix-multilabel-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/Arshit1616/vultrix-smartbugs-processed
+- Modelo base GraphCodeBERT: https://huggingface.co/microsoft/graphcodebert-base
+- Repositorio CodeBERT de Microsoft: https://github.com/microsoft/CodeBERT
+- Paper GraphCodeBERT (ICLR 2021): Guo et al., GraphCodeBERT: Pre-training Code Representations with Data Flow
+- Dataset SmartBugs Wild: https://github.com/smartbugs/smartbugs-wild
+- Proyecto Vultrix (web app, backend, entrenamiento): https://github.com/Arshit-Verma/Vultrix

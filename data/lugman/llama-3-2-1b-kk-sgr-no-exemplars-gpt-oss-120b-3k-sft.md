@@ -2,88 +2,102 @@
 
 ## Resumen
 
-Llama-3.2-1B-KK-SGR-No-Exemplars-GPT-OSS-120B-3K-SFT es un ajuste fino (SFT) del modelo base unsloth/Llama-3.2-1B-Instruct, publicado por el usuario lugman en Hugging Face. El nombre del repositorio sugiere que el entrenamiento se genero con un conjunto de datos sintetico producido por GPT-OSS-120B, con unas 3.000 muestras ("3K"), en un regimen "sin ejemplares" (no exemplars) y con un formato de respuesta etiquetado como "KK-SGR". No obstante, la model card no documenta el dataset, la metodologia ni los hiperparametros, por lo que estas inferencias son solo interpretaciones del nombre.
+Llama-3.2-1B-KK-SGR-No-Exemplars-GPT-OSS-120B-3K-SFT es un ajuste fino supervisado (SFT) del modelo meta-llama/Llama-3.2-1B-Instruct, publicado por el usuario de Hugging Face "lugman". El modelo está especializado en la resolución de acertijos lógicos del tipo "caballeros y bribones" (knights and knaves), un problema clásico de razonamiento deductivo en el que hay que determinar qué personajes dicen la verdad y cuáles mienten a partir de sus afirmaciones.
 
-El modelo conserva la arquitectura y el tamano del original: 1.235.814.400 parametros (aproximadamente 1,24 mil millones), lo que lo situa en la categoria de modelos pequenos orientados a inferencia en hardware modesto. Es relevante para quienes necesitan un modelo compacto, ligero y con licencia Apache 2.0, pero no aporta innovaciones arquitectonicas ni de entrenamiento documentadas.
+El entrenamiento se realizó sobre 3.000 acertijos de entre 3 y 5 personas, cuyas soluciones docentes fueron reescritas por gpt-oss-120b bajo una instrucción afinada con Claude Opus 5.5 y una técnica denominada Surprisal-Guided Rewriting (SGR), que acerca las reescrituras al estilo que produciría el propio modelo estudiante. La semilla de entrenamiento es 3407 y el conjunto de datos está disponible en el repositorio lugman/KK-Llama-3.2-1B-GPT-OSS-120B-Rewrites, configuración `sgr-no-exemplars`.
 
-La publicacion es de caracter experimental y con muy poca traccion (282 descargas, 0 likes en el momento de la consulta). No se han publicado benchmarks ni evaluaciones que permitan determinar si el ajuste fino mejora al modelo base en alguna tarea concreta.
+Se trata de un modelo de nicho, con 1.235.814.400 parámetros, orientado a investigación sobre ajuste fino y razonamiento lógico más que a uso general en producción. Su relevancia radica en mostrar hasta qué punto un modelo pequeño puede especializarse en una tarea deductiva concreta mediante datos sintéticos reescritos de forma dirigida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2) |
-| Parametros totales | 1.235.814.400 (aprox. 1,24 B) |
+| Arquitectura | Transformer decoder-only (Llama 3.2) |
+| Parametros totales | 1.235.814.400 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.2 1B-Instruct soporta 131.072 tokens, pero no se confirma que el ajuste lo preserve) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (el repo contiene safetensors; no se publican versiones GGUF ni AWQ) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible (heredada del modelo base Llama-3.2-1B-Instruct; el autor no la especifica) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras) |
+| Idiomas soportados | en |
+| Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) del checkpoint unsloth/Llama-3.2-1B-Instruct, que a su vez es una version optimizada para entrenamiento de Llama 3.2 1B Instruct de Meta. La arquitectura subyacente es un transformer decoder-only con atencion causal, en la linea de la familia Llama 3.2 de 1B parametros. El autor indica que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, lo que sugiere el uso de LoRA o QLoRA y tecnicas de optimizacion de memoria, aunque no se especifican los detalles del proceso.
+El modelo parte de la arquitectura Llama 3.2 de 1B parámetros, un transformer decoder-only con atención causal estándar y tokenizador propio de la familia Llama 3. Sobre esa base se aplicó un ajuste fino supervisado (SFT) durante tres épocas, con semilla 3407. Las ramas `epoch-1` y `epoch-2` del repositorio contienen los pesos tras la primera y la segunda época, respectivamente, lo que permite analizar la evolución del ajuste.
 
-No se documenta el numero de tokens de entrenamiento, la composicion del dataset, la presencia de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El nombre del repositorio apunta a un dataset sintetico de unas 3.000 muestras generadas por GPT-OSS-120B, pero esta informacion no aparece confirmada en la model card. Tampoco se indica si el contexto largo del modelo base se mantiene tras el ajuste.
+Los datos de entrenamiento son 3.000 acertijos de caballeros y bribones con 3 a 5 personas. Las soluciones docentes fueron generadas por gpt-oss-120b y posteriormente reescritas bajo una instrucción afinada con Claude Opus 5.5 aplicando Surprisal-Guided Rewriting (SGR), una técnica que guía la reescritura hacia textos con menor perplejidad respecto al modelo estudiante, es decir, más cercanos a lo que el propio Llama-3.2-1B produciría. La variante `sgr-no-exemplars` indica que la reescritura no utilizó ejemplos demostrativos en el prompt. No se documentan fases de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Instruct.
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 1,24 B parametros.
-- No hay evidencia publicada de soporte de tool calling o function calling especifico en este ajuste.
-- No hay evidencia publicada de capacidades de agente o razonamiento multi-paso.
-- Multilingue limitado: la model card declara unicamente ingles.
-- No se documentan capacidades especiales como modo thinking, vision o audio.
-- El ajuste fino podria haber especializado el modelo en un formato de respuesta concreto ("KK-SGR"), pero no se detalla en que consiste.
+- Generación de texto conversacional en inglés, heredada del modelo base Instruct.
+- Razonamiento deductivo especializado en acertijos de caballeros y bribones de 3 a 5 personas.
+- Resolución de problemas de lógica proposicional con restricciones de veracidad.
+- Capacidad limitada de razonamiento matemático (MATH) e instrucciones (IFEval), según sus puntuaciones.
+- Generación de código básica (MBPP con tasa de aprobación del 35,7 %).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso general.
+- No se documenta modo thinking, visión ni audio.
+- Capacidades multilingües limitadas al inglés.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en ingles: el modelo cabe en GPUs de consumo y permite iterar sobre prompts y flujos sin coste elevado de infraestructura.
-- Experimentacion academica con ajuste fino: sirve como punto de partida para estudiar el efecto de SFT con datos sinteticos en modelos pequenos.
-- Generacion de texto en entornos con recursos limitados: al tener 1,24 B parametros, puede desplegarse en CPU o GPUs modestas para tareas de baja latencia y bajo volumen.
-- Clasificacion y etiquetado de texto sencillo: puede adaptarse mediante prompting a tareas de extraccion o categorizacion en ingles.
-- Evaluacion comparativa de tecnicas de entrenamiento: util para contrastar el rendimiento de un SFT con Unsloth frente al modelo base en tareas controladas.
-- Educacion y demos: adecuado para demostraciones de pipelines de transformers y text-generation-inference por su tamano reducido.
+- Investigación sobre ajuste fino especializado: el modelo sirve como caso de estudio para medir cuánto puede mejorar un modelo de 1B en una tarea deductiva concreta mediante SFT con datos sintéticos reescritos, comparando las ramas epoch-1 y epoch-2.
+- Evaluación de técnicas de destilación: permite analizar el efecto de Surprisal-Guided Rewriting frente a reescrituras convencionales, usando el dataset publicado como referencia reproducible.
+- Generación de ejercicios de lógica: el modelo puede producir y resolver variantes de acertijos de caballeros y bribones para materiales educativos o bancos de pruebas de razonamiento.
+- Benchmark de razonamiento deductivo: puede integrarse en suites de evaluación para contrastar la degradación de capacidades generales (MATH, IFEval, ARC) tras un ajuste fino muy específico.
+- Prototipado de asistentes conversacionales en inglés: gracias a su base Instruct, admite conversaciones multi-turno sencillas en entornos de baja exigencia computacional.
+- Despliegue en hardware modesto: con 1,2B parámetros, es viable en GPUs de consumo para experimentos de inferencia local y pruebas de concepto.
+- Estudio de sobreajuste y generalización: las bajas puntuaciones en 6-8 personas (34,8 %) frente a 3-5 personas (72,1 %) lo convierten en un caso útil para analizar la generalización fuera de la distribución de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Media de tres ejecuciones de evaluación, en porcentaje, según la model card del autor.
+
+| Benchmark | Puntuacion |
+|---|---|
+| Knights and Knaves, 3-5 personas (accuracy) | 72,1 |
+| Knights and Knaves, 6-8 personas (accuracy) | 34,8 |
+| MATH (accuracy) | 4,7 |
+| IFEval (accuracy) | 44,9 |
+| ARC-Challenge (accuracy) | 47,9 |
+| MBPP (pass rate) | 35,7 |
+
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 2,5 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa, no confirmada por el autor).
-- En cuantizacion de 8 bits: alrededor de 1,3 GB de pesos; en 4 bits: alrededor de 0,7 GB (estimaciones teoricas, no se publican versiones cuantizadas).
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente para FP16; tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer sin problema por su tamano reducido.
-- Opciones de despliegue: transformers, text-generation-inference (el repo incluye el tag correspondiente), y potencialmente llama.cpp u Ollama si se generan cuantizaciones GGUF (no publicadas).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16: aproximadamente 2,5 GB solo para pesos, más memoria para el contexto y el runtime (en torno a 3-4 GB en total).
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,3 GB para pesos; en 4 bits, en torno a 0,7 GB.
+- GPU recomendadas para fp16: NVIDIA RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, A100 o H100 (cualquiera con al menos 4 GB de VRAM).
+- Cabe holgadamente en GPUs de consumo: RTX 3050 8 GB, RTX 3060, RTX 4060, e incluso en iGPU con suficiente memoria compartida en cuantización de 4 bits.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF, aunque el autor no los publica.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Llama-3.2-1B-KK-SGR-No-Exemplars-GPT-OSS-120B-3K-SFT | 1,24 B | no disponible | Apache 2.0 | Hugging Face |
-| unsloth/Llama-3.2-1B-Instruct (modelo base) | 1,24 B | 131.072 tokens (segun Meta) | Apache 2.0 | Hugging Face |
-| Llama-3.2-1B-Instruct (Meta) | 1,24 B | 131.072 tokens | Llama 3.2 Community License | Hugging Face, Meta |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.2-1B-KK-SGR-No-Exemplars-GPT-OSS-120B-3K-SFT | 1,24B | no disponible | Caballeros y bribones (SFT) | llama3.2 | Hugging Face |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 128K (según model card oficial de Meta) | Uso general, instrucciones | llama3.2 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32K (según model card oficial de Qwen) | Uso general, multilingüe | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo para este ajuste concreto, por lo que la comparativa se limita a parametros, contexto y licencia.
+La comparación directa de rendimiento con estos modelos no está disponible en la información proporcionada; las cifras de benchmarks del modelo ajustado corresponden únicamente a su propia evaluación.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no se documentan dataset, hiperparametros, evaluaciones ni limitaciones, lo que dificulta su uso responsable en produccion.
-- Riesgo elevado de alucinacion, inherente a modelos de 1,24 B parametros y agravado por la falta de evaluacion.
-- Sesgos desconocidos: al no documentarse la composicion del dataset de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Idioma limitado al ingles; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
-- Contexto no confirmado: no se especifica si el ajuste preserva la ventana de 131.072 tokens del modelo base.
-- Posible sobreajuste al formato "KK-SGR" del dataset sintetico, lo que podria degradar la calidad en prompts fuera de ese formato.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y de los datos sinteticos generados por GPT-OSS-120B antes de un uso comercial.
-- Sin soporte comunitario ni mantenimiento aparente (0 likes, 282 descargas, publicado y actualizado el mismo dia).
+- Especialización extrema: el ajuste fino sobre una única tarea puede degradar capacidades generales; MATH al 4,7 % e IFEval al 44,9 % sugieren un rendimiento bajo fuera del dominio de entrenamiento.
+- Pobre generalización a tamaños mayores: la precisión cae del 72,1 % en acertijos de 3-5 personas al 34,8 % en los de 6-8 personas.
+- Riesgo de alucinación: como todo modelo generativo de 1B parámetros, puede producir soluciones plausibles pero incorrectas, especialmente en razonamientos largos.
+- Sesgos conocidos: no documentados por el autor; se heredan los sesgos del modelo base Llama-3.2-1B-Instruct y de los datos sintéticos generados por gpt-oss-120b.
+- Idioma: solo se declara inglés; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- Licencia llama3.2: el uso comercial está sujeto a los términos de la licencia de Meta para Llama 3.2, que incluyen restricciones y obligaciones de atribución; conviene revisarla antes de cualquier despliegue en producción.
+- Contexto: el autor no especifica la longitud de contexto efectiva tras el ajuste; debe asumirse la del modelo base, sin garantías.
+- Madurez: 294 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados publicados.
+- Formato: solo se publican pesos safetensors; no hay versiones GGUF ni cuantizadas listas para usar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-KK-SGR-No-Exemplars-GPT-OSS-120B-3K-SFT
-- Modelo base: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
+- Modelo en Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-KK-SGR-No-Exemplars-GPT-OSS-120B-3K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/KK-Llama-3.2-1B-GPT-OSS-120B-Rewrites
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
+- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/

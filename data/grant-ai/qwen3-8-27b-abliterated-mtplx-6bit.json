@@ -31,12 +31,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 142,
+  "downloads_30d": 149,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
-  "storage_bytes": 54089096192,
-  "storage_human": "54.1 GB",
+  "storage_bytes": 23718488705,
+  "storage_human": "23.7 GB",
   "context_length": null,
   "base_model": "Blackfrost-AI/Qwen3.8-27B-ABLITERATED-BF16, Qwen/Qwen3.8-27B",
   "formats": [

@@ -2,83 +2,97 @@
 
 ## Resumen
 
-Amaara Code Flash es un ajuste fino supervisado (SFT) mediante LoRA sobre el modelo base `unsloth/GLM-4.7-Flash`, publicado por theatechcorporation. Se distribuye como pesos fusionados en 16 bits (no como adaptador), con arquitectura GLM-4.7 MoE de 31.221.488.576 parámetros totales y aproximadamente 3.000 millones activos por token. El objetivo declarado no es ensenar a programar al modelo base, sino adaptar el formato de tool calling y las convenciones de arnes de agente que usa la organizacion, de modo que el modelo lea un repositorio, invoque herramientas, actue sobre las observaciones y termine con un resumen en prosa.
+Amaara Code Flash es un ajuste fino (fine-tune) del modelo GLM-4.7-Flash de Z.ai, publicado por The A Tech Corporation. Se trata de un modelo de arquitectura MoE (mixture of experts) con 31.221.488.576 parámetros totales y aproximadamente 3.000 millones activos por token, especializado en el bucle de agente para programación: leer un repositorio, invocar herramientas, actuar sobre los resultados y detenerse para resumir. El modelo se distribuye como pesos fusionados en 16 bits, no como adaptador LoRA, y se carga como un causal LM estándar con transformers.
 
-El punto diferencial del entrenamiento es la composicion del corpus: de 21.257 ventanas y 44,2 millones de tokens, el 74,0 % de las trayectorias terminan en una llamada a herramienta y el 26,0 % en prosa. El autor argumenta explicitamente que un corpus donde casi todas las ventanas acaban en tool call ensena que emitir una llamada es el estado terminal, impidiendo aprender la transicion observacion a resumen, que es la causa tipica de bucles infinitos en agentes.
+La relevancia del modelo reside en su enfoque de entrenamiento: el corpus se construyó deliberadamente para que el 74 % de las trayectorias terminen en una llamada a herramienta y el 26 % en prosa, con el objetivo de enseñar al modelo la transición observación → resumen y evitar que el bucle de agente se ejecute indefinidamente. El entrenamiento consistió en un LoRA de rango 8 sobre 295 módulos, durante 800 pasos y 44,2 millones de tokens, con una longitud de secuencia máxima de 8.192 tokens.
 
-Es relevante ahora porque aborda un fallo concreto y documentado de los agentes de codigo en produccion (no saber parar), pero debe manejarse con cautela: el autor declara que el modelo esta entrenado y **no evaluado**, sin ninguna cifra de benchmark agentico propia. Las cifras de 59,2 % en SWE-bench Verified y 79,5 % en τ²-Bench corresponden al modelo base GLM-4.7-Flash, no a este ajuste.
+Es importante señalar que, en el momento de la publicación, el modelo no cuenta con evaluación sobre un harness de agentes: el autor indica explícitamente que no debe describirse como poseedor de una métrica de benchmark agéntica. Las cifras de 59,2 % en SWE-bench Verified y 79,5 % en τ²-Bench que se mencionan pertenecen al modelo base GLM-4.7-Flash, no a este fine-tune.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLM-4.7 MoE (tag `glm4_moe_lite`), transformer con mezcla de expertos |
+| Arquitectura | MoE (glm4_moe_lite), transformer decoder-only |
 | Parametros totales | 31.221.488.576 |
-| Parametros activos | ~3.000 millones (segun model card) |
-| Longitud de contexto | no disponible (longitud maxima de secuencia en entrenamiento: 8.192 tokens) |
-| Tipos de cuantizacion | pesos fusionados en 16 bits; versiones GGUF en repositorio separado |
-| Idiomas soportados | no disponible (entrenado predominantemente con trazas de agente en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16 bits, ~58 GiB; repositorio de 62,5 GB) |
+| Parametros activos | ~3.000 millones (aproximado, según model card) |
+| Longitud de contexto | 8.192 tokens (longitud máxima de secuencia de entrenamiento) |
+| Tipos de cuantizacion | 16 bits (pesos fusionados); versiones cuantizadas en repo GGUF aparte |
+| Idiomas soportados | No disponible (entrenado predominantemente en inglés) |
+| Licencia | A-Tech Model License v1.0 (base GLM-4.7-Flash bajo MIT) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del GLM-4.7-Flash: un transformer con mezcla de expertos de 31,2 mil millones de parametros totales y unos 3 mil millones activos por token, lo que permite un coste de inferencia por token muy inferior al de un denso del mismo tamano. Sobre esa base se aplico un LoRA con rango 8, alpha 16 y 295 modulos objetivo, entrenado durante 800 pasos completos (800/800) con batch 1 y acumulacion de gradiente 8, optimizador adamw_8bit, learning rate 1e-4 con decaimiento lineal y una perdida final en el rango aproximado de 0,55 a 0,74. Posteriormente los adaptadores se fusionaron en los pesos base de 16 bits.
+El modelo hereda la arquitectura GLM-4.7 de Z.ai, un transformer decoder-only con mezcla de expertos (MoE) de 31.200 millones de parámetros totales y aproximadamente 3.000 millones activos por token. El fine-tune se aplicó como un LoRA de rango 8 y alpha 16 sobre 295 módulos objetivo, con optimizador adamw_8bit, tasa de aprendizaje 1e-4 con decaimiento lineal, 800 pasos (batch 1, acumulación de gradiente 8) y una pérdida final en el rango de 0,55 a 0,74. Los pesos resultantes se fusionaron en 16 bits.
 
-El corpus, denominado Amaara Code, combina sesiones de agente grabadas por la propia organizacion con conjuntos de datos publicos de codigo y agentes: 21.257 ventanas, 44,2 millones de tokens y secuencia maxima de 8.192 tokens. La innovacion tecnica destacable no esta en la arquitectura sino en el diseno del dataset: la mezcla 74/26 entre finales con tool call y finales en prosa, y la colocacion de los terminadores al final de las trazas largas (el autor cita una sesion de 680 mensajes cuyo turno de cierre esta al final), para que el modelo aprenda explicitamente la transicion de observacion a resumen. La procedencia por dataset esta registrada en un registro interno no publico; el autor advierte que no debe asumirse una licencia uniforme para todos los componentes.
+El corpus de entrenamiento, denominado Amaara Code, consta de 21.257 ventanas y 44,2 millones de tokens, combinando sesiones de agente registradas por el propio autor con datasets públicos de código y agentes. La innovación principal del entrenamiento es la composición deliberada de las terminaciones: un 74 % de trayectorias acaban en llamada a herramienta y un 26 % en prosa, y los terminadores no se colocan solo al principio de las trazas largas, de modo que una sesión de 680 mensajes conserva su turno final de "he terminado". Según el autor, un corpus con ~9 de cada 10 ventanas terminando en tool call enseñaría al modelo que emitir una llamada es el estado terminal, impidiendo aprender la transición observación → resumen. El fine-tune adapta el formato de tool call y las convenciones del harness, no añade capacidad de programación que el modelo base no tuviera.
 
 ## Capacidades
 
-- Generacion de codigo y razonamiento sobre repositorios, heredada del modelo base GLM-4.7-Flash.
-- Tool calling / function calling en el bucle de agente: leer contexto del repositorio, emitir llamadas a herramientas, consumir observaciones y actuar.
-- Terminacion controlada del bucle: transicion de observacion a resumen en prosa, objetivo central del ajuste fino.
-- Razonamiento multi-paso orientado a tareas de agente de codigo.
-- Capacidades multilingues: no disponibles como dato verificado; el entrenamiento se hizo predominantemente en ingles.
-- Capacidades especiales (vision, audio, modo thinking explicito): no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento general heredados del modelo base GLM-4.7-Flash.
+- Programación: el modelo base ya codifica; este fine-tune no añade capacidad de código nueva, sino que adapta el comportamiento agéntico.
+- Tool calling / function calling: capacidad central del ajuste, orientada a invocar herramientas dentro de un bucle de agente.
+- Comportamiento de agente multi-paso: lectura de repositorio, ejecución de herramientas, interpretación de resultados y terminación controlada con resumen.
+- Terminación explícita del bucle: entrenado para alternar entre llamadas a herramienta y respuestas en prosa, con capacidad de detenerse.
+- Capacidades multilingües: no disponibles de forma declarada; el entrenamiento se realizó predominantemente en inglés.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (thinking) específicas para este fine-tune.
 
 ## Casos de uso
 
-- Agente de resolucion de issues en repositorios: el modelo puede recibir el arbol del proyecto, invocar herramientas de lectura y busqueda, aplicar cambios y cerrar con un resumen del parche. Es adecuado porque el ajuste refuerza precisamente la secuencia leer, actuar, resumir y parar.
-- Automatizacion de pipelines de CI/CD con diagnostico: ante un fallo de build, el agente consulta logs, ejecuta comandos de inspeccion y termina con una explicacion y una propuesta de correccion, evitando bucles de reintento infinitos.
-- Asistente de refactorizacion guiada por herramientas: con llamadas a linters, analizadores estaticos y tests, el modelo encadena comprobaciones y finaliza con un informe en prosa del estado del cambio.
-- Integracion en entornos de agentes tipo harness (por ejemplo, frameworks de agente con herramientas declaradas): el ajuste adapta el formato de tool call y las convenciones del arnes, lo que reduce friccion de integracion frente al modelo base.
-- Generacion de resumenes de sesion de agente: util para registrar que hizo el agente, que herramientas uso y en que estado quedo el repositorio, gracias a la proporcion de finales en prosa del entrenamiento.
-- Servicio de codigo autoalojado con coste contenido: al tener solo ~3 mil millones de parametros activos, el despliegue en GPUs de gama alta o con offload es viable para equipos que quieren control sobre sus pesos (licencia Apache 2.0).
+- Agente de revisión de repositorios: el modelo puede recorrer un árbol de ficheros, leer código con herramientas de búsqueda y emitir un informe final en prosa, aprovechando su entrenamiento en la transición observación → resumen.
+- Automatización de tareas de mantenimiento de código: invocación de herramientas de edición y ejecución de tests dentro de un pipeline, con terminación controlada para evitar bucles infinitos en producción.
+- Integración en harness de agentes propios: el ajuste adapta el formato de tool call y las convenciones del harness del autor, por lo que encaja en infraestructuras de agentes que compartan ese formato.
+- Asistentes de desarrollo en IDE: generación de sugerencias y llamadas a herramientas de análisis estático con contexto de hasta 8.192 tokens, suficiente para ficheros y fragmentos de repositorio.
+- Pipelines de CI/CD con agentes: el modelo puede encadenar lecturas, comprobaciones y resúmenes de estado, aunque requiere validación previa al no existir evaluación publicada.
+- Investigación sobre comportamiento de terminación en agentes: el diseño del corpus (74/26) lo convierte en un caso de estudio útil para estudiar cómo se entrena la parada del bucle agéntico.
+- Despliegue en local con cuantización: mediante el repo GGUF asociado, puede ejecutarse en llama.cpp u Ollama para experimentación en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que el modelo esta entrenado pero no evaluado y que no debe describirse como si tuviera una cifra agentica medida. Las unicas cifras citadas (59,2 % en SWE-bench Verified y 79,5 % en τ²-Bench) son del modelo base GLM-4.7-Flash y no miden este ajuste.
+No se han publicado resultados de benchmarks en la informacion disponible para este fine-tune. El autor indica explícitamente que el modelo no ha sido evaluado contra un harness de agentes y que no debe describirse como poseedor de una métrica agéntica.
+
+Las cifras que aparecen en la model card pertenecen al modelo base GLM-4.7-Flash y no miden este ajuste:
+
+| Benchmark | GLM-4.7-Flash (base) | Amaara Code Flash |
+|---|---|---|
+| SWE-bench Verified | 59,2 % | no evaluado |
+| τ²-Bench | 79,5 % | no evaluado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos de 16 bits: aproximadamente 58 GiB, por lo que no cabe en GPUs de consumo de 24 GB sin offload a CPU o disco.
-- GPU recomendadas para 16 bits: A100 80 GB, H100 80 GB o configuraciones multi-GPU equivalentes; tambien posible con `device_map="auto"` y offload parcial.
-- GPUs de consumo: viables solo con las versiones cuantizadas del repositorio GGUF (por ejemplo, RTX 4090 de 24 GB con cuantizaciones de 4-8 bits, segun el fichero elegido).
-- Opciones de despliegue: transformers (carga directa como LM causal), llama.cpp y Ollama mediante el repositorio GGUF. Para vLLM, el autor advierte que la version 0.16.0 no soporta la arquitectura GLM-4.7 y recomienda verificar la version actual antes de reportar fallos de servicio.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 58 GiB para los pesos, más overhead de activaciones y caché KV; el checkpoint ocupa ~62,5 GB en el repositorio.
+- GPU recomendadas para 16 bits: A100 80 GB, H100 80 GB o configuraciones multi-GPU; no cabe en GPU de consumo de 24 GB sin offload.
+- GPU de consumo: solo viable con cuantización a 8 o 4 bits desde el repo GGUF, o con offload parcial a CPU/disco.
+- Opciones de despliegue: transformers (carga estándar como causal LM), llama.cpp y Ollama mediante el repo GGUF. vLLM 0.16.0 no soporta la arquitectura GLM-4.7 según la model card; conviene verificar la versión actual antes de usarlo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Evaluación agéntica |
 |---|---|---|---|---|---|
-| Amaara Code Flash | 31,2B totales / ~3B activos | no disponible (entrenado a 8.192) | sin evaluacion propia | Apache 2.0 | Hugging Face, pesos 16 bits + GGUF |
-| GLM-4.7-Flash (base) | 31,2B totales / ~3B activos | no disponible | 59,2 % SWE-bench Verified; 79,5 % τ²-Bench (segun el autor) | no disponible en la informacion | Hugging Face (`unsloth/GLM-4.7-Flash`) |
-| Alternativas de codigo de ~30B densos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Amaara Code Flash | 31,2 B | ~3 B | 8.192 (entrenamiento) | A-Tech Model License v1.0 | no evaluado |
+| GLM-4.7-Flash (base) | 31,2 B | ~3 B | no disponible | MIT | 59,2 % SWE-bench Verified; 79,5 % τ²-Bench |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparación directa más relevante es con su modelo base: Amaara Code Flash no mejora la capacidad de código de GLM-4.7-Flash, sino que adapta el formato de tool call y las convenciones del harness. No se dispone de información sobre otros fine-tunes comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay ninguna medicion agentica de este ajuste; cualquier afirmacion de rendimiento distinta de la del modelo base carece de fuente.
-- El ajuste no anade capacidad de programacion: solo adapta el formato de tool call y las convenciones de arnes; el conocimiento de codigo procede del base.
-- Entrenamiento predominantemente en ingles, lo que puede degradar la calidad del bucle de agente en castellano u otros idiomas.
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de datos publicos de codigo y agentes, es esperable heredar los sesgos del corpus base.
-- Riesgo de alucinacion: no cuantificado; en tareas de agente el riesgo se traslada a llamadas a herramientas con argumentos incorrectos.
-- Licencia Apache 2.0 en el repositorio, pero el autor advierte que la procedencia por dataset es interna y que no debe asumirse una licencia uniforme para todos los componentes del corpus; conviene solicitar el desglose antes de un uso comercial.
-- Limitacion practica de despliegue: los pesos de 16 bits exigen ~58 GiB y vLLM 0.16.0 no soporta la arquitectura.
-- Modelo muy reciente y sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- Ausencia total de evaluación: el autor declara que el modelo no ha sido medido contra ningún harness agéntico y que cualquier afirmación de capacidad no respaldada por una revisión futura de la model card carece de fuente.
+- El fine-tune no añade capacidad de programación: GLM-4.7-Flash ya codifica; este ajuste solo modifica el comportamiento de tool calling y las convenciones del harness.
+- Sesgos: no documentados; el entrenamiento se realizó predominantemente sobre trazas de agente en inglés, lo que puede degradar el rendimiento en otros idiomas.
+- Riesgo de alucinación: no cuantificado; al no haber evaluación, no se puede estimar la tasa de errores en producción.
+- Contexto limitado: la longitud máxima de secuencia de entrenamiento es de 8.192 tokens, lo que restringe la lectura de repositorios grandes en una sola ventana.
+- Licencia: uso comercial gratuito e ilimitado solo para organizaciones con ingresos anuales totales inferiores a 10 millones de dólares; por encima de ese umbral se requiere una licencia empresarial A-Tech. La licencia MIT del modelo base GLM-4.7-Flash se mantiene íntegra y no queda restringida por la licencia A-Tech.
+- Provenance de datos: el autor no publica el desglose por fuente del corpus; advierte de que no debe asumirse una licencia uniforme para todos los componentes y ofrece el desglose bajo petición antes de un despliegue comercial.
+- Compatibilidad de serving: vLLM 0.16.0 no soporta la arquitectura GLM-4.7 según la model card; verificar la versión actual antes de reportar fallos de serving.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/theatechcorporation/amaara-code-flash
-- Versiones GGUF: https://huggingface.co/theatechcorporation/amaara-code-flash-GGUF
+- Versiones cuantizadas (GGUF): https://huggingface.co/theatechcorporation/amaara-code-flash-GGUF
+- Licencia A-Tech Model License v1.0: https://huggingface.co/theatechcorporation/amaara-code-flash/blob/main/LICENSE
+- Licencia MIT del modelo base (incluida en el repo): LICENSE-MIT
+- Licencia empresarial: https://theatechcorporation.com/enterprise
 - Modelo base: https://huggingface.co/unsloth/GLM-4.7-Flash
-- Comunidad del autor (Skool): https://www.skool.com/open-source-ai-builders-club/about
+- Comunidad AI Owner's Club: https://www.skool.com/open-source-ai-builders-club/about

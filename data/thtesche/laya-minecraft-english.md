@@ -2,112 +2,100 @@
 
 ## Resumen
 
-Laya Minecraft English es un checkpoint especializado de Laya, un modelo de decisión no autorregresivo construido sobre un encoder ModernBERT-large. Lo publica thtesche como fine-tune del checkpoint inglés `convaiinnovations/laya` y está entrenado sobre ticks de decisión grabados por un agente que juega Minecraft en vivo. El modelo no genera texto ni argumentos de herramientas: recibe una narrativa compacta del estado del mundo y devuelve, en una sola pasada, la etiqueta de acción elegida entre las opciones válidas junto con una probabilidad calibrada, además de una puerta binaria de peligro (`in_danger`).
+Laya Minecraft English es un checkpoint especializado del modelo base Laya (ModernBERT-large) de Convai Innovations, ajustado por el desarrollador thtesche para tomar decisiones de agente en Minecraft. No es un modelo generativo de texto: es un cabezal de decisión no autorregresivo que, en una sola pasada hacia delante, elige la siguiente acción válida de un agente y evalúa un gate binario de peligro. El código del agente filtra previamente las acciones imposibles según precondiciones y árbol tecnológico, y el modelo solo elige entre las opciones factibles, con probabilidades calibradas.
 
-El modelo resuelve un problema concreto de arquitectura de agentes: separar el razonamiento lento (System 2, delegado a un LLM planificador) de la toma de decisiones rápida y frecuente (System 1, delegado a este checkpoint). Con 421 millones de parámetros y un contexto de 512 tokens, está pensado para invocarse en cada tick del bucle del agente dentro de un grafo LangGraph con el flujo `perceive → decide → guard → execute → verify`.
+El modelo resuelve un problema concreto de los agentes basados en LLM: la latencia y la falta de calibración al decidir paso a paso. Al sustituir la generación autoregresiva por una clasificación sobre un conjunto cerrado de opciones, elimina el parseo de texto y la posibilidad de alucinación de argumentos de herramienta. Su relevancia actual radica en que demuestra un patrón de "System-1" (decisión rápida y calibrada) complementario a los "System-2" generativos, con métricas de calibración (ECE, Brier) como criterio principal de calidad.
 
-Es relevante ahora porque ejemplifica un patrón emergente en agentes: modelos pequeños, encoders y cabezas de decisión calibradas que sustituyen la generación autoregresiva en pasos de baja latencia, eliminando el coste de parseo y el riesgo de alucinación de formato. Su licencia Apache 2.0 y su integración directa con la librería `laya` facilitan la reproducibilidad.
+El checkpoint tiene 421,3 millones de parámetros, se distribuye en safetensors y emplea licencia Apache 2.0. Está pensado para integrarse en el bucle de agente LangGraph del proyecto minecraft-laya-training, que percibe el estado del servidor MCP, decide con este modelo, verifica el resultado y solo usa como positivos los ticks con progreso confirmado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-large (encoder) con cabeza de decisión no autorregresiva (Laya) |
+| Arquitectura | ModernBERT-large (encoder transformer) con cabezal de decisión sobre opciones; base convaiinnovations/laya |
 | Parametros totales | 421.293.830 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (`max_len` 512, `head_max_len` 192) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (el checkpoint base es el inglés de Laya) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo en safetensors; el autor no documenta cuantizaciones) |
+| Idiomas soportados | inglés (checkpoint English del modelo base); otros idiomas no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 842 MB) |
+| Formato de pesos | safetensors (model.safetensors, tokenizer/, encoder/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un encoder ModernBERT-large congelado en su núcleo y añade una cabeza de decisión que responde a preguntas de tipo `choice`. En cada tick el agente formula dos preguntas: `in_danger` (puerta binaria de seguridad) e `intent` (siguiente acción entre las opciones que el código ya ha filtrado por precondiciones y árbol tecnológico). La inferencia es una única pasada no autorregresiva: no hay decodificación token a token, sino una distribución sobre las etiquetas candidatas.
+El modelo parte del checkpoint English de Laya, construido sobre ModernBERT-large, y añade un cabezal de decisión que responde preguntas de tipo `choice` sobre un conjunto cerrado de opciones. En cada tick el agente formula dos preguntas: `in_danger` (gate binario de seguridad) y `intent` (siguiente acción entre las opciones válidas que el código no ha descartado). La inferencia es una única pasada no autorregresiva; el modelo no emite texto ni argumentos de herramienta. El encoder se mantiene congelado y solo se entrena el cabezal.
 
-El entrenamiento emplea RLCD (Reinforcement Learning for Calibrated Decisions), una variante de REINFORCE con baseline de media de grupo y funciones de puntuación estrictamente propias (proper scoring rules). El corpus son 2.564 ticks de decisión verificados de ejecuciones en vivo (runs 187–205), con 4 épocas, micro-batch de 8 y 1.284 actualizaciones del optimizador; tasas de aprendizaje de 1e-4 para la cabeza y 2.5e-5 para el encoder con decaimiento coseno hasta 1e-6. La calibración se ajusta con una temperatura por par (tipo de pregunta, número de opciones), estimada sobre 284 elementos reservados. La señal de recompensa es el mundo verificado, no una etiqueta humana: solo los ticks en los que el verificador confirmó progreso real se convierten en ejemplos positivos, y se filtran los bucles ping-pong de seis o más ticks repitiendo una etiqueta sin ganancia de objeto.
+El ajuste se realizó con RLCD (Reinforcement Learning for Calibrated Decisions), una variante de REINFORCE con línea base de media de grupo y reglas de puntuación estrictamente propias. El corpus consta de 6.459 ítems de ticks de decisión de las ejecuciones 187–219, más la ejecución 220 incorporada mediante un profesor offline que revisa cada decisión a posteriori y solo conserva correcciones que superan una prueba de intercambio A/B de posiciones (unas 13 correcciones estables). Se filtraron los ticks de ping-pong (seis o más repeticiones de una etiqueta sin ganancia de ítems) y `stow_surplus` solo cuenta como progreso si un ítem sale realmente del inventario. Entrenamiento: 4 épocas, micro-lote de 8, 3.232 actualizaciones del optimizador, tasas de aprendizaje de 1e-4 para el cabezal y 2,5e-5 para el encoder (coseno, mínimo 1e-6). La calibración usa una temperatura por tipo de pregunta y número de opciones, ajustada sobre 400 ítems reservados (temperatura de elección 1,197).
 
 ## Capacidades
 
-- Clasificación de decisiones entre opciones válidas con probabilidad calibrada por opción (preguntas de tipo `choice`).
-- Puerta binaria de peligro (`in_danger`) para decidir si actuar de inmediato o trabajar con calma.
-- Inferencia no autorregresiva en una sola pasada, sin generación de texto ni argumentos de herramientas que parsear.
-- Salida con umbrales de abstención configurables (`choice:2 → 0.5066`, `choice:3-5 → 0.3575`).
-- Integración con el bucle de agente LangGraph `perceive → decide → guard → execute → verify`.
-- Compatibilidad con el enrutador de la librería `laya`, que permite reasignar el checkpoint `english` por ID de Hub sin cambiar código.
-- Soporte de revisiones fijas (`LAYA_REVISION` o `revision=` en `laya.load`) para despliegues reproducibles.
-- Capacidades multilingües: no disponibles (checkpoint específico para inglés).
-- Sin soporte de tool calling generativo, visión, audio ni modo de razonamiento extendido.
+- Clasificación de intención entre opciones válidas de un agente de Minecraft, en una sola pasada.
+- Gate binario de peligro (`in_danger`) para decidir entre actuar de inmediato o trabajar con calma.
+- Probabilidades calibradas por opción, con umbrales de abstención documentados (`choice:2` → 0,5181; `choice:3-5` → 0,5907).
+- Integración con el bucle de agente LangGraph (`perceive → decide → guard → execute → verify`) y con el servidor MCP del proyecto.
+- Sustitución directa del checkpoint English integrado mediante la variable `LAYA_EXTRA_MODELS`.
+- Sin generación de texto ni tool calling: la resolución de la etiqueta elegida en llamadas MCP la hace un ejecutor en Python.
+- Capacidades multilingües: no disponibles (checkpoint English).
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Control de un bot de Minecraft en producción: el modelo elige en cada tick entre las acciones válidas (craft, mine, navigate, sleep, flee) y el ejecutor Python traduce la etiqueta en llamadas MCP; la ventana de 512 tokens basta para la narrativa compacta de estado (milestones, inventario, vitales, amenazas, posición).
-- Capa System-1 en arquitecturas híbridas de agentes: se combina con un LLM planificador (System 2) que fija objetivos de alto nivel, mientras este checkpoint resuelve las decisiones frecuentes con latencia de una pasada y sin coste de decodificación.
-- Filtro de seguridad de bajo coste: la pregunta `in_danger` actúa como guardia previo a la ejecución, permitiendo que el agente aborte o cambie a comportamiento defensivo cuando detecta amenaza inmediata.
-- Investigación sobre calibración en modelos de decisión: los umbrales de abstención y las temperaturas por tipo de pregunta permiten estudiar ECE y Brier en un dominio acotado y con datos verificables.
-- Evaluación de recompensas basadas en el entorno: sirve como referencia para experimentos de RLCD donde la señal proviene de la verificación del estado del mundo en lugar de anotación humana.
-- Despliegue en hardware modesto: con 421 millones de parámetros y 842 MB de pesos en safetensors, puede servirse en una única GPU de consumo para prototipos y pruebas de bucle cerrado.
-- Reproducción de experimentos de agentes: el repositorio incluye `train_report.json`, `questions.json` y el corpus de entrenamiento, lo que permite replicar el pipeline completo desde el código del agente.
+- Agentes de Minecraft automatizados: el modelo actúa como cerebro System-1 que elige la siguiente acción entre las factibles en cada tick, mientras el código gestiona precondiciones y el árbol tecnológico. Adecuado por su latencia de una sola pasada y su calibración.
+- Investigación en calibración de decisiones: sirve como banco de pruebas para comparar ECE y Brier de políticas de decisión frente a alternativas generativas, gracias a los informes de calibración incluidos en el repo.
+- Sustitución de un LLM generativo en el bucle de decisión: reduce el coste por tick al evitar generación autoregresiva y elimina el parseo de argumentos de herramienta.
+- Evaluación de políticas con abstención: los umbrales de abstención permiten derivar a un sistema superior (o a un humano) las decisiones con baja confianza.
+- Reproducción de experimentos de RLCD: el corpus de ticks y el código de entrenamiento permiten replicar el ajuste con recompensa basada en el mundo (progreso verificado) en lugar de etiquetas humanas.
+- Docencia y demostraciones de agentes jerárquicos: ilustra la separación entre percepción narrativa, filtrado simbólico de acciones y decisión calibrada, con un modelo pequeño (421 M parámetros) desplegable en hardware modesto.
+- Integración en pipelines de agentes con verificación: el verificador compara objetivo y estado real, y solo los ticks con progreso confirmado se reutilizan como datos positivos, lo que facilita ciclos de mejora continua.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 415 elementos de las ejecuciones 206–208, un periodo no cubierto por el corpus de entrenamiento (con la salvedad de que 4 elementos se solapan con datos de entrenamiento o calibración):
+Evaluación sobre 415 ítems de las ejecuciones 206–208 (periodo no cubierto por el corpus de entrenamiento), comparando el checkpoint con su base congelada del 2026-10-28:
 
-| Metrica | Antes del fine-tune | Despues del fine-tune |
+| Métrica | Antes del ajuste | Después del ajuste |
 |---|---|---|
-| Accuracy | 0.9301 | 0.9325 |
-| Confianza media | 0.870 | 0.905 |
-| ECE (menor es mejor) | 0.0625 | 0.0435 |
-| Brier (menor es mejor) | 0.1402 | 0.1273 |
-| Brier top-1 (menor es mejor) | 0.0737 | 0.0657 |
+| Accuracy | 0,9181 | 0,9108 |
+| Confianza media | 0,868 | 0,900 |
+| ECE (menor es mejor) | 0,0585 | 0,0262 |
+| Brier (menor es mejor) | 0,1470 | 0,1322 |
+| Brier top-1 (menor es mejor) | 0,0765 | 0,0647 |
 
-Linaje de checkpoints del agente, con el número de elementos de evaluación y el resultado de accuracy:
-
-| Checkpoint | Elementos de evaluacion | Accuracy | Held-out |
-|---|---|---|---|
-| 2026-10-11 | 6 | 0.833 | sí (smoke) |
-| 2026-10-12 | 9 | 1.000 | sí (smoke) |
-| 2026-10-14 | 61 | 0.934 | sí |
-| 2026-10-23 | 279 | 0.885 | sí (runs 79–86) |
-| 2026-10-28 | 522 | 0.918 | sí |
-| 2026-11-07 (este repo) | 415 | 0.933 | solapado |
-
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparación con el cabezal anterior del 2026-11-07 sobre la misma evaluación re-renderizada: 0,9205 de accuracy y 0,0396 de ECE frente a 0,9108 y 0,0262 del checkpoint actual. El autor advierte que 6 de los 415 ítems se solapan con datos de entrenamiento o calibración, por lo que no es una evaluación estrictamente reservada. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 1 GB para los pesos en safetensors (842 MB), más memoria para tokenizador y activaciones; el dato exacto de VRAM en producción no está disponible.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cualquier GPU con al menos 2–4 GB de memoria libre debería alojar el modelo en precisión nativa.
-- Cabe en GPU de consumo: sí, por el tamaño de pesos (421 millones de parámetros); no se especifican modelos concretos.
-- Opciones de despliegue: la librería `laya` (`laya.load` y el CLI `mlaya.cli run`), con soporte del enrutador `LAYA_EXTRA_MODELS` para reasignar el checkpoint `english`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles; la arquitectura no autorregresiva implica una única pasada por tick, pero no se publican cifras.
+- VRAM estimada: con 421 M parámetros en fp16, aproximadamente 0,85 GB de pesos más overhead de activaciones y tokenizador; en fp32, unos 1,7 GB. Cifras orientativas, no publicadas por el autor.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM debería bastar para inferencia en fp16; A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU para inferencia de baja frecuencia.
+- Opciones de despliegue: la librería `laya` (carga directa con `laya.load`), el router `LAYA_EXTRA_MODELS` para el agente, y el ecosistema estándar de safetensors (transformers). vLLM, llama.cpp, Ollama o TGI no están documentados para este checkpoint.
+- Latencia y throughput: no disponibles. El diseño de una sola pasada no autorregresiva sugiere latencias muy inferiores a un LLM generativo del mismo tamaño, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| thtesche/laya-minecraft-english | 421 M | 512 tokens | Encoder ModernBERT + cabeza de decisión calibrada, dominio Minecraft | Apache 2.0 | Hugging Face |
-| convaiinnovations/laya (checkpoint inglés) | no disponible | no disponible | Modelo de decisión no autorregresivo generalista en inglés | no disponible | Hugging Face |
-| LLM planificador del agente (System 2) | no disponible | no disponible | Generación autoregresiva de texto y llamadas a herramientas | no disponible | no disponible |
+| thtesche/laya-minecraft-english | 421 M | no disponible | Decisión de agente Minecraft (clasificación calibrada) | Apache 2.0 | Hugging Face |
+| convaiinnovations/laya (base English) | no disponible en la información | no disponible | Decisiones de agente con opciones | no disponible | Hugging Face |
+| LLM generativo de propósito general (p. ej. familia de 7-8 B) | 7-8 B | 8k-128k típicamente | Generación de texto y tool calling | variable | Hugging Face y APIs |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+La comparación directa con LLM generativos no es homogénea: este checkpoint no genera texto y solo resuelve elección entre opciones cerradas, por lo que su ventaja es latencia y calibración, no amplitud de capacidades. No se dispone de datos de benchmarks comparables con otras políticas de decisión para Minecraft en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio acotado: las etiquetas son acciones de supervivencia de Minecraft (craft, mine, navigate, sleep, flee); no es un modelo de decisión de propósito general.
-- Solo responde a dos preguntas (`intent` e `in_danger`); la model card queda truncada en ese punto y no detalla otras limitaciones.
-- Evaluación no estrictamente held-out: 4 de los 415 elementos de evaluación se solapan con datos de entrenamiento o calibración, lo que puede inflar ligeramente las métricas.
-- Riesgo de alucinación de formato bajo: al no generar texto ni argumentos, el modelo no puede inventar llamadas, pero puede elegir una etiqueta válida que el ejecutor no pueda completar si la narrativa de percepción es deficiente.
-- Dependencia del filtrado previo: la calidad de la decisión depende de que el código del agente elimine correctamente las acciones imposibles; el modelo solo elige entre las opciones que recibe.
-- Sesgos conocidos: no disponibles; al entrenarse sobre un único agente y un corpus pequeño (2.564 ticks), puede heredar sesgos de las políticas de ese agente y de las ejecuciones concretas.
-- Limitaciones de idioma: el checkpoint es específico para inglés; no se documenta soporte de otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base `convaiinnovations/laya` antes de un despliegue en producción.
-- Caveat de producción: la calibración y los umbrales de abstención están ajustados a este dominio y a este agente; reutilizarlos en otro entorno requeriría recalibrar.
+- Modelo de dominio muy restringido: solo decide entre opciones de Minecraft previamente filtradas por código; no es utilizable como modelo de propósito general.
+- No genera texto ni argumentos de herramienta; requiere un ejecutor externo que traduzca la etiqueta elegida en llamadas MCP.
+- Evaluación no estrictamente reservada: 6 de los 415 ítems de evaluación se solapan con entrenamiento o calibración.
+- El ajuste sacrifica 0,7 puntos de accuracy top-1 frente a su base en el conjunto evaluado; su valor está en la calibración y en restaurar la coherencia entre entrenamiento e inferencia tras un cambio de redacción de criterios.
+- Dependencia del renderizado narrativo: el cabezal se entrenó con la redacción exacta de narrativa y criterios actual, por lo que cambios en el texto de entrada pueden degradar el rendimiento.
+- Sesgos conocidos: no documentados por el autor; al entrenarse con ejecuciones de un único agente, puede heredar sesgos de su política y de las condiciones de esas partidas.
+- Riesgo de alucinación: bajo por diseño al no generar texto, pero persiste el riesgo de elegir una acción válida sintácticamente y contraproducente; el verificador del bucle mitiga este punto.
+- Idioma: solo inglés; no se documentan otros idiomas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y sus dependencias deben verificarse por separado.
+- Corpus pequeño (6.459 ítems) y con solo 13 correcciones del profesor offline; la generalización a escenarios no vistos está acotada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thtesche/laya-minecraft-english
 - Modelo base: https://huggingface.co/convaiinnovations/laya
-- Repositorio de entrenamiento del agente: https://github.com/thtesche/minecraft-laya-training
+- Código del agente: https://github.com/thtesche/minecraft-laya-training
 - Corpus de entrenamiento: https://huggingface.co/datasets/thtesche/laya-minecraft-training-data
-- Bot de Minecraft (mineflayer y minecraft-mcp-server): https://github.com/thtesche/ai-minebot/tree/main/

@@ -5,7 +5,7 @@
   "author": "mahmudnosirov",
   "url": "https://huggingface.co/mahmudnosirov/uzbek-sentence-extractor-l6",
   "created_at": "2026-12-06T06:35:18.000Z",
-  "updated_at": "2026-12-06T07:06:40.000Z",
+  "updated_at": "2026-12-06T20:22:18.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "token-classification",
@@ -37,8 +37,8 @@
   "trending_score": 0,
   "parameters": 106846465,
   "parameters_human": "106.8M",
-  "storage_bytes": 444480890,
-  "storage_human": "444 MB",
+  "storage_bytes": 871891342,
+  "storage_human": "872 MB",
   "context_length": null,
   "base_model": "nreimers/mMiniLMv2-L6-H384-distilled-from-XLMR-Large",
   "formats": [
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mahmudnosirov/context-extractor",
+  "renamed_at": "2026-12-07T09:58:21.102Z",
   "benchmarks": [],
   "sources": []
 }

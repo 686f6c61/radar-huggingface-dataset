@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Qwen2.5-Coder-1.5B-Java-Tutor-LoRA es un adaptador LoRA publicado por el usuario Mahmoud20242024 sobre el modelo base unsloth/Qwen2.5-Coder-1.5B-Instruct-bnb-4bit. Se trata, por tanto, de un fine-tuning por supervisión (SFT) del conocido modelo de código de Qwen de 1.500 millones de parámetros, orientado según su nombre a ejercer como tutor de Java. No es un modelo completo, sino un conjunto de pesos de adaptador (formato PEFT/safetensors) que debe cargarse junto al modelo base cuantizado en 4 bits para funcionar.
+Qwen2.5-Coder-1.5B-Java-Tutor-LoRA es un adaptador LoRA publicado por el usuario Mahmoud20242024 sobre el modelo base Qwen2.5-Coder-1.5B-Instruct, en su variante cuantizada a 4 bits generada por Unsloth. El adaptador se ha entrenado mediante supervisión fina (SFT) con las librerías TRL y Unsloth, y su nombre sugiere una especialización como tutor de programación en Java. Se trata, por tanto, de un ajuste de bajo rango (PEFT) y no de un modelo completo: para utilizarlo es necesario cargar el modelo base y aplicar el adaptador encima.
 
-El modelo base subyacente, Qwen2.5-Coder-1.5B-Instruct, pertenece a la familia Qwen2.5-Coder de Alibaba, una arquitectura transformer decoder-only densa con 1.500 millones de parámetros y una ventana de contexto de 32.768 tokens. Este adaptador hereda esas capacidades generales y las especializa, en teoría, hacia la enseñanza y explicación de Java. El repositorio es de tamaño reducido (0,1 GB), coherente con un adaptador LoRA y no con pesos completos.
+El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2.5, con aproximadamente 1.500 millones de parámetros en el modelo base y una ventana de contexto de 32.768 tokens (característica de la serie Qwen2.5). El adaptador ocupa unos 0,3 GB en el repositorio y se distribuye en formato safetensors compatible con PEFT. La relevancia de esta ficha radica en que ejemplifica el patrón habitual de microajustes comunitarios sobre modelos pequeños de código: bajo coste de entrenamiento, despliegue en hardware de consumo y un alcance funcional muy acotado.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un modelo con cero descargas y cero likes, con una model card prácticamente vacía (plantilla sin rellenar) y sin datos publicados de entrenamiento, evaluación ni licencia. Resulta útil como ejemplo de fine-tuning ligero con Unsloth sobre modelos de código pequeños, pero no debe considerarse un artefacto listo para producción sin una evaluación propia y una verificación explícita de la licencia heredada del modelo base.
+La model card del autor es prácticamente una plantilla sin rellenar: no documenta datos de entrenamiento, hiperparámetros, evaluación, licencia ni idiomas. Por tanto, cualquier afirmación sobre su calidad o comportamiento debe tomarse con cautela y verificarse empíricamente antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only denso (Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.500 millones en el modelo base; el adaptador LoRA ocupa 0,1 GB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base Qwen2.5-Coder-1.5B; no confirmado para el adaptador |
-| Tipos de cuantizacion | modelo base cargado en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
-| Idiomas soportados | no disponible en la model card; el modelo base Qwen2.5-Coder soporta principalmente ingles y chino, con cobertura multilingue parcial |
-| Licencia | no disponible en la model card; debe verificarse la del modelo base (Qwen2.5-Coder se distribuye bajo Apache 2.0, salvo confirmacion) |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base en formato transformers/GGUF segun despliegue |
+| Arquitectura | Transformer decoder-only (Qwen2.5), adaptador LoRA sobre modelo base cuantizado a 4 bits |
+| Parametros totales | ~1.500 millones en el modelo base; el adaptador LoRA añade un numero no disponible de parametros entrenables |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-Coder-1.5B-Instruct) |
+| Tipos de cuantizacion | Modelo base en bnb-4bit (bitsandbytes 4 bits); el adaptador se distribuye en safetensors (precision no especificada) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base `unsloth/Qwen2.5-Coder-1.5B-Instruct-bnb-4bit` |
+| Libreria | PEFT 0.22.0, compatible con Transformers, TRL y Unsloth |
+| Tamano del repositorio | 0,3 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con SFT (supervised fine-tuning) mediante las librerías TRL y Unsloth, según las etiquetas del repositorio. El modelo base es Qwen2.5-Coder-1.5B-Instruct en su variante cuantizada a 4 bits (bnb-4bit) publicada por Unsloth, lo que permite entrenar el adaptador con requisitos de memoria muy reducidos. La arquitectura subyacente es un transformer decoder-only denso con atención por causalidad estándar, sin mezcla de expertos ni mecanismos híbridos.
+El adaptador se aplica sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only con atención causal estándar, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El modelo base fue entrenado por Alibaba Qwen con un corpus centrado en código y texto, e incluye una fase de instrucción (SFT y preferencias) que le confiere capacidades conversacionales y de seguimiento de instrucciones. La variante utilizada aquí es la versión `bnb-4bit` publicada por Unsloth, que cuantiza los pesos a 4 bits para reducir el uso de memoria durante el ajuste.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens vistos, la composición del dataset (si son ejemplos de tutoría de Java, pares pregunta-respuesta, código comentado, etc.), los hiperparámetros de entrenamiento ni si se aplicó RLHF o DPO. La model card es una plantilla sin rellenar y no aporta ninguno de estos datos. Tampoco se documentan innovaciones técnicas propias más allá del uso de LoRA y de la cuantización 4-bit del base.
+El adaptador se ha entrenado con SFT (supervised fine-tuning) usando TRL y Unsloth, según las etiquetas del repositorio. No se especifican el número de tokens de entrenamiento, la composición del dataset, la longitud de secuencia, la tasa de aprendizaje, el rango LoRA ni si hubo fases de RLHF o DPO. Tampoco se documenta el proceso de preprocesado ni la procedencia de los datos de Java. La única información técnica concreta es la versión de PEFT (0.22.0) y el uso de Unsloth, que típicamente implica entrenamiento en precisión mixta (bf16 o fp16) con optimizaciones de memoria.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen2.5-Coder-1.5B-Instruct.
-- Generación y explicación de código, presumiblemente orientada a Java por el nombre del adaptador, aunque no hay evaluación que lo confirme.
-- Razonamiento sobre código y matemáticas básicas, limitado por el tamaño de 1.500 millones de parámetros del base.
-- Soporte de tool calling / function calling heredado del base Instruct (no verificado en el adaptador).
-- Capacidades multilingües del base (inglés y chino principalmente); el comportamiento en castellano no está documentado.
-- No se documenta modo thinking, visión, audio ni capacidades de agente específicas del adaptador.
+- Generación de texto conversacional y respuesta a instrucciones, heredadas del modelo base Qwen2.5-Coder-1.5B-Instruct.
+- Generación y explicación de código, presumiblemente orientada a Java por el nombre del adaptador, aunque no hay evidencia documentada de la especialización.
+- Razonamiento sobre fragmentos de código, depuración y explicación de conceptos de programación (capacidad esperada del modelo base, no verificada en el adaptador).
+- Soporte de conversaciones multi-turno gracias al formato de chat del modelo base.
+- Capacidad multilingüe: no disponible (el modelo base soporta varios idiomas, pero el adaptador no documenta ninguno).
+- Tool calling / function calling: no documentado para el adaptador; el modelo base Qwen2.5-Coder-Instruct lo soporta parcialmente.
+- Modo thinking explícito: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Tutoría de Java en entornos educativos: el adaptador se cargaría junto al base para responder dudas de sintaxis, explicar conceptos de POO y proponer ejercicios, aprovechando el ajuste SFT orientado a tutoría. Requiere validación previa de la calidad real de las respuestas.
-- Asistente de aprendizaje en línea con presupuesto de hardware mínimo: al ser un adaptador sobre un modelo de 1,5B en 4 bits, puede desplegarse en una GPU de consumo para prototipos de plataformas educativas.
-- Generación de ejemplos de código Java comentado: útil para crear material docente o snippets de ejemplo en documentación interna, siempre con revisión humana.
-- Explicación de errores de compilación: el modelo puede recibir un mensaje de error de javac y proponer una explicación y corrección, aunque la fiabilidad en errores complejos será limitada por el tamaño del base.
-- Base para nuevos fine-tunings: el adaptador sirve como punto de partida para experimentos de LoRA sobre dominios específicos de Java (frameworks, testing, etc.) con Unsloth y TRL.
-- Prototipado de chatbots de soporte técnico para equipos de desarrollo: integrado en una interfaz de chat, puede resolver preguntas frecuentes sobre Java con coste de inferencia bajo.
-- Investigación sobre eficiencia de fine-tuning: caso de estudio de SFT con LoRA y cuantización 4-bit sobre modelos de código pequeños.
+- Asistente educativo de Java en local: el adaptador puede desplegarse en un portátil con GPU de consumo para responder dudas de sintaxis, estructuras de control y POO, aprovechando el bajo coste del modelo de 1,5B.
+- Generación de ejercicios y ejemplos de código Java: útil en plataformas de aprendizaje que necesiten producir snippets comentados sin depender de APIs externas.
+- Revisión de código en entornos de desarrollo integrado (IDE): integrable como plugin local que explique errores de compilación o sugiera correcciones en fragmentos Java.
+- Chatbot de documentación técnica: con 32K tokens de contexto, puede ingerir documentación de una API Java y responder preguntas sobre ella en una conversación.
+- Prototipado rápido de tutores especializados: sirve como plantilla para que otros equipos repliquen el flujo de SFT con Unsloth y TRL sobre otros lenguajes o dominios.
+- Filtrado y anotación de código en pipelines de datos: puede clasificar o comentar fragmentos Java en tareas de curación de datasets, siempre con validación humana.
+- Experimentación académica sobre PEFT: útil para estudiar el efecto de adaptadores LoRA de bajo rango en modelos pequeños de código, dado su reducido tamaño (0,3 GB).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación, y el repositorio no reporta comparaciones con el modelo base ni con alternativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluación alguna (ni MMLU, ni HumanEval, ni GSM8K, ni métricas específicas de Java), y el autor no aporta comparaciones con el modelo base ni con alternativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en 4 bits ocupa aproximadamente 1-2 GB de pesos; con overhead de activaciones y contexto, se estima un uso de 3-5 GB de VRAM para contextos moderados (estimación, no dato publicado).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para el base cuantizado; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sobradamente.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas con 6 GB o más, al operar sobre un base de 1,5B cuantizado.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador; llama.cpp u Ollama si se fusiona el adaptador con el base y se convierte a GGUF; vLLM y TGI son posibles con el adaptador fusionado, aunque no se documenta soporte directo.
-- Latencia y throughput: no disponibles; en una RTX 4090 se espera un throughput alto por el reducido tamaño del base, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: en torno a 1,5-2 GB con cuantización de 4 bits del modelo base, más el adaptador (0,3 GB). En fp16 el modelo base completo requiere aproximadamente 3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para la variante 4 bits; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. El modelo también puede ejecutarse en CPU con llama.cpp si se convierte a GGUF.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de gama media (RTX 3050 en adelante) e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: Transformers + PEFT (carga del adaptador sobre el base), vLLM (previa fusión del adaptador), llama.cpp/Ollama (requiere fusionar y convertir a GGUF), TGI (con soporte de adaptadores PEFT).
+- Latencia y throughput estimados: no disponibles. Para un modelo de 1,5B en una RTX 4090 se esperan decenas de tokens por segundo, pero no hay mediciones publicadas para este adaptador concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-Coder-1.5B-Java-Tutor-LoRA (este) | 1,5B (base) + LoRA | 32.768 (base) | no disponible | Hugging Face, 0 descargas | Adaptador SFT, sin evaluación publicada |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | 32.768 | Apache 2.0 (segun ficha oficial de Qwen) | Ampliamente disponible | Modelo oficial, con benchmarks publicados |
-| DeepSeek-Coder-1.3B-Instruct | 1,3B | 16.384 | DeepSeek License | Hugging Face | Alternativa de código de tamaño similar |
-| StarCoder2-3B | 3B | 16.384 | BigCode OpenRAIL-M | Hugging Face | Mayor tamaño, licencia con restricciones de uso |
+| Qwen2.5-Coder-1.5B-Java-Tutor-LoRA | ~1,5B (base) + LoRA | 32.768 | Java (presunta) | No disponible | Hugging Face, 64 descargas |
+| Qwen2.5-Coder-1.5B-Instruct | ~1,5B | 32.768 | Codigo general | Apache 2.0 (modelo base) | Hugging Face, ampliamente usado |
+| DeepSeek-Coder-1.3B-Instruct | ~1,3B | 16.384 | Codigo general | DeepSeek License | Hugging Face |
+| StarCoder2-3B | ~3B | 16.384 | Codigo general | BigCode OpenRAIL-M | Hugging Face |
 
-La comparación de rendimiento no puede establecerse porque el adaptador no publica métricas; en la práctica, cualquier comparación debería hacerse contra el modelo base oficial, que sí dispone de evaluaciones.
+El adaptador no aporta mejoras documentadas frente al modelo base; su interés es la especialización temática (Java) y su reducido tamaño. Frente a DeepSeek-Coder-1.3B o StarCoder2-3B, la comparación directa carece de datos de evaluación.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay información sobre datos de entrenamiento, sesgos, evaluación ni uso previsto, lo que impide auditar el adaptador.
-- Licencia no declarada: es imprescindible verificar la licencia del modelo base (Qwen2.5-Coder) y confirmar que el autor del adaptador permite uso comercial antes de desplegarlo en producción.
-- Riesgo de alucinación: al ser un modelo de 1,5B, la probabilidad de generar código Java incorrecto o explicaciones erróneas es significativa; requiere validación humana.
-- Especialización no verificada: el nombre sugiere tutoría de Java, pero no hay evidencia publicada de que el adaptador mejore al base en esa tarea.
-- Limitaciones de idioma: no se documenta el comportamiento en castellano; el base está optimizado para inglés y chino.
-- Contexto efectivo limitado: aunque el base soporta 32.768 tokens, el adaptador no ha sido evaluado con contextos largos.
-- Cero tracción: 0 descargas y 0 likes indican ausencia de validación por parte de la comunidad.
-- Dependencia del base cuantizado: el adaptador se entrenó sobre una versión bnb-4bit de Unsloth; cargarlo sobre otras variantes puede degradar el comportamiento.
+- La model card está sin completar: no hay información sobre datos de entrenamiento, evaluación, sesgos ni uso previsto, lo que impide validar la calidad del ajuste.
+- Riesgo elevado de alucinación en código Java: al ser un ajuste LoRA sobre un modelo de 1,5B, es probable que genere APIs inexistentes o sintaxis incorrecta, especialmente en fragmentos largos.
+- Licencia no disponible: no se puede garantizar el uso comercial. El modelo base Qwen2.5-Coder-1.5B-Instruct es Apache 2.0, pero el adaptador no declara licencia propia, lo que genera incertidumbre legal.
+- Idiomas no documentados: se desconoce si el ajuste conserva el multilingüismo del modelo base o lo ha degradado hacia un único idioma.
+- Especialización no verificada: el nombre sugiere Java, pero no hay evidencia de que el adaptador mejore al modelo base en esa tarea; podría incluso degradar capacidades generales por sobreajuste.
+- Dependencia del modelo base cuantizado: requiere cargar `unsloth/Qwen2.5-Coder-1.5B-Instruct-bnb-4bit`, lo que limita la portabilidad a entornos sin bitsandbytes.
+- Sin métricas de rendimiento ni pruebas de regresión: no apto para producción sin una evaluación previa propia.
+- Repositorio con muy poca tracción (64 descargas, 0 likes): no hay comunidad que haya validado el modelo ni reportado problemas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Mahmoud20242024/Qwen2.5-Coder-1.5B-Java-Tutor-LoRA
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen2.5-Coder-1.5B-Instruct-bnb-4bit
-- Modelo oficial Qwen2.5-Coder-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Repositorio Qwen2.5-Coder en GitHub: https://github.com/QwenLM/Qwen2.5-Coder
+- Hugging Face: https://huggingface.co/Mahmoud20242024/Qwen2.5-Coder-1.5B-Java-Tutor-LoRA
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-1.5B-Instruct-bnb-4bit
+- Modelo original Qwen2.5-Coder-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Paper de PEFT (referenciado en tags): https://arxiv.org/abs/1910.09700
 - Unsloth: https://github.com/unslothai/unsloth
-- PEFT: https://github.com/huggingface/peft
 - TRL: https://github.com/huggingface/trl
-- Calculadora de impacto ambiental (referenciada en la model card): https://mlco2.github.io/impact
+- PEFT: https://github.com/huggingface/peft

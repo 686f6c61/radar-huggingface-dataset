@@ -5,7 +5,7 @@
   "author": "nihongo-mlx-TiRO",
   "url": "https://huggingface.co/nihongo-mlx-TiRO/Qwen4-35B-A3B-Japanese-MLX-oQ4e-mtp",
   "created_at": "2026-12-05T11:53:34.000Z",
-  "updated_at": "2026-12-05T14:55:53.000Z",
+  "updated_at": "2026-12-07T10:52:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

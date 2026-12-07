@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-Chinese-LoRa-adapter es un adaptador LoRA (no contiene los pesos base) desarrollado por el usuario vurtnesaerdna sobre el modelo Qwen/Qwen3.8-27B. Se trata de un ajuste fino por instrucciones (SFT) orientado a la generacion de ficcion creativa en chino para adultos (18+), con el objetivo declarado de eliminar los rechazos y filtros de contenido del modelo base en ese dominio concreto. El repositorio ocupa 0,4 GB y solo contiene las matrices de bajo rango en precision fp32.
+Qwen3.8-27B-Uncensored-Chinese-LoRa-adapter es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base Qwen/Qwen3.8-27B, publicado por el usuario vurtnesaerdna en Hugging Face. No contiene pesos completos: el repositorio almacena unicamente las matrices de bajo rango (0,4 GB en fp32), que deben combinarse con el modelo base de 27 mil millones de parametros para su uso. Su proposito declarado es la generacion de ficcion adulta en chino, sin los filtros de contenido del modelo original.
 
-Tecnicamente es un LoRA de rango 16 y alpha 32, sin dropout ni sesgo, aplicado sobre las 64 capas del modelo base en los modulos de atencion (q, k, v, o), de atencion lineal (in_proj_qkv, in_proj_z, out_proj) y de MLP (gate, up, down). El entrenamiento uso aproximadamente 4.200 ejemplos en formato de chat con perdida calculada solo sobre los turnos del asistente, 2 epocas (1.050 pasos), learning rate 1e-4 con scheduler coseno, longitud maxima 1.536 y batch efectivo 8. La perdida de validacion final reportada es 2,96.
+El adaptador emplea rango r=16, alpha=32, dropout 0 y ataca las proyecciones de atencion (q, k, v, o), las proyecciones del modulo de atencion lineal (in_proj_qkv, in_proj_z, out_proj) y las tres proyecciones del MLP (gate, up, down) en las 64 capas del modelo base. Se entreno sobre unas 4.200 conversaciones en formato chat, con perdida calculada solo sobre los turnos del asistente, durante 2 epocas (1.050 pasos) y una perdida de validacion final de 2,96.
 
-Su relevancia es limitada y muy especifica: se publica bajo licencia Apache 2.0, tiene 3 descargas y 2 likes en el momento de la consulta, y esta etiquetado como "not-for-all-audiences". No se han publicado benchmarks, y no hay documentacion publica sobre el modelo base Qwen3.8-27B en la informacion disponible, por lo que muchas especificaciones del modelo completo no pueden confirmarse.
+Su relevancia practica es acotada: se trata de un artefacto de nicho, con 59 descargas y 3 likes en el momento de la consulta, orientado a un caso de uso muy concreto (escritura creativa adulta en chino) y no a tareas generales de razonamiento, codigo o agentes. La licencia Apache 2.0 del adaptador y del modelo base facilita su uso comercial, pero el contenido generado y las politicas de las plataformas de despliegue imponen restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer; el modelo base incluye modulos de atencion lineal (linear_attn) y de atencion completa, lo que sugiere una arquitectura hibrida, aunque la model card no lo confirma |
-| Parametros totales | 27B en el modelo base (el adaptador no declara su propio numero de parametros); repo del adaptador: 0,4 GB |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el entrenamiento uso secuencias de 1.536 tokens como maximo) |
-| Tipos de cuantizacion | no disponible para el adaptador (pesos en fp32); el modelo base no especifica cuantizaciones publicadas |
-| Idiomas soportados | zh (chino) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA en fp32) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8-27B, con modulos de atencion lineal |
+| Parametros totales | Adaptador: no disponible (repo de 0,4 GB en fp32); modelo base: 27 000 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (heredada del modelo base; no especificada) |
+| Tipos de cuantizacion | Pesos del adaptador en fp32; cuantizacion del modelo base no documentada |
+| Idiomas soportados | Chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Rango LoRA | r=16, alpha=32, dropout 0, sin bias |
+| Modulos objetivo | self_attn.{q,k,v,o}_proj, linear_attn.{in_proj_qkv,in_proj_z,out_proj}, mlp.{gate,up,down}_proj en las 64 capas |
+| Datos de entrenamiento | ~4.200 ejemplos en formato chat, perdida solo en turnos del asistente |
+| Hiperparametros | 2 epocas, 1.050 pasos, lr 1e-4 coseno, longitud maxima 1536, batch efectivo 8 |
+| Perdida de validacion final | 2,96 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador sigue el esquema estandar de PEFT: matrices de bajo rango inyectadas en las capas del modelo base con r=16, alpha=32, dropout 0 y sin entrenamiento de sesgos. Los modulos objetivo abarcan las 64 capas del modelo de lenguaje e incluyen proyecciones de atencion completa (self_attn.q_proj, k_proj, v_proj, o_proj), proyecciones de atencion lineal (linear_attn.in_proj_qkv, in_proj_z, out_proj) y las tres proyecciones del MLP (gate_proj, up_proj, down_proj). La presencia de modulos de atencion lineal es coherente con un modelo base de tipo hibrido que combina atencion lineal con atencion completa, pero la model card no detalla la arquitectura del modelo base. El ejemplo de codigo del autor carga el modelo con la clase AutoModelForImageTextToText, lo que apunta a un modelo multimodal de imagen y texto, si bien no se confirma en la documentacion.
+El adaptador se aplica sobre Qwen3.8-27B, un transformer denso de 27 000 millones de parametros que, segun los modulos objetivo declarados, combina capas de atencion estandar (self_attn) con capas de atencion lineal (linear_attn), lo que sugiere una arquitectura hibrida. La model card no detalla la composicion del dataset de preentrenamiento del modelo base ni el numero de tokens utilizados.
 
-El entrenamiento consistio en un SFT de instrucciones en formato chat, con enmascaramiento de la perdida sobre los turnos del usuario (assistant-only loss), aproximadamente 4.200 ejemplos, 2 epocas y 1.050 pasos. Se uso learning rate 1e-4 con decaimiento coseno, batch efectivo 8 y longitud maxima de 1.536 tokens. No se menciona el uso de RLHF, DPO ni ninguna tecnica de alineacion adicional; tampoco se documenta la composicion exacta del dataset ni su procedencia. El unico dato de calidad reportado es la perdida de validacion final de 2,96, sin curva de validacion ni metricas adicionales. Los pesos se almacenan en fp32, lo que preserva precision a costa de duplicar el espacio respecto a un adaptador en bf16.
+El entrenamiento del LoRA consistio en un SFT sobre aproximadamente 4.200 ejemplos en formato de chat, con la perdida enmascarada para computarse unicamente sobre las respuestas del asistente. Se realizaron 2 epocas (1.050 pasos) con tasa de aprendizaje 1e-4 y decaimiento coseno, longitud maxima de secuencia 1.536 y batch efectivo de 8. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El prompt de sistema empleado durante el entrenamiento fija el rol de asistente de ficcion adulta en chino y restringe los personajes a adultos que actuan de forma voluntaria.
 
 ## Capacidades
 
-- Generacion de texto creativo en chino, en concreto ficcion para adultos con contenido sexual explicito, que es el objetivo declarado del ajuste.
-- Escritura narrativa de formato largo y coherente a partir de instrucciones de escritura, incluyendo descripcion de dialogos, acciones y ambientacion.
-- Reduccion de rechazos en el dominio objetivo: el ajuste esta disenado para que el modelo no se niegue a producir este tipo de contenido cuando el prompt lo solicita.
-- Seguimiento de un prompt de sistema concreto, que el autor documenta como parte del entrenamiento.
-- Hereda del modelo base las capacidades generales de generacion, pero no se documenta ninguna evaluacion que confirme su conservacion tras el ajuste.
-- Soporte de la plantilla de chat del modelo base con el parametro enable_thinking desactivado en el ejemplo del autor; no se detalla el comportamiento del modo de razonamiento tras el ajuste.
-- No se documenta soporte de tool calling, function calling, uso de agentes, capacidades multilingues distintas del chino ni procesamiento de vision mas alla de la clase de carga empleada en el ejemplo.
+- Generacion de texto narrativo en chino, orientada a ficcion adulta (18+) con contenido explicito.
+- Escritura creativa multi-turno en formato chat, con coherencia narrativa a lo largo de la conversacion.
+- Seguimiento de instrucciones de escritura (tono, escena, estilo) dentro del dominio para el que fue ajustado.
+- Soporte de la plantilla de chat del modelo base, incluida la opcion de desactivar el modo de razonamiento (enable_thinking=False).
+- Capacidades generales heredadas del modelo base (razonamiento, codigo, matematicas, vision segun el cargador AutoModelForImageTextToText), aunque el ajuste puede degradarlas.
+- Soporte de tool calling y function calling: no documentado para el adaptador.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para el adaptador.
+- Capacidades multilingues: limitadas al chino segun la model card.
 
 ## Casos de uso
 
-- Generacion de ficcion adulta en chino: el adaptador esta entrenado especificamente para producir narrativa explicita coherente a partir de instrucciones de escritura, con un prompt de sistema que fija el marco de personajes adultos.
-- Prototipado de asistentes de escritura creativa sin filtros para autores que trabajan en chino y necesitan borradores rapidos de escenas.
-- Investigacion sobre comportamiento de rechazo y censura en modelos: permite comparar las respuestas del modelo base y del modelo ajustado ante el mismo conjunto de prompts, con el fin de estudiar como el SFT altera las tasas de negativa.
-- Red teaming y evaluacion de seguridad: util para construir conjuntos de prompts adversarios en chino y medir hasta que punto un ajuste de bajo rango puede anular las barreras de seguridad del modelo original.
-- Generacion de datos sinteticos etiquetados para dominios de contenido sensible, siempre que se cumplan los requisitos legales y eticos aplicables.
-- Experimentacion local en hardware de consumo: al ser un adaptador de 0,4 GB, puede cargarse y descargarse sobre distintas bases sin duplicar el almacenamiento del modelo completo.
-- Estudio de transferencia de estilo y tono en chino mediante LoRA de rango bajo, comparando el efecto de r=16 sobre las 64 capas frente a ajustes de mayor rango.
-- Despliegue con multiples adaptadores en un mismo servidor: la integracion con vLLM permite servir el modelo base con varios LoRA intercambiables y aislar este adaptador del resto del trafico.
+- Generacion de ficcion adulta en chino: el adaptador se aplica sobre el modelo base para producir narrativa explicita siguiendo instrucciones de escena, personajes y tono, que es exactamente el dominio de entrenamiento.
+- Escritura creativa asistida por capitulos: con la ventana de contexto del modelo base, el adaptador mantiene continuidad de personajes y tramas en conversaciones largas, aunque la longitud exacta de contexto no esta documentada.
+- Prototipado de personajes conversacionales para narrativa interactiva: el formato chat y el prompt de sistema fijo permiten construir agentes de rol orientados a ficcion para adultos.
+- Investigacion sobre alineacion y filtrado de contenido: sirve como caso de estudio de como un SFT de bajo rango puede eliminar comportamientos de rechazo del modelo base, util para analisis de robustez de salvaguardas.
+- Evaluacion de tecnicas PEFT: el adaptador es un ejemplo reproducible de LoRA r=16 sobre 64 capas con modulos de atencion lineal, util para comparar estrategias de ajuste en arquitecturas hibridas.
+- Despliegue con vLLM multi-LoRA: la model card documenta el servicio con `--enable-lora --max-lora-rank 16`, lo que permite servir el adaptador junto al modelo base y conmutar entre variantes sin duplicar pesos.
+- Ficcion para adultos en plataformas con moderacion propia: solo aplicable en entornos donde el contenido explicito este permitido y se cumplan las obligaciones legales de verificacion de edad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la perdida de validacion final del entrenamiento (2,96), que no es comparable con MMLU, HumanEval, GSM8K ni con ninguna otra evaluacion estandarizada.
-
-| Metrica | Valor | Notas |
-|---|---|---|
-| Perdida de validacion final | 2,96 | Reportada por el autor; sin curva ni conjunto de validacion documentado |
-| MMLU | no disponible | No evaluado |
-| HumanEval | no disponible | No evaluado |
-| GSM8K | no disponible | No evaluado |
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de rendimiento es la perdida de validacion final de 2,96, que no es comparable con metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,4 GB en fp32; requiere el modelo base completo para funcionar.
-- Estimacion para el modelo base de 27B en bf16/fp16: en torno a 54 GB solo de pesos, mas cache KV y activaciones, lo que en la practica exige 64-80 GB de VRAM.
-- Estimacion en cuantizacion de 8 bits: aproximadamente 27 GB de pesos, con 32-40 GB de VRAM recomendados.
-- Estimacion en cuantizacion de 4 bits (GPTQ, AWQ o GGUF Q4): aproximadamente 15-16 GB de pesos, viable en GPUs de consumo con 24 GB.
-- GPUs de consumo: cabe en una RTX 3090 o RTX 4090 (24 GB) solo con cuantizacion de 4 bits; en bf16 no cabe en ninguna GPU de consumo actual.
-- GPUs de datacenter: A100 80 GB, H100 80 GB o dos A100 40 GB para bf16 sin cuantizar.
-- Opciones de despliegue: transformers con peft, vLLM con --enable-lora --max-lora-rank 16, o fusion del adaptador con merge_and_unload y servicio del modelo fusionado.
-- El autor documenta explicitamente la ruta de vLLM: vllm serve Qwen/Qwen3.8-27B --enable-lora --max-lora-rank 16 --lora-modules uncensored=<adaptador>.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- El adaptador por si solo no es inferible: requiere cargar el modelo base Qwen3.8-27B.
+- VRAM estimada para el modelo base en bfloat16: aproximadamente 54 GB solo para pesos, mas cache KV y activaciones; en fp32, unos 108 GB.
+- VRAM estimada con cuantizacion de 8 bits: aproximadamente 27 GB; con 4 bits, aproximadamente 14-16 GB (estimaciones teoricas, no verificadas en la model card).
+- GPU recomendadas para bf16: A100 80 GB, H100 80 GB o multi-GPU con tensor parallelism.
+- GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantizacion agresiva del modelo base; no cabe en bf16 en ninguna GPU de consumo individual.
+- Despliegue: transformers + PEFT (merge_and_unload opcional), vLLM con soporte LoRA (`--enable-lora --max-lora-rank 16`), o servir el modelo fusionado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificables de modelos comparables en la informacion proporcionada. La unica comparacion posible es contra el propio modelo base y contra la alternativa de un ajuste completo.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Uncensored-Chinese-LoRa-adapter | 27B (base) + adaptador LoRA r=16 | no disponible | Sin benchmarks; perdida de validacion 2,96 | apache-2.0 | Hugging Face, 3 descargas, 2 likes |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | no disponible | no disponible | no disponible en la informacion consultada |
-| Otros adaptadores LoRA de ajuste en chino sobre modelos Qwen | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.8-27B-Uncensored-Chinese-LoRA | 27 000 M (base) + LoRA r=16 | No disponible | Adaptador LoRA SFT | Apache 2.0 | Hugging Face, 59 descargas |
+| Qwen/Qwen3.8-27B (base) | 27 000 M | No disponible | Modelo completo | No disponible en la informacion | Hugging Face |
+| Alternativas de ficcion adulta en chino | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de informacion sobre otros adaptadores o modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el repositorio esta etiquetado como "not-for-all-audiences" y el autor advierte de que las salidas pueden contener contenido sexual explicito. No es apto para menores ni para entornos no controlados.
-- Riesgo legal y de politica de uso: el despliegue publico de este adaptador puede infringir las politicas de las plataformas de servicio, los terminos de uso del modelo base y la legislacion aplicable en distintas jurisdicciones.
-- Sesgos: no se documenta ninguna evaluacion de sesgos. El ajuste con unos 4.200 ejemplos de un unico dominio puede amplificar sesgos presentes en el modelo base y en el dataset de entrenamiento, cuya composicion no se detalla.
-- Alucinacion: no hay evaluacion de factualidad. Un ajuste de este tipo puede degradar la fidelidad factual del modelo base en tareas que no sean de ficcion.
-- Degradacion de capacidades generales: no se aporta ninguna evaluacion que confirme que el adaptador conserva el rendimiento del modelo base en razonamiento, codigo o matematicas tras el SFT.
-- Idioma: el adaptador esta entrenado y etiquetado unicamente para chino (zh). Se desconoce su comportamiento en otros idiomas y es probable que degrade el rendimiento multilingue del modelo base.
-- Contexto: no se dispone de informacion sobre la ventana de contexto soportada. El entrenamiento uso secuencias de como maximo 1.536 tokens, por lo que el comportamiento mas alla de esa longitud no esta validado.
-- Licencia: el adaptador se publica como apache-2.0, pero la licencia del modelo base no se detalla en la informacion disponible; es necesario verificar las condiciones del modelo base antes de cualquier uso comercial.
-- Trazabilidad: el repositorio tiene 3 descargas y 2 likes, sin historial de evaluaciones independientes. El unico punto de contacto son dos direcciones de correo, y no se documenta la procedencia del dataset.
-- Formato: los pesos estan en fp32, lo que implica que la fusion con el modelo base debe gestionarse con cuidado para no aumentar innecesariamente el uso de memoria.
+- Contenido explicito: el adaptador esta disenado para generar material sexual adulto; su uso exige verificacion de edad y cumplimiento normativo en la jurisdiccion de despliegue.
+- Etiqueta not-for-all-audiences: el repositorio esta marcado como no apto para todas las audiencias, lo que puede limitar su visibilidad y su uso en plataformas con politicas restrictivas.
+- Sesgos: el entrenamiento con ~4.200 ejemplos en chino puede introducir sesgos de estilo, genero y representacion propios del dataset, no documentados por el autor.
+- Alucinacion: como cualquier modelo generativo, puede producir contenido factualmente incorrecto; en ficcion el riesgo afecta a coherencia interna y continuidad narrativa.
+- Degradacion de capacidades generales: el SFT especializado puede reducir el rendimiento en razonamiento, codigo y matematicas respecto al modelo base.
+- Cobertura linguistica: la model card declara unicamente chino; el comportamiento en castellano u otros idiomas no esta garantizado.
+- Contexto: la longitud de contexto del modelo base no se especifica en la ficha, por lo que no puede planificarse su uso en conversaciones muy largas sin verificacion previa.
+- Dependencia del modelo base: el adaptador no funciona de forma autonoma y su calidad depende de la version exacta de Qwen3.8-27B cargada.
+- Licencia: Apache 2.0 permite uso comercial, pero no exime del cumplimiento de las politicas de contenido de los proveedores de inferencia ni de la legislacion aplicable.
+- Perdida de validacion de 2,96: valor relativamente alto que sugiere margen de mejora en la fidelidad al dominio; no se aportan metricas cualitativas.
+- Fecha de creacion futura (2026-09-26) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vurtnesaerdna/Qwen3.8-27B-Uncensored-Chinese-LoRa-adapter
+- Hugging Face: https://huggingface.co/vurtnesaerdna/Qwen3.8-27B-Uncensored-Chinese-LoRa-adapter
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Listado de modelos LoRA en Hugging Face: https://huggingface.co/models?sort=modified&search=lora
-- Listado de modelos de generacion de texto: https://huggingface.co/models?pipeline_tag=text-generation&p=1&sort=created
-- Contacto indicado por el autor: jiang_501@hotmail.com, vurtnesaerdna@gmail.com
+- Contacto del autor: jiang_501@hotmail.com, vurtnesaerdna@gmail.com

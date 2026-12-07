@@ -2,100 +2,100 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-CatTrellis es una cuantización extrema del modelo DeepSeek-V4.1-Flash-1017 (763B parámetros, 384 expertos enrutados) publicada por el usuario casperhansen mediante la herramienta CatTrellis. El resultado son pesos comprimidos a entre 1,76 y 2,25 bits por peso, lo que reduce un checkpoint original de cientos de gigabytes a ficheros de entre 309 y 340 GiB, manteniendo una divergencia KL baja respecto a la referencia FP8/FP4. Es relevante porque demuestra que es posible servir un modelo de escala 763B con calidad aceptable en un nodo de 8 GPU H200, algo impensable con cuantizaciones de 4 bits convencionales.
+DeepSeek-V4.1-Flash-1017-CatTrellis es una cuantizacion del modelo DeepSeek-V4.1-Flash-1017, desarrollado originalmente por DeepSeek y cuantizado por el usuario casperhansen mediante la herramienta CatTrellis (parte del proyecto DwarfTree). El modelo base cuenta con 763.000 millones de parametros y una arquitectura de mezcla de expertos (MoE) con 384 expertos enrutados; esta version comprime los pesos a regimenes de aproximadamente 1,76, 2,05 y 2,25 bits por peso (bpw) mediante una asignacion de tasas mixtas guiada por sensibilidad.
 
-La técnica combina códigos trellis con asignación de bits mixta guiada por sensibilidad, inicialización YAQA block-LDLQ bilateral, reconstrucción de ventana deslizante y destilación KL de extremo a extremo contra el modelo original. Cada tamaño se distribuye en su propia rama del repositorio, e incluye un drafter de decodificación especulativa DSpark cuantizado y una torre de visión de 6 bits. La licencia es MIT, lo que facilita el uso comercial, aunque el modelo base hereda las limitaciones propias de DeepSeek-V4.1-Flash.
+El objetivo del modelo es hacer viable el despliegue de un modelo de 763B parametros en infraestructura de 8 GPUs manteniendo un rendimiento cercano al BF16 original. Segun la model card, la variante de 2,05 bpw ocupa 327,4 GiB en disco y conserva un Top-1 del 86,78% respecto al modelo sin cuantizar, con una divergencia KL media de 0,1454 sobre 295.000 posiciones. Se sirve de forma nativa en vLLM 0.34.0 con paralelismo de expertos y un drafter especulativo DSpark incluido.
 
-El paquete está pensado para servirse nativamente con vLLM y paralelismo de expertos, no para uso en GPU de consumo. Su público objetivo son equipos de infraestructura que necesitan desplegar un MoE de gran escala en clústeres con memoria limitada por GPU.
+Es relevante porque demuestra que la cuantizacion extrema (por debajo de 3 bits por peso) combinada con destilacion on-policy puede preservar capacidades agenticas complejas, como lo indican los resultados en Terminal-Bench 4.1 y AutomationBench v1.0.6. La licencia MIT heredada del modelo base facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (modelo base DeepSeek-V4.1-Flash-1017) |
-| Parámetros totales | 763B (modelo base) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 1,76 bpw; 2,05 bpw; 2,25 bpw (trellis con asignación mixta de bits) |
+| Arquitectura | Mezcla de expertos (MoE), transformer; 384 expertos enrutados |
+| Parametros totales | 763.000 millones (modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 512K tokens (usado en evaluaciones) |
+| Tipos de cuantizacion | CatTrellis trellis a 1,76 bpw, 2,05 bpw y 2,25 bpw (ramas separadas) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors cuantizados servidos con vLLM (ramas `1.76bpw`, `2.05bpw`, `2.25bpw`) |
+| Formato de pesos | Pesos cuantizados trellis servidos en vLLM (no safetensors/GGUF estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 763B parámetros y 384 expertos enrutados. La cuantización CatTrellis aplica códigos trellis sobre las capas lineales del decodificador, con una asignación de tasa de bits guiada por la sensibilidad de cada capa, inicialización YAQA mediante descomposición block-LDLQ de dos lados, reconstrucción con ventana deslizante y destilación KL de extremo a extremo contra el checkpoint FP8/FP4 original. Las puertas del router se almacenan en FP32 (32 bits), y la cabeza de salida se cuenta dentro del bpw de capa en el motor exllamav3.
+El modelo base es un transformer de mezcla de expertos con 763.000 millones de parametros y 384 expertos enrutados. La cuantizacion CatTrellis aplica una asignacion de tasas mixtas guiada por sensibilidad, inicializacion block-LDLQ bilateral YAQA, reconstruccion con ventana deslizante, una etapa 2 de destilacion KL extremo a extremo con calibracion de parada estacionaria y una etapa 2.5 de destilacion on-policy (OPD) offline iterativa suave con KL forward y codigos trellis congelados.
 
-Cada exportación incorpora además un drafter DSpark cuantizado para decodificación especulativa (activo por defecto, con 5 tokens especulados) y una torre de visión de 6 bits. El tamaño de fichero indicado incluye las tablas engram y la torre de visión. Los pesos se sirven nativamente en vLLM con paralelismo de expertos y tensor-parallel; la primera arrancada compila los kernels de serving para la GPU concreta y las siguientes los cargan de caché.
+Ademas, el paquete incluye un drafter especulativo DSpark (5 tokens especulativos) y una torre de vision cuantizada a 6 bits. El modelo se sirve nativamente en vLLM 0.34.0 con paralelismo de expertos y paralelismo tensorial de 8 vias.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con el modelo base DeepSeek-V4.1-Flash-1017.
-- Procesamiento de visión gracias a la torre de visión de 6 bits incluida en cada exportación.
-- Decodificación especulativa integrada mediante el drafter DSpark (5 tokens especulados, activado por defecto).
-- Servicio con paralelismo de expertos y tensor-parallel en vLLM.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada (depende del modelo base).
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con modo de esfuerzo de razonamiento configurable (evaluado a esfuerzo `max`, valor 100).
+- Capacidades agenticas multi-paso, evaluadas en Terminal-Bench 4.1 y AutomationBench v1.0.6.
+- Ejecucion de tareas de terminal y automatizacion con agentes tipo `claude-code` y `mini-swe-agent`.
+- Capacidades de vision gracias a la torre de vision cuantizada a 6 bits incluida.
+- Decodificacion especulativa mediante el drafter DSpark incluido (5 tokens especulativos).
+- Contexto largo de hasta 512K tokens.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 763B en un nodo de 8 GPU H200: la variante 2,25 bpw ocupa 340 GiB y se sirve con `--tensor-parallel-size 8 --enable-expert-parallel`, lo que permite operar el modelo en un único nodo de alta memoria.
-- Inferencia con latencia reducida mediante decodificación especulativa: el drafter DSpark incluido alcanza una longitud media de aceptación de 3,53 tokens sobre 5 especulados en la variante 2,25 bpw, lo que amortiza el coste por token generado.
-- Evaluación de cuantizaciones extremas en investigación: las tres ramas permiten comparar calidad (KLD de 0,0472 a 0,0871) frente a ExLlamaV3 y GGUF GSQ-RCO sobre la misma traza de qbench.
-- Pipelines multimodales con restricciones de memoria: la torre de visión de 6 bits permite procesar imágenes sin cargar un checkpoint de visión en precisión completa.
-- Entornos con requisitos de licencia permisiva: la licencia MIT del artefacto facilita su integración en productos comerciales, sujeto a las condiciones del modelo base.
-- Servicio por API interna con vLLM: el comando de serving documentado permite levantar un endpoint compatible con la API de OpenAI sobre la rama elegida.
-- Reproducción de benchmarks de cuantización: los scripts de `examples/deepseek-v41-flash/` y `tools/dense_reference.py` permiten reconstruir la referencia densa y validar la KLD.
+- Automatizacion de tareas de terminal en produccion: el modelo puede ejecutar flujos de trabajo agenticos sobre entornos de linea de comandos, respaldado por su resultado del 30,21% en Terminal-Bench 4.1 con `claude-code`, lo que lo hace adecuado para pipelines de CI/CD y operaciones automatizadas.
+- Automatizacion de procesos empresariales: con un 55,67% en AutomationBench v1.0.6 sobre 600 tareas, puede gestionar flujos de trabajo estructurados y tareas repetitivas de negocio.
+- Analisis de documentos largos: su ventana de 512K tokens permite procesar repositorios completos, expedientes o corpus extensos en una sola pasada.
+- Agentes de investigacion cientifica: evaluado en Terminal-Bench-Science 0.1 con `mini-swe-agent`, adecuado para tareas de experimentacion y analisis automatizado.
+- Despliegue en infraestructura de 8 GPUs: la variante de 2,05 bpw (327,4 GiB) permite servir un modelo de 763B en un nodo de 8 GPUs con paralelismo tensorial, reduciendo el coste frente a BF16.
+- Tareas multimodales con vision: la torre de vision a 6 bits permite procesamiento de imagenes junto con texto en flujos agenticos.
+- Razonamiento de alta intensidad: el modo de esfuerzo `max` permite configurar el modelo para tareas que requieren cadenas de razonamiento extensas.
 
 ## Benchmarks y rendimiento
 
-Resultados de qbench (KL media por token frente a la referencia FP8/FP4; suelo de ruido 0,00209; PPL de referencia 1,5628):
+Evaluaciones a esfuerzo de razonamiento `max` (100), contexto de 512K, temperatura 1,0 y top_p 0,95.
 
-| Modelo | bpw | KLD media | KLD p90 | PPL |
-|---|---|---|---|---|
-| ExLlamaV3 1.68 bpw | 1,703 | 0,1860 | 0,4640 | 1,8855 |
-| GGUF GSQ-RCO IQ1_M | 1,737 | 0,2420 | 0,6223 | 2,0079 |
-| CatTrellis 1.76 bpw | 1,756 | 0,0871 | 0,2153 | 1,7129 |
-| GGUF GSQ-RCO IQ2_XXS | 1,991 | 0,1882 | 0,4698 | 1,8968 |
-| CatTrellis 2.05 bpw | 2,046 | 0,0603 | 0,1437 | 1,6657 |
-| ExLlamaV3 2.25 bpw | 2,208 | 0,0787 | 0,1824 | 1,6879 |
-| GGUF GSQ-RCO IQ2_XS | 2,238 | 0,1229 | 0,2928 | 1,7715 |
+| Metrica | 2,05 bpw | BF16 (referencia) |
+|---|---:|---:|
+| Ficheros (GiB) | 327,4 | no disponible |
+| KL media (295K posiciones) | 0,1454 | — |
+| Top-1 | 86,78% | — |
+| Tier-1 esfuerzo max 16K Runaway | 28,1% | 28,1% |
+| Tier-1 esfuerzo max 16K Loop | 6,25% | no disponible |
+| Terminal-Bench 4.1 (`claude-code`, 3x) | 30,21% (58/192) | no disponible |
+| AutomationBench v1.0.6 (600 tareas) | 55,67% (334/600) | no disponible |
+| Terminal-Bench-Science 0.1 (`mini-swe-agent`, 3x) | en ejecucion | no disponible |
 
-Mejora relativa frente a ExLlamaV3 a igual bpw: -37% (2,25 bpw), -42% (2,05 bpw) y -49% (1,76 bpw) en KLD media. Aceptación media del drafter DSpark en 8x H200: 3,53 (2,25 bpw), 2,75 sobre muestra corta (2,05 bpw) y 3,22 (1,76 bpw), con 5 tokens especulados.
+Las ramas de 1,76 bpw y 2,25 bpw estan en cola y sin resultados publicados.
 
 ## Requisitos de hardware
 
-- VRAM: 340 GiB (2,25 bpw), 327 GiB (2,05 bpw) y 309 GiB (1,76 bpw), según el tamaño de fichero del repositorio.
-- GPU recomendadas: 8x H200 (configuración verificada por el autor); se requiere un nodo con memoria agregada suficiente para el tamaño de la rama elegida más el drafter y la torre de visión.
-- GPU de consumo: no cabe en ninguna GPU consumer; el modelo base es de 763B parámetros y el artefacto mínimo ocupa 309 GiB.
-- Despliegue: vLLM con `cattrellis[serve]` (Python 3.12), `--tensor-parallel-size 8 --enable-expert-parallel` y `--speculative-config` apuntando a la rama elegida; también admite copia local con `hf download` y serving sin flag de drafter.
-- Latencia y throughput: no disponibles; la primera arrancada compila kernels (varios minutos) y las posteriores cargan de caché.
+- VRAM estimada: la variante de 2,05 bpw ocupa 327,4 GiB en disco; el despliegue requiere un nodo de 8 GPUs con paralelismo tensorial de 8 vias y paralelismo de expertos.
+- GPU recomendadas: nodos de 8 GPUs de alta capacidad (tipo H100 o superior) para alojar los 327,4 GiB de pesos mas el drafter especulativo y la torre de vision.
+- No cabe en GPU de consumo: 327,4 GiB superan con creces la VRAM de cualquier GPU consumer.
+- Opciones de despliegue: vLLM 0.34.0 con el paquete `cattrellis[serve]` instalado desde el repositorio DwarfTree (rama `tiered-nvme`); el comando de servicio usa `--tensor-parallel-size 8 --enable-expert-parallel` y configuracion especulativa DSpark con 5 tokens.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | bpw | KLD media | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CatTrellis 2.25 bpw | 763B | 2,246 | 0,0472 | MIT | Hugging Face, rama `2.25bpw` |
-| ExLlamaV3 2.25 bpw | 763B | 2,208 | 0,0787 | no disponible | Hugging Face (turboderp) |
-| GGUF GSQ-RCO IQ2_XS | 763B | 2,238 | 0,1229 | no disponible | Hugging Face (IST-DASLab) |
-| CatTrellis 1.76 bpw | 763B | 1,756 | 0,0871 | MIT | Hugging Face, rama `1.76bpw` |
-| GGUF GSQ-RCO IQ1_M | 763B | 1,737 | 0,2420 | no disponible | Hugging Face (IST-DASLab) |
+| DeepSeek-V4.1-Flash-1017-CatTrellis (2,05 bpw) | 763B | 512K | Trellis 2,05 bpw | MIT | Hugging Face, vLLM |
+| DeepSeek-V4.1-Flash-1017 (base) | 763B | no disponible | BF16 | MIT | Hugging Face |
+| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks de modelos alternativos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1,76–2,25 bpw introduce degradación medible: KLD media de 0,0472 a 0,0871 frente al suelo de ruido de 0,00209.
-- El drafter DSpark falla al cargar en versiones de CatTrellis anteriores a su corrección de serving; en ese caso hay que servir con `--speculative-config '{}'`.
-- Si se sirve desde el repositorio remoto sin `--speculative-config`, vLLM resuelve el drafter desde `main`, que no contiene pesos; es necesario apuntar a la rama o usar copia local.
-- El modelo base puede presentar sesgos y alucinaciones; la cuantización agresiva puede amplificarlos en tareas de razonamiento largo.
-- Idiomas soportados y longitud de contexto no documentados en la información disponible; conviene verificar la model card del modelo base.
-- La licencia MIT del artefacto no exime de comprobar las condiciones del modelo base DeepSeek-V4.1-Flash-1017 para uso comercial.
-- Requiere hardware de clase H200 en nodo de 8 GPU; no es desplegable en estaciones de trabajo ni GPU consumer.
-- El repositorio tiene 5 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- La cuantizacion a 2,05 bpw introduce una divergencia respecto al BF16: KL media de 0,1454 y Top-1 del 86,78%, por lo que no es una replica exacta del modelo original.
+- Las ramas de 1,76 bpw y 2,25 bpw no tienen resultados publicados; su calidad es desconocida.
+- El modelo requiere hardware especializado (nodo de 8 GPUs) y una version concreta de vLLM (0.34.0) con el paquete `cattrellis[serve]`, lo que limita su portabilidad.
+- No se especifican los idiomas soportados ni sesgos conocidos en la informacion disponible.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada.
+- El modelo esta disenado para modo de razonamiento intensivo (esfuerzo `max`), lo que puede incrementar coste y latencia en produccion.
+- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base DeepSeek-V4.1-Flash-1017 antes de uso comercial.
+- El pipeline no esta especificado en Hugging Face y el numero de descargas es bajo (81), lo que sugiere poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/casperhansen/DeepSeek-V4.1-Flash-1017-CatTrellis
+- Modelo en Hugging Face: https://huggingface.co/casperhansen/DeepSeek-V4.1-Flash-1017-CatTrellis
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Repositorio CatTrellis: https://github.com/casper-hansen/CatTrellis
-- Recetas de ejemplo: https://github.com/casper-hansen/CatTrellis/tree/main/examples/deepseek-v41-flash
-- qbench de ExLlamaV3: https://github.com/turboderp-org/exllamav3/tree/master/eval
-- Cuantización ExLlamaV3 de referencia: https://huggingface.co/turboderp/DeepSeek-V4.1-Flash-1017-exl3
+- Repositorio DwarfTree (herramienta CatTrellis): https://github.com/casper-hansen/DwarfTree
+- Resultados de evaluacion: https://huggingface.co/datasets/casperhansen/CatTrellis-eval-results

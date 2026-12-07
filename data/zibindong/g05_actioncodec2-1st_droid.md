@@ -2,64 +2,63 @@
 
 ## Resumen
 
-G05_ActionCodec2-1st_DROID es una política de visión-lenguaje-acción (VLA) para robótica, desarrollada por ZibinDong. Se trata de un fine-tuning del modelo base OpenGalaxea/G05 sobre el conjunto de datos DROID, empleando el tokenizador de acciones ActionCodec2-1st (variante "Paper edition" de 5 mm con un presupuesto de 4096 tokens por perfil). El modelo resuelve el problema de convertir observaciones visuales y una instrucción en lenguaje natural en secuencias de acciones de control para un robot manipulador.
+G05_ActionCodec2-1st_DROID es una política visión-lenguaje-acción (VLA) para robótica, publicada por ZibinDong y derivada del modelo base OpenGalaxea/G05 mediante ajuste fino sobre el conjunto de datos DROID. Su particularidad es que emplea ActionCodec2-1st, un tokenizador de acciones en streaming presentado en el paper ActionCodec2 (arXiv:2611.15490), que convierte las acciones continuas del robot en tokens discretos y permite tratarlas como una secuencia de lenguaje. El checkpoint incorpora el tokenizador de acciones, los activos ajustados y el tokenizador de texto, de modo que la inferencia funciona de forma totalmente offline sin depender del checkpoint base G0.5.
 
-El checkpoint es autocontenido: incluye su tokenizador de acciones, los assets ajustados y el tokenizador de texto, de modo que la inferencia funciona sin conexión una vez descargado el repositorio completo, sin necesidad del checkpoint base G0.5 ni de otro repositorio de tokenizadores. Con aproximadamente 2.225 millones de parámetros y un tamaño de repositorio de 8,9 GB, es un modelo de escala moderada orientado a despliegue en robótica real.
+El modelo tiene 2.225.423.168 parámetros y un repositorio de 8,9 GB en formato safetensors. Está pensado para control robótico de manipulación: recibe imágenes de dos cámaras (exterior izquierda y muñeca izquierda) a 256 × 256, una instrucción en lenguaje natural, un estado de 8 valores (siete posiciones articulares más el estado de la pinza) y devuelve secuencias de acciones en espacio `delta_joint` a 15 Hz, con 15 acciones ejecutadas antes de replanificar.
 
-Es relevante ahora porque demuestra la aplicación del paradigma de tokenización de acciones (ActionCodec2) sobre un backbone VLA preentrenado, con un contrato de inferencia documentado y reproducible (frecuencia de control de 15 Hz, espacio de acciones delta_joint, dos cámaras). Su licencia no comercial limita, no obstante, su uso en producción comercial.
+Su relevancia radica en que demuestra un enfoque de tokenización de acciones de alta resolución (5 mm en la edición Paper, con un presupuesto de 4096 tokens por perfil) aplicado a un benchmark real de manipulación como DROID, lo que facilita integrar políticas robóticas en pilas de inferencia basadas en transformers. La licencia es restrictiva (G0.5 Community License, solo uso no comercial), lo que limita su adopción en producción.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en OpenGalaxea/G05 con tokenizador de acciones ActionCodec2-1st |
-| Parametros totales | 2.225.423.168 |
-| Parametros activos | no disponible |
+| Arquitectura | Vision-language-action (VLA) basada en OpenGalaxea/G05, con tokenizador de acciones ActionCodec2-1st |
+| Parámetros totales | 2.225.423.168 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | G0.5 Community License (g05-community), no comercial; assets ActionCodec2 bajo Apache-2.0; tokenizador de texto Qwen3.5 bajo su propia licencia |
+| Licencia | G0.5 Community License (other; no comercial) |
 | Formato de pesos | safetensors |
-| Tamaño del repositorio | 8,9 GB |
-| Pipeline | robotics |
-| Modelo base | OpenGalaxea/G05 (finetune) |
-| Resolución de imagen | 256 × 256 |
-| Cámaras | observation.images.exterior_1_left, observation.images.wrist_left |
-| Forma de acción devuelta | (15, 8) |
+
+Otros datos de la configuración de inferencia:
+
+| Ajuste | Valor |
+|---|---|
+| Cámaras, en orden | `observation.images.exterior_1_left`, `observation.images.wrist_left` |
+| Tamaño de imagen del modelo | 256 × 256 |
+| Forma de acción devuelta | `(15, 8)` |
 | Frecuencia de control | 15 Hz |
-| Espacio de acciones | delta_joint |
+| Espacio de acción | `delta_joint` |
 | Acciones antes de replanificar | 15 |
-| Estado observado | 8 valores en bruto (7 posiciones articulares + estado del gripper) |
+| Estado observado | 8 valores en bruto (7 posiciones articulares + pinza) |
+| Tokenizador de acciones | `paper-o1-5mm-4k-2bin-1p2ms` (edición Paper, 5 mm, 4096 tokens por perfil) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una política VLA derivada de OpenGalaxea/G05, un backbone de visión-lenguaje sobre el que se acopla un tokenizador de acciones ActionCodec2. El tokenizador empleado es `paper-o1-5mm-4k-2bin-1p2ms`, la variante "Paper edition" de 5 mm descrita en el artículo de ActionCodec2, con un presupuesto de 4096 tokens por perfil. El modelo procesa imágenes RGB de dos cámaras (exterior izquierda y muñeca izquierda), una instrucción de tarea en texto y un estado observado de 8 valores, y genera secuencias de acciones en el espacio delta_joint.
+El modelo parte de OpenGalaxea/G05, un VLA multimodal, y se ajusta fino sobre DROID con el tokenizador de acciones ActionCodec2-1st. La innovación central es ActionCodec2, un tokenizador de acciones en streaming que discretiza las trayectorias continuas del robot en tokens con una resolución de 5 mm en la edición Paper y un presupuesto de 4096 tokens por perfil, con configuración `2bin` y `1p2ms`. Esto permite que la política genere acciones como secuencias de tokens, aprovechando las capacidades de modelado secuencial de un transformer multimodal.
 
-El entrenamiento consiste en un fine-tuning del modelo base G0.5 sobre el dataset DROID. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni sobre si se aplicaron técnicas de RLHF o DPO. El checkpoint incorpora el vocabulario de acciones empaquetado, que está ligado a los pesos entrenados: no debe sustituirse por el de la edición Extended, retrenada tras un proceso adicional de limpieza y filtrado de los datos de preentrenamiento. La inferencia se ha verificado con Python 3.12, PyTorch 2.7.1 y Transformers 5.14.1, y el paquete `actioncodec2[cuda]` añade Liger y Flash Linear Attention.
+El checkpoint incluye los activos del tokenizador, los pesos ajustados y el tokenizador de texto, de modo que no requiere el checkpoint base ni otro repositorio de tokenizadores para inferir. La model card no detalla el número de tokens de entrenamiento, la composición del dataset DROID empleada ni si hubo RLHF o DPO; esa información no está disponible. La inferencia se ha verificado con Python 3.12, PyTorch 2.7.1 y Transformers 5.14.1, y el paquete `actioncodec2[cuda]` añade Liger y Flash Linear Attention.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera trayectorias de acción en espacio delta_joint a partir de observaciones visuales y una instrucción de tarea.
-- Percepción visual multi-cámara: consume dos flujos RGB (exterior y muñeca) redimensionados a 256 × 256.
-- Comprensión de instrucciones en lenguaje natural para especificar la tarea a ejecutar.
-- Predicción de secuencias de acción con horizonte de 15 pasos antes de replanificar, a 15 Hz.
-- Integración del estado propioceptivo del robot (7 posiciones articulares + gripper) como entrada.
-- Tokenización de acciones mediante ActionCodec2, con vocabulario empaquetado y ligado a los pesos.
-- Inferencia offline autocontenida tras la descarga del repositorio completo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión general o audio: no disponible.
+- Control robótico de manipulación a partir de observaciones visuales y una instrucción en lenguaje natural.
+- Procesamiento multimodal de dos cámaras RGB (exterior y muñeca) redimensionadas a 256 × 256.
+- Generación de secuencias de acciones en espacio `delta_joint`, con forma `(15, 8)` y frecuencia de 15 Hz.
+- Ejecución de 15 acciones antes de replanificar, lo que reduce la frecuencia de inferencia del modelo.
+- Condicionamiento por estado observado de 8 valores (posiciones articulares y pinza).
+- Inferencia offline autónoma gracias al empaquetado del tokenizador de acciones y del tokenizador de texto.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Manipulación robótica de pick-and-place: el modelo recibe las imágenes de las cámaras exterior y de muñeca junto con la instrucción "pick up the object" y el estado articular, y devuelve 15 acciones delta_joint que el robot ejecuta antes de replanificar, aprovechando la frecuencia de control de 15 Hz.
-- Investigación en políticas VLA sobre DROID: sirve como checkpoint de referencia para reproducir y comparar experimentos de fine-tuning sobre el dataset DROID con el tokenizador ActionCodec2-1st.
-- Evaluación de tokenizadores de acciones: al incorporar el vocabulario `paper-o1-5mm-4k-2bin-1p2ms`, permite estudiar el efecto del presupuesto de 4096 tokens por perfil en la precisión de las trayectorias generadas.
-- Despliegue en entornos de laboratorio sin conectividad: al ser autocontenido (tokenizador de acciones, assets y tokenizador de texto incluidos), la inferencia funciona offline, adecuada para robots en instalaciones aisladas.
-- Prototipado de control de brazos manipuladores con dos cámaras: el contrato de inferencia documentado (forma de acción (15, 8), estado de 8 valores) facilita la integración en stacks de control existentes mediante los clientes de evaluación del archivo fuente.
-- Benchmarking reproducible: los clientes de evaluación incluidos en el archivo fuente realizan la conversión de acciones específica de cada benchmark, lo que permite comparar el modelo frente a otras políticas sobre las mismas métricas.
-- Formación y docencia en robótica: el ejemplo de inferencia con entradas sintéticas permite verificar la interfaz de carga y predicción sin necesidad de hardware robótico.
+- Manipulación robótica en laboratorio: el modelo recibe imágenes de las cámaras exterior y de muñeca más una instrucción como "pick up the object" y devuelve una secuencia de 15 acciones `delta_joint` a 15 Hz, adecuada para tareas de recogida y colocación en entornos controlados.
+- Investigación en tokenización de acciones: sirve para reproducir y evaluar el enfoque ActionCodec2-1st sobre DROID, comparando la edición Paper (5 mm, 4096 tokens) con otras configuraciones del tokenizador.
+- Evaluación de políticas VLA en benchmarks: el archivo fuente incluye clientes de evaluación con la conversión de acciones específica del benchmark, lo que permite medir el rendimiento en DROID de forma estandarizada.
+- Prototipado de pilas de control con replanificación: al ejecutar 15 acciones antes de volver a inferir, encaja en bucles de control que priorizan estabilidad sobre reactividad máxima.
+- Integración en pipelines de robótica con PyTorch y Transformers: la API `load_policy` y `policy.predict` facilita incorporar la política en código Python 3.12 existente con soporte CUDA.
+- Despliegue en entornos aislados: al incluir tokenizadores y pesos, puede ejecutarse sin conexión tras descargar el repositorio completo, útil en laboratorios con redes restringidas.
+- Docencia y experimentación con VLA: el ejemplo de inferencia con entradas sintéticas permite verificar la interfaz antes de conectar hardware real.
 
 ## Benchmarks y rendimiento
 
@@ -67,41 +66,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 2.225 millones de parámetros en safetensors, los pesos ocupan aproximadamente 4,5 GB en FP16, a lo que hay que sumar el tokenizador de acciones, los assets ajustados y las activaciones.
-- GPU recomendadas: no disponible; la model card solo exige una GPU compatible con CUDA para el ejemplo de inferencia.
-- ¿Cabe en GPU de consumo? No confirmado en la información disponible; por tamaño de pesos (unos 4,5 GB en FP16) sería viable en GPUs de consumo con suficiente VRAM, pero no se documenta oficialmente.
-- Opciones de despliegue: paquete `actioncodec2[cuda]` (con Liger y Flash Linear Attention) mediante `actioncodec2.vla.runtime.load_policy`; se admite pasar un directorio descargado o fijar una revisión del Hub.
-- Requisitos de software: Python 3.12 o superior, compilador C++17, PyTorch 2.7.1 y Transformers 5.14.1 (versiones verificadas).
-- Latencia y throughput: no disponible; únicamente se documenta la frecuencia de control de 15 Hz y la ejecución de 15 acciones antes de replanificar.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 2,23 mil millones de parámetros, una estimación orientativa en FP16 ronda los 4,5 GB de pesos, pero no está confirmada por el autor.
+- GPU recomendadas: no disponibles; la model card solo exige una GPU con soporte CUDA.
+- ¿Cabe en GPU de consumo? No confirmado; por tamaño de parámetros sería plausible en GPUs con al menos 8 GB de VRAM en FP16, pero no hay validación publicada.
+- Opciones de despliegue: paquete `actioncodec2[cuda]` (v0.1.0) con `load_policy` y `policy.predict`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la frecuencia de control es de 15 Hz y se ejecutan 15 acciones antes de replanificar, pero no se publican cifras de latencia por inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| G05_ActionCodec2-1st_DROID | 2.225 M | no disponible | VLA robótica (DROID) | G0.5 Community (no comercial) | Hugging Face |
-| OpenGalaxea/G05 (base) | no disponible | no disponible | VLA robótica | G0.5 Community | Hugging Face |
-| ActionCodec2 (tokenizador) | no disponible | no disponible | Tokenización de acciones | Apache-2.0 (assets) | Hugging Face (ZibinDong/ActionCodec2) |
+| G05_ActionCodec2-1st_DROID | 2,23 B | no disponible | VLA robótica (DROID) | G0.5 Community (no comercial) | Hugging Face |
+| OpenGalaxea/G05 (base) | no disponible | no disponible | VLA robótica | no disponible | Hugging Face |
+| Otros VLA de manipulación | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: la G0.5 Community License no concede derechos de despliegue comercial; cualquier uso en producción comercial está prohibido.
-- El vocabulario de acciones está ligado a los pesos entrenados; sustituirlo por el de la edición Extended u otro tokenizador invalida el modelo.
-- El modelo está especializado en el dataset DROID y en el espacio de acciones delta_joint con dos cámaras concretas; su generalización a otras morfologías, configuraciones de cámara o espacios de acción no está documentada.
-- Solo se ha verificado con versiones concretas de software (Python 3.12, PyTorch 2.7.1, Transformers 5.14.1); otras combinaciones pueden fallar.
-- No se documentan sesgos conocidos, tasas de alucinación ni cobertura idiomática; los idiomas soportados figuran como no disponibles.
-- El ejemplo de inferencia de la model card usa entradas sintéticas y solo verifica la interfaz; para control real es necesario proporcionar observaciones actuales y realizar la conversión de acciones específica del benchmark.
-- El modelo requiere `trust_remote_code=True` para la carga, lo que implica ejecutar código del repositorio.
-- Los assets ActionCodec2 empaquetados están bajo Apache-2.0 y el tokenizador de texto Qwen3.5 bajo su propia licencia, con condiciones separadas de la licencia principal.
+- Licencia G0.5 Community: uso no comercial, sin derechos de despliegue comercial; revisar LICENSE y NOTICE antes de cualquier uso.
+- El tokenizador de acciones está acoplado a los pesos: los identificadores de token dependen de los pesos entrenados, por lo que no debe sustituirse por otra versión del vocabulario.
+- La edición Extended del tokenizador se reentrenó con datos más limpios y ofrece mayor precisión y opciones de vocabulario, pero no es compatible con este checkpoint.
+- Específico para DROID y para el espacio de acción `delta_joint` con 8 dimensiones de estado; no es un modelo de propósito general.
+- Requiere exactamente dos cámaras en el orden indicado y un estado de 8 valores en bruto; un orden incorrecto o valores mal normalizados degradan el control.
+- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe; la instrucción de tarea se procesa con el tokenizador de texto incluido, pero no hay evaluación publicada.
+- No hay datos publicados de benchmarks, latencia ni requisitos mínimos de VRAM, lo que dificulta planificar un despliegue en producción.
+- Verificado solo con Python 3.12, PyTorch 2.7.1 y Transformers 5.14.1; otras combinaciones no están validadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZibinDong/G05_ActionCodec2-1st_DROID
+- Hugging Face: https://huggingface.co/ZibinDong/G05_ActionCodec2-1st_DROID
 - Modelo base: https://huggingface.co/OpenGalaxea/G05
-- Repositorio del tokenizador ActionCodec2: https://huggingface.co/ZibinDong/ActionCodec2
-- Archivo fuente del paquete (v0.1.0): https://huggingface.co/ZibinDong/ActionCodec2/resolve/v0.1.0/actioncodec2-0.1.0.tar.gz
-- Configuración de la política: https://huggingface.co/ZibinDong/G05_ActionCodec2-1st_DROID/blob/main/policy_config.json
-- Licencia: https://huggingface.co/ZibinDong/G05_ActionCodec2-1st_DROID/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/ZibinDong/G05_ActionCodec2-1st_DROID/blob/main/NOTICE
-- Licencia del tokenizador de texto Qwen3.5: https://huggingface.co/ZibinDong/G05_ActionCodec2-1st_DROID/blob/main/LICENSE_QWEN3_5.txt
+- Paper ActionCodec2: https://huggingface.co/papers/2611.15490
+- arXiv: https://arxiv.org/abs/2611.15490
+- Página del proyecto: https://zibindong.github.io/actioncodec2-page/
+- Código: https://github.com/ZibinDong/actioncodec2
+- Paquete actioncodec2 v0.1.0: https://huggingface.co/ZibinDong/ActionCodec2/resolve/v0.1.0/actioncodec2-0.1.0.tar.gz

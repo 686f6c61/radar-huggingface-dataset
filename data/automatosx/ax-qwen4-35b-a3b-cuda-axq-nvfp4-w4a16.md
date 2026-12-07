@@ -2,91 +2,96 @@
 
 ## Resumen
 
-AX-Qwen4-35B-A3B-CUDA-AXQ-NVFP4-W4A16 es una conversión cuantizada del modelo multimodal Qwen4-35B-A3B, publicada por AutomatosX bajo el paraguas de su herramienta AX Quant. El modelo base es un transformer de tipo Mixture of Experts (MoE) desarrollado por Qwen, con 35.000 millones de parámetros nominales (aunque el recuento real de safetensors asciende a 56.823.261.843 parámetros, incluyendo el codificador de visión, las tablas PLE y los tensores MTP integrados). La conversión aplica cuantización NVFP4 (4 bits) a los pesos de los expertos enrutados y mantiene las activaciones en 16 bits (W4A16).
+AX-Qwen4-35B-A3B-CUDA-AXQ-NVFP4-W4A16 es una conversión cuantizada de Qwen4-35B-A3B realizada por AutomatosX bajo su pipeline propio AX Quant, orientada a inferencia en CUDA con SGLang. El modelo base es un transformer MoE multimodal (pipeline image-text-to-text) de Qwen, y esta versión empaqueta los expertos enrutados de sus 40 capas MoE en NVFP4 con activaciones de 16 bits (esquema W4A16), manteniendo en precisión original el codificador de visión, las tablas PLE y los tensores MTP integrados.
 
-El objetivo de esta release es ofrecer una variante del modelo base optimizada para inferencia en GPUs CUDA con SGLang, reduciendo la huella de memoria de los 40 bloques MoE mediante empaquetado NVFP4 de los expertos enrutados. Cada experto comparte una escala global entre las proyecciones gate y up. La model card indica que los 1.386 tensores preservados fueron verificados byte a byte contra el fuente original, incluyendo el codificador de visión, las tablas PLE y los tensores MTP integrados.
+La relevancia de esta ficha es doble. Por un lado, muestra una ruta concreta para reducir el coste de memoria de un MoE de gran tamaño en hardware Blackwell mediante FP4 empaquetado y `compressed-tensors`. Por otro, el autor documenta explícitamente que se trata de una *release* experimental de desarrollo: la verificación se limita a tres prompts cortos de 32 tokens con decodificación especulativa DFlash2, sin métricas de throughput, precisión de tareas, contexto largo ni visión.
 
-Se trata de una release experimental de desarrollo: la propia model card advierte que no se reclama throughput, precisión de tarea, contexto largo, MTP nativo ni capacidades de visión verificadas. El modelo está pensado para probar la pila de cuantización AXQ combinada con decodificación especulativa DFlash2 sobre hardware Blackwell, no como un artefacto listo para producción.
+Conviene subrayar que el dato de parámetros de safetensors (56.823.261.843) no coincide con la nomenclatura "35B-A3B" del nombre ni con el `base_model` declarado. La model card no aclara esta discrepancia, por lo que se recoge tal cual y se marca como no verificada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
-| Parámetros totales | 56.823.261.843 (recuento real de safetensors; nominal 35B-A3B) |
-| Parámetros activos | 3B (según denominación A3B del modelo base) |
-| Longitud de contexto | no disponible (el ejemplo de la model card usa `--context-length 1024`) |
-| Tipos de cuantización | NVFP4 en pesos de expertos MoE (W4A16), activaciones 16 bits |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), librería sglang |
+| Arquitectura | Transformer MoE multimodal (tag `qwen4_moe`), 40 capas MoE con expertos enrutados; incluye codificador de visión, tablas PLE y tensores MTP integrados |
+| Parametros totales | 56.823.261.843 según safetensors del repo; la nomenclatura del nombre indica 35B, discrepancia no aclarada en la model card |
+| Parametros activos | 3B según la nomenclatura "A3B" del nombre; no confirmado en la model card |
+| Longitud de contexto | No disponible como spec del modelo; el ejemplo de lanzamiento usa `--context-length 1024` |
+| Tipos de cuantizacion | NVFP4 W4A16 en expertos enrutados (4 bits pesos, 16 bits activaciones); resto de tensores preservados del original; tag `8-bit` en Hugging Face |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con `compressed-tensors`; pensado para SGLang |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas de mezcla de expertos, del que esta conversión preserva el codificador de visión, las tablas PLE y los tensores MTP integrados. La conversión AXQ aplica empaquetado NVFP4 a los expertos enrutados de las 40 capas MoE, con activaciones en 16 bits y una escala global compartida por las proyecciones gate y up de cada experto. Los 1.386 tensores preservados se verificaron byte a byte contra el commit fijado del modelo base (`849378c8db0d4537b7c6731738147378729d8920`).
+El modelo base es un MoE multimodal de Qwen con 40 capas MoE. Esta conversión no reentrena: aplica cuantización post-entrenamiento sobre los pesos originales fijados a un commit concreto del repositorio de Qwen. Los expertos enrutados se empaquetan en NVFP4 y las proyecciones `gate` y `up` de cada experto comparten una escala global. El autor afirma que los 1.386 tensores preservados se verificaron byte a byte contra la fuente, incluyendo el codificador de visión, las tablas PLE y los tensores MTP integrados.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si el modelo base empleó RLHF o DPO. La innovación técnica de esta release es la combinación de cuantización NVFP4 con decodificación especulativa DFlash2, usando un drafter BF16 publicado por separado (RadixArk) cuyas embeddings de destino, LM head y tokenizer provienen de este repositorio. La model card no documenta el proceso de calibración de escalas ni detalles del pipeline AXQ más allá del empaquetado.
+La innovación práctica de esta release es la integración con decodificación especulativa DFlash2 mediante un drafter BF16 publicado por separado (RadixArk). El drafter reutiliza el embedding objetivo, la LM head y el tokenizer de este repositorio. No se documentan datos de entrenamiento, composición del dataset ni fases de RLHF o DPO, ya que se trata de una conversión de pesos y no de un modelo entrenado desde cero.
 
 ## Capacidades
 
-- Generación de texto multimodal (pipeline image-text-to-text), aunque la model card no verifica capacidades de visión en esta conversión.
-- Generación de texto autoregresiva con decodificación especulativa DFlash2 (drafter BF16 separado).
-- Tensores MTP integrados (multi-token prediction), aunque la model card no reclama MTP nativo funcional.
-- Codificador de visión preservado en los pesos.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo thinking: no disponible en la información proporcionada.
+- Generación de texto multilingüe heredada del modelo base Qwen4-35B-A3B (idiomas concretos no documentados en esta ficha).
+- Procesamiento image-text-to-text según el `pipeline_tag` del repositorio, con codificador de visión preservado en precisión original.
+- Razonamiento y generación de código: en la prueba del autor se generaron continuaciones para un prompt de Python.
+- Aritmética y conocimiento factual: verificados en los prompts de aritmética y capital de país de la prueba DFlash2.
+- Decodificación especulativa con DFlash2 y verificación por bloques (`--speculative-use-block-verification`).
+- Soporte de tensores MTP integrados (multi-token prediction), aunque el autor declara explícitamente que no reclama funcionamiento nativo de MTP.
+- Tool calling, function calling, agentes y modos de razonamiento extendido: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Evaluación de la pila de cuantización AXQ: probar la conversión NVFP4 W4A16 sobre un MoE de 40 capas en SGLang y comparar la fidelidad de los tensores contra el modelo base, usando la verificación byte a byte como referencia.
-- Investigación en decodificación especulativa DFlash2: medir la divergencia entre generación directa y asistida con el drafter RadixArk, dado que la model card documenta divergencia de tokens a partir del token 16 en un prompt de Python.
-- Pruebas de despliegue en hardware Blackwell: validar el arranque de SGLang con `--mem-fraction-static 0.90` en una RTX PRO 6000 Blackwell Server Edition y ajustar parámetros de memoria.
-- Benchmarking de precisión de cuantización: comparar las continuaciones greedy del modelo cuantizado frente al BF16 original en prompts cortos para estimar la degradación introducida por NVFP4.
-- Prototipado de pipelines multimodales: aprovechar el codificador de visión preservado para experimentos de image-text-to-text, teniendo en cuenta que la model card no verifica esta capacidad.
-- Desarrollo de infraestructura de serving: usar la configuración de SGLang documentada (radix cache desactivada, CUDA graphs de decode y prefill desactivados) como punto de partida para perfilar latencia y memoria.
+- Evaluación de cuantización FP4 en hardware Blackwell: desplegar el modelo en una RTX PRO 6000 Blackwell con SGLang para medir la degradación real de calidad frente al BF16 original en tareas concretas antes de adoptar NVFP4 en producción.
+- Investigación en decodificación especulativa: usar el par target NVFP4 más drafter DFlash2 BF16 para estudiar la divergencia entre generación directa y asistida, que el autor documenta como no determinada.
+- Prototipado de asistentes multimodales en local: al preservar el codificador de visión, sirve para experimentar con entradas imagen-texto en una sola GPU profesional sin recurrir a clústeres multi-GPU.
+- Servicio de generación de texto de baja concurrencia: la configuración de referencia (`--max-running-requests 1`, `--mem-fraction-static 0.90`) encaja en entornos de un solo usuario o demos internas, no en serving de alta concurrencia.
+- Base para pipelines de cuantización propios: el esquema de escalas compartidas por experto y la verificación byte a byte sirven como referencia para reproducir el pipeline AX Quant sobre otros MoE.
+- Pruebas de regresión de tokenizers y embeddings: al reutilizar el tokenizer y la LM head del target en el drafter, se puede validar la coherencia de IDs de token entre modelos asistidos y directos en pipelines de CI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta una prueba cualitativa: con tres prompts cortos de texto y un límite de 32 tokens generados, la generación directa y la asistida con DFlash2 coincidieron en los IDs de token para los prompts de aritmética y capital, y divergieron en el token 16 de 32 para el prompt de Python (continuación directa: "Here's a simple Python function"; asistida: "Here's a simple and clean implementation"). No se reclama throughput ni precisión de tarea.
+No se han publicado resultados de benchmarks en la informacion disponible. La única evidencia empírica de la model card es una comparación cualitativa en una NVIDIA RTX PRO 6000 Blackwell Server Edition con tres prompts cortos y límite de 32 tokens generados:
+
+| Prompt | Resultado directo vs. DFlash2 |
+|---|---|
+| Aritmética | IDs de token coincidentes |
+| Capital de país | IDs de token coincidentes |
+| Función Python | Divergencia en el token 16 de 32 ("Here's a simple Python function" frente a "Here's a simple and clean implementation") |
+
+El autor no aporta throughput, latencia, precisión de tareas ni resultados de contexto largo. Los contadores por prompt están en `cuda_dflash2_check.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 67,4 GB en safetensors; con `--mem-fraction-static 0.90` la model card apunta a GPUs de gran capacidad. No se proporciona una estimación de VRAM de inferencia desglosada.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell Server Edition (única GPU verificada en la model card). No se documentan pruebas en A100, H100 ni RTX 4090.
-- ¿Cabe en GPU de consumo? No hay datos que lo confirmen; el tamaño del repo (67,4 GB) y la configuración de memoria sugieren que no cabe en GPUs de consumo convencionales.
-- Opciones de despliegue: SGLang (librería declarada), con el contenedor `lmsysorg/sglang@sha256:1a2931d9cb1e2815cc08b05b9c92a83a0e319ccf9519514dc31ccb2affc8165f`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card declara explícitamente que no se reclama throughput.
+- VRAM estimada: el repo pesa 67,4 GB; con overhead de KV cache y buffers de SGLang, se necesita una GPU con al menos 80 GB para la configuración de referencia (`--mem-fraction-static 0.90`).
+- GPU validadas: NVIDIA RTX PRO 6000 Blackwell Server Edition (una unidad, según la prueba del autor). No se documentan pruebas en A100, H100 ni RTX 4090.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB con esta configuración; el soporte NVFP4 requiere además arquitectura Blackwell para aprovechar el formato.
+- Despliegue: SGLang con la imagen pública del contenedor Qwen4 (`lmsysorg/sglang`, manifiesto amd64 fijado). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AX-Qwen4-35B-A3B-CUDA-AXQ-NVFP4-W4A16 | 56,8B reales (3B activos) | no disponible | NVFP4 W4A16 | apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B nominal | no disponible | BF16 (presumible) | apache-2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | no disponible | no disponible | BF16 | no disponible | Hugging Face |
+| AX-Qwen4-35B-A3B NVFP4 W4A16 (este) | 56,8B según safetensors | No disponible (ejemplo a 1024) | NVFP4 W4A16 | Apache 2.0 | Hugging Face, SGLang |
+| Qwen/Qwen4-35B-A3B (base) | 35B según nomenclatura | No disponible | BF16 original | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | No disponible (drafter BF16) | No disponible | BF16 | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Release experimental de desarrollo: la model card indica explícitamente que no se reclama throughput, precisión de tarea, contexto largo, MTP nativo ni visión.
-- Divergencia directa/asistida: la decodificación especulativa DFlash2 no garantiza identidad exacta de tokens respecto a la generación directa; se documentó divergencia en el token 16 de 32 en un prompt de Python, con causa no determinada.
-- Contexto de prueba muy limitado: el ejemplo de arranque usa `--context-length 1024`, lo que no valida comportamiento en contextos largos.
-- Configuración restrictiva: `--max-running-requests 1`, radix cache desactivada y CUDA graphs de decode y prefill desactivados; el rendimiento en serving concurrente no está caracterizado.
-- Idiomas soportados no documentados; riesgo de comportamiento degradado fuera de los idiomas del modelo base.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; sin benchmarks no puede estimarse.
-- Licencia apache-2.0 permite uso comercial, pero al ser una conversión experimental sin validación de precisión, su idoneidad para producción no está respaldada.
-- Dependencia de un drafter externo (RadixArk) con revisión fijada; cambios en ese repositorio pueden romper la configuración.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni validación independiente.
+- Release experimental de desarrollo: el propio autor declara que no se reclama throughput, precisión de tareas, contexto largo, MTP nativo ni visión, pese a preservar el codificador visual.
+- Divergencia no explicada entre generación directa y asistida con DFlash2 en el prompt de código; no se garantiza identidad exacta de tokens.
+- Discrepancia entre el nombre "35B-A3B", el número de parámetros de safetensors (56,8B) y el tag `8-bit` frente al esquema W4A16 declarado; conviene verificar antes de dimensionar infraestructura.
+- Contexto de ejemplo de solo 1024 tokens: no hay evidencia de comportamiento en ventanas largas.
+- Idiomas soportados no documentados; el rendimiento multilingüe heredado del base no está verificado en esta conversión.
+- Riesgo de alucinación y sesgos del modelo base no evaluados en esta versión cuantizada.
+- Dependencia de una imagen de contenedor SGLang concreta y de un drafter externo fijado por revisión; la reproducibilidad depende de esos artefactos.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de evaluaciones de calidad hace recomendable una validación propia antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-CUDA-AXQ-NVFP4-W4A16
+- Repositorio Hugging Face: https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-CUDA-AXQ-NVFP4-W4A16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Commit fijado del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Revisión fijada del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
 - Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Commit fijado del drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
+- Revisión fijada del drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
 - Contenedor SGLang de referencia: `lmsysorg/sglang@sha256:1a2931d9cb1e2815cc08b05b9c92a83a0e319ccf9519514dc31ccb2affc8165f`

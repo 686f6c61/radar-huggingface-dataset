@@ -2,50 +2,53 @@
 
 ## Resumen
 
-Jurema-7B-LGPD-ONNX-transformersjs-S1S2 es una distribucion derivada del modelo Jurema-7B (Jurema-br/Jurema-7B), un transformer de 7.000 millones de parametros basado en la arquitectura Qwen2. El autor de esta version, eduardoworrel, la publica en formato ONNX con cuantizacion int4 y la empaqueta para su uso con transformers.js, lo que permite ejecutar inferencia en navegador o en entornos JavaScript/Node sin backend Python. El modelo esta orientado a tareas relacionadas con la Ley General de Proteccion de Datos brasilena (LGPD), incluyendo clasificacion de texto y generacion conversacional en portugues e ingles.
+Jurema-7B-LGPD-ONNX-transformersjs-S1S2 es una distribucion cuantizada y empaquetada para el ecosistema Transformers.js del modelo base Jurema-br/Jurema-7B, un transformer de 7.000 millones de parametros construido sobre la arquitectura Qwen2. La publica el usuario eduardoworrel y anade una capa de clasificacion orientada a decisiones tipadas ("typed decisions") y a la evaluacion de privacidad conforme a la LGPD brasilena, articulada en torno a un esquema de doble sistema (system-1 / system-2) con una cabeza de decision dedicada.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra un patron de despliegue edge-friendly (ONNX + int4 + transformers.js) para un modelo de 7B, algo poco habitual en ese tamano. Por otro lado, el repositorio esta marcado como gated (acceso restringido), lo que condiciona su uso en produccion. El nombre incluye el sufijo S1S2 y la libreria declarada es s1s2, un detalle que sugiere una etapa de entrenamiento o adaptacion especifica no documentada en la informacion disponible.
+El interes practico del artefacto esta en su formato: pesos ONNX en cuantizacion int4 pensados para ejecutarse en el navegador o en Node mediante Transformers.js, lo que permite desplegar un modelo conversacional de 7B con requisitos de memoria contenidos sin infraestructura de GPU dedicada. El repositorio ocupa 4,8 GB y esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-No se dispone de datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset ni los resultados de benchmarks de esta version. La informacion se limita a metadatos de Hugging Face y a los tags del repositorio.
+La ficha se elabora a partir exclusivamente de la informacion publica del repositorio. No se dispone de model card detallada, datos de entrenamiento ni resultados de evaluacion, por lo que varios apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2, segun tag `qwen2`) |
-| Parametros totales | 7B (heredado del nombre y del modelo base Jurema-7B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer decoder-only basada en Qwen2, con cabeza de decision adicional para el esquema dual system-1/system-2 |
+| Parametros totales | 7.000 millones (heredados del modelo base Jurema-br/Jurema-7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (ONNX) |
+| Tipos de cuantizacion | int4 (pesos ONNX); el repositorio no documenta otras variantes |
 | Idiomas soportados | portugues (pt), ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (cuantizado int4), compatible con transformers.js |
+| Formato de pesos | ONNX (optimizado para Transformers.js) |
+| Tamano del repositorio | 4,8 GB |
+| Pipeline | text-generation (con soporte declarado de text-classification) |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Jurema-7B emplea una arquitectura transformer decoder-only de la familia Qwen2, con 7.000 millones de parametros. Esta distribucion concreta no modifica la arquitectura: aplica cuantizacion int4 y exporta los pesos a ONNX para su ejecucion con transformers.js. El tag `s1s2` y la libreria declarada `s1s2` apuntan a una fase de adaptacion o pipeline especifico, pero no se detalla en la informacion disponible en que consiste ni que datos se usaron.
+El modelo base es un transformer decoder-only de la familia Qwen2 con 7.000 millones de parametros. Sobre esa base, esta distribucion incorpora un esquema de doble sistema: un modo "system-1" orientado a respuestas rapidas y reactivas, y un modo "system-2" orientado a razonamiento deliberado, junto con una cabeza de decision que produce salidas tipadas (typed decisions). El pipeline declara tanto text-generation como text-classification, lo que sugiere que la cabeza de decision se emplea para clasificar o enrutar la respuesta. No se dispone de detalle tecnico sobre como se entrena esa cabeza ni sobre si el modelo base fue ajustado para ello.
 
-No se han publicado en la informacion proporcionada datos sobre volumen de tokens de entrenamiento, composicion del corpus, uso de RLHF/DPO ni innovaciones tecnicas del modelo base. El sufijo LGPD del nombre sugiere un ajuste orientado a clasificacion y conversacion sobre proteccion de datos, pero no hay documentacion que lo confirme.
+No hay informacion publica sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones de decodificacion. El autor referencia el identificador arXiv:2611.15302, pero no se ha podido verificar su contenido a partir de la informacion disponible. La cuantizacion a int4 y la exportacion a ONNX constituyen el trabajo de ingenieria principal de este repositorio.
 
 ## Capacidades
 
 - Generacion de texto conversacional en portugues e ingles.
-- Clasificacion de texto (tag `text-classification`), presumiblemente orientada a categorias relacionadas con LGPD.
-- Razonamiento multi-turno en formato chat (tag `conversational`).
-- Ejecucion en navegador y entornos JavaScript mediante transformers.js y ONNX.
-- Inferencia con cuantizacion int4 para reducir huella de memoria.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible.
-- Vision, audio o thinking mode: no disponible.
+- Clasificacion de texto y produccion de decisiones tipadas mediante la cabeza de decision.
+- Esquema de doble sistema: modo rapido (system-1) y modo deliberativo (system-2).
+- Evaluacion de privacidad y cumplimiento orientada a la LGPD brasilena, segun los tags del repositorio.
+- Ejecucion en navegador y en Node via Transformers.js sobre pesos ONNX int4.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Clasificacion de textos legales y politicas de privacidad: el tag `text-classification` y el enfoque LGPD permiten usar el modelo para etiquetar fragmentos de documentos en portugues segun categorias de cumplimiento, ejecutandolo en el navegador con transformers.js.
-- Asistente conversacional sobre proteccion de datos: el modelo puede mantener dialogos multi-turno en portugues para resolver dudas sobre la LGPD, con la ventaja de que la inferencia int4 en ONNX reduce los requisitos de infraestructura.
-- Despliegue edge en aplicaciones web: al estar exportado a ONNX e integrado con transformers.js, puede ejecutarse del lado del cliente sin enviar datos a un servidor, lo que encaja con requisitos de privacidad.
-- Prototipado rapido en JavaScript/Node: equipos que no trabajan en Python pueden integrar el modelo en pipelines JS para generacion de texto y clasificacion sin montar un stack de inferencia Python.
-- Filtrado y triaje de solicitudes de datos personales: clasificacion de tickets o correos entrantes en portugues para detectar peticiones sujetas a LGPD antes de derivarlas a un flujo humano.
-- Generacion de resumenes de documentos de privacidad: el modelo puede condensar avisos de privacidad y politicas en portugues, aunque la calidad depende de la cuantizacion int4 y del contexto real soportado (no documentado).
+- Clasificacion de solicitudes con fines de privacidad: la cabeza de decision y el tag LGPD permiten usar el modelo para etiquetar textos o flujos de datos segun categorias de cumplimiento, aprovechando la salida tipada en lugar de texto libre.
+- Asistente conversacional en el navegador: al estar empaquetado en ONNX int4 para Transformers.js, puede integrarse en una aplicacion web que ejecute inferencia local sin enviar datos a un servidor, lo que encaja con escenarios sensibles a la privacidad.
+- Enrutamiento rapido frente a razonamiento profundo: el esquema system-1/system-2 permite decidir por consulta si se responde de forma inmediata o se activa un modo deliberativo, util en sistemas de atencion con presupuesto de latencia variable.
+- Prototipado de clasificadores en portuguess: para equipos que trabajan en pt, el modelo ofrece una base de 7B ya adaptada al idioma para tareas de clasificacion y generacion sin necesidad de GPU en el cliente.
+- Filtrado y moderacion de contenido en aplicaciones Node: la variante Transformers.js permite incorporar el modelo en un backend JavaScript para preclasificar textos antes de procesos mas costosos.
+- Demostraciones y evaluacion offline: el formato ONNX y el tamano contenido del repositorio facilitan desplegar demos reproducibles en entornos sin infraestructura de servidores GPU.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 4,8 GB, coherente con pesos int4 de un modelo de 7B; se estima un consumo en torno a 4-6 GB de memoria al cargar los pesos, sin contar overhead del runtime.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, una GPU consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070) seria el minimo razonable para int4.
-- Cabe en GPU consumer: probablemente si, en modelos con 8 GB o mas de VRAM, dado el tamano del repo (4,8 GB).
-- Opciones de despliegue: transformers.js (objetivo declarado), ONNX Runtime; vLLM, llama.cpp, Ollama y TGI no estan confirmados para este formato ONNX int4.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma oficial; con pesos int4 y 7B de parametros, el peso del modelo ronda los 4-5 GB, por lo que la inferencia requiere del orden de 5-8 GB de memoria sumando overhead de activaciones y contexto.
+- GPU recomendadas: no especificadas por el autor. Por tamano, cabria esperar ejecucion en GPU consumer con 8 GB o mas, aunque no esta confirmado.
+- Cabe en GPU consumer: probablemente en tarjetas de 8 GB o superiores con la cuantizacion int4, sin dato oficial.
+- Opciones de despliegue: Transformers.js (navegador y Node) es el destino declarado; ONNX Runtime como runtime subyacente. vLLM, llama.cpp, Ollama o TGI no estan documentados para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jurema-7B-LGPD-ONNX-transformersjs-S1S2 | 7B | no disponible | ONNX int4 | CC-BY-4.0 | Gated, orientado a LGPD, ejecutable en JS |
-| Jurema-br/Jurema-7B (base) | 7B | no disponible | safetensors (presumible) | no disponible | Modelo original sin cuantizar |
-| Qwen2-7B (familia base) | 7B | no disponible | safetensors, GGUF | no disponible | Arquitectura de referencia |
+| Jurema-7B-LGPD-ONNX-transformersjs-S1S2 | 7B | no disponible | ONNX int4 | CC-BY-4.0 | Esquema dual system-1/system-2, orientado a LGPD, ejecutable en navegador |
+| Jurema-br/Jurema-7B (base) | 7B | no disponible | safetensors | no disponible | Modelo original sin la capa de decision ni la cuantizacion ONNX |
+| Qwen2-7B | 7B | 32.768 tokens (referencia de la familia Qwen2) | safetensors, GGUF | Apache-2.0 (referencia de la familia Qwen2) | Arquitectura de origen; sin adaptacion al portugues ni capa LGPD |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+Los datos de la familia Qwen2 se incluyen como referencia arquitectonica; no se ha verificado que el modelo base herede exactamente esa configuracion de contexto ni esa licencia.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede bloquear automatizaciones y despliegues en CI.
-- La cuantizacion int4 puede degradar la calidad de generacion y clasificacion respecto al modelo base en safetensors.
-- No hay documentacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad del modelo base ni de esta adaptacion.
-- Riesgo de alucinacion inherente a los modelos generativos de 7B, especialmente en dominio legal, donde los errores tienen consecuencias.
-- Idiomas limitados a portugues e ingles; no se garantiza un rendimiento adecuado en castellano.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero conviene verificar las condiciones adicionales del acceso gated y del modelo base.
-- El tag `arxiv:2611.15302` no se ha podido verificar en la informacion disponible; no se debe citar como referencia sin comprobacion.
-- Despliegue en transformers.js limitado por el contexto real soportado, que no esta documentado.
+- Acceso restringido: es necesario aceptar condiciones en Hugging Face; no es descargable de forma anonima.
+- Documentacion escasa: no hay model card con detalles de entrenamiento, evaluacion ni limitaciones declaradas por el autor.
+- Idiomas limitados a portugues e ingles; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a un modelo generativo de 7B sin datos de evaluacion publicados.
+- La cuantizacion int4 puede degradar la calidad respecto al modelo base en tareas de razonamiento o clasificacion fina.
+- La referencia arXiv:2611.15302 no se ha podido verificar; conviene contrastarla antes de citarla.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero debe revisarse la licencia del modelo base Jurema-br/Jurema-7B, que no se detalla en la informacion disponible.
+- El tag LGPD no implica certificacion legal; el uso para cumplimiento normativo requiere validacion por parte de un responsable juridico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eduardoworrel/Jurema-7B-LGPD-ONNX-transformersjs-S1S2
+- Repositorio Hugging Face: https://huggingface.co/eduardoworrel/Jurema-7B-LGPD-ONNX-transformersjs-S1S2
 - Modelo base: https://huggingface.co/Jurema-br/Jurema-7B
-- Referencia arXiv citada en tags: arxiv:2611.15302 (no verificada)
+- Referencia arXiv citada en los tags: https://arxiv.org/abs/2611.15302 (no verificada)
+- Transformers.js: https://github.com/huggingface/transformers.js
+- ONNX Runtime: https://onnxruntime.ai

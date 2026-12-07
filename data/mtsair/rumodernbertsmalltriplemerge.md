@@ -2,89 +2,141 @@
 
 ## Resumen
 
-RuModernBertSmallTripleMerge es un modelo de lenguaje de tipo encoder desarrollado por MTSAIR, derivado de la familia ModernBERT y distribuido bajo licencia Apache 2.0. Se trata de un modelo pequeno, con 34.409.920 parametros (aproximadamente 34,4 millones), orientado a tareas de comprension del lenguaje y a la generacion de representaciones contextuales para texto en ingles y ruso. Su nombre sugiere una fusion ("triple merge") de tres variantes del modelo, una tecnica habitual para combinar pesos entrenados por separado y consolidar capacidades sin reentrenamiento completo.
+RuModernBertSmallTripleMerge es un codificador ModernBERT compacto para ruso e inglés desarrollado por MTS AI (MTSAIR). Se obtiene mediante la fusión por media aritmética de tres ramas de post-entrenamiento inicializadas desde RuModernBertSmall, todas ellas entrenadas sobre diálogos del corpus ruso de ZeroAgency. El resultado es un encoder bidireccional puro de 34,4 millones de parámetros con la misma arquitectura y tokenizador que el checkpoint de partida, pensado como backbone para clasificación de texto, etiquetado de tokens, ranking y extracción de representaciones contextuales.
 
-El modelo resulta relevante por su tamano reducido y su ventana de contexto potencialmente amplia (caracteristica de la arquitectura ModernBERT), lo que lo hace adecuado para despliegues con recursos limitados, clasificacion de texto, recuperacion de informacion y tareas de embedding. No obstante, la model card publicada es extremadamente escasa: solo incluye la licencia y los idiomas, sin descripcion de arquitectura, datos de entrenamiento ni resultados de evaluacion.
+El modelo no genera texto ni responde instrucciones: es un `ModernBertModel` que devuelve estados ocultos por token. Su relevancia radica en que explora una técnica de post-entrenamiento (una "desviación" por language modeling causal seguida de retorno a atención bidireccional, junto con objetivos auxiliares de recuperación de continuaciones y detección de spans inyectados) que mejora ligeramente la accuracy media en RussianSuperGLUE respecto al Small original, a costa de un pequeño retroceso en las representaciones congeladas medidas por Encodechka.
 
-La informacion disponible no permite confirmar detalles clave como la longitud de contexto efectiva, el proceso exacto de fusion de pesos ni el rendimiento en benchmarks. Cualquier evaluacion en produccion deberia acompanarse de pruebas propias, dado que el repositorio no incluye documentacion tecnica adicional ni pipeline declarado.
+Con 21 capas, tamaño oculto 320, 8 cabezas de atención y un vocabulario de 50.368 tokens, el modelo está configurado para hasta 8.192 tokens de secuencia, aunque la etapa de destilación del modelo original solo usó secuencias de hasta 2.048 tokens. Se distribuye en safetensors FP32 bajo licencia Apache 2.0, con un tamaño de repositorio de 0,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, segun tags del repositorio) |
+| Arquitectura | ModernBertModel (encoder transformer bidireccional) |
 | Parametros totales | 34.409.920 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens configurados; entrenamiento del modelo base con secuencias de hasta 2.048 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP32 Safetensors) |
 | Idiomas soportados | en, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (FP32) |
+| Capas transformer | 21 |
+| Tamano oculto | 320 |
+| Tamano intermedio | 480 |
+| Cabezas de atencion | 8 |
+| Vocabulario | 50.368 tokens |
+| Pipeline | feature-extraction |
+| Libreria | transformers (config exportada con Transformers 5.24.1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta como `modernbert`, lo que lo situa en la familia ModernBERT, una arquitectura de encoder transformer que incorpora mejoras como rotary positional embeddings (RoPE), atencion con alternancia entre mecanismos locales y globales, y capas de normalizacion y activacion optimizadas para eficiencia. El sufijo "Small" indica una variante compacta, coherente con los 34,4 millones de parametros registrados en los safetensors.
+La arquitectura es un encoder ModernBERT estándar: 21 capas transformer con atención bidireccional, tamaño oculto 320, capa intermedia de 480 y 8 cabezas de atención. ModernBERT incorpora mejoras de eficiencia respecto a BERT clásico (rotary positional embeddings, atención con flash attention y alternancia de capas globales/locales), aunque la model card no detalla la configuración concreta de estas variantes para este checkpoint. El modelo parte de RuModernBertSmall, que a su vez es una destilación del modelo Base de MTS AI.
 
-El termino "TripleMerge" sugiere que los pesos se obtuvieron mediante la fusion de tres modelos, probablemente variantes del mismo backbone entrenadas con distintos datos o hiperparametros. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO (poco habitual en encoders) ni el metodo exacto de fusion (por ejemplo, model souping, SLERP o concatenacion de capas). Tampoco se documentan innovaciones tecnicas adicionales mas alla de las inherentes a ModernBERT.
+El post-entrenamiento se realizó sobre diálogos del dataset ZeroAgency/ru-big-russian-dataset con tres ramas independientes. La rama CLM50 promedia dos checkpoints: uno entrenado con language modeling causal sobre 90 millones de tokens objetivo de respuestas del asistente y otro que vuelve a atención bidireccional y hace unos 10 millones de tokens de MLM sobre texto natural. La rama Future-CLS usa la representación `[CLS]` del contexto para que un encoder auxiliar recupere una continuación fuertemente enmascarada mientras el encoder principal aprende con MLM; el encoder auxiliar se descarta tras el entrenamiento. La rama Span injection combina MLM con la detección de un span sustituido por un fragmento de otro diálogo y la localización de sus límites. La fusión final promedia las tres ramas con el mismo peso, dando lugar a un único encoder bidireccional con la misma arquitectura y tokenizador que el checkpoint inicial.
+
+El trabajo está respaldado por el paper "A Causal Language Modeling Detour Improves Encoder Continued Pretraining" (arXiv:2605.12438) y se apoya en la arquitectura descrita en el paper de ModernBERT (arXiv:2412.13663).
 
 ## Capacidades
 
-- Generacion de representaciones contextuales para texto en ingles y ruso (modelo encoder, no generativo por defecto).
-- Clasificacion de texto, analisis de sentimiento y deteccion de topicos mediante cabezas de clasificacion anadidas.
-- Extraccion de embeddings para busqueda semantica y recuperacion de informacion.
-- Reconocimiento de entidades nombradas (NER) y etiquetado de secuencias.
-- Respuesta a preguntas extractiva (question answering) sobre pasajes de texto.
-- Soporte multilingue limitado a ingles y ruso.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo de instrucciones).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Extracción de características: genera estados ocultos contextuales por token y embeddings de frase mediante pooling (el ejemplo de la model card usa mean pooling sobre tokens no de padding).
+- Clasificación de texto supervisada: sirve como backbone para añadir una cabeza de clasificación y hacer fine-tuning por tarea.
+- Etiquetado de tokens (token classification): adecuado para NER, POS tagging y tareas similares tras añadir la cabeza correspondiente.
+- Ranking y recuperación: puede usarse como punto de partida para entrenar un modelo de retrieval, aunque requiere validar el pooling y la calidad de ranking en datos propios.
+- Experimentos con características congeladas: expone representaciones directamente utilizables sin fine-tuning.
+- Multilingüe limitado a ruso e inglés, con entrenamiento adicional sobre datos rusos de diálogo.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo causal de generación.
+- No incluye cabeza de predicción de tokens enmascarados ni de etiquetas en la release; solo contiene los pesos del encoder.
 
 ## Casos de uso
 
-- Busqueda semantica en corpus bilingues ingles-ruso: el modelo puede generar embeddings de documentos y consultas para un motor de recuperacion vectorial, aprovechando su naturaleza de encoder y su bajo coste computacional.
-- Clasificacion de tickets de soporte: anadiendo una cabeza lineal sobre las representaciones del modelo, se puede categorizar automaticamente incidencias en ingles o ruso con un consumo de recursos minimo.
-- Moderacion de contenido: el modelo puede servir como base para detectar texto toxico o spam en plataformas bilingues, dado su tamano reducido que permite inferencia en CPU o GPU de gama baja.
-- Extraccion de entidades en documentos: en pipelines de procesamiento de facturas, contratos o correos, el modelo puede etiquetar personas, organizaciones y fechas en ambos idiomas.
-- Reranking en sistemas RAG: como modelo de reranking ligero, puede puntuar la relevancia de pasajes recuperados antes de pasarlos a un modelo generativo, reduciendo latencia y coste.
-- Analisis de sentimiento en resenas de producto: con un fine-tuning ligero sobre datos etiquetados, el modelo puede clasificar opiniones en ingles y ruso para paneles de analitica.
-- Deduplicacion y clustering de textos: los embeddings generados permiten agrupar documentos similares en corpus bilingues con recursos limitados.
+- Clasificación de intenciones en atención al cliente: añadir una cabeza lineal sobre el encoder y hacer fine-tuning con ejemplos etiquetados de diálogos; el modelo parte de un post-entrenamiento específicamente realizado sobre diálogos rusos, lo que debería ayudar en este dominio.
+- Detección de toxicidad y contenido inapropiado en moderación: la puntuación de 94,0 en la tarea de toxicidad de Encodechka con encoder congelado sugiere que las representaciones ya separan bien esta clase, lo que permite entrenar clasificadores ligeros con pocos datos.
+- Análisis de sentimiento en reseñas y soporte: con 75,8 en la tarea de sentimiento de Encodechka, es un punto de partida razonable para clasificadores de polaridad en ruso.
+- Extracción de entidades nombradas (NER): usar el encoder como backbone para token classification en dominios como facturación o documentos legales, con la ventaja de que el modelo procesa hasta 8.192 tokens si la calidad se valida a esa longitud.
+- Búsqueda semántica y ranking de documentos: entrenar un bi-encoder de retrieval sobre estas representaciones, validando pooling y métricas de ranking en el corpus propio antes de producción.
+- Deduplicación y similitud de textos: calcular embeddings de frase con mean pooling y comparar por similitud coseno para agrupar consultas o detectar duplicados en bases de conocimiento rusas.
+- Filtrado previo en pipelines de datos: usar el encoder congelado como extractor de características barato (34M parámetros, 0,1 GB) para preclasificar grandes volúmenes de texto antes de modelos más costosos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card. RussianSuperGLUE es accuracy de validación en porcentaje, media de siete tareas con desviación estándar sobre diez semillas. Encodechka es la media de diez tareas con encoder congelado, escala 0-100.
+
+| Modelo | RussianSuperGLUE accuracy | Encodechka score |
+|---|---:|---:|
+| RuModernBertSmall (base) | 66,61 % | 60,8 |
+| RuModernBertSmallTripleMerge | 67,07 % | 60,4 |
+| RuModernBertBase | 71,29 % | 64,2 |
+| RuModernBertBaseTripleMerge | 72,40 % | 65,7 |
+
+Desglose por tarea en RussianSuperGLUE (accuracy de validación, %):
+
+| Tarea | Accuracy |
+|---|---:|
+| RCB | 52,55 ± 2,33 |
+| PARus | 55,90 ± 1,52 |
+| MuSeRC | 75,56 ± 0,63 |
+| TERRa | 64,66 ± 1,12 |
+| RUSSE | 94,17 ± 0,58 |
+| RWSD | 56,27 ± 0,45 |
+| DaNetQA | 70,41 ± 1,80 |
+| Media | 67,07 |
+
+Desglose por tarea en Encodechka (escala 0-100):
+
+| Tarea | Score |
+|---|---:|
+| STS-B | 67,4 |
+| Paraphraser | 56,2 |
+| XNLI | 35,2 |
+| Sentiment | 75,8 |
+| Toxicity | 94,0 |
+| Inappropr. | 74,7 |
+| Intents | 75,1 |
+| IntentsX | 45,9 |
+| FactRu | 41,0 |
+| RuDReC | 38,4 |
+| Media | 60,4 |
+
+Respecto al Small original, Triple-Merge mejora 0,46 puntos porcentuales la accuracy media en RussianSuperGLUE y reduce 0,4 puntos la media de Encodechka. El Small original obtiene mejores representaciones congeladas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 (34,4 M de parametros, ~138 MB de pesos); en FP16 aproximadamente 70 MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo puede ejecutarse en CPU sin problemas. GPU como RTX 3060, RTX 4090, A100 o H100 no aportan ventaja significativa por el reducido tamano.
-- Cabe en cualquier GPU consumer e incluso en dispositivos de borde (Raspberry Pi, moviles con runtime adecuado).
-- Opciones de despliegue: PyTorch con `transformers`, ONNX Runtime, llama.cpp no aplica (no es un modelo generativo GGUF), vLLM no aplica para encoders puros, TGI con soporte limitado. Para embeddings, se puede usar `sentence-transformers` si se adapta.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, se espera inferencia en milisegundos por lote en CPU moderna.
+- VRAM estimada para inferencia: el checkpoint FP32 ocupa aproximadamente 0,14 GB (34,4M parámetros × 4 bytes); en FP16 unos 0,07 GB. El consumo real depende del tamaño de lote y de la longitud de secuencia, dominado por las activaciones.
+- GPU recomendadas: cualquier GPU moderna sirve; para lotes grandes con secuencias de 8.192 tokens conviene una GPU con al menos 16-24 GB (RTX 4090, A100, H100). Para lotes pequeños o secuencias cortas, una GPU consumer de gama media es suficiente.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 4 GB de VRAM para inferencia con lotes moderados y secuencias de hasta 2.048 tokens.
+- Opciones de despliegue: transformers (PyTorch), Text Embeddings Inference (el modelo está etiquetado como `text-embeddings-inference` y `endpoints_compatible`), y exportación a ONNX u otros runtimes compatibles con encoders transformer. No se publican pesos GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MTSAIR/RuModernBertSmallTripleMerge | 34,4 M | no disponible | en, ru | Apache 2.0 | Hugging Face |
-| ModernBERT-base | ~149 M | 8192 | en (principalmente) | Apache 2.0 | Hugging Face |
-| RuBERT-base | ~178 M | 512 | ru | Apache 2.0 | Hugging Face |
-| DistilBERT multilingual | ~135 M | 512 | multilingue | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | RussianSuperGLUE | Encodechka | Licencia |
+|---|---:|---:|---:|---:|---|
+| RuModernBertSmallTripleMerge | 34,4M | 8.192 | 67,07 % | 60,4 | Apache 2.0 |
+| RuModernBertSmall | 34,4M (misma arquitectura) | 8.192 | 66,61 % | 60,8 | Apache 2.0 |
+| RuModernBertBase | no disponible | no disponible | 71,29 % | 64,2 | Apache 2.0 |
+| RuModernBertBaseTripleMerge | no disponible | no disponible | 72,40 % | 65,7 | Apache 2.0 |
 
-La comparativa se basa en caracteristicas generales de la familia; no se dispone de datos de rendimiento del modelo evaluado para establecer comparaciones cuantitativas.
+La comparativa se limita a la familia RuModernBert de MTS AI, que es la única con datos publicados en la model card. Frente al Small original, Triple-Merge gana en fine-tuning supervisado y pierde ligeramente en características congeladas. Frente al Base, queda por debajo en ambas métricas, como corresponde a un modelo de menor tamaño.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no se documentan datos de entrenamiento, proceso de fusion ni evaluacion, lo que dificulta validar su calidad.
-- Riesgo de sesgos desconocidos: al no publicarse la composicion del dataset, no es posible evaluar sesgos de genero, etnicos o politicos.
-- Riesgo de alucinacion: bajo en tareas de clasificacion y embeddings, pero el modelo no esta disenado para generacion de texto libre.
-- Limitaciones de contexto e idioma: solo soporta ingles y ruso; la longitud de contexto efectiva no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la procedencia de los pesos fusionados por si hubiera licencias incompatibles en los modelos originales.
-- Caveat para produccion: al no existir pipeline declarado ni ejemplos de uso, es necesario validar el formato de entrada/salida y el tokenizador antes de integrarlo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
+- Solo se publican evaluaciones en benchmarks rusos, aunque el entrenamiento incluyó datos en inglés; el rendimiento en inglés no está cuantificado.
+- La etapa de destilación del modelo original usó secuencias de hasta 2.048 tokens, pero la configuración permite 8.192; la calidad en la longitud máxima está pendiente de evaluar.
+- Para retrieval, es necesario validar el pooling y la calidad de ranking en datos propios; el ejemplo de mean pooling es solo una demostración de extracción de características.
+- Una auditoría de datos encontró tres pares de validación de STS-B en inglés con etiquetas de similitud dentro del corpus de post-entrenamiento, cuyas traducciones al ruso están en Encodechka; la tabla reporta el agregado completo de diez tareas, por lo que la métrica puede estar ligeramente contaminada.
+- Es un encoder sin cabeza: no genera texto, no responde instrucciones y no soporta tool calling ni agentes.
+- Riesgo de sesgos y alucinación: no aplica generación, pero los sesgos presentes en los datos de diálogo rusos pueden reflejarse en las representaciones y en clasificadores entrenados sobre ellas.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del dataset ZeroAgency/ru-big-russian-dataset usado en el post-entrenamiento.
+- Requiere Transformers 5.24.1 o compatible para cargar la configuración exportada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MTSAIR/RuModernBertSmallTripleMerge
-- Paper de ModernBERT (referencia de arquitectura): no disponible en la informacion proporcionada
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/MTSAIR/RuModernBertSmallTripleMerge
+- Modelo base: https://huggingface.co/MTSAIR/RuModernBertSmall
+- Variante Base: https://huggingface.co/MTSAIR/RuModernBertBase
+- Variante Base TripleMerge: https://huggingface.co/MTSAIR/RuModernBertBaseTripleMerge
+- Dataset de entrenamiento: https://huggingface.co/datasets/ZeroAgency/ru-big-russian-dataset
+- Paper ModernBERT: https://arxiv.org/abs/2412.13663
+- Paper sobre el detour de language modeling causal: https://arxiv.org/abs/2605.12438
+- RussianSuperGLUE: https://russiansuperglue.com/tasks/
+- Encodechka: https://github.com/avidale/encodechka

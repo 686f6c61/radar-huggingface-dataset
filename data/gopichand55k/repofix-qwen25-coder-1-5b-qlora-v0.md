@@ -2,97 +2,105 @@
 
 ## Resumen
 
-`repofix-qwen25-coder-1.5b-qlora-v0` es un adaptador QLoRA de 4 bits publicado por el usuario gopichand55k sobre el modelo base `Qwen/Qwen2.5-Coder-1.5B-Instruct`. No se trata de un modelo completo entrenado desde cero, sino de un conjunto de pesos LoRA (r=16, alpha=32) pensados para una tarea muy concreta: el diagnostico de bugs a nivel de repositorio y la sintesis de parches en formato unified diff dentro del proyecto RepoFix AI. El adaptador se distribuye como artefacto PEFT con pesos en safetensors y una variante GGUF, e incluye 1.543.714.304 parametros en el conjunto de safetensors del repositorio.
+RepoFix AI es un adaptador QLoRA de 4 bits (NF4) entrenado sobre el modelo base Qwen2.5-Coder-1.5B-Instruct, desarrollado por el usuario gopichand55k. Su propósito es el diagnóstico de errores con conciencia de repositorio y la síntesis de parches en formato unified diff dentro del sistema RepoFix AI. No se trata de un modelo completo, sino de un adaptador PEFT que requiere cargar el modelo base para funcionar.
 
-El modelo resuelve un problema acotado: dado un repositorio y una descripcion de fallo, generar un diff que pueda aplicarse y validarse en un sandbox aislado. Su relevancia es practica mas que de investigacion: demuestra como un adaptador ligero sobre un modelo de codigo de 1.5B, entrenado en una unica GPU consumer de 4 GB (RTX 3050 Laptop), puede integrarse en un pipeline de reparacion automatica con validacion en worktree y ejecucion de pytest. No hay evidencia publicada de que supere al modelo base en tareas generales de codigo.
+El modelo resuelve un problema concreto: dada una descripción de issue y un contexto de repositorio, generar un diff válido que repare el fallo. Está afinado con QLoRA sobre una única GPU de consumo (RTX 3050 de 4 GB), lo que lo convierte en un ejemplo de ajuste fino accesible para tareas de ingeniería de software asistida.
 
-La informacion disponible es escasa y en gran parte proviene de la propia model card del autor, que mezcla metricas de producto (RepoFix AI) con metricas de modelo. El adaptador esta etiquetado solo para ingles, no declara licencia explicita y no incluye resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+Es relevante por su enfoque especializado en reparación de código y porque demuestra que un modelo de 1.5B parámetros puede adaptarse a tareas de generación de parches con recursos mínimos. Su contexto heredado del base es de 32.768 tokens, aunque el autor no documenta ajustes específicos sobre esa ventana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador QLoRA de 4 bits NF4 |
-| Parametros totales | 1.543.714.304 (safetensors del repo); adaptador LoRA con r=16, alpha=32 |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA sobre modelo base |
+| Parametros totales | 1.543.714.304 (modelo base); el adaptador LoRA añade un subconjunto no cuantificado en el repo |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el entrenamiento uso max sequence length de 1024 tokens |
-| Tipos de cuantizacion | 4-bit NF4 con double quantization (`bnb_4bit_use_double_quant=True`); se distribuye tambien en GGUF |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible en la ficha del adaptador (heredada del base: 32.768 tokens) |
+| Tipos de cuantizacion | 4-bit NF4 (QLoRA) para entrenamiento; repo incluye safetensors y GGUF |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (PEFT), GGUF |
+| Formato de pesos | safetensors (adaptador PEFT) y GGUF |
+| Libreria | peft |
+| Modelo base | Qwen/Qwen2.5-Coder-1.5B-Instruct |
+| Configuracion LoRA | r=16, lora_alpha=32, learning_rate=2e-4, seed=42 |
+| Perdida de entrenamiento | 1.8565 |
+| Hardware de entrenamiento | NVIDIA RTX 3050 (4 GB VRAM) |
+| Tamano del repo | 4.2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `Qwen/Qwen2.5-Coder-1.5B-Instruct`, un transformer decoder-only de la familia Qwen2.5-Coder. El entrenamiento se realizo con QLoRA: cuantizacion 4-bit NF4 con doble cuantizacion del modelo base, y adaptadores LoRA de rango 16 y alpha 32 con dropout 0.05 sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Se uso `paged_adamw_8bit` con learning rate 2e-4, semilla 42, longitud maxima de secuencia de 1024 tokens y una NVIDIA GeForce RTX 3050 de 4 GB como hardware de entrenamiento. La perdida de entrenamiento reportada es 1.8565.
+El adaptador se construye sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only con atención causal estándar y 1.54 mil millones de parámetros. El ajuste se realiza mediante QLoRA: el modelo base se cuantiza a 4 bits NF4 y se entrenan matrices de bajo rango (r=16, alpha=32) inyectadas en las capas del transformer. El entrenamiento se ejecutó en una RTX 3050 de 4 GB con learning rate 2e-4 y semilla 42, alcanzando una pérdida final de 1.8565.
 
-El dataset proviene de `SWE-bench/SWE-bench_Lite`, usando el split `dev` particionado de forma determinista por hash SHA-256 del repositorio en subconjuntos disjuntos de train y validacion, excluyendo estrictamente el split `test`. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de esta fuente. El objetivo de entrenamiento es generar parches en formato unified diff para bugs de repositorio, no una mejora general del modelo base.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. El autor no publica detalles sobre el corpus de repositorios utilizado para la tarea de reparación de código, ni sobre técnicas de empaquetado o enmascaramiento de pérdida. La innovación principal es el enfoque de la tarea: generación de unified diffs válidos condicionados por contexto de repositorio, más que una innovación arquitectónica.
 
 ## Capacidades
 
-- Generacion de parches en formato unified diff para reparacion de bugs en repositorios Python.
-- Diagnostico de bugs a nivel de repositorio, apoyado por un motor de recuperacion BM25 y Graph-RAG en el pipeline RepoFix AI.
-- Generacion de texto y codigo conversacional heredada del modelo base Qwen2.5-Coder-1.5B-Instruct.
-- Integracion con un flujo de validacion que aplica el parche en un worktree aislado, comprueba sintaxis y ejecuta pytest.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion.
-- Capacidades de agente multi-paso: no disponibles como capacidad del modelo; el pipeline RepoFix AI orquesta los pasos externamente.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta del modelo.
-- Modo thinking, vision o audio: no disponibles.
+- Generación de texto y código en inglés, con especialización en reparación de bugs.
+- Diagnóstico de issues a partir de descripciones y contexto de repositorio.
+- Síntesis de parches en formato unified diff válido.
+- Conversación multi-turno mediante plantilla de chat del modelo base (rol system/user).
+- Razonamiento de código sobre funciones y errores lógicos (por ejemplo, cálculos de descuentos).
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte de agentes multi-paso más allá del flujo de reparación.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documenta modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Reparacion automatica de bugs en repositorios Python: el adaptador genera un diff candidato a partir de un fallo descrito y el contexto recuperado por BM25 y Graph-RAG, que despues se valida en un sandbox antes de aplicarse. Es adecuado porque fue entrenado especificamente para esta tarea sobre SWE-bench Lite.
-- Revision de pull requests asistida: el pipeline RepoFix AI incluye un modulo de revision de diffs que puede usar el adaptador para proponer correcciones sobre el codigo cambiado en una PR.
-- Laboratorio de parches (Patch Lab): escenario interactivo donde un desarrollador introduce un bug y obtiene un parche en diff para inspeccionarlo antes de aplicarlo, con validacion en worktree aislado.
-- Exploracion de repositorios (Repo Explorer): combinado con el parser AST y el motor de recuperacion, el adaptador puede ayudar a localizar simbolos e imports relevantes para un fallo concreto.
-- Educacion y formacion en depuracion: el modelo puede generar parches de ejemplo sobre fixtures pequenos (los tres fixtures de la model card tienen 2 ficheros y 2 simbolos AST cada uno) para ensenar tecnicas de reparacion.
-- Prototipado de pipelines de agentes de codigo: sirve como componente de generacion de parches en un sistema mayor, con la ventaja de que cabe en una GPU consumer de 4 GB y puede ejecutarse en local.
-- Investigacion sobre QLoRA aplicado a codigo: el adaptador y su configuracion documentada permiten reproducir el entrenamiento en hardware modesto y estudiar el efecto de un adaptador pequeno sobre un modelo de 1.5B.
+- Reparación automática de bugs en CI/CD: el adaptador recibe una descripción de issue y el contexto del repositorio y genera un unified diff que puede aplicarse como parche en un pipeline de integración continua, reduciendo el tiempo de triaje manual.
+- Asistente de revisión de código: integrado en un bot de pull requests, sugiere parches concretos para errores detectados por linters o tests fallidos, aprovechando su entrenamiento específico en diffs.
+- Generación de parches para proyectos pequeños: al ser un modelo de 1.5B, puede desplegarse en entornos con recursos limitados para equipos que necesitan automatizar correcciones rutinarias sin infraestructura de GPU grande.
+- Educación y formación en ingeniería de software: sirve como ejemplo práctico de cómo un QLoRA sobre un modelo de código puede especializarse en una tarea concreta con una sola GPU de consumo.
+- Prototipado de herramientas de reparación: investigadores pueden usar el adaptador como línea base para experimentar con técnicas de generación de diffs y comparar con modelos mayores.
+- Automatización de mantenimiento de repositorios legacy: el modelo puede proponer correcciones para funciones con errores lógicos documentados en issues, siempre con revisión humana posterior.
+- Integración en asistentes de IDE: mediante la plantilla de chat, puede ofrecerse como sugerencia contextual de parche dentro de editores, aunque con latencia limitada por el hardware.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa entre el modelo base en "modo normal" y el modelo fine-tuneado y cuantizado. Los datos son los siguientes:
+La model card incluye una tabla comparativa entre el modelo base en modo normal y el modelo afinado y cuantizado. Los datos son los siguientes:
 
-| Metrica | Modelo base (modo normal) | RepoFix-AI (fine-tuneado y cuantizado) |
+| Metrica | Modelo base (modo normal) | Modelo RepoFix-AI (afinado y cuantizado) |
 |---|---|---|
-| Accuracy | 100.0% | 100.0% |
-| Velocidad (tasa de generacion) | 1.62 tok/s (21025.9 ms de media) | 3.07 tok/s (22178.3 ms de media) |
-| Tokens generados (salida total) | 34 tokens | 68 tokens |
+| Precision | 100.0% | 100.0% |
+| Velocidad | 1.62 tok/s (21025.9 ms) | 3.07 tok/s (22178.3 ms) |
+| Generacion de tokens | 34 tokens | 68 tokens |
 
-Ademas, la model card reporta: perdida de entrenamiento 1.8565, tests unitarios y de integracion 20/20 pasando con pytest, 3 fixtures evaluados y 0/0 parches pasados (los fixtures estan marcados como `no_patch_fixture`). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, SWE-bench resuelto) en la informacion disponible. La metrica de accuracy del 100% no especifica sobre que conjunto se midio ni cuantos ejemplos, por lo que no debe interpretarse como rendimiento general.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La métrica de precisión del 100% en ambos modelos carece de descripción del conjunto de evaluación y debe interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en 4-bit NF4 ocupa aproximadamente 1 GB de pesos; con overhead de activaciones y contexto, cabe en GPUs de 4 GB o mas. El entrenamiento se realizo en una RTX 3050 Laptop de 4 GB.
-- GPU recomendadas: RTX 3050 4 GB (probado en entrenamiento), RTX 3060 12 GB, RTX 4090, A100, H100. Para produccion con contexto largo se recomienda al menos 8 GB de VRAM.
-- Cabe en GPU consumer: si, en tarjetas con 4 GB o mas, especialmente usando la variante GGUF cuantizada.
-- Opciones de despliegue: llama.cpp u Ollama con el GGUF; vLLM o TGI para servir el modelo base con el adaptador PEFT; transformers con peft para cargar el adaptador sobre el modelo base.
-- Latencia y throughput estimados: la model card reporta 3.07 tok/s con una RTX 3050 Laptop, lo que es lento para produccion. En GPUs de datacenter el throughput seria sustancialmente mayor, pero no se han publicado cifras.
+- VRAM estimada para inferencia: el adaptador se entrena con 4 bits NF4 en 4 GB, pero para inferencia con el modelo base en fp16 se requieren aproximadamente 3-4 GB; con cuantización GGUF de 4 bits puede bajar a unos 1-2 GB.
+- GPU recomendadas: RTX 3050 (4 GB) es suficiente para el adaptador cuantizado; RTX 4090, A100 o H100 para mayor throughput y contexto largo.
+- Cabe en GPU de consumo: sí, en GPUs con 4 GB o más (RTX 3050, RTX 3060, GTX 1660 con cuantización).
+- Opciones de despliegue: PEFT + transformers, llama.cpp u Ollama mediante el archivo GGUF incluido, y vLLM o TGI si se fusiona el adaptador con el base.
+- Latencia y throughput estimados: según la model card, 3.07 tok/s en el hardware de referencia (RTX 3050), lo que indica un rendimiento bajo para producción a gran escala.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| repofix-qwen25-coder-1.5b-qlora-v0 | 1.5B (adaptador QLoRA) | no disponible (entrenado a 1024) | Reparacion de bugs y generacion de diffs | no disponible | Hugging Face, 1535 descargas |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32K (segun el modelo base) | Codigo general e instrucciones | Apache 2.0 (segun el modelo base) | Hugging Face, ampliamente usado |
-| Adaptadores QLoRA de codigo de 1.5B-7B | variable | variable | Reparacion o generacion de codigo | variable | Hugging Face |
+| RepoFix AI (este) | 1.54B (base) + adaptador | no disponible (base 32k) | Reparacion de codigo / diffs | no disponible | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct | 1.54B | 32.768 tokens | Codigo general e instrucciones | Apache 2.0 (segun el base) | Hugging Face |
+| CodeLlama-7B-Instruct | 7B | 16.384 tokens | Codigo general | Llama 2 Community | Hugging Face |
+| DeepSeek-Coder-1.3B-Instruct | 1.3B | 16.384 tokens | Codigo general | DeepSeek License | Hugging Face |
 
-La comparativa con alternativas especificas de reparacion de repositorios no esta disponible en la informacion proporcionada. El modelo base Qwen2.5-Coder-1.5B-Instruct es la referencia natural, y el adaptador solo deberia preferirse cuando la tarea sea exactamente la generacion de parches en el pipeline RepoFix AI.
+La comparativa se basa en características públicas de los modelos base; no se dispone de datos de rendimiento comparativo del adaptador frente a estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido. Es un riesgo relevante para produccion.
-- El modelo esta etiquetado solo para ingles; no se garantiza calidad en castellano ni en otros idiomas.
-- La longitud de contexto de entrenamiento es de 1024 tokens, muy inferior a la del modelo base, lo que limita el contexto de repositorio que el adaptador puede aprovechar directamente.
-- Los benchmarks publicados son debiles: la accuracy del 100% no especifica el conjunto de evaluacion, y los fixtures evaluados no produjeron parches validos (`0/0` parches pasados, `no_patch_fixture`).
-- Riesgo de alucinacion en la generacion de diffs: los parches pueden ser sintacticamente plausibles pero incorrectos. La model card exige validar siempre los parches con `agent/patch_validator.py` y ejecutarlos en un sandbox aislado antes de aplicarlos.
-- El adaptador esta disenado para el pipeline RepoFix AI; fuera de ese contexto su ventaja sobre el modelo base no esta demostrada.
-- El rendimiento medido (3.07 tok/s en una RTX 3050 Laptop) es bajo para uso interactivo en produccion.
-- No hay informacion sobre sesgos especificos, datos de RLHF/DPO ni evaluaciones de seguridad mas alla de la advertencia de validacion de parches.
-- El repositorio tiene solo 3 likes y 1535 descargas, lo que sugiere poca validacion por parte de la comunidad.
+- La licencia no está especificada, lo que impide confirmar si el uso comercial está permitido; debe consultarse al autor antes de usarlo en producción.
+- El modelo solo soporta inglés según la model card, lo que limita su uso en entornos en castellano.
+- La pérdida de entrenamiento de 1.8565 y un único punto de evaluación no permiten garantizar calidad consistente en repositorios diversos.
+- El benchmark de precisión del 100% carece de descripción del conjunto de prueba y no es extrapolable.
+- Riesgo de alucinación en la generación de diffs: puede producir parches sintácticamente válidos pero semánticamente incorrectos, por lo que requiere revisión humana.
+- El throughput de 3.07 tok/s en el hardware de referencia es bajo para aplicaciones interactivas.
+- Al ser un adaptador PEFT, requiere cargar el modelo base, lo que duplica el consumo de memoria frente a un modelo fusionado.
+- No se documentan sesgos específicos ni evaluaciones de seguridad.
+- La ventana de contexto efectiva para la tarea de reparación no está validada por el autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gopichand55k/repofix-qwen25-coder-1.5b-qlora-v0
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/SWE-bench/SWE-bench_Lite
-- Repositorio RepoFix AI, paper, blog o demo: no disponible en la informacion proporcionada.
+- Repositorio PEFT: https://github.com/huggingface/peft
+- Documentación de QLoRA: https://arxiv.org/abs/2305.14314

@@ -5,7 +5,7 @@
   "author": "bingbangboom",
   "url": "https://huggingface.co/bingbangboom/bagel-7b-calligram-lora",
   "created_at": "2026-12-03T19:04:36.000Z",
-  "updated_at": "2026-12-03T19:25:33.000Z",
+  "updated_at": "2026-12-06T19:05:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,99 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX-8bit-gs32 es una cuantizacion de 8 bits en formato MLX del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario ian139 y optimizada especificamente para Apple Silicon. El modelo base es un transformer MoE (mezcla de expertos) con capacidades de vision-lenguaje, function calling, razonamiento y uso agentico, disenado para tareas de image-text-to-text. Esta version cuantizada aplica una estrategia "architecture-aware": cuantiza a 8 bits afines (group_size=32) los 256 expertos MoE enrutados y las tablas de embeddings PLE, pero preserva en BF16 sin perdida las 1.227 capas sensibles (Gated DeltaNet, Qwen Sparse Attention, expertos compartidos, codificador de vision, embeddings, lm_head, routers, hiper-conexiones y normas).
+Qwen4-35B-A3B-MLX-8bit-gs32 es una cuantización de 8 bits en formato MLX del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario ian139 y orientada específicamente a Apple Silicon. El modelo base es un transformer de mezcla de expertos (MoE) con capacidades de visión y lenguaje, pensado para tareas de razonamiento, generación de código, function calling y flujos agénticos. Esta versión cuantizada aplica una receta "architecture-aware" que preserva en BF16 sin pérdida todas las capas sensibles (Gated DeltaNet, Qwen Sparse Attention, expertos compartidos, encoder de visión, embeddings, `lm_head`, routers, hyper-connections y normalizaciones) y cuantiza a 8 bits con `group_size=32` los 256 expertos MoE enrutados y las tablas de embeddings PLE.
 
-La innovacion principal es el soporte del almacenamiento externo PLE por mmap en SSD que ofrece `mlx-vlm`, lo que reduce la memoria unificada activa de 65,8 GB a 44,02 GB de RAM, permitiendo ejecutar el modelo en Macs de 64 GB. Segun los datos del autor, la cuantizacion mantiene una perplejidad WikiText-2 de 8,6809 frente a 8,7042 del BF16, con una velocidad de decodificacion de 60,8 tok/s en un Apple M5 Ultra. Es relevante ahora porque demuestra que un modelo MoE multimodal de gran tamano puede desplegarse en hardware de consumo Apple con perdida de calidad minima.
+La innovación principal es la compatibilidad con el almacenamiento PLE externo por mmap sobre SSD que ofrece `mlx-vlm`, lo que reduce la memoria unificada activa de 65,8 GB a 44,02 GB de RAM y permite ejecutar el modelo en Macs de 64 GB. Según el autor, mantiene una perplejidad en WikiText-2 de 8,6809 frente a 8,7042 del BF16 original, con una velocidad de decodificación de 60,8 tok/s en un Apple M5 Ultra.
 
-## Especificaciones tecnicas
+El modelo es relevante ahora porque demuestra que un MoE multimodal de gran tamaño puede desplegarse en hardware de consumo de Apple con pérdida de calidad mínima, algo crítico para desarrolladores que quieren experimentar con modelos de razonamiento y visión sin infraestructura de GPU dedicada. La licencia Apache 2.0 facilita su uso comercial.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Gated DeltaNet, Qwen Sparse Attention (QSA), expertos compartidos, PLE (N-gram embedding) y codificador de vision; model_type `qwen4_exp` |
-| Parametros totales | 55.964.637.075 (55,96 mil millones, dato real de safetensors) |
-| Parametros activos | 35B segun el nombre del modelo (A3B, no verificado en la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine con group_size=32 (MLX); capas sensibles en BF16 sin perdida |
+| Arquitectura | Transformer MoE multimodal (Qwen4, con Gated DeltaNet, Qwen Sparse Attention y PLE) |
+| Parámetros totales | 55.964.637.075 (según safetensors) |
+| Parámetros activos | 35B (denominación A3B del modelo base; no se detalla el desglose exacto en la información disponible) |
+| Longitud de contexto | Hasta 64K tokens verificados en pruebas Needle-in-a-Haystack (8K, 32K y 64K) |
+| Tipos de cuantización | 8-bit affine con `group_size=32`; capas sensibles en BF16 sin pérdida |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Formato de pesos | safetensors (MLX), librería `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados mas expertos compartidos, segun el desglose de pesos publicado (66,04 GB en expertos MoE, 58,1% del total). Incorpora componentes arquitectonicos especificos: Gated DeltaNet, Qwen Sparse Attention (QSA), hiper-conexiones (hyper-connections) y tablas de embeddings PLE (N-gram) que ocupan 41,00 GB (36,1%) del modelo en BF16. Incluye ademas un codificador de vision para tareas multimodal image-text-to-text. Los pesos BF16 originales suman 113,65 GB repartidos en 1.466 tensores.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 256 expertos enrutados y expertos compartidos, combinada con mecanismos propios de la familia Qwen4 como Gated DeltaNet, Qwen Sparse Attention y tablas de embeddings PLE (N-gram). El desglose de pesos BF16 del modelo original (113,65 GB, 1.466 tensores) muestra que los 256 expertos MoE enrutados ocupan 66,04 GB (58,1%) y las tablas PLE 41,00 GB (36,1%), mientras que las 1.227 capas sensibles suman solo 6,60 GB (5,8%). La receta de cuantización de esta ficha cuantiza a 8 bits los dos primeros grupos y mantiene el tercero íntegro en BF16.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica de esta ficha es la cuantizacion architecture-aware: solo el 5,8% de los pesos (1.227 capas sensibles, 6,60 GB) se mantiene en BF16, mientras que el resto se cuantiza a 8 bits. El almacenamiento externo PLE por mmap en SSD es una tecnica de gestion de memoria que descarga las tablas PLE a disco sin coste adicional de espacio.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. La model card sí documenta que el modelo base incluye un encoder de visión y está etiquetado como vision-language e image-text-to-text, lo que confirma su naturaleza multimodal. La innovación técnica destacable de esta versión es el uso de almacenamiento PLE externo por mmap sobre SSD mediante `mlx-vlm`, que reduce la huella de memoria activa sin requerir espacio adicional en disco.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento (tags de razonamiento segun la model card).
-- Capacidades de codigo y matematicas (inferidas de los tags `reasoning` y `agentic`, sin datos de benchmark disponibles).
-- Vision-lenguaje: pipeline image-text-to-text, con codificador de vision preservado en BF16.
-- Soporte de function calling / tool calling (tag `function-calling`).
-- Soporte de agentes y razonamiento multi-paso (tags `agentic`, `reasoning`).
-- Capacidades multilingues limitadas a ingles y chino (en, zh).
-- Compatibilidad con `mlx-vlm` para inferencia en Apple Silicon.
+- Generación de texto y razonamiento multi-paso, con etiquetas think para modos de razonamiento explícito.
+- Generación de código: evaluado en HumanEval y HumanEval+ con resultados cercanos al modelo BF16.
+- Matemáticas: resolución de problemas aritméticos de varios pasos (GSM8K).
+- Visión y multimodalidad: pipeline image-text-to-text, con encoder de visión preservado en BF16; evaluado en ChartQA.
+- Function calling y tool calling, según las etiquetas del modelo.
+- Capacidades agénticas y razonamiento multi-paso (etiqueta `agentic`).
+- Instrucciones y seguimiento de formato (IFEval).
+- Contexto largo: recuperación exacta verificada hasta 64K tokens.
+- Multilingüe limitado a inglés y chino.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: el modelo puede procesar imagenes y texto en un Mac de 64 GB gracias al modo external PLE, util para prototipado de aplicaciones de vision-lenguaje sin GPU dedicada.
-- Agentes autonomos con function calling: los tags `agentic` y `function-calling` permiten integrar el modelo en bucles de razonamiento multi-paso que invocan herramientas externas, con la ventaja de ejecucion local y privacidad de datos.
-- Generacion de codigo asistida en entornos Apple Silicon: el modelo puede integrarse en editores o pipelines locales, aprovechando los 60,8 tok/s de decodificacion en M5 Ultra para respuestas interactivas.
-- Procesamiento de documentos con imagenes: al soportar image-text-to-text, puede extraer y razonar sobre contenido de capturas, diagramas o PDFs renderizados, manteniendo los datos en el dispositivo.
-- Investigacion y evaluacion de cuantizacion: sirve como referencia para estudiar el impacto de la cuantizacion architecture-aware en modelos MoE multimodales, con metricas de perplejidad y KL publicadas.
-- Chat multilingue ingles-chino: adecuado para aplicaciones de atencion al cliente o traduccion asistida en esos dos idiomas, con contexto conversacional gestionado localmente.
-- Desarrollo de demos offline: al no requerir conexion ni servidores, es util para demos en ferias o entornos air-gapped donde la privacidad es critica.
+- Asistente de código en local para desarrolladores con Mac: el modelo puede generar y completar código con una retención del 102,5% en HumanEval frente al BF16, integrándose en editores o pipelines locales sin GPU dedicada.
+- Análisis de documentos e imágenes técnicas: gracias a su encoder de visión y a la ventana de 64K tokens, permite extraer información de gráficos, tablas e informes extensos en una sola pasada; en ChartQA retiene el 90,9% del rendimiento BF16.
+- Agentes autónomos de múltiples pasos en estación de trabajo: el soporte de function calling y razonamiento agéntico permite orquestar herramientas y APIs en local, con la ventaja de privacidad de no enviar datos a la nube.
+- Atención al cliente y asistentes conversacionales: la ventana de 64K tokens admite conversaciones multi-turno con historial largo y documentos adjuntos, ejecutándose en un Mac de 64 GB con 44 GB de RAM.
+- Investigación y prototipado de modelos MoE multimodales: sirve como banco de pruebas para estudiar el impacto de la cuantización architecture-aware y del almacenamiento PLE externo en la calidad y la memoria.
+- Procesamiento de código y matemáticas en entornos educativos o de análisis: con GSM8K al 99,7% de retención, es adecuado para tutores automáticos o verificación de soluciones paso a paso.
+- Despliegue en hardware Apple para demos y pruebas de concepto: la velocidad de 60,8 tok/s en M5 Ultra y la compatibilidad con `mlx-vlm` facilitan prototipos interactivos sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en Apple M5 Ultra 96 GB con `mlx-vlm 0.8.2`, evaluados sobre WikiText-2 (24 x 512 = 12.288 tokens) y una suite KL retenida de prosa, agentica y codigo frente al profesor BF16:
+Resultados publicados por el autor en Apple M5 Ultra de 96 GB con `mlx-vlm 0.8.2`, comparando con el modelo BF16 y la variante de 6 bits:
 
-| Modelo / Receta | Disco | RAM pico | WikiText-2 PPL | KL vs BF16 | Decodificacion (tok/s) | Tier de RAM |
-|---|---:|---:|---:|---:|---:|---|
-| Qwen/Qwen4-35B-A3B (BF16 + ext PLE) | 94,01 GB | 72,21 GB | 8,7042 | 0,0000 | — | 96 GB+ |
-| ian139/Qwen4-35B-A3B-MLX-6bit-gs32 | 52,65 GB | 53,89 GB | 8,6399 | 0,2469 | 71,3 | 64 GB / 96 GB+ |
-| **ian139/Qwen4-35B-A3B-MLX-8bit-gs32 (este repo, ext PLE)** | 65,82 GB | **44,02 GB** | **8,6809** | 0,2579 | **60,8** | **64 GB Mac** |
-| 6+8bit-gs32 (8-bit down_proj + bordes) | 56,41 GB | 57,65 GB | 8,6706 | 0,2539 | 70,2 | 96 GB+ |
+| Benchmark | Muestras | BF16 | 6bit-gs32 | 8bit-gs32 (esta ficha) | Retención 8bit |
+|---|---:|---:|---:|---:|---:|
+| ARC-Challenge | 1.144 | 94,32% | 93,88% | 94,14% | 99,8% |
+| GSM8K (5-shot strict) | 1.319 | 86,43% | 85,37% | 86,20% | 99,7% |
+| HumanEval (pass@1) | 164 | 72,6% | 75,6% | 74,4% | 102,5% |
+| HumanEval+ (pass@1) | 164 | 68,9% | 72,0% | 70,7% | 102,6% |
+| IFEval (inst-level loose) | 541 | 63,79% | 65,47% | 62,71% | 98,3% |
+| IFEval (prompt-level strict) | 541 | 42,51% | 43,44% | 43,62% | 102,6% |
+| ChartQA (50 imágenes) | 50 | 66,0% | 48,0% | 60,0% | 90,9% |
+| WikiText-2 PPL | 12.288 tok | 8,7042 | 8,6399 | 8,6809 | — |
+| KL vs BF16 | — | 0,0000 | 0,2469 | 0,2579 | — |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Pruebas de contexto largo (Needle-in-a-Haystack):
+
+| Contexto | Recuperación | Prefill (tok/s) | Decode (tok/s) | RAM pico |
+|---:|---:|---:|---:|---:|
+| 8K | PASS | 443,5 | 60,4 | 45,18 GB |
+| 32K | PASS | 1.206,6 | 54,7 | 46,17 GB |
+| 64K | PASS | 1.845,2 | 50,1 | 47,55 GB |
 
 ## Requisitos de hardware
 
-- RAM pico con external PLE: 44,02 GB (modo 64 GB Mac).
-- RAM en modo residente estandar: aproximadamente 66 GB (requiere Mac de 96 GB o mas).
-- Espacio en disco del repo: 65,8 GB; el modo external PLE no requiere espacio adicional en disco.
-- GPU/hardware: Apple Silicon exclusivamente (formato MLX); probado en Apple M5 Ultra de 96 GB. No compatible con CUDA ni con GPUs NVIDIA.
-- Cabe en Macs de 64 GB mediante el modo external SSD-mmap PLE; en Macs de 96 GB o mas puede ejecutarse en modo residente.
-- Despliegue: `mlx-vlm >= 0.8.2` con `xgrammar`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no disponibles para este formato).
-- Rendimiento: 60,8 tok/s de decodificacion en M5 Ultra con external PLE; el modo residente no reporta cifras en la informacion disponible.
+- RAM pico con PLE externo: 44,02 GB en modo residente estándar; 47,55 GB con contexto de 64K.
+- RAM pico sin PLE externo (modo residente): aproximadamente 66 GB.
+- Espacio en disco del repo: 65,8 GB; el modo PLE externo no requiere espacio adicional en disco.
+- Hardware objetivo: Apple Silicon; el autor reporta 60,8 tok/s de decodificación en un Apple M5 Ultra de 96 GB.
+- Cabe en Macs de 64 GB gracias al almacenamiento PLE externo por mmap; en Macs de 96 GB o más puede ejecutarse en modo residente estándar.
+- No está diseñado para GPU NVIDIA; el formato MLX es específico de Apple Silicon.
+- Despliegue mediante `mlx-vlm>=0.8.2` con `xgrammar` para decodificación restringida.
+- Throughput de prefill: 443,5 tok/s a 8K, 1.206,6 tok/s a 32K y 1.845,2 tok/s a 64K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL WikiText-2 | RAM pico | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (8-bit gs32) | 55,96B totales | no disponible | 8,6809 | 44,02 GB | Apache-2.0 | Hugging Face (MLX) |
-| Qwen4-35B-A3B-MLX-6bit-gs32 (mismo autor) | 55,96B totales | no disponible | 8,6399 | 53,89 GB | Apache-2.0 | Hugging Face (MLX) |
-| Qwen/Qwen4-35B-A3B (BF16) | 55,96B totales | no disponible | 8,7042 | 72,21 GB | Apache-2.0 | Hugging Face |
-| Receta 6+8bit-gs32 (mismo autor) | 55,96B totales | no disponible | 8,6706 | 57,65 GB | Apache-2.0 | Hugging Face (MLX) |
+| Modelo | Parámetros | Contexto | Calidad relativa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ian139/Qwen4-35B-A3B-MLX-8bit-gs32 | 55,96B totales (35B activos) | 64K | 99,8% ARC, 99,7% GSM8K vs BF16 | Apache 2.0 | Hugging Face, MLX |
+| ian139/Qwen4-35B-A3B-MLX-6bit-gs32 | 55,96B totales (35B activos) | 64K | 99,5% ARC, 98,8% GSM8K vs BF16; menor RAM (53,89 GB) pero mayor que 8bit con extPLE | Apache 2.0 | Hugging Face, MLX |
+| Qwen/Qwen4-35B-A3B (BF16) | 55,96B totales (35B activos) | 64K | Referencia (100%) | Apache 2.0 | Hugging Face, MLX |
 
-La comparativa con modelos de otros ecosistemas (por ejemplo, alternativas CUDA) no esta disponible en la informacion proporcionada.
+No se dispone en la información proporcionada de comparaciones con modelos de otros fabricantes o de otros formatos de despliegue.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Apple Silicon con la libreria MLX; no es desplegable en GPUs NVIDIA ni en entornos CUDA estandar.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar casos de uso con ventanas largas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- La cuantizacion introduce una divergencia KL de 0,2579 frente al BF16, lo que puede afectar a tareas sensibles a la precision (razonamiento complejo, codigo).
-- El modo external PLE depende de un SSD rapido; el rendimiento puede degradarse con almacenamiento lento.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; es una publicacion reciente (diciembre de 2026) sin validacion comunitaria extensa.
-- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B para uso comercial.
-- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento del modelo base.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni evaluado.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
+- La cuantización introduce una degradación medible: KL de 0,2579 frente al BF16 y caída al 90,9% en ChartQA, la tarea más afectada.
+- El modo PLE externo depende de `mlx-vlm>=0.8.2` y del flujo `prepare_external_ple_model`; no es un despliegue estándar y requiere seguir los pasos del autor.
+- Exclusivo para Apple Silicon; no es portable a CUDA ni a otros ecosistemas sin reconversión.
+- El rendimiento de 60,8 tok/s está medido en un M5 Ultra de gama alta; en Macs inferiores será menor.
+- No se han publicado datos sobre sesgos demográficos, sociales o culturales.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B para uso comercial.
+- Las capacidades agénticas y de function calling no están cuantificadas con benchmarks específicos en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ian139/Qwen4-35B-A3B-MLX-8bit-gs32
+- Hugging Face (esta ficha): https://huggingface.co/ian139/Qwen4-35B-A3B-MLX-8bit-gs32
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version companera 6-bit: https://huggingface.co/ian139/Qwen4-35B-A3B-MLX-6bit-gs32
-- Libreria mlx-vlm: no disponible en la informacion proporcionada (referenciada como `mlx-vlm >= 0.8.2`)
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada
+- Variante de 6 bits: https://huggingface.co/ian139/Qwen4-35B-A3B-MLX-6bit-gs32

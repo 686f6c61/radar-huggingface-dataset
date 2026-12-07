@@ -2,56 +2,50 @@
 
 ## Resumen
 
-Hy4-flash es un modelo multimodal de tipo image-text-to-text desarrollado por Tencent, publicado originalmente en BF16 bajo la licencia Tencent Hy. Esta ficha describe la conversión comunitaria a MLX de 6 bits realizada por el usuario mrtoots, que cuantizó los pesos oficiales directamente en un Mac Studio con chip M2 Ultra usando oMLX 0.8.4 y su preset oQ6e, manteniendo la visión habilitada.
+Hy4-flash-mlx-6Bit-oQ6e es una conversión comunitaria a formato MLX del modelo multimodal Hy4-flash de Tencent, publicada por el usuario mrtoots. Se trata de una cuantización de 6 bits (preset oQ6e de oMLX) realizada directamente sobre los pesos BF16 oficiales, pensada para ejecución en hardware Apple Silicon mediante la librería MLX. El modelo base es un image-text-to-text de gran escala con aproximadamente 219.400 millones de parámetros, lo que lo sitúa en la categoría de modelos multimodales de gran tamano.
 
-La relevancia de esta versión radica en que permite ejecutar un modelo de aproximadamente 219.400 millones de parámetros en hardware Apple Silicon con un formato nativo de MLX, algo inviable con los pesos BF16 originales. El repositorio ocupa 184,6 GB y emplea safetensors en formato MLX con configuraciones de cuantización por capa.
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de mas de 200.000 millones de parámetros en un Mac Studio de 192 GiB de memoria unificada, algo impensable con los pesos BF16 originales. La cuantización oQ6e aplica precisión mixta calibrada capa por capa, conservando distintas precisiones según el tensor, con el objetivo de minimizar la pérdida de calidad respecto al original.
 
-No se dispone de información sobre arquitectura interna, datos de entrenamiento, benchmarks ni idiomas soportados en la información proporcionada; esta ficha se limita a lo que la model card del autor y los metadatos de Hugging Face permiten afirmar.
+No obstante, existen limitaciones prácticas importantes: la arquitectura propietaria `hy_v4_flash` no está reconocida por las versiones actuales de mlx-vlm, mlx-lm ni LM Studio, por lo que el modelo solo funciona con oMLX 0.8.4. Además, la licencia Tencent Hy impone restricciones que deben revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal Hy4-flash de Tencent) |
+| Arquitectura | hy_v4_flash (transformer multimodal, detalles no disponibles) |
 | Parametros totales | 219.405.515.525 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits (preset oQ6e de oMLX, precisión mixta calibrada por capa) |
+| Tipos de cuantizacion | 6 bits (preset oQ6e de oMLX, precisión mixta calibrada) |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (Tencent Hy License) |
-| Formato de pesos | safetensors en formato MLX |
-| Tamano del repositorio | 184,6 GB |
-| Libreria | mlx |
-| Pipeline | image-text-to-text |
-| Modelo base | tencent/Hy4-flash (revision 1e3e4005da28b6ef7f53c1298b09c8e00bfc659e) |
-| Herramienta de conversion | oMLX 0.8.4 |
+| Licencia | Tencent Hy License (tencent-hy-license) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Hy4-flash en la documentación proporcionada. El pipeline declarado es image-text-to-text, lo que confirma que se trata de un modelo multimodal capaz de procesar imágenes y texto. El autor indica que la conversión se realizó a partir del checkpoint BF16 oficial de Tencent, manteniendo la visión habilitada durante la cuantización.
+La arquitectura del modelo base es `hy_v4_flash`, una arquitectura propietaria de Tencent identificada en la configuración del modelo pero cuyos detalles internos (tipo de transformer, atención, capas, mecanismo multimodal) no se documentan en la información disponible. El pipeline declarado es image-text-to-text, lo que confirma capacidades multimodales de entrada de imagen y texto con salida de texto. Con 219.400 millones de parámetros totales, se trata de un modelo de gran escala; no se dispone de información sobre si emplea mezcla de expertos ni sobre el número de parámetros activos.
 
-El proceso de conversión consistió en transformar los shards de pesos a safetensors MLX y actualizar la configuración del modelo con los ajustes de cuantización por capa de oMLX. El preset oQ6e es una cuantización de 6 bits de precisión mixta calibrada, en la que distintos tensores pueden retener precisiones diferentes; la calibración se realizó con los datos internos de oMLX, transmitidos capa a capa desde BF16. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO.
+Respecto al entrenamiento, no se dispone de datos sobre volumen de tokens, composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La información disponible solo cubre el proceso de conversión: el autor partió del checkpoint BF16 oficial en la revisión `1e3e4005da28b6ef7f53c1298b09c8e00bfc659e` y aplicó la cuantización oQ6e de oMLX 0.8.4, que usa datos de calibración propios transmitidos capa por capa desde BF16. El preset oQ6e permite retener diferentes precisiones para distintos tensores, lo que constituye la innovación técnica principal de esta conversión concreta.
 
 ## Capacidades
 
-- Generación multimodal image-text-to-text: procesa entradas de imagen y texto de forma conjunta.
-- Conversación multi-turno: la etiqueta conversational del repositorio indica soporte de diálogo.
-- Capacidades de visión preservadas: el autor confirma que la cuantización se hizo con visión habilitada.
-- Generación de texto y razonamiento: presumible por el tipo de modelo, aunque no se detalla en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generación de texto conversacional multi-turno, según las pruebas del autor en chat de texto.
+- Comprensión de imágenes: el autor verificó que oMLX identificaba correctamente los colores en pruebas con imágenes.
+- Procesamiento image-text-to-text como pipeline principal declarado.
+- Capacidades de razonamiento, código y matemáticas: no disponibles en la información.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multilingües: no disponibles en la información.
+- Modo thinking, audio u otras capacidades especiales: no disponibles en la información.
 
 ## Casos de uso
 
-- Análisis de documentos con imágenes: el modelo puede recibir capturas o escaneos junto con preguntas en texto para extraer información, aprovechando su pipeline image-text-to-text.
-- Asistencia visual conversacional en local: al ejecutarse en MLX sobre Apple Silicon, permite desplegar un asistente multimodal en un Mac Studio sin depender de servicios en la nube.
-- Prototipado de aplicaciones multimodales en macOS: desarrolladores que trabajan con el stack MLX pueden integrar el modelo en aplicaciones nativas de Apple sin conversiones adicionales.
-- Evaluación de modelos de gran tamaño en hardware de consumo profesional: sirve para medir el comportamiento de un modelo de 219.400 millones de parámetros cuantizado a 6 bits en un M2 Ultra.
-- Descripción y etiquetado de imágenes por lotes: el modelo puede generar descripciones textuales de imágenes para tareas de catalogación, con la ventaja de ejecutarse en hardware local.
-- Investigación sobre cuantización: el repositorio documenta el preset oQ6e y permite comparar el rendimiento de la versión de 6 bits frente al BF16 original en tareas multimodales.
-- Experimentación con privacidad de datos: al ejecutarse en local, los datos de imagen y texto no salen del equipo, lo que resulta adecuado para entornos con requisitos de confidencialidad.
+- Asistente conversacional local en Mac: el modelo puede mantener conversaciones multi-turno ejecutándose íntegramente en un Mac Studio con 192 GiB de memoria unificada mediante oMLX, sin depender de servicios en la nube ni de GPUs dedicadas.
+- Análisis de imágenes en escritorio: gracias a su pipeline image-text-to-text, permite describir, clasificar o responder preguntas sobre imágenes locales, útil para catalogación de fotos o accesibilidad.
+- Prototipado de aplicaciones multimodales en Apple Silicon: desarrolladores que quieran validar flujos image-text-to-text antes de invertir en infraestructura GPU pueden usar esta cuantización como banco de pruebas.
+- Investigación sobre cuantización: sirve como caso de estudio para evaluar la pérdida de calidad de un preset de 6 bits con precisión mixta frente al BF16 original en un modelo de más de 200.000 millones de parámetros.
+- Evaluación comparativa de runtimes MLX: permite medir el rendimiento y la compatibilidad de oMLX frente a otras herramientas (LM Studio, Unsloth Studio) en la carga de arquitecturas propietarias.
+- Despliegue de demostraciones privadas: al ejecutarse en local, encaja en escenarios donde los datos (imágenes o texto) no pueden salir del dispositivo por motivos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
@@ -59,37 +53,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 184,6 GB, por lo que se necesita espacio en disco equivalente o superior para descargarlo y cargarlo.
-- La conversión se realizó y se validó en un Mac Studio con chip M2 Ultra; se requiere memoria unificada suficiente para alojar los pesos de 6 bits, en el entorno de los 180 GB o más.
-- No cabe en GPUs de consumo convencionales (RTX 4090, 24 GB) ni en la mayoría de configuraciones de una sola GPU de 80 GB sin técnicas adicionales de offload.
-- Despliegue previsto mediante la librería MLX y el ecosistema oMLX; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria estimada: el repo ocupa 184,6 GB en formato safetensors MLX de 6 bits; se necesita memoria unificada suficiente para cargar los pesos más el overhead de inferencia, por lo que un equipo de 192 GiB es el mínimo práctico confirmado por el autor.
+- GPU recomendadas: no aplica GPU dedicada; el modelo está pensado para Apple Silicon con memoria unificada. El autor lo probó en un M2 Ultra con 192 GiB.
+- Cabe en GPU de consumo: no, ni siquiera en una RTX 4090 (24 GB) ni en configuraciones multi-GPU convencionales sin particionado agresivo; el requisito de memoria supera ampliamente la VRAM de consumo.
+- Opciones de despliegue: oMLX 0.8.4 es el único runtime confirmado. LM Studio 0.4.29 (runtime MLX 1.15.2) y Unsloth Studio (mlx-vlm 0.8.1, mlx-lm 0.32.2) fallaron al cargar por no reconocer la arquitectura `hy_v4_flash`.
+- Latencia y throughput: no disponibles en la información.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mrtoots/Hy4-flash-mlx-6Bit-oQ6e | 219.405.515.525 | no disponible | MLX safetensors 6 bits | Tencent Hy License | Hugging Face |
-| tencent/Hy4-flash (BF16) | 219.405.515.525 | no disponible | safetensors BF16 | Tencent Hy License | Hugging Face |
-| Otros modelos multimodales de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Hy4-flash-mlx-6Bit-oQ6e (esta ficha) | 219,4 B | no disponible | MLX safetensors 6 bits | Tencent Hy License | Hugging Face, solo oMLX |
+| tencent/Hy4-flash (original) | 219,4 B | no disponible | BF16 | Tencent Hy License | Hugging Face |
+| Alternativas multimodales de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre alternativas comparables en la documentación proporcionada.
+No se dispone de información suficiente para comparar con alternativas de la misma categoría en términos de rendimiento o benchmarks.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 6 bits con precisión mixta puede introducir degradación en la calidad de las respuestas frente al modelo BF16 original; no se han publicado evaluaciones comparativas.
-- El modelo base es de gran tamaño (219.400 millones de parámetros) y su ejecución requiere hardware con memoria unificada muy elevada, lo que limita su uso a equipos de gama alta.
-- La licencia Tencent Hy License es de tipo "other"; es imprescindible revisar sus términos antes de cualquier uso comercial.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base.
-- Esta es una conversión comunitaria no oficial; el autor no es Tencent y no se ofrece garantía de soporte ni mantenimiento.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validación por parte de la comunidad.
-- No se documentan requisitos de contexto, idiomas ni comportamientos específicos en producción.
+- Compatibilidad muy restringida: solo oMLX 0.8.4 ha cargado el modelo con éxito; LM Studio y Unsloth Studio fallaron con el error `Model type hy_v4_flash not supported`. Verificar el soporte de la arquitectura antes de desplegar.
+- Requisito de memoria elevado: 184,6 GB de pesos implican un equipo de gama muy alta (192 GiB de memoria unificada confirmados); no es viable en portátiles ni en la mayoría de estaciones de trabajo.
+- Licencia restrictiva: la Tencent Hy License es una licencia "other" con posibles condiciones de uso comercial, atribución o redistribución que deben revisarse en el enlace oficial antes de usos productivos.
+- Sesgos y alucinaciones: no hay información publicada sobre sesgos conocidos ni tasas de alucinación del modelo base ni de esta cuantización.
+- Idiomas: no se documentan los idiomas soportados, por lo que no puede garantizarse un rendimiento adecuado en castellano.
+- Pérdida por cuantización: al ser una conversión de 6 bits con precisión mixta, puede degradar ligeramente la calidad frente al BF16 original; no se han publicado evaluaciones comparativas.
+- Conversión comunitaria: no es una release oficial de Tencent; el soporte y las actualizaciones dependen del autor de la conversión.
+- Idiomas y contexto: sin datos sobre longitud de contexto, no debe asumirse una ventana larga en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mrtoots/Hy4-flash-mlx-6Bit-oQ6e
-- Modelo base en Hugging Face: https://huggingface.co/tencent/Hy4-flash
-- Revisión fijada del modelo base: https://huggingface.co/tencent/Hy4-flash/tree/1e3e4005da28b6ef7f53c1298b09c8e00bfc659e
+- Modelo en Hugging Face: https://huggingface.co/mrtoots/Hy4-flash-mlx-6Bit-oQ6e
+- Modelo base oficial: https://huggingface.co/tencent/Hy4-flash
+- Revisión fuente fijada: https://huggingface.co/tencent/Hy4-flash/tree/1e3e4005da28b6ef7f53c1298b09c8e00bfc659e
 - Licencia: https://huggingface.co/tencent/Hy4-flash/blob/1e3e4005da28b6ef7f53c1298b09c8e00bfc659e/LICENSE
 - Proyecto oMLX: https://github.com/jundot/omlx
 - Guía de cuantización oMLX 0.8.4: https://github.com/jundot/omlx/blob/v0.8.4/docs/oQ_Quantization.md

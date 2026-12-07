@@ -2,70 +2,88 @@
 
 ## Resumen
 
-stocp es un reloj epigenético (aging clock) desarrollado por el equipo de pyaging, diseñado para predecir la edad cronológica de un individuo a partir de datos de metilación de ADN. A diferencia de otros relojes que estiman la edad biológica o fenotípica, stocp se centra específicamente en la edad cronológica, y fue construido a partir de trayectorias de metilación simuladas en los CpGs asociados al reloj PhenoAge. A pesar de esta fuente de CpGs, el resultado ajustado y el constructo devuelto es la edad cronológica, no PhenoAge.
+stocp es un reloj epigenetico (aging clock) publicado por Tong, Huige et al. en Nature Aging (2024) y distribuido a traves de la libreria pyaging. A diferencia de la mayoria de relojes de metilacion de ADN, que estiman la edad biologica o la edad fenotipica (PhenoAge), stocp estima la **edad cronologica** a partir de un conjunto de CpGs asociados a PhenoAge, pero construido sobre trayectorias de metilacion simuladas que capturan el componente estocastico del envejecimiento epigenetico.
 
-El modelo utiliza regresión elastic net, una técnica de regularización lineal que combina penalizaciones L1 y L2, adecuada para datos de alta dimensionalidad como los perfiles de metilación. Está entrenado para muestras de monocitos ordenados de Homo sapiens, y se distribuye bajo licencia BSD-3-Clause. Su relevancia radica en cuantificar el componente estocástico del envejecimiento epigenético, un área de investigación activa en biología del envejecimiento.
+El modelo no es una red neuronal ni un transformer: es una regresion elastic net entrenada sobre datos de metilacion de ADN de monocitos ordenados (sorted monocytes) de Homo sapiens. Su relevancia actual reside en que separa la variabilidad estocastica del envejecimiento epigenetico de la senal determinista de edad, lo que permite estudiar la deriva aleatoria de la metilacion como fenomeno biologico independiente.
+
+El repositorio tiene un tamano de 0.0 GB, 63 descargas y ningun like en el momento de la consulta. La licencia del software pyaging es MIT, pero los pesos del modelo retienen los terminos de los autores originales; la licencia MIT no relicencia dichos pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion elastic net (lineal regularizada) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (datos biologicos, no texto) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible |
+| Arquitectura | Regresion elastic net (modelo lineal regularizado) |
+| Parametros totales | no disponible (coeficientes por CpG, numero no especificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada: vector de valores beta de metilacion por CpG) |
+| Tipos de cuantizacion | no disponible (coeficientes en punto flotante; no se documenta cuantizacion) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Licencia | MIT para el software pyaging; pesos sujetos a los terminos de los autores originales |
+| Formato de pesos | no disponible (integrado en el paquete pyaging; tamano de repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea regresion elastic net, que combina las penalizaciones L1 (lasso) y L2 (ridge) para seleccionar caracteristicas relevantes entre miles de sitios CpG. La construccion del reloj se realizo a partir de trayectorias de metilacion simuladas en los CpGs de PhenoAge, aunque el objetivo final es la prediccion de la edad cronologica. Los datos de entrenamiento corresponden a muestras de monocitos ordenados de Homo sapiens, y el modelo fue publicado en 2024 en el articulo de Tong et al. "Quantifying the stochastic component of epigenetic aging" (Nature Aging). No se dispone de informacion detallada sobre el numero de muestras, el proceso de validacion o si se aplicaron tecnicas adicionales como regularizacion por cross-validation.
+stocp es un modelo de regresion elastic net, es decir, una regresion lineal con regularizacion combinada L1 y L2. La entrada es un vector de valores beta de metilacion de ADN en los CpGs de PhenoAge; la salida es una prediccion de edad cronologica. El modelo se entrena sobre trayectorias de metilacion simuladas, no directamente sobre cohortes observacionales, lo que constituye su rasgo distintivo: se modela explicitamente el componente estocastico (deriva aleatoria) del envejecimiento epigenetico y se ajusta la regresion para recuperar la edad cronologica a partir de esas trayectorias.
+
+El articulo de referencia es Tong, Huige, et al. "Quantifying the stochastic component of epigenetic aging", Nature Aging 4 (2024): 886-901. No se dispone en la informacion proporcionada del numero de muestras de entrenamiento, la composicion exacta del dataset simulado, ni si se aplicaron tecnicas de validacion cruzada especificas. No se documentan innovaciones como decodificacion especulativa ni atencion lineal, por tratarse de un modelo lineal.
 
 ## Capacidades
 
-- Prediccion de edad cronologica a partir de datos de metilacion de ADN (matrices de beta-values).
-- Especificamente calibrado para muestras de monocitos ordenados (tipo celular purificado).
-- Integrable en el ecosistema pyaging mediante la funcion `pya.pred.predict_age(adata, ["stocp"])`.
-- Disenado para cuantificar el componente estocastico del envejecimiento epigenetico, complementando otros relojes como PhenoAge o Horvath.
-- No soporta generacion de texto, codigo, vision ni tool calling; es un modelo de regresion biologica.
+- Prediccion de edad cronologica a partir de perfiles de metilacion de ADN en monocitos ordenados de Homo sapiens.
+- Cuantificacion del componente estocastico del envejecimiento epigenetico, separandolo de la senal determinista de edad.
+- Integracion directa con pyaging mediante `pya.pred.predict_age(adata, ["stocp"])`.
+- Uso sobre objetos AnnData con valores beta de metilacion en los CpGs requeridos.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (no procesa texto).
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigacion en envejecimiento: estimar la edad cronologica en cohortes de monocitos para estudiar la desviacion entre edad cronologica y edad epigenetica.
-- Estudios de epigenetica del envejecimiento: comparar el componente estocastico frente al deterministico en trayectorias de metilacion.
-- Analisis de datos de metilacion en pipelines de biologia computacional: integrar stocp junto a otros relojes del catalogo pyaging para obtener multiples estimadores de edad.
-- Validacion de metodos de simulacion de datos de metilacion: dado que el reloj se construyo a partir de trayectorias simuladas, puede usarse como referencia en estudios metodologicos.
-- Control de calidad en estudios longitudinales: verificar la coherencia de las edades estimadas en muestras de monocitos repetidas.
-- Docencia y formacion: ejemplificar el uso de regresion elastic net en datos genomicos de alta dimensionalidad.
+- Estudios de envejecimiento epigenetico: comparar la edad cronologica predicha por stocp con relojes de edad biologica (Horvath, Hannum, PhenoAge) para aislar la contribucion estocastica frente a la determinista en cohortes de monocitos.
+- Control negativo en pipelines de relojes epigeneticos: al estimar edad cronologica y no biologica, sirve como referencia para validar que un reloj de edad biologica no esta capturando simplemente edad cronologica.
+- Analisis de variabilidad interindividual: cuantificar la dispersion entre edad cronologica real y predicha como proxy de deriva estocastica de la metilacion en estudios longitudinales.
+- Reproducibilidad de estudios publicados: al estar integrado en pyaging, permite replicar los resultados de Tong et al. (2024) sobre nuevos conjuntos de datos de metilacion.
+- Filtrado y control de calidad de datasets: detectar muestras con perfiles de metilacion anomalos comparando la prediccion de stocp con la edad cronologica registrada.
+- Investigacion en biologia del envejecimiento con presupuesto computacional minimo: al ser una regresion elastic net, la inferencia es practicamente instantanea y no requiere GPU, lo que facilita su uso en cohortes grandes o en entornos sin aceleracion hardware.
+- Docencia y formacion: ejemplo didactico de reloj epigenetico lineal para explicar la diferencia entre edad cronologica y biologica en cursos de bioinformatica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de error (MAE, correlacion, etc.) ni comparaciones con otros relojes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de regresion lineal, la inferencia es extremadamente ligera: no requiere GPU.
-- Puede ejecutarse en cualquier CPU moderna con pocos MB de RAM (el peso del modelo es minimo, aunque el tamaño exacto no se indica).
-- Se integra en Python via la libreria pyaging, que depende de numpy y scikit-learn (o similar).
-- No requiere despliegue especializado; basta con un entorno Python estandar.
+- VRAM estimada para inferencia: no aplica; el modelo es una regresion lineal y se ejecuta en CPU.
+- GPU recomendadas: ninguna; no requiere aceleracion GPU.
+- Cabe en cualquier hardware consumer: si, incluidos portatiles y entornos sin GPU.
+- Opciones de despliegue: paquete Python pyaging (`pya.pred.predict_age`), ejecutable sobre objetos AnnData; no aplican vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por la naturaleza del modelo (producto escalar sobre coeficientes), la latencia esperada es del orden de milisegundos por muestra en CPU, aunque este dato no se documenta explicitamente.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada. Existen otros relojes epigeneticos conocidos (Horvath, PhenoAge, GrimAge), pero no se pueden establecer comparaciones cuantitativas sin datos de rendimiento. La model card solo indica que stocp predice edad cronologica y esta basado en CpGs de PhenoAge, lo que lo diferencia de PhenoAge (que predice edad fenotipica).
+| Modelo | Tipo | Predictor | Especie/tejido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stocp | Elastic net | Edad cronologica | Homo sapiens / monocitos ordenados | MIT (software); pesos con terminos de autores | Hugging Face (pyaging/stocp) |
+| PhenoAge (Levine et al.) | Regresion lineal | Edad fenotipica | Homo sapiens / sangre | No disponible en la informacion | Implementado en pyaging |
+| Horvath clock | Elastic net | Edad cronologica (pan-tejido) | Homo sapiens / multi-tejido | No disponible en la informacion | Implementado en pyaging |
+| Hannum clock | Regresion lineal | Edad cronologica | Homo sapiens / sangre | No disponible en la informacion | Implementado en pyaging |
+
+No se dispone de datos de rendimiento comparativo (MAE, correlacion) en la informacion proporcionada para establecer una comparacion cuantitativa entre stocp y los relojes anteriores.
 
 ## Limitaciones y advertencias
 
-- Modelo especifico para monocitos ordenados; no es aplicable a otros tipos celulares sin recalibracion.
-- Construido a partir de datos simulados, lo que puede introducir sesgos respecto a datos reales de metilacion.
-- No se han publicado metricas de error ni validacion externa en la informacion disponible.
-- Licencia BSD-3-Clause permite uso comercial y modificacion, pero se recomienda citar la publicacion original.
-- No es un modelo de lenguaje ni de IA generativa; su uso se limita a datos de metilacion en el formato esperado por pyaging.
-- Riesgo de sobreajuste a las trayectorias simuladas si se aplica a poblaciones muy diferentes a las de entrenamiento.
+- Sesgos conocidos: el modelo se entrena sobre trayectorias simuladas y CpGs de PhenoAge; puede no generalizar a tejidos distintos de monocitos ordenados.
+- Riesgo de alucinacion: no aplica en el sentido de modelos generativos, pero la prediccion puede desviarse sistematicamente en poblaciones no representadas en la simulacion de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica contexto textual; la entrada debe contener los CpGs requeridos con valores beta validos.
+- Restricciones de licencia: la licencia MIT cubre el software pyaging, pero no relicencia los pesos del modelo, que retienen los terminos de los autores originales; verificar antes de uso comercial.
+- Caveat de produccion: a pesar de construirse sobre CpGs de PhenoAge, el resultado predicho es edad cronologica, no PhenoAge; no debe interpretarse como estimacion de edad biologica.
+- Advertencia de validacion: no se documentan en la informacion disponible metricas de error (MAE, RMSE) ni tamanos de cohorte de validacion, por lo que se recomienda validar localmente antes de usar en estudios criticos.
+- El repositorio tiene un tamano de 0.0 GB y muy pocas descargas (63), lo que sugiere poca adopcion y escasa validacion independiente por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pyaging/stocp
-- Documentacion de pyaging (Catalogo de relojes): https://pyaging.readthedocs.io
-- Publicacion original: Tong, Huige, et al. "Quantifying the stochastic component of epigenetic aging." Nature Aging 4 (2024): 886–901. DOI: https://doi.org/10.1038/s43587-024-00600-8
+- Articulo de referencia: https://doi.org/10.1038/s43587-024-00600-8
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io
+- Publicacion: Tong, Huige, et al. "Quantifying the stochastic component of epigenetic aging." Nature Aging 4 (2024): 886-901.

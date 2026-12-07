@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "doran-ai/Midm-2.0-Mini-Instruct-GGUF",
+  "slug": "doran-ai-midm-2-0-mini-instruct-gguf",
+  "author": "doran-ai",
+  "url": "https://huggingface.co/doran-ai/Midm-2.0-Mini-Instruct-GGUF",
+  "created_at": "2026-12-07T08:55:51.000Z",
+  "updated_at": "2026-12-07T08:56:14.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "q4_k_m",
+    "text-generation",
+    "ko",
+    "en",
+    "base_model:K-intelligence/Midm-2.0-Mini-Instruct",
+    "base_model:quantized:K-intelligence/Midm-2.0-Mini-Instruct",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2305517312,
+  "parameters_human": "2.31B",
+  "storage_bytes": 1426272832,
+  "storage_human": "1.4 GB",
+  "context_length": 32768,
+  "base_model": "K-intelligence/Midm-2.0-Mini-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Smaug-Qwen4-35B-A3B-Uncensored-Dial-GGUF",
   "created_at": "2026-12-06T06:00:07.000Z",
-  "updated_at": "2026-12-06T06:24:21.000Z",
+  "updated_at": "2026-12-06T07:25:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

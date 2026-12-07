@@ -54,5 +54,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "List of Time Zones Supported in Freshservice",
+      "url": "https://support.freshservice.com/support/solutions/articles/232302-list-of-time-zones-supported-in-freshservice",
+      "snippet": "Jan 10, 2020 · The following are the timezones supported by Freshservice to import requesters from CSV files. Value to Be Provided …Read more"
+    },
+    {
+      "title": "Change Management : Freshservice Support",
+      "url": "https://support.freshservice.com/support/solutions/articles/233756-change-management",
+      "snippet": "Apr 8, 2022 · Change Management Okay, so now you’ve got the root cause of the incident figured out and documented. Time to …Read more"
+    },
+    {
+      "title": "How to work with workflow automator? : Freshservice Support",
+      "url": "https://msp.support.freshservice.com/support/solutions/articles/50000011080-how-to-work-with-workflow-automator-",
+      "snippet": "Jun 11, 2025 · Workflow Automator allows you to automate all the repetitive tasks and manual processes that you perform on a daily …Read more"
+    },
+    {
+      "title": "Home | Support : Freshservice Support",
+      "url": "https://msp.support.freshservice.com/support/home",
+      "snippet": "System status Check the operational statistics of Freshservice and subscribe to alerts."
+    },
+    {
+      "title": "Importing Assets : Freshservice Support",
+      "url": "https://support.freshservice.com/support/solutions/articles/234757-importing-assets",
+      "snippet": "Apr 2, 2026 · You can create or update assets in bulk by importing a CSV file. Here are some general guidelines on importing the …Read more"
+    }
+  ]
 }

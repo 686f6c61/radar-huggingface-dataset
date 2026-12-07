@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Ming 3.0 TTS 0.5B for Glade es una conversión cuantizada del modelo de síntesis de voz inclusionAI/Ming-3.0-tts-0.5B, empaquetada por el usuario coder543 para su ejecución nativa en Swift sobre Apple Silicon mediante el runtime Glade y Core AI. El objetivo no es entrenar un modelo nuevo, sino trasladar el pipeline original (backbone de lenguaje denso, agregación de audio, red de flujo y AudioVAE) a assets `.aimodel` que se ejecutan en la Neural Engine y la CPU, eliminando la dependencia de Python en tiempo de inferencia. La salida es audio mono a 44,1 kHz.
+Ming 3.0 TTS 0.5B for Glade es una conversión y cuantización del modelo de síntesis de voz inclusionAI/Ming-3.0-tts-0.5B, publicada por el usuario coder543, orientada a la inferencia en Swift sobre Apple Silicon mediante el runtime Core AI y el Neural Engine. No se trata de un modelo nuevo ni de un reentrenamiento: es un artefacto de despliegue que reempaqueta los pesos originales en trece assets `.aimodel` y añade en Swift la preparación de texto, el muestreador flow original y la reconstrucción de forma de onda. El resultado es un sistema TTS completo que produce audio mono a 44,1 kHz sin necesidad de Python, tokenización previa ni fonemas aportados por el usuario.
 
-La etiqueta "0.5B" hace referencia al backbone de lenguaje, de 494 millones de parámetros; el checkpoint completo contiene 1.479.451.276 parámetros aprendidos (incluido el encoder de referencia acústica) y la ruta de síntesis propiamente dicha suma 1.060.189.452 parámetros. Es una conversión y cuantización sin entrenamiento adicional, con licencia MIT y soporte declarado para siete idiomas: chino, inglés, alemán, español, francés, coreano y japonés.
+El etiquetado "0.5B" hace referencia al backbone lingüístico denso, de 494 millones de parámetros. El checkpoint completo contiene 1.479.451.276 parámetros aprendidos (incluido el codificador de referencia acústica) y la ruta de síntesis emplea 1.060.189.452. La arquitectura combina un backbone de lenguaje transformer con agregación de audio, una red flow y un AudioVAE, todo ello ejecutado a través de Core AI.
 
-Su relevancia actual reside en que permite integrar TTS de calidad en apps iOS y macOS nativas sin servidores ni bindings de Python, con un consumo medido de 2,0 GB de memoria en un MacBook Air M3 de 16 GB y una velocidad de generación en torno a 1,89× tiempo real (RTFx) en ese hardware. Requiere macOS 27 o iOS 27 y no incluye grabaciones de voz en el repositorio.
+Su relevancia es práctica: demuestra que un pipeline TTS de calidad con control de voz, emoción y siete idiomas puede ejecutarse íntegramente en un MacBook Air o un iPhone con latencias en tiempo real o superiores (RTFx de 1,48× a 5,00× según dispositivo y batching). La licencia MIT y la disponibilidad de los pesos en un snapshot único de 2,9 GB facilitan su integración en aplicaciones nativas de Apple.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS: backbone de lenguaje denso + agregación de audio + red de flujo + AudioVAE (ventana causal de 64 posiciones) |
-| Parámetros totales | 1.479.451.276 parámetros aprendidos (checkpoint completo, incluye encoder de referencia acústica); ruta de síntesis: 1.060.189.452; backbone de lenguaje: 494 M |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | 512 posiciones prompt/salida en el grafo de lenguaje, con bloques de prefill de 32 posiciones; AudioVAE con ventana causal nativa de 64 posiciones |
-| Tipos de cuantización | FP16 en proyecciones y embeddings de lenguaje; INT8 con activaciones FP16 en flujo, agregación y proyecciones de AudioVAE |
-| Idiomas soportados | zh, en, de, es, fr, ko, ja |
+| Arquitectura | Backbone de lenguaje transformer denso + agregación de audio + red flow + AudioVAE, ejecutado sobre Core AI |
+| Parametros totales | 1.479.451.276 (checkpoint completo); 1.060.189.452 en la ruta de síntesis |
+| Parametros activos | No aplica (modelo denso); el backbone lingüístico tiene 494 M |
+| Longitud de contexto | 512 posiciones de prompt/salida en el grafo de lenguaje; prefill en bloques de 32; AudioVAE con ventana causal nativa de 64 posiciones |
+| Tipos de cuantizacion | FP16 para proyecciones y embeddings de lenguaje; INT8 con activaciones FP16 para flow, agregación y AudioVAE; `resources.f32` para proyecciones pequeñas y constantes de reconstrucción |
+| Idiomas soportados | Chino, inglés, alemán, español, francés, coreano y japonés |
 | Licencia | MIT |
-| Formato de pesos | Assets Core AI (`.aimodel`, nueve en total) y `resources.f32`; runtime Swift (Glade) |
+| Formato de pesos | Assets `.aimodel` de Core AI (13 ficheros) más `resources.f32`; snapshot de repositorio de 2,9 GB |
+| Frecuencia de muestreo de salida | 44,1 kHz mono |
+| Plataforma | macOS 27 o iOS 27 (requiere Core AI) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un único transformer, sino un pipeline de síntesis con cuatro bloques: un backbone de lenguaje denso que procesa el texto tokenizado (y, si se usa, la condición acústica), una etapa de agregación de audio, una red de flujo que integra el sampler EPSS de diez pasos del modelo original y un AudioVAE causal que reconstruye la onda. La conversión mantiene las proyecciones y embeddings del backbone en FP16, mientras que las proyecciones de flujo, agregación y AudioVAE se almacenan en INT8 con activaciones FP16. El grafo de flujo usa proyecciones sin dividir; el resto de familias convertidas aplican reducciones de proyección a 256 canales.
+El modelo no introduce entrenamiento adicional: es una conversión y cuantización del checkpoint de inclusionAI. La ruta de inferencia encadena un backbone lingüístico denso de 494 M de parámetros que produce representaciones de texto, una etapa de agregación de audio, una red flow que genera los latentes acústicos y un AudioVAE que reconstruye la forma de onda a 44,1 kHz. En esta versión, el backbone, la agregación, la red flow y el AudioVAE se ejecutan en Core AI, mientras que Swift implementa la preparación de texto, el muestreador flow original y la reconstrucción de la forma de onda.
 
-No hay entrenamiento adicional: es una conversión de pesos del checkpoint `e5bd8da31ecf1b9276cdbdda821fa891068f1368` del modelo base, realizada contra la implementación de referencia `e999c39fa676722aaa9ea29b5aa19a90525b271f`. El sampler EPSS upstream se preserva con guiado `conditional + 2 * (conditional - unconditional)`, sigma 0,25, temperatura 0 y sway -1; con temperatura 0 se conservan la inicialización gaussiana original y las extracciones SDE originales. El frontend de texto, el muestreo de flujo y la reconstrucción de onda corren en la CPU del host (incluyendo la IFFT inversa de 3.528 puntos, el hop de 882 muestras y el recorte de bordes), mientras que el grafo de síntesis se ejecuta en la Neural Engine, confirmado mediante captura de Instruments.
+Las decisiones de representación son explícitas: las proyecciones y embeddings de lenguaje conservan valores FP16 del checkpoint, con normalización acotada y una escala residual declarada de 1/8 para mantener la aritmética representable en FP16 sin alterar el contexto de atención previsto. La red flow, la agregación y el AudioVAE usan almacenamiento INT8 con activaciones FP16; el flow emplea proyecciones sin dividir y las demás familias de grafos usan reducciones de proyección a 256 canales. El muestreador EPSS de diez pasos del upstream se conserva con guía `conditional + 2 * (conditional - unconditional)`, sigma 0,25, temperatura 0 y sway -1; con temperatura cero se mantiene la inicialización gaussiana original y se consumen los mismos sorteos de ruido SDE. La reconstrucción usa una FFT inversa de 3.528 puntos, hop de 882 muestras y recorte de bordes en CPU. El backbone lingüístico se divide en seis assets de cuatro capas para reducir el tiempo de especialización del dispositivo, sin cambiar el contexto de atención.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto plano (ordinary-text TTS) en siete idiomas, con salida mono a 44,1 kHz.
-- Normalización de texto para chino e inglés con los transductores publicados por el autor original; los otros cinco idiomas (de, es, fr, ko, ja) usan el bypass de idioma explícito del modelo upstream.
-- Catálogo de voces incorporado para chino e inglés; la condicionamiento por voz acústica requiere audio de referencia más su transcripción, que se codifica una vez y se reutiliza.
-- Sesión TTS con peticiones offline y online ordenadas; en modo online la salida llega tras cada fragmento normalizado completo (no es reproducción incremental de frames latentes).
-- Control de emoción, entrega, diseño de voz e instrucciones libres descritos en el modelo upstream como tareas distintas; así como el soporte de sichuanés y cantonés, también listados como tareas separadas.
-- Ejecución sin Python, sin tokenización previa y sin fonemas aportados por el usuario: el bundle incluye tokenizador, normalizadores y encoder de referencia.
-- Determinismo con semilla fija: las tres repeticiones medidas en la model card produjeron bytes de onda idénticos.
-- Sin soporte declarado de tool calling, function calling, agentes ni multimodalidad (es un modelo específicamente TTS).
+- Síntesis de voz a partir de texto plano en chino, inglés, alemán, español, francés, coreano y japonés, con salida mono a 44,1 kHz.
+- Normalización de texto para chino e inglés mediante los transductores publicados por el autor original; los otros cinco idiomas usan el bypass de idioma explícito del upstream.
+- Catálogo de voces integrado para chino e inglés, con controles de emoción y estilo de entrega.
+- Tareas específicas adicionales del upstream: diseño de voz, instrucciones en lenguaje libre, sichuanés y cantonés.
+- Condicionamiento acústico de voz a partir de audio de referencia y su transcripción, codificado una vez y reutilizable.
+- Sesión TTS con peticiones ordenadas en modo offline y online; la salida online se entrega tras cada unidad de prosa completa, sin streaming de tramas latentes incompletas.
+- Agrupación de prosa en límites de cláusula y párrafo, preservando numerales, puntuación y controles, con plegado de espacios en los prompts hablados.
+- Batching de hasta cuatro carriles para trabajos independientes, manteniendo secuencialidad dentro de cada trabajo para conservar el flujo de números aleatorios.
+- No soporta tool calling, function calling, razonamiento multi-paso ni otras capacidades de agente: es exclusivamente un modelo de texto a voz.
 
 ## Casos de uso
 
-- Síntesis de voz en apps iOS y macOS nativas: integrar `MingTTSModelBundle` y `MingTTSSynthesizer` en Swift para generar audio a 44,1 kHz desde texto sin salir del entorno Apple ni depender de servidores.
-- Lectura en voz alta y accesibilidad: usar el catálogo de voces integrado (zh/en) y los siete idiomas para funciones de lectura de pantalla, notificaciones habladas o contenido escrito en apps con requisitos de privacidad on-device.
-- Asistentes de voz offline: el modelo corre en Neural Engine con 2,0 GB de huella física medida, lo que permite respuestas habladas sin conexión en dispositivos Apple Silicon.
-- Clonación/condicionamiento de voz con referencia: codificar un audio de referencia y su transcripción una sola vez y reutilizar la condición acústica para mantener una identidad de voz en varios fragmentos.
-- Síntesis por fragmentos en streaming de UI: el modo online devuelve audio tras cada fragmento normalizado (objetivo por defecto de 50 caracteres), útil para lectura progresiva en interfaces conversacionales.
-- Localización de contenido a siete idiomas: generar pistas de voz en zh, en, de, es, fr, ko y ja para prototipos de vídeo, demos o documentación, asumiendo las limitaciones de pronunciación indicadas por el autor.
-- Integración en pipelines de CI de apps Apple: automatizar la generación de clips de prueba en tests de UI o de audio sin depender de servicios externos.
+- Lectura por voz de artículos y documentación en aplicaciones iOS y macOS: el bundle acepta texto plano sin tokenización previa ni fonemas y agrupa la prosa por cláusulas, de modo que la app puede enviar párrafos completos y recibir audio a 44,1 kHz con pausas naturales entre párrafos.
+- Asistentes de accesibilidad integrados en el sistema: al ejecutarse sobre Core AI y el Neural Engine con un footprint de 2,3 a 3,9 GB, puede incorporarse en un iPhone para lectura de pantalla en tiempo real sin depender de la nube.
+- Audiolibros y contenido largo por lotes: con batching de cuatro carriles y RTFx de hasta 3,68× en un M3 MacBook Air, un Mac puede procesar varios capítulos en paralelo manteniendo el orden de salida.
+- Doblaje y localización multilingüe: la cobertura de siete idiomas y el condicionamiento por audio de referencia permiten clonar una voz concreta y reutilizar su codificación acústica en cada fragmento, útil para generar versiones en varios idiomas de un mismo contenido.
+- Interfaces conversacionales con salida incremental: el modo online entrega audio tras cada unidad de prosa completa, lo que permite empezar a reproducir mientras se sigue sintetizando el resto de la respuesta.
+- Prototipado de productos de voz en Swift: al no requerir Python ni un servidor, el equipo puede iterar dentro de una app nativa usando `MingTTSModelBundle` y `MingTTSSynthesizer` y medir latencia real en el dispositivo objetivo.
+- Generación de avisos y locuciones dinámicas: con temperatura 0 y un muestreador determinista, la misma entrada produce una salida estable, adecuada para sistemas de megafonía, notificaciones o navegación donde la consistencia importa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el modelo es de síntesis de voz, no de razonamiento o código. El autor sí publica una medición de rendimiento de la conversión en un MacBook Air M3 (16 GB, macOS 27.0.1, runtime Glade en Release, un calentamiento y tres pasadas medidas) con el texto de entrada: "Sunlight pours through the trees. A gentle breeze moves across the clearing. Welcome to Glade.".
+Rendimiento medido por el autor con el runtime Glade de release, un calentamiento completo y tres pasadas medidas por configuración, sobre un pasaje de 60 palabras repetido cuatro veces con saltos de párrafo. Audio generado de 24,6 a 24,9 segundos; semilla 1895; sin condicionamiento de voz.
 
-| Pasada | Audio | Generación | RTFx |
-|---|---:|---:|---:|
-| 1 | 6,10 s | 3,169 s | 1,925× |
-| 2 | 6,10 s | 3,429 s | 1,779× |
-| 3 | 6,10 s | 3,224 s | 1,892× |
-| Mediana | 6,10 s | 3,224 s | 1,892× |
+| Dispositivo | RTFx batch 1 | WPM batch 1 | Mejor RTFx medido | WPM | Batch |
+|---|---:|---:|---:|---:|---:|
+| M3 MacBook Air, 16 GB | 1,68× | 243 | 3,68× | 539 | 4 |
+| iPhone Duo, A20 Pro | 2,26× | 326 | 5,00× | 729 | 4 |
+| iPhone 15 Pro Max, A17 Pro | 1,48× | 214 | 3,21× | 468 | 4 |
 
-Controles numéricos declarados por el autor: la integración de flujo difiere un 1,84 % de RMS relativo respecto al fixture de origen; la reconstrucción por IFFT inversa difiere un 0,000024 %. El autor advierte que el RMS interno no es una puntuación de calidad perceptual.
-
-Comprobaciones cualitativas: Cohere Transcribe recuperó todas las palabras del audio corto en inglés; al ser tres repeticiones con bytes idénticos, se trata de una única comprobación de audio distinta. Hay comprobaciones cortas adicionales en los siete idiomas y en la ruta de entrega ordenada por CLI, pero no establecen pronunciación multilingüe general, similitud de hablante ni calidad en formato largo.
+RTFx es la duración del audio generado dividida entre el tiempo de generación; WPM mide el rendimiento de texto, no la velocidad de habla. No se han publicado resultados de benchmarks de calidad (MOS, WER, similitud de voz) en la información disponible.
 
 ## Requisitos de hardware
 
-- Huella de memoria medida: 2,0 GB (decimal) como máximo por pasada, sumando la huella física del proceso y el ledger sin huella de la Neural Engine; no es el tamaño de descarga ni una estimación de memoria unificada.
-- Hardware de referencia: MacBook Air con chip M3 y 16 GB de RAM; el grafo de síntesis se ejecuta en la Neural Engine y el frontend de texto y el procesamiento de señal en CPU.
-- Sistemas operativos: Core AI requiere macOS 27 o iOS 27. No se aportan cifras de rendimiento para iPhone.
-- Cabe en hardware consumer Apple Silicon (M3 probado); no se han publicado mediciones para A-series ni para otras generaciones de M-series.
-- Despliegue: runtime Glade (Swift), con `hf download` para obtener el snapshot y el comando `glade tts` como vía CLI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput/latencia medidos: mediana de 3,224 s de generación para 6,10 s de audio (RTFx 1,892×), con calentamiento previo y sin contar preparación inicial, escritura de WAV ni Instruments dentro del temporizador.
+- Footprint máximo de proceso muestreado más el registro disjunto del ANE: 3,0 GB en Mac, 3,9 GB en iPhone Duo y 2,3 GB en iPhone 15 Pro Max (unidades decimales).
+- Hardware validado: M3 MacBook Air con 16 GB, iPhone Duo con A20 Pro e iPhone 15 Pro Max con A17 Pro. El modelo depende del Neural Engine y de Core AI, por lo que requiere macOS 27 o iOS 27.
+- No hay soporte documentado para GPU de sobremesa (A100, H100, RTX 4090) ni para CUDA; el artefacto está atado al ecosistema Apple.
+- Opciones de despliegue: runtime Glade con `MingTTSModelBundle` y `MingTTSSynthesizer`, o la CLI `glade tts`; los pesos se descargan con `hf download` como un snapshot consistente.
+- Latencia y throughput: RTFx de 1,48× a 2,26× con batch 1 y de 3,21× a 5,00× con batch 4; concurrencia de peticiones de uno, con fragmentación y batching internos de una sola petición de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Formato / disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| coder543/ming-3.0-tts-0.5b-glade (este) | 1.479.451.276 aprendidos (backbone 494 M; ruta de síntesis 1.060.189.452) | 512 posiciones de grafo de lenguaje; AudioVAE 64 posiciones | zh, en, de, es, fr, ko, ja | MIT | Assets `.aimodel` y `resources.f32`; runtime Swift/Glade |
-| inclusionAI/Ming-3.0-tts-0.5B (base) | Backbone de 0,5 B según etiqueta; checkpoint completo no disponible en esta información | no disponible | zh, en, de, es, fr, ko, ja | MIT | Pesos originales (implementación Python/upstream); revisiones de referencia citadas |
-| Otros modelos TTS de ~0,5 B (p. ej. Kokoro, XTTS) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ming 3.0 TTS 0.5B for Glade | 1.479 M totales (494 M backbone) | 512 posiciones | 7 | MIT | Apple Silicon (Core AI) |
+| inclusionAI/Ming-3.0-tts-0.5B | 1.479 M totales (494 M backbone) | No disponible | 7 | No disponible en la información | Python / framework original |
+| Otras alternativas TTS de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa disponible es con el modelo base: este repositorio es una conversión cuantizada sin entrenamiento adicional, con salida a 44,1 kHz y ejecución en Swift/Core AI, mientras que el modelo base se distribuye con su implementación de referencia en Python. No se dispone de datos de benchmarks ni de especificaciones de terceros comparables en la información proporcionada.
+La comparación directa con otros modelos TTS de la misma categoría no está disponible en la información proporcionada. La diferencia documentada frente al modelo base es la cuantización (FP16/INT8), el empaquetado en assets `.aimodel` y la implementación en Swift del frontend y la reconstrucción.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que las comprobaciones cortas no establecen pronunciación multilingüe general, similitud de hablante ni calidad en formato largo; la calidad perceptual no está cuantificada.
-- Solo chino e inglés cuentan con normalizadores publicados; los otros cinco idiomas usan el bypass de idioma explícito, lo que puede afectar a la naturalidad o a la corrección de la normalización.
-- El condicionamiento de voz acústica requiere audio de referencia y su transcripción; no se incluye ninguna grabación de voz en el repositorio.
-- Las funciones de emoción, entrega, diseño de voz e instrucciones libres, así como el sichuanés y el cantonés, se describen como tareas distintas del modelo upstream; la ruta medida en esta conversión es la síntesis de texto plano.
-- El modo online entrega audio tras cada fragmento normalizado completo, no reproducción incremental de frames latentes: no debe interpretarse como streaming de baja latencia frame a frame.
-- La integración de flujo se desvía un 1,84 % de RMS relativo respecto al fixture de origen; el propio autor señala que el RMS interno no equivale a calidad perceptual.
-- Dependencia de plataforma: requiere macOS 27 o iOS 27 y el runtime Glade; no se documentan alternativas como vLLM, llama.cpp u Ollama, ni cifras para iPhone.
-- Licencia MIT en pesos e implementación upstream, con avisos adicionales de WeTextProcessing y OpenFst que deben conservarse en `LICENSE`, `NOTICE` y `CODE-LICENSE`.
-- No hay métricas publicadas de sesgos, alucinación (no aplica en el sentido de LLM, pero sí posibles errores de pronunciación) ni robustez ante texto anómalo.
-- El repositorio es una conversión de un tercero, no la distribución oficial de inclusionAI; conviene fijar la revisión de snapshot para producción.
+- Es una conversión y cuantización sin entrenamiento adicional: hereda los sesgos y limitaciones del checkpoint original de inclusionAI, que no se detallan en la información disponible.
+- El condicionamiento por voz requiere audio de referencia y su transcripción; el repositorio no incluye ninguna grabación de voz.
+- Solo chino e inglés disponen de normalizadores publicados; los otros cinco idiomas dependen del bypass de idioma explícito del upstream, lo que puede afectar a la normalización de números y símbolos.
+- El contexto del grafo de lenguaje está limitado a 512 posiciones, con prefill en bloques de 32; las cláusulas largas deben dividirse para ajustarse al presupuesto del prompt.
+- La salida online no transmite tramas latentes incompletas: la latencia inicial equivale a la síntesis de una unidad de prosa completa.
+- Dependencia estricta de macOS 27 o iOS 27 y del Neural Engine; no hay ruta de despliegue en CUDA ni en servidores x86 documentada.
+- El modelo está pensado para síntesis de voz: no admite tool calling, agentes ni razonamiento, por lo que no debe emplearse como sustituto de un LLM.
+- Riesgo de alucinación acústica y de pronunciación incorrecta en texto ambiguo o fuera de dominio no cuantificado en la información disponible.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del checkpoint base de inclusionAI, no disponibles en esta ficha.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/coder543/ming-3.0-tts-0.5b-glade
-- Modelo base en Hugging Face: https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B
-- Implementación de referencia upstream: https://github.com/inclusionAI/Ming-3.0-tts
+- Repositorio Hugging Face: https://huggingface.co/coder543/ming-3.0-tts-0.5b-glade
+- Modelo base: https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B

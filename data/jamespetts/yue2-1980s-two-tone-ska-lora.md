@@ -2,96 +2,99 @@
 
 ## Resumen
 
-`jamespetts/yue2-1980s-two-tone-ska-lora` es un adaptador LoRA de tipo NAR (acoustic-rendering) para el modelo de generación musical YuE2, desarrollado por James E. Petts. Su función es sesgar el renderizador acústico de YuE2 hacia la textura de producción del ska británico two-tone de principios de los años ochenta (la escena de The Specials, The Selecter, The Beat y Madness): guitarra en contratiempo, órgano con shuffle, bajo caminante, sección de metales con stabs, batería seca y ajustada con rimshot, y voces británicas con slapback.
+`jamespetts/yue2-1980s-two-tone-ska-lora` es un adaptador LoRA de tipo NAR (non-autoregressive, es decir, la etapa de renderizado acústico) para el modelo de generacion musical YuE2, desarrollado por el usuario jamespetts. Su objetivo declarado era empujar el renderizador de YuE2 hacia la textura de produccion del ska britanico de dos tonos de principios de los anos 80 (The Specials, The Selecter, The Beat, Madness): guitarra en contratiempo, organo burbujeante, bajo caminante, seccion de metales, bateria seca y ajustada con rimshot, y voces britanicas con eco slapback.
 
-El adaptador no modifica la composición ni el plan de arreglos, que dependen de la rama AR de YuE2 y del prompt de estilo; solo altera el timbre, la textura y la sensación de producción. Se distribuye en dos formatos de pesos: uno "unfused" para el motor audio.cpp y otro "fused" para ComfyUI. El repositorio ocupa 0,2 GB y acumula 2.929 descargas.
+El modelo es relevante hoy principalmente como caso de estudio negativo: el propio autor lo ha marcado como **deprecated** en la model card. Tras pruebas A/B controladas con semilla fija y prompt identico, concluyo que los adaptadores NAR entrenados con `ComfyUI-YuE2-Trainer` no producen cambio audible de estilo ni de timbre en escalas 1.0-2.0, y que cualquier desplazamiento de genero observado proviene del prompt que guia la etapa AR de YuE2, no de estos pesos. La causa es arquitectonica: la etapa AR de YuE2 fija melodia, armonia, ritmo y aproximadamente el 95% de la identidad instrumental y vocal antes de que se ejecute la etapa NAR.
 
-La relevancia de esta ficha radica en que documenta un caso de adaptación de bajo rango sobre un modelo de generación musical de 3B parámetros, con un corpus de entrenamiento pequeño (54 minutos) generado íntegramente por IA, y con una evaluación explícita que advierte de que el efecto del adaptador queda por debajo del umbral de percepción auditiva en la escala recomendada.
+El repositorio ocupa 0.2 GB y contiene pesos en dos formatos (unfused para el motor audio.cpp y fused para ComfyUI), ademas del workflow de entrenamiento exacto. Se distribuye bajo licencia CC BY-NC 4.0, lo que restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (NAR, acoustic-rendering adapter) sobre YuE2; target_preset `nar_attn_mlp` |
-| Parametros totales | no disponible (el adaptador consta de 196 tensores; el modelo base YuE2-3B tiene 3B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el base se distribuye en bf16) |
-| Idiomas soportados | no disponible (el prompt de estilo de ejemplo usa "English") |
-| Licencia | CC BY-NC 4.0 (no comercial, con atribución) |
-| Formato de pesos | safetensors: `yue2_1980s_two_tone_ska_unfused.safetensors` (motor audio.cpp) y `yue2_1980s_two_tone_ska_comfy-fused.safetensors` (ComfyUI) |
+| Arquitectura | LoRA sobre la etapa NAR (decoder acustico) de YuE2; el modelo base YuE2 combina una etapa AR (generacion de score ABC opcional y stream de tokens semanticos MERT-v2 a 25 Hz con vocabulario de 32.768 codigos) y una etapa NAR de renderizado |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base es YuE2-3B, ~3.000 millones de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos safetensors; el base se reparte como BF16) |
+| Idiomas soportados | No disponible como campo estructurado; el entrenamiento uso caption en ingles y voces britanicas |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | safetensors en dos variantes: `yue2_1980s_two_tone_ska_unfused.safetensors` (layout del motor audio.cpp) y `yue2_1980s_two_tone_ska_comfy-fused.safetensors` (fused nativo de ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 16 aplicado sobre las capas de self-attention y MLP de la rama NAR del decodificador de YuE2. Se entrenó con ComfyUI-YuE2-Trainer sobre los pesos base `yue2_3b_bf16.safetensors` (repack de Comfy-Org del modelo m-a-p/YuE2-3B, descrito en arXiv:2503.08638). La configuración incluye clips de 8 segundos, optimizador `adamw_8bit`, scheduler coseno, warmup de 50 pasos, 2.000 pasos totales, caption_dropout de 0,1, `t_sampling=uniform` y semilla 20261107, con guardado cada 200 pasos. El entrenamiento completo tardó 27:02 minutos en una RTX 2080 Ti de 11 GB (0,77 s por iteración).
+El adaptador se aplica exclusivamente a la etapa NAR de YuE2, que es la que convierte el stream de tokens semanticos generado por la etapa AR en audio. Segun la model card, la etapa AR produce primero el score ABC opcional y una secuencia de tokens semanticos MERT-v2 a 25 Hz (vocabulario de 32.768 codigos); esos tokens ya fijan melodia, armonia, ritmo, fraseo, arreglo y aproximadamente el 95% de la identidad instrumental y vocal. Un LoRA NAR solo puede modificar el renderizado (timbre, textura, sensacion de produccion), no el plan compositivo.
 
-El corpus de entrenamiento son 19 tomas (unos 54 minutos) de ska two-tone generado por IA por el propio autor: 6 canciones más 13 tomas alternativas, con una canción descartada por proceder de Suno v6 (incapaz de reproducir el estilo) y un duplicado byte a byte eliminado. La conversión del formato fused de ComfyUI al unfused del motor se realizó mediante un-fuse de bloques sin pérdida y plegado de alpha/rank, con verificación de round-trip exacto en 392 de 392 tensores. El repositorio incluye el workflow de entrenamiento exacto (`yue2-nar-lora-train-ska.json`) para reproducibilidad.
+El entrenamiento se realizo con `ComfyUI-YuE2-Trainer` (preset `nar_attn_mlp`) sobre `yue2_3b_bf16.safetensors`, el repack de Comfy-Org del modelo `m-a-p/YuE2-3B`. El corpus fueron 19 tomas (~54 minutos) de ska de dos tonos generado por IA por el propio autor (6 canciones y 13 tomas alternativas; se excluyo una cancion por ser salida de Suno v6 que no lograba el estilo y se elimino un duplicado byte a byte). Configuracion: clips de 8 segundos, rank/alpha 16, `adamw_8bit`, scheduler coseno, warmup 50, 2000 pasos, caption_dropout 0.1, `t_sampling=uniform`, semilla 20261107, guardado cada 200 pasos. Tiempo de pared: 27:02 en una RTX 2080 Ti de 11 GB (0.77 s/it). La conversion de fused a unfused se hizo con un un-fuse de bloques sin perdida y plegado alpha/rank, con round-trip verificado byte a byte (392/392 tensores).
+
+La innovacion tecnica mas destacable es, ironicamente, el diagnostico del fallo: el trainer usaba 100% de codec dropout (solo caption de estilo, letras vacias, cero tokens semanticos), mientras que la inferencia de YuE2 en todos los modos, incluido `cot=off`, alimenta el stream completo de tokens semanticos AR a la etapa NAR (`cot=off` solo suprime la notacion ABC). Esa discrepancia entre regimen de entrenamiento e inferencia explica la ausencia de efecto audible.
 
 ## Capacidades
 
-- Modificación del renderizado acústico de YuE2 hacia textura de ska two-tone británico de los ochenta: timbre, textura y sensación de producción.
-- Activación mediante la palabra de disparo `twotone`, que debe colocarse al principio del prompt de estilo.
-- Integración con el motor audio.cpp mediante `-NarLora` y `-NarScale`, o mediante las claves `yue2.nar_lora` y `yue2.nar_lora_scale` en `server.json`.
-- Integración con ComfyUI mediante `LoraLoaderModelOnly` sobre el checkpoint nativo de YuE2.
-- No modifica la composición, la melodía, la armonía ni el plan rítmico: esas decisiones dependen de la rama AR y del prompt de estilo.
-- No aporta capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es exclusivamente un adaptador de estilo para generación musical.
+- Generacion de audio musical condicionada por prompt de estilo y letra, heredada del modelo base YuE2.
+- El adaptador pretendia aportar textura de produccion de ska britanico de dos tonos de los anos 80 (guitarra skank, organo shuffle, bajo caminante, stabs de metales, bateria seca con rimshot, voces con slapback).
+- Trigger word `twotone`, pensada para colocarse al inicio del prompt de estilo.
+- Dos formatos de pesos para dos motores distintos: audio.cpp (unfused) y ComfyUI (fused).
+- Capacidad de tool calling, function calling, agentes, vision, audio de entrada o modo thinking: no disponible (es un adaptador de generacion musical, no un LLM).
+- Capacidades multilingues: no disponibles como tales; el caption de entrenamiento esta en ingles.
 
 ## Casos de uso
 
-- Producción musical asistida por IA con estética two-tone: el adaptador se carga en el motor audio.cpp con `-NarLora` y `-NarScale 1.0` para sesgar el renderizado de una canción generada por YuE2 hacia guitarras en contratiempo, órgano shuffle y metales secos, manteniendo el plan compositivo definido en el prompt de estilo.
-- Generación de maquetas de ska para compositores: permite obtener rápidamente versiones de demostración con una textura de producción coherente con la escena británica de 1979-82, útil para presentar ideas a bandas o productores antes de grabar con instrumentos reales.
-- Exploración de variantes de producción: al ser un adaptador de solo renderizado, se puede combinar con distintos prompts de estilo y letras para comparar cómo suena una misma composición con y sin la textura two-tone, ajustando `nar_lora_scale` para modular la intensidad.
-- Integración en flujos ComfyUI: mediante `LoraLoaderModelOnly` sobre el checkpoint nativo de YuE2, se puede incorporar el adaptador en un grafo de generación musical existente sin cambiar de motor, aprovechando el ecosistema de nodos de ComfyUI.
-- Investigación sobre adaptación de bajo rango en modelos de audio: el repositorio incluye el workflow de entrenamiento exacto y una evaluación controlada de convergencia por pasos, lo que lo convierte en un caso reproducible para estudiar cómo un corpus pequeño (54 minutos) y sintético afecta al renderizado de un modelo de 3B.
-- Experimentación con escalas de LoRA: la model card sugiere probar `nar_lora_scale` entre 1,5 y 2,0 (no testado) para hacer más pronunciado el carácter del adaptador, lo que permite estudiar el equilibrio entre fidelidad al estilo y degradación de la calidad base.
+- Estudio de caso sobre limites arquitectonicos de LoRA en pipelines AR+NAR: sirve para documentar por que un adaptador NAR-only no puede transferir estilo en YuE2 y por que hace falta un LoRA AR o AR+NAR conjunto.
+- Auditoria de herramientas de entrenamiento: el repositorio incluye el workflow exacto (`yue2-nar-lora-train-ska.json`) y el diagnostico del defecto del trainer (codec dropout al 100% frente a inferencia con tokens semanticos), util para revisar otros adaptadores del mismo ecosistema.
+- Reproduccion de experimentos: con semilla, configuracion y corpus documentados, permite replicar el entrenamiento en una GPU de 11 GB y verificar la ausencia de efecto audible.
+- Referencia de conversion de formatos: el round-trip fused a unfused verificado byte a byte (392/392 tensores) sirve como ejemplo de conversion sin perdida entre ComfyUI y audio.cpp.
+- Generacion de ska de dos tonos con YuE2: el resultado practico recomendado por el autor es omitir estos pesos y poner `twotone` y descriptores de ska britanico de principios de los 80 directamente en el prompt de estilo.
+- Docencia sobre evaluacion de adaptadores: la escalera de evaluacion con semilla fija y score anclado (diferencias de energia de senal del 17,4%, 9,4% y 3,0% entre pasos 600/1200/1800 y el EMA final) es un ejemplo metodologico de A/B controlado.
 
 ## Benchmarks y rendimiento
 
-La model card documenta una evaluación controlada de convergencia (2026-11-07) con semilla fija, partitura fijada y renders de igual duración, comparando los pasos 600, 1200 y 1800 frente al EMA final (2.000 pasos):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card incluye unicamente una evaluacion subjetiva y una escalera de diferencia de senal:
 
-| Comparacion | Diferencia de energia de senal | Correlacion |
-|---|---|---|
-| Paso 600 vs final | 17,4% | 0,985 |
-| Paso 1200 vs final | 9,4% | 0,9955 |
-| Paso 1800 vs final | 3,0% | 0,9996 |
-
-La convergencia es monótona, pero un oyente juzgó las cuatro versiones como audiológicamente idénticas: la contribución del adaptador a escala 1,0 es de nivel de textura y queda por debajo del umbral de percepción auditiva frente al renderizado del modelo base de la misma interpretación. No se ha ejecutado una comparación A/B de control sin LoRA. No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Medicion | Resultado |
+|---|---|
+| Diferencia de energia de senal frente al EMA final, paso 600 | 17,4% (correlacion 0,985) |
+| Diferencia de energia de senal frente al EMA final, paso 1200 | 9,4% (correlacion 0,9955) |
+| Diferencia de energia de senal frente al EMA final, paso 1800 | 3,0% |
+| Cambio audible de estilo a escala 1.0-2.0 | Ninguno (segun pruebas A/B controladas) |
+| Cambio a escala 4.0 | Tinte leve de reverb/EQ |
+| Cambio a escala 8.0 | Colapso en ruido |
+| Tiempo de entrenamiento | 27:02 en RTX 2080 Ti 11 GB (0,77 s/it) |
+| Tiempo de merge en audio.cpp | ~55 s al inicio de sesion (196 tensores) |
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,2 GB en disco; el modelo base YuE2-3B se distribuye en bf16.
-- El entrenamiento del adaptador se completó en 27:02 minutos en una RTX 2080 Ti de 11 GB (0,77 s por iteración), lo que indica que el ajuste fino es viable en GPU de consumo.
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base YuE2-3B y de su cuantización.
-- GPU recomendadas: no disponible. El único dato concreto es la RTX 2080 Ti de 11 GB usada para entrenar.
-- Opciones de despliegue: motor audio.cpp (formato unfused, con `-NarLora` y `-NarScale`) y ComfyUI (formato fused, con `LoraLoaderModelOnly` sobre el checkpoint nativo de YuE2).
-- Latencia: el merge del adaptador al inicio de sesión tarda aproximadamente 55 segundos (196 tensores fusionados en el decodificador); no es un cuelgue. Throughput de generación: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica para el adaptador; el modelo base YuE2-3B en BF16 requiere del orden de 6-8 GB solo para pesos, mas overhead de activaciones y del pipeline AR+NAR.
+- GPU recomendadas: el autor entreno en una RTX 2080 Ti de 11 GB; para inferencia del base conviene una GPU con al menos 11-12 GB de VRAM, como RTX 2080 Ti, RTX 3090, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: si, el adaptador en si ocupa 0,2 GB y el entrenamiento cupo en 11 GB; la inferencia del base depende del motor y la cuantizacion.
+- Opciones de despliegue: motor audio.cpp (`yue2.nar_lora` y `yue2.nar_lora_scale` en `server.json`, o parametros `-NarLora`/`-NarScale` en `generate.ps1`) y ComfyUI con `LoraLoaderModelOnly` sobre el checkpoint nativo YuE2.
+- Latencia y throughput: no disponibles; el unico dato medido es el merge de ~55 s al inicio de sesion en audio.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|---|
-| yue2-1980s-two-tone-ska-lora | LoRA NAR sobre YuE2 | no disponible (196 tensores) | no disponible | CC BY-NC 4.0 | Hugging Face |
-| Adaptador hermano Eurodisco (mismo autor) | LoRA NAR sobre YuE2 | no disponible | no disponible | no disponible | Hugging Face |
-| m-a-p/YuE2-3B (base) | Modelo de generacion musical | 3B | no disponible | CC BY-NC 4.0 | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La model card menciona el adaptador hermano de Eurodisco únicamente para advertir de que este filtra estocásticamente estilización EDM moderna, sin aportar métricas.
+| jamespetts/yue2-1980s-two-tone-ska-lora | LoRA NAR sobre YuE2-3B | Adaptador (base ~3B) | No disponible | CC BY-NC 4.0 | Deprecated por el autor |
+| jamespetts/yue2-1980s-eurodisco-lora | LoRA NAR sobre YuE2-3B | Adaptador (base ~3B) | No disponible | No disponible | Usado por el autor como control en las pruebas A/B |
+| m-a-p/YuE2-3B | Modelo base AR+NAR de generacion musical | ~3B | No disponible | No disponible en la informacion | Activo, origen del repack Comfy-Org |
+| Comfy-Org/YuE2 | Repack BF16 del base para ComfyUI | ~3B | No disponible | No disponible en la informacion | Activo, base de este adaptador |
 
 ## Limitaciones y advertencias
 
-- Advertencia de "house-flavour": el corpus es íntegramente salida de IA del propio autor (canciones de la era Suno v5 y sus tomas alternativas, masterizadas con su cadena). El adaptador codifica la producción de ese estudio moderno de IA, no el sonido canónico de los estudios de 2-Tone Records de 1979-82; debe usarse como sesgo de estilo, no como garantía de autenticidad de época.
-- Pruebas de fuga estilística no realizadas: el adaptador hermano de Eurodisco filtra estocásticamente estilización EDM moderna, por lo que no debe asumirse nada sobre este.
-- Solo NAR: la composición, la armonía y el plan rítmico provienen de la rama AR y del prompt de estilo; el ritmo de skank del ska no está en este adaptador.
-- El efecto a escala 1,0 queda por debajo de la percepción auditiva según la evaluación del autor; las escalas 1,5-2,0 no han sido probadas.
-- No se ha ejecutado una comparación A/B de control sin LoRA.
-- Licencia CC BY-NC 4.0: uso exclusivamente no comercial, con atribución; la restricción proviene del modelo base m-a-p/YuE2-3B y se aplica a los pesos derivados.
-- Las salidas generadas con el adaptador se liberan como CC0 por James E. Petts, pero los pesos del adaptador siguen sujetos a CC BY-NC 4.0.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- **Modelo deprecated**: el autor desaconseja explicitamente su uso para transferencia de estilo; no produce cambio audible a escalas 1.0-2.0 y colapsa en ruido a 8.0.
+- **Limitacion arquitectonica**: un LoRA NAR-only no puede reescribir los tokens semanticos de la etapa AR, que ya fijan melodia, armonia, ritmo y ~95% de la identidad instrumental y vocal. Para transferencia de estilo real en YuE2 hace falta un LoRA AR o AR+NAR conjunto.
+- **Defecto del trainer**: `ComfyUI-YuE2-Trainer` entrena con 100% de codec dropout, mientras que la inferencia siempre alimenta tokens semanticos a la etapa NAR (`cot=off` solo suprime ABC), lo que invalida las afirmaciones de su README sobre aprendizaje de estilo, instrumentacion y timbre vocal.
+- **Licencia no comercial**: CC BY-NC 4.0 restringe el uso comercial de los pesos y de las obras derivadas; revisar obligaciones de atribucion.
+- **Sesgos**: no documentados; el corpus de entrenamiento son 19 tomas de musica generada por IA por un unico autor, lo que limita diversidad y puede introducir sesgos de estilo y produccion.
+- **Riesgo de alucinacion**: no aplica en el sentido de LLM, pero si en cuanto a fidelidad estilistica: el modelo puede no reproducir el estilo prometido.
+- **Idioma**: caption y evaluacion en ingles; no hay datos sobre comportamiento en otros idiomas.
+- **Caveat de produccion**: el merge inicial de ~55 s en audio.cpp puede interpretarse erroneamente como un cuelgue; ademas, cargar los pesos sin el trigger `twotone` fusiona deltas que ninguna condicion guia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jamespetts/yue2-1980s-two-tone-ska-lora
+- LoRA de control 1980s Eurodisco: https://huggingface.co/jamespetts/yue2-1980s-eurodisco-lora
 - Modelo base (repack Comfy-Org): https://huggingface.co/Comfy-Org/YuE2
-- Modelo base original m-a-p/YuE2-3B: https://huggingface.co/m-a-p/YuE2-3B
-- Paper YuE2 (arXiv:2503.08638): https://arxiv.org/abs/2503.08638
-- Entrenador ComfyUI-YuE2-Trainer: https://github.com/Starnodes2024/ComfyUI-YuE2-Trainer
-- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Modelo base original: https://huggingface.co/m-a-p/YuE2-3B
+- Trainer utilizado: https://github.com/Starnodes2024/ComfyUI-YuE2-Trainer
+- Paper referenciado en los tags (arXiv:2503.08638): https://arxiv.org/abs/2503.08638

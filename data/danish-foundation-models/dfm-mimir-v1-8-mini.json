@@ -24,13 +24,13 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 209,
+  "likes": 1,
+  "downloads_30d": 213,
   "trending_score": 0,
   "parameters": 703595520,
   "parameters_human": "703.6M",
-  "storage_bytes": 1439367230,
-  "storage_human": "1.4 GB",
+  "storage_bytes": 658752706861,
+  "storage_human": "658.8 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

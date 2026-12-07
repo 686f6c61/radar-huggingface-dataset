@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-INT8-4bpw es una cuantizacion del modelo base Qwen/Qwen4-35B-A3B realizada por kusuriya-labs. El modelo base es un transformer MoE multimodal (image-text-to-text) de Qwen, con 40 capas, 256 expertos enrutados y 8 expertos activos por token, disenado para generacion de texto, razonamiento y comprension de imagenes. Esta version reduce los pesos del cuerpo a 4.0 bits por peso mediante el formato EXL3-INT8 de ExLlamaV3, con un total de aproximadamente 18,9 GiB repartidos en tres shards safetensors.
+Qwen4-35B-A3B-EXL3-INT8-4bpw es una cuantización de los pesos del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario kusuriya-labs. El modelo base es un transformer MoE multimodal (image-text-to-text) de la familia Qwen4, con 40 capas, 256 expertos enrutados y 8 expertos activos por token. Esta versión cuantizada aplica el formato EXL3-INT8 de ExLlamaV3 con un codebook modificado que fuerza a que cada peso decodificado caiga sobre una rejilla INT8 fija, logrando 4.0 bits por peso (bpw) en el cuerpo del modelo.
 
-La particularidad tecnica de esta publicacion es que no se trata de una cuantizacion EXL3 estandar: el codebook se ha modificado para que cada peso decodificado caiga sobre una rejilla INT8 fija (constante `mul24 = 0x00DCD12D`), lo que permite alimentar directamente instrucciones de producto punto `iu8` y WMMA con activaciones INT8. Como consecuencia, los pesos no son cargables por Transformers, vLLM ni el ExLlamaV3 upstream, y estan pensados exclusivamente para el runtime kusuriya-labs/shelf.
+La relevancia de esta ficha es doble: por un lado, demuestra una técnica de cuantización orientada a hardware ROCm con instrucciones INT8 (iu8/WMMA); por otro, advierte de que los pesos no son cargables por Transformers, vLLM ni el ExLlamaV3 upstream, sino únicamente por el runtime propietario kusuriya-labs/shelf. El repositorio contiene solo los pesos del cuerpo; la tabla PLE (Per-Layer Embedding / Ngram4) se publica por separado.
 
-El repositorio contiene solo los pesos del cuerpo; la tabla PLE (Per-Layer Embedding / Ngram4) se publica por separado en kusuriya-labs/Qwen4-35B-A3B-PLE-Ngram4 y debe colocarse en el mismo directorio del modelo antes de cargarlo. La licencia es Apache 2.0, heredada del modelo base.
+El resultado es un artefacto de aproximadamente 18,3 GiB (3 shards safetensors) que reduce drásticamente el peso del modelo base, pero que exige un stack de inferencia específico y no estándar, lo que limita su adopción fuera del ecosistema del autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Qwen4MoeForConditionalGeneration), 40 capas, 256 expertos enrutados, 8 expertos por token |
-| Parametros totales | 10.083.360.384 (segun safetensors del repo; el nombre del modelo base indica 35B-A3B, discrepancia no aclarada en la model card) |
-| Parametros activos | 8 expertos por token sobre 256 enrutados (A3B segun el nombre del modelo base) |
+| Arquitectura | Transformer MoE multimodal (Qwen4MoeForConditionalGeneration), 40 capas, 256 expertos enrutados, 8 expertos/token, torre de visión, MTP, HyperConnection, PLE (Ngram) |
+| Parámetros totales | 10.104.626.816 (según safetensors del repo cuantizado); el modelo base se denomina 35B-A3B |
+| Parámetros activos | 8 expertos de 256 por token (A3B, aproximadamente 3B activos según nomenclatura del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3-INT8 a 4.0 bpw en lineales del LM; LM head a 6 bits; vision tower a 6 bits; MTP a 4 bits; embeddings, norms, hyper-connection, routers MoE, controles GDN y proyecciones PLE sin cuantizar |
+| Tipos de cuantización | EXL3-INT8 4.0 bpw (cuerpo), head_bits=6, vision_bits=6, mtp_bits=4, embeddings y HyperConnection híbridas en Int8W32 (int8_w32_fp16_g32, grupo 32, escalas FP16) |
 | Idiomas soportados | en, ja |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 shards, 18,80 GiB; repo ~18,9 GiB), formato EXL3 no estandar |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (3 shards, 18,20 GiB), quant_method: exl3, versión 1.5.0, codebook mul1, mul24 = 0x00DCD12D |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con 40 capas, 256 expertos enrutados y 8 expertos activos por token, que incluye una torre de vision (164 modulos) y modulos MTP (multi-token prediction, 778 modulos). La model card cita tambien componentes de atencion lineal (`linear_attn`, 90 modulos), atencion estandar (`self_attn`, 50 modulos), hiperconexiones, routers MoE y controles GDN, lo que sugiere una arquitectura hibrida con atencion lineal ademas de la clasica. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con 40 capas, 256 expertos enrutados y 8 expertos activos por token, e incluye una torre de visión (164 módulos cuantizados a 6 bits), módulos MTP (778 módulos a 4 bits) y proyecciones HyperConnection (input_mix_weight_down/up y hyper_connection_mixer). La cuantización preserva en BF16 las capas L0–L19 de HyperConnection y el MTP, mientras que L20–L39 y el mixer se almacenan en Int8W32. Las normas, routers MoE, controles GDN, proyecciones PLE, hc_norm y block_inject_weight permanecen sin cuantizar.
 
-Esta publicacion concreta no reentrena el modelo: aplica una cuantizacion EXL3-INT8 sobre los pesos del cuerpo. El codebook del trellis EXL3 se modifica para que cada peso decodificado caiga en una rejilla INT8 fija: el estado del trellis se multiplica por la constante de 24 bits `0xDCD12D`, se suman los cuatro bytes del producto y se obtiene `q = (B - 509) >> 2`, con valor real `q * 4 * 887 * 2^-17`. El marcador `.mul1` de cada lineal cuantizado almacena `0x00DCD12D` en lugar del `0x83DCD12D` estandar (31.923 modulos verificados). La calibracion se hizo con 250 filas de 2.048 tokens, semilla 0. La tabla PLE (Ngram4) se excluye del repo y se publica aparte en formato `ngram-q` / `lloyd-row-f16`.
+La innovación técnica principal es el formato EXL3-INT8: se parte del formato trellis EXL3 de ExLlamaV3, pero se cambia el codebook para que cada peso decodificado caiga sobre una rejilla INT8 fija. El estado trellis se multiplica por la constante de 24 bits 0xDCD12D (una instrucción v_mul_u32_u24), se suman los cuatro bytes del producto y se obtiene q = (B - 509) >> 2 como peso INT8; el valor real es q * 4 * 887 * 2^-17. Esto permite alimentar directamente instrucciones iu8 y WMMA con activaciones INT8 (escala por grupo de 128, epílogo fp32 con el svh original). La calibración se realizó con 250 filas × 2.048 tokens (bundled), semilla 0. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento sobre el modelo base Qwen4-35B-A3B.
-- Comprension de imagenes y texto (pipeline image-text-to-text, torre de vision cuantizada a 6 bits).
-- Prediccion multi-token (modulos MTP incluidos y cuantizados a 4 bits).
-- Capacidades multilingues limitadas a ingles y japones segun los metadatos.
-- Soporte de tool calling y agentes: no confirmado en la informacion disponible para este modelo base.
-- Modo thinking: no confirmado en la informacion disponible.
-- Uso previsto exclusivamente con el runtime kusuriya-labs/shelf; no es cargable por Transformers, vLLM ni ExLlamaV3 upstream.
+- Generación de texto y razonamiento multimodal (pipeline image-text-to-text).
+- Procesamiento de imágenes mediante torre de visión cuantizada a 6 bits.
+- Razonamiento multi-paso y modo de pensamiento (la model card menciona MTP, multi-token prediction).
+- Capacidades multilingües limitadas a inglés y japonés según los metadatos del modelo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades de código y matemáticas: no disponible en la información proporcionada.
+- Embeddings PLE basados en Ngram4 publicados por separado para el runtime shelf.
 
 ## Casos de uso
 
-- Despliegue en hardware AMD ROCm: la etiqueta `rocm` y el formato INT8 orientado a instrucciones `iu8`/WMMA hacen que esta cuantizacion este pensada para GPUs AMD con el runtime shelf, reduciendo el peso del cuerpo a 18,9 GiB.
-- Inferencia multimodal en local: al incluir la torre de vision cuantizada a 6 bits, permite procesar pares imagen-texto en un solo modelo sin depender de servicios externos.
-- Experimentacion con cuantizacion EXL3-INT8: util para investigadores que quieran evaluar el impacto de una rejilla INT8 fija sobre un MoE multimodal frente a EXL3 estandar.
-- Razonamiento asistido en japones e ingles: los idiomas declarados permiten tareas de generacion y analisis en esos dos idiomas.
-- Evaluacion de prediccion multi-token: los modulos MTP incluidos permiten probar decodificacion especulativa o multi-token dentro de shelf.
-- Reproduccion de pipelines de cuantizacion: la configuracion documentada (bpw, bits por componente, calibracion, constante mul24) sirve como referencia para replicar el proceso en otros modelos Qwen.
+- Inferencia multimodal en hardware ROCm: el formato EXL3-INT8 está diseñado para aprovechar instrucciones INT8 (iu8/WMMA) en GPUs AMD, por lo que encaja en despliegues sobre ROCm donde se quiera reducir el peso del modelo a 18,3 GiB.
+- Investigación en cuantización: sirve como referencia para estudiar el impacto del codebook modificado (mul24 = 0x00DCD12D) frente al EXL3 estándar y validar la fidelidad de la decodificación INT8.
+- Evaluación de modelos MoE multimodales en entornos con memoria limitada: al reducir el cuerpo a ~18 GiB, permite probar el modelo base Qwen4-35B-A3B en GPUs con menos VRAM que la versión BF16.
+- Desarrollo de pipelines de visión-lenguaje en japonés e inglés: la torre de visión y el pipeline image-text-to-text permiten tareas de descripción de imágenes y VQA en esos dos idiomas.
+- Pruebas de integración con el runtime shelf: útil para equipos que ya usan kusuriya-labs/shelf y necesitan validar la carga conjunta de pesos y tabla PLE (Ngram4) mediante enlaces simbólicos.
+- Benchmarking de latencia y throughput en ROCm: permite medir el rendimiento de instrucciones INT8 en comparación con cuantizaciones de 4 bits estándar en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el cuerpo ocupa 18,80 GiB en disco; en inferencia hay que sumar la tabla PLE externa y los buffers de activaciones y KV cache, por lo que se recomienda al menos 24 GB de VRAM y preferiblemente 32 GB o mas.
-- GPU recomendadas: no disponibles en la informacion; el tag `rocm` sugiere GPUs AMD (por ejemplo, serie Instinct o Radeon con soporte ROCm). No se confirma compatibilidad con A100, H100 ni RTX 4090.
-- GPU de consumo: posible en tarjetas con 24 GB o mas (RTX 3090/4090, RX 7900 XTX) siempre que el runtime shelf funcione sobre el backend correspondiente; no confirmado.
-- Opciones de despliegue: exclusivamente kusuriya-labs/shelf (servidor o CLI con `--model-dir`). No compatible con vLLM, Transformers ni ExLlamaV3 upstream.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el cuerpo cuantizado ocupa 18,20 GiB en disco (3 shards); se requiere VRAM adicional para la tabla PLE (Ngram4) publicada por separado y para el contexto de activaciones, por lo que no se dispone de una cifra exacta de VRAM total.
+- GPU recomendadas: hardware AMD con soporte ROCm e instrucciones INT8 (iu8/WMMA), según el diseño del formato; no se especifican modelos concretos.
+- Cabe en GPU consumer: no disponible; el tamaño de 18,3 GiB más la tabla PLE y las activaciones sugiere GPUs de gama alta con 24 GB o más, pero no se confirma en la información.
+- Opciones de despliegue: exclusivamente kusuriya-labs/shelf (commit 87b40a52 o posterior). No es compatible con Transformers, vLLM ni el ExLlamaV3 upstream.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parámetros | Contexto | Licencia | Formato / runtime | Disponibilidad |
 |---|---|---|---|---|---|
-| kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8-4bpw | 10,08B (safetensors) | no disponible | EXL3-INT8 4.0 bpw | Apache 2.0 | shelf |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (segun nombre) | no disponible | sin cuantizar | Apache 2.0 | Transformers, vLLM y otros |
-| ExLlamaV3 EXL3 estandar | segun modelo | segun modelo | EXL3 trellis estandar | segun modelo | ExLlamaV3 |
+| Qwen4-35B-A3B-EXL3-INT8-4bpw (este) | 10.104.626.816 en safetensors cuantizado | no disponible | apache-2.0 | EXL3-INT8, solo shelf | Hugging Face, 97 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (nomenclatura) | no disponible | apache-2.0 | safetensors estándar | Hugging Face |
+| ExLlamaV3 EXL3 estándar (formato) | depende del modelo | no disponible | según modelo | EXL3, ExLlamaV3 upstream | GitHub turboderp-org/exllamav3 |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- Los pesos no son cargables por Transformers, vLLM ni ExLlamaV3 upstream; solo funcionan con kusuriya-labs/shelf.
-- No es posible convertir un checkpoint EXL3 estandar a este formato mediante reescritura de metadatos: el codebook esta integrado en la cuantizacion.
-- El repositorio contiene solo los pesos del cuerpo; sin la tabla PLE de kusuriya-labs/Qwen4-35B-A3B-PLE-Ngram4 el modelo no se carga correctamente.
-- Discrepancia entre el nombre del modelo base (35B-A3B) y el recuento real de parametros en safetensors (10,08B); no aclarada en la model card.
-- Idiomas limitados a ingles y japones segun los metadatos; el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion y sesgos heredados del modelo base; la model card no documenta evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener terminos adicionales no detallados aqui.
-- Alucinaciones y errores de razonamiento propios de un modelo cuantizado a 4 bits; no hay datos de degradacion por cuantizacion en la informacion disponible.
+- Los pesos no son cargables por Transformers, vLLM ni el ExLlamaV3 upstream; solo funcionan con kusuriya-labs/shelf (87b40a52 o posterior).
+- No es posible convertir un checkpoint EXL3 estándar a este formato mediante reescritura de metadatos, ya que el codebook está integrado en la cuantización.
+- El repositorio contiene solo los pesos del cuerpo; es obligatorio descargar la tabla PLE (Ngram4) por separado y colocarla en el mismo directorio (o mediante enlaces simbólicos) para que el runtime la encuentre.
+- Idiomas limitados a inglés y japonés según los metadatos; no se garantiza soporte de otros idiomas.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones específicas de fidelidad tras la cuantización.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero la dependencia del runtime shelf y de la tabla PLE separada debe verificarse en cada despliegue.
+- La model card original del modelo base se conserva en SOURCE_MODEL_CARD.md y sus afirmaciones describen el modelo base, no esta cuantización.
+- El número de parámetros del safetensors cuantizado (10.104.626.816) no coincide con la nomenclatura 35B-A3B del modelo base, lo que puede generar confusión al dimensionar recursos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8-4bpw
+- Modelo en Hugging Face: https://huggingface.co/kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8-4bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Tabla PLE Ngram4: https://huggingface.co/kusuriya-labs/Qwen4-35B-A3B-PLE-Ngram4
+- Tabla PLE (Ngram4): https://huggingface.co/kusuriya-labs/Qwen4-35B-A3B-PLE-Ngram4
 - Runtime shelf: https://github.com/kusuriya-labs/shelf
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3

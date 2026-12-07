@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "isola-tropicale/Gryphe_Qwen4-35B-A3B-StyleTune-exl3-4.00bpw-h5-ng8-mb4-hq",
+  "slug": "isola-tropicale-gryphe_qwen4-35b-a3b-styletune-exl3-4-00bpw-h5-ng8-mb4-hq",
+  "author": "isola-tropicale",
+  "url": "https://huggingface.co/isola-tropicale/Gryphe_Qwen4-35B-A3B-StyleTune-exl3-4.00bpw-h5-ng8-mb4-hq",
+  "created_at": "2026-12-07T12:26:13.000Z",
+  "updated_at": "2026-12-07T12:27:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "license:apache-2.0",
+    "exl3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 72462946,
+  "storage_human": "72 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Gryphe/Qwen4-35B-A3B-StyleTune · Hugging Face",
+      "url": "https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune",
+      "snippet": "19 hours ago · Text Generation model with 57B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Gryphe/Qwen3.6-35B-A3B-StyleTune · Hugging Face",
+      "url": "https://huggingface.co/Gryphe/Qwen3.6-35B-A3B-StyleTune",
+      "snippet": "Another attempt at a surgical finetuning experiment, Qwen edition! — 46.9% fewer clichés, an entirely new writing style, and the …"
+    },
+    {
+      "title": "Alibaba Cloud Model Studio:qwen4-35b-a3b",
+      "url": "https://www.alibabacloud.com/help/fr/model-studio/qwen4-35b-a3b",
+      "snippet": "Informations sur le modèle qwen4-35b-a3b,Alibaba Cloud Model Studio:Qwen4-35B-A3B est la version open source de la série …"
+    },
+    {
+      "title": "GitHub - jaedync/crucible-strix-halo: Run high-intelligence-per-bit ...",
+      "url": "https://github.com/jaedync/crucible-strix-halo/tree/main",
+      "snippet": "An inference engine for EXL3 and FP8 models on AMD Strix Halo (Ryzen AI Max+ 395, 128 GB). It serves Qwen4-35B-A3B and …"
+    }
+  ]
+}

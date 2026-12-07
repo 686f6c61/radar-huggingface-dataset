@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GPTQ-Int4 es una compilación comunitaria cuantizada a 4 bits del modelo multimodal Qwen/Qwen4-35B-A3B de Alibaba Qwen. Se trata de una arquitectura MoE (mixture of experts) con 56.800 millones de parámetros totales y aproximadamente 3.000 millones activos por token, capaz de procesar imagen y texto (pipeline image-text-to-text) y con una ventana de contexto anunciada de hasta 500.000 tokens. El autor, palmfuture, publica esta versión GPTQ INT4 con el objetivo de hacer viable el despliegue del modelo en hardware de consumo: según la model card, se ha probado en 4x RTX 3060 de 12 GB con vLLM 0.34.0.
+Qwen4-35B-A3B-GPTQ-Int4 es una cuantizacion comunitaria de tipo GPTQ INT4 del modelo multimodal Qwen4-35B-A3B de Alibaba (familia Qwen), publicada por el usuario palmfuture. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 35B parametros totales y aproximadamente 3B parametros activos por token, que procesa tanto imagen como texto (pipeline image-text-to-text) y esta pensado para despliegues de contexto muy largo. La cuantizacion reduce los pesos de los expertos enrutados a 4 bits (W4A16, simetrica) manteniendo en BF16 el resto de componentes, lo que permite servirlo en hardware de consumo.
 
-La innovación principal de esta build es que solo cuantiza los expertos enrutados (32.200 millones de parámetros) a INT4 con GPTQ (group 128, simétrico), mientras que el resto de componentes se mantienen en BF16. Destaca especialmente el tratamiento de la tabla de embeddings n-gram (PLE), de 20.500 millones de parámetros, que no se cuantiza y se lee desde disco en tiempo de ejecución mediante offload, de modo que no consume VRAM ni RAM fijada. Esto reduce los pesos residentes en GPU a unos 6,2 GiB por tarjeta con tensor parallel 4.
+El atractivo principal de esta build es su receta de despliegue: segun la model card, el modelo se sirve en 4x RTX 3060 de 12 GB con 500K tokens de contexto, 8 peticiones concurrentes, vision activada y decodificacion especulativa MTP, usando unos 6,5 GiB de pesos por tarjeta. La tabla de embeddings n-gram (PLE) de 20B parametros no se cuantiza y se lee desde disco en tiempo de ejecucion, por lo que no consume VRAM ni RAM fijada. Es una build no oficial, no afiliada a Qwen/Alibaba ni a vLLM.
 
-El modelo es relevante porque demuestra que un MoE multimodal de ~57B con contexto de 500K puede servirse en cuatro GPUs consumer de gama media, algo impensable en BF16. La licencia Apache 2.0 facilita su uso comercial, y la build incluye scripts de despliegue, parches de all-reduce y resultados de benchmarks de calidad frente al modelo BF16 de referencia.
+La relevancia actual reside en que demuestra que un MoE multimodal de esta escala puede ejecutarse en GPUs consumer con contexto de 500K, a costa de una perdida de calidad medible (KL 0,084 frente a BF16 y 93,18% de acuerdo en top-1). Existe una variante `g32-th` con `lm_head` ajustado para tailandes y una rama `g128` previa con mayor grupo de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (transformer con Qwen Sparse Attention + indexer, Gated DeltaNet, shared experts, hyper-connections, MTP, vision encoder) |
-| Parametros totales | 56.823.261.843 (según safetensors); ~35B según nomenclatura del autor, con tabla n-gram PLE de 20,5B |
-| Parametros activos | ~3B (A3B) |
-| Longitud de contexto | Hasta 500.000 tokens (configurado en vLLM con `--max-model-len 500000`) |
-| Tipos de cuantizacion | GPTQ INT4 (4 bits, group 128, simétrico, w4a16) solo en expertos enrutados; resto en BF16 |
-| Idiomas soportados | en, th, zh, multilingual |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (8 shards `model-0000*-of-00008.safetensors` + 41 GB de shards `ple-*.safetensors`) |
+| Arquitectura | Transformer MoE multimodal (vision + texto) con Qwen Sparse Attention + indexer, Gated DeltaNet, shared experts, hyper-connections y capa MTP para decodificacion especulativa |
+| Parametros totales | 56.823.261.843 (segun safetensors); la model card describe 35B en el nombre y ~32,2B en expertos enrutados + 20,5B en tabla n-gram (PLE) |
+| Parametros activos | ~3B por token (denominacion A3B) |
+| Longitud de contexto | 500K tokens (segun la receta de despliegue de la model card) |
+| Tipos de cuantizacion | GPTQ INT4 simetrica, W4A16, solo expertos enrutados; grupo 32 (`main`, `g32-th`) o grupo 128 (`g128`); resto en BF16 |
+| Idiomas soportados | en, th, zh, multilingual (segun tags y model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers), con shards `model-0000*-of-00009.safetensors`, `model-mtpq.safetensors` y `ple-*.safetensors` (128 shards de la tabla n-gram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE multimodal con 40 capas y 256 expertos por capa en los bloques enrutados, más expertos compartidos, routers y proyecciones PLE. Incorpora Qwen Sparse Attention con un indexer dedicado, capas Gated DeltaNet, hyper-connections y una capa MTP (multi-token prediction) que habilita decodificación especulativa. El encoder de visión (~0,4B de parámetros) procesa imágenes junto al texto. La tabla n-gram PLE (20,5B, capa 1, 128 shards) actúa como memoria de embeddings de n-gramas leída desde disco.
+El modelo base Qwen4-35B-A3B es un MoE multimodal con 40 capas y 256 expertos enrutados por capa (gate/up/down), ademas de expertos compartidos, routers, hyper-connections y proyecciones PLE. Incorpora Qwen Sparse Attention con un indexer, una capa Gated DeltaNet y una capa MTP (Multi-Token Prediction) que actua como borrador para decodificacion especulativa. Dispone de un encoder de vision de aproximadamente 0,4B parametros y de una tabla de embeddings n-gram (PLE) de 20,5B parametros en la capa 1, distribuida en 128 shards.
 
-Esta build concreta no reentrena el modelo: parte de los pesos BF16 publicados por Qwen y aplica cuantización GPTQ sobre los tensores de los expertos enrutados (gate/up/down) con calibración, manteniendo en BF16 atención, DeltaNet, expertos compartidos, routers, hyper-connections, proyecciones PLE, embeddings, `lm_head`, capa MTP y encoder de visión. El autor reporta que GPTQ frente a round-to-nearest (RTN) reduce aproximadamente 5 veces el cambio de NLL en tailandés y mejora 2,3 puntos la concordancia top-1. No se dispone de información sobre el dataset de calibración, el número de tokens de entrenamiento del modelo base ni detalles de RLHF/DPO en la información proporcionada.
+Esta build concreta no reentrena el modelo: cuantiza a INT4 GPTQ (simetrica, W4A16) unicamente los expertos enrutados de las 40 capas y los expertos de la capa MTP. El resto de tensores (atencion, Gated DeltaNet, expertos compartidos, routers, hyper-connections, proyecciones PLE, embeddings, `lm_head` y encoder de vision) permanece en BF16. La tabla n-gram no se cuantiza y vLLM la lee desde disco mediante `--engram-config '{"disk_offload":true}'`, de modo que no ocupa VRAM ni RAM fijada. La rama `g32-th` modifica solo el `lm_head` para ajuste en tailandes; la rama `g128` usa grupo 128 y mantiene la capa MTP en BF16. No se detallan en la informacion disponible los datos de entrenamiento originales (numero de tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 500.000 tokens.
-- Procesamiento de imagen y texto (image-text-to-text): el pipeline acepta entradas multimodales con un encoder de visión de ~0,4B.
-- Razonamiento y matemáticas, con modo de razonamiento configurable mediante el parser `qwen3` en vLLM.
-- Generación de código y soporte de tool calling / function calling (`--enable-auto-tool-choice --tool-call-parser qwen3_coder`).
-- Capacidades de agente y razonamiento multi-paso, con sesiones de agente y herramientas evaluadas por el autor.
-- Decodificación especulativa mediante MTP (multi-token prediction) con `num_speculative_tokens=1` e `index_share_for_mtp_iteration`.
-- Capacidades multilingües: inglés, tailandés, chino y otros idiomas (multilingual).
-- Soporte de atención dispersa (Qwen Sparse Attention) optimizada para contextos largos.
+- Generacion de texto y razonamiento multimodal (image-text-to-text): procesa imagenes junto con texto de entrada.
+- Generacion de codigo, matematicas y llamadas a herramientas (tool calls), evaluados en el conjunto de calidad de la model card.
+- Modo thinking activable y desactivable (la evaluacion KL se hizo con thinking on y off).
+- Decodificacion especulativa mediante capa MTP, con borradores verificados por el modelo principal.
+- Contexto largo de hasta 500K tokens, adecuado para documentos extensos y conversaciones multi-turno.
+- Capacidades multilingues: ingles, tailandes, chino y otros idiomas; la rama `g32-th` reduce la contaminacion de escrituras no tailandesas en respuestas en tailandes.
+- Compatibilidad con vLLM y con `endpoints_compatible` (segun tags), ademas de transformers.
+- Soporte de agentes y razonamiento multi-paso a traves de tool calling.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 500K tokens) gracias a su ventana extendida, lo que permite mantener historiales completos de cliente y documentación de producto en una sola sesión.
-- Generación de código en producción: soporta tool calling con el parser `qwen3_coder` y puede integrarse en pipelines de CI/CD para revisión de código, generación de tests o resolución de incidencias con acceso a herramientas externas.
-- Análisis de documentos extensos con imágenes: al ser image-text-to-text, puede procesar informes, contratos o manuales escaneados junto a texto largo, extrayendo información estructurada en una sola pasada.
-- Agentes autónomos multi-paso: la combinación de tool calling, razonamiento y contexto largo lo hace adecuado para orquestar tareas que requieren varias llamadas a herramientas y memoria de estado prolongada.
-- Asistencia en investigación y análisis de repositorios: con 500K de contexto puede ingerir grandes volúmenes de código o papers y responder preguntas de razonamiento sobre ellos.
-- Despliegue en laboratorios con hardware limitado: al caber en 4x RTX 3060 12 GB con ~6,2 GiB por tarjeta, permite experimentar con un MoE multimodal de ~57B sin infraestructura de centro de datos.
-- Procesamiento multilingüe (especialmente inglés, chino y tailandés): útil para moderación de contenido, traducción asistida o atención al cliente en mercados asiáticos.
+- Atencion al cliente automatizada: con 500K tokens de contexto y 8 peticiones concurrentes en 4x RTX 3060, el modelo puede mantener historiales largos y multiples conversaciones simultaneas sin recortar contexto.
+- Analisis de documentos extensos con imagenes: al ser image-text-to-text, permite extraer y razonar sobre informes, facturas o capturas combinando vision y contexto largo.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines que requieran llamadas a funciones y verificacion de resultados, con la capa MTP acelerando la generacion.
+- Asistentes en tailandes: la rama `g32-th` esta disenada para usuarios que escriben en tailandes, evitando que aparezcan palabras en chino, vietnamita u otras escrituras en las respuestas.
+- Razonamiento matematico y tareas de thinking: el modo thinking permite cadenas de razonamiento para problemas de matematicas y logica, con KL bajo medido en el conjunto de math (0,015 en `main`).
+- Despliegue en laboratorios con hardware limitado: la receta de 4x RTX 3060 12 GB con offload de la tabla n-gram a disco hace viable servir un MoE de 35B en equipos de consumo.
+- Procesamiento multilingue: cubre ingles, chino y otros idiomas para tareas de traduccion o generacion, con la salvedad de que el ajuste tailandes es especifico de `g32-th`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica una evaluación de calidad de la cuantización basada en log-probabilidades por token sobre texto reservado (43 muestras, 39.870 posiciones, 13.887 en tailandés), comparando con el modelo BF16 servido en vLLM 0.34.0:
+La model card no publica benchmarks estandar (MMLU, HumanEval, GSM8K). En su lugar reporta metricas de fidelidad frente al modelo BF16, medidas sobre 80.189 tokens de respuesta con KV cache NVFP4 en 4x RTX 3060:
 
-| Build | NLL change (global) | Top-1 agreement (global) | NLL change (tailandés) | Mean abs. log-prob diff (tailandés) | Top-1 agreement (tailandés) |
-|---|---|---|---|---|---|
-| Este repo (expertos GPTQ, tabla n-gram BF16) | -0,006 | 88,7% | +0,007 | 0,312 | 87,2% |
-| Expertos GPTQ, tabla n-gram FP8 | -0,001 | 88,9% | +0,011 | 0,317 | 87,4% |
-| Expertos RTN (sin calibración), tabla n-gram BF16 | -0,008 | 87,3% | +0,038 | 0,371 | 84,9% |
-| Expertos RTN, tabla n-gram FP8 | -0,015 | 87,3% | +0,041 | 0,372 | 84,9% |
+| Metrica | g128 | main |
+|---|---|---|
+| KL media (BF16 ‖ build) | 0,1086 | 0,0843 |
+| Acuerdo top-1 | 92,04% | 93,18% |
+| KL ingles / tailandes tecnico / otros idiomas | 0,162 / 0,084 / 0,145 | 0,131 / 0,062 / 0,103 |
+| KL codigo / matematicas / tool calls | 0,032 / 0,020 / 0,025 | 0,024 / 0,015 / 0,018 |
 
-El autor advierte que la referencia BF16 se ejecutó en una DGX Spark a TP1 y las builds cuantizadas en 4x RTX 3060 a TP4, por lo que parte de las diferencias se debe a la plataforma. Las muestras de agente/herramientas usan un formato de chat Qwen3.8 y son las más ruidosas.
+En tokens donde BF16 asigna al menos 95% de probabilidad a su primera opcion (68% de los tokens), `main` elige un token distinto solo el 0,3% de las veces. Para `g32-th` no se midio KL porque el `lm_head` cambia la salida en tailandes de forma deliberada. En la prueba de 768 historias en tailandes, `g32-th` reduce la aparicion de caracteres chinos/japoneses/coreanos/cirilicos a 5/3 (frente a 30/6 en `g128`), letras vietnamitas a 2/0 (frente a 95/54) y otras escrituras a 0/0 (frente a 29/13).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~6,2 GiB de pesos residentes en GPU por tarjeta con TP4 (4 GPUs). Los 41 GB de tabla n-gram PLE permanecen en disco (NVMe recomendado) y no consumen VRAM ni RAM fijada.
-- GPU probadas: 4x RTX 3060 12 GB con vLLM 0.34.0. El autor no reporta pruebas en A100, H100 o RTX 4090.
-- Cabe en GPU consumer: sí, en el配置 probado de 4x RTX 3060 12 GB. No se dispone de datos para configuraciones de menos GPUs o GPUs de gama alta.
-- Opciones de despliegue: vLLM 0.34.0 (probado). La model card no menciona pruebas con llama.cpp, Ollama ni TGI; el formato GPTQ w4a16 es compatible con vLLM.
-- Flags relevantes de despliegue: `--tensor-parallel-size 4 --enable-expert-parallel --disable-custom-all-reduce`, `--engram-config '{"disk_offload":true}'`, `--kv-cache-dtype fp8`, `--disable-extensible-kv-cache`, `VLLM_SPARSE_INDEXER_MAX_LOGITS_MB=128`, `--speculative-config '{"method":"mtp","num_speculative_tokens":1,"index_share_for_mtp_iteration":true}'`.
-- Rendimiento: el autor reporta que MTP=1 con `index_share_for_mtp_iteration` aporta +45 (dato truncado en la información disponible). No se proporcionan cifras completas de throughput o latencia.
-- Nota crítica: con TP4 sin expert parallel, la implementación 4-bit Marlin MoE de vLLM 0.34 produce resultados incorrectos (error de log-prob de 0,099 frente a 0,014-0,021 con TP1 o expert parallel). Es obligatorio usar `--enable-expert-parallel`.
+- VRAM estimada: unos 6,5 GiB de pesos por tarjeta en el despliegue de referencia con 4x RTX 3060 12 GB; los tensores del modelo en `main`/`g32-th` suman 25,9 GB, mas 41 GB de tabla n-gram leida desde disco.
+- GPUs recomendadas: RTX 3060 12 GB (4 unidades, configuracion validada por el autor); no se detallan otras configuraciones en la informacion disponible.
+- Cabe en GPU consumer: si, segun la receta del autor, en 4x RTX 3060 12 GB.
+- Opciones de despliegue: vLLM (con `--engram-config '{"disk_offload":true}'` y KV cache NVFP4) y transformers; la rama `g128` esta pensada para vLLM 0.34.0 con su configuracion por defecto.
+- Almacenamiento: los ficheros de la tabla n-gram (41 GB) deben residir en un NVMe para el offload a disco.
+- Latencia y throughput: no disponible; la model card menciona 8 peticiones concurrentes y decodificacion especulativa MTP, pero no cifras de latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-GPTQ-Int4 (este) | 56,8B / ~3B | 500K | Apache 2.0 | Hugging Face (comunidad) | Cuantización GPTQ INT4 de expertos, multimodal, offload de tabla n-gram |
-| Qwen/Qwen4-35B-A3B (BF16) | 56,8B / ~3B | 500K | Apache 2.0 | Hugging Face (oficial) | Referencia sin cuantizar; requiere mucha más VRAM |
-| Qwen/Qwen4-35B-A3B-FP8 | 56,8B / ~3B | 500K | Apache 2.0 | Hugging Face (oficial) | Cuantización FP8 oficial de Qwen, incluida la tabla n-gram en FP8 |
-| Qwen4-35B-A3B-GPTQ-Int4 con RTN (variante) | 56,8B / ~3B | 500K | Apache 2.0 | Solo como resultado de benchmark | Sin calibración; peor calidad en tailandés |
+| Qwen4-35B-A3B-GPTQ-Int4 (`main`) | ~56,8B totales, ~3B activos | 500K | apache-2.0 | Hugging Face (palmfuture) | Cuantizacion INT4 de expertos; KL 0,0843 |
+| Qwen4-35B-A3B-GPTQ-Int4 (`g128`) | ~56,8B totales, ~3B activos | 500K | apache-2.0 | Hugging Face (palmfuture) | Grupo 128, MTP en BF16; KL 0,1086; 888.659 tokens de KV pool |
+| Qwen4-35B-A3B-GPTQ-Int4 (`g32-th`) | ~56,8B totales, ~3B activos | 500K | apache-2.0 | Hugging Face (palmfuture) | `lm_head` ajustado para tailandes |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B (nombre), ~56,8B segun safetensors | no disponible | apache-2.0 (segun modelo base) | Hugging Face (Qwen) | Modelo de referencia sin cuantizar |
 
-No se dispone de datos de benchmarks estándar para comparar el rendimiento bruto frente a otras familias de modelos; la comparación se limita a parámetros, contexto, licencia y disponibilidad.
+No se dispone de datos de benchmarks estandar ni de comparativas con modelos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Build no oficial: no está afiliada a Qwen/Alibaba ni a vLLM; el soporte y la garantía de calidad dependen del autor comunitario.
-- La cuantización INT4 de los expertos introduce degradación medible: 88,7% de concordancia top-1 global y 87,2% en tailandés frente al BF16, con cambio de NLL de -0,006 global y +0,007 en tailandés.
-- La tabla n-gram PLE (41 GB) debe residir en disco NVMe; el rendimiento depende de la latencia de lectura de disco en cada paso.
-- Requiere flags específicos y no triviales en vLLM 0.34.0; sin `--enable-expert-parallel` a TP4 los resultados son incorrectos.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad en la información disponible.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de idioma: la evaluación de calidad se centra en inglés, chino y tailandés; el rendimiento en otros idiomas (incluido el español) no está documentado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser una build derivada conviene verificar los términos del modelo base y de los pesos originales.
-- El contexto de 500K requiere configuración de KV cache en fp8 y desactivar la KV cache extensible; con menos VRAM el contexto efectivo se reduce.
-- La comparación de calidad se hizo entre plataformas distintas (DGX Spark TP1 frente a 4x RTX 3060 TP4), por lo que las diferencias no son puramente atribuibles a la cuantización.
+- Es una build no oficial de la comunidad, no afiliada a Qwen/Alibaba ni a vLLM; no hay garantia de soporte.
+- La cuantizacion introduce perdida de calidad: KL 0,0843 y 93,18% de acuerdo top-1 frente a BF16 en `main`; la rama `g128` es peor (KL 0,1086).
+- La tabla n-gram (41 GB) debe estar en disco NVMe y se lee en tiempo de ejecucion; sin ese almacenamiento el despliegue no funciona como se describe.
+- No existe el shard `model-00002-of-0000N.safetensors` en ninguna rama; hay que usar `model.safetensors.index.json` como referencia y no asumir una numeracion completa.
+- Las tres ramas comparten los ficheros `ple-*.safetensors`; al descargar varias ramas conviene enlazar o copiar los ficheros compartidos para no duplicar 41 GB.
+- `g32-th` cambia deliberadamente la salida en tailandes; su KL no se ha medido y no es adecuada si se busca maxima fidelidad al BF16.
+- La model card no detalla sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma mas alla de los idiomas listados.
+- Licencia apache-2.0 permite uso comercial, pero al ser una cuantizacion conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- No se han publicado cifras de latencia ni throughput, lo que dificulta estimar costes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/palmfuture/Qwen4-35B-A3B-GPTQ-Int4
+- Modelo en Hugging Face: https://huggingface.co/palmfuture/Qwen4-35B-A3B-GPTQ-Int4
+- Rama g128: https://huggingface.co/palmfuture/Qwen4-35B-A3B-GPTQ-Int4/tree/g128
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Repositorio GitHub con scripts y resultados: https://github.com/palmfuture/Qwen4-35B-A3B-GPTQ-Int4
-- Script de arranque: https://github.com/palmfuture/Qwen4-35B-A3B-GPTQ-Int4/blob/main/start.sh
+- Repositorio con scripts de serving, parches y resultados: https://github.com/palmfuture/Qwen4-35B-A3B-GPTQ-Int4
+- Resultados de la prueba en tailandes: https://github.com/palmfut (enlace truncado en la informacion disponible)

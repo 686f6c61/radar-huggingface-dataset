@@ -2,83 +2,104 @@
 
 ## Resumen
 
-El modelo `lugman/Llama-3.2-1B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT` es un ajuste fino (fine-tuning) del modelo base `unsloth/Llama-3.2-1B-Instruct`, desarrollado por el usuario lugman y publicado bajo licencia Apache 2.0. Se trata de un modelo de generacion de texto de pequeno tamano, con 1.235.814.400 parametros (aproximadamente 1,24 mil millones), derivado de la familia Llama 3.2 de Meta. El modelo se ha entrenado utilizando la libreria Unsloth junto con TRL de Hugging Face, lo que permite un entrenamiento aproximadamente 2 veces mas rapido que los metodos convencionales.
+Llama-3.2-1B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT es un ajuste fino (SFT) del modelo meta-llama/Llama-3.2-1B-Instruct, publicado por el usuario lugman en Hugging Face. El objetivo del ajuste es especializar un modelo pequeno de 1.235.814.400 parametros en la resolucion de acertijos de Caballeros y Escuderos (Knights and Knaves) con entre 3 y 5 personas, un tipo de problema de razonamiento logico deductivo.
 
-El nombre del modelo sugiere un ajuste fino orientado a tareas especificas (posiblemente con datos de tipo "KK-EGR" y "DeepSeek-V4.1-Flash-3K-SFT", aunque no se detalla en la model card), pero la informacion proporcionada no incluye detalles sobre el dataset de entrenamiento, el proposito concreto ni los resultados obtenidos. Se trata de un modelo de tipo conversacional, etiquetado para generacion de texto y compatible con text-generation-inference.
+El entrenamiento se realizo sobre 3.000 acertijos de este tipo cuyas soluciones fueron reescritas por un modelo profesor (DeepSeek v4.1 Flash) mediante una tecnica denominada Exemplar-Guided Rewriting (EGR), que reformula cada solucion en el estilo de las respuestas del propio modelo estudiante a la misma tarea. La semilla de entrenamiento fue 3407 y se realizaron tres epocas, con ramas `epoch-1` y `epoch-2` que conservan los pesos intermedios.
 
-Su relevancia radica en ser un ejemplo de ajuste fino ligero sobre un modelo pequeno de Llama 3.2, util para experimentacion con recursos limitados y para despliegues en entornos con poca VRAM. Sin embargo, la ausencia de documentacion tecnica detallada y de benchmarks publicados limita su evaluacion rigurosa.
+El modelo es relevante como ejemplo de destilacion de razonamiento en un modelo de 1B parametros: demuestra que un ajuste fino dirigido puede mejorar sustancialmente una tarea logica concreta (72,7% de precision en 3-5 personas) aunque el rendimiento decae con el numero de participantes (38,9% en 6-8 personas) y el modelo sigue siendo limitado en tareas generales como MATH o MBPP. La longitud de contexto no esta especificada en la informacion disponible, aunque hereda la del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2) |
-| Parametros totales | 1.235.814.400 (aproximadamente 1,24 B) |
+| Arquitectura | Transformer decoder-only (Llama 3.2), heredada de meta-llama/Llama-3.2-1B-Instruct |
+| Parametros totales | 1.235.814.400 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3.2 1B soporta 128k tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; se podria cuantizar a GGUF, AWQ, etc., pero no se especifica) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | llama3.2 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 1B, un transformer decoder-only con atencion causal, normalizacion RMSNorm y activacion SwiGLU. El modelo base `unsloth/Llama-3.2-1B-Instruct` fue entrenado por Meta con datos multilingues y ajustado con instrucciones, pero la model card del presente modelo no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo parte de la arquitectura Llama 3.2 de 1B parametros en su variante Instruct, un transformer decoder-only con atencion causal estandar. Sobre esa base se aplico un ajuste fino supervisado (SFT) con 3.000 ejemplos de acertijos Knights and Knaves de 3 a 5 personas. Las respuestas objetivo no son las originales del profesor, sino reescrituras generadas por DeepSeek v4.1 Flash mediante Exemplar-Guided Rewriting (EGR): cada solucion se reescribe en el estilo de las respuestas que el propio modelo estudiante produce para la misma tarea, lo que reduce la discrepancia de distribucion entre el profesor y el estudiante.
 
-El ajuste fino se realizo con Unsloth y TRL, lo que indica un entrenamiento supervisado (SFT) sobre el modelo base. El nombre del modelo incluye "DeepSeek-V4.1-Flash-3K-SFT", lo que podria sugerir el uso de datos generados por un modelo DeepSeek o una configuracion especifica de 3K tokens, pero no hay confirmacion en la informacion disponible. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento se ejecuto durante tres epocas con semilla 3407, y el repositorio conserva ramas con los pesos tras la primera y la segunda epoca (`epoch-1`, `epoch-2`). El dataset utilizado es `lugman/KK-Llama-3.2-1B-DeepSeek-V4.1-Flash-Rewrites`, configuracion `egr`. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles, heredada del modelo base Instruct.
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 1,24 B de parametros.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la model card; el modelo base Llama 3.2 1B Instruct no lo soporta de forma nativa).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: solo ingles segun la etiqueta de idioma.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Razonamiento logico deductivo especializado en acertijos Knights and Knaves de 3 a 5 personas (72,7% de precision reportada).
+- Razonamiento en acertijos Knights and Knaves de 6 a 8 personas con rendimiento notablemente inferior (38,9%).
+- Resolucion de problemas matematicos basicos (10,7% en MATH), con capacidad limitada.
+- Seguimiento de instrucciones (46,3% en IFEval).
+- Razonamiento cientifico de nivel escolar (44,9% en ARC-Challenge).
+- Generacion de codigo simple (34,6% de pass rate en MBPP).
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta soporte explicito de agentes o razonamiento multi-paso mas alla de la resolucion de los acertijos.
+- Capacidad multilingue limitada al ingles segun la model card.
+- No se documentan capacidades de vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Prototipado rapido de chatbots: el modelo puede gestionar conversaciones simples en ingles con bajo coste computacional, adecuado para pruebas de concepto en entornos con recursos limitados.
-- Generacion de texto en aplicaciones de baja latencia: al tener solo 1,24 B de parametros, se puede desplegar en CPU o GPU consumer para tareas de generacion de respuestas cortas.
-- Ajuste fino adicional (fine-tuning) sobre tareas especificas: sirve como punto de partida para experimentos de SFT con Unsloth, gracias a su licencia Apache 2.0 y su tamano reducido.
-- Educacion e investigacion: util para estudiar el comportamiento de modelos pequenos ajustados y comparar con el modelo base.
-- Generacion de contenido creativo basico: respuestas cortas, resumenes o parafraseo en ingles, aunque con limitaciones de calidad por el tamano.
-- Despliegue en dispositivos edge: con cuantizacion a 4 bits, podria ejecutarse en GPUs de gama baja o incluso en CPU, para tareas de generacion de texto no criticas.
+- Investigacion en destilacion de razonamiento: el modelo sirve como caso de estudio de como Exemplar-Guided Rewriting permite transferir habilidades logicas de un profesor grande (DeepSeek v4.1 Flash) a un estudiante de 1B parametros, util para experimentos academicos sobre SFT y estilo de respuestas.
+- Generacion de datos sinteticos de logica: puede emplearse para producir soluciones de acertijos Knights and Knaves que sirvan como material de entrenamiento o evaluacion en pipelines de investigacion sobre razonamiento deductivo.
+- Benchmark de referencia para modelos pequenos: con sus puntuaciones publicadas en seis benchmarks, resulta util como linea base contra la que comparar otros ajustes finos de Llama-3.2-1B en tareas de logica.
+- Educacion y divulgacion: puede integrarse en demos interactivas que expliquen paso a paso la resolucion de acertijos logicos de pocas personas, aprovechando su especializacion en el dominio.
+- Pruebas de robustez y alineacion: su degradacion controlada al aumentar el numero de participantes (de 3-5 a 6-8) lo hace adecuado para estudiar como escala el razonamiento en modelos pequenos.
+- Prototipado rapido en entornos con recursos limitados: al ser un modelo de 1B parametros, puede desplegarse en hardware modesto para validar ideas de producto antes de escalar a modelos mayores.
+- Evaluacion de tecnicas de reescritura de datos: permite comparar el efecto de EGR frente a otras estrategias de destilacion en tareas de razonamiento logico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (media de tres ejecuciones de evaluacion, en porcentaje):
+
+| Benchmark | Puntuacion |
+|---|---|
+| Knights and Knaves, 3-5 personas (accuracy) | 72,7 |
+| Knights and Knaves, 6-8 personas (accuracy) | 38,9 |
+| MATH (accuracy) | 10,7 |
+| IFEval (accuracy) | 46,3 |
+| ARC-Challenge (accuracy) | 44,9 |
+| MBPP (pass rate) | 34,6 |
+
+No se proporcionan resultados del modelo base Llama-3.2-1B-Instruct en la informacion disponible para calcular la mejora relativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 2,5 GB (1,24 B parametros x 2 bytes); en 8 bits, alrededor de 1,3 GB; en 4 bits, aproximadamente 0,7 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (por ejemplo, GTX 1650, RTX 3050); para cuantizacion 4 bits, basta con 2 GB.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas (RTX 3060, RTX 4060, etc.) e incluso en CPUs con suficiente RAM.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), llama.cpp (previa conversion a GGUF), Ollama (previa conversion), vLLM (soporte para Llama 3.2 1B).
-- Latencia y throughput estimados: no disponibles; al ser un modelo pequeno, se espera baja latencia (decenas de tokens por segundo en GPU consumer), pero no hay datos concretos.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 2,5 GB solo para los pesos, mas memoria para el contexto y el runtime.
+- VRAM estimada con cuantizacion de 8 bits: alrededor de 1,3-1,5 GB; con 4 bits: alrededor de 0,8-1 GB (estimaciones orientativas, no confirmadas en la informacion disponible).
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos profesionales, A100 o H100 no son necesarias pero funcionan.
+- Cabe holgadamente en GPU consumer, incluidas tarjetas de gama de entrada con 4-6 GB de VRAM.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF, aunque no se documenta en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| lugman/Llama-3.2-1B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT | 1,24 B | no disponible | Apache 2.0 | Hugging Face |
-| unsloth/Llama-3.2-1B-Instruct (base) | 1,24 B | 128k (segun Meta) | Apache 2.0 | Hugging Face |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | 128k | Llama 3.2 Community License | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5 B | 32k | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.2-1B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT | 1,24 B | no disponible | Knights and Knaves 3-5 personas | llama3.2 | Hugging Face (297 descargas) |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | 128K (segun model card oficial) | Instrucciones generales | llama3.2 | Hugging Face (ampliamente disponible) |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32K (segun model card oficial) | Instrucciones generales y multilingue | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,71 B | 8K (segun model card oficial) | Instrucciones generales | Apache 2.0 | Hugging Face |
 
-El modelo comparado es esencialmente una variante del base, sin mejoras documentadas. Qwen2.5-1.5B-Instruct es una alternativa algo mayor con licencia Apache 2.0 y contexto de 32k, pero no se dispone de comparaciones de rendimiento para este ajuste concreto.
+La comparativa se limita a parametros, contexto y licencia; no se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada para comparar rendimiento en Knights and Knaves.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al derivar de Llama 3.2, puede heredar sesgos del modelo base.
-- Riesgo de alucinacion: alto en modelos pequenos, especialmente en tareas de razonamiento complejo o conocimiento factual.
-- Limitaciones de contexto o idioma: solo ingles; la longitud de contexto no se especifica, pero el modelo base soporta 128k, aunque el ajuste fino podria haberla reducido.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe verificar que el modelo base (Llama 3.2) tiene su propia licencia de comunidad que puede imponer restricciones adicionales.
-- Caveats para produccion: falta de documentacion sobre el dataset de entrenamiento, benchmarks y comportamiento en dominios especificos; no se recomienda para aplicaciones criticas sin una evaluacion previa. El nombre del modelo sugiere un ajuste fino muy especifico, pero no se detalla su proposito.
+- El modelo esta especializado en un unico tipo de tarea (Knights and Knaves de 3 a 5 personas); su rendimiento general fuera de ese dominio es bajo (MATH 10,7%, MBPP 34,6%).
+- Degradacion acusada al aumentar el numero de participantes: 38,9% en 6-8 personas frente a 72,7% en 3-5.
+- Solo soporta ingles segun la model card; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Riesgo de alucinacion y de razonamientos incorrectos en problemas logicos mas alla de la distribucion de entrenamiento.
+- Licencia llama3.2: el uso comercial esta sujeto a los terminos de la licencia de Meta para Llama 3.2, que incluyen restricciones y obligaciones de atribucion.
+- El modelo es un ajuste fino de un modelo base de 1B parametros, por lo que hereda sus sesgos y limitaciones de conocimiento.
+- No se documentan evaluaciones de seguridad, sesgo ni robustez adversarial en la informacion disponible.
+- El repositorio tiene 0 likes y 297 descargas, lo que sugiere una validacion comunitaria limitada; conviene tratarlo como modelo experimental de investigacion.
+- La longitud de contexto efectiva no esta documentada; no debe asumirse la del modelo base sin verificacion.
 
 ## Enlaces
 
-- [Hugging Face: lugman/Llama-3.2-1B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT](https://huggingface.co/lugman/Llama-3.2-1B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT)
-- [Modelo base: unsloth/Llama-3.2-1B-Instruct](https://huggingface.co/unsloth/Llama-3.2-1B-Instruct)
-- [Unsloth (GitHub)](https://github.com/unslothai/unsloth)
-- [TRL (Hugging Face)](https://huggingface.co/docs/trl)
+- Modelo en Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-KK-EGR-DeepSeek-V4.1-Flash-3K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/KK-Llama-3.2-1B-DeepSeek-V4.1-Flash-Rewrites
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct

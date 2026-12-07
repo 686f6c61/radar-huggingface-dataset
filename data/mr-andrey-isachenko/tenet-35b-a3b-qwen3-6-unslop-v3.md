@@ -2,111 +2,111 @@
 
 ## Resumen
 
-Tenet-35B-A3B-Qwen3.6-Unslop-v3 es un ajuste fino del modelo Qwen/Qwen3.6-35B-A3B, desarrollado por el laboratorio independiente de Andrey Isachenko (mr-andrey-isachenko) bajo la denominación "Tenet". El modelo parte de una arquitectura Mixture-of-Experts (MoE) de tipo transformer con 35.951.822.704 parámetros totales y, según las etiquetas de la model card, 3B de parámetros activos (designación A3B). Su propósito es aplicar lo que el autor llama "cirugía Lancet": una eliminación quirúrgica de la dirección de rechazo (de-refusal) combinada con un proceso de "deslop" (eliminación de respuestas genéricas o de baja calidad) mediante GRPO con compuertas, y exportarlo como checkpoint FP8 (E4M3) listo para proveedores de inferencia.
+Tenet-35B-A3B-Qwen3.6-Unslop-v3 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.6-35B-A3B, desarrollado por un laboratorio de investigación independiente de una sola persona (mr-andrey-isachenko) bajo el paraguas del proyecto Tenet. El modelo aplica lo que el autor denomina "cirugía Lancet": una técnica de modificación de subespacios con preservación de norma y doble proyección (entrada y salida) orientada a eliminar comportamientos de rechazo (de-refusal) y a reducir el "slop" o relleno verboso en las respuestas, finalizando con un proceso de GRPO con compuertas (gated unslop GRPO). Se distribuye como checkpoint FP8 (E4M3) listo para proveedores de inferencia.
 
-El modelo se distribuye con licencia Apache 2.0 y está pensado para despliegue directo en vLLM, proveedores de OpenRouter, GGUF y MLX, sin código personalizado ni `trust_remote_code`. Incluye soporte declarado para tool calling, uso agéntico, codificación y decodificación especulativa mediante MTP (multi-token prediction). Su relevancia actual radica en que ofrece una variante "abliterated/uncensored" de un modelo MoE de gran tamaño con pesos en FP8 y una escalera de cuantizaciones oficiales protegidas (CKA-GGUF), lo que facilita su uso en entornos de producción con restricciones de VRAM.
+Arquitectónicamente es un transformer de mezcla de expertos (MoE) con 35.951.822.704 parámetros totales y 3B de parámetros activos (según la nomenclatura A3B del nombre), heredado de la familia Qwen3.6. El modelo está pensado para despliegues agénticos con tool calling, generación de código y razonamiento multi-paso, e incorpora soporte de decodificación especulativa (MTP) y compatibilidad con vLLM, OpenRouter, GGUF y MLX.
 
-La información disponible sobre el modelo es limitada y proviene casi exclusivamente de la model card y del model-index del autor. No se dispone de detalles completos sobre la composición del dataset de entrenamiento, la longitud exacta de contexto ni los idiomas soportados más allá de los declarados en las etiquetas (en, zh, ru).
+Su relevancia actual radica en que ofrece un checkpoint "listo para producción" sin código personalizado ni `trust_remote_code`, con licencia Apache 2.0, lo que facilita su integración en pipelines existentes. El repositorio pesa 116,8 GB y acumula 2.824 descargas en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Qwen3.5/3.6 (tag `qwen3_5_moe`) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), familia Qwen3.6 |
 | Parametros totales | 35.951.822.704 |
-| Parametros activos | 3B (según designación A3B; no confirmado en la información disponible) |
+| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (E4M3) oficial; GGUF: IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; MLX-4bit |
-| Idiomas soportados | en, zh, ru (según etiquetas de la model card) |
+| Tipos de cuantizacion | FP8 (E4M3) oficial; GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0) en repo companion; MLX-4bit en repo companion |
+| Idiomas soportados | en, zh, ru (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8 E4M3); GGUF; MLX |
+| Formato de pesos | safetensors (transformers); GGUF y MLX en repositorios companion |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen/Qwen3.6-35B-A3B, un transformer MoE con 35.951.822.704 parámetros totales y, según la nomenclatura A3B, aproximadamente 3B de parámetros activos por token. La model card menciona soporte para MTP (multi-token prediction) y decodificación especulativa, lo que sugiere que la arquitectura base incorpora cabezas de predicción multi-token para acelerar la inferencia. También se etiqueta como `image-text-to-text`, lo que indica capacidades multimodales de visión heredadas del modelo base, aunque no se detallan en la información disponible.
+El modelo parte de Qwen/Qwen3.6-35B-A3B, un transformer MoE con 35.951.822.704 parámetros totales y aproximadamente 3B activos por token. Sobre esa base, el autor aplica la "Lancet surgery engine", descrita como una cirugía de subespacios con preservación de norma y doble proyección: la dirección de rechazo se identifica tanto en la proyección de entrada (residual stream) como en la de salida (unembedding), y se modifica de forma quirúrgica en lugar de mediante abliteración ingenua. El proceso se finaliza con un GRPO con compuertas (gated unslop GRPO) orientado a reducir verbosidad y relleno.
 
-El entrenamiento se articula en dos fases descritas por el autor. Primero, una "cirugía Lancet" que realiza una eliminación bi-proyectada de la dirección de rechazo, preservando la norma: se identifica la dirección de rechazo tanto en la proyección de entrada (residual stream) como en la de salida (unembedding), se elimina bidireccionalmente y se restaura exactamente la norma residual para mantener las magnitudes de activación en la variedad. Después, se aplica un GRPO con compuertas ("gated unslop GRPO") para eliminar respuestas genéricas o de baja calidad. Los datasets declarados son Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. No se dispone del número de tokens de entrenamiento ni de la composición detallada del dataset.
+El entrenamiento utiliza tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. El autor indica que todos los checkpoints y la escalera CKA-GGUF se calibran y evalúan sobre el conjunto completo de vLLM OpenEvals (3.566 prompts). El checkpoint se exporta en FP8 (E4M3) sin código personalizado, sin `auto_map` y sin necesidad de `trust_remote_code`. Incorpora soporte de decodificación especulativa mediante MTP (multi-token prediction).
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno.
-- Razonamiento y matemáticas (resultados declarados en GSM8K, MATH-500, MMLU-Pro y GPQA Diamond).
-- Codificación y uso de herramientas (tool calling / function calling), según etiquetas `tool-use` y `coding`.
-- Flujos agénticos y razonamiento multi-paso (etiqueta `agentic`).
-- Capacidades multimodales de imagen a texto (`image-text-to-text`), heredadas del modelo base.
-- Decodificación especulativa mediante MTP para acelerar la generación.
-- Modo "uncensored"/"abliterated": eliminación de la dirección de rechazo para reducir negativas a peticiones.
-- Multilingüe limitado a inglés, chino y ruso según las etiquetas.
-- Soporte de cuantizaciones oficiales GGUF y MLX para despliegue en CPU, GPU y Apple Silicon.
+- Razonamiento matemático (GSM8K, MATH-500) y de conocimiento general (MMLU-Pro, GPQA Diamond).
+- Generación de código y tareas de coding agéntico.
+- Tool calling y function calling (etiquetas del modelo: tool-use, agentic).
+- Razonamiento multi-paso y flujos agénticos.
+- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text).
+- Modo de razonamiento con etiquetas think (según la nomenclatura terse-think del ecosistema Tenet).
+- Soporte multilingüe en inglés, chino y ruso.
+- Decodificación especulativa vía MTP para acelerar la inferencia.
 
 ## Casos de uso
 
-- Generación de código en producción: el modelo declara soporte de tool calling y etiqueta `coding`, por lo que puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas, con la ventaja de un checkpoint FP8 que reduce el coste de VRAM frente a FP16.
-- Agentes autónomos multi-paso: la etiqueta `agentic` y el soporte de tool use permiten encadenar llamadas a funciones y razonamiento multi-paso en orquestadores de agentes.
-- Asistencia conversacional sin filtros de rechazo: la cirugía Lancet elimina la dirección de rechazo, lo que resulta útil en entornos de investigación que necesitan respuestas directas sin negativas por defecto, siempre con las cautelas éticas y legales correspondientes.
-- Razonamiento matemático y resolución de problemas: los resultados declarados en GSM8K (0,944 de coincidencia estricta) y MATH-500 (0,824) lo hacen adecuado para tutoría automática o verificación de cálculos.
-- Despliegue en proveedores de inferencia (OpenRouter, vLLM): el checkpoint FP8 sin `trust_remote_code` se integra directamente en infraestructuras de serving, lo que facilita su uso como modelo de producción en APIs.
-- Ejecución en hardware de consumo: las cuantizaciones GGUF (IQ4_XS a Q8_0) y MLX-4bit permiten ejecutarlo en GPU de consumo y Apple Silicon mediante llama.cpp, Ollama o LM Studio, útil para prototipado local y privacidad de datos.
-- Procesamiento de documentos con imagen: la capacidad `image-text-to-text` permite extraer información de capturas o documentos escaneados en flujos de automatización.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con tool calling para consultar sistemas internos (pedidos, estado de cuenta) y mantener un tono conciso gracias al entrenamiento de reducción de "slop".
+- Generación de código en producción: su soporte de tool calling y su naturaleza agéntica permiten integrarlo en pipelines de CI/CD para autocompletar, revisar o generar tests, con cuantización FP8 para servir en vLLM.
+- Agentes autónomos de resolución de incidencias: el dataset Tenet-Incident-SQL-RLVR sugiere especialización en consultas SQL ante incidentes; puede usarse como agente que diagnostica y propone consultas correctivas.
+- Asistente de análisis de documentos con imagen: al aceptar entrada imagen-texto, puede extraer información de capturas, diagramas o formularios y razonar sobre ellos.
+- Razonamiento matemático asistido: con un 94,4% en GSM8K y 82,4% en MATH-500, es adecuado para tutores o verificadores de cálculos en entornos educativos o financieros.
+- Despliegue en hardware de consumo: gracias a los cuantizados GGUF oficiales (Q4_K_M, Q5_K_M) y MLX-4bit, puede ejecutarse en estaciones de trabajo con GPU consumer o en Apple Silicon para prototipado local.
+- Backend de proveedor de inferencia: el checkpoint FP8 está pensado para integrarse directamente en OpenRouter y vLLM sin código adicional.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (Tenet OpenEvals sobre vLLM, no verificados de forma independiente):
+Resultados declarados por el autor (Tenet OpenEvals sobre vLLM; no verificados de forma independiente):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,8281 |
-| IFEval | Instruction-level Strict Accuracy | 0,8825 |
+| IFEval | Prompt-level Strict Accuracy | 0,828096 |
+| IFEval | Instruction-level Strict Accuracy | 0,882494 |
 | MATH-500 | Accuracy | 0,824 |
-| GSM8K | Strict Match | 0,9439 |
-| GSM8K | Accuracy | 0,9431 |
-| GSM8K | Flexible Extract | 0,9431 |
-| GPQA Diamond | Accuracy | 0,4343 |
-| GPQA Diamond | Zero-shot Accuracy | 0,4343 |
-| MMLU-Pro | Accuracy | 0,7460 |
+| GSM8K | Strict Match | 0,943897 |
+| GSM8K | Accuracy | 0,943139 |
+| GSM8K | Flexible Extract | 0,943139 |
+| GPQA Diamond | Accuracy | 0,434343 |
+| MMLU-Pro | Accuracy | 0,746032 |
 
-No se dispone de resultados comparativos con otros modelos en la información proporcionada.
+No se han publicado en la información disponible resultados comparativos con otros modelos en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint oficial en FP8 (E4M3) ocupa aproximadamente 36 GB de pesos, por lo que requiere del orden de 40 GB de VRAM para inferencia en FP8 con overhead de activaciones y caché KV.
-- GPU recomendadas: A100 80 GB, H100 80 GB o GPUs con al menos 48 GB para FP8. Para cuantizaciones GGUF Q4_K_M, el peso ronda los 20-22 GB, lo que permite su uso en RTX 4090 (24 GB) con contexto moderado.
-- Cabe en GPU de consumo: sí, con cuantizaciones GGUF (Q4_K_M, IQ4_XS) en RTX 4090, RTX 3090 y similares; también en Apple Silicon con MLX-4bit (aproximadamente 18-20 GB de memoria unificada).
-- Opciones de despliegue: vLLM (recomendado para FP8), llama.cpp, Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio, MLX para Apple Silicon. No requiere `trust_remote_code`.
-- Latencia y throughput: no disponibles en la información proporcionada. La decodificación especulativa mediante MTP puede mejorar el throughput, pero no se aportan cifras.
+- VRAM estimada para inferencia: el checkpoint oficial en FP8 (E4M3) requiere aproximadamente 36 GB solo para pesos, más overhead de KV cache; en la práctica, unos 40-48 GB para contextos moderados.
+- Cuantizados GGUF: IQ4_XS y Q4_K_M reducen el peso a aproximadamente 18-20 GB; Q5_K_M a unos 24 GB; Q6_K a unos 28 GB; Q8_0 a unos 36 GB.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para FP8; RTX 4090 (24 GB) viable con Q4_K_M o Q5_K_M; RTX 3090 (24 GB) similar.
+- Cabe en GPU consumer: sí, con cuantizados Q4/Q5 en GPUs de 24 GB; también en Apple Silicon mediante MLX-4bit.
+- Opciones de despliegue: vLLM (recomendado, soporta FP8 y MTP), llama.cpp, Ollama, LM Studio, MLX, OpenRouter.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Tenet-35B-A3B-Qwen3.6-Unslop-v3 | 35,95B totales / 3B activos | no disponible | Apache 2.0 | HF (FP8, GGUF, MLX) |
-| Qwen/Qwen3.6-35B-A3B (base) | 35,95B totales / 3B activos | no disponible | no disponible en la información | HF |
-| Alternativas abliterated de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tenet-35B-A3B-Qwen3.6-Unslop-v3 | 35,95B | ~3B | no disponible | Apache 2.0 | Hugging Face, GGUF, MLX, OpenRouter |
+| Qwen/Qwen3.6-35B-A3B (base) | 35,95B | ~3B | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas MoE de ~30-40B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de modelos comparables en la información proporcionada para establecer una comparación cuantitativa fiable.
+No se dispone en la información proporcionada de resultados de benchmarks de modelos comparables para establecer una comparación de rendimiento cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido sometido a "abliteration" (eliminación de la dirección de rechazo), lo que puede aumentar el riesgo de generar contenido inapropiado, dañino o legalmente problemático. El uso comercial requiere revisión legal y políticas de moderación externas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; los benchmarks declarados no están verificados de forma independiente (`verified: false`).
-- Idiomas limitados a inglés, chino y ruso según las etiquetas; el rendimiento en castellano no está documentado.
-- La longitud de contexto no está especificada en la información disponible, lo que dificulta planificar despliegues con ventanas largas.
-- El autor advierte que las cuantizaciones automáticas de terceros degradan la ortogonalidad del subespacio Lancet y recomienda usar exclusivamente los GGUF oficiales protegidos por CKA.
-- El modelo es un fine-tune de un modelo base cuya licencia y condiciones deben respetarse; aunque este checkpoint es Apache 2.0, conviene verificar la licencia del modelo base Qwen/Qwen3.6-35B-A3B.
-- La información sobre el dataset de entrenamiento y el proceso de RLHF/GRPO es escasa; no se puede evaluar el sesgo introducido por los datos de preferencia.
-- El repositorio tiene 0 likes y 2.167 descargas, lo que sugiere una validación comunitaria limitada.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo `verified: false`).
+- El proceso de de-refusal ("abliteration quirúrgica") puede reducir la eficacia de las salvaguardas del modelo base; el autor no documenta en la información disponible una evaluación de seguridad posterior.
+- Riesgo de alucinación inherente a los modelos de lenguaje; el modo "terse-think" puede reducir la verbosidad pero no elimina errores factuales.
+- Idiomas soportados oficialmente limitados a inglés, chino y ruso; el rendimiento en castellano no está documentado.
+- Longitud de contexto no especificada en la información disponible; conviene verificarla antes de desplegar en casos de contexto largo.
+- Los cuantizados automáticos de terceros pueden degradar la ortogonalidad de los subespacios de Lancet; el autor recomienda usar exclusivamente los GGUF oficiales con protección CKA.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.6 conviene revisar los términos del modelo base.
+- Proyecto mantenido por una sola persona; riesgo de soporte y mantenimiento limitado a largo plazo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-35B-A3B-Qwen3.6-Unslop-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Informe técnico (DOI): https://doi.org/10.5281/zenodo.24705758
-- Space de auditoría FP8 y abliteration: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
+- Repositorio GGUF: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF
+- Repositorio MLX-4bit: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-MLX-4bit
+- GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Space de auditoría FP8: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
 - Colección Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
-- GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF
-- MLX-4bit oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-MLX-4bit
-- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
-- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
-- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
-- Notebook Colab T4: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- PyPI: https://pypi.org/project/tenet-lab/
+- Sitio web: https://tenet-lab.org
+- Tenet Foundry: https://foundry.tenet-lab.org
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- DOI: https://doi.org/10.5281/zenodo.24705758

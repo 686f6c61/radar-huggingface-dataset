@@ -2,94 +2,122 @@
 
 ## Resumen
 
-Orca-Sonar es un clasificador de documentos multilingüe desarrollado por Patronus Protect (Patronus Studio) que asigna un texto a una de nueve categorías temáticas: legal, recursos humanos, finanzas, interno y técnico, código fuente, marketing, otros, educación y médico. Está diseñado para el enrutamiento de riesgo y la prevención de pérdida de datos (DLP) en entornos de seguridad de IA, actuando como una puerta de entrada antes de que el contenido llegue a un modelo de lenguaje grande, a un sistema de DLP o a una capa de almacenamiento.
+Orca Sonar Document Classifier es un modelo de clasificación de texto desarrollado por Patronus Studio, un estudio especializado en seguridad para IA. Se trata de un clasificador multilingüe (alemán e inglés) construido sobre jhu-clsp/mmBERT-small, una variante de la arquitectura ModernBERT, que asigna un documento o fragmento de texto a una de nueve categorías temáticas: legal, hr, finance, internal_and_tech, source_code, marketing, other, education y medical.
 
-El modelo se basa en la arquitectura ModernBERT, concretamente en la variante pequeña multilingüe `jhu-clsp/mmBERT-small`, y cuenta con 140,6 millones de parámetros. Está entrenado con un conjunto de datos propio en alemán e inglés, aún no publicado, y es robusto frente a envoltorios del tipo «resume este contrato: …», ya que clasifica el contenido temático y no la forma superficial de la solicitud. Forma parte de la pila de seguridad Patronus Protect y se distribuye bajo licencia Apache 2.0, con una variante FP16 en ONNX para despliegues más ligeros.
+El modelo está diseñado como componente de la pila de seguridad Patronus Protect y resuelve un problema concreto: el enrutamiento temático y de riesgo de textos entrantes antes de que lleguen a un LLM, a una pasarela DLP (prevención de pérdida de datos) o a una capa de almacenamiento. Es robusto frente a envoltorios usuario-a-IA del tipo "resume este contrato: …", de modo que la clase se determina por el tema del contenido y no por el formato superficial de la petición.
 
-Su relevancia actual radica en la creciente necesidad de filtrar y clasificar documentos sensibles antes de que entren en el contexto de un LLM o salgan del dispositivo, especialmente en aplicaciones de cumplimiento, seguridad de agentes de IA y prevención de fugas de información. El modelo ofrece un equilibrio entre precisión y velocidad, con una exactitud reportada del 94,2 % en un conjunto de prueba real.
+Con 140,6 millones de parámetros y un tamaño de repositorio de 5,2 GB que incluye pesos en safetensors, joblib y varias variantes ONNX cuantizadas, es relevante ahora porque ofrece una alternativa ligera y desplegable en local para tareas de cumplimiento y seguridad de agentes, un nicho donde predominan soluciones propietarias y modelos genéricos menos especializados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (mmBERT-small) |
+| Arquitectura | Transformer encoder (ModernBERT, base mmBERT-small) |
 | Parametros totales | 140.645.001 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (safetensors), FP16 (ONNX) |
-| Idiomas soportados | aleman (de), ingles (en) |
-| Licencia | Apache-2.0 (modelo base bajo MIT) |
-| Formato de pesos | safetensors, ONNX |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens en evaluacion y cuantizacion ONNX (contexto nativo de ModernBERT no especificado en la informacion disponible) |
+| Tipos de cuantizacion | fp32, fp16, mixta (embeddings fp16 + matmuls int8), int8, int8 + embeddings int4 |
+| Idiomas soportados | Aleman (de) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fp32), ONNX (fp32, fp16, mixta, int8, int8+int4), joblib |
 
 ## Arquitectura y entrenamiento
 
-Orca-Sonar utiliza la arquitectura ModernBERT, un transformer encoder optimizado para eficiencia y velocidad, en su variante pequeña multilingüe (`mmBERT-small`). El modelo fue entrenado con un conjunto de datos propio de Patronus, compuesto por textos en alemán e inglés etiquetados en nueve categorías temáticas. El entrenamiento se realizó de forma supervisada para clasificación de secuencias, y el conjunto de datos se publicará próximamente.
+El modelo se basa en mmBERT-small, una variante multilingüe de ModernBERT, que es una arquitectura transformer encoder con atención de longitud variable, rotary positional embeddings y capas de normalización modernas orientadas a eficiencia en contextos moderados. Sobre esta base, Patronus Studio ha realizado un ajuste fino supervisado para clasificación en nueve clases, con una cabeza de clasificación que produce logits sobre las etiquetas descritas.
 
-Una característica destacada es la robustez frente a envoltorios conversacionales: el modelo aprende a clasificar el contenido subyacente del texto, no su formato superficial. Por ejemplo, una instrucción como «Resume este contrato: …» se clasifica como `legal` porque el contenido es un contrato, independientemente de que venga precedido de una petición. Además, se define una regla de desambiguación para empates: la clase más sensible gana, siguiendo el orden `legal > hr > finance > internal_and_tech > source_code > marketing > other`.
+El entrenamiento se realizó sobre un dataset propio en alemán e inglés, construido específicamente para este modelo y que el autor anuncia que publicará próximamente. Esta versión incorpora 1.890 ejemplos difíciles para las siete clases originales (270 por clase), generados mediante un bucle evolutivo: candidatos generados por un LLM, verificados por dos jueces LLM independientes, conservando solo los ejemplos que el modelo anterior fallaba o acertaba por poco. Las clases education y medical no recibieron ejemplos nuevos. No se especifica en la información disponible el número total de tokens de entrenamiento, la composición completa del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de documentos en 9 categorias tematicas: legal, recursos humanos, finanzas, interno y tecnico, codigo fuente, marketing, otros, educacion y medico.
-- Soporte multilingue para aleman e ingles.
-- Robustez frente a envoltorios de usuario a IA (p. ej., «Resume este contrato: …»), clasificando por contenido y no por forma.
-- Regla de desambiguacion que prioriza la clase mas sensible en caso de empate.
-- Disponible en formato ONNX FP16, que mantiene la fidelidad de argmax respecto al modelo completo y reduce el tamano a la mitad.
-- Integracion prevista con Patronus Ark, la libreria de seguridad de IA en el dispositivo (aun no publicada).
+- Clasificación de texto en nueve clases temáticas con etiquetas y descripciones definidas (legal, hr, finance, internal_and_tech, source_code, marketing, other, education, medical).
+- Clasificación multilingüe en alemán e inglés.
+- Robustez frente a envoltorios usuario-a-IA: clasifica por tema del contenido, no por el formato de la petición.
+- Desambiguación determinista en caso de empate: gana la clase más sensible según el orden legal > hr > finance > internal_and_tech > source_code > marketing > other.
+- Salida de logits compatible con pasarelas de confianza y abstención.
+- Variantes ONNX cuantizadas para despliegue en CPU y entornos con restricciones de memoria.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Prevencion de perdida de datos (DLP): clasificar documentos entrantes (contratos, informes financieros, expedientes medicos) y enrutarlos a controles de seguridad o cuarentena antes de que lleguen a un LLM o a un sistema de almacenamiento.
-- Cumplimiento normativo: identificar automaticamente documentos legales, de recursos humanos o financieros para aplicar politicas de retencion, acceso o auditoria.
-- Seguridad de agentes de IA: filtrar entradas de usuarios en aplicaciones de agentes para detectar contenido sensible o de alto riesgo antes de que se procese.
-- Clasificacion de tickets de soporte: categorizar solicitudes de clientes por tema (facturacion, legal, tecnico) para dirigirlas al equipo adecuado.
-- Deteccion de codigo fuente en canales de comunicacion: identificar fragmentos de codigo o configuraciones en correos o chats para prevenir fugas de propiedad intelectual.
-- Archivado y organizacion documental: indexar grandes volumenes de documentos corporativos en categorias tematicas para facilitar su busqueda y gobernanza.
+- Enrutamiento de documentos antes de un LLM: clasificar el texto entrante para decidir si se envía a un modelo generativo, a una cola de revisión humana o a un almacenamiento restringido, usando la clase temática como señal de riesgo.
+- Pasarela DLP (prevención de pérdida de datos): detectar documentos de tipo legal, hr, finance o medical antes de que salgan de un perímetro corporativo, combinando la clase con una puerta de confianza y un pre-filtro determinista de longitud y PII.
+- Cumplimiento normativo: etiquetar automáticamente expedientes para políticas de retención y acceso diferenciado, aprovechando la clase medical y legal para aplicar controles más estrictos.
+- Seguridad de agentes de IA: inspeccionar entradas de usuario o contenido recuperado por un agente para impedir que material sensible o código fuente se filtre en cadenas de herramientas.
+- Moderación y triaje de bandejas de entrada: separar correos o tickets de marketing, hr o finance para dirigirlos al equipo adecuado con una latencia baja gracias a las variantes ONNX int8 de 142 MB.
+- Clasificación de repositorios y documentación técnica: distinguir source_code de internal_and_tech para indexar wikis, RFCs y READMEs en sistemas de búsqueda o bases de conocimiento.
+- Filtrado previo en pipelines de datos: descartar o etiquetar documentos no empresariales (other) antes de procesos de anonimización o análisis.
 
 ## Benchmarks y rendimiento
 
-Segun la model card, el modelo fue evaluado en un conjunto de prueba retenido compuesto por datos 100 % reales. Los resultados reportados son:
+Conjunto de test retenido (3.367 muestras, 100 % datos reales), longitud máxima 256:
 
-| Metrica | Valor |
-|---|---|
-| Accuracy | 0.942 |
-| F1 (macro) | 0.940 |
-| F1 medical | 0.961 |
-| F1 education | 0.957 |
-| F1 marketing | 0.956 |
-| F1 finance | 0.948 |
-| F1 source_code | 0.945 |
-| F1 other | 0.943 |
-| F1 legal | 0.942 |
-| F1 internal_and_tech | 0.930 |
-| F1 hr | 0.877 |
+| Metrica | Version anterior | Esta version |
+|---|---|---|
+| Accuracy | 0.915 | 0.936 |
+| F1 macro | 0.913 | 0.936 |
+| F1 legal | 0.901 | 0.932 |
+| F1 hr | 0.852 | 0.913 |
+| F1 finance | 0.915 | 0.948 |
+| F1 internal_and_tech | 0.890 | 0.917 |
+| F1 source_code | 0.932 | 0.955 |
+| F1 marketing | 0.942 | 0.930 |
+| F1 other | 0.914 | 0.933 |
+| F1 education | 0.938 | 0.953 |
+| F1 medical | 0.937 | 0.942 |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+Benchmark fuera de distribución (845 muestras reales de 23 fuentes públicas, siete clases, sin education ni medical):
+
+| Metrica | Version anterior | Esta version |
+|---|---|---|
+| Accuracy | 0.807 | 0.898 |
+| F1 macro | 0.777 | 0.890 |
+
+Acuerdo de las variantes ONNX con el modelo fp32 en PyTorch (argmax, test / OOD):
+
+| Variante | Tamano | Acuerdo test / OOD |
+|---|---|---|
+| fp32 | 563 MB | 100 % / 100 % |
+| fp16 | 282 MB | 100 % / 99,9 % |
+| mixta (embeddings fp16, matmuls int8) | 240 MB | 99,5 % / 99,5 % |
+| int8 | 142 MB | 99,6 % / 99,6 % |
+| int8 + embeddings int4 | 96 MB | 99,0 % / 98,9 % |
 
 ## Requisitos de hardware
 
-- Tamano del modelo: 140,6 millones de parametros. El checkpoint FP32 ocupa aproximadamente 560 MB; la version FP16 ONNX, unos 280 MB.
-- VRAM estimada: para inferencia en GPU, menos de 1 GB en FP16; puede ejecutarse incluso en GPU integradas o CPUs modernas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, como NVIDIA GTX 1650, RTX 3060 o superiores; tambien funciona en CPU con latencia aceptable para textos cortos.
-- Opciones de despliegue: `transformers` con `pipeline`, `optimum` para ONNX Runtime, o integracion en la libreria Patronus Ark (cuando se publique).
-- Latencia y throughput: no se han publicado mediciones oficiales; al ser un modelo encoder pequeno, se espera una latencia de milisegundos por documento en GPU y de decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (140,6 M de parámetros), aproximadamente 0,3 GB en fp16 y por debajo de 0,2 GB en las variantes ONNX int8.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100 y RTX 4090 son sobredimensionadas para este modelo salvo que se ejecute en lotes muy grandes.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060, RTX 4060, GTX 1660 o superior) e incluso en CPU para las variantes ONNX.
+- Opciones de despliegue: ONNX Runtime (recomendado para las variantes cuantizadas), PyTorch con safetensors, y joblib para el pipeline de clasificación. Compatible con servidores de inferencia de clasificación estándar; no requiere vLLM ni llama.cpp.
+- Latencia y throughput: no disponible en la información proporcionada. El tamaño reducido y las variantes int8 de 96-142 MB sugieren latencias de milisegundos en CPU, pero no se han publicado cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados frente a otros clasificadores de documentos en la informacion proporcionada. El modelo comparte arquitectura con `jhu-clsp/mmBERT-small`, su base, pero no se han publicado evaluaciones comparativas con alternativas como BERT-base, RoBERTa u otros clasificadores de topicos.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Orca Sonar Document Classifier | 140,6 M | 256 (evaluacion) | de, en | Apache 2.0 | Clasificacion tematica para seguridad y DLP |
+| jhu-clsp/mmBERT-small (base) | ~140 M | Contexto nativo de mmBERT | Multilingue | No disponible en esta ficha | Encoder multilingue de proposito general |
+| Clasificadores de topicos genericos (p. ej. basados en BERT) | 110-340 M | 512 | Variable | Variable | Clasificacion tematica sin enfoque de seguridad |
+
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada para establecer una comparación cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- Solo se ha validado con textos en aleman e ingles; otros idiomas no se han probado activamente y podrian producir resultados poco fiables.
-- El modelo puede generar falsos positivos; para enrutamiento de alto riesgo se recomienda combinarlo con un umbral de confianza o una puerta de abstencion.
-- La robustez frente a entradas adversariales, fuera de distribucion, con PII puro o longitudes patologicas es parcial; en produccion se aconseja un pre-gate deterministico de longitud y deteccion de PII.
-- El conjunto de datos de entrenamiento es propietario y aun no se ha publicado, lo que limita la reproducibilidad externa.
-- La integracion con Patronus Ark, la libreria de seguridad en el dispositivo, no esta disponible publicamente todavia.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base (mmBERT-small) se distribuye bajo MIT; se deben mantener los avisos de copyright correspondientes.
+- Altamente preciso en alemán e inglés; otros idiomas no se probaron activamente.
+- Puede producir falsos positivos; para enrutamiento de alto riesgo debe combinarse con una puerta de confianza o abstención.
+- Robustez parcial frente a entradas adversarias, fuera de distribución, con PII pura o de longitud patológica; se recomienda emparejarlo con un pre-filtro determinista de longitud y PII en producción.
+- La copia promocional de estilo web sigue siendo el caso más débil: en un diagnóstico de 35 muestras se observan limitaciones adicionales no detalladas por completo en la información disponible.
+- El dataset de entrenamiento aún no se ha publicado, lo que dificulta la reproducibilidad y la auditoría de sesgos.
+- La longitud de contexto evaluada es de 256 tokens; textos más largos requieren truncado o segmentación previa.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base mmBERT.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza en dominios poco representados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/patronus-studio/orca-sonar-document-classifier
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Blog de Patronus sobre Orca-Sonar: https://patronus.studio/posts/orca-sonar-our-multilingual-document-classifier-for-ai-security
-- Anuncio del zoo de modelos de seguridad de IA: https://patronus.studio/de/posts/our-ai-security-model-zoo-is-now-open-source
-- Version del anuncio en Medium: https://medium.com/@PatronusProtect/our-ai-security-model-zoo-is-now-open-source-41654d5d7dc6
+- Modelo base mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small
+- Blog de mmBERT: https://huggingface.co/blog/mmbert
+- Blog post (EN): https://patronus.studio/en/posts/orca-sonar-our-multilingual-document-classifier-for-ai-security
+- Blogbeitrag (DE): https://patronus.studio/posts/orca-sonar-mehrsprachiger-dokumenten-klassifikator
+- Blog post (EN) sobre el model zoo: https://patronus.studio/en/posts/our-ai-security-model-zoo-is-now-open-source
+- Blogbeitrag (DE) sobre el model zoo: https://patronus.studio/posts/unser-ai-security-model-zoo-ist-jetzt-open-source
+- Pagina de producto: https://patronus.studio/product/ai-models

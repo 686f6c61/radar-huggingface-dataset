@@ -5,7 +5,7 @@
   "author": "olaverse",
   "url": "https://huggingface.co/olaverse/YellowMIST-Glide-1.0-AMR",
   "created_at": "2026-12-03T18:42:22.000Z",
-  "updated_at": "2026-12-05T18:52:45.000Z",
+  "updated_at": "2026-12-06T19:25:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

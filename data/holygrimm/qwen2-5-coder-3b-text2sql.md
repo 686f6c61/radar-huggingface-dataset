@@ -2,88 +2,96 @@
 
 ## Resumen
 
-Qwen2.5-Coder-3B-Text2SQL es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-3B-Instruct de Alibaba, publicado por el usuario holygrimm en Hugging Face. El modelo está especializado, por su nombre y propósito declarado, en la tarea de text-to-SQL: convertir instrucciones en lenguaje natural en consultas SQL ejecutables. Parte de la base instruct de Qwen2.5-Coder, que ya de por sí está orientada a generación y razonamiento sobre código.
+Qwen2.5-Coder-3B-Text2SQL es un ajuste fino supervisado del modelo Qwen2.5-Coder-3B-Instruct de Alibaba, publicado por el usuario holygrimm en Hugging Face. Su proposito es convertir preguntas en lenguaje natural, junto con un esquema de base de datos expresado como sentencias `CREATE TABLE`, en consultas SQLite ejecutables. El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2.5 y sus 3.085.938.688 parametros (aproximadamente 3,09 mil millones).
 
-El modelo conserva la arquitectura transformer decoder-only de la familia Qwen2.5, con 3.085.938.688 parámetros totales (aproximadamente 3,09 mil millones) según los pesos en safetensors del repositorio. El ajuste se realizó con la librería Unsloth y TRL de Hugging Face, lo que según la model card permite un entrenamiento "2x más rápido". No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni los hiperparámetros utilizados.
+El ajuste se realizo mediante QLoRA con rango 16 sobre todas las proyecciones lineales, usando la libreria Unsloth y el dataset publico `b-mc2/sql-create-context`, con 30.000 ejemplos de entrenamiento durante una sola epoca. Los adaptadores LoRA se fusionaron en pesos de 16 bits, por lo que el repositorio contiene el modelo completo listo para inferencia con `transformers`, no solo un adaptador.
 
-La relevancia de este modelo radica en su tamaño compacto (3B), que lo hace desplegable en hardware de consumo, combinado con una especialización en una tarea muy concreta y de alta demanda en entornos de analítica y business intelligence. La licencia Apache 2.0 facilita su uso comercial. No obstante, el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y la información publicada es muy escasa.
+La relevancia del modelo radica en su tamano reducido, que permite desplegarlo en GPUs de consumo, y en su especializacion: segun la model card, mejora la precision de ejecucion del modelo base del 83,8 % al 94,6 % en un conjunto de 500 consultas no vistas, reduciendo ademas la tasa de errores de sintaxis del 5,6 % al 2,4 %. Es una opcion practica para integrar generacion de SQL en herramientas de analitica o asistentes sobre bases de datos SQLite.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parametros totales | 3.085.938.688 |
+| Arquitectura | Transformer decoder-only (familia Qwen2.5) |
+| Parametros totales | 3.085.938.688 (~3,09 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-Coder-3B-Instruct soporta hasta 32.768 tokens, pero no se confirma para este fine-tuning) |
-| Tipos de cuantizacion | no disponible (el modelo base de partida estaba cuantizado en bnb-4bit, pero los pesos publicados son safetensors sin cuantizar indicada) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-3B-Instruct) |
+| Tipos de cuantizacion | no disponible en la model card; al ser pesos safetensors en 16 bits, admite cuantizacion posterior con herramientas estandar (GPTQ, AWQ, GGUF) |
+| Idiomas soportados | ingles (segun etiqueta `language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (pesos fusionados en 16 bits) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del checkpoint unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit, que a su vez deriva del Qwen2.5-Coder-3B-Instruct de Alibaba. La arquitectura subyacente es un transformer decoder-only con atención causal estándar, propio de la familia Qwen2.5. El número exacto de capas, dimensiones ocultas y cabezas de atención no se detalla en la información proporcionada, aunque corresponden a la configuración del modelo base de 3B.
+El modelo parte de Qwen2.5-Coder-3B-Instruct, un transformer decoder-only con atencion causal estandar de la familia Qwen2.5. El ajuste se realizo con QLoRA (cuantizacion del modelo base a 4 bits durante el entrenamiento) con rango `r=16`, `lora_alpha=16` y adaptadores aplicados a todas las proyecciones lineales. Se utilizo enmascaramiento de perdida solo sobre la respuesta (response-only loss masking) mediante Unsloth, de modo que el modelo aprende a generar la consulta SQL sin que el calculo de la perdida incluya el prompt de esquema y pregunta.
 
-El entrenamiento se realizó con Unsloth y la librería TRL, según indica la model card. No se especifican el número de tokens de entrenamiento, la composición del dataset de text-to-SQL, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del uso de Unsloth para acelerar el ajuste. La información disponible sobre el proceso de entrenamiento es mínima.
+El dataset de entrenamiento fue `b-mc2/sql-create-context`, con 30.000 ejemplos, durante una epoca, con tamano de lote efectivo 16, programacion de tasa de aprendizaje coseno con valor inicial `2e-4` y optimizador `adamw_8bit`. La perdida final de entrenamiento fue de 0,0361. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El prompt de sistema recomendado instruye al modelo a emitir unicamente la consulta SQL en bruto, sin formato Markdown ni explicaciones.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de instrucciones en lenguaje natural (text-to-SQL), que es el propósito declarado del ajuste.
-- Generación de texto y razonamiento sobre código, heredado del modelo base Qwen2.5-Coder.
-- Conversación multi-turno (tag conversational en Hugging Face).
-- Compatibilidad con text-generation-inference y endpoints compatibles.
-- Capacidades multilingües limitadas: la model card declara únicamente inglés (en).
-- Soporte de tool calling / function calling: no confirmado en la información disponible para este fine-tuning (el modelo base lo soporta, pero no se garantiza tras el ajuste).
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de consultas SQLite a partir de una pregunta en lenguaje natural y un esquema `CREATE TABLE`.
+- Comprension de esquemas relacionales expresados como DDL de SQLite (tablas, columnas y tipos).
+- Salida de SQL en bruto sin Markdown, segun el prompt de sistema recomendado en la model card.
+- Razonamiento sobre operaciones SQL habituales: filtros, agregaciones, agrupaciones y joins implicitos en el esquema.
+- Capacidad de codigo general heredada del modelo base Qwen2.5-Coder-3B-Instruct (no es el foco del ajuste).
+- Soporte de plantilla de chat mediante `apply_chat_template` con roles system y user.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Capacidad multilingue limitada: el modelo esta etiquetado unicamente en ingles, aunque el modelo base podria conservar cierta competencia en otros idiomas no evaluada aqui.
 
 ## Casos de uso
 
-- Generación de consultas SQL para analistas de datos: el modelo recibe una pregunta en lenguaje natural ("¿cuántos clientes se registraron el mes pasado?") y devuelve la consulta SQL correspondiente, reduciendo la barrera técnica para usuarios no expertos en bases de datos.
-- Asistentes de business intelligence embebidos: integrado en herramientas de BI, permite a usuarios de negocio formular preguntas en lenguaje natural y obtener consultas ejecutables contra el esquema de datos, gracias a su tamaño compacto que facilita el despliegue local.
-- Automatización de pipelines de datos: el modelo puede generar consultas de transformación o extracción dentro de flujos ETL, actuando como paso intermedio entre la especificación del analista y el SQL final.
-- Educación y formación en SQL: como generador de ejemplos de consultas a partir de descripciones, útil en plataformas de aprendizaje para mostrar la traducción de intención a SQL.
-- Prototipado rápido de interfaces de consulta: al ser un modelo de 3B y licencia Apache 2.0, permite iterar en prototipos de aplicaciones de consulta en lenguaje natural sin costes de licencia ni infraestructura pesada.
-- Despliegue en entornos con recursos limitados: su tamaño permite ejecución en GPU de consumo, adecuado para aplicaciones on-premise donde no se puede enviar datos a la nube por motivos de privacidad.
+- Asistente de consultas para bases de datos SQLite: el modelo recibe el esquema de la base y la pregunta del usuario y devuelve una consulta ejecutable, adecuado para herramientas de exploracion de datos locales o embebidas.
+- Generacion de SQL en pipelines de analitica: integrado como paso previo a la ejecucion en un motor SQLite, permite automatizar informes ad hoc a partir de preguntas en lenguaje natural con un modelo de solo 3B que cabe en GPUs de consumo.
+- Prototipado rapido de interfaces text-to-SQL: por su tamano y licencia Apache 2.0, sirve para validar productos de consulta en lenguaje natural antes de escalar a modelos mayores.
+- Educacion y formacion en SQL: el modelo puede traducir preguntas a consultas y servir como referencia en entornos de aprendizaje, con la advertencia de validar siempre la salida.
+- Automatizacion de tareas sobre datos estructurados en aplicaciones de escritorio o moviles: al ser un modelo pequeno y con pesos safetensors de 16 bits, puede desplegarse en entornos con recursos limitados mediante cuantizacion.
+- Generacion de consultas en herramientas de BI ligeras: util para equipos que trabajan con SQLite y necesitan una capa de traduccion de lenguaje natural sin depender de APIs externas.
+- Evaluacion de tecnicas de ajuste fino: el repositorio documenta el proceso QLoRA con Unsloth y las metricas, por lo que sirve como referencia reproducible para experimentos de especializacion de modelos de codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card sobre 500 consultas no vistas de `b-mc2/sql-create-context` (semilla 42, indices 30000:30500), evaluadas ejecutando las consultas contra una base SQLite en memoria y comparando filas devueltas con la verdad de referencia:
+
+| Modelo | Precision de ejecucion | Tasa de errores de sintaxis |
+|---|---|---|
+| Qwen2.5-Coder-3B-Instruct (base) | 83,8 % | 5,6 % |
+| Qwen2.5-Coder-3B-Text2SQL (ajustado) | 94,6 % | 2,4 % |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada en la información disponible. Como referencia orientativa para un modelo de ~3,09B parámetros, en FP16 requeriría aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización 4-bit podría situarse en torno a 2-3 GB, aunque estos valores no están verificados para este checkpoint concreto.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño, cabría esperar compatibilidad con GPU de consumo como RTX 3060, RTX 4060, RTX 4090, así como A100 o H100 para despliegues de mayor throughput, pero no se confirma.
-- ¿Cabe en GPU de consumo? Probablemente sí por tamaño, pero no está confirmado en la documentación.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference y endpoints compatibles. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI más allá de la tag text-generation-inference.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en 16 bits: en torno a 6-7 GB solo para pesos, mas memoria para el contexto y el estado de activaciones; con cuantizacion a 8 bits baja a unos 3-4 GB y a 4 bits a unos 2 GB.
+- GPU recomendadas: A100 o H100 para despliegues de produccion con alto throughput; RTX 4090, RTX 3090 o RTX 4080 para inferencia en 16 bits con comodidad.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en 16 bits, y en tarjetas de 4-6 GB con cuantizacion a 4 u 8 bits.
+- Opciones de despliegue: `transformers` (como muestra la model card), vLLM, TGI, llama.cpp u Ollama tras convertir los pesos a GGUF, y servidores compatibles con la API de OpenAI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al tratarse de un modelo de 3B, la generacion de una consulta corta (menos de 128 tokens nuevos, segun el ejemplo de la model card) es rapida en GPU modernas, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| holygrimm/qwen2.5-coder-3b-text2sql | 3,09B | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-Coder-3B-Instruct (base) | 3,09B | 32.768 tokens (según documentación del base) | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-Coder-7B-Instruct | ~7B | 32.768 tokens (según documentación del base) | Apache 2.0 | Hugging Face |
-| Modelos especializados en text-to-SQL de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-3B-Text2SQL (este) | ~3,09 B | no disponible | Text-to-SQL especializado (SQLite) | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-3B-Instruct (base) | ~3,09 B | no disponible | Codigo general | Apache 2.0 | Hugging Face |
+| Modelos text-to-SQL de mayor tamano (p. ej. variantes de 7B-14B) | 7-14 B | no disponible | Text-to-SQL generico | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo para este fine-tuning concreto.
+No se dispone en la informacion proporcionada de datos de benchmarks de alternativas comparables; la unica comparacion cuantitativa documentada es frente al modelo base, con una mejora de 10,8 puntos porcentuales en precision de ejecucion.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta dataset, hiperparámetros, evaluación ni limitaciones, lo que dificulta validar la calidad del ajuste.
-- Especialización estrecha: al estar ajustado para text-to-SQL, puede degradar capacidades generales del modelo base en otras tareas.
-- Idioma: declarado únicamente en inglés; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación: como todo modelo generativo, puede producir SQL sintácticamente válido pero semánticamente incorrecto o referenciar tablas y columnas inexistentes.
-- Sin métricas de evaluación publicadas: no hay evidencia de precisión en ejecución (execution accuracy) ni de robustez frente a esquemas complejos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Modelo base cuantizado en 4-bit durante el ajuste: los pesos publicados en safetensors podrían arrastrar limitaciones de precisión derivadas del entrenamiento sobre un base cuantizado.
-- Sin descargas ni validación comunitaria: no hay señales de uso real que permitan evaluar su fiabilidad en producción.
+- El modelo esta especializado en SQLite; las consultas generadas pueden no ser validas en otros dialectos SQL (PostgreSQL, MySQL, etc.) sin adaptacion.
+- El ajuste se realizo solo en ingles; el rendimiento en preguntas en castellano u otros idiomas no esta evaluado y puede degradarse.
+- Riesgo de alucinacion: puede generar columnas o tablas inexistentes en el esquema, o consultas sintacticamente validas pero semanticamente incorrectas; se recomienda validar la ejecucion y el resultado.
+- La evaluacion se limita a 500 consultas del mismo dataset de entrenamiento (`b-mc2/sql-create-context`), por lo que la generalizacion a esquemas reales mas complejos no esta demostrada.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el aviso de licencia y verificar las condiciones del modelo base Qwen2.5-Coder-3B-Instruct, tambien Apache 2.0.
+- El prompt de sistema es critico para obtener SQL en bruto; sin el, el modelo podria devolver Markdown o explicaciones, lo que rompe pipelines automatizados.
+- No se documentan sesgos especificos ni evaluaciones de seguridad; al ser un derivado de un modelo de codigo, puede reproducir sesgos presentes en los datos de entrenamiento del modelo base.
+- El repositorio tiene un numero muy bajo de descargas (66) y ningun "like", por lo que carece de validacion comunitaria amplia; conviene tratarlo como un experimento reproducible mas que como un modelo de produccion consolidado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/holygrimm/qwen2.5-coder-3b-text2sql
-- Modelo base de partida: https://huggingface.co/unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Librería TRL de Hugging Face: https://github.com/huggingface/trl
+- Adaptadores LoRA: https://huggingface.co/holygrimm/qwen2.5-coder-3b-text2sql-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Dataset de entrenamiento: https://huggingface.co/datasets/b-mc2/sql-create-context
+- Unsloth (libreria de entrenamiento): https://github.com/unslothai/unsloth

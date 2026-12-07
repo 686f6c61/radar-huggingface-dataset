@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Small-Looped es un adaptador experimental de profundidad recurrente (recurrent depth) que se aplica sobre el modelo base thinkingmachines/Inkling-2-Small (594B parámetros, arquitectura MoE con 48 capas físicas). Lo desarrolla el usuario aidendle94 como una research preview que permite ejecutar el bloque Core de 12 capas (L30–L41) dos veces sobre las 48 capas físicas congeladas, obteniendo 60 capas efectivas de cómputo sin modificar un solo peso del modelo base. El adaptador entrenable ocupa 95,6 MB (23,90M parámetros en FP32, un 0,004% del backbone).
+Inkling-2-Small-Looped es un adaptador de profundidad recurrente (recurrent depth) que se aplica sobre el modelo base thinkingmachines/Inkling-2-Small, un transformer MoE de 594.000 millones de parametros. El adaptador, de solo 95,6 MB (23,90 millones de parametros entrenables en FP32, un 0,004% del backbone), se engancha a un bloque central de 12 capas fisicas (L30-L41) y lo ejecuta dos veces en tiempo de inferencia (T=2), de modo que el modelo efectivo pasa de 48 a 60 capas de computo sin modificar un solo peso congelado del modelo base. Lo publica el usuario aidendle94 como preview de investigacion experimental.
 
-El problema que resuelve es doble: por un lado, aumentar la profundidad efectiva del modelo sin incrementar el coste de memoria KV (el truco Last-Loop KV mantiene el pool KV de 1.050.000 tokens en NVFP4 con 0% de crecimiento extra); por otro, ofrecer un stack de serving pre-shardeado y optimizado para 4× NVIDIA DGX Spark (GB10, 4× 128 GB de RAM unificada) con SGLang, decodificación especulativa MTP v2 y cabezas de confianza calibradas. El entrenamiento completo costó aproximadamente 48,50 USD.
+El problema que aborda es el coste de escalar profundidad en inferencia: en lugar de entrenar un modelo mas grande, se reutiliza computo sobre capas ya existentes con un adaptador minimo. La propuesta incluye un stack de servicio pre-fragmentado para 4 nodos NVIDIA DGX Spark (GB10, 4x128 GB de memoria unificada) con SGLang, decodificacion especulativa con un drafter MTP de 5 capas plegado en carga (0,00 ms) y una cabeza de confianza calibrada, con la promesa de cero crecimiento de la cache KV.
 
-Es relevante ahora porque demuestra que se puede ganar calidad (reducción del 13,66% en NLL de validación) con un adaptador minúsculo sobre un modelo enorme congelado, manteniendo velocidades de decodificación cercanas al stock (52,1–56,0 tok/s greedy) y compatibilidad total con clientes OpenAI/Ollama mediante alias de API. No obstante, es una preview experimental, no un checkpoint listo para producción.
+Es relevante ahora porque demuestra un flujo completo de entrenamiento e inferencia a coste muy bajo (unos 48,50 USD en total) sobre hardware de escritorio de gama alta, con una mejora medible de la NLL de validacion (-13,66%) y paridad exacta con el modelo base en T=1. Se trata, no obstante, de un artefacto experimental con evaluaciones downstream incompletas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con profundidad recurrente (recurrent depth, T=2 sobre bloque Core de 12 capas), 48 capas físicas, 8 bloques AttnRes de 6 capas |
-| Parametros totales | 594B (modelo base); adaptador: 23,90M en FP32 (95,6 MB) |
-| Parametros activos | no disponible (el modelo base es MoE, pero no se especifica el número de parámetros activos) |
-| Longitud de contexto | 524.288 tokens (pool KV de 1.050.000 tokens en NVFP4) |
-| Tipos de cuantizacion | NVFP4, MXFP8 (mencionados en el stack de serving) |
+| Arquitectura | Transformer MoE con adaptador de profundidad recurrente (loop sobre bloque Core de 12 capas, T=2); base de 48 capas fisicas en 8 bloques AttnRes de 6 capas |
+| Parametros totales | 594.000 millones (backbone base); adaptador de 23,90 millones entrenables (95,6 MB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 524.288 tokens (segun la model card) |
+| Tipos de cuantizacion | NVFP4 (pesos y pool KV); adaptador en FP32; CoreLoRA empaquetado a 12 bits |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (el badge menciona Apache 2.0 / MIT) |
-| Formato de pesos | safetensors (repo de 788,8 GB con pesos pre-shardeados rank0/–rank3/ y checkpoint completo en full/) |
+| Licencia | Apache 2.0 (la model card menciona tambien MIT) |
+| Formato de pesos | safetensors (repo de 788,8 GB), con shards pre-fragmentados rank0/-rank3/ y checkpoint completo en full/ |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Small tiene 48 capas físicas MoE organizadas en 8 bloques AttnRes de 6 capas. El adaptador Looped particiona esas capas en tres zonas: un preludio congelado (L0–L29, 30 capas) que se ejecuta una sola vez, un bloque Core (L30–L41, 12 capas) que se ejecuta dos veces (T=2) gracias al adaptador, y un tramo final. El adaptador entrena 23,90M parámetros en FP32 que modulan la segunda pasada por el Core, logrando 60 capas efectivas de cómputo sobre 48 capas físicas de VRAM. La técnica Last-Loop KV sobrescribe in-place los slots KV físicos [30..41] en la primera pasada, aislando estados de convolución corta por pasada, lo que mantiene 0% de crecimiento de KV-cache.
+El modelo base Inkling-2-Small organiza sus 48 capas fisicas MoE en 8 bloques AttnRes de 6 capas. El adaptador de profundidad recurrente divide el modelo en tres zonas sin tocar pesos base: una zona congelada inicial, un bloque Core de 12 capas fisicas (L30-L41) que se ejecuta dos veces, y una zona final. La segunda pasada sobre el Core reutiliza la cache KV escribiendo in-place en las posiciones fisicas [30..41] (estrategia "Last-Loop KV"), de modo que el crecimiento de KV es del 0% y se conserva un pool NVFP4 de 1.050.000 tokens sobre 524.288 de contexto. Los estados de convolucion corta por pasada se aislan en 60 capas.
 
-El entrenamiento consistió en 3.790 trazas on-policy verificadas (9,46 USD) más un SFT looped de 1.000 pasos sobre 8× RTX 4090 (unos 39 USD), con un coste total de aproximadamente 48,50 USD. Se reporta una mejora del 13,66% en NLL de validación (0,23498 → 0,20288), con pico del 13,75% en el paso 900. A T=1 el modelo es bit-exacto respecto al stock (deriva 0,000000 en las 48 capas). Incluye un drafter MTP v2 de 5 capas alineado con carga plegada (0,00 ms), una cabeza de confianza calibrada y 7 kernels Triton fusionados en las costuras (2,96× más rápidos). El autor indica que este checkpoint captura un 60–70% del techo del adaptador y que quedan por delante iteraciones de SFT de mayor rango y RL sobre el loop.
+El entrenamiento fue un SFT supervisado sobre la marcha (on-policy) en dos fases: 3.790 trazas verificadas (9,46 USD) y un SFT con bucle de 1.000 pasos denominado loop_r3 sobre 8x RTX 4090 (unos 39 USD), con un coste total de aproximadamente 48,50 USD. El checkpoint captura, segun el autor, entre el 60% y el 70% del techo del adaptador. La alineacion del drafter MTP v2 y la calibracion de la cabeza de confianza se hicieron en local sobre 4x DGX Spark sin coste adicional. En T=1 la salida es bit-exacta respecto al modelo base (deriva 0,000000 en las 48 capas), lo que garantiza compatibilidad con el checkpoint original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con profundidad efectiva incrementada (60 capas de cómputo sobre 48 físicas).
-- Procesamiento de imagen y texto (pipeline image-text-to-text; el modelo base es multimodal).
-- Razonamiento matemático: GSM8K greedy reportado en 96,0% (288/300), idéntico al stock.
-- Decodificación especulativa con drafter MTP v2 alineado de 5 capas y cabeza de confianza calibrada.
-- Serving compatible con API OpenAI/Ollama mediante alias (inkling-2-small-looped con inkling-2-small aliasado por defecto).
-- Contexto largo: 524.288 tokens con pool KV de 1.050.000 tokens en NVFP4.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la información proporcionada (benchmarks agénticos en progreso).
-- Capacidades multilingües: no disponible.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal imagen-texto (pipeline image-text-to-text).
+- Razonamiento matematico: GSM8K greedy al 96,0% (288/300), identico al modelo base.
+- Generacion de codigo: capacidad heredada del modelo base, sin evaluacion propia publicada (LiveCodeBench pendiente).
+- Vision: procesa entradas de imagen y texto combinadas.
+- Tool calling y function calling: heredado del modelo base, no verificado de forma independiente en este adaptador.
+- Razonamiento multi-paso y uso como agente: soportado por la ventana de contexto de 524.288 tokens, aunque las suites agenticas no se han evaluado.
+- Decodificacion especulativa integrada mediante drafter MTP de 5 capas alineado y cabeza de confianza calibrada.
+- Modo de profundidad recurrente conmutable: T=1 (stock, bit-exacto) o T=2 (looped).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en profundidad recurrente: el adaptador permite experimentar con test-time compute (T=2) sobre un modelo congelado de 594B sin reentrenar el backbone, ideal para estudiar el trade-off entre profundidad efectiva y coste de serving.
-- Despliegue en clústeres DGX Spark: el stack pre-shardeado en 4 nodos GB10 con SGLang permite servir un modelo de 594B en hardware de 4× 128 GB de RAM unificada con velocidades de 52–56 tok/s greedy, adecuado para laboratorios con este hardware.
-- Procesamiento de documentos largos con visión: la ventana de 524.288 tokens y el pipeline image-text-to-text permiten analizar informes, PDFs escaneados o imágenes de alta resolución junto a texto extenso en una sola pasada.
-- Evaluación comparativa stock vs looped: al incluir tanto el checkpoint completo sin modificar (full/) como el adaptador, se puede medir el impacto de la profundidad recurrente en tareas downstream (GSM8K, código) con el mismo stack de serving.
-- Serving compatible con clientes existentes: el alias inkling-2-small permite sustituir el modelo stock por la variante looped en aplicaciones que ya usan la API OpenAI u Ollama sin cambiar el código cliente.
-- Prototipado de decodificación especulativa: el drafter MTP v2 y la cabeza de confianza calibrada sirven como referencia para implementar speculative decoding en otros modelos MoE con SGLang.
-- Investigación en eficiencia de memoria KV: la técnica Last-Loop KV (0% de crecimiento con T=2) es un caso de estudio para diseñar arquitecturas recurrentes que no disparen el coste de caché en contextos largos.
+- Investigacion sobre profundidad recurrente en inferencia: permite comparar T=1 y T=2 sobre el mismo checkpoint para medir el efecto de anadir computo sin parametros nuevos, con la NLL de validacion como metrica controlada.
+- Despliegue en cluster de escritorio DGX Spark: el stack pre-fragmentado en 4 nodos GB10 con SGLang permite servir un modelo de 594.000 millones de parametros en memoria unificada de 4x128 GB, util para laboratorios sin acceso a centros de datos.
+- Procesamiento de documentos largos: con 524.288 tokens de contexto y cero crecimiento de KV, encaja en tareas de resumen y extraccion sobre corpus extensos sin penalizacion de memoria por token adicional.
+- Atencion al cliente automatizada multi-turno: la ventana de contexto larga y el soporte de vision permiten gestionar conversaciones con historial extenso e imagenes adjuntas (capturas, tickets) manteniendo coherencia.
+- Generacion de codigo en pipelines internos: el rendimiento en matematicas y la herencia del modelo base lo hacen apto para asistencia de codigo, aunque conviene validar con evaluaciones propias antes de produccion.
+- Experimentacion con decodificacion especulativa: el drafter MTP plegado en carga y la cabeza de confianza calibrada sirven como banco de pruebas para medir aceleracion (52,1-56,0 tok/s greedy, 80-100,9 tok/s en BS=4) en hardware GB10.
+- Prototipado de agentes con tool calling: la ventana larga y la API compatible con OpenAI/Ollama (alias inkling-2-small) permiten integrar el modelo en frameworks de agentes existentes sin cambios de cliente.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Inkling-2-Small-Looped (T=2) | Stock (T=1) | Notas |
-|---|---|---|---|
-| Validation NLL | 0,20288 | 0,23498 | Mejora del -13,66% (pico -13,75% en paso 900) |
-| GSM8K (greedy) | 96,0% (288/300) | 96,0% (288/300) | p=1.000, idéntico al stock |
-| Deriva a T=1 | 0,000000 | — | Bit-exacto en las 48 capas |
-| Throughput greedy | 52,1–56,0 tok/s | no disponible | 60,1–64,0 ms/step, pico 57,2 tok/s a τ=0,50 |
-| Throughput BS=4 | 80–100,9 tok/s | no disponible | — |
-| Throughput a contexto 394K | 35–67,2 tok/s | no disponible | Contexto activo |
-| LiveCodeBench / suites agénticas | en progreso | — | No publicados |
+| Metrica | Resultado | Referencia |
+|---|---|---|
+| NLL de validacion (held-out) | 0,20288 (-13,66%) | 0,23498 en stock (mejor -13,75% en el paso 900) |
+| GSM8K greedy | 96,0% (288/300, p=1,000) | Identico a stock |
+| Deriva en T=1 | 0,000000 | Bit-exacto en las 48 capas |
+| Throughput greedy (4x DGX Spark) | 52,1-56,0 tok/s | 60,1-64,0 ms/paso; pico 57,2 tok/s con tau=0,50 |
+| Throughput BS=4 | 80-100,9 tok/s | no disponible frente a stock |
+| Throughput con contexto activo 394K | 35-67,2 tok/s | no disponible frente a stock |
+
+No se han publicado resultados de benchmarks en la informacion disponible para LiveCodeBench ni para suites agenticas amplias; el autor lo atribuye a falta de computo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el stack de referencia usa 4× NVIDIA DGX Spark (GB10) con 4× 128 GB de RAM unificada (512 GB totales). El repo pesa 788,8 GB, por lo que se necesita almacenamiento considerable para los pesos pre-shardeados.
-- GPU recomendadas: 4× DGX Spark (GB10) para el stack de serving oficial; el entrenamiento del adaptador se hizo sobre 8× RTX 4090.
-- ¿Cabe en consumer GPU? El adaptador (95,6 MB) sí, pero el modelo base de 594B no cabe en una sola GPU consumer; requiere el clúster de 4 nodos o sharding equivalente.
-- Opciones de despliegue: SGLang (imagen Docker experimental-1.10, aidendle94/sparkrun-sglang-inkling2-gb10); compatible con clientes OpenAI y Ollama vía alias.
-- Latencia y throughput: 60,1–64,0 ms/step greedy (52,1–56,0 tok/s), 80–100,9 tok/s a BS=4, 35–67,2 tok/s a 394K de contexto activo. Kernels Triton fusionados 2,96× más rápidos en las costuras.
+- VRAM/memoria: el stack de referencia usa 4x NVIDIA DGX Spark (GB10) con 4x128 GB de memoria unificada, es decir, 512 GB agregados; el repo completo ocupa 788,8 GB en disco.
+- Pesos en NVFP4 con adaptador FP32 de 95,6 MB y CoreLoRA empaquetado a 12 bits.
+- GPU recomendadas: 4x DGX Spark (GB10) para el despliegue de referencia; el entrenamiento del adaptador se hizo en 8x RTX 4090.
+- No cabe en una GPU de consumo individual: el backbone de 594.000 millones de parametros requiere el pool agregado de los 4 nodos.
+- Opciones de despliegue: SGLang con la imagen Docker experimental aidendle94/sparkrun-sglang-inkling2-gb10 (tag experimental-1.10); API compatible con OpenAI y Ollama mediante alias inkling-2-small.
+- Latencia y throughput: 60,1-64,0 ms/paso en greedy, 52,1-56,0 tok/s; 80-100,9 tok/s en BS=4; 35-67,2 tok/s con 394K de contexto activo; kernels Triton fusionados en las costuras (2,96x mas rapidos) y drafter MTP con 0,00 ms de coste de carga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Small-Looped (este) | 594B + 23,9M adaptador | 524.288 | Apache 2.0 | Hugging Face, preview experimental | T=2 recurrente, 0% crecimiento KV |
-| thinkingmachines/Inkling-2-Small (stock) | 594B | no disponible | no disponible | Hugging Face | Modelo base congelado, T=1 |
-| Alternativas de profundidad recurrente | no disponible | no disponible | no disponible | no disponible | No se dispone de comparables directos en la información proporcionada |
+| Inkling-2-Small-Looped (este) | 594B base + 23,9M adaptador | 524.288 | MoE con profundidad recurrente T=2 y stack DGX Spark | Apache 2.0 | Hugging Face, preview experimental |
+| thinkingmachines/Inkling-2-Small (stock, T=1) | 594B | no disponible | MoE base sin bucle | no disponible | Hugging Face |
+| Alternativas de profundidad recurrente o bucle de capas | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una research preview experimental: el propio autor indica que captura solo un 60–70% del techo del adaptador y que faltan iteraciones de SFT de mayor rango y RL sobre el loop.
-- Los benchmarks downstream (LiveCodeBench, suites agénticas) están en progreso y no publicados; no hay evidencia de rendimiento en tareas de código o agentes.
-- El stack de serving depende de una imagen Docker de desarrollo (SGLang experimental-1.10), lo que implica riesgo de inestabilidad y falta de soporte a largo plazo.
-- Requiere hardware muy específico (4× DGX Spark GB10) para el rendimiento reportado; el despliegue en otras configuraciones no está documentado.
-- No se especifican los idiomas soportados ni el número de parámetros activos del MoE, lo que dificulta evaluar el coste real de inferencia.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones de seguridad, sesgo o toxicidad en la información disponible.
-- La licencia se declara como Apache 2.0, pero el badge menciona "Apache 2.0 / MIT"; conviene verificar los términos exactos antes de uso comercial.
-- El tamaño del repo (788,8 GB) y la necesidad de sharding manual (rank0/–rank3/) añaden complejidad operativa.
-- No hay métricas de latencia para hardware distinto al clúster de 4× DGX Spark.
+- Preview de investigacion experimental: el autor declara que el checkpoint captura solo un 60-70% del techo del adaptador y que faltan iteraciones de SFT de mayor rango y RL sobre el bucle.
+- Evaluacion downstream incompleta: no hay resultados de LiveCodeBench ni de suites agenticas; las conclusiones sobre codigo y agentes son extrapolaciones del modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar el backbone, arrastra los sesgos del modelo base.
+- Riesgo de alucinacion: no evaluado de forma especifica para el adaptador; el bucle adicional puede alterar el comportamiento en generacion abierta.
+- Dependencia de hardware muy especifico: el stack de servicio esta disenado y probado para 4x DGX Spark (GB10) y una imagen Docker de desarrollo (experimental-1.10), no para GPU convencionales.
+- Licencia: Apache 2.0 segun el campo license, aunque la model card menciona tambien MIT; conviene verificar los terminos del modelo base antes de uso comercial.
+- Idiomas: sin informacion sobre cobertura linguistica del adaptador ni del base.
+- Repo de 788,8 GB y pesos pre-fragmentados por nodo: el almacenamiento y la transferencia son un coste operativo relevante.
+- El alias inkling-2-small se sirve por defecto, lo que puede enmascarar si se esta ejecutando la variante looped o la stock si no se revisa la configuracion SPARK_SERVED_ALIASES.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aidendle94/Inkling-2-Small-Looped-DGX-Spark
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small
-- Consola de investigación: https://aidenle.com/research
-- Imagen Docker de serving: https://hub.docker.com/r/aidendle94/sparkrun-sglang-inkling2-gb10
+- Consola de investigacion y limites: https://aidenle.com/research
+- Imagen Docker de servicio: https://hub.docker.com/r/aidendle94/sparkrun-sglang-inkling2-gb10
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

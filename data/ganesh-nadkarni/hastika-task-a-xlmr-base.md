@@ -2,95 +2,95 @@
 
 ## Resumen
 
-`hastika-task-a-xlmr-base` es un ajuste fino de `FacebookAI/xlm-roberta-base` para deteccion binaria de discurso de odio (Non-Hate / Hate) en comentarios de YouTube con mezcla de codigos kannada-ingles (kanglish). Lo desarrolla Ganesh-Nadkarni como componente para la tarea A del shared task HASTIKA en ICON-2026. El modelo resuelve un problema concreto de moderacion de contenido en un dominio linguistico poco cubierto por los modelos multilingues genericos: texto code-mixed con transliteracion romanizada del kannada.
+hastika-task-a-xlmr-base es un modelo de clasificación de texto obtenido por fine-tuning de xlm-roberta-base sobre comentarios de YouTube en kanglish (kannada-inglés code-mixed). Lo desarrolla Ganesh-Nadkarni como componente del sistema presentado a la tarea Task A del shared task HASTIKA @ ICON-2026, centrada en la detección binaria de discurso de odio (Non-Hate / Hate). El modelo resuelve un problema concreto: la moderación de contenido en un registro lingüístico mixto que los clasificadores entrenados solo en inglés o solo en kannada nativo abordan con dificultad.
 
-Arquitectura transformer encoder (XLM-RoBERTa base), con aproximadamente 278 millones de parametros y una longitud de contexto nativa de 512 tokens, aunque el ajuste fino se realizo con longitud maxima de 160 tokens. El checkpoint se publica como un clasificador de secuencia de dos etiquetas, no como modelo generativo.
+Arquitectónicamente es un transformer encoder XLM-RoBERTa con 278.045.186 parámetros, ventana de entrada efectiva de 160 tokens durante el entrenamiento y licencia MIT. Es relevante ahora porque el fenómeno del code-mixing en redes sociales indias está infrarepresentado en los sistemas de moderación comerciales, y este checkpoint publica una referencia reproducible (con repositorio de entrenamiento) para una tarea de seguridad de contenido en un par de idiomas poco cubierto.
 
-Su relevancia es acotada pero clara: se trata de un checkpoint especializado y de investigacion, pensado para integrarse en un ensemble junto con MuRIL, otro XLM-RoBERTa y un SVM calibrado con TF-IDF. Por si solo obtiene un macro-F1 de 0,791 en su split de validacion retenido, inferior al 0,8162 del ensemble en validacion y al 0,7963 en el conjunto de test oficial. No es un modelo de proposito general ni un sustituto de un sistema de moderacion completo.
+Conviene subrayar que el checkpoint no es un sistema de moderación autónomo: el autor lo describe explícitamente como un componente de un ensemble junto con MuRIL, XLM-RoBERTa y un SVM calibrado con TF-IDF, que alcanzó 0,8162 de macro-F1 en validación y 0,7963 en el conjunto de test oficial. El modelo por sí solo obtiene 0,791 de macro-F1 en su split reservado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base), clasificacion de secuencia |
-| Parametros totales | Aproximadamente 278 M (xlm-roberta-base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens nativos; entrenado con longitud maxima de 160 |
-| Tipos de cuantizacion | No disponible (compatible con cuantizacion estandar de transformers, no documentada por el autor) |
-| Idiomas soportados | Kannada (kn) e ingles (en), incluyendo texto code-mixed y transliterado (kanglish) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base), fine-tuning para clasificación de secuencias |
+| Parametros totales | 278.045.186 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 160 tokens de longitud máxima durante el entrenamiento; el modelo base XLM-RoBERTa soporta hasta 512 posiciones |
+| Tipos de cuantizacion | no disponible (el repo publica safetensors en precisión completa; admite cuantización estándar vía transformers/bitsandbytes, no documentada por el autor) |
+| Idiomas soportados | kannada (kn) e inglés (en), en registro code-mixed kanglish |
 | Licencia | MIT |
-| Formato de pesos | Safetensors / PyTorch (formato transformers; no se indica publicacion de GGUF) |
+| Formato de pesos | safetensors (también compatible con text-embeddings-inference y endpoints) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `xlm-roberta-base`, un encoder transformer multilingue con vocabulario SentencePiece entrenado sobre corpus en 100 idiomas. Sobre esa base se anade una cabeza de clasificacion de dos clases (Non-Hate / Hate) y se ajusta de forma supervisada sobre el split de entrenamiento del dataset HASTIKA, con una particion estratificada 88/12 entre entrenamiento y validacion retenida.
+El modelo parte de FacebookAI/xlm-roberta-base, un encoder transformer con tokenizador SentencePiece entrenado sobre 100 idiomas, y se ajusta con una cabeza de clasificación de dos etiquetas (0 = Non-Hate, 1 = Hate). El entrenamiento usa el split de entrenamiento de HASTIKA con una partición estratificada 88/12 entre entrenamiento y conjunto reservado, longitud máxima de 160 tokens, batch size 16, precisión mixta, learning rate 2e-5 y parada temprana guiada por macro-F1 en validación.
 
-Los hiperparametros documentados son: longitud maxima de 160 tokens, batch size 16, precision mixta, learning rate 2e-5 y early stopping sobre macro-F1 de validacion. No se documenta en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo tecnicas de aumento de datos o regularizacion adicional. Tampoco se menciona RLHF, DPO ni decodificacion especulativa, lo cual es coherente con un modelo discriminativo de clasificacion. La innovacion tecnica es limitada: se trata de un ajuste fino estandar orientado a un dominio linguistico especifico (code-mixing kannada-ingles en comentarios de YouTube).
+No se documentan en la información disponible ni el número de tokens de entrenamiento, ni la composición exacta del dataset, ni si se aplicaron técnicas de RLHF/DPO (improcedentes en un encoder de clasificación) o aumentación de datos. La innovación relevante no es arquitectónica sino de dominio: el ajuste sobre texto code-mixed kannada-inglés, un registro con transliteraciones y alternancias de código que rara vez aparece en los corpus de moderación estándar.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: asigna la etiqueta Non-Hate (0) o Hate (1) a un comentario de entrada.
-- Manejo de texto code-mixed kannada-ingles y de transliteraciones romanizadas (kanglish).
-- Integracion directa con `transformers` mediante `pipeline("text-classification")`.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible` en los tags).
-- No soporta generacion de texto, razonamiento multi-paso, tool calling ni function calling.
-- No dispone de capacidades de vision, audio ni modo de razonamiento (thinking).
-- Capacidad multilingue limitada a los idiomas del ajuste fino (kn, en); el encoder base es multilingue, pero el ajuste se ha realizado solo en este dominio.
-- No implementa deteccion de objetivos (target identification); se limita a la tarea A de clasificacion binaria.
+- Clasificación binaria de discurso de odio en comentarios kanglish (kannada-inglés code-mixed).
+- Salida de etiqueta y puntuación de confianza mediante el pipeline `text-classification` de transformers.
+- Procesamiento de entradas de hasta 160 tokens, suficiente para comentarios de YouTube de longitud típica.
+- Manejo de texto con transliteración latina del kannada (kanglish), aunque con errores esperables en variantes no vistas.
+- Integración directa con text-embeddings-inference y endpoints compatibles, según los tags del repositorio.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking: es un clasificador, no un modelo generativo.
+- Capacidad multilingüe limitada a los dos idiomas declarados; no se garantiza comportamiento en otros pares de idiomas.
 
 ## Casos de uso
 
-- Moderacion asistida de comentarios en YouTube: el modelo puede prefiltrar comentarios en kanglish y marcar los sospechosos de odio para revision humana, reduciendo el volumen que llega a los moderadores. Es adecuado porque esta entrenado especificamente sobre ese tipo de texto y plataforma.
-- Componente de un ensemble de moderacion: tal como lo usa el autor, se puede combinar con MuRIL, otro XLM-RoBERTa y un SVM calibrado con TF-IDF para mejorar el macro-F1 respecto al modelo individual (0,8162 en validacion, 0,7963 en test).
-- Investigacion en NLP de bajo recurso: sirve como linea base reproducible para experimentos sobre deteccion de odio en lenguas dravidicas code-mixed, dado que la licencia MIT facilita su reutilizacion academica.
-- Analisis de toxicidad en comunidades de habla kannada: permite medir la prevalencia de discurso de odio en foros o secciones de comentarios, siempre con supervision humana de los resultados.
-- Filtrado previo en pipelines de anotacion: puede priorizar muestras para etiquetado humano en proyectos de construccion de corpus, reduciendo el coste de anotacion de casos negativos evidentes.
-- Evaluacion comparativa de modelos multilingues: sirve como referencia para medir cuanto aporta un ajuste fino especifico frente a un modelo multilingue generico en este dominio.
+- Moderación asistida de comentarios en YouTube: el modelo puntúa cada comentario como Hate o Non-Hate y se usa como señal de triaje para que revisores humanos prioricen la cola, gracias a su ventana de 160 tokens adaptada a la longitud típica de un comentario.
+- Filtrado previo en comunidades kannada-inglés: desplegado como primer paso de un pipeline que descarta casos claros de Non-Hate y escala los positivos a un ensemble mayor (MuRIL + XLM-R + SVM), replicando la configuración del autor que alcanzó 0,7963 de macro-F1 en test.
+- Investigación en NLP de code-mixing: sirve como baseline reproducible para comparar estrategias de preprocesado, transliteración o aumentación en tareas de detección de odio en kanglish.
+- Anotación semiautomática de corpus: genera etiquetas preliminares sobre grandes volúmenes de comentarios que luego se validan manualmente, reduciendo el coste de anotación en un dominio con pocos anotadores cualificados.
+- Monitorización de toxicidad en plataformas de vídeo regionales: integrado en un servicio de inferencia con text-embeddings-inference para calcular tasas de incidencia por canal o por vídeo y detectar picos.
+- Evaluación de seguridad de contenido en productos dirigidos al mercado de Karnataka: permite añadir una capa de detección específica para el registro lingüístico real de los usuarios, que los clasificadores solo en inglés no capturan.
+- Docencia y experimentación: por su licencia MIT y su tamaño contenido (278 M de parámetros), es viable para prácticas de fine-tuning y evaluación de clasificadores en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Macro-F1 en split de validacion retenido (modelo individual) | 0,791 |
-| Macro-F1 del ensemble en validacion (gold labels) | 0,8162 |
-| Macro-F1 del ensemble en test oficial | 0,7963 |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Macro-F1 (split reservado del autor) | 0,791 | Modelo individual, split 12 % del entrenamiento |
+| Macro-F1 (validación gold) | 0,8162 | Ensemble completo (MuRIL + XLM-R + SVM TF-IDF calibrado) |
+| Macro-F1 (test oficial) | 0,7963 | Ensemble completo sobre el test set de HASTIKA |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo es un clasificador especializado y no un modelo generativo. Los unicos datos de rendimiento son los de la tarea HASTIKA.
+No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible, ni comparaciones directas con otros clasificadores en el mismo test set más allá del ensemble descrito.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB (278 M parametros × 4 bytes), mas overhead de activaciones.
-- VRAM estimada en fp16: aproximadamente 0,6 GB; en int8, aproximadamente 0,3 GB.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para cargas moderadas.
-- GPU de datacenter (A100, H100) innecesarias para inferencia; solo utiles para reentrenamiento a gran escala o procesamiento masivo en batch.
-- Opciones de despliegue: `transformers` (pipeline nativo), Hugging Face Inference Endpoints, ONNX Runtime, TorchScript. No se documenta soporte especifico para vLLM, TGI o llama.cpp, aunque al ser un encoder pequeno puede exportarse a ONNX para servir con mayor eficiencia.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera un throughput alto en GPU consumer y aceptable en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB de pesos más activaciones; en fp16, en torno a 0,6 GB. Cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: no requiere GPU de datacenter; funciona en RTX 3060, RTX 4090, T4, L4 o incluso en CPU para volúmenes moderados. Para lotes grandes, A10G o L4 son suficientes.
+- Cabe en GPU consumer: sí, en cualquier tarjeta con al menos 4 GB de VRAM; también en CPU con latencias aceptables para clasificación de textos cortos.
+- Opciones de despliegue: pipeline de transformers, text-embeddings-inference (soportado según los tags), endpoints de Hugging Face, ONNX Runtime y TorchScript tras exportación. No se documenta soporte nativo de vLLM o llama.cpp, orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al tratarse de un encoder de 278 M de parámetros con entradas de 160 tokens, se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Datos de rendimiento |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hastika-task-a-xlmr-base | ~278 M | 512 (entrenado a 160) | Clasificacion binaria de odio en kanglish | MIT | Macro-F1 0,791 en validacion propia |
-| MuRIL (google/muril-base-cased) | ~236 M | 512 | Encoder multilingue para 17 lenguas indias, base de ajustes de clasificacion | Apache 2.0 | No disponible en esta ficha; usado como componente del mismo ensemble |
-| XLM-RoBERTa base (FacebookAI/xlm-roberta-base) | ~278 M | 512 | Encoder multilingue generico, sin ajuste a la tarea | MIT | No aplica sin ajuste fino |
+| hastika-task-a-xlmr-base | 278 M | 160 tokens (entrenamiento) | Clasificación de odio kanglish, fine-tuning de XLM-R | MIT | Hugging Face |
+| xlm-roberta-base (base) | 278 M | 512 tokens | Encoder multilingüe sin ajuste específico | MIT | Hugging Face |
+| MuRIL (mencionado en el ensemble del autor) | ~236 M | 512 tokens | Encoder multilingüe para lenguas indias | Apache 2.0 (según su model card) | Hugging Face |
+| SVM TF-IDF calibrado (componente del ensemble) | no aplica | no aplica | Clasificador lineal sobre n-gramas | según implementación | Repositorio del autor |
 
-La comparacion directa con alternativas especializadas en deteccion de odio en kannada es limitada porque no se dispone de resultados publicados de otros checkpoints en la misma tarea dentro de la informacion proporcionada. El propio autor senala que este checkpoint es mas debil que el ensemble del que forma parte.
+No se dispone de resultados de benchmarks comparativos entre estos modelos en el test set de HASTIKA más allá de la contribución agregada del ensemble; el autor no publica el desglose por componente.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un dataset pequeno; se esperan errores en variantes dialectales, sarcasmo, lenguaje reclamado y transliteraciones no vistas en entrenamiento.
-- Riesgo de falsos positivos y falsos negativos en contextos ambiguos; no debe usarse como unico criterio de moderacion.
-- El modelo individual es mas debil que el ensemble: macro-F1 de 0,791 frente a 0,8162 en validacion y 0,7963 en test del ensemble.
-- Sesgos potenciales derivados de la distribucion del dataset HASTIKA (comentarios de YouTube en un periodo y comunidad concretos); no se documenta un analisis de sesgos.
-- Limitacion de contexto: aunque el encoder soporta 512 tokens, el ajuste se hizo a 160, por lo que entradas mas largas pueden degradar el rendimiento si no se truncan adecuadamente.
-- Cobertura linguistica restringida a kannada-ingles code-mixed; no se garantiza su comportamiento en otros pares de idiomas ni en kannada formal escrito en script nativo sin mezcla.
-- Uso previsto de investigacion: el autor indica que debe asistir a moderadores humanos, no reemplazarlos.
-- Licencia MIT permite uso comercial, pero el dataset HASTIKA no se incluye y sus terminos deben consultarse antes de cualquier otro uso.
-- No se documentan tecnicas de calibracion de probabilidades para este checkpoint individual; el SVM del ensemble si esta calibrado, pero este modelo no.
+- El propio autor advierte de errores esperables en dialectos, sarcasmo, lenguaje reclamado y variantes de transliteración no vistas durante el entrenamiento.
+- Entrenado sobre un dataset pequeño; el rendimiento fuera de la distribución de HASTIKA puede degradarse de forma significativa.
+- Es un componente de un ensemble: usarlo de forma aislada ofrece un rendimiento inferior (0,791 de macro-F1 en el split reservado) al del sistema completo.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, con impacto directo en moderación.
+- Sesgos potenciales derivados de la distribución del corpus de YouTube y de la anotación humana; no se documenta un análisis de sesgo en la información disponible.
+- Licencia MIT permite uso comercial, pero el autor restringe el uso a investigación y señala que debe asistir a moderadores humanos, no sustituirlos; además, el dataset HASTIKA tiene sus propios términos que deben consultarse antes de cualquier otro uso.
+- Ventana de 160 tokens: comentarios más largos se truncan, lo que puede perder contexto relevante.
+- Solo cubre kannada-inglés code-mixed; no debe emplearse como moderador general multilingüe.
+- No hay garantías de calibración de las probabilidades para umbrales de producción; se recomienda calibrar sobre datos propios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ganesh-Nadkarni/hastika-task-a-xlmr-base
+- Repositorio de código y scripts de entrenamiento: https://github.com/GANESH-NADKARNI/HASTIKA-ICON-2026
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Referencia del dataset y tarea: Kavatagi, S. and Rachh, R. (2025). HASTIKA: hate speech and target identification in Kannada-English code-mixed text. *Language Resources and Evaluation*, 59(3):2811-2856.
-- Shared task HASTIKA en ICON-2026: no disponible enlace directo en la informacion proporcionada.
+- Referencia del dataset: Kavatagi, S. and Rachh, R. (2025). HASTIKA: hate speech and target identification in Kannada-English code-mixed text. Language Resources and Evaluation, 59(3):2811-2856.

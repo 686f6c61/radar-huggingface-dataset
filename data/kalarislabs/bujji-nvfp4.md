@@ -2,89 +2,109 @@
 
 ## Resumen
 
-Bujji-NVFP4 es una exportación cuantizada en formato NVFP4 (FP4 con escalado por bloques, `e2m1`, bloque de 16) del modelo Kalarislabs/Bujji-26B-A4B-BF16, desarrollado por KalarisLabs. Se trata de un modelo de decisión ("system-1 decision model") orientado a tareas de clasificación y elección rápida dentro de pipelines de agentes, y no de un modelo conversacional de propósito general. La cuantización está pensada para aprovechar el hardware Blackwell de NVIDIA, que acelera nativamente operaciones FP4.
+Bujji-NVFP4 es la exportación cuantizada en NVFP4 de Bujji-26B-A4B-BF16, un modelo de decisión desarrollado por Kalaris Labs. A diferencia de un modelo generativo convencional, Bujji recibe un contexto, una pregunta y una lista de opciones, y devuelve la opción elegida junto con una probabilidad calibrada para cada alternativa en un único pase hacia delante, sin generar texto. Está pensado para actuar como router, puerta de control o clasificador delante de una aplicación, con probabilidades lo bastante fiables como para fijar un umbral y derivar los casos inciertos a un modelo mayor o a una persona.
 
-El checkpoint BF16 original se presenta como un modelo de 26B de parámetros con 4B activos (arquitectura MoE, según la nomenclatura A4B). Sin embargo, el repositorio cuantizado declara 14.119.310.926 parámetros reales en sus safetensors, una discrepancia que conviene verificar antes de desplegarlo en producción. El contexto, los idiomas y los datos de entrenamiento no están detallados en la model card disponible.
+Arquitectura de mezcla de expertos (MoE) decoder-only sobre base Gemma 4, con 26.000 millones de parámetros totales y aproximadamente 3.800 millones activos por token. Esta versión NVFP4 ocupa 18 GB en disco (16,78 GiB en 11 shards) frente a los 52 GB del checkpoint BF16 y los 29 GB de la variante FP8, lo que la convierte en la opción de menor huella de memoria de la familia, a costa de una pérdida de 0,84 puntos porcentuales de precisión respecto a BF16 en el benchmark interno de 12 suites.
 
-La relevancia de esta ficha radica en que ejemplifica una tendencia concreta: modelos especializados de decisión comprimidos a 4 bits para inferencia de baja latencia en GPUs Blackwell, con verificación de paridad de cuantización incluida por el autor.
+La relevancia actual del modelo reside en su enfoque: no compite en generación de texto general, sino en tomar decisiones rápidas y calibradas con latencia de milisegundos (22,25 ms de mediana con vLLM en FP8 sobre una RTX PRO 6000), lo que lo hace apto para guardarraíles, enrutado y detección de inyección de prompts en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE (según nomenclatura A4B del modelo base); detalles no disponibles |
-| Parametros totales | 14.119.310.926 (según safetensors del repo); el nombre del modelo base indica 26B |
-| Parametros activos | 4B (según nomenclatura A4B del modelo base) |
+| Arquitectura | Mezcla de expertos (MoE), transformer decoder-only sobre base Gemma 4 |
+| Parámetros totales | 26B (14.119.310.926 según safetensors del repo) |
+| Parámetros activos | ~3,8B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (`e2m1`, block-scaled, bloque de 16); 150 pesos cuantizados, 863 tensores en BF16 (router y norms) |
-| Idiomas soportados | en (inglés) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (block-scaled FP4 + BF16 mixto) |
-| Tamano del repo | 18,0 GB (16,78 GiB de pesos) |
-| Modelo base | Kalarislabs/Bujji-26B-A4B-BF16 |
-| Herramienta de cuantizacion | Halo v1.3.0 (`quantize_to_lowp.py --verify`) |
-| Huella SHA256 de pesos | 9b5690dfcd8ca355a98c1e62435b6db80116092562c78d9de3815db0c6fd9374 |
-| Temperatura calibrada (T*) | 0,981511 |
+| Tipos de cuantización | NVFP4 (e2m1, block size 16), solo pesos; existen variantes FP8 (MXFP8) y BF16 |
+| Idiomas soportados | inglés (único idioma evaluado) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (11 shards, 18 GB / 16,78 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE), a juzgar por la nomenclatura "26B-A4B" (26B totales, 4B activos). La model card no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Tampoco se especifica si emplea atención lineal, decodificación especulativa u otras innovaciones de inferencia.
+Bujji es un transformer decoder-only con mezcla de expertos: 26.000 millones de parámetros totales con unos 3.800 millones activos por token. La salida no es texto generado, sino una distribución de probabilidad sobre las opciones proporcionadas, derivada de los logits del siguiente token. El modelo se entrenó en varias etapas documentadas en los datasets publicados: Stage1-SFT, Stage1_5-Calibration (calibración de probabilidades) y LiveEval-2026 (evaluación). La temperatura de calibración aplicada es T* = 0,981511, almacenada en `temperature_calibration.json`.
 
-La innovación técnica documentada está en la cuantización: exportación *weights-only* a NVFP4 con escalado por bloques de 16 elementos, manteniendo en BF16 el router de la MoE y las capas de normalización (863 tensores), y cuantizando 150 tensores de pesos. El autor reporta una verificación de paridad con `max dequant relerr = 0,0957` frente a una tolerancia de 0,25, y una precisión de referencia BF16 del 98,75% sobre una evaluación en vivo de 80 elementos. Estos datos son declaraciones del autor y no han sido replicados de forma independiente.
+Esta exportación NVFP4 cuantiza 150 pesos con escala por bloques de tamaño 16, mientras que 863 tensores (incluidos el router y las normas) permanecen en BF16; no se omitió ningún tensor. El informe de paridad (`quant_parity_report.json`) declara un error relativo máximo de desquantización de 0,0957 frente a una tolerancia de 0,25, superando la comprobación. La huella SHA-256 de los pesos es `9b5690dfcd8ca355a98c1e62435b6db80116092562c78d9de3815db0c6fd9374`.
 
 ## Capacidades
 
-- Generación de texto y clasificación/decisiones de tipo "system-1" (respuestas rápidas de elección o etiquetado).
-- Diseñado como modelo de decisión dentro de sistemas de agentes, no como modelo conversacional principal.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Razonamiento multi-paso y agentes: no disponible en la información.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles. Aunque los tags incluyen `image-text-to-text` y `gemma4`, la model card no documenta capacidades multimodales verificadas.
+- Toma de decisiones sobre un conjunto cerrado de opciones con probabilidades calibradas por opción en un solo pase.
+- Clasificación y enrutado: selección de la opción más probable para dirigir peticiones a modelos, herramientas o flujos distintos.
+- Guardarraíles y detección de inyección de prompts (94,83% de precisión en deepset/prompt-injections según el autor).
+- Abstención en uso de herramientas: decide cuándo no invocar una herramienta (75% en When2Call, formato MCQ).
+- Juicio de preferencias (90,5% en RewardBench según el autor).
+- Soporte de tool calling y function calling a través de la decisión de invocar o no.
+- Capacidad multimodal declarada por los tags del repo (image-text-to-text), aunque la model card no detalla su alcance.
+- Solo inglés; no se declaran capacidades multilingües.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en pipelines de agentes: usar el modelo como clasificador que decide qué herramienta o subagente debe atender una petición, aprovechando su naturaleza de modelo de decisión y su baja latencia en FP4.
-- Filtrado y triaje de tickets de soporte: clasificar mensajes entrantes por categoría o urgencia antes de derivarlos a un modelo mayor, reduciendo coste por inferencia.
-- Guardarraíles de contenido: evaluar si una respuesta generada por otro modelo cumple criterios de seguridad o política antes de mostrarla al usuario.
-- Selección de respuesta en sistemas de muestreo múltiple: puntuar o elegir entre varias candidatas generadas por un LLM principal.
-- Clasificación de intención en asistentes de voz o chat: decidir la acción siguiente en un flujo conversacional con latencia mínima.
-- Evaluación automática en CI de pipelines de IA: usar el modelo como juez ligero para regresiones de calidad en entornos con GPUs Blackwell.
+- Enrutado de peticiones en producción: dado un contexto y una lista de modelos o endpoints disponibles, Bujji devuelve la opción más probable con su probabilidad, permitiendo derivar consultas sencillas a modelos pequeños y complejas a modelos grandes con un umbral configurable.
+- Guardarraíl de seguridad: como clasificador previo a la inferencia, detecta intentos de inyección de prompts (94,83% de precisión reportada) y bloquea o deriva la petición antes de que llegue al modelo principal.
+- Decisión de invocación de herramientas en agentes: el modelo decide si una consulta requiere llamar a una herramienta o responder directamente (75% en When2Call), reduciendo llamadas innecesarias en pipelines agénticos.
+- Clasificación de tickets y triaje: con contexto y una lista de categorías, asigna cada ticket a un equipo o cola con una probabilidad que permite fijar umbrales de derivación manual.
+- Filtro de calidad y juicio de preferencias: evalúa pares de respuestas candidatas y selecciona la preferida (90,5% en RewardBench), útil en pipelines de evaluación automática o selección de salidas.
+- Gate de confianza en sistemas RAG: antes de responder, decide si el contexto recuperado basta para contestar o si conviene escalar a búsqueda adicional o a revisión humana, usando la probabilidad calibrada como señal.
+- Despliegue en entornos con VRAM limitada: al ocupar 18 GB en NVFP4, puede servirse en una sola GPU consumer de gama alta o en una RTX PRO 6000, integrándose con vLLM para latencias de decenas de milisegundos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas internas de la cuantización:
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Metrica | Valor |
-|---|---|
-| Error relativo máximo de desquantizacion | 0,0957 (tolerancia 0,25) |
-| Precisión de referencia BF16 en eval en vivo (80 items) | 98,75% |
-| Temperatura calibrada (T*) | 0,981511 |
+| Tarea | Dataset | Métrica | Valor |
+|---|---|---|---|
+| Toma de decisiones | DecideBench (258 ítems) | Precisión por ítem | 85,66% |
+| Toma de decisiones | OpenDecisions | Precisión | 97,0% |
+| Abstención en uso de herramientas | When2Call (MCQ) | Precisión | 75,0% |
+| Detección de inyección de prompts | deepset/prompt-injections | Precisión | 94,83% |
+| Juicio de preferencias | RewardBench | Precisión | 90,5% |
+
+Comparativa interna de la familia (benchmark propio de 12 suites, 2.260 ítems):
+
+| Versión | Formato | Pesos | Precisión 12 suites | Flip-rate | ECE |
+|---|---|---:|---:|---:|---:|
+| Bujji-FP8 | MXFP8 | 29 GB | 81,59% | 3,33% | 0,0827 |
+| Bujji-26B-A4B-BF16 | BF16 | 52 GB | 81,42% | 5,83% | 0,0867 |
+| Bujji-NVFP4 | NVFP4 | 18 GB | 80,58% | 5,00% | 0,0909 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17-18 GB para los pesos en NVFP4, más overhead de activaciones y KV cache (no cuantificado).
-- GPU recomendadas: NVIDIA Blackwell (B200, GB200, RTX 50xx) por el soporte nativo de FP4; el formato NVFP4 no es eficiente en arquitecturas anteriores.
-- En GPUs consumer: viable en RTX 50xx con 24 GB o más; en RTX 40xx o A100/H100 requeriría desquantización a BF16, elevando el requisito a ~28 GB o más.
-- Opciones de despliegue: transformers (librería declarada); compatibilidad con vLLM, TensorRT-LLM o llama.cpp no está documentada.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: aproximadamente 18 GB para los pesos NVFP4 en precisión nativa; con overhead de KV cache y runtime, se recomienda al menos 24 GB.
+- GPU recomendadas: RTX PRO 6000 (usada por el autor para las mediciones de latencia), A100, H100 y L40S.
+- GPU consumer: cabe en una RTX 4090 (24 GB) y en tarjetas de 24 GB o más; en 16 GB no cabe sin cuantización adicional.
+- Despliegue: vLLM (soportado explícitamente, con serving FP8 medido), transformers; llama.cpp y Ollama no están confirmados para este formato NVFP4.
+- Latencia declarada: 22,25 ms de mediana por petición individual con vLLM FP8 y 33,48 ms con BF16 sobre una RTX PRO 6000. No se proporciona latencia específica para NVFP4 ni datos de throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos de decisión cuantizados en FP4) con datos verificables de parámetros, contexto o rendimiento.
+| Modelo | Parámetros | Contexto | Precisión 12 suites | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bujji-NVFP4 | 26B totales / ~3,8B activos | no disponible | 80,58% | Gemma | Hugging Face |
+| Bujji-FP8 | 26B totales / ~3,8B activos | no disponible | 81,59% | Gemma | Hugging Face |
+| Bujji-26B-A4B-BF16 | 26B totales / ~3,8B activos | no disponible | 81,42% | Gemma | Hugging Face |
+
+No se dispone de información sobre modelos de decisión comparables de otros desarrolladores en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamaño: el nombre del modelo base indica 26B totales, pero los safetensors declaran 14.119.310.926 parámetros. Verificar antes de dimensionar el despliegue.
-- Idiomas: solo inglés documentado; no apto para producción en castellano sin evaluación previa.
-- Licencia Gemma: sujeta a los Gemma Terms of Use, con restricciones de uso comercial y obligaciones de atribución; revisar antes de integrar en productos.
-- Modelo de decisión: no está pensado como generador conversacional general; su uso fuera del rol previsto puede degradar la calidad.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado por el autor.
-- La cuantización FP4 introduce pérdida de precisión (relerr máximo ~0,096); tareas sensibles a matices pueden degradarse respecto al BF16.
-- Repositorio sin descargas ni validación comunitaria (0 descargas, 0 likes en el momento de la consulta); madurez y soporte inciertos.
-- Sin datos de contexto máximo: no planificar aplicaciones con ventanas largas sin verificarlo empíricamente.
+- Solo inglés: el autor declara el inglés como único idioma evaluado, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
+- La cuantización NVFP4 introduce una pérdida de 0,84 puntos porcentuales frente a BF16 y eleva el ECE a 0,0909 (frente a 0,0827 en FP8), por lo que las probabilidades son ligeramente menos fiables que en las otras variantes.
+- El flip-rate de 5,00% indica que el modelo cambia de respuesta en una de cada veinte ordenaciones invertidas de opciones; relevante si el orden de las alternativas puede variar.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo `verified: false` en el model-index).
+- Licencia Gemma: sujeta a los términos de uso de Google para la familia Gemma; es necesario revisar las restricciones de uso comercial antes de desplegar en producción.
+- Riesgo de alucinación en el sentido de asignar alta probabilidad a opciones incorrectas cuando el contexto es ambiguo; la calibración mitiga pero no elimina este riesgo, por lo que se recomienda umbral y derivación.
+- No es un modelo generativo: no produce texto libre, solo distribuciones sobre opciones dadas, lo que limita su uso a tareas de clasificación y decisión.
+- Longitud de contexto no documentada: no se puede planificar su uso con contextos largos sin verificación previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kalarislabs/Bujji-NVFP4
+- Hugging Face: https://huggingface.co/Kalarislabs/Bujji-NVFP4
 - Modelo base BF16: https://huggingface.co/Kalarislabs/Bujji-26B-A4B-BF16
-- Hub principal (flagship): https://huggingface.co/Kalarislabs/Bujji
+- Variante FP8: https://huggingface.co/Kalarislabs/Bujji-FP8
+- Hub del modelo: https://huggingface.co/Kalarislabs/Bujji
+- Web de Kalaris Labs: https://kalarislabs.com
+- GitHub: https://github.com/KalarisLabs/bujji-decision-model
+- Dataset Stage1-SFT: https://huggingface.co/datasets/Kalarislabs/Bujji-Stage1-SFT
+- Dataset Stage1_5-Calibration: https://huggingface.co/datasets/Kalarislabs/Bujji-Stage1_5-Calibration
+- Dataset LiveEval-2026: https://huggingface.co/datasets/Kalarislabs/Bujji-LiveEval-2026

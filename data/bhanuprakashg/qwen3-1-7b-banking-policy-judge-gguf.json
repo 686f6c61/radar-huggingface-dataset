@@ -5,7 +5,7 @@
   "author": "bhanuprakashg",
   "url": "https://huggingface.co/bhanuprakashg/qwen3-1.7b-banking-policy-judge-GGUF",
   "created_at": "2026-12-05T16:08:07.000Z",
-  "updated_at": "2026-12-05T16:10:43.000Z",
+  "updated_at": "2026-12-06T09:00:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 255,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",

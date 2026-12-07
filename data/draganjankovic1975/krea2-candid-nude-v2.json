@@ -5,7 +5,7 @@
   "author": "draganjankovic1975",
   "url": "https://huggingface.co/draganjankovic1975/Krea2-Candid-Nude-v2",
   "created_at": "2026-11-07T19:48:12.000Z",
-  "updated_at": "2026-11-07T20:03:05.000Z",
+  "updated_at": "2026-12-06T12:28:43.000Z",
   "license": "krea-2-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-image",
@@ -27,13 +27,13 @@
     "license:other",
     "region:us"
   ],
-  "likes": 8,
+  "likes": 9,
   "downloads_30d": 4108,
   "trending_score": 0,
   "parameters": 12820073036,
   "parameters_human": "12.82B",
-  "storage_bytes": 62982256942,
-  "storage_human": "63.0 GB",
+  "storage_bytes": 136634187119,
+  "storage_human": "136.6 GB",
   "context_length": null,
   "base_model": "krea/Krea-2-Turbo",
   "formats": [
@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Krea 2 NSFW V5 - V5 | Krea 2 LoRA | Civitai",
-      "url": "https://civitai.red/models/2725430/krea-2-nsfw-v5",
-      "snippet": "Vérité V5 – candid amateur realism NSFW LoRA for Krea 2. * MAJOR PROMPT ADHERANCE FOLLOW WORKFLOW FOR THE BEST QUALITY. 2 Stage or 1 stage Turbo bo..."
-    }
-  ]
+  "sources": []
 }

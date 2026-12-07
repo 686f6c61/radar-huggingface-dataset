@@ -2,95 +2,90 @@
 
 ## Resumen
 
-Qwen3-0.6B-Sushi-OpenR1-SLERP es un modelo de lenguaje obtenido mediante la fusión de dos modelos derivados de Qwen3-0.6B: por un lado, kazako5er/Qwen3-0.6B-Sushi-Code-Expert, especializado en código, y por otro, 90dkn0ws/OpenR1-Distill-0.6B, un destilado orientado a razonamiento del estilo de OpenR1. El autor, identificado como 11-47, ha aplicado una interpolación esférica (SLERP) con un factor t=0.5, lo que equivale a un reparto equitativo de los pesos de ambos modelos progenitores en el espacio de parámetros.
+Qwen3-0.6B-Sushi-OpenR1-SLERP es un modelo de lenguaje de 596 millones de parámetros (~0,6B) obtenido mediante la fusión SLERP (spherical linear interpolation) con un factor t=0,5 de dos modelos derivados de Qwen3-0.6B: por un lado, kazako5er/Qwen3-0.6B-Sushi-Code-Expert, especializado en código y entrenado con SFT y GRPO sobre datasets como rStar-Coder y OpenCodeReasoning; por otro, 90dkn0ws/OpenR1-Distill-0.6B, una destilación del pipeline OpenR1 orientada a razonamiento matemático y de competición. El autor de la ficha es el usuario 11-47.
 
-El modelo cuenta con 596.049.920 parámetros (aproximadamente 0,6 mil millones), lo que lo sitúa en la gama ultraligera de la familia Qwen3. Su interés radica en combinar, en un único checkpoint, capacidades de generación de código y de razonamiento paso a paso, algo que raramente coexiste en modelos de este tamaño. Al estar construido sobre Qwen3, hereda la arquitectura transformer decoder-only de esa familia y su tokenizador, aunque la model card no detalla la longitud de contexto efectiva tras la fusión.
+El objetivo declarado es combinar las capacidades de generación de código del primer modelo con las habilidades de razonamiento del segundo en un único checkpoint compacto. La técnica de fusión SLERP interpola esféricamente los pesos de ambos modelos en lugar de promediarlos linealmente, lo que suele preservar mejor la geometría del espacio de parámetros y reduce la degradación de capacidades al mezclar especializaciones distintas.
 
-La relevancia de esta ficha es doble: por un lado, documenta un experimento de merging reproducible (SLERP a t=0.5) sobre modelos pequeños; por otro, advierte de que se trata de un artefacto sin benchmarks publicados, sin licencia declarada y con cero descargas, por lo que debe evaluarse empíricamente antes de cualquier uso en producción. La información disponible es escasa y procede casi exclusivamente de los metadatos de Hugging Face y de la model card del autor.
+Es relevante en el ecosistema por su tamaño reducido (1,2 GB en safetensors), que permite ejecución en hardware de consumo, y por su enfoque de "destilación + fusión" para obtener un modelo de razonamiento y código sin coste de entrenamiento adicional. No obstante, la información publicada por el autor es mínima: no se documentan benchmarks, licencia ni idiomas soportados más allá de la etiqueta `en`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B; no confirmada explícitamente en la model card) |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es un modelo MoE según los metadatos) |
-| Longitud de contexto | no disponible (se hereda la de Qwen3-0.6B, pero no se confirma tras la fusión) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización posterior a GGUF/AWQ/GPTQ mediante herramientas externas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3, derivado de Qwen3-0.6B) |
+| Parametros totales | 596.049.920 (~0,6B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-0.6B; no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion estandar de transformers, no documentada por el autor) |
+| Idiomas soportados | en (único idioma declarado en la model card) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repo | 1,2 GB |
-| Metodo de fusion | SLERP con t=0.5 |
-| Modelos base | kazako5er/Qwen3-0.6B-Sushi-Code-Expert y 90dkn0ws/OpenR1-Distill-0.6B |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se ha entrenado desde cero: es el resultado de una fusión de pesos mediante SLERP (spherical linear interpolation) entre dos checkpoints derivados de Qwen3-0.6B. SLERP interpola los tensores de ambos modelos siguiendo una trayectoria esférica en lugar de una línea recta, lo que suele preservar mejor la geometría de los pesos y reducir la degradación respecto a una media aritmética simple. Con t=0.5, ambos progenitores contribuyen al 50 % en la interpolación.
+El modelo es una fusión de pesos, no un entrenamiento desde cero. Se aplica SLERP con t=0,5 entre kazako5er/Qwen3-0.6B-Sushi-Code-Expert y 90dkn0ws/OpenR1-Distill-0.6B, ambos a su vez derivados de Qwen3-0.6B (transformer decoder-only denso con atención causal estándar, sin capas MoE). El checkpoint resultante conserva la arquitectura y el tokenizador del Qwen3-0.6B original, por lo que es cargable directamente con `transformers`.
 
-Los dos modelos de partida aportan sesgos distintos: Qwen3-0.6B-Sushi-Code-Expert está orientado a tareas de programación, mientras que OpenR1-Distill-0.6B es un destilado de razonamiento inspirado en la receta OpenR1. La fusión busca un equilibrio entre ambas capacidades. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO en los modelos originales; tampoco se documentan innovaciones técnicas adicionales más allá del propio método de merging. La arquitectura subyacente es la de Qwen3-0.6B, un transformer decoder-only con atención estándar, pero la model card no aporta detalles sobre posibles modificaciones tras la fusión.
+El primer componente, Sushi-Code-Expert, se entrenó según sus etiquetas con SFT y GRPO (TRL) sobre datasets de código y razonamiento: microsoft/rStar-Coder, open-r1/codeforces-cots, nvidia/OpenCodeReasoning y open-r1/Mixture-of-Thoughts. El segundo, OpenR1-Distill-0.6B, es una destilación del proyecto OpenR1 orientada a cadenas de razonamiento. No se especifican en la model card el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO en la etapa de fusión (la fusión en sí no entrena). La innovación técnica destacable es el uso de SLERP como método de merge para preservar la geometría de los pesos al combinar dos especializaciones.
 
 ## Capacidades
 
-- Generación de texto general, heredada de la base Qwen3-0.6B.
-- Generación y asistencia en código, aportada por el componente Sushi-Code-Expert.
-- Razonamiento paso a paso y cadenas de pensamiento, aportadas por el componente OpenR1-Distill.
-- Soporte de tool calling / function calling: no confirmado en la información disponible; probable herencia parcial de Qwen3, pero sin verificación.
-- Soporte de agentes y razonamiento multi-paso: no confirmado; el componente de razonamiento sugiere cierta aptitud, pero no hay evaluación publicada.
-- Capacidades multilingües: no disponible; se desconoce la cobertura idiomática efectiva tras la fusión.
-- Capacidades especiales (visión, audio, thinking mode explícito): no disponible.
+- Generación de texto conversacional en inglés (etiqueta `conversational`).
+- Generación y razonamiento sobre código, heredado del componente Sushi-Code-Expert y sus datasets de entrenamiento (rStar-Coder, OpenCodeReasoning).
+- Razonamiento matemático y de competición, heredado del componente OpenR1-Distill y de codeforces-cots.
+- Razonamiento multi-paso mediante cadenas de pensamiento (el modelo base OpenR1-Distill se entrena con trazas de razonamiento; la model card no detalla el formato exacto de etiquetas think).
+- Compatible con text-generation-inference y endpoints compatibles (según tags).
+- Soporte de tool calling / function calling: no documentado en la model card.
+- Capacidades de agente: no documentadas.
+- Capacidades multilingües: no documentadas; solo se declara inglés.
+- Visión o audio: no soportado (modelo de texto).
 
 ## Casos de uso
 
-- Asistente de código en local para entornos con recursos limitados: con menos de 600 M de parámetros, el modelo puede ejecutarse en CPU o en GPU de gama baja para autocompletar fragmentos, explicar funciones o generar tests unitarios sencillos, aprovechando el componente Sushi-Code-Expert.
-- Prototipado de razonamiento matemático básico: el componente OpenR1-Distill permite experimentar con cadenas de pensamiento en problemas de aritmética y lógica de dificultad media, útil para validar pipelines de evaluación antes de escalar a modelos mayores.
-- Generación de documentación técnica: el modelo puede redactar docstrings y comentarios a partir de código fuente, una tarea que combina comprensión de código y generación de texto.
-- Filtrado y clasificación de fragmentos de código en pipelines de CI: dado su tamaño reducido, puede desplegarse como paso previo de bajo coste para detectar patrones sospechosos o sugerir correcciones antes de invocar un modelo mayor.
-- Educación y tutoría de programación: respuestas explicativas sobre errores comunes y conceptos de programación, con latencia baja en hardware modesto.
-- Investigación en merging de modelos: sirve como caso de estudio reproducible de SLERP a t=0.5 sobre modelos pequeños, permitiendo comparar con otras estrategias de fusión (TIES, DARE, media lineal) en tareas de código y razonamiento.
-- Experimentación con cuantización extrema: al ser un modelo de 0,6 B, puede cuantizarse a 4 bits o menos y ejecutarse en dispositivos móviles o embebidos para pruebas de concepto.
+- Asistente de código en local: el modelo puede generar y completar fragmentos de código en inglés dentro de editores o IDE, aprovechando su especialización en código y su reducido tamaño para ejecutarse en un portátil con GPU de consumo.
+- Resolución de problemas de programación competitiva: adecuado para generar soluciones razonadas a problemas tipo Codeforces, gracias a la fusión con el componente entrenado sobre codeforces-cots.
+- Explicación de algoritmos paso a paso: su herencia de razonamiento multi-paso permite desglosar la lógica de un algoritmo o depurar un error mostrando el razonamiento intermedio.
+- Prototipado rápido de pipelines de razonamiento: al ser un checkpoint de 0,6B, sirve como banco de pruebas barato para validar prompts de chain-of-thought antes de escalar a modelos mayores.
+- Generación de tests unitarios y documentación técnica: puede redactar docstrings y casos de prueba a partir de funciones dadas, en un contexto de CI/CD ligero.
+- Filtrado y clasificación de código en pipelines de datos: por su bajo coste de inferencia, puede usarse para etiquetar o puntuar fragmentos de código en lotes grandes.
+- Educación y experimentación académica: útil para estudiar el efecto de técnicas de merge (SLERP) sobre modelos pequeños sin requerir clústeres de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del autor se limita a declarar el método de fusión (SLERP, t=0.5) y los modelos base, sin incluir métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas, y no se dispone de evaluaciones independientes del checkpoint fusionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, alrededor de 2-3 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,6-0,8 GB para pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 0,3-0,5 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen margen de sobra. También es viable en GPUs integradas y en CPU.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU con al menos 4 GB de VRAM, e incluso en muchas integradas.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (con conversión previa a formato compatible), TGI y transformers con PyTorch. Para CPU, llama.cpp es la opción más eficiente.
-- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 0,6 B, se espera una latencia muy baja (decenas de milisegundos por token en GPU consumer), pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: ~1,2 GB en fp16/bf16 (596M parámetros); ~0,6-0,7 GB en cuantización de 8 bits; ~0,35-0,4 GB en 4 bits (estimación teórica, no validada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100, H100 funcionan sin problema.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU dedicada moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (declarado en tags y endpoints_compatible), vLLM, llama.cpp/Ollama (requiere conversión a GGUF, no publicada por el autor).
+- Latencia y throughput estimados: no disponibles; por el tamaño, se espera throughput alto en una sola GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-0.6B-Sushi-OpenR1-SLERP (este) | 596 M | no disponible | no disponible | Hugging Face, 0 descargas | Fusión SLERP de código + razonamiento |
-| Qwen3-0.6B (base oficial) | ~600 M | no disponible en esta ficha | Apache 2.0 (según familia Qwen3) | Hugging Face, ampliamente usado | Modelo oficial con benchmarks publicados |
-| kazako5er/Qwen3-0.6B-Sushi-Code-Expert | ~600 M | no disponible | no disponible | Hugging Face | Progenitor especializado en código |
-| 90dkn0ws/OpenR1-Distill-0.6B | ~600 M | no disponible | no disponible | Hugging Face | Progenitor orientado a razonamiento |
-
-La comparación cuantitativa de rendimiento no está disponible, ya que ninguno de los modelos derivados publica benchmarks en la información consultada. La ventaja teórica de este merge es la combinación de dos especializaciones en un solo checkpoint del mismo tamaño que cualquiera de sus progenitores.
+| Qwen3-0.6B-Sushi-OpenR1-SLERP (este) | ~0,6B | no disponible | Fusión SLERP código + razonamiento | no disponible | Hugging Face, 63 descargas |
+| Qwen3-0.6B (base) | ~0,6B | no disponible en esta ficha | Modelo generalista original | Apache 2.0 (según el modelo original; no confirmado para este derivado) | Hugging Face |
+| 90dkn0ws/OpenR1-Distill-0.6B | ~0,6B | no disponible | Destilación de razonamiento | no disponible | Hugging Face |
+| kazako5er/Qwen3-0.6B-Sushi-Code-Expert | ~0,6B | no disponible | SFT + GRPO sobre código | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que la fusión mejore a los modelos base; el SLERP a t=0.5 puede degradar capacidades si los espacios de pesos de los progenitores no están alineados.
-- Licencia no declarada: no se puede asumir uso comercial sin verificar la licencia de los modelos base (Qwen3 suele ser Apache 2.0, pero los derivados pueden imponer restricciones adicionales).
-- Idiomas no documentados: se desconoce la cobertura multilingüe efectiva tras la fusión.
-- Longitud de contexto no confirmada: aunque Qwen3-0.6B soporta contextos relativamente amplios, la fusión puede alterar el comportamiento en secuencias largas.
-- Riesgo de alucinación: inherente a modelos de 0,6 B, especialmente en razonamiento complejo y código de producción.
-- Sesgos: no evaluados; al heredar de Qwen3 y de destilados de razonamiento, puede reproducir sesgos de los datasets originales.
-- Cero descargas y cero likes: no hay validación comunitaria; el modelo debe tratarse como experimental.
-- Tool calling y comportamiento agéntico no verificados: no se debe asumir soporte fiable sin pruebas propias.
-- Fecha de creación futura en los metadatos (2026-11-24): conviene verificar la integridad del repositorio antes de confiar en él.
+- Licencia no declarada: no se puede asumir uso comercial sin verificar la licencia de los modelos base (Qwen3-0.6B es Apache 2.0, pero los derivados no la confirman).
+- Idiomas: solo se declara inglés; el rendimiento en castellano no está validado y probablemente sea limitado.
+- Tamaño reducido: con 0,6B de parámetros, la profundidad de razonamiento y la precisión en código complejo son inferiores a modelos de 7B o más; riesgo elevado de alucinación en problemas largos.
+- Fusión sin evaluación: no hay benchmarks que confirmen que el merge SLERP mejora a cada componente por separado; puede haber degradación de capacidades tras la interpolación.
+- Información escasa: la model card no documenta contexto máximo, formato de prompt, ni datos de entrenamiento detallados, lo que dificulta su uso en producción.
+- Riesgo de sesgos: no evaluados por el autor; al heredar de Qwen3 y de datasets de código y competición, puede reproducir sesgos presentes en esos corpus.
+- Sin garantías de soporte: modelo con 0 descargas iniciales y 0 likes; no hay comunidad ni mantenimiento documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/11-47/Qwen3-0.6B-Sushi-OpenR1-SLERP
+- Hugging Face: https://huggingface.co/11-47/Qwen3-0.6B-Sushi-OpenR1-SLERP
 - Modelo base 1: https://huggingface.co/kazako5er/Qwen3-0.6B-Sushi-Code-Expert
 - Modelo base 2: https://huggingface.co/90dkn0ws/OpenR1-Distill-0.6B
-- Familia Qwen3 (referencia de arquitectura): https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio OpenR1 (referencia del destilado): https://github.com/huggingface/open-r1
+- Dataset rStar-Coder: https://huggingface.co/datasets/microsoft/rStar-Coder
+- Dataset codeforces-cots: https://huggingface.co/datasets/open-r1/codeforces-cots
+- Dataset OpenCodeReasoning: https://huggingface.co/datasets/nvidia/OpenCodeReasoning
+- Dataset Mixture-of-Thoughts: https://huggingface.co/datasets/open-r1/Mixture-of-Thoughts

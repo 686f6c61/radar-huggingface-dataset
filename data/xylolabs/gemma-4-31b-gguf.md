@@ -2,113 +2,105 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-31B-GGUF es una distribución de pesos cuantizados en formato GGUF del modelo google/gemma-4-31B, preparada por Xylolabs para su uso con llama.cpp. El modelo base es un transformer de 30.697.345.596 parámetros (aproximadamente 30,7 mil millones) desarrollado por Google, y esta versión GGUF omite la torre de visión del modelo original, por lo que se orienta exclusivamente a generación de texto.
+Gemma-4-31B-GGUF es una distribucion de pesos cuantizados en formato GGUF del modelo google/gemma-4-31B, publicada por Xylolabs para su uso con llama.cpp. El paquete incluye siete niveles de cuantizacion (desde Q8_0 hasta Q3_K_M) generados con una matriz de importancia (imatrix), lo que permite ejecutar un modelo de aproximadamente 30.700 millones de parametros en hardware de consumo y estaciones de trabajo. La torre de vision del modelo original se ha omitido, por lo que esta distribucion es exclusivamente de texto.
 
-El repositorio ofrece ocho variantes de cuantización (desde Q8_0 de 32,64 GB hasta Q3_K_M de 15,29 GB), además de una importance matrix (imatrix) de 27,56 MB que se emplea para mejorar la calidad de las cuantizaciones de menor precisión. La model card incluye una tabla comparativa de precisión frente a los pesos BF16, medida mediante divergencia KL sobre WikiText-2 y texto retenido, así como comparaciones con cuantizaciones de terceros como mradermacher, ggml-org y axteam.
+La relevancia de esta ficha radica en que ofrece una via practica para desplegar un modelo de la familia Gemma 4 de 31B en GPUs de 24 GB mediante cuantizaciones de 3 y 4 bits, con datos de divergencia KL y acuerdo top-1 frente a los pesos BF16 publicados por el autor. El repositorio ocupa 148,2 GB e incluye el fichero imatrix y graficas de precision.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~31B parámetros en hardware de consumo (una RTX 4090 de 24 GB puede correr la variante Q3_K_M con contexto de 32K) manteniendo una fidelidad alta respecto a BF16: Q8_0 alcanza un 98,6 % de coincidencia top-1 con los pesos originales. La licencia Apache 2.0 facilita su uso comercial, aunque conviene revisar las condiciones del modelo base.
+La licencia declarada es Apache 2.0 y los idiomas indicados en la model card son ingles y coreano. El modelo base es google/gemma-4-31B, con 30.697.345.596 parametros segun los datos de safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base google/gemma-4-31B); pesos en formato GGUF para llama.cpp |
-| Parametros totales | 30.697.345.596 (~30,7B) |
+| Arquitectura | Transformer (modelo base google/gemma-4-31B); pesos GGUF para llama.cpp |
+| Parametros totales | 30.697.345.596 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32K (según la guía de hardware de la model card) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M; incluye imatrix |
+| Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M (con imatrix) |
 | Idiomas soportados | en, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors como formato del modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es google/gemma-4-31B, un transformer de aproximadamente 30,7 mil millones de parámetros. Esta distribución GGUF conserva únicamente los pesos de texto y omite explícitamente la torre de visión del modelo original, según indica la model card. No se proporcionan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
+Esta distribucion no entrena un modelo nuevo: cuantiza los pesos del modelo base google/gemma-4-31B, un transformer de aproximadamente 30.700 millones de parametros. La model card no detalla la arquitectura interna del modelo base (numero de capas, dimension oculta, atencion, etc.), por lo que esos datos deben consultarse en la ficha del modelo original. La innovacion tecnica de este repositorio es el proceso de cuantizacion: se ha generado una matriz de importancia (imatrix) de 27,56 MB y se han producido siete variantes GGUF que van desde 32,64 GB (Q8_0) hasta 15,29 GB (Q3_K_M).
 
-La innovación técnica principal de esta distribución es el proceso de cuantización con importance matrix (imatrix), generada el 2026-11-29 y utilizada para calibrar las cuantizaciones de baja precisión. La model card documenta la fidelidad de cada variante mediante divergencia KL y coincidencia top-1 frente a los pesos BF16, lo que permite elegir el nivel de cuantización según el equilibrio deseado entre tamaño y calidad. Se requiere llama.cpp build b8730 o superior para ejecutar los ficheros.
+El autor publica metricas de fidelidad frente a los pesos BF16 del propio modelo en formato GGUF, promediando WikiText-2 y texto reservado. No se aportan datos sobre el dataset de entrenamiento del modelo base, numero de tokens, ni si hubo RLHF o DPO; esa informacion no esta disponible en la model card de esta distribucion. La torre de vision del modelo original se ha omitido deliberadamente, por lo que la cuantizacion es solo de texto.
 
 ## Capacidades
 
-- Generación de texto en inglés y coreano (idiomas declarados en la model card).
-- Razonamiento y respuesta a instrucciones heredados del modelo base gemma-4-31B.
-- Ejecución local mediante llama.cpp en CPU, GPU o modo híbrido.
-- Compatible con endpoints (tag endpoints_compatible), lo que permite servir el modelo mediante infraestructura compatible con llama.cpp.
-- No incluye capacidades de visión: la torre de visión fue omitida en esta distribución.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües adicionales más allá de en y ko: no disponible.
+- Generacion de texto en ingles y coreano, segun los idiomas declarados en la model card.
+- Ejecucion local mediante llama.cpp (version b8730 o superior), con soporte de GPU via GGML_CUDA.
+- Siete niveles de cuantizacion que permiten ajustar el equilibrio entre calidad y memoria.
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio de generacion de texto.
+- Capacidades del modelo base google/gemma-4-31B (razonamiento, codigo, matematicas, tool calling, etc.): no detalladas en esta model card; deben consultarse en la ficha del modelo original.
+- Vision: no soportada en esta distribucion (torre de vision omitida).
+- No se documentan capacidades de agentes, multi-step reasoning ni modo thinking en esta model card.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo con GPU de consumo: usar Q3_K_M (15,3 GB) en una RTX 4090 o RTX 3090 de 24 GB con contexto de 32K para asistentes de texto privados sin conexión a servicios en la nube.
-- Servicio de generación de texto en servidor único: con una H100 de 80 GB o una H200 de 141 GB se puede cargar Q8_0 (32,6 GB) y atender peticiones concurrentes con la máxima fidelidad respecto a BF16.
-- Prototipado y evaluación de pipelines: la disponibilidad de ocho niveles de cuantización permite medir el impacto de la precisión en la calidad de salida antes de fijar una variante para producción.
-- Procesamiento de documentos largos en inglés o coreano: la ventana de 32K permite resumir o extraer información de contratos, informes o hilos de conversación extensos.
-- Entornos con memoria unificada (Mac Studio M5 Max/Ultra, DGX Spark): ejecutar Q8_0 en 128 GB o más de memoria unificada para desarrollo y pruebas sin GPU dedicada.
-- Generación de texto en pipelines de CI o herramientas CLI: integración mediante llama-completion en scripts de automatización, pruebas de regresión o generación de documentación técnica.
-- Investigación sobre cuantización: el repositorio incluye imatrix y tablas de divergencia KL que sirven como referencia para estudiar el efecto de distintas estrategias de cuantización (propias frente a mradermacher, ggml-org y axteam).
+- Despliegue local en GPU de consumo: con la variante Q3_K_M (15,3 GB) el modelo cabe en una RTX 4090 o RTX 3090 de 24 GB con contexto de 32K, segun la tabla de hardware del autor, lo que permite ejecutar un modelo de 31B en una sola GPU consumer.
+- Estaciones de trabajo con 32 GB: la RTX 5090 puede cargar Q5_K_M (21,8 GB) manteniendo 32K de contexto, adecuado para generacion de texto de alta calidad en local.
+- Servidores de una sola GPU: con una H100 de 80 GB o una H200 de 141 GB se puede cargar Q8_0 (32,6 GB), la variante de mayor fidelidad, para tareas que requieran maxima calidad.
+- Equipos Apple Silicon: Mac Studio M5 Max y M5 Ultra con memoria unificada de 128 GB o superior pueden ejecutar Q8_0 con 32K de contexto, util para desarrollo y prototipado sin GPU dedicada.
+- Pipelines de generacion de texto en produccion: la variante Q4_K_M (18,7 GB) ofrece un acuerdo top-1 del 94,775% en WikiText-2 y 95,098% en texto reservado, un compromiso razonable entre tamano y fidelidad para servicios de generacion.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye BENCHMARKS.md con comparativas frente a otras cuantizaciones, util para equipos que necesiten elegir el nivel de cuantizacion segun su presupuesto de memoria.
+- Aplicaciones en ingles y coreano: al ser los idiomas declarados, es adecuado para asistentes o generacion de contenido en esos idiomas, no para otros sin validacion previa.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Sí incluye métricas de fidelidad de cuantización frente a BF16:
+Metricas de fidelidad frente a los pesos BF16 publicadas por el autor (promedio de WikiText-2 y texto reservado):
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Held-out KL | Top-1 | Answer check |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Texto reservado KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|
-| BF16 | 61,413 GB | — | — | — | — | 5/7 |
-| Q8_0 | 32,636 GB | 0,001502 | 98,647 % | 0,001466 | 98,843 % | 5/7 |
-| Q6_K | 25,201 GB | 0,003033 | 97,765 % | 0,003066 | 98,078 % | 5/7 |
-| Q5_K_M | 21,846 GB | 0,005631 | 97,078 % | 0,006455 | 96,941 % | 5/7 |
-| Q4_K_M | 18,687 GB | 0,017493 | 94,775 % | 0,017948 | 95,098 % | 5/7 |
-| IQ4_XS | 16,736 GB | 0,023972 | 93,588 % | 0,030353 | 93,333 % | 5/7 |
-| Q3_K_M | 15,287 GB | 0,065676 | 90,039 % | 0,075044 | 90,020 % | 5/7 |
+| Q8_0 | 32,636 GB | 0,001502 | 98,647% | 0,001466 | 98,843% | 5/7 |
+| Q6_K | 25,201 GB | 0,003033 | 97,765% | 0,003066 | 98,078% | 5/7 |
+| Q5_K_M | 21,846 GB | 0,005631 | 97,078% | 0,006455 | 96,941% | 5/7 |
+| Q4_K_M | 18,687 GB | 0,017493 | 94,775% | 0,017948 | 95,098% | 5/7 |
+| Q4_K_S | 17,763 GB | 0,020118 | 94,647% | 0,021706 | 94,529% | 5/7 |
+| IQ4_XS | 16,736 GB | 0,023972 | 93,588% | 0,030353 | 93,333% | 5/7 |
+| Q3_K_M | 15,287 GB | 0,065676 | 90,039% | 0,075044 | 90,020% | 5/7 |
 
-Comparación con cuantizaciones de terceros (extracto):
-
-| Origen | Cuantizacion | WikiText-2 KL | Top-1 | Answer check |
-|---|---|---:|---:|---:|
-| mradermacher | Q8_0 | 0,001502 | 98,647 % | 5/7 |
-| mradermacher | Q4_K_M | 0,032388 | 93,157 % | 5/7 |
-| mradermacher | Q3_K_M | 0,115788 | 87,990 % | 4/7 |
-| mradermacher | Q2_K | 1,463573 | 57,520 % | 4/7 |
-| axteam | Q4_K_M | 0,032388 | 93,157 % | 5/7 |
-
-Las cuantizaciones propias de Xylolabs con imatrix muestran menor divergencia KL que las de mradermacher en los mismos niveles (por ejemplo, Q4_K_M: 0,017493 frente a 0,032388). La variante Q2_K de mradermacher degrada gravemente la calidad (top-1 del 57,5 %), por lo que no se recomienda.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; las metricas anteriores miden unicamente la fidelidad de la cuantizacion respecto a BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 15,3 GB (Q3_K_M), 16,7 GB (IQ4_XS), 18,7 GB (Q4_K_M), 21,8 GB (Q5_K_M), 25,2 GB (Q6_K), 32,6 GB (Q8_0); hay que sumar la memoria para el contexto KV.
-- GPU recomendadas según la model card: RTX 4090/3090 (24 GB) con Q3_K_M y 32K de contexto; RTX 5090 (32 GB) con Q5_K_M; RTX 6000 Ada o 2×24 GB con Q8_0; H100 (80 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con Q8_0.
-- Cabe en GPU de consumo: sí, la RTX 4090/3090 puede ejecutar Q3_K_M con 32K de contexto; la RTX 5090 puede con Q5_K_M.
-- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256/512 GB) pueden cargar Q8_0 con 32K de contexto.
-- Opciones de despliegue: llama.cpp (build b8730 o superior), con binario llama-completion; el tag endpoints_compatible sugiere compatibilidad con servidores de inferencia basados en llama.cpp.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: desde 15,3 GB (Q3_K_M) hasta 32,6 GB (Q8_0) solo para los pesos; hay que anadir memoria para el contexto KV (32K segun la tabla del autor).
+- GPU recomendadas por el autor:
+  - RTX 4090 / RTX 3090 (24 GB): Q3_K_M, contexto 32K.
+  - RTX 5090 (32 GB): Q5_K_M, contexto 32K.
+  - RTX 6000 Ada o 2 x 24 GB (48 GB): Q8_0, contexto 32K.
+  - H100 (80 GB), H200 (141 GB), B200 (192 GB), B300 (288 GB), RTX PRO 6000 Blackwell (96 GB): Q8_0, contexto 32K.
+  - DGX Spark (128 GB unificada), Mac Studio M5 Max (128 GB) y M5 Ultra (256/512 GB): Q8_0, contexto 32K.
+- Cabe en GPU consumer: si, en RTX 4090/3090 con Q3_K_M y en RTX 5090 con Q5_K_M.
+- Opciones de despliegue: llama.cpp version b8730 o superior (compilacion con GGML_CUDA=ON); el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-31B-GGUF | ~30,7B | 32K | Apache 2.0 | GGUF (7 cuantizaciones + imatrix) | Distribución cuantizada con tabla de fidelidad KL |
-| mradermacher (gemma-4-31B) | ~30,7B | no disponible | Apache 2.0 (heredada) | GGUF (incluye Q2_K e i1-*) | Mayor divergencia KL en niveles equivalentes |
-| ggml-org (gemma-4-31B) | ~30,7B | no disponible | Apache 2.0 (heredada) | GGUF (Q8_0 en la tabla) | Solo Q8_0 documentado en la comparativa |
-| axteam (gemma-4-31B) | ~30,7B | no disponible | Apache 2.0 (heredada) | GGUF (Q8_0, Q4_K_M) | Resultados idénticos a mradermacher en Q4_K_M |
+| Xylolabs/gemma-4-31B-GGUF | 30,7B | 32K | GGUF (7 cuantizaciones) | Apache 2.0 | Hugging Face |
+| google/gemma-4-31B (modelo base) | 30,7B | no disponible en esta ficha | safetensors | Apache 2.0 (segun esta distribucion) | Hugging Face |
+| Otras cuantizaciones GGUF de gemma-4-31B | 30,7B | no disponible | GGUF | depende del autor | Hugging Face (referenciadas en BENCHMARKS.md) |
 
-No se dispone de comparación con modelos de otros proveedores del mismo tamaño en la información proporcionada.
+La model card menciona comparativas frente a "rivals" en BENCHMARKS.md, pero no se detallan en la informacion disponible. No se dispone de datos de rendimiento en tareas que permitan una comparacion cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de visión del modelo base fue omitida, por lo que no puede procesar imágenes.
-- Idiomas limitados a inglés y coreano según la model card; el rendimiento en castellano no está documentado.
-- Las cuantizaciones bajas degradan la calidad de forma notable: Q3_K_M baja al 90 % de top-1 y Q2_K (de terceros) al 57,5 %.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de veracidad en esta distribución.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0, pero conviene verificar las condiciones del modelo base google/gemma-4-31B antes de uso comercial, ya que la model card remite a los ficheros LICENSE y NOTICE.
-- Requiere llama.cpp build b8730 o superior; versiones anteriores pueden no cargar los pesos correctamente.
-- El tamaño del repositorio (148,2 GB) implica una descarga considerable si se quieren todas las variantes.
-- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad en producción sin validación.
+- Solo texto: la torre de vision del modelo original se ha omitido, por lo que no admite entradas de imagen.
+- Idiomas: solo se declaran ingles y coreano; el rendimiento en castellano u otros idiomas no esta validado.
+- Fidelidad degradada en cuantizaciones bajas: Q3_K_M cae a un acuerdo top-1 del 90,039% en WikiText-2 y 90,020% en texto reservado, con KL de 0,065676 y 0,075044 respectivamente; para produccion conviene valorar Q4_K_M o superior.
+- El "answer check" es de 5/7 en todas las variantes, incluida Q8_0, lo que sugiere que incluso la cuantizacion mas alta no reproduce exactamente el comportamiento BF16 en esa prueba.
+- Requiere llama.cpp b8730 o superior; versiones anteriores pueden no ser compatibles.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones especificas del modelo base en esta model card; deben consultarse en la ficha de google/gemma-4-31B.
+- Licencia Apache 2.0 segun la model card; conviene revisar LICENSE y NOTICE del repositorio antes de uso comercial.
+- El repositorio ocupa 148,2 GB, por lo que la descarga completa requiere espacio de almacenamiento considerable; se recomienda descargar solo el fichero necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-31B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-31B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de Xylolabs referenciado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/gemma-4-31B-GGUF/blob/main/BENCHMARKS.md
+- Repositorio de Xylolabs (assets y herramientas): https://github.com/XylolabsInc/tensix-bfp-gptq

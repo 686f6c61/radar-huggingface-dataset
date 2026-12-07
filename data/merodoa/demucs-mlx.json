@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "merodoa/demucs-mlx",
+  "slug": "merodoa-demucs-mlx",
+  "author": "merodoa",
+  "url": "https://huggingface.co/merodoa/demucs-mlx",
+  "created_at": "2026-12-07T06:45:35.000Z",
+  "updated_at": "2026-12-07T06:46:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "audio-to-audio",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "audio-to-audio",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 277732448,
+  "storage_human": "278 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

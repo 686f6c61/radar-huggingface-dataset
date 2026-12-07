@@ -2,85 +2,85 @@
 
 ## Resumen
 
-cellgemma-e4b-GGUF es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario Sandeep4235 en Hugging Face bajo licencia Apache 2.0. Por el nombre del repositorio, se trata de una conversión a GGUF de un modelo denominado "cellgemma" con variante "e4b", presumiblemente orientado a aplicaciones de biología celular y construido sobre la familia Gemma. No obstante, la model card publicada está prácticamente vacía: solo contiene el encabezado de licencia, sin descripción, sin especificaciones y sin referencias al modelo base.
+CellGemma E4B es un modelo de lenguaje especializado en biología computacional desarrollado por Google DeepMind, derivado de la familia Gemma 4. Su tarea principal es la predicción de respuesta a perturbaciones: dado un contexto de expresión génica de una célula, el modelo predice cómo cambiará su transcriptoma tras una perturbación (un knockdown por CRISPR o la aplicación de un fármaco) y devuelve una lista ordenada de genes diferencialmente expresados. Este repositorio concreto es una conversión comunitaria a formato GGUF realizada por el usuario Sandeep4235, pensada para su ejecución en llama.cpp.
 
-El repositorio no incluye información sobre arquitectura, número de parámetros, longitud de contexto, idiomas soportados ni proceso de entrenamiento. Tampoco registra descargas ni interacciones, y su fecha de creación es posterior a la de la mayoría de los modelos de referencia actuales, lo que sugiere una publicación reciente y sin validación comunitaria.
+El modelo parte de la arquitectura `gemma4` con aproximadamente 7.700 millones de parámetros (etiquetado como 8B en el Hub) y conserva un vocabulario especial de 20.256 tokens correspondientes a símbolos de genes, un elemento crítico para que la tokenización de genes coincida con la del tokenizador original de Hugging Face. No es un modelo conversacional: funciona como completación de texto en bruto siguiendo un formato de prompt muy específico.
 
-Dada la ausencia de documentación técnica, esta ficha se limita a reflejar lo que puede verificarse (formato GGUF, licencia Apache 2.0, autoría y fecha) y marca explícitamente como "no disponible" todo aquello que el autor no ha hecho público. Cualquier evaluación de capacidades o rendimiento requeriría inspeccionar los archivos del repositorio y el modelo base del que deriva.
+La relevancia de esta conversión radica en que permite ejecutar un modelo biológico especializado en hardware de consumo mediante cuantización, manteniendo la fidelidad respecto a los pesos originales en BF16. Se ofrecen tres variantes (BF16, Q8_0 y Q6_K) validadas contra la referencia, y se descarta deliberadamente una cuantización de 4 bits por pérdida de calidad estadísticamente significativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer derivado de la familia Gemma, sin confirmar) |
-| Parametros totales | no disponible (el sufijo "e4b" sugiere una variante de ~4B, sin confirmar) |
+| Arquitectura | gemma4 (transformer decoder-only, derivado de Gemma 4) |
+| Parametros totales | 7.730.531.626 (etiquetado como 8B en el Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; niveles concretos sin especificar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Longitud de contexto | no especificada formalmente; los prompts completos rondan los 4.500 tokens y la generación llega hasta 1.024 tokens (se recomienda `-c 8192`) |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K (no se incluye Q4_K_M por pérdida de calidad) |
+| Idiomas soportados | no disponibles (el modelo opera sobre símbolos de genes y texto científico, principalmente en inglés) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre "cellgemma" apunta a un ajuste fino de un modelo Gemma orientado a dominio celular o biomédico, y el sufijo "e4b" podría indicar un tamaño de aproximadamente 4 mil millones de parámetros, pero ninguno de estos extremos está confirmado por el autor.
+El modelo se basa en la arquitectura `gemma4`, un transformer decoder-only de la familia Gemma 4 de Google. La cadena de linaje es `google/gemma-4-E4B` → `google/gemma-4-E4B-it` → `google/cellgemma-e4b` → esta conversión GGUF. El dato más relevante desde el punto de vista técnico es la preservación de 20.256 tokens de símbolos de genes, que en la conversión GGUF se marcan como `USER_DEFINED` para que llama.cpp los tokenice de forma idéntica al tokenizador de Hugging Face. Sin este ajuste, una conversión estándar rompería la correspondencia de tokens génicos y degradaría las predicciones.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Al tratarse de una conversión a GGUF, es probable que el trabajo del autor se limite a la cuantización del modelo original, pero se desconoce qué herramienta se empleó y qué niveles de cuantización se generaron.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO específicas para la tarea de predicción de perturbaciones. La conversión fue validada con la build `b9073e5` de llama.cpp.
 
 ## Capacidades
 
-- Generación de texto: no confirmada explícitamente, pero esperable en un modelo derivado de Gemma.
-- Razonamiento y código: no disponible.
-- Matemáticas: no disponible.
-- Visión: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Predicción de respuesta a perturbaciones: dado un contexto de expresión génica y una perturbación (knockdown CRISPR o fármaco), devuelve una lista ordenada de genes diferencialmente expresados con prefijos `+` (up-regulated) y `-` (down-regulated).
+- Generación de listas de genes residuales ordenadas por relevancia, en formato de tokens separados por espacios.
+- Tokenización fiel de símbolos de genes gracias a los 20.256 tokens especiales preservados.
+- Completación de texto en bruto (no es un modelo de chat; debe enviarse al endpoint `/completion`, no al de chat).
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Evaluación exploratoria en local: al estar en formato GGUF, el modelo puede cargarse con llama.cpp u Ollama para una primera inspección cualitativa de sus respuestas antes de decidir si merece la pena integrarlo en un pipeline.
-- Experimentación en bioinformática: si el ajuste fino está realmente orientado a biología celular, podría emplearse para generar borradores de anotaciones o resúmenes de literatura científica, siempre con revisión humana dada la ausencia de benchmarks.
-- Prototipado rápido en estaciones de trabajo sin GPU dedicada: la cuantización GGUF permite ejecutar el modelo en CPU, lo que facilita pruebas de concepto en entornos con recursos limitados.
-- Comparación de cuantizaciones: útil para medir la degradación de calidad entre distintos niveles GGUF de un mismo modelo base, si el repositorio incluye varios archivos.
-- Filtrado previo de textos científicos: podría usarse como clasificador o generador de primeras pasadas en un sistema de triaje documental, con validación posterior por un modelo mayor.
-- Docencia y divulgación: sirve como ejemplo práctico de despliegue de modelos abiertos en local mediante herramientas estándar del ecosistema GGUF.
+- Predicción de efectos de knockdown CRISPR: el modelo recibe el contexto de expresión de una línea celular y una perturbación génica, y devuelve los genes que se espera que cambien, útil para priorizar experimentos de validación en laboratorio.
+- Selección de fármacos y análisis de mecanismo de acción: dado un compuesto como perturbación, el modelo predice la firma transcriptómica resultante, lo que permite comparar con perfiles conocidos y generar hipótesis sobre su mecanismo.
+- Priorización de dianas terapéuticas: la lista ordenada de genes diferencialmente expresados sirve para identificar candidatos antes de ensayos costosos.
+- Análisis de transcriptómica de célula única: integrado en pipelines que alimentan el prompt con datos de scRNA-seq y consumen la salida para generar vectores de expresión y log-fold-change mediante los ExpressionDecoders publicados con el modelo original.
+- Reproducción de experimentos in silico: ejecutar predicciones sobre perturbaciones ya medidas para contrastar con datos reales y evaluar la fiabilidad del modelo en un contexto biológico concreto.
+- Despliegue en entornos con recursos limitados: la variante Q6_K (6,8 GB) permite ejecutar el modelo en GPU de consumo o incluso en configuraciones con memoria ajustada, manteniendo la misma calidad medida que Q8_0 en el conjunto de evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí reporta una validación de calidad de cuantización frente a BF16 en el conjunto de evaluación del modelo:
+
+| Variante | Tamano | Calidad frente a BF16 |
+|---|---|---|
+| Q8_0 | 8,6 GB | Indistinguible de BF16 dentro del ruido entre ejecuciones |
+| Q6_K | 6,8 GB | Misma calidad medida que Q8_0 en el conjunto de evaluación |
+| BF16 | 15,5 GB | Referencia sin cuantizar |
+| Q4_K_M (no incluida) | 6,0 GB | Pérdida de −0,055 en Pearson residual, IC 95% [−0,088, −0,023] |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; si el modelo ronda los 4B parámetros, una cuantización Q4_K_M ocuparía aproximadamente 2,5-3 GB, y una Q8_0 en torno a 4,5 GB, pero son estimaciones basadas en el nombre y no en datos del autor.
-- GPU recomendadas: no disponibles. Para un modelo de ese orden de magnitud bastaría una RTX 3060 de 12 GB o superior, pero no está confirmado.
-- Compatibilidad con GPU de consumo: probable si se confirma el tamaño ~4B, sin garantía.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el tamaño de archivo es un límite inferior; hay que sumar la caché KV y los buffers de cómputo, que crecen con la longitud de contexto. Con `-c 8192` y prompts de ~4.500 tokens más hasta 1.024 de generación, conviene reservar margen adicional.
+- Q6_K (6,8 GB): apta para GPU de consumo con 8-12 GB de VRAM.
+- Q8_0 (8,6 GB): requiere 12 GB o más de VRAM para comodidad.
+- BF16 (15,5 GB): requiere 24 GB o más (por ejemplo, RTX 3090/4090, A100, H100) o descarga parcial a CPU.
+- Despliegue: llama.cpp mediante `llama-server` (validado con build `b9073e5`), con `-ngl 99` para descargar todas las capas en GPU.
+- No se dispone de datos de latencia o throughput medidos en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| cellgemma-e4b-GGUF (Sandeep4235) | no disponible | no disponible | Apache 2.0 | GGUF | Hugging Face |
-| Gemma 2 2B / 9B (Google) | 2B / 9B | 8K | Gemma Terms | safetensors, GGUF | Hugging Face, Kaggle |
-| BioMistral 7B | 7B | 2K-4K | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Meditron 7B | 7B | 4K | Llama 2 License | safetensors | Hugging Face |
-
-La comparación es aproximada: no se dispone de datos verificables sobre cellgemma-e4b que permitan contrastar parámetros, contexto o rendimiento con estas alternativas.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (predicción de respuesta a perturbaciones biológicas) con parámetros, contexto o licencia contrastables.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay información sobre el modelo base, el proceso de cuantización ni los niveles incluidos, lo que impide evaluar su idoneidad para producción.
-- Riesgo elevado de alucinación: sin benchmarks ni documentación de alineación, no puede descartarse un comportamiento generativo poco fiable, especialmente en dominios científicos.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible anticipar sesgos lingüísticos, culturales o de dominio.
-- Idiomas no confirmados: se desconoce si el modelo mantiene el multilingüismo de la familia Gemma o si el ajuste fino lo ha reducido.
-- Licencia Apache 2.0 declarada, pero sin confirmación de que los pesos derivados respeten las condiciones del modelo original (Gemma tiene sus propios términos de uso).
-- Sin validación comunitaria: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de pruebas independientes.
-- No apto para decisiones clínicas o biológicas sin supervisión experta.
+- No es un modelo de chat: debe enviarse un prompt en bruto al endpoint `/completion` con el formato exacto (preamble, perturbación, `Source:`, `Mean Global prediction:`, `Target:`); las interfaces de chat que aplican plantillas pueden romper el formato.
+- No incluir `<bos>` en el prompt, ya que llama.cpp lo añade automáticamente y el modelo vería dos.
+- La salida es una lista de genes ordenada; para obtener vectores de expresión y log-fold-change hay que usar los ExpressionDecoders, células control y archivos `mean_delta_global.json` del modelo original.
+- La cuantización Q4_K_M no se incluye por pérdida de calidad estadísticamente significativa; no se recomienda generarla para uso en producción.
+- Es una conversión comunitaria, no un lanzamiento oficial de Google DeepMind; la fidelidad depende de la build de llama.cpp utilizada.
+- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible; al ser un modelo biológico especializado, las predicciones deben validarse experimentalmente.
+- Licencia Apache-2.0, que permite uso comercial, pero conviene revisar los términos del modelo base `google/cellgemma-e4b` y de la familia Gemma de Google.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Repositorio GGUF: https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF
+- Modelo original: https://huggingface.co/google/cellgemma-e4b
+- Licencia Apache-2.0 de Gemma: https://ai.google.dev/gemma/apache_2
+- llama.cpp: https://github.com/ggml-org/llama.cpp

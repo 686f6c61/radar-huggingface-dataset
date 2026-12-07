@@ -5,7 +5,7 @@
   "author": "abhimanyu12",
   "url": "https://huggingface.co/abhimanyu12/cellgemma-pairing-qc",
   "created_at": "2026-12-03T09:22:56.000Z",
-  "updated_at": "2026-12-04T19:40:15.000Z",
+  "updated_at": "2026-12-06T10:39:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

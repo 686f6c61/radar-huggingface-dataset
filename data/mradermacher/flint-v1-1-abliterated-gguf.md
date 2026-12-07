@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Flint-v1.1-abliterated-GGUF es una cuantización estática en formato GGUF del modelo Flint-v1.1-abliterated, publicado por el usuario mradermacher a partir del repositorio original de orcarouter. Se trata de un modelo conversacional de aproximadamente 39.800 millones de parámetros (39.785.287.456 según los pesos en safetensors del modelo base), empaquetado en múltiples niveles de cuantización para facilitar su despliegue en hardware con recursos limitados mediante llama.cpp y herramientas compatibles.
+Flint-v1.1-abliterated-GGUF es la distribucion en formato GGUF del modelo Flint-v1.1-abliterated, una variante "abliterated" (sin censura) del modelo Flint v1.1 desarrollado por orcarouter. La version GGUF la publica mradermacher, un conocido cuantizador de la comunidad de Hugging Face que produce versiones optimizadas de modelos para su uso en hardware de consumo. El modelo base es un transformer de tipo mezcla de expertos (MoE) con aproximadamente 39.785 millones de parametros totales, orientado a razonamiento, generacion de codigo, uso agentico y conversacion.
 
-El término "abliterated" indica que el modelo ha sido sometido a una técnica de ablación de direcciones de rechazo en el espacio de activaciones, orientada a reducir las negativas del modelo ante determinadas peticiones. Esta ficha describe únicamente el artefacto GGUF publicado; la información sobre el entrenamiento original, la composición del dataset y los detalles de la abliteración no está disponible en la información proporcionada.
+La relevancia de esta ficha radica en que combina tres caracteristicas poco habituales en un mismo paquete: arquitectura MoE, licencia Apache 2.0 (permisiva para uso comercial) y una modificacion "abliterated" que elimina los mecanismos de rechazo del modelo original. Esta ultima caracteristica lo hace especialmente interesante para investigacion de seguridad (red teaming) y para aplicaciones que requieren respuestas sin filtros editoriales, pero tambien conlleva riesgos importantes que se detallan en la seccion de limitaciones.
 
-La relevancia de este repositorio es práctica: ofrece el modelo en una batería amplia de cuantizaciones (desde Q2_K hasta Q8_0, pasando por IQ4_XS y Q4_K_M) con un tamaño de repositorio de 169,5 GB, lo que permite elegir el equilibrio entre calidad y consumo de memoria según el hardware disponible. La licencia no está especificada en la información disponible, lo que supone una advertencia importante para uso comercial.
+El modelo declara soporte para ingles y chino, y se distribuye en once cuantizaciones GGUF que van desde Q2_K (14,8 GB) hasta Q8_0 (42,5 GB), lo que permite desplegarlo en un rango amplio de hardware, desde GPUs de consumo con 16-24 GB de VRAM hasta estaciones de trabajo con multiples aceleradores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, segun el formato de pesos; no confirmado) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) |
 | Parametros totales | 39.785.287.456 (~39,8 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas); versiones con imatrix en repo i1-GGUF |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (tambien disponible el modelo base en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la documentación proporcionada. El dato de parámetros totales (39.785.287.456) procede de los pesos en safetensors del modelo original, y el artefacto aquí descrito es una conversión a GGUF con cuantización estática (metadatos `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), lo que confirma que la conversión se realizó desde pesos en formato Hugging Face.
+El modelo emplea una arquitectura de transformer con mezcla de expertos (MoE), segun los tags declarados en la model card. Los parametros totales ascienden a 39.785.287.456, aunque no se especifica cuantos estan activos por token ni el numero de expertos ni la estrategia de enrutamiento. Tampoco se detalla la longitud de contexto nativa ni la composicion del dataset de entrenamiento.
 
-El sufijo "abliterated" sugiere que el modelo base ha pasado por un proceso de ablación de direcciones de rechazo, una técnica que modifica las activaciones internas para reducir la tendencia del modelo a negarse a responder. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La informacion disponible no incluye datos sobre el numero de tokens de entrenamiento, la mezcla de datos, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La variante "abliterated" implica que se ha aplicado una tecnica de ablacion de direcciones de activacion para eliminar el comportamiento de rechazo, un procedimiento habitual en la comunidad de modelos sin censura que modifica los pesos para suprimir la direccion latente asociada a las negativas del modelo. No se documenta el metodo exacto ni el grado de ablacion aplicado. El autor original del modelo base es orcarouter, y mradermacher se limita a producir las cuantizaciones estaticas y ponderadas (imatrix).
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` del repositorio indica un uso orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que el artefacto puede servirse mediante infraestructura de endpoints compatible con el formato GGUF.
-- Reducción de rechazos: por el proceso de abliteración, se espera una menor tasa de negativas ante peticiones que el modelo original rechazaría; no se documenta el alcance exacto de este efecto.
-- Razonamiento y código: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional multi-turno, con soporte declarado para dialogos.
+- Razonamiento (tag "reasoning"), presumiblemente con cadenas de pensamiento o modo de razonamiento extendido, aunque no se detalla el mecanismo.
+- Generacion de codigo (tag "coding"), orientada a tareas de programacion y posiblemente completado y explicacion de codigo.
+- Capacidades agenticas (tag "agentic"), lo que sugiere soporte para planificacion multi-paso y uso de herramientas, aunque no se confirma tool calling explicito.
+- Multilingue limitado a ingles y chino.
+- Modo sin censura (abliterated/uncensored): el modelo no aplica los rechazos tipicos de los modelos alineados, lo que lo hace adecuado para red teaming y generacion de contenido sin filtros.
+- No se declaran capacidades de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de ~40B en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M o IQ4_XS, el modelo puede ejecutarse con llama.cpp en equipos con 24-32 GB de VRAM o con memoria unificada, sin depender de servicios en la nube.
-- Experimentación en investigación sobre alineación y rechazo: la variante abliterated permite estudiar cómo cambia el comportamiento del modelo al eliminar direcciones de rechazo, comparándolo con el modelo original.
-- Prototipado de asistentes conversacionales: el tag `conversational` y la amplia gama de cuantizaciones permiten iterar rápidamente en entornos de desarrollo con recursos modestos.
-- Servido en infraestructura de endpoints: la etiqueta `endpoints_compatible` facilita integrar el modelo en plataformas de inferencia que aceptan GGUF, útil para pruebas de concepto internas.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye desde Q2_K hasta Q8_0, lo que permite medir la degradación de calidad por nivel de cuantización en tareas concretas del equipo.
-- Fine-tuning o destilación sobre el modelo base: los pesos originales en safetensors del repositorio de orcarouter permiten partir del modelo sin cuantizar para adaptaciones posteriores, usando el GGUF solo para validación.
+- Investigacion de seguridad y red teaming: el caracter abliterated permite probar la robustez de sistemas de moderacion y estudiar como responde un modelo sin alineacion ante prompts adversarios, lo que resulta util para disenar defensas y filtros en produccion.
+- Generacion de codigo en pipelines internos: con cuantizaciones Q4_K_M (24,3 GB) o Q5_K_M (28,4 GB) puede desplegarse en estaciones de trabajo con una sola GPU de 24-32 GB para autocompletado, generacion de tests y refactorizacion, gracias a su orientacion explicita a coding.
+- Asistentes conversacionales sin filtros editoriales: para aplicaciones de escritura creativa, guiones o narrativa que requieren respuestas sin las restricciones tipicas de los modelos alineados, el modo abliterated evita rechazos innecesarios.
+- Agentes autonomos de investigacion: el tag agentic sugiere capacidad para descomponer tareas y ejecutar pasos multiples; puede integrarse en flujos de recopilacion y sintesis de informacion, aunque requiere validacion externa por el riesgo de alucinacion.
+- Despliegue en hardware de consumo: las cuantizaciones Q2_K (14,8 GB) y Q3_K_M (19,2 GB) caben en GPUs de 16-24 GB, lo que permite ejecutar un MoE de ~40B en equipos domesticos con llama.cpp u Ollama para experimentacion y prototipado.
+- Analisis de documentos en ingles y chino: con contexto suficiente (no documentado) podria emplearse para resumen y extraccion de informacion en entornos bilingues, aunque la falta de datos sobre la ventana de contexto obliga a validar este uso empiricamente.
+- Generacion de datos sinteticos para entrenamiento: la ausencia de rechazos facilita la produccion de datasets diversos, incluyendo escenarios que los modelos alineados declinarian generar, siempre con supervision humana y filtros posteriores.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimación a partir del número de parámetros, no confirmada por el autor):
-  - Q2_K: en torno a 15-16 GB.
-  - Q3_K_M: en torno a 19-20 GB.
-  - Q4_K_M / IQ4_XS: en torno a 23-25 GB.
-  - Q5_K_M: en torno a 28-29 GB.
-  - Q6_K: en torno a 33-34 GB.
-  - Q8_0: en torno a 42-43 GB.
-  - x-f16: en torno a 80 GB.
-- GPU recomendadas: A100 80 GB o H100 para f16 y Q8_0; A100 40 GB, L40S o RTX 6000 Ada para Q5/Q6; RTX 4090 (24 GB) para Q4_K_M o IQ4_XS con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) con cuantizaciones Q4 o inferiores y contexto reducido; en GPUs de 16 GB solo con Q2_K y contexto muy limitado, o mediante offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF y endpoints compatibles; vLLM y TGI no soportan GGUF de forma nativa para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~14,8 GB; Q3_K_M ~19,2 GB; Q4_K_M ~24,3 GB; Q5_K_M ~28,4 GB; Q6_K ~32,8 GB; Q8_0 ~42,5 GB. A estas cifras hay que sumar el espacio para el contexto KV cache, que no se puede calcular sin conocer la longitud de contexto y la configuracion de atencion.
+- GPU recomendadas: para Q8_0 o Q6_K, una A100 80 GB o H100; para Q5_K_M/Q6_K, una RTX 4090 (24 GB) no basta sola, se requiere A6000 (48 GB) o dos GPUs de 24 GB; para Q4_K_M y Q4_K_S, una RTX 4090 o RTX 3090 de 24 GB es suficiente; para Q3_K_M y Q2_K, una RTX 4080/4070 Ti Super de 16 GB puede ser suficiente.
+- Cabe en GPU de consumo: si, en las cuantizaciones bajas (Q2_K, Q3_K_S, Q3_K_M) con GPUs de 16-24 GB, y en Q4_K_S/Q4_K_M con 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; tambien puede usarse vLLM si se convierte o se emplea el modelo base en safetensors, aunque el formato nativo de este repo es GGUF.
+- Latencia y throughput estimados: no disponible. Al ser un MoE, el throughput depende del numero de parametros activos, dato no publicado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Flint-v1.1-abliterated-GGUF (este) | ~39,8B | no disponible | no disponible | GGUF | Cuantizaciones estaticas de Q2_K a Q8_0 |
-| Flint-v1.1-abliterated (original) | ~39,8B | no disponible | no disponible | safetensors | Modelo base sin cuantizar de orcarouter |
-| Alternativas de ~40B abliterated | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Flint-v1.1-abliterated-GGUF | ~39,8B (MoE) | no disponible | Apache 2.0 | GGUF | Version sin censura, cuantizada por mradermacher |
+| Modelo base orcarouter/Flint-v1.1-abliterated | ~39,8B (MoE) | no disponible | Apache 2.0 | safetensors | Pesos completos sin cuantizar |
+| Flint v1.1 (original, no abliterated) | no disponible | no disponible | no disponible | no disponible | Version alineada del mismo modelo; no se dispone de ficha en la informacion proporcionada |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos alternativos de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos de la misma categoria en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, por lo que no se puede confirmar el uso comercial; es imprescindible consultar el repositorio original de orcarouter antes de cualquier despliegue en producción.
-- El proceso de abliteración reduce los rechazos del modelo, lo que aumenta el riesgo de generar contenido inapropiado, sesgado o dañino; no se han documentado evaluaciones de seguridad sobre esta variante.
-- Riesgo de alucinación: no cuantificado en la información disponible; como en cualquier modelo de lenguaje, se recomienda verificación humana en aplicaciones críticas.
-- La cuantización introduce degradación de calidad respecto al modelo en f16, especialmente en Q2_K y Q3_K_S; no se han publicado evaluaciones comparativas por nivel.
-- No se dispone de información sobre la longitud de contexto soportada ni sobre los idiomas cubiertos, lo que limita la planificación de casos de uso multilingües o de contexto largo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
-- El tamaño del repositorio (169,5 GB) exige espacio en disco considerable si se descargan todas las cuantizaciones; conviene descargar solo el archivo necesario.
+- El caracter abliterated elimina los mecanismos de rechazo, lo que implica que el modelo puede generar contenido danino, ilegal o eticamente problematico sin filtros; no es apto para aplicaciones de cara al publico sin una capa de moderacion externa.
+- Riesgo elevado de alucinacion, especialmente en un modelo sin alineacion y sin datos publicados de evaluacion; cualquier uso en produccion requiere verificacion factual.
+- No se documenta la longitud de contexto, lo que impide garantizar el rendimiento en tareas de contexto largo; hay que validarlo empiricamente.
+- Soporte multilingue limitado a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el modelo base ni sobre el cumplimiento normativo en jurisdicciones con restricciones sobre contenido generado.
+- Las cuantizaciones Q2_K y Q3_K_M degradan la calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
+- No se dispone de informacion sobre sesgos especificos, pero al ser un modelo abliterated es probable que los sesgos presentes en los datos de entrenamiento se manifiesten sin la atenuacion que aporta la alineacion.
+- La fecha de creacion del repositorio (2026-12-04) y la ausencia de likes y de documentacion detallada sugieren un modelo reciente y poco validado por la comunidad; conviene tratarlo con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Flint-v1.1-abliterated-GGUF
-- Modelo base original: https://huggingface.co/orcarouter/Flint-v1.1-abliterated
+- Repositorio GGUF: https://huggingface.co/mradermacher/Flint-v1.1-abliterated-GGUF
+- Modelo base: https://huggingface.co/orcarouter/Flint-v1.1-abliterated
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Flint-v1.1-abliterated-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Flint-v1.1-abliterated-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

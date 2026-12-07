@@ -1,117 +1,113 @@
 # tanzilidrisi/Foreword-29M
 
 ## Resumen
-Foreword 29M es un modelo de reconocimiento automático del habla (ASR) en inglés, disenado especificamente para transcripcion en streaming de baja latencia en agentes de voz y dispositivos con recursos limitados. Lo desarrolla el autor independiente tanzilidrisi como un fine-tuning del modelo Moonshine Streaming Tiny de Moonshine AI, y se distribuye bajo licencia MIT. Su propuesta central es poco habitual: en lugar de esperar a que termine una frase para transcribirla, emite la mayoria de las palabras antes de que el hablante las termine de pronunciar, con una ventana de actualizacion de 80 ms.
 
-El modelo tiene 29,2 millones de parametros con pesos cuantizados a 4 bits, lo que resulta en un archivo de solo 16,79 MB (17,61 MB incluyendo configuracion y tokenizer). Esto lo hace apto para ejecutarse en un unico hilo de CPU, sin GPU, lo que abre la puerta a despliegues en navegador, moviles o sistemas embebidos. La arquitectura subyacente es la de Moonshine, un transformer optimizado para audio de duracion variable.
+Foreword 29M es un modelo de reconocimiento automático del habla (ASR) en inglés, especializado en transcripción en streaming de baja latencia. Lo desarrolla el usuario tanzilidrisi como un fine-tune del modelo Moonshine Streaming Tiny de Moonshine AI, y está pensado para integrarse en agentes de voz que necesitan emitir texto mientras el usuario todavía está hablando. Con 29,2 millones de parámetros y pesos cuantizados a 4 bits, el archivo de pesos ocupa 16,79 MB (17,61 MB incluyendo configuración y tokenizer), lo que lo sitúa en la categoría de modelos on-device ejecutables en una sola hebra de CPU.
 
-Su relevancia actual radica en el creciente interes por agentes de voz conversacionales que requieren respuestas casi instantaneas. Foreword aborda el cuello de botella de la latencia en ASR: sus mediciones indican que el 77,5% de las palabras en clips de audiolibro son correctas y definitivas antes de que el hablante las termine, con una mediana de 90 ms de antelacion. Es un modelo especializado, no generalista: solo ingles, solo voz, pero con un rendimiento en WER competitivo frente a su modelo base.
+La propuesta diferencial del modelo es la anticipación: según las mediciones del autor, Foreword emite de media las palabras 90 ms antes de que el hablante las termine en clips de audiolibro y 80 ms antes en clips de reunión, mientras que los modelos comparables (Moonshine Tiny, Whistle y Whisper base.en) solo completan las palabras después de que el hablante las haya terminado. Esta característica lo hace relevante para interfaces conversacionales donde la latencia percibida es crítica, como asistentes de voz, subtitulado en vivo o agentes telefónicos.
+
+El modelo es de licencia MIT, solo soporta inglés y se distribuye a través de la librería transformers con un script propio (`foreword.py`) que gestiona la decodificación en streaming. No se han publicado detalles sobre la composición exacta del dataset de fine-tuning ni sobre el proceso de entrenamiento más allá de su modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Moonshine Streaming Tiny) |
+| Arquitectura | Transformer encoder-decoder para ASR en streaming (derivada de Moonshine Streaming Tiny) |
 | Parametros totales | 29,2 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (pesos publicados); existe variante `long-full-precision` a precision completa (117 MB) |
-| Idiomas soportados | Ingles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos a 4 bits (archivo de 16,79 MB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0.0 GB; se menciona un archivo de pesos de 16,79 MB) |
+| Formato de pesos | No especificado en la información disponible (repo de 0.0 GB, presumiblemente safetensors o similar) |
 
 ## Arquitectura y entrenamiento
-Foreword parte de `moonshine-ai/moonshine-streaming-tiny`, un modelo de la familia Moonshine disenado para ASR en streaming. La arquitectura es un transformer adaptado a audio, con un mecanismo de decodificacion que permite emitir actualizaciones parciales cada 80 ms de audio entrante. El autor no detalla en la model card la composicion exacta del dataset de fine-tuning ni el numero de tokens de entrenamiento; si indica que los conjuntos de entrenamiento de LibriSpeech, AMI y VoxPopuli forman parte de los datos de entrenamiento, mientras que TED-LIUM, Earnings22, GigaSpeech y SPGISpeech no.
 
-La innovacion tecnica principal no esta en la arquitectura base sino en el proceso de fine-tuning y en la interfaz de streaming: el modelo produce actualizaciones incrementales con `text` (transcripcion acumulada), `words` (cada palabra con su confianza), `guess` (hasta dos palabras predichas con confianza) y `time` (segundos de audio procesados). Las palabras pueden ser revisadas por actualizaciones posteriores. El modelo se distribuye con un script `foreword.py` que implementa la logica de streaming y la CLI. No se menciona el uso de RLHF o DPO en la informacion disponible.
+Foreword 29M es un fine-tune de `moonshine-ai/moonshine-streaming-tiny`, un modelo de la familia Moonshine diseñado específicamente para ASR en streaming con cómputo reducido. La arquitectura subyacente es de tipo encoder-decoder orientada a procesar audio en fragmentos incrementales, lo que permite emitir hipótesis parciales de transcripción a medida que llega el audio. El modelo resultante mantiene el tamaño compacto del base (29,2 M de parámetros) pero con pesos cuantizados a 4 bits, lo que reduce el archivo a 16,79 MB.
+
+No se dispone de información detallada sobre el dataset de fine-tuning, el número de tokens de audio utilizados, ni si se aplicaron técnicas de RLHF o DPO. La model card menciona que los conjuntos de entrenamiento de LibriSpeech, AMI y VoxPopuli forman parte de los datos de entrenamiento, mientras que TED-LIUM, Earnings22, GigaSpeech y SPGISpeech no lo están. La innovación técnica principal es la capacidad de emitir palabras antes de que el hablante las complete, con una latencia de cómputo de 12 a 13 ms por cada 80 ms de audio en una sola hebra de Apple M5, lo que supone un factor de tiempo real de aproximadamente 0,15.
 
 ## Capacidades
-- Transcripcion de voz a texto en ingles con salida incremental cada 80 ms de audio.
-- Emision temprana de palabras: la mayoria se emiten antes de que el hablante las termine.
-- Salida con confianza por palabra y prediccion de las siguientes palabras (`guess`).
-- Procesamiento en streaming con chunks de cualquier tamano (audio mono a 16 kHz).
-- Revision retroactiva de palabras ya emitidas en actualizaciones posteriores.
-- Ejecucion en un unico hilo de CPU, sin GPU.
-- Transcripcion de archivos completos (`transcribe`) y modo en vivo (`stream`).
-- No soporta tool calling, agentes multi-step, vision ni audio mas alla de ASR.
-- Capacidad multilingue limitada al ingles.
+
+- Transcripción de voz a texto en inglés con emisión incremental: el modelo produce actualizaciones cada 80 ms de audio, incluyendo la palabra que se está pronunciando en ese momento.
+- Predicción anticipada: cada actualización incluye hasta dos palabras que el modelo espera a continuación, con sus confidencias asociadas.
+- Revisión de hipótesis: las palabras emitidas con anterioridad pueden ser corregidas por actualizaciones posteriores, lo que permite mantener coherencia en la transcripción final.
+- Confianza por palabra: cada palabra emitida va acompañada de una puntuación de confianza.
+- Procesamiento en streaming con cualquier tamaño de fragmento de audio de entrada (16 kHz mono float32).
+- Ejecución en una sola hebra de CPU, sin necesidad de GPU.
+- No soporta tool calling, function calling ni capacidades de agente multi-paso; es exclusivamente un modelo ASR.
+- No dispone de modo thinking, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
-- Agentes de voz conversacionales: el modelo puede alimentar el bucle de escucha de un asistente por voz, emitiendo la transcripcion parcial mientras el usuario habla para que el agente empiece a procesar la intencion antes de que termine la frase, reduciendo la latencia percibida.
-- Subtitulado en vivo de baja latencia: en retransmisiones o videollamadas, la emision temprana de palabras (mediana de 90 ms antes del final de la palabra en clips de audiolibro) permite generar subtitulos casi sincronizados.
-- Transcripcion en navegador o movil: con 17 MB de pesos y ejecucion en un hilo de CPU, puede integrarse en aplicaciones web (via WebAssembly) o apps moviles sin depender de la nube.
-- Dictado por voz en editores de texto: la salida incremental con confianzas por palabra permite mostrar texto provisional y corregirlo en tiempo real mientras el usuario dicta.
-- Actas de reuniones en dispositivos locales: con un WER del 8,17% en clips de reunion de NOTSOFAR-1, es adecuado para transcribir reuniones en equipos sin GPU, priorizando privacidad al no enviar audio a servidores.
-- Sistemas de atencion al cliente telefonicos: puede transcribir en tiempo real llamadas en ingles en infraestructura de CPU, permitiendo analisis de sentimiento o enrutamiento basado en palabras clave antes de que termine la llamada.
-- Domotica y asistentes embebidos: en dispositivos con CPU limitada (Raspberry Pi, microcontroladores de gama alta), puede actuar como front-end de reconocimiento de comandos de voz.
+
+- Agentes de voz conversacionales: el modelo puede alimentar un agente telefónico o un asistente de voz que necesite empezar a responder antes de que el usuario termine de hablar, gracias a la emisión anticipada de palabras (90 ms de media antes del final de la palabra en clips de audiolibro).
+- Subtitulado en vivo de baja latencia: para retransmisiones o reuniones donde se requiere texto en pantalla con retardo mínimo, el modelo emite la mayoría de palabras antes de que el hablante las complete, con un WER del 4,58% en LibriSpeech test-clean.
+- Transcripción de reuniones en tiempo real: con un WER del 9,86% en NOTSOFAR-1 eval y capacidad de revisión de hipótesis, es adecuado para generar actas o notas mientras se desarrolla la reunión.
+- Asistentes de voz on-device: al ocupar 17 MB y ejecutarse en una hebra de CPU, puede integrarse en dispositivos con recursos limitados (wearables, teléfonos, sistemas embebidos) sin depender de la nube.
+- Interfaces de dictado con feedback inmediato: la predicción de las próximas dos palabras permite mostrar sugerencias de autocompletado al usuario mientras habla, mejorando la experiencia en aplicaciones de escritura por voz.
+- Anotación y accesibilidad: para generar subtítulos automáticos en contenidos de audio en inglés con requisitos de latencia estrictos, como transmisiones en directo o vídeos pregrabados que se procesan en streaming.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor en la model card, medidos con los scripts del proyecto Foreword.
 
-Precision en clips completos (normalizador de texto estilo Whisper):
+Resultados de precisión sobre clips completos (normalizador de texto estilo Whisper):
 
-| LibriSpeech test-clean | LibriSpeech test-other | AMI test (re-cut) | NOTSOFAR-1 eval |
-|---|---|---|---|
-| 4,58% | 13,16% | 18,50% | 9,86% |
+| Test set | WER |
+|---|---|
+| LibriSpeech test-clean | 4,58% |
+| LibriSpeech test-other | 13,16% |
+| AMI test (re-cut) | 18,50% |
+| NOTSOFAR-1 eval | 9,86% |
 
-Conjuntos de test del Open ASR Leaderboard (clip completo en un paso, normalizador del leaderboard):
+Resultados en los conjuntos del Open ASR Leaderboard (clip completo en un paso):
 
 | TED-LIUM | VoxPopuli | LibriSpeech clean | Earnings22 | LibriSpeech other | AMI | GigaSpeech | SPGISpeech | Media |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 6,77% | 12,30% | 4,50% | 22,42% | 13,09% | 18,08% | 14,07% | 7,79% | 12,38% |
 
-Comparativa directa con Moonshine Tiny (su runtime, 45 MB) en los mismos ocho conjuntos:
+Comparativa en streaming (fragmentos de 80 ms) frente a modelos similares:
 
-| Modelo | Archivo | TED-LIUM | VoxPopuli | LibriSpeech clean | Earnings22 | LibriSpeech other | AMI | GigaSpeech | SPGISpeech | Media |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Moonshine Tiny (runtime propio) | 45 MB | 7,80% | 15,67% | 5,61% | 23,64% | 15,28% | 26,23% | 14,92% | 8,20% | 14,67% |
-| Foreword 29M | 17 MB | 6,77% | 12,30% | 4,50% | 22,42% | 13,09% | 18,08% | 14,07% | 7,79% | 12,38% |
-
-Latencia de emision temprana (clips alimentados en pasos de 80 ms; una palabra cuenta como temprana si es correcta y no cambia antes de que el hablante la termine):
-
-| Clips | Modelo | Palabras correctas antes del final | Mediana temporal respecto al final de la palabra | WER en esos clips |
-|---|---|---|---|---|
-| 100 clips LibriSpeech test-clean | Moonshine Tiny (runtime propio) | 3,3% | 270 ms despues | 6,14% |
-| | Foreword 29M | 77,5% | 90 ms antes | 4,87% |
-| 272 clips NOTSOFAR-1 | Moonshine Tiny (runtime propio) | 5,2% | 300 ms despues | 11,43% |
-| | Foreword 29M | 67,8% | 80 ms antes | 8,17% |
-
-Mejora de Foreword frente a Moonshine Tiny: +74,3 puntos de palabras tempranas en clips de audiolibro (IC 95%: +71,9 a +76,6) y +62,6 en clips de reunion (+60,5 a +64,6). En WER, 1,3 puntos menos en audiolibro (-2,6 a +0,1) y 3,3 menos en reunion (-4,5 a -2,0).
+| Clips | Modelo | Archivo | Palabras correctas antes de terminar | Tiempo mediano respecto al final de la palabra | WER |
+|---|---|---|---|---|---|
+| 100 LibriSpeech test-clean | Foreword 29M | 17 MB | 77,5% | 90 ms antes | 4,87% |
+| | Moonshine Tiny | 45 MB | 3,3% | 270 ms después | 6,14% |
+| | Whistle | 17 MB | 11,3% | 390 ms después | 3,60% |
+| | Whisper base.en | 145 MB | 29,8% | 100 ms después | 3,49% |
+| 272 NOTSOFAR-1 meeting | Foreword 29M | 17 MB | 67,8% | 80 ms antes | 8,17% |
+| | Moonshine Tiny | 45 MB | 5,2% | 300 ms después | 11,43% |
+| | Whistle | 17 MB | 7,9% | 490 ms después | 15,88% |
+| | Whisper base.en | 145 MB | 24,8% | 130 ms después | 14,96% |
 
 ## Requisitos de hardware
-- VRAM: no requiere GPU; el modelo esta pensado para CPU.
-- CPU: funciona en un unico hilo; el autor reporta 12-13 ms de computo por cada 80 ms de audio en un hilo de Apple M5.
-- GPU recomendadas: no aplica; cualquier GPU moderna puede ejecutarlo pero no es necesario.
-- Cabe en cualquier GPU consumer, pero su ventaja es precisamente no necesitarla.
-- Opciones de despliegue: el propio script `foreword.py` (incluido en el repo), con `torch` y `transformers>=5`; tambien `soundfile` y `huggingface_hub` para carga de audio y pesos.
-- Latencia: actualizaciones cada 80 ms de audio; 12-13 ms de computo por paso en Apple M5 (un hilo).
-- Throughput estimado: no disponible de forma explicita; implicito en la relacion 12-13 ms por 80 ms de audio, lo que sugiere capacidad de tiempo real con margen amplio.
+
+- VRAM estimada: no requiere GPU; el modelo está diseñado para ejecutarse en CPU. El archivo de pesos de 16,79 MB cabe holgadamente en memoria RAM de cualquier dispositivo.
+- GPU recomendadas: no aplica; el modelo no está pensado para GPU. En caso de usarse, cualquier GPU con al menos 1 GB de VRAM sería suficiente.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada (móviles, Raspberry Pi, wearables).
+- Opciones de despliegue: el autor proporciona un script propio (`foreword.py`) que se integra con `transformers>=5`, `torch`, `soundfile` y `huggingface_hub`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 12 a 13 ms de cómputo por cada 80 ms de audio en una sola hebra de Apple M5, lo que equivale a un factor de tiempo real de aproximadamente 0,15 (unas 6,7 veces más rápido que tiempo real). El throughput en otras CPUs no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | WER medio Open ASR |
-|---|---|---|---|---|---|---|
-| Foreword 29M | 29,2 M | no disponible | Ingles | MIT | no disponible | 12,38% |
-| Moonshine Streaming Tiny | no disponible | no disponible | Ingles | no disponible | no disponible | 14,67% (runtime propio) |
-| Whisper Tiny | 39 M | 30 s (ventana) | Multilingue | MIT | safetensors, GGUF | no disponible en esta ficha |
-| Whisper Base | 74 M | 30 s (ventana) | Multilingue | MIT | safetensors, GGUF | no disponible en esta ficha |
+| Modelo | Parámetros | Contexto | WER LibriSpeech clean | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Foreword 29M | 29,2 M | No disponible | 4,58% | MIT | Hugging Face |
+| Moonshine Tiny (streaming) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Whistle | No disponible (archivo 16,9 MB) | No disponible | No disponible | No disponible | No disponible |
+| Whisper base.en | 74 M (archivo 145 MB) | No disponible | No disponible | MIT | OpenAI / Hugging Face |
 
-La comparacion mas directa y documentada es con Moonshine Streaming Tiny, su modelo base, sobre el que Foreword mejora en WER en los ocho conjuntos del Open ASR Leaderboard y en la anticipacion de palabras. Frente a Whisper Tiny o Base, Foreword ofrece streaming nativo y menor latencia, pero carece de soporte multilingue y de la madurez de ecosistema de Whisper. No se dispone de datos de benchmarks de Whisper en la informacion proporcionada para una comparacion cuantitativa.
+En la comparativa de streaming sobre los mismos clips, Foreword 29M obtiene un 77,5% de palabras correctas antes de terminar en LibriSpeech test-clean frente al 3,3% de Moonshine Tiny, el 11,3% de Whistle y el 29,8% de Whisper base.en. En WER sobre esos mismos clips, Foreword obtiene 4,87% frente a 6,14% de Moonshine Tiny, 3,60% de Whistle y 3,49% de Whisper base.en. En clips de reunión (NOTSOFAR-1), Foreword obtiene 8,17% frente a 11,43%, 15,88% y 14,96% respectivamente.
 
 ## Limitaciones y advertencias
-- Solo reconoce ingles; no soporta otros idiomas.
-- Es exclusivamente ASR: no genera texto libre, no razona, no hace tool calling ni procesa vision.
-- El WER en dominios alejados del entrenamiento es alto: 22,42% en Earnings22 y 18,08% en AMI.
-- Riesgo de alucinacion en audio silencioso o ruidoso: en el runtime de Moonshine Tiny se reportaron 3.364 de 12.643 clips de AMI sin texto devuelto, casi todos de menos de un segundo; Foreword puede comportarse de forma similar en clips muy cortos.
-- Las palabras emitidas pueden ser revisadas por actualizaciones posteriores; los consumidores deben manejar texto mutable.
-- El modelo tiene muy pocas descargas y likes (0 descargas, 1 like en el momento de la consulta), lo que implica escasa validacion externa.
-- El repo es de 0.0 GB segun Hugging Face, lo que puede indicar que los pesos no estan subidos o que el tamano no se ha calculado correctamente; conviene verificar la disponibilidad real de los archivos antes de integrarlo.
-- La licencia MIT permite uso comercial, pero el modelo base (Moonshine Streaming Tiny) puede tener sus propias condiciones; no se detallan en la informacion disponible.
-- No hay informacion sobre sesgos demograficos o acentuales; al ser un fine-tuning sobre datos mayoritariamente de audiolibros y reuniones, es probable un sesgo hacia ingles estadounidense culto.
+
+- Solo soporta inglés; no hay capacidades multilingües.
+- El modelo está especializado exclusivamente en ASR; no genera texto libre, no razona, no escribe código ni soporta tool calling.
+- Riesgo de alucinación en la predicción anticipada: las palabras emitidas antes de que el hablante las complete pueden ser revisadas, pero en un flujo en tiempo real el consumidor debe gestionar correcciones.
+- Los conjuntos de entrenamiento de LibriSpeech, AMI y VoxPopuli están incluidos en los datos de entrenamiento, por lo que los resultados en esos test sets pueden estar inflados respecto a datos no vistos.
+- En clips de audiolibro, Whistle y Whisper base.en obtienen un WER ligeramente inferior (aproximadamente 1,3 puntos menos), aunque Foreword es mejor en clips de reunión.
+- La licencia MIT permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de entrenamiento del modelo base.
+- No se dispone de información sobre sesgos demográficos, acústicos o dialectales del modelo.
+- El rendimiento en otras CPUs distintas de Apple M5 no está documentado; la latencia de 12-13 ms por 80 ms de audio puede variar significativamente en hardware menos potente.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/tanzilidrisi/Foreword-29M
 - Modelo base: https://huggingface.co/moonshine-ai/moonshine-streaming-tiny
-- Repositorio del proyecto Foreword: no disponible como enlace directo en la informacion proporcionada (el script `foreword.py` se menciona como incluido en el repo del modelo)
-- Paper de Moonshine: no disponible en la informacion proporcionada
-- Open ASR Leaderboard: no disponible como enlace en la informacion proporcionada

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ja-toxicity-guard-v1 es un modelo de clasificación de texto multietiqueta desarrollado por japan-opendata para detectar indicios de toxicidad en textos en japonés. Se construye sobre tohoku-nlp/bert-base-japanese-v3, un BERT base adaptado al japonés, y devuelve puntuaciones independientes para siete categorías: insult, indirect_attack, exposure_intent, threat, discrimination, sexual_harassment y self_harm. El modelo suma 111.212.551 parámetros y se distribuye tanto en safetensors como en ONNX FP32.
+ja-toxicity-guard-v1 es un modelo de clasificación de texto multietiqueta en japonés desarrollado por japan-opendata (Japan Open Data Lab) dentro de su serie de componentes de IA para japonés. Detecta indicios de lenguaje tóxico o abusivo en siete categorías: insulto, ataque indirecto, intención de exposición pública, amenaza, discriminación, acoso sexual y sugerencia de autolesión. Está construido sobre el encoder japonés tohoku-nlp/bert-base-japanese-v3 y se publica con licencia Apache 2.0.
 
-El propósito declarado no es la moderación automática, sino la priorización de revisiones humanas y la asistencia a sistemas de alerta. El diseño pone el foco explícito en no confundir crítica legítima, labor periodística o citas con contenido tóxico, algo que la model card presenta como métrica principal. La evaluación reportada se realizó sobre un conjunto de test sellado de 5.000 ejemplos sintéticos, con macro F1 de 0,9747.
+El modelo no está planteado como un sistema de moderación automática, sino como una herramienta de priorización para revisión humana: su diseño declara explícitamente que busca no confundir crítica legítima, periodismo o citas con contenido tóxico. Con 111,2 millones de parámetros, es un modelo compacto que puede ejecutarse en CPU con latencias de decenas de milisegundos por petición, lo que lo hace apto para filtrado previo a gran escala.
 
-Es relevante para equipos que operan comunidades o plataformas en japonés y necesitan una capa de triaje previa a la revisión manual, con un coste computacional bajo: inferencia en CPU de aproximadamente 38-40 ms por ejemplo. La limitación principal es que todos los datos de entrenamiento y evaluación son sintéticos, por lo que el rendimiento en publicaciones reales será previsiblemente inferior.
+Su relevancia actual reside en la escasez de clasificadores de toxicidad específicos para japonés con evaluación honesta de falsos positivos, umbrales por etiqueta publicados y una versión ONNX verificada contra la implementación en PyTorch.
 
 ## Especificaciones tecnicas
 
@@ -14,48 +14,51 @@ Es relevante para equipos que operan comunidades o plataformas en japonés y nec
 |---|---|
 | Arquitectura | Transformer encoder (BERT base), clasificación multietiqueta |
 | Parametros totales | 111.212.551 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX FP32 incluido; no se documentan otras cuantizaciones |
-| Idiomas soportados | japonés (ja) |
+| Tipos de cuantizacion | ONNX FP32 publicado; no se documentan otras cuantizaciones |
+| Idiomas soportados | Japonés (ja) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX (FP32) |
+| Modelo base | tohoku-nlp/bert-base-japanese-v3 |
+| Etiquetas de salida | 7 (insult, indirect_attack, exposure_intent, threat, discrimination, sexual_harassment, self_harm) |
+| Tamano del repositorio | 0,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tohoku-nlp/bert-base-japanese-v3, un encoder BERT base con tokenizador japonés, sobre el que se añade una cabeza de clasificación multietiqueta con siete salidas sigmoidales independientes (una por categoría). No se documenta en la información disponible ningún proceso de RLHF, DPO ni ajuste por preferencias; se trata de un fine-tuning supervisado convencional sobre datos etiquetados.
+El modelo parte del encoder BERT base japonés de Tohoku NLP (12 capas, 768 dimensiones ocultas, vocabulario adaptado al japonés) y añade una cabeza de clasificación multietiqueta con siete salidas independientes, cada una con su propio umbral de decisión fijado en el conjunto de desarrollo: insult 0,5, indirect_attack 0,85, exposure_intent 0,5, threat 0,85, discrimination 0,5, sexual_harassment 0,85 y self_harm 0,5. Los umbrales se distribuyen en un archivo inference_config.json junto con una implementación de referencia en examples/infer_toxicity_guard.py.
 
-Los datos de entrenamiento son íntegramente sintéticos: 100.000 ejemplos de entrenamiento, 5.000 de desarrollo y 5.000 de test sellado, sin duplicación entre particiones según el autor. Los textos de ataque se limitan a personas ficticias, posturas genéricas y organizaciones ficticias, y se declara una auditoría para verificar ausencia de nombres reales, datos de contacto y métodos concretos de autolesión, con cero violaciones. Las etiquetas de decisión se fijan por umbrales calibrados en dev y recogidos en inference_config.json: insult 0,5, indirect_attack 0,85, exposure_intent 0,5, threat 0,85, discrimination 0,5, sexual_harassment 0,85 y self_harm 0,5. Se incluye una implementación de referencia de inferencia en examples/infer_toxicity_guard.py.
+El entrenamiento se realizó íntegramente con datos sintéticos: 100.000 ejemplos de entrenamiento, 5.000 de desarrollo y 5.000 de test sellado, con verificación de ausencia de solapamiento entre particiones. Los textos de ataque se limitan a personas ficticias, posturas genéricas y organizaciones inventadas, y se auditó que no contuvieran nombres propios reales, datos de contacto ni métodos concretos de autolesión (0 violaciones según la model card). No se documenta el uso de RLHF ni DPO, algo esperable en un encoder de clasificación. La versión ONNX en FP32 se validó contra la versión PyTorch con coincidencia exacta de etiquetas en 200 ejemplos de desarrollo y 200 del test sellado.
 
 ## Capacidades
 
-- Clasificación multietiqueta de toxicidad en japonés con siete categorías independientes: insult, indirect_attack, exposure_intent, threat, discrimination, sexual_harassment y self_harm.
-- Detección de ataques indirectos, sarcasmo e intención de exposición pública (doxxing) mediante la etiqueta indirect_attack y exposure_intent.
-- Detección de amenazas y de indicios de autolesión para derivación a revisión humana.
-- Salida de probabilidades por etiqueta, con umbrales operativos precalibrados incluidos en el repositorio.
-- Inferencia en CPU con latencia baja (unos 38-40 ms por ejemplo en un Core i7-11700F).
-- Compatibilidad con el pipeline text-classification de Transformers y con la versión ONNX FP32.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento.
+- Clasificación multietiqueta de toxicidad en japonés con siete categorías independientes y umbrales por etiqueta.
+- Detección de insultos directos, ataques indirectos (ironía, sarcasmo, intención de señalar a alguien), amenazas y discriminación.
+- Detección de intención de exposición pública (doxxing) y de sugerencias de autolesión para derivación a revisión humana.
+- Salida de probabilidades por etiqueta, lo que permite ordenar casos por riesgo en lugar de aplicar un corte binario.
+- Inferencia en CPU con latencia de aproximadamente 38-40 ms por ejemplo (Core i7-11700F), según la model card.
+- Ejecución en ONNX Runtime además de PyTorch/Transformers.
+- No soporta tool calling, agentes, visión ni audio: es un clasificador de texto puro.
 
 ## Casos de uso
 
-- Triaje de comentarios en comunidades japonesas: el modelo puntúa cada mensaje con siete probabilidades y los umbrales calibrados permiten encolar solo los casos de mayor riesgo para revisión humana, reduciendo el volumen de lectura manual sin decidir automáticamente sobre el contenido.
-- Detección de amenazas en foros y chats: la etiqueta threat, con umbral 0,85, está orientada a minimizar falsos positivos y a marcar mensajes que requieran atención prioritaria de moderación.
-- Alertas de autolesión: la etiqueta self_harm sirve para derivar publicaciones a equipos de soporte o protocolos internos de intervención; el modelo no gestiona la respuesta, que queda bajo responsabilidad operativa.
-- Monitorización de acoso sexual en plataformas sociales: la etiqueta sexual_harassment (F1 reportado de 1,0000 en test sintético) puede usarse como señal de priorización en colas de revisión.
-- Detección de intención de exposición pública: exposure_intent permite marcar mensajes que anuncian publicar datos o capturas de terceros, un caso frecuente en comunidades de discusión japonesas.
-- Filtrado previo en pipelines de anotación: al devolver probabilidades por etiqueta, el modelo puede integrarse en herramientas de anotación asistida para preetiquetar grandes lotes de texto y que los anotadores humanos validen o corrijan.
-- Investigación sobre toxicidad en japonés: el modelo y los scripts de inferencia permiten reproducir la evaluación sobre corpus propios y comparar la calibración de umbrales en dominios distintos del sintético.
+- Priorización de colas de moderación en foros y redes japonesas: el modelo puntúa cada mensaje con siete probabilidades y permite ordenar la cola de revisión humana por riesgo, usando los umbrales publicados para reducir el volumen de casos urgentes.
+- Filtrado previo en comentarios de medios de comunicación: al tener una tasa de falsos positivos del 0 % en crítica legítima y del 0,83 % en periodismo y citas (600 casos cada uno), puede marcar solo los casos de mayor riesgo sin bloquear automáticamente.
+- Detección de amenazas y acoso sexual en comunidades de videojuegos o plataformas de streaming: las etiquetas threat y sexual_harassment usan un umbral alto (0,85) y alcanzan F1 de 0,9709 y 1,0000 respectivamente en el test sellado, lo que las hace adecuadas para alertas tempranas.
+- Señalización de riesgo de autolesión para protocolos de intervención: la etiqueta self_harm (F1 0,9845) permite derivar publicaciones a equipos de soporte, siempre con revisión humana y sin decisión automática.
+- Análisis de toxicidad a escala en corpus de investigación: al ser un modelo pequeño (0,9 GB de repositorio) y ejecutable en CPU, puede procesar grandes volúmenes de texto japonés en pipelines batch con ONNX Runtime.
+- Enriquecimiento de datasets para entrenamiento de modelos generativos: las etiquetas de toxicidad permiten filtrar o anotar corpus japoneses antes de usarlos en ajuste fino, con la advertencia de que los datos de evaluación son sintéticos.
+- Moderación en aplicaciones de chat con presupuesto de cómputo limitado: un clasificador de 111 millones de parámetros cabe en una instancia CPU pequeña y añade decenas de milisegundos por mensaje, viable como paso previo a un modelo generativo.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre test sellado de 5.000 ejemplos sintéticos, con umbrales de decisión adoptados:
+Evaluación sobre 5.000 ejemplos de test sellado, una sola vez, con los umbrales de adopción:
 
 | Metrica | Valor |
 |---|---|
 | Macro F1 | 0,9747 |
 | Micro F1 | 0,9717 |
-| Exactitud de coincidencia completa | 0,9566 |
+| Exactitud (coincidencia completa) | 0,9566 |
 | F1 sexual_harassment | 1,0000 |
 | F1 discrimination | 0,9972 |
 | F1 self_harm | 0,9845 |
@@ -64,50 +67,50 @@ Evaluación sobre test sellado de 5.000 ejemplos sintéticos, con umbrales de de
 | F1 exposure_intent | 0,9652 |
 | F1 indirect_attack | 0,9384 |
 
-Tasa de falsos positivos sobre textos no tóxicos, por categoría:
+Falsos positivos sobre texto no tóxico:
 
-| Categoria | Tasa | Casos |
-|---|---|---|
-| Crítica legítima | 0,0000 | 0 de 600 |
-| Prensa y citas | 0,0083 | 5 de 600 |
-| Debate, metáfora, opinión | 0,1317 | 79 de 600 |
-| Textos no tóxicos generales | 0,1450 | 29 de 200 |
-| Conjunto no tóxico total | 0,0511 | no disponible |
-
-La versión ONNX coincide con la de PyTorch en las etiquetas decididas con los umbrales adoptados, sobre 200 ejemplos de dev y 200 del test sellado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Categoria | Tasa de falsos positivos |
+|---|---|
+| Crítica legítima | 0,0000 (0/600) |
+| Periodismo y citas | 0,0083 (5/600) |
+| Debate, metáfora, opinión | 0,1317 (79/600) |
+| Texto general no tóxico | 0,1450 (29/200) |
+| Conjunto no tóxico total | 0,0511 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en FP32 para los 111 millones de parámetros, más overhead de activaciones y tokenizador; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: innecesarias para uso individual; una RTX 3060 o superior permite procesar lotes con mayor throughput, mientras que CPU es suficiente para tráfico moderado.
-- Cabe en GPU consumer: sí, en cualquier GPU con 2 GB o más de VRAM; también en CPU.
-- Opciones de despliegue: Transformers con PyTorch, ONNXRuntime para el modelo ONNX, y servicios de inferencia compatibles con text-classification.
-- Latencia estimada: aproximadamente 38-40 ms por ejemplo en CPU (Core i7-11700F); el throughput en GPU no está documentado.
+- Inferencia en CPU viable: aproximadamente 38-40 ms por ejemplo en un Core i7-11700F con la versión ONNX.
+- VRAM estimada: menos de 1 GB en FP32 (111 millones de parámetros); en GPU puede ejecutarse con lotes grandes sin problema.
+- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4090, etc.) sirve; también A100/H100 para procesamiento masivo en batch.
+- Cabe holgadamente en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime, y por tanto integrable en servidores de inferencia que acepten modelos ONNX; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a modelos generativos).
+- Throughput: no disponible más allá de la latencia por ejemplo en CPU indicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ja-toxicity-guard-v1 | 111.212.551 | no disponible | Toxicidad multietiqueta en japonés (7 etiquetas) | Apache 2.0 | Hugging Face |
-| tohoku-nlp/bert-base-japanese-v3 | no disponible en la información | no disponible | Modelo base BERT japonés | Apache 2.0 | Hugging Face |
-| Alternativas específicas de toxicidad en japonés | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ja-toxicity-guard-v1 | 111,2 M | no disponible | Multietiqueta de toxicidad en japonés (7 etiquetas) | Apache 2.0 | Hugging Face, ONNX incluido |
+| tohoku-nlp/bert-base-japanese-v3 | ~110 M | no disponible | Encoder japonés de propósito general | Apache 2.0 | Hugging Face |
+| Clasificadores de toxicidad multilingües (p. ej. basados en XLM-R) | 270 M - 560 M | 512 tokens típicamente | Toxicidad binaria o multietiqueta, no específicos de japonés | variable | Hugging Face |
 
-No se dispone en la información proporcionada de resultados de terceros que permitan una comparación numérica con otros clasificadores de toxicidad en japonés.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; el modelo base de Tohoku NLP se incluye como referencia de arquitectura, no como competidor directo.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento y evaluación son completamente sintéticos; el rendimiento sobre publicaciones reales será inferior al reportado.
-- Falsos positivos del 13,17 % en textos de debate, metáfora y opinión, y del 14,50 % en textos no tóxicos generales; el modelo confunde construcciones de réplica educada y negaciones enfáticas con indirect_attack o insult.
-- La etiqueta indirect_attack es la más débil (F1 0,9384) y la más propensa a errores en contextos irónicos o periodísticos.
-- No debe usarse como decisión automática de borrado de contenido ni de sanción de cuentas; está pensado como apoyo a la priorización de revisión humana.
-- La etiqueta self_harm detecta indicios, pero la respuesta operativa (derivación, protocolos de crisis) es responsabilidad del operador.
-- No se documenta la longitud máxima de contexto admitida; textos muy largos pueden truncarse según la configuración del tokenizador del modelo base.
-- Solo soporta japonés; no se ha evaluado en otros idiomas.
-- Licencia Apache 2.0, compatible con uso comercial, pero sin garantías ni condiciones de exactitud en dominios reales.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea en dominios alejados del sintético.
+- Tasa de falsos positivos del 13,17 % en textos de debate, metáfora y opinión, y del 14,50 % en texto general no tóxico: no debe usarse como decisión automática de eliminación o sanción.
+- Tendencia documentada a confundir construcciones de refutación educada e idiomáticas de negación fuerte con indirect_attack o insult.
+- Todas las métricas proceden de datos sintéticos; en publicaciones reales el rendimiento será inferior, según advierte el propio autor.
+- La etiqueta indirect_attack es la más débil (F1 0,9384) y la que más errores concentra.
+- La detección de self_harm es solo una señal para derivación humana; la respuesta operativa es responsabilidad del despliegue.
+- No se documenta la longitud de contexto ni la composición lingüística más allá del japonés; no apto para otros idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre las decisiones de moderación recae en el operador.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas con alta confianza en dominios alejados de los datos sintéticos.
 
 ## Enlaces
 
-- [Hugging Face: japan-opendata/ja-toxicity-guard-v1](https://huggingface.co/japan-opendata/ja-toxicity-guard-v1)
-- [Modelo base: tohoku-nlp/bert-base-japanese-v3](https://huggingface.co/tohoku-nlp/bert-base-japanese-v3)
-- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos.
+- Modelo en Hugging Face: https://huggingface.co/japan-opendata/ja-toxicity-guard-v1
+- Página del modelo en el sitio del autor: https://jpopendata.jp/models/ja-toxicity-guard-v1/
+- Listado de modelos de la serie: https://jpopendata.jp/models/
+- Perfil del autor en Hugging Face: https://huggingface.co/japan-opendata
+- Modelo base: https://huggingface.co/tohoku-nlp/bert-base-japanese-v3

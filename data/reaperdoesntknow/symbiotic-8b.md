@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Symbiotic-8B es un ajuste fino del modelo Qwen3-8B publicado por el usuario reaperdoesntknow bajo la marca Convergent Intelligence LLC (Research Division). El autor lo presenta como un modelo "híbrido simbólico-transformer" que combina el backbone de Qwen3-8B con módulos simbólicos adicionales (procesadores denominados ThoughtDynamicsLNN, CrystallineProcessor, LiquidThoughtProcessor y HelicalDNAProcessor) y un buffer de memoria persistente de 2048 vectores. El objetivo declarado es el razonamiento simbólico de largo alcance, la generación de teoremas y el encadenamiento lógico con memoria entre turnos.
+Symbiotic-8B es un ajuste fino del modelo Qwen3-8B publicado por el usuario reaperdoesntknow bajo el sello Convergent Intelligence LLC: Research Division. El autor lo presenta como un "híbrido simbólico-transformer" que combina el backbone rotatorio de Qwen3-8B con módulos simbólicos adicionales y un búfer de memoria persistente de 2048 vectores, orientado a razonamiento lógico encadenado, generación de teoremas y diálogo con memoria entre turnos.
 
-El modelo tiene 8.190.735.360 parámetros según los pesos en safetensors, lo que coincide con el tamaño del Qwen3-8B base. Se distribuye en formato transformers/safetensors y está etiquetado únicamente para inglés. La licencia es AFL-3.0 (Academic Free License 3.0), una licencia permisiva con cláusulas de reciprocidad y patentes, distinta de las licencias Apache o MIT habituales en la familia Qwen.
+El modelo parte de los 8.190.735.360 parámetros del Qwen3-8B original (dato confirmado por los pesos en safetensors) y se distribuye con licencia AFL-3.0, únicamente en inglés y sin instruction tuning según reconoce el propio autor. El repositorio ocupa 43,1 GB e incluye pesos en `model.bin` y `model.safetensors`, además de un snapshot de memoria simbólica (`memory.pt`), tokens especiales propios (`<THM>`, `<PROOF>`, `<D_EPS>`) y configuración de generación.
 
-Es relevante ahora principalmente por dos motivos: por un lado, ejemplifica una tendencia de ajustes finos comunitarios sobre Qwen3-8B que añaden capas de "razonamiento simbólico" y memoria; por otro, conviene tratarlo con cautela, ya que la model card describe componentes arquitectónicos cuya implementación efectiva en los pesos publicados no está verificada y no se aportan resultados de benchmarks. Las descargas (2356) y los likes (8) indican un interés moderado pero no una validación comunitaria amplia.
+La relevancia del modelo es limitada y debe interpretarse con cautela: la model card describe componentes arquitectónicos (ThoughtDynamicsLNN, CrystallineProcessor, LiquidThoughtProcessor, HelicalDNAProcessor) y un marco teórico propio ("Discrepancy Calculus") sin evidencia publicada de benchmarks, sin paper revisado y con afirmaciones que no se pueden verificar a partir de los ficheros del repositorio. Para evaluación práctica conviene tratar el modelo como un fine-tune experimental de Qwen3-8B con tokens y memoria adicionales, no como una arquitectura híbrida validada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-8B) con módulos simbólicos adicionales declarados por el autor |
+| Arquitectura | Transformer decoder (backbone Qwen3-8B) con módulos simbólicos adicionales descritos por el autor; no verificable en los pesos |
 | Parametros totales | 8.190.735.360 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del Qwen3-8B base, no confirmada en la model card) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors y model.bin; no hay GGUF oficial) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible (heredada de Qwen3-8B, no confirmada en la model card) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors y `model.bin`; no hay GGUF oficial) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | AFL-3.0 (Academic Free License 3.0) |
-| Formato de pesos | safetensors, model.bin (PyTorch), memory.pt (snapshot de memoria simbólica) |
+| Formato de pesos | safetensors, PyTorch (`model.bin`), `memory.pt` |
 
 ## Arquitectura y entrenamiento
 
-El backbone es el transformer rotary de Qwen3-8B, sobre el que el autor declara haber acoplado una dimensión simbólica de 4096 y cuatro módulos procesadores: ThoughtDynamicsLNN (atención LSTM multi-cabeza), CrystallineProcessor (GNN basada en DNAConv), LiquidThoughtProcessor (plegado recurrente de símbolos) y HelicalDNAProcessor (proyección lineal helicoidal). Además incluye un buffer de memoria de 2048 vectores en float32 con recuperación sensible a la entropía y un modo "Dream Mode" que genera cognición simbólica offline. La model card no detalla cómo se materializan estos módulos en los pesos publicados ni si requieren código personalizado más allá de transformers.
+El autor describe un backbone "Qwen-8B rotary transformer" al que se añaden módulos simbólicos con dimensión 4096: ThoughtDynamicsLNN (atención LSTM multi-cabeza), CrystallineProcessor (GNN basada en DNAConv), LiquidThoughtProcessor (plegado recurrente de símbolos) y HelicalDNAProcessor (proyección lineal helicoidal). Además incluye un búfer de memoria de 2048 vectores float32 con recuperación sensible a la entropía y un modo "Dream" que genera cognición simbólica offline. No se especifica el número de tokens de entrenamiento, la composición del dataset (solo se cita `0xZee/dataset-CoT-Advanced-Calculus-268`), ni si hubo RLHF, DPO o SFT supervisado. La model card indica explícitamente que el modelo no está instruction-tuned.
 
-En cuanto al entrenamiento, la única información disponible es que se usó el dataset 0xZee/dataset-CoT-Advanced-Calculus-268 (chain-of-thought de cálculo avanzado) y que el modelo no está instruction-tuned. No se especifican el número de tokens de entrenamiento, la composición completa del dataset, ni si hubo RLHF, DPO o SFT más allá de ese ajuste. El autor enmarca el desarrollo en su marco teórico "Discrepancy Calculus" (DISC), con conceptos como operador de discrepancia, jump sets y ghost imprinting, pero no se aportan métricas de entrenamiento ni curvas de pérdida verificables.
+El marco teórico declarado, "Discrepancy Calculus" (DISC), se presenta como un enfoque de teoría de la medida para medir la brecha entre la salida esperada y la observada, con conceptos como operador de discrepancia, conjuntos de salto y "ghost imprinting". No hay paper publicado ni resultados reproducibles que respalden estos componentes; los ficheros del repositorio son compatibles con transformers y el número de parámetros coincide exactamente con Qwen3-8B, lo que sugiere que los módulos simbólicos, si existen, no añaden parámetros persistentes en los pesos publicados o se implementan fuera del grafo estándar.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del Qwen3-8B base.
-- Razonamiento simbólico y encadenamiento lógico declarados por el autor (teoremas, pruebas, cálculo avanzado).
-- Memoria persistente entre turnos mediante el buffer de 2048 vectores simbólicos (requiere sembrado activo de la memoria).
-- Tokens especiales añadidos para estructura simbólica: THM, PROOF y D_EPS, entre otros.
-- Soporte de tool calling / function calling: no disponible de forma explícita; al no estar instruction-tuned, no se garantiza.
-- Soporte de agentes y razonamiento multi-paso: declarado conceptualmente, sin evidencia publicada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo "Dream Mode" para generación offline de cognición simbólica.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto conversacional en inglés, heredada del backbone Qwen3-8B.
+- Razonamiento simbólico y lógico encadenado según el autor (generación de teoremas, pruebas, chain-of-thought estructurado con tokens `<THM>` y `<PROOF>`).
+- Memoria persistente entre turnos mediante el búfer `memory.pt` de 2048 vectores, que debe sembrarse activamente.
+- Modelado de código y matemáticas (declarado en "Intended Uses"), sin benchmarks que lo confirmen.
+- Soporte de tool calling / function calling: no disponible de forma nativa; al no estar instruction-tuned, requeriría ingeniería de prompts.
+- Capacidades de agente multi-paso: no confirmadas.
+- Multilingüe: no; solo inglés.
+- Modo thinking: no se documenta el uso de etiquetas think en esta ficha; el autor no lo menciona.
 
 ## Casos de uso
 
-- Tutoría matemática con memoria: el buffer de 2048 vectores permite recordar pasos previos de una demostración entre turnos, útil para asistir en ejercicios de cálculo avanzado donde el contexto acumulado importa.
-- Asistente de investigación en pruebas formales: los tokens THM y PROOF y el ajuste sobre CoT de cálculo lo orientan a generar borradores de teoremas y esquemas de demostración, siempre con revisión humana.
-- Diálogo persistente de largo alcance: para prototipos de chatbots que necesitan retener información simbólica entre sesiones sembrando manualmente la memoria.
-- Generación de código matemático y simbólico: puede emplearse para traducir planteamientos matemáticos a código (por ejemplo, con SymPy), aunque sin garantías de tool calling nativo.
-- Experimentación en investigación sobre arquitecturas híbridas: sirve como banco de pruebas para estudiar el acoplamiento de módulos simbólicos sobre un transformer estándar.
-- Evaluación comparativa de ajustes comunitarios sobre Qwen3-8B: útil para medir el efecto de datasets CoT especializados frente al modelo base.
-- Filtrado y estructuración de documentación técnica: con prompt engineering adecuado, puede reformatear contenido simbólico o matemático en inglés.
+- Tutoría con memoria entre sesiones: el búfer de 2048 vectores permitiría, en teoría, retener contexto simbólico de conversaciones previas; útil en asistentes educativos de matemáticas si se valida el mecanismo.
+- Experimentación en razonamiento simbólico: investigadores pueden probar los tokens `<THM>`/`<PROOF>` y el modo "Dream" para generar cadenas lógicas y comparar con Qwen3-8B base.
+- Generación de pruebas matemáticas asistida: el dataset de cálculo avanzado citado sugiere un ajuste orientado a pasos de derivación; adecuado para prototipos, no para producción sin evaluación.
+- Investigación sobre memoria externa en LLM: el snapshot `memory.pt` y la recuperación sensible a la entropía son un banco de pruebas para estudiar recuperación contextual.
+- Reproducción de experimentos del marco DISC: útil para quien quiera auditar las afirmaciones del autor sobre "ghost imprinting" y conjuntos de salto.
+- Base para fine-tuning posterior: al ser un checkpoint de 8B en safetensors compatible con transformers, se puede reentrenar con SFT para tareas concretas en inglés.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, 20-24 GB como mínimo.
-- VRAM en cuantización de 8 bits: en torno a 8-10 GB; en 4 bits, en torno a 5-6 GB (no hay GGUF oficial, requeriría cuantización propia).
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 sin compromisos; RTX 4090 (24 GB) para fp16 justo; RTX 3090 (24 GB) similar.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 a fp16 con contexto moderado, y en GPUs de 12-16 GB si se cuantiza.
-- Opciones de despliegue: transformers (soporte nativo declarado), text-generation-inference (etiqueta endpoints_compatible); vLLM y llama.cpp no están confirmados y podrían requerir adaptación por los módulos simbólicos y el buffer de memoria.
-- Latencia y throughput: no disponibles; el autor advierte que el buffer de memoria puede incrementar ligeramente la carga de CPU.
+- VRAM estimada en FP16/BF16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y del búfer de memoria; unos 20-24 GB en la práctica.
+- VRAM en cuantización de 8 bits: ~8-9 GB; en 4 bits: ~5-6 GB (requiere cuantizar manualmente, no hay GGUF oficial).
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 ajustado o 8 bits; RTX 3090/4080 para 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 en FP16 con contexto moderado, y en GPUs de 12-16 GB con cuantización a 8 o 4 bits.
+- Despliegue: transformers (soporte nativo), TGI (tag `text-generation-inference`), vLLM previsiblemente compatible al ser arquitectura Qwen3; llama.cpp/Ollama solo tras convertir a GGUF manualmente.
+- Latencia y throughput: no disponibles; el autor advierte que el búfer de memoria puede aumentar ligeramente la carga de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Symbiotic-8B | 8,19 B | No disponible | AFL-3.0 | Hugging Face, safetensors | Ajuste comunitario sobre Qwen3-8B con módulos simbólicos declarados |
-| Qwen3-8B (base) | 8,19 B | 32 768 tokens (ampliable) | Apache-2.0 | Hugging Face, safetensors, GGUF | Modelo oficial, instruction-tuned, benchmarks publicados |
-| Llama 3.1 8B | 8,03 B | 128 000 tokens | Llama 3.1 Community License | Hugging Face, GGUF, vLLM | Amplia adopción, tool calling nativo, multilingüe |
-| Mistral 7B v0.3 | 7,24 B | 32 768 tokens | Apache-2.0 | Hugging Face, GGUF, vLLM | Referencia ligera con licencia permisiva |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Symbiotic-8B | 8,19B | No disponible | AFL-3.0 | Fine-tune experimental de Qwen3-8B, solo inglés, sin instruction tuning |
+| Qwen3-8B (base) | 8,19B | 32.768 tokens (ampliable) | Apache 2.0 | Modelo original, multilingüe, con modo thinking y benchmarks publicados |
+| Llama 3.1 8B | 8,03B | 128.000 tokens | Llama 3.1 Community License | Multilingüe, instruction-tuned disponible, amplio ecosistema |
+| Mistral 7B | 7,24B | 32.000 tokens | Apache 2.0 | Alternativa de 7B con buen rendimiento en código y licencia permisiva |
 
 ## Limitaciones y advertencias
 
-- No está instruction-tuned: las entradas en formato chat pueden requerir prompt engineering y no se garantiza un comportamiento alineado.
-- La model card no aporta benchmarks, curvas de entrenamiento ni evaluación independiente; las capacidades simbólicas declaradas no están verificadas.
-- Los módulos simbólicos y el buffer de memoria pueden no estar implementados en los pesos publicados o requerir código personalizado; el despliegue estándar con transformers podría ignorarlos.
-- Riesgo de alucinación en razonamiento matemático y generación de pruebas, especialmente sin verificación formal.
-- Sesgos heredados del Qwen3-8B base y del dataset CoT de cálculo, no documentados.
-- Solo inglés; sin soporte multilingüe declarado.
-- Licencia AFL-3.0: permisiva pero con cláusulas de reciprocidad y patentes que conviene revisar antes de uso comercial; no es Apache-2.0 como el Qwen3 base.
-- La marca "Convergent Intelligence LLC" y el marco DISC no cuentan con publicaciones revisadas por pares; el paper está pendiente de publicación según el autor.
-- El repositorio ocupa 43,1 GB por duplicar pesos en model.bin y safetensors, lo que complica el despliegue en entornos con almacenamiento limitado.
+- No está instruction-tuned: las entradas tipo chat requieren ingeniería de prompts y el modelo puede no seguir instrucciones de forma fiable.
+- Solo inglés; no hay soporte multilingüe declarado.
+- Ausencia total de benchmarks: no se puede verificar el rendimiento en razonamiento, código o matemáticas frente a Qwen3-8B base.
+- Las afirmaciones arquitectónicas (módulos simbólicos, memoria, modo Dream) no son verificables a partir de los pesos publicados y no cuentan con paper revisado.
+- Riesgo de alucinación elevado en tareas de prueba matemática o generación de teoremas sin validación humana.
+- La licencia AFL-3.0 permite uso comercial pero impone obligaciones de atribución y compartición de modificaciones; conviene revisar los términos antes de desplegar.
+- El búfer de memoria debe sembrarse activamente; sin ello, la "memoria persistente" no aporta nada.
+- Repositorio de 43,1 GB con pesos duplicados (`model.bin` y `model.safetensors`), lo que complica el despliegue en entornos con almacenamiento limitado.
+- Autor y organización con portafolio de 41 modelos y muy pocas descargas; madurez y soporte limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Symbiotic-8B
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Dataset de ajuste: https://huggingface.co/datasets/0xZee/dataset-CoT-Advanced-Calculus-268
-- Paper Discrepancy Calculus: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
-- Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
-- Three Teachers to Dual Cognition: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy (DOI: 10.57967/hf/8184)
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
+- Paper "Discrepancy Calculus: Foundations and Core Theory": https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- "Structure Over Scale": https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
+- "Three Teachers to Dual Cognition": https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy (DOI: 10.57967/hf/8184)
+- Dataset citado: https://huggingface.co/datasets/0xZee/dataset-CoT-Advanced-Calculus-268
 - Modelos relacionados: https://huggingface.co/reaperdoesntknow/Symbiotic-1B, https://huggingface.co/reaperdoesntknow/Symiotic-14B, https://huggingface.co/reaperdoesntknow/Symbiotic-Beta

@@ -5,7 +5,7 @@
   "author": "naiss-se",
   "url": "https://huggingface.co/naiss-se/sv-decision-qwen35-4b",
   "created_at": "2026-12-06T12:47:31.000Z",
-  "updated_at": "2026-12-06T12:47:38.000Z",
+  "updated_at": "2026-12-06T22:56:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -36,8 +36,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 105830433,
-  "storage_human": "106 MB",
+  "storage_bytes": 107709779,
+  "storage_human": "108 MB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-4B",
   "formats": [
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "naiss-se/ting-qwen35-4b-v1",
+  "renamed_at": "2026-12-07T11:13:16.276Z",
   "benchmarks": [],
   "sources": []
 }

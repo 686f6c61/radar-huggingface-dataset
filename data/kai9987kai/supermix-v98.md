@@ -2,89 +2,107 @@
 
 ## Resumen
 
-Supermix v98 es un modelo de generación de texto experimental publicado por el usuario Kai9987kai en Hugging Face, identificado internamente como `v98_scf_predictive.selected.pt`. Se presenta como una release independiente del proyecto Supermix, alojado en GitHub, y su rasgo distintivo es la introducción de modulación de error por codificación predictiva descendente (`cns_predictive_error=True`) dentro de un componente denominado `ConnectomeCore`, junto con mecanismos de traza hebbiana (`cns_hebbian_trace=True`) y parada por entropía de razonamiento (`thinking_entropy_halt=True`).
+Supermix v98 es un checkpoint experimental publicado por el desarrollador independiente Kai9987kai dentro de su proyecto Supermix, un marco de investigación que combina conceptos de neurociencia computacional (conectoma, plasticidad hebbiana, codificación predictiva) con arquitecturas de mezcla de expertos y enfoques neuro-simbólicos. El modelo se distribuye como un fichero PyTorch (`v98_scf_predictive.selected.pt`) y se presenta como una liberación autónoma para inferencia de generación de texto, derivada del modelo base `supermix-v97`.
 
-El modelo se etiqueta como una arquitectura de mezcla de expertos (mixture-of-experts) con enfoque neuro-simbólico, aunque su tamaño real es muy reducido: 36.599.047 parámetros totales y 9.132.151 activos por token, con un vocabulario de 9.415 entradas. El repositorio ocupa 0,2 GB y los pesos se distribuyen como un único fichero PyTorch (`.pt`), no en safetensors ni GGUF.
+La característica técnica diferencial de esta versión es la introducción de modulación de error mediante codificación predictiva top-down (`cns_predictive_error=True`) dentro del componente `ConnectomeCore`, junto con mecanismos ya presentes en versiones anteriores como la traza hebbiana (`cns_hebbian_trace=True`) y la parada por entropía de pensamiento (`thinking_entropy_halt=True`). Se trata, por tanto, de un modelo de investigación con una arquitectura poco convencional y un tamaño muy reducido: 36,6 millones de parámetros totales con 9,1 millones activos por token.
 
-Es relevante ahora únicamente como pieza de investigación: el autor lo publica como experimental y mantiene otra versión (`v96_physio_neurogenesis.selected.pt`) como predeterminada promovida. No hay descargas ni interacciones registradas, no se declaran idiomas soportados y no se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K), solo métricas internas del propio proyecto.
+Es relevante ahora porque ejemplifica una línea de trabajo alternativa a los transformers convencionales, explorando mecanismos de plasticidad y codificación predictiva en modelos pequeños. No obstante, su alcance es claramente experimental: el propio autor indica que, según su política de promoción (Rule 9), el modelo promocionado por defecto sigue siendo `v96_physio_neurogenesis.selected.pt`, y v98 se publica como experimental. El repositorio acumula 63 descargas y ningún "like" en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) con componentes neuro-simbólicos (`ConnectomeCore`) |
+| Arquitectura | Mezcla de expertos con modulos neuro-simbolicos (ConnectomeCore, codificacion predictiva, plasticidad hebbiana) |
 | Parametros totales | 36.599.047 |
 | Parametros activos | 9.132.151 por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en formato PyTorch `.pt`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`), fichero `v98_scf_predictive.selected.pt` |
+| Formato de pesos | PyTorch (`.pt`), no safetensors ni GGUF |
+| Vocabulario | 9.415 tokens |
+| Tamano del repositorio | 0,2 GB |
+| Libreria | PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es una mezcla de expertos con un núcleo denominado `ConnectomeCore`, que integra mecanismos inspirados en neurociencia: modulación de error por codificación predictiva descendente, trazas de plasticidad hebbiana y una parada dinámica basada en entropía del razonamiento (`thinking_entropy_halt`). El modelo se etiqueta además como neuro-simbólico y "cognitive-fabric", aunque la documentación disponible no detalla la topología interna de los expertos, el número de expertos ni el esquema de enrutamiento.
+La arquitectura se describe en la model card como una mezcla de expertos (mixture-of-experts) integrada en un componente denominado `ConnectomeCore`, que incorpora mecanismos inspirados en neurociencia: trazas de plasticidad hebbiana (`cns_hebbian_trace`), codificación predictiva con modulación de error top-down (`cns_predictive_error`) y una parada dinámica basada en entropía del razonamiento (`thinking_entropy_halt`). El modelo activa 9,1 millones de parámetros de un total de 36,6 millones por token, lo que confirma un esquema de activación dispersa tipo MoE. El vocabulario es de 9.415 tokens.
 
-No se especifican datos de entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo RLHF, DPO o ajuste por instrucciones. El modelo base declarado es `Kai9987kai/supermix-v97`, lo que sugiere una cadena de iteraciones experimentales dentro del proyecto. Las únicas métricas publicadas son internas del proyecto (pérdida de desarrollo, escalera de generalización y suites de evaluación propias), no benchmarks estándar de la comunidad.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card menciona una "Generalisation Ladder" con `best_dev_loss = 0.057175` en el paso 20, `tier1 = 0.064483` (perplejidad 1.0666) y `tier3 = 0.059157` (perplejidad 1.0609), así como la superación de 5 de 5 comprobaciones `v58`. Estos datos proceden de la evaluación interna del autor y no de benchmarks estándar de la comunidad. El modelo se ejecuta en CPU sobre Windows según las pruebas reportadas.
 
 ## Capacidades
 
-- Generación de texto: pipeline declarado `text-generation` con vocabulario de 9.415 tokens.
-- Razonamiento con parada por entropía: el flag `thinking_entropy_halt=True` sugiere un mecanismo de terminación dinámica del razonamiento, aunque no se documenta su funcionamiento exacto.
-- Modulación por codificación predictiva: `cns_predictive_error=True` introduce señales de error descendentes en el núcleo, según la model card.
-- Plasticidad hebbiana: `cns_hebbian_trace=True` activa trazas de aprendizaje hebbiano en el núcleo.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Visión, audio u otras modalidades: no disponibles.
+- Generación de texto autoregresiva mediante el pipeline `text-generation`.
+- Razonamiento con parada dinámica por entropía (`thinking_entropy_halt`), que detiene la generación cuando la incertidumbre del modelo cae por debajo de un umbral.
+- Modulación de error predictivo top-down, orientada a mejorar la coherencia interna de la representación.
+- Mecanismos de plasticidad hebbiana que, según el autor, influyen en la adaptación de las trazas internas.
+- Enfoque neuro-simbólico declarado en las etiquetas del repositorio, aunque no se detalla la interfaz simbólica concreta.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponibles de forma documentada.
+- Capacidades multilingües: no disponibles.
+- Visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en arquitecturas neuro-simbólicas: el modelo sirve como banco de pruebas para estudiar la modulación por codificación predictiva y las trazas hebbianas en un transformer MoE de pequeño tamaño, replicando los experimentos del repositorio Supermix.
-- Experimentación con parada dinámica del razonamiento: permite evaluar el efecto de `thinking_entropy_halt` sobre la longitud de las cadenas de razonamiento y la calidad de la salida en tareas controladas.
-- Reproducción de las suites de evaluación del autor: los ficheros `results/eval_v98_selected_seed82.json` y `results/eval_v98_selected_n82_seed83.json` permiten verificar los resultados declarados (35/41 y 70/82) en un entorno local.
-- Docencia y divulgación: por su tamaño reducido (36,6 M de parámetros totales) y su licencia MIT, es apto para explicar conceptos de MoE, plasticidad y codificación predictiva en cursos o talleres.
-- Prototipado rápido en CPU: la model card reporta benchmarks medidos en Windows CPU con `max_new_tokens=96`, lo que lo hace utilizable en entornos sin GPU para pruebas de concepto.
-- Comparación de variantes del proyecto: al declarar `base_model: Kai9987kai/supermix-v97`, permite comparar el efecto de las nuevas banderas frente a la versión anterior en la cadena de iteraciones.
+- Investigación en arquitecturas alternativas: el modelo sirve como banco de pruebas para estudiar el efecto de la codificación predictiva y la plasticidad hebbiana en modelos de lenguaje de pequeño tamaño, comparando con el checkpoint base v97.
+- Experimentación académica con MoE de bajo coste: con 9,1 millones de parámetros activos y 0,2 GB de pesos, permite iterar rápidamente en CPU sin necesidad de GPU dedicada.
+- Reproducción de resultados: el autor publica ficheros de resultados (`results/eval_v98_selected_seed82.json`, entre otros) que permiten verificar las evaluaciones internas del modelo.
+- Prototipado de mecanismos de parada dinámica: útil para estudiar cómo la parada por entropía afecta a la longitud y calidad de las generaciones en tareas controladas.
+- Docencia y divulgación: un modelo de 36 millones de parámetros es manejable para explicar conceptos de MoE, plasticidad y codificación predictiva en un entorno de aula.
+- Integración en el ecosistema Supermix: el modelo se puede cargar con el script `example_usage.py` del repositorio y combinarse con el motor SCF Hybrid (`python -m scf bench --seed 82 --neural`) para verificación determinista.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas internas del proyecto, no benchmarks estándar de la comunidad. Se reproducen tal cual aparecen en la model card:
+Los únicos datos disponibles proceden de la evaluación interna del autor, ejecutada en CPU sobre Windows con `max_new_tokens=96`. No son benchmarks estándar de la comunidad (MMLU, HumanEval, GSM8K) y no deben compararse directamente con ellos.
 
-| Suite de evaluacion | Resultado | Recibo |
+| Suite de evaluacion | Resultado | Fichero de resultados |
 |---|---:|---|
-| Standalone Neural `seed=82` (41 tareas) | 35 / 41 (0,8537) | `results/eval_v98_selected_seed82.json` |
-| Standalone Neural `seed=83` (82 tareas) | 70 / 82 (0,8537) | `results/eval_v98_selected_n82_seed83.json` |
-| SCF Hybrid (`python -m scf bench --seed 82 --neural`) | 41 / 41 (1,0000) | Verificación determinista + atlas de conectoma |
+| Neural autonomo, seed=82 (41 tareas) | 35 / 41 (0,8537) | `results/eval_v98_selected_seed82.json` |
+| Neural autonomo, seed=83 (82 tareas) | 70 / 82 (0,8537) | `results/eval_v98_selected_n82_seed83.json` |
+| SCF Hybrid (`--seed 82 --neural`) | 41 / 41 (1,0000) | Verificacion determinista + atlas de conectoma |
+| Generalisation Ladder, best_dev_loss | 0,057175 (paso 20) | no disponible |
+| Generalisation Ladder, tier1 | 0,064483 (ppl 1,0666) | no disponible |
+| Generalisation Ladder, tier3 | 0,059157 (ppl 1,0609) | no disponible |
 
-Métricas adicionales declaradas: `best_dev_loss = 0,057175` (paso 20), `tier1 = 0,064483` (perplejidad 1,0666), `tier3 = 0,059157` (perplejidad 1,0609) y 5/5 comprobaciones `v58` con `passed = True`. Estas cifras corresponden a las suites propias del proyecto y no son comparables con MMLU, HumanEval o GSM8K, para los que no se han publicado resultados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 36,6 M de parámetros totales y pesos en FP32, el fichero rondaría los 146 MB, por lo que cabría en cualquier GPU consumer moderna e incluso en CPU.
-- GPU recomendadas: no se especifican; la model card reporta mediciones en Windows CPU, lo que indica que la inferencia en CPU es viable.
-- Cabe en GPU consumer: sí, por tamaño; cualquier GPU con al menos 1 GB de VRAM libre debería bastar, aunque no hay cifras oficiales.
-- Opciones de despliegue: el autor proporciona `example_usage.py` con dependencias `torch`, `numpy`, `flask` y `huggingface_hub`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se indica `max_new_tokens=96` en las mediciones en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32, dado que el repositorio completo ocupa 0,2 GB.
+- GPU recomendadas: no se requiere GPU; las pruebas del autor se ejecutaron en CPU sobre Windows. Cualquier GPU con al menos 1 GB de memoria puede alojar el modelo.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, GTX 1650, etc.) e incluso en Raspberry Pi o entornos sin GPU.
+- Opciones de despliegue: PyTorch nativo mediante `example_usage.py`; el autor menciona Flask como dependencia en el quick start. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato `.pt` no es directamente compatible con estas herramientas sin conversión.
+- Latencia y throughput: no disponibles. La ejecución en CPU con `max_new_tokens=96` sugiere un rendimiento modesto, pero no se aportan cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (MoE neuro-simbólico experimental de ~36 M de parámetros) ni el autor ofrece comparaciones con alternativas.
+No se dispone de información sobre modelos comparables en la misma categoría (MoE neuro-simbólico de 36 millones de parámetros con mecanismos de plasticidad). Se indican alternativas genéricas de tamaño similar, aunque la comparación no es directa por las diferencias arquitectónicas:
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Supermix v98 | 36,6 M totales / 9,1 M activos | no disponible | MIT | Hugging Face, PyTorch |
+| Supermix v97 (base) | no disponible | no disponible | MIT (presumible) | Hugging Face |
+| Supermix v96 (promocionado por defecto) | no disponible | no disponible | MIT (presumible) | Hugging Face |
+| Modelos transformers pequenos tipo GPT-2 small | 124 M | 1.024 tokens | MIT | Amplia |
+
+No disponible para una comparativa rigurosa con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo publica como experimental y mantiene `v96_physio_neurogenesis.selected.pt` como predeterminado promovido, lo que indica que v98 no se considera listo para uso general.
-- Sin benchmarks estándar: no hay resultados de MMLU, HumanEval, GSM8G ni similares; las métricas publicadas son internas y no permiten comparación con el estado del arte.
-- Idiomas no declarados: no se especifica qué lenguas soporta, lo que impide garantizar calidad en castellano u otros idiomas.
-- Contexto desconocido: no se documenta la longitud de contexto, un dato crítico para aplicaciones de conversación o documentos largos.
-- Riesgo de alucinación: no evaluado; al ser un modelo de 36,6 M de parámetros, la capacidad de generar texto factual es previsiblemente muy limitada.
+- Modelo experimental: el propio autor lo clasifica como experimental y mantiene `v96_physio_neurogenesis.selected.pt` como promocionado por defecto. No se recomienda su uso en producción sin validación adicional.
+- Tamaño muy reducido: 36,6 millones de parámetros totales y 9,1 millones activos limitan severamente la calidad de generación frente a modelos de miles de millones de parámetros.
+- Evaluación interna: los benchmarks reportados son suites propias del autor (41 y 82 tareas) y no estándares de la comunidad; no son comparables con MMLU, HumanEval o GSM8K.
+- Idiomas no documentados: no se especifica qué idiomas soporta ni la calidad en castellano.
+- Contexto no documentado: se desconoce la longitud máxima de contexto, lo que impide planificar casos de uso con ventanas largas.
+- Riesgo de alucinación: no evaluado de forma independiente; en modelos de este tamaño el riesgo es elevado.
 - Sesgos: no documentados.
-- Licencia MIT: permite uso comercial, pero al tratarse de una release experimental sin validación externa, su uso en producción no está respaldado por el autor.
-- Formato de pesos propietario del proyecto (`.pt`): requiere cargar el modelo con código propio, no es directamente compatible con ecosistemas estándar de inferencia.
-- Sin descargas ni interacciones: no hay evidencia de uso por terceros ni validación independiente.
+- Formato de pesos propietario del proyecto (`.pt`): requiere PyTorch y no es directamente compatible con ecosistemas como llama.cpp u Ollama.
+- Licencia MIT: permite uso comercial, pero al tratarse de un modelo experimental sin garantías de calidad, el uso comercial no está respaldado por evaluaciones independientes.
+- Dependencia del repositorio GitHub del autor para scripts de ejecución (`example_usage.py`, `scf bench`), lo que añade riesgo de mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kai9987kai/supermix-v98
-- Repositorio del proyecto Supermix: https://github.com/kai9987kai/Supermix
+- Hugging Face: https://huggingface.co/Kai9987kai/supermix-v98
+- Repositorio GitHub del proyecto: https://github.com/kai9987kai/Supermix
+- Commit de integración de runtime: https://github.com/kai9987kai/Supermix/commit/7feb8e0e90bcdb8d7d009fd7da12928df6a661de
 - Modelo base: https://huggingface.co/Kai9987kai/supermix-v97

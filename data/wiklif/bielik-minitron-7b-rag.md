@@ -2,63 +2,61 @@
 
 ## Resumen
 
-Bielik-Minitron-7B-RAG es un ajuste fino (fine-tune) del modelo instructivo polaco speakleash/Bielik-Minitron-7B-v3.0-Instruct, desarrollado por el usuario independiente wiklif. Está especializado en una única tarea: responder preguntas en polaco a partir de fragmentos de documentos proporcionados por un recuperador (retriever) en un sistema RAG, citando las fuentes con el formato `[ID:n]` y rechazando explícitamente responder cuando la respuesta no está en los documentos. Forma parte del sistema RAG de código abierto Wawelsky Dragon y se ha evaluado dentro de él.
+Bielik-Minitron-7B-RAG es un ajuste fino supervisado del modelo polaco speakleash/Bielik-Minitron-7B-v3.0-Instruct, publicado por el usuario independiente wiklif. El modelo está especializado en una única tarea: responder en polaco a preguntas a partir de fragmentos de documentos proporcionados por un recuperador, citando las fuentes en el formato `[ID:n]` y rechazando explícitamente la respuesta cuando los documentos no contienen la información solicitada. Se desarrolló como componente generativo del sistema RAG de código abierto Wawelsky Dragon.
 
-El modelo tiene 7.477.727.232 parámetros (aproximadamente 7,5 mil millones) y se distribuye en bf16 con pesos fusionados (14 GB) y también como adaptador LoRA de rango 16 (178 MB). Su relevancia radica en que alcanza un 79,4% de respuestas correctas en un conjunto de 462 preguntas sobre documentos polacos, un rendimiento comparable estadísticamente a gpt-4.1-mini (81,0%) y Qwen3.5-9B (77,7%), y significativamente superior a su modelo base (67,1%), a Bielik-11B-v3.1-Instruct (73,4%) y a Gemma 4 E4B (68,8%). Todo el procesamiento es local, sin que los documentos salgan del servidor.
+El ajuste se realizó con LoRA de rango 16 y los pesos se fusionaron posteriormente en el modelo base, que cuenta con 7.477.727.232 parámetros en formato bf16 (unos 14 GB). La relevancia del modelo radica en que demuestra que un modelo de 7B ajustado específicamente para RAG puede igualar estadísticamente a gpt-4.1-mini en su tarea objetivo (79,4% frente a 81,0% de acierto en 462 preguntas, diferencia no significativa según la prueba de McNemar), manteniendo todo el procesamiento en local y sin enviar documentos a servicios externos.
 
-Se trata de un fine-tune comunitario independiente, no una versión oficial de SpeakLeash ni respaldado por dicha organización. Está pensado para despliegues on-premise en los que la confidencialidad documental es crítica, y su principal limitación es que está ajustado a un formato de prompt muy concreto: con otra estructura se comporta como el modelo base o peor.
+El modelo está pensado para despliegues on-premise en entornos con requisitos de privacidad, y su autor publica además una versión cuantizada en GGUF que permite ejecutar toda la pila RAG (modelo, embedder y OCR) en una única GPU de consumo de 16 GB. Es un ajuste comunitario independiente, no una publicación oficial de SpeakLeash.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Llama, según la etiqueta `llama` del repositorio) |
-| Parametros totales | 7.477.727.232 (aproximadamente 7,5 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer decoder-only (familia Llama, según tag `llama`) |
+| Parámetros totales | 7.477.727.232 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; adaptador LoRA en el directorio `adapter/`) |
-| Idiomas soportados | polaco (`pl`) |
+| Tipos de cuantización | bf16 (pesos originales); GGUF de 4 bits (4,5 GB) y 8 bits en repo separado |
+| Idiomas soportados | polaco (pl) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo fusionado en 4 archivos, bf16) y adaptador LoRA (rank 16) |
+| Formato de pesos | safetensors (modelo fusionado en 4 shards, 14 GB); adaptador LoRA en `adapter/` (178 MB, rango 16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de speakleash/Bielik-Minitron-7B-v3.0-Instruct, un transformer de aproximadamente 7,5 mil millones de parámetros etiquetado como `llama` en el repositorio. Sobre esa base se aplicó un ajuste fino con LoRA de rango 16, cuyos pesos se han fusionado en la versión principal publicada en bf16. El adaptador LoRA también se distribuye por separado para poder cargarse sobre el modelo base, por ejemplo en vLLM mediante `--lora-modules`.
+El modelo parte de Bielik-Minitron-7B-v3.0-Instruct, un transformer decoder-only de aproximadamente 7.500 millones de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA de rango 16 orientado exclusivamente a la tarea de question answering sobre documentos con citación de fuentes. Los pesos del adaptador se fusionaron en el modelo base, dando lugar a los safetensors publicados; el adaptador original se conserva por separado para poder cargarlo junto al modelo base en vLLM mediante `--lora-modules`.
 
-El entrenamiento se realizó con el conjunto de datos wiklif/wawelsky-dragon-rag-pl, orientado a la tarea de responder preguntas a partir de fragmentos documentales con citas y rechazo explícito cuando falta la respuesta. El modelo está diseñado para un formato de prompt específico compuesto por dos mensajes: un mensaje de sistema en polaco que contiene la base de conocimiento (fragmentos con `ID`, `Title` y `Content`, con tablas en HTML) y las reglas de respuesta, y un mensaje de usuario con la pregunta. No se dispone de información sobre el número de tokens de entrenamiento, la composición detallada del dataset ni el uso de RLHF o DPO.
+El entrenamiento utilizó el dataset wiklif/wawelsky-dragon-rag-pl. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de que las preguntas de evaluación se construyeron sobre documentos en ocho formatos (anuario estadístico en PDF, tablas, escaneos, hojas de cálculo, informes, sentencias judiciales, un documento en inglés y prosa). El modelo está ajustado a un formato de prompt muy concreto: un mensaje de sistema con el conocimiento y las reglas, y un mensaje de usuario con la pregunta, todo en polaco. Fuera de ese formato, el comportamiento degrada al del modelo base o empeora.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas en polaco basada exclusivamente en el contexto documental proporcionado.
-- Citación de fuentes mediante el formato `[ID:n]`, vinculando cada afirmación con el fragmento de documento correspondiente.
-- Rechazo explícito cuando la respuesta no se encuentra en los documentos aportados (comportamiento evaluado como respuesta correcta en las preguntas sin respuesta).
-- Procesamiento de documentos heterogéneos: anuarios estadísticos y tablas en PDF, escaneos, hojas de cálculo, informes, sentencias judiciales, documentos en inglés y prosa.
-- Manejo de tablas representadas en HTML dentro del contexto (`<table><thead>…</thead><tbody>…</tbody></table>`).
-- Integración en pipelines RAG con recuperación previa de fragmentos (evaluado con el recuperador PolDense-400M y 10 fragmentos por consulta).
-- Despliegue on-premise con procesamiento local de los documentos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el modelo responde en un único paso a partir del contexto).
-- Capacidades multimodales (visión, audio): no disponible.
-- Modo de razonamiento (thinking mode): no disponible.
+- Generación de respuestas en polaco fundamentadas exclusivamente en los fragmentos de documento incluidos en el contexto.
+- Citación de fuentes en el formato `[ID:n]`, vinculando cada afirmación al fragmento correspondiente.
+- Rechazo explícito cuando los documentos no contienen la respuesta, comportamiento entrenado y evaluado como respuesta correcta en el conjunto de control.
+- Question answering sobre documentos heterogéneos: PDF, escaneos, hojas de cálculo, informes, sentencias judiciales y prosa.
+- Capacidad de trabajar con documentos en inglés dentro de un contexto en polaco (un documento de prueba estaba en inglés).
+- No dispone de tool calling ni function calling documentado.
+- No dispone de modo de razonamiento extendido ni de etiquetas think documentadas.
+- No dispone de capacidades de visión ni audio.
+- Capacidades multilingües limitadas al polaco como idioma de trabajo.
 
 ## Casos de uso
 
-- Atención al cliente sobre documentación interna: el modelo responde consultas de usuarios basándose en manuales, políticas o FAQ internas recuperadas por un retriever, citando el fragmento exacto con `[ID:n]` para que el agente humano pueda verificar la respuesta.
-- Asistencia legal y administrativa: dado su rendimiento en actos legales y sentencias judiciales (47/56 respuestas correctas en el conjunto fresh y control, igual que gpt-4.1-mini), puede emplearse para consultar normativa y jurisprudencia interna con trazabilidad de fuentes.
-- Análisis de informes financieros y estadísticos: con resultados de 29/35 en informes del Banco Nacional de Polonia y 47/78 en anuarios de Statistics Poland, es adecuado para extraer datos de tablas y series estadísticas en formato PDF o HTML.
-- Cumplimiento normativo con datos sensibles: al ejecutarse completamente en local (14 GB en bf16), permite desplegar un asistente documental en sectores regulados sin que los documentos abandonen la infraestructura de la organización.
-- Búsqueda documental con rechazo controlado: en escenarios donde responder sin base documental es un riesgo, el modelo devuelve una negativa explícita cuando la respuesta no está en el contexto, lo que reduce respuestas inventadas en comparación con modelos generalistas.
-- Despliegue en infraestructura propia con vLLM: el adaptador LoRA (178 MB) puede cargarse junto al modelo base mediante `--lora-modules`, permitiendo servir varias variantes especializadas sobre una misma instancia y ahorrar memoria.
-- Procesamiento de documentación multiformato: útil en organismos públicos o empresas que mezclan PDFs escaneados, hojas de cálculo y documentos de texto, ya que el modelo ha sido evaluado sobre ocho formatos de archivo distintos.
+- Asistencia interna sobre normativa: desplegar el modelo en un servidor propio para responder consultas de empleados sobre actas legales y reglamentos, con citas verificables a los artículos concretos y rechazo cuando la norma no cubre la pregunta.
+- Gestión documental en administración pública: responder preguntas sobre anuarios estadísticos y tablas de Statistics Poland manteniendo los documentos dentro de la infraestructura de la organización, algo crítico cuando los datos no pueden salir del país.
+- Análisis de informes financieros: consultar informes del banco central polaco (National Bank of Poland) y obtener respuestas con referencia al fragmento exacto, útil para equipos de cumplimiento y análisis regulatorio.
+- Búsqueda sobre jurisprudencia: indexar sentencias judiciales y permitir consultas en lenguaje natural con citación de la sentencia y el pasaje relevantes, reduciendo el tiempo de revisión manual.
+- Despliegue on-premise con requisitos de soberanía del dato: al ejecutarse íntegramente en local (14 GB en bf16, o 4,5 GB en GGUF de 4 bits), encaja en entornos donde está prohibido enviar documentos a APIs externas.
+- Integración en pipelines RAG existentes: el adaptador LoRA puede cargarse en vLLM junto al modelo base, lo que permite servir varias variantes sin duplicar los pesos completos y facilita el enrutado por tarea.
+- Evaluación comparativa de stacks RAG: el dataset de preguntas, respuestas de referencia y respuestas de los modelos está publicado, lo que permite reproducir la evaluación y comparar recuperadores o generadores sobre la misma base.
 
 ## Benchmarks y rendimiento
 
-Las mediciones se realizaron sobre el sistema RAG completo (recuperador PolDense-400M con 10 fragmentos, temperatura 0, un juez LLM: DeepSeek V4.1 Flash) con 462 preguntas sobre documentos polacos. Las preguntas, respuestas de referencia y respuestas de los modelos están en el dataset wiklif/wawelsky-dragon-rag-pl.
+La evaluación se realizó sobre el sistema completo (recuperador PolDense-400M con 10 fragmentos, respuesta a temperatura 0 y juez automático DeepSeek V4.1 Flash), no sobre el modelo aislado. Conjunto total de 462 preguntas.
 
-| Modelo | Total (462) | Conjunto principal (293) | Conjunto fresh (108) | Conjunto control (61) |
+| Modelo | Total (462) | Conjunto principal (293) | Conjunto nuevo (108) | Conjunto de control (61) |
 |---|---|---|---|---|
 | gpt-4.1-mini (API) | 81,0% | 84,6% | 75,9% | 72,1% |
-| **Bielik-Minitron-7B-RAG** | **79,4%** | **83,3%** | **74,1%** | **70,5%** |
+| Bielik-Minitron-7B-RAG | 79,4% | 83,3% | 74,1% | 70,5% |
 | Qwen3.5-9B | 77,7% | 80,2% | 75,0% | 70,5% |
 | Bielik-11B-v3.1-Instruct | 73,4% | 76,8% | 68,5% | 65,6% |
 | Gemma 4 E4B | 68,8% | 70,6% | 65,7% | 65,6% |
@@ -72,49 +70,48 @@ Prueba de McNemar sobre respuestas emparejadas (preguntas a favor de este modelo
 | Qwen3.5-9B | 31 : 23 | 0,34 |
 | Bielik-11B-v3.1-Instruct | 38 : 10 | < 0,001 |
 | Gemma 4 E4B | 60 : 11 | < 0,001 |
-| Modelo base (169 preguntas de fresh y control) | 24 : 6 | 0,001 |
+| Modelo base (169 preguntas de los conjuntos nuevo y de control) | 24 : 6 | 0,001 |
 
-Por dominio en los conjuntos fresh y control: actos legales 47/56 (gpt-4.1-mini 47/56), informes del Banco Nacional de Polonia 29/35 (29/35), anuarios de Statistics Poland 47/78 (50/78).
+Por dominio en los conjuntos nuevo y de control: actas legales 47/56 (gpt-4.1-mini 47/56), informes del banco central 29/35 (29/35), anuarios estadísticos 47/78 (50/78).
 
-Verificación de la versión fusionada frente al adaptador: sobre las 293 preguntas del conjunto principal, la versión fusionada obtuvo 244 respuestas correctas frente a 243 del adaptador; 246 de las 293 respuestas fueron idénticas carácter a carácter, más que entre dos ejecuciones del propio adaptador (213).
+En la versión GGUF, sobre las mismas 462 preguntas, el archivo de 4 bits obtiene 366 respuestas correctas y el de 8 bits 367, frente a 367 del modelo en bf16. La versión fusionada se comprobó por separado sobre las 293 preguntas del conjunto principal: 244 correctas frente a 243 del adaptador, con 246 de 293 respuestas idénticas carácter a carácter.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 15-16 GB para los pesos (14 GB de pesos más overhead de activaciones y caché KV); con cuantización a 8 bits se reduciría a unos 8 GB y a 4 bits a unos 4-5 GB, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para bf16; en GPUs consumer de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) sería necesario cuantizar.
-- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) en bf16 y en GPUs de 16 GB con cuantización; el adaptador LoRA (178 MB) permite cargarlo sobre el modelo base en vLLM.
-- Opciones de despliegue: vLLM (probado por el autor con `--lora-modules`), transformers con safetensors; llama.cpp, Ollama o TGI no están documentados en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: unos 14 GB en bf16 para los pesos, más el espacio de contexto y la caché KV; aproximadamente 4,5 GB en GGUF de 4 bits y en torno a 8 GB en GGUF de 8 bits.
+- GPU recomendadas: A100 o H100 para servicio de alta concurrencia; RTX 4090 (24 GB) para bf16 sin problemas; RTX 4080, 4070 Ti Super o cualquier GPU de 16 GB para la versión de 4 bits.
+- Cabe en GPU de consumo: sí. El autor confirma que toda la pila (este modelo, el embedder PolDense-400M y el OCR Xiaomi-OCR-0) se ejecutó en una única GPU de consumo de 16 GB con los archivos GGUF.
+- Opciones de despliegue: vLLM (con el adaptador LoRA cargado junto al modelo base mediante `--lora-modules`, o con los pesos fusionados), llama.cpp con los archivos GGUF, y text-generation-inference según los tags del repositorio. Compatible con endpoints.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Resultado RAG (total) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Acierto RAG (462) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bielik-Minitron-7B-RAG | 7,5 B | no disponible | 79,4% | Apache 2.0 | Hugging Face (pesos y LoRA) |
-| Bielik-Minitron-7B-v3.0-Instruct (base) | 7,5 B | no disponible | 67,1% | no disponible en la información | Hugging Face |
-| Bielik-11B-v3.1-Instruct | 11 B | no disponible | 73,4% | no disponible en la información | Hugging Face |
-| Qwen3.5-9B | 9 B | no disponible | 77,7% | no disponible en la información | Hugging Face |
-| Gemma 4 E4B | no disponible | no disponible | 68,8% | no disponible en la información | Hugging Face |
-| gpt-4.1-mini | no disponible (API) | no disponible | 81,0% | propietaria | API de OpenAI |
+| Bielik-Minitron-7B-RAG | 7,5B | no disponible | 79,4% | Apache 2.0 | Hugging Face, pesos abiertos y GGUF |
+| Bielik-Minitron-7B-v3.0-Instruct | 7,5B | no disponible | 67,1% | no disponible | Hugging Face |
+| Bielik-11B-v3.1-Instruct | 11B | no disponible | 73,4% | no disponible | Hugging Face |
+| Qwen3.5-9B | 9B | no disponible | 77,7% | no disponible | Hugging Face |
+| gpt-4.1-mini | no disponible | no disponible | 81,0% | propietaria | solo API |
 
-La comparación se limita al rendimiento en la tarea RAG evaluada; no se dispone de datos de benchmarks generales (MMLU, HumanEval, GSM8K) para estos modelos en la información proporcionada.
+La comparación relevante es frente al modelo base: el ajuste aporta 12,3 puntos porcentuales en el conjunto total y la mejora es estadísticamente significativa (p = 0,001). Frente a gpt-4.1-mini y Qwen3.5-9B las diferencias no son significativas, mientras que frente a Bielik-11B-v3.1-Instruct y Gemma 4 E4B la ventaja sí lo es.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del formato de prompt: el modelo está ajustado a un formato concreto de mensaje de sistema (conocimiento con `ID`, `Title` y `Content`, reglas en polaco) y mensaje de usuario. Con otra estructura se comporta como el modelo base o peor.
-- Solo polaco: no se ha entrenado ni evaluado en otros idiomas, aunque el conjunto de prueba incluye un documento en inglés.
-- Riesgo de alucinación: aunque el modelo está entrenado para rechazar cuando la respuesta no está en el contexto, es un modelo generativo y puede producir respuestas incorrectas o citas inexactas; el 79,4% de acierto implica aproximadamente una de cada cinco respuestas incorrecta.
-- Evaluación con juez automático: las métricas provienen de un juez LLM (DeepSeek V4.1 Flash), no de evaluación humana, y de una sola ejecución por modelo.
-- Sesgo de selección del conjunto principal: las sucesivas versiones del adaptador se seleccionaron sobre el conjunto principal (293 preguntas), por lo que es el menos imparcial; los conjuntos fresh y control son más representativos.
-- Exclusión de preguntas en el conjunto fresh: 11 preguntas de tres actos legales se excluyeron tras detectar mediante sumas de comprobación SHA-256 que esos actos también estaban en el conjunto de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Bielik-Minitron-7B-v3.0-Instruct puede tener condiciones adicionales que deben verificarse antes de un despliegue comercial.
-- Fine-tune comunitario independiente: no es una versión oficial de SpeakLeash ni está respaldado por dicha organización; el soporte y el mantenimiento dependen del autor.
-- Sin datos publicados sobre longitud de contexto, cuantizaciones oficiales ni latencia, lo que dificulta planificar despliegues en producción.
+- Dependencia estricta del formato de prompt: el modelo espera un mensaje de sistema con el conocimiento y las reglas seguido de la pregunta del usuario, todo en polaco. Con otra disposición se comporta como el modelo base o peor, por lo que es imprescindible respetar el formato exacto documentado en la model card y el ejemplo `examples/wd_prompt_example.json`.
+- Idioma: solo está validado para polaco. No hay datos sobre su comportamiento en castellano u otros idiomas.
+- Sesgos: no se documentan análisis de sesgo en la información disponible; al derivar de un modelo entrenado principalmente con corpus polacos, hereda los sesgos de ese material.
+- Riesgo de alucinación: aunque el modelo está entrenado para rechazar cuando la respuesta no está en los documentos, la evaluación se hizo con un juez automático y una sola ejecución por modelo, sin validación humana.
+- Evaluación limitada: una única ejecución por modelo, juez basado en un modelo de lenguaje, y Qwen3.5-9B y Gemma 4 E4B evaluados sin modo de razonamiento. El conjunto principal se usó para seleccionar versiones del adaptador, por lo que es el menos imparcial de los tres.
+- Licencia Apache 2.0, que permite uso comercial, pero el modelo base conserva sus propios términos, que conviene verificar antes de un despliegue en producción.
+- Es un ajuste comunitario independiente, no respaldado por SpeakLeash; no debe presentarse como versión oficial de la familia Bielik.
+- El tamaño del repositorio (15,1 GB) incluye pesos fusionados y adaptador; conviene descargar solo lo necesario según el modo de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wiklif/Bielik-Minitron-7B-RAG
-- Modelo base: https://huggingface.co/speakleash/Bielik-Minitron-7B-v3.0-Instruct
+- Versión GGUF: https://huggingface.co/wiklif/Bielik-Minitron-7B-RAG-GGUF
 - Dataset de evaluación: https://huggingface.co/datasets/wiklif/wawelsky-dragon-rag-pl
+- Modelo base: https://huggingface.co/speakleash/Bielik-Minitron-7B-v3.0-Instruct
 - Sistema RAG Wawelsky Dragon: https://github.com/lrozewicz/wawelsky-dragon
-- Recuperador PolDense-400M: https://huggingface.co/OPI-PIB/PolDense-400M
+- Modelo de embeddings del recuperador: https://huggingface.co/OPI-PIB/PolDense-400M

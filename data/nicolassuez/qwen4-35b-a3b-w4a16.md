@@ -2,93 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W4A16 es una cuantizacion de solo pesos (weight-only) en 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Nicolassuez. El objetivo es permitir el despliegue de un modelo MoE multimodal de gran tamano en una unica GPU Hopper (H100) mediante SGLang, reduciendo la huella de memoria de los expertos enrutados sin tocar el resto de componentes. No hay destilacion ni fine-tuning: el tokenizador, el procesador, la plantilla de chat y los ficheros de codigo son los originales de Qwen.
+Qwen4-35B-A3B-W4A16 es una cuantizacion de solo pesos (weight-only) en 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Nicolassuez. El objetivo es claro y muy concreto: meter un modelo MoE multimodal de gran tamano en una unica GPU Hopper (H100) sirviendolo con SGLang, reduciendo el coste de VRAM sin reentrenar ni destilar nada. La receta es selectiva: los expertos enrutados van en INT4, la tabla de embeddings n-gram va en FP8 tal cual la publica Qwen, y el resto de pesos permanece en BF16.
 
-La particularidad del build es su estrategia de cuantizacion mixta: los expertos enrutados (33.000 millones de parametros) se comprimen a INT4 con grupos de 32 y escalas en BF16, mientras que la tabla de embeddings n-gram (20.500 millones de parametros) se conserva en FP8 E4M3 exactamente como la publica Qwen en su release FP8. El resto de pesos (Gated DeltaNet, atencion dispersa, expertos compartidos, routers, torre de vision, lm_head y pesos no-expertos del MTP) permanecen en BF16 sin modificar.
+El modelo base es un transformer MoE con atencion dispersa, capas Gated DeltaNet (SSM hibrido), expertos compartidos, hiper-conexiones y una torre de vision, ademas de una capa MTP (multi-token prediction) para decodificacion especulativa. La nomenclatura "35B-A3B" indica 35 mil millones de parametros con aproximadamente 3 mil millones activos por token, aunque el checkpoint real en safetensors declara 56.823.261.843 parametros totales, un desajuste que conviene tener presente.
 
-El resultado ocupa 45,7 GB en disco, de los cuales 25,2 GB van a la GPU (18,6 GB de expertos INT4 mas 6,7 GB en BF16) y los 20,5 GB de la tabla n-gram permanecen en memoria de host, ya que se trata de una operacion de lookup y no de multiplicacion matricial. Es relevante porque demuestra una ruta practica para servir modelos MoE multimodales de esta escala en hardware de una sola tarjeta, con soporte de decodificacion especulativa MTP y DFlash2.
+La relevancia es practica: demuestra que se puede desplegar un MoE multimodal de esta escala en una sola tarjeta de 80 GB con un throughput medido de 248-268 tokens por segundo en decodificacion de un solo stream, manteniendo una calidad del 70,5 % en una bateria de 444 items de matematicas, logica y MMLU-Pro. Es, por tanto, una ficha orientada a quien necesita inferencia economica y no puede permitirse un cluster multi-GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con Gated DeltaNet, atencion dispersa con indexer, hyper-connections y torre de vision (qwen4_moe) |
-| Parametros totales | 56.823.261.843 (segun safetensors) |
-| Parametros activos | 3B (indicado en el nombre del modelo base; no se detalla en la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (grupo 32, simetrico, escalas BF16) en expertos enrutados; FP8 E4M3 en tabla n-gram; BF16 en el resto |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE hibrido con atencion dispersa, capas Gated DeltaNet (SSM), expertos compartidos, hiper-conexiones, torre de vision y capa MTP |
+| Parametros totales | 56.823.261.843 (segun safetensors); la nomenclatura del modelo base indica 35B |
+| Parametros activos | Aproximadamente 3B (denominacion A3B del modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | W4A16 (expertos enrutados INT4, grupo 32, simetrico, escalas bf16); tabla n-gram en FP8 E4M3; resto en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors pack-quantized |
+| Formato de pesos | Safetensors con compressed-tensors `pack-quantized`; compatible con transformers y SGLang |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal que combina capas Gated DeltaNet (un mecanismo de estado recurrente lineal), atencion dispersa con un indexer dedicado, expertos compartidos, routers, hyper-connections y una torre de vision para entrada image-text-to-text. Incluye ademas una capa MTP (multi-token prediction) que se usa para decodificacion especulativa. Los 40 layers del modelo contienen 256 expertos enrutados cada uno, con proyecciones gate, up y down.
+El modelo base combina atencion dispersa con un indexador (QSA), capas Gated DeltaNet de tipo SSM, expertos compartidos y enrutadores, hiper-conexiones, proyecciones PLE y una torre de vision, lo que lo convierte en un modelo hibrido multimodal image-text-to-text. Incluye ademas una capa MTP pensada para decodificacion especulativa. Esta cuantizacion no altera ninguno de esos componentes: los 3,3 B de parametros correspondientes a Gated DeltaNet, atencion dispersa e indexador, expertos compartidos, enrutadores, hiper-conexiones, proyecciones PLE, torre de vision, embeddings, lm_head y pesos no experto de la capa MTP se mantienen en BF16, igual que hace la release FP8 oficial de Qwen.
 
-Esta version no reentrena ni ajusta el modelo: aplica una cuantizacion data-free round-to-nearest sobre los expertos enrutados. Para cada grupo de 32 pesos se calcula la escala como `absmax * r / 7`, con `r` buscado sobre 11 ratios entre 1,0 y 0,75, y se conserva la escala redondeada a BF16 con el menor error cuadratico. El error relativo RMSE de los expertos INT4 frente a BF16 es de 0,090 de media y 0,126 maximo sobre 31.488 matrices. La separacion de los expertos fusionados (`experts.gate_up_proj` con forma [256, 1024, 2048]) se valido contra los pesos FP8 por experto de Qwen en la capa 0, con coseno 0,9996 en el emparejamiento correcto y proximo a 0 en el invertido.
-
-La tabla n-gram se copia byte a byte desde el release FP8 de Qwen y se declara mediante `text_config.ple_embedding_dtype: float8_e4m3fn`. El formato de cuantizacion es compressed-tensors `pack-quantized`, con los expertos enrutados como `targets` y el resto de capas lineales en `ignore`.
+El metodo de cuantizacion es data-free round-to-nearest. Para cada grupo de 32 pesos la escala se calcula como `absmax * r / 7`, con `r` buscado sobre 11 ratios entre 1,0 y 0,75, conservando la escala redondeada a bf16 con menor error cuadratico. No se usa calibracion ni fine-tuning. Los expertos fusionados del release BF16 (`experts.gate_up_proj` [256, 1024, 2048]) se reescriben por experto, y el split (filas de gate primero) se valido contra los pesos FP8 por experto de Qwen de la capa 0 con un coseno de 0,9996 en el emparejamiento correcto y aproximadamente 0 en el intercambiado. El RMSE relativo de los expertos INT4 frente a BF16 es de 0,090 de media y 0,126 maximo sobre 31.488 matrices. La tabla n-gram (128 shards, 20,5 B de parametros) se copia byte a byte del release FP8 y se declara con `text_config.ple_embedding_dtype: float8_e4m3fn`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal image-text-to-text, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento de imagenes y texto combinados gracias a la torre de vision incluida en BF16.
+- Generacion de texto y razonamiento con modo thinking (la model card menciona modos de pensamiento on/off y un parser de razonamiento `qwen4`).
+- Procesamiento multimodal image-text-to-text gracias a la torre de vision conservada en BF16.
 - Tool calling y function calling, con parser dedicado `qwen4` en SGLang.
-- Razonamiento multi-paso y modo de razonamiento, con `--reasoning-parser qwen4`.
-- Decodificacion especulativa mediante MTP (NEXTN) o mediante el draft model DFlash2.
-- Soporte de contexto largo (longitud exacta no disponible en la informacion proporcionada).
-- Capacidades multilingues: no disponible el detalle de idiomas.
+- Razonamiento matematico y logico, evaluado en la bateria de 24 items verificables de matematicas y logica.
+- Decodificacion especulativa mediante la capa MTP propia o mediante un modelo draft externo DFlash2.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente en la model card, aunque el soporte de tool calling y el modo thinking lo habilitan de forma indirecta.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal en una sola H100: el build cabe en 25,2 GB de VRAM (expertos INT4 mas pesos BF16) y mantiene la tabla n-gram en host, lo que permite atender peticiones image-text-to-text sin un cluster multi-GPU.
-- Asistentes con tool calling en produccion: el parser `qwen4` de SGLang y el soporte de function calling permiten integrar el modelo en pipelines de agentes que consultan APIs externas o bases de datos.
-- Procesamiento de documentos con imagenes: la torre de vision en BF16 sin cuantizar conserva la calidad de extraccion sobre capturas, formularios o graficos, mientras los expertos INT4 reducen el coste por token.
-- Razonamiento multi-paso con decodificacion especulativa: el uso de MTP o DFlash2 acelera la generacion en cargas de trabajo de cadena de pensamiento, donde el numero de tokens generados es alto.
-- Despliegue en GPUs con memoria de host paginable: la opcion `--ple-offload-backend file` mapea la tabla n-gram desde NVMe en GPUs con HMM o GB10, habilitando escenarios donde la VRAM es el recurso critico.
-- Experimentacion e investigacion sobre cuantizacion MoE: el fichero `requant.json` documenta ficheros, tensores, errores y bytes por tipo, y el proceso se reproduce en menos de dos minutos en 14 workers de CPU sin GPU ni datos de calibracion.
-- Evaluacion comparativa de tecnicas de compresion: al mantener el resto del modelo en BF16 y la tabla en FP8 original, sirve como referencia controlada para medir el impacto aislado de la cuantizacion INT4 en los expertos.
+- Despliegue en una sola H100: el caso de uso central de esta build. Con 25,2 GB de pesos en GPU y la tabla n-gram en RAM de host (unos 21 GB en pinned memory), se puede servir el modelo en una unica tarjeta de 80 GB con SGLang y `--ple-offload-embedding`, evitando el coste de un despliegue multi-GPU.
+- Asistente multimodal con imagenes: al conservar la torre de vision en BF16, el modelo puede procesar entradas image-text-to-text para tareas de descripcion, extraccion de informacion o respuesta a preguntas sobre documentos e imagenes.
+- Generacion de codigo con tool calling: el parser `qwen4` de SGLang permite integrar el modelo en pipelines que invocan funciones externas, ideal para asistentes de desarrollo que consultan APIs o ejecutan herramientas.
+- Razonamiento matematico en produccion: el modo thinking y los resultados medidos en items verificables de matematicas y logica lo hacen adecuado para tareas de resolucion de problemas donde se prioriza precision sobre latencia, activando thinking solo cuando sea necesario.
+- Atencion al cliente automatizada: con soporte de conversaciones multi-turno y tool calling, se puede usar para gestionar dialogos que requieran consultar sistemas internos, aunque la longitud de contexto no esta documentada y debe validarse antes de produccion.
+- Inferencia de alto throughput en servidor: los 248-268 tok/s medidos en un solo stream con DFlash2 y la posibilidad de aumentar el batch (`--max-running-requests`) lo hacen viable para servir a varios usuarios concurrentes en una sola GPU.
+- Experimentacion e investigacion: al ser una cuantizacion data-free reproducible en menos de dos minutos sobre 14 workers de CPU y sin GPU, sirve como base para estudiar el impacto de la cuantizacion selectiva en MoE multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las tasas de decodificacion en una sola H100 (sin especulacion, con MTP y con DFlash2) y una puerta de calidad estan pendientes de anadir.
+Los datos publicados son de rendimiento de inferencia y de calidad agregada, no de benchmarks academicos estandar.
+
+| Metrica | Valor |
+|---|---|
+| Throughput, DFlash2 block 8, GDN bf16 + triton, thinking off | 268,3 tok/s |
+| Throughput, DFlash2 block 8, GDN bf16 + triton, thinking on | 248,0 tok/s |
+| Throughput, DFlash2 block 8, GDN float32 + FlashInfer, thinking off / on | 255,5 / 238,7 tok/s |
+| Throughput, MTP 3 pasos, GDN float32 + FlashInfer, thinking off / on | 212,6 / 211,2 tok/s |
+| Calidad, thinking off, muestreo del generation config | 70,5 % de 444 items (24 de matematicas y logica, 420 de MMLU-Pro) |
+| RMSE relativo de expertos INT4 vs BF16 | Media 0,090; maximo 0,126 (31.488 matrices) |
+| Memoria en GPU (variante INT4-dense, pools limitados) | 30,4 GiB; esta build aproximadamente 1,9 GiB mas de pesos BF16 |
+
+Mediciones realizadas en una H100 PCIe de 80 GB, build `qwen4` de SGLang, TP1, un solo stream, 20 peticiones greedy de 400 tokens, medianas del 2026-12-04. No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 25,2 GB en GPU (18,6 GB de expertos INT4 mas 6,7 GB en BF16). La tabla n-gram de 20,5 GB permanece en memoria de host (aproximadamente 21 GB en RAM fijada) o mapeada desde NVMe.
-- Disco: 45,7 GB para el repositorio completo.
-- GPU recomendadas: una H100 (Hopper) es el objetivo declarado. Para el modo de offload por fichero se requieren GPUs que lean memoria de host paginable (HMM en los modulos de kernel abiertos, o GB10).
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras tarjetas consumer en la informacion disponible; el build esta pensado para SGLang con el build `qwen4` (PR 55182, imagen `lmsysorg/sglang:qwen4`).
-- Opciones de despliegue: SGLang con `--tp 1`, `--ple-offload-embedding`, `--qsa-indexer-dtype fp8_e4m3`, `--mamba-ssm-dtype bfloat16`, backends flashinfer para prefill y decode de atencion lineal. Tambien se documenta el uso de DFlash2 como alternativa a MTP.
-- Latencia y throughput: no disponibles; pendientes de publicacion por el autor.
+- VRAM estimada: 25,2 GB de pesos en GPU (18,6 GB de expertos INT4 + 6,7 GB de BF16). En la practica, con pools de SGLang limitados, la variante INT4-dense midio 30,4 GiB en la tarjeta.
+- RAM de host: unos 21 GB para la tabla n-gram en pinned memory, mas aproximadamente 5 GB de memoria de proceso. Alternativa con `--ple-offload-backend file --ple-offload-dir <nvme>` para mapear la tabla desde almacenamiento.
+- GPU recomendadas: H100 (PCIe u SXM) de 80 GB es el objetivo declarado. No se documenta soporte en otras GPU.
+- GPU de consumo: no se indica compatibilidad con RTX 4090 ni similares; la model card esta centrada en Hopper y el build de SGLang `qwen4`.
+- Opciones de despliegue: SGLang con el build `qwen4` (PR 55182, imagen `lmsysorg/sglang:qwen4`) es la via documentada. La libreria declarada es transformers, pero no se detalla un flujo de inferencia con transformers ni con llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput: 268,3 tok/s con thinking off y 248,0 tok/s con thinking on usando DFlash2 block 8 con estado GDN en bf16 y kernel de verificacion triton. Con MTP de 3 pasos baja a 212,6/211,2 tok/s. DFlash2 block 6 reduce el paso de draft-and-verify un 4 % con la misma aceptacion.
+- Nota tecnica: con estado GDN en bf16 el paso de verificacion requiere `--linear-attn-verify-backend triton`, porque el kernel de verificacion de FlashInfer exige estado float32 (el doble de memoria y medido mas lento).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nicolassuez/Qwen4-35B-A3B-W4A16 | 56,8 B totales, 3 B activos | no disponible | INT4 expertos + FP8 n-gram + BF16 resto | Apache 2.0 | Hugging Face, SGLang |
-| Qwen/Qwen4-35B-A3B (BF16) | 56,8 B totales, 3 B activos | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B-FP8 | 56,8 B totales, 3 B activos | no disponible | FP8 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-W4A16 (esta build) | 56,8 B totales / ~3 B activos | No disponible | W4A16 + FP8 n-gram + BF16 | Apache 2.0 | Hugging Face, SGLang `qwen4` |
+| Qwen/Qwen4-35B-A3B (BF16) | 35 B / ~3 B activos | No disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B-FP8 | 35 B / ~3 B activos | No disponible | FP8 | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | No disponible | No disponible | No disponible (modelo draft) | No disponible | Hugging Face |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento ni de especificaciones de contexto para contrastar con alternativas de otros fabricantes.
+La comparativa se limita a las variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos competidores de otros fabricantes. Frente al BF16, esta build reduce los pesos en GPU a 25,2 GB y mantiene la tabla n-gram fuera de la GPU; frente al FP8, anade la cuantizacion INT4 de expertos con un RMSE relativo controlado del 0,090 de media.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 de los expertos introduce un error relativo RMSE medio de 0,090 y maximo de 0,126; no se ha publicado una puerta de calidad que valide el impacto en tareas downstream.
-- El proceso es data-free, sin calibracion, por lo que no se ha optimizado para dominios concretos.
-- No se han publicado benchmarks ni tasas de decodificacion; el rendimiento real en produccion esta sin verificar.
-- La longitud de contexto y los idiomas soportados no estan documentados en la informacion disponible.
-- Requiere el build especifico `qwen4` de SGLang (PR 55182); no es compatible con versiones genericas ni con llama.cpp u Ollama segun la informacion disponible.
-- El offload de la tabla n-gram depende de caracteristicas de hardware concretas (HMM o GB10) para el modo por fichero.
-- Riesgo de alucinacion y sesgos: no documentados especificamente para este build; se heredan los del modelo base, sobre los que no hay informacion en la model card.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base Qwen4-35B-A3B en su repositorio original.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-04, por lo que carece de validacion comunitaria.
+- Desajuste de parametros: la nomenclatura indica 35B pero el checkpoint declara 56,8 B totales en safetensors; conviene verificar el conteo real antes de dimensionar hardware.
+- Dependencia fuerte de SGLang: requiere el build `qwen4` (PR 55182) y flags especificos (`--ple-offload-embedding`, `--qsa-indexer-dtype`, backends de atencion lineal). No hay flujo documentado para vLLM, llama.cpp u Ollama.
+- Cuantizacion sin calibracion: el metodo data-free round-to-nearest puede degradar mas que metodos con calibracion en tareas sensibles; la unica medida de calidad publicada es agregada (70,5 % en 444 items) y no cubre benchmarks academicos completos.
+- La tabla n-gram no se puede cuantizar con GPTQ al ser un lookup; queda en FP8 y consume 20,5 GB de RAM de host, lo que exige planificar memoria del sistema.
+- Longitud de contexto e idiomas soportados no estan documentados en la informacion disponible; no se debe asumir un contexto largo sin validarlo.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de robustez frente a alucinaciones en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantizacion de terceros conviene revisar la licencia del modelo base y la de los pesos FP8 de origen antes de desplegar en produccion.
+- Reproducibilidad: la build se genero desde releases publicos fijados (BF16 `849378c8`, FP8 `4d35041f`) con censo en `requant.json`, pero no se publican scripts de evaluacion independientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nicolassuez/Qwen4-35B-A3B-W4A16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release FP8 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Release FP8 de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Modelo draft DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Draft model DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Build de SGLang para Qwen4 (PR 55182, imagen `lmsysorg/sglang:qwen4`): no disponible el enlace directo en la informacion proporcionada.
+- Build de SGLang `qwen4`: imagen `lmsysorg/sglang:qwen4` (PR 55182, sin URL directa en la informacion proporcionada)
+- Censo de la build: `requant.json` en el repositorio del modelo

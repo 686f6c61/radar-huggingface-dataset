@@ -2,89 +2,88 @@
 
 ## Resumen
 
-MiniMax-M2.7-AWQ-4bit es una cuantizacion de 4 bits del modelo MiniMax-M2.7 desarrollado por MiniMaxAI, publicada por el usuario nokkela-ai (asociado al proyecto cyankiwi). Se trata de un transformer de 36.811.839.984 parametros totales (aproximadamente 36,8 mil millones) destinado a generacion de texto y conversacion, distribuido en formato safetensors bajo la libreria transformers con codigo personalizado (arquitectura `minimax_m2`).
+MiniMax-M2.7-AWQ-4bit es una cuantización de 4 bits del modelo MiniMax-M2.7, publicada por el usuario nokkela-ai como fork independiente de la versión original de cyankiwi. El modelo base, MiniMax-M2.7, está desarrollado por MiniMax-AI y se distribuye con licencia "other" (no estándar), lo que obliga a revisar los términos del repositorio oficial antes de cualquier uso comercial. Esta variante AWQ (Activation-aware Weight Quantization) reduce el peso del modelo a 130,5 GB mediante compresión a 4 bits, manteniendo los 36.811 millones de parámetros del original.
 
-El modelo resuelve el problema de desplegar un LLM de gran tamano en infraestructura con recursos limitados de VRAM: la cuantizacion AWQ (Activation-aware Weight Quantization) a 4 bits reduce el peso del repositorio a 130,5 GB, lo que permite su ejecucion en GPUs de gama alta para centros de datos o configuraciones multi-GPU consumer, algo inviable con los pesos en precision completa.
+El interés de esta ficha reside en que permite desplegar un modelo de ~36,8B parámetros en infraestructura más modesta que la versión en precisión completa, usando el formato compressed-tensors y compatibilidad con transformers y endpoints. La cuantización se generó con llm-compressor y se calibró con el dataset nvidia/Llama-Nemotron-Post-Training-Dataset, un detalle relevante para evaluar la fidelidad de la compresión en tareas de instrucción.
 
-Es relevante porque la tecnica AWQ preserva mejor la calidad que una cuantizacion ingenua al ponderar los canales de activacion mas importantes durante la calibracion, y porque emplea el ecosistema `llm-compressor` junto con `compressed-tensors`, lo que facilita su integracion con motores de inferencia modernos como vLLM. La licencia es "other" y remite al repositorio del modelo base.
+No obstante, la información pública disponible es muy limitada: la model card no documenta arquitectura interna, longitud de contexto, idiomas soportados ni resultados de benchmarks. Esta ficha recoge únicamente los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que no puede confirmarse.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer `minimax_m2` (codigo personalizado, `custom_code`) |
-| Parametros totales | 36.811.839.984 (~36,8 B) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (etiqueta minimax_m2; requiere custom_code) |
+| Parámetros totales | 36.811.839.984 (~36,8B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | AWQ 4 bits (compressed-tensors); calibracion con nvidia/Llama-Nemotron-Post-Training-Dataset |
+| Tipos de cuantización | AWQ 4 bits (compressed-tensors); repo de 130,5 GB |
 | Idiomas soportados | no disponible |
-| Licencia | other (enlace a la licencia del modelo base MiniMax-M2.7) |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Licencia | other (license_link al repositorio oficial de MiniMax-M2.7) |
+| Formato de pesos | safetensors (compressed-tensors), transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base MiniMax-M2.7 mas alla de su identificador de arquitectura (`minimax_m2`) y de que requiere `trust_remote_code` (tag `custom_code`). No se especifica si emplea atencion lineal, mixture-of-experts, SSM hibrido u otra variante, ni el numero de tokens de entrenamiento, la composicion del dataset o si hubo fases de RLHF/DPO. Estos datos deben consultarse en la model card del modelo base MiniMaxAI/MiniMax-M2.7.
+La model card no describe la arquitectura interna del modelo base. La etiqueta `minimax_m2` y la dependencia de `custom_code` indican que transformers requiere código personalizado del repositorio para cargar el modelo, algo habitual en arquitecturas no estándar (posiblemente variantes con atención lineal o mezcla de expertos, aunque esto no se confirma en la información disponible). Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-Lo que si es documentable es el proceso de cuantizacion de esta variante: se genero con `llm-compressor` aplicando AWQ a 4 bits, usando el dataset `nvidia/Llama-Nemotron-Post-Training-Dataset` como conjunto de calibracion. AWQ escala los pesos por canal segun la magnitud de las activaciones, de modo que los canales mas relevantes para la salida conservan mayor precision efectiva. El resultado es un repositorio de 130,50 GB con pesos en formato `compressed-tensors`, compatible con `transformers` y con el tag `endpoints_compatible`.
+Lo que sí está documentado es el proceso de cuantización: se generó con llm-compressor aplicando AWQ a 4 bits, usando nvidia/Llama-Nemotron-Post-Training-Dataset como conjunto de calibración. Este dataset está orientado a post-entrenamiento de instrucciones, lo que sugiere que la calibración buscó preservar el comportamiento en tareas conversacionales y de seguimiento de instrucciones. El resultado es un checkpoint de 130,5 GB en safetensors con tensores comprimidos, pensado para inferencia eficiente en memoria.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base MiniMax-M2.7, si bien no se detallan en la informacion disponible.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta poblado).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`) y con `compressed-tensors`.
+- Generación de texto y conversación multi-turno (pipeline text-generation, tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue en plataformas de inferencia gestionada.
+- Carga mediante transformers con código personalizado (`custom_code`), no como un transformer estándar.
+- Capacidades específicas de razonamiento, código, matemáticas o tool calling: no disponibles en la información proporcionada.
+- Soporte multilingüe: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue en servidores con VRAM limitada: la cuantizacion AWQ a 4 bits reduce el peso a 130,5 GB, lo que permite servir el modelo en nodos multi-GPU (por ejemplo, 2x80 GB) donde los pesos en BF16 no caberian con holgura.
-- Generacion de codigo asistida en IDE o CI/CD: al ser un modelo conversacional de ~36,8 B, puede integrarse en pipelines de revision de codigo y generacion de tests, siempre que se valide la calidad tras la cuantizacion.
-- Chatbots de atencion al cliente: el formato conversacional y el soporte de transformers permiten montar servicios multi-turno; la longitud de contexto real debe confirmarse en la model card del modelo base.
-- Prototipado e investigacion: util para equipos que quieran evaluar el comportamiento de MiniMax-M2.7 en un entorno de bajo coste de memoria antes de comprometerse con la version completa.
-- Fine-tuning ligero o evaluacion comparativa: sirve como referencia cuantizada para medir la degradacion frente al modelo base en tareas concretas.
-- Inferencia por lotes (batch offline): el formato compressed-tensors y la compatibilidad con vLLM permiten procesar volumenes grandes de peticiones en GPUs de datacenter.
+- Despliegue de inferencia en memoria reducida: la versión AWQ 4 bits ocupa 130,5 GB, lo que permite servir el modelo en nodos con 8 GPU de 24 GB o configuraciones equivalentes, algo inviable con el checkpoint en precisión completa.
+- Evaluación comparativa de cuantizaciones: útil para medir la degradación de calidad de AWQ 4 bits frente al modelo base MiniMax-M2.7 en tareas de instrucción, usando el mismo dataset de calibración documentado.
+- Servicio de chat conversacional en producción: el tag conversational y la compatibilidad con endpoints permiten integrarlo en backends de atención al cliente o asistentes internos, siempre que se validen previamente las capacidades reales del modelo base.
+- Pipelines de generación de texto por lotes: al ser compatible con transformers, puede integrarse en procesos offline de resumen, clasificación o extracción sobre grandes volúmenes de documentos.
+- Investigación sobre compresión de modelos: sirve como caso de estudio de AWQ aplicado a un modelo de ~36,8B con calibración en un dataset de post-entrenamiento específico.
+- Prototipado en entornos con GPU de gama alta para consumo: aunque el tamaño sigue siendo elevado, la cuantización facilita pruebas en estaciones con varias RTX 4090 o A6000 antes de escalar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones con el modelo base, y tampoco se documenta la degradacion introducida por la cuantizacion AWQ a 4 bits.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 130,5 GB, por lo que se requiere al menos ese espacio en VRAM para cargar los pesos completos; con overhead de KV cache y activaciones, conviene reservar margen adicional.
-- GPU recomendadas: configuraciones multi-GPU de datacenter (varias A100 80 GB o H100 80 GB) para servir el modelo completo.
-- Cabe en consumer GPU: no en una sola GPU consumer; seria necesario repartir entre varias (por ejemplo, 2x RTX 4090 de 24 GB no bastan por el tamano total; se requeriria un numero mayor o cuantizacion adicional).
-- Opciones de despliegue: transformers (con `trust_remote_code`), vLLM (soporte de compressed-tensors/AWQ), y potencialmente otros motores compatibles con AWQ; llama.cpp/Ollama no estan confirmados para este formato.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el checkpoint pesa 130,5 GB, por lo que se necesita al menos ~131 GB de VRAM para cargarlo en 4 bits, más overhead de activaciones y KV cache.
+- GPU recomendadas: configuraciones multi-GPU como 8x RTX 4090 (192 GB), 4x A100 80 GB (320 GB) o 2x H100 80 GB (160 GB, ajustado).
+- GPU de consumo: no cabe en una sola GPU consumer; requiere al menos 6-8 GPU de 24 GB en paralelo.
+- Opciones de despliegue: transformers con custom_code (requerido), vLLM si soporta la arquitectura y el formato compressed-tensors, y plataformas compatibles con endpoints. llama.cpp y Ollama no están confirmados para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax-M2.7-AWQ-4bit (este) | ~36,8 B | no disponible | AWQ 4 bits | other | Hugging Face |
-| MiniMaxAI/MiniMax-M2.7 (base) | no disponible | no disponible | BF16 (presumible) | other | Hugging Face |
-| Alternativas de ~30-40 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniMax-M2.7-AWQ-4bit (este) | ~36,8B | no disponible | AWQ 4 bits | other | Hugging Face (fork nokkela-ai) |
+| MiniMax-M2.7 (base) | ~36,8B | no disponible | BF16/FP16 | other | Hugging Face (MiniMaxAI) |
+| cyankiwi/MiniMax-M2.7-AWQ-4bit | ~36,8B | no disponible | AWQ 4 bits | other | Hugging Face (original) |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes sobre modelos comparables de la misma categoria en la informacion proporcionada para establecer una comparativa de rendimiento fiable.
+La comparación más directa es con el modelo base y con la cuantización original de cyankiwi, de la que este repositorio es un fork. No se dispone de información sobre otros modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion AWQ a 4 bits puede introducir degradacion de calidad respecto al modelo base; no se documenta la magnitud de esa perdida.
-- No se especifican sesgos conocidos del modelo base en la informacion disponible.
-- Riesgo de alucinacion inherente a los LLM; no se aportan evaluaciones especificas.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento adecuado en castellano sin evaluacion previa.
-- Licencia "other": es imprescindible revisar el enlace de licencia del modelo base (github.com/MiniMax-AI/MiniMax-M2.7/blob/main/LICENSE) antes de cualquier uso comercial.
-- El modelo requiere `trust_remote_code` (codigo personalizado), lo que implica ejecutar codigo del autor; conviene auditar el repositorio en entornos de produccion.
-- El autor del repositorio es un tercero (nokkela-ai / cyankiwi), no MiniMaxAI; la responsabilidad de validacion recae en el usuario.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validacion externa.
+- La model card no documenta sesgos, comportamientos de alucinación ni evaluaciones de seguridad del modelo base.
+- La cuantización AWQ 4 bits puede introducir degradación de calidad respecto al modelo en precisión completa; no se han publicado métricas que cuantifiquen esa pérdida.
+- Longitud de contexto e idiomas soportados no están documentados, lo que impide garantizar su idoneidad para casos con contexto largo o requisitos multilingües.
+- La licencia "other" remite al repositorio oficial de MiniMax-M2.7; es imprescindible revisar los términos antes de uso comercial, ya que pueden incluir restricciones adicionales.
+- El repositorio es un fork con 61 descargas y 0 likes, sin validación comunitaria amplia; conviene contrastar su comportamiento con la versión original de cyankiwi.
+- Requiere `custom_code` de transformers, lo que puede complicar la integración con herramientas de inferencia que no soporten arquitecturas personalizadas.
+- El tamaño de 130,5 GB sigue exigiendo infraestructura multi-GPU, por lo que no es apto para despliegues en una única GPU de consumo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokkela-ai/MiniMax-M2.7-AWQ-4bit
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M2.7
-- Licencia del modelo base: https://github.com/MiniMax-AI/MiniMax-M2.7/blob/main/LICENSE
-- llm-compressor: https://github.com/vllm-project/llm-compressor
-- Dataset de calibracion: https://huggingface.co/datasets/nvidia/Llama-Nemotron-Post-Training-Dataset
-- Web del autor de la cuantizacion: https://cyan.kiwi/
-- Perfil del autor en Hugging Face: https://huggingface.co/cyankiwi
+- [nokkela-ai/MiniMax-M2.7-AWQ-4bit en Hugging Face](https://huggingface.co/nokkela-ai/MiniMax-M2.7-AWQ-4bit)
+- [cyankiwi/MiniMax-M2.7-AWQ-4bit (modelo original del fork)](https://huggingface.co/cyankiwi/MiniMax-M2.7-AWQ-4bit)
+- [MiniMaxAI/MiniMax-M2.7 (modelo base)](https://huggingface.co/MiniMaxAI/MiniMax-M2.7)
+- [Licencia del modelo base](https://github.com/MiniMax-AI/MiniMax-M2.7/blob/main/LICENSE)
+- [llm-compressor (herramienta de cuantización)](https://github.com/vllm-project/llm-compressor)
+- [Dataset de calibración nvidia/Llama-Nemotron-Post-Training-Dataset](https://huggingface.co/datasets/nvidia/Llama-Nemotron-Post-Training-Dataset)
+- [Sitio web de cyankiwi](https://cyan.kiwi/)

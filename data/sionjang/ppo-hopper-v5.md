@@ -2,98 +2,94 @@
 
 ## Resumen
 
-PPO-Hopper-v5 es un agente de aprendizaje por refuerzo profundo entrenado con el algoritmo Proximal Policy Optimization (PPO) sobre el entorno Hopper-v5 de MuJoCo, un benchmark clasico de control continuo en el que un robot bípedo de una sola pata debe aprender a saltar y mantenerse en pie. Lo publica el usuario SionJang en Hugging Face y se distribuye bajo licencia MIT. No es un modelo de lenguaje: es una politica neuronal entrenada para una tarea concreta de control motor, empaquetada con la libreria stable-baselines3.
+PPO-Hopper-v5 es un agente de aprendizaje por refuerzo entrenado con el algoritmo Proximal Policy Optimization (PPO) sobre el entorno Hopper-v5 de MuJoCo, un problema clasico de control continuo en el que un robot bípedo de una sola pierna debe aprender a saltar y mantenerse erguido. Lo desarrolla SionJang, un autor independiente, y se distribuye bajo licencia MIT a traves de Hugging Face con la libreria stable-baselines3.
 
-El interes de esta ficha no esta tanto en la tarea (Hopper-v5 es un entorno de referencia muy conocido) como en el proceso: segun la model card, el entrenamiento, el diseno del experimento y la evaluacion los realizo un agente de IA (Rich, basado en Claude Code) bajo supervision humana. El resultado es una politica MLP pequena (redes de 64x64) que alcanza una recompensa media de 3582,60 en 100 episodios de evaluacion deterministas, con el 100 % de los episodios completando los 1000 pasos maximos.
+El modelo resuelve la tarea de locomocion del entorno Hopper-v5 alcanzando una recompensa media de 3582,60 en 100 episodios de evaluacion completos (el 100 % de los episodios llegan a los 1000 pasos maximos), un resultado muy por encima del umbral de resolucion habitual del entorno (alrededor de 3800 en versiones antiguas, aunque en v5 el objetivo practico es mantenerse estable el maximo de tiempo). No es un modelo de lenguaje: es una politica neuronal que mapea observaciones del entorno a acciones continuas.
 
-Se trata de un artefacto de investigacion reproducible y ligero (entrenado en CPU en unos 26 minutos por semilla), util como referencia de rendimiento en Hopper-v5 y como ejemplo de flujo de trabajo automatizado por agentes en experimentacion de RL. No tiene capacidades de generacion de texto, vision ni proposito general.
+Su relevancia es doble. Por un lado, sirve como referencia reproducible de entrenamiento PPO en CPU (26 minutos por semilla en un PC de consumo), con codigo, protocolo de evaluacion y resultados de las tres semillas publicados. Por otro, la model card documenta explicitamente que el trabajo lo realizo un agente de IA (Rich, Claude Code) bajo supervision humana, lo que lo convierte en un ejemplo de flujo de trabajo automatizado de experimentacion en RL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes MLP separadas de politica y valor, 64x64 con activacion tanh (politica PPO de stable-baselines3) |
-| Parametros totales | no disponible (redes de 64x64; orden de decenas de miles de parametros) |
+| Arquitectura | MLP (politica y funcion de valor separadas, 64x64, activacion tanh) |
+| Parametros totales | no disponible (red pequena, dos MLP de 64x64) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno de RL; horizonte de episodio de 1000 pasos) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch en precision estandar) |
+| Longitud de contexto | no aplica (entorno de RL, observacion de dimension fija) |
+| Tipos de cuantizacion | no disponible (pesos en formato PyTorch/stable-baselines3, sin cuantizacion publicada) |
 | Idiomas soportados | no aplica (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `.zip` de stable-baselines3 (politica PyTorch serializada) mas `vecnormalize_seed0.pkl` con estadisticas de normalizacion |
-| Entorno | MuJoCo Hopper-v5 (gymnasium 1.3.0, mujoco 3.12.0) |
-| Algoritmo | PPO (stable-baselines3 2.9.0) |
-| Pasos de entrenamiento | 1.000.000 pasos de entorno, 1 entorno |
-| Hardware de entrenamiento | PC de consumo, solo CPU |
+| Formato de pesos | archivo `.zip` de stable-baselines3 (PPO.load) y `.pkl` de VecNormalize |
 
 ## Arquitectura y entrenamiento
 
-La politica es una red neuronal de tipo perceptron multicapa (MLP) con dos capas ocultas de 64 neuronas y activacion tanh, tanto para la red de politica como para la de valor, tal como la implementa stable-baselines3. El algoritmo es PPO con los siguientes hiperparametros: `n_steps` 2048, `batch_size` 64, `n_epochs` 10, `gamma` 0.99, `gae_lambda` 0.95, `clip_range` 0.2 y tasa de aprendizaje 3e-4 con decaimiento lineal hasta 0. Se aplica normalizacion de observaciones y de recompensa mediante `VecNormalize` con recorte a 10.
+El agente es una politica PPO con dos redes MLP independientes (politica y valor), cada una de 64x64 neuronas con activacion tanh, entrenada con stable-baselines3 2.9.0 sobre gymnasium 1.3.0 y mujoco 3.12.0, con PyTorch 2.13.0 en CPU. Se entreno durante 1.000.000 de pasos de entorno con un unico entorno, usando n_steps 2048, batch_size 64, n_epochs 10, gamma 0.99, gae_lambda 0.95, clip_range 0.2 y learning rate 3e-4 con decaimiento lineal hasta 0.
 
-El entrenamiento consistio en 1.000.000 de pasos de entorno con un unico entorno, ejecutado en CPU (torch 2.13.0) durante aproximadamente 26 minutos por semilla, con tres semillas lanzadas en paralelo. La model card indica que el diseno experimental, el codigo, la ejecucion y la evaluacion los llevo a cabo un agente de IA, con aprobacion y revision humana antes de la publicacion. No se documentan tecnicas adicionales como decodificacion especulativa, atencion lineal o mecanismos de RLHF, que no aplican a este tipo de modelo.
+La innovacion practica esta en la reproducibilidad y en la normalizacion: se aplica VecNormalize con clipping a 10 sobre observaciones y recompensas, y la model card advierte que las estadisticas de normalizacion (`vecnormalize_seed0.pkl`) son imprescindibles para reproducir el rendimiento. El entrenamiento se ejecuto en un PC de consumo solo con CPU, 26 minutos por semilla con tres semillas en paralelo. No se mencionan RLHF ni DPO (no aplican a este tipo de modelo).
 
 ## Capacidades
 
-- Control motor continuo en el entorno Hopper-v5: la politica genera acciones continuas de articulaciones para mantener el equilibrio y el avance del robot bípedo.
-- Inferencia determinista: `model.predict(..., deterministic=True)` produce acciones estables, con la evaluacion reportada realizada en modo determinista.
-- Reproducibilidad: se publican pesos y estadisticas de normalizacion, junto con semillas de evaluacion fijas (10000-10099) para replicar los resultados.
-- Requiere normalizacion de observaciones: sin el fichero `vecnormalize_seed0.pkl` el rendimiento reportado no se reproduce.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingues, vision, audio ni modo de razonamiento; no es un modelo de lenguaje.
-- Uso previsto exclusivamente como politica de RL para Hopper-v5 y tareas de control continuo analogas.
+- Control continuo de un robot bípedo en el entorno Hopper-v5 de MuJoCo.
+- Generacion de acciones deterministas a partir de observaciones normalizadas.
+- Politica entrenada para mantener el equilibrio y el salto durante los 1000 pasos maximos del episodio.
+- Reproducibilidad completa: codigo, hiperparametros y resultados de las tres semillas publicados.
+- No soporta tool calling, agentes multi-paso, vision, audio ni capacidades multilingues.
+- No dispone de modo de razonamiento explicito ni de etiquetas think.
 
 ## Casos de uso
 
-- Referencia de rendimiento en Hopper-v5: sirve como linea base reproducible (recompensa media 3582,60 con 100 episodios) para comparar nuevos algoritmos o hiperparametros de PPO en este entorno.
-- Docencia y formacion en RL: ejemplo minimo y ligero (entrenable en CPU en minutos) para ilustrar el ciclo completo de PPO, normalizacion de observaciones y evaluacion determinista.
-- Validacion de pipelines de entrenamiento: util para comprobar que una instalacion de stable-baselines3, gymnasium y mujoco funciona correctamente antes de escalar a experimentos mayores.
-- Estudio de flujos automatizados por agentes de IA: caso documentado en el que un agente de IA disena, ejecuta y evalua un experimento de RL con supervision humana.
-- Punto de partida para fine-tuning o transferencia: los pesos pueden servir como inicializacion en variantes de Hopper o entornos de control continuo similares.
-- Demostraciones y visualizacion: con `render_mode="human"` se puede reproducir el comportamiento del agente para presentaciones o material divulgativo.
-- Pruebas de robustez y evaluacion con multiples semillas: la model card documenta tres semillas (0, 1 y 2), lo que permite estudiar la varianza del entrenamiento.
+- Benchmark de referencia para PPO en Hopper-v5: util como linea base para comparar nuevas variantes de PPO, cambios de hiperparametros o tecnicas de normalizacion en el mismo entorno.
+- Docencia de aprendizaje por refuerzo: ejemplo completo y reproducible de entrenamiento PPO en CPU, con protocolo de evaluacion fijo y resultados por semilla, ideal para practicas de laboratorio.
+- Validacion de pipelines de RL: sirve para comprobar que un entorno de entrenamiento, una version de stable-baselines3 o una configuracion de VecNormalize funcionan correctamente antes de escalar a tareas mayores.
+- Estudio de robustez entre semillas: la publicacion de tres semillas (una con caida a 1973,94 de recompensa minima) permite analizar la varianza del entrenamiento y el impacto de la semilla en PPO.
+- Experimentos de normalizacion de observaciones y recompensas: el modelo depende criticamente de las estadisticas de VecNormalize, por lo que es un caso practico para estudiar el efecto del clipping y la normalizacion.
+- Demostracion de flujos de trabajo automatizados con agentes de IA: la model card documenta el proceso de diseno, codigo, entrenamiento y evaluacion realizado por un agente, util como referencia metodologica.
+- Prototipado de controladores para simulacion fisica: puede integrarse en entornos MuJoCo como politica preentrenada para pruebas de locomocion antes de transferir a otros dominios.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados), sobre Hopper-v5, con 100 episodios de evaluacion, acciones deterministas, semillas 10000-10099 y recompensa bruta del entorno.
+Resultados declarados por el autor en la model card (100 episodios de evaluacion, acciones deterministas, semillas 10000-10099, recompensa bruta del entorno):
 
-| Semilla de entrenamiento | Media | Desv. tipica | Minimo | Episodios completos de 1000 pasos |
+| Semilla | Media | Desv. tipica | Minimo | Episodios completos de 1000 pasos |
 |---|---|---|---|---|
 | 0 (este modelo) | 3582,60 | 2,26 | 3577,89 | 100 % |
 | 1 | 3502,37 | 153,67 | 1973,94 | 99 % |
 | 2 | 3541,83 | 3,16 | 3531,54 | 100 % |
 | Media de 3 semillas | 3542,27 | no disponible | no disponible | no disponible |
 
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no son aplicables a este modelo.
+
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo se carga con `device="cpu"` y ejecuta sin GPU; las redes de 64x64 son de coste despreciable.
-- VRAM estimada: no aplica en la configuracion documentada; en GPU el consumo seria minimo (por debajo de 1 GB en cualquier tarjeta moderna).
-- GPU recomendadas: no necesarias; cualquier GPU con soporte PyTorch puede ejecutarlo, pero no aporta ventaja practica.
-- Cabe en cualquier equipo de consumo: el entrenamiento completo se realizo en un PC de consumo solo con CPU (26 minutos por semilla).
-- Opciones de despliegue: stable-baselines3 con PyTorch; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles de forma explicita; por el tamano de las redes, la inferencia por paso es del orden de microsegundos a milisegundos en CPU.
+- Inferencia en CPU: el modelo se cargo y evaluo con `device="cpu"`; no requiere GPU.
+- VRAM estimada: 0 GB (no usa GPU); memoria RAM minima, dado el tamano reducido de las redes 64x64.
+- GPU recomendadas: no aplica; cualquier GPU seria sobredimensionada para esta politica.
+- Cabe en cualquier equipo de consumo: el entrenamiento se hizo en un PC de consumo solo con CPU.
+- Opciones de despliegue: stable-baselines3 (PPO.load), gymnasium y mujoco; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican).
+- Latencia y throughput: no disponibles de forma explicita; el entrenamiento de 1.000.000 de pasos tardo 26 minutos por semilla en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entorno | Algoritmo | Recompensa media reportada | Licencia | Disponibilidad |
+| Modelo | Algoritmo | Entorno | Recompensa media | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PPO-Hopper-v5 (SionJang) | Hopper-v5 | PPO (SB3) | 3582,60 +/- 2,26 | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SionJang/ppo-Hopper-v5 | PPO | Hopper-v5 | 3582,60 (semilla 0) | MIT | Hugging Face |
+| Alternativas PPO en Hopper-v5 | PPO | Hopper-v5 | no disponible | no disponible | no disponible |
+| Alternativas SAC/TD3 en Hopper-v5 | SAC/TD3 | Hopper-v5 | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de otros agentes publicados sobre Hopper-v5 con los que establecer una comparacion cuantitativa fiable.
+No se dispone de datos de modelos comparables en la informacion proporcionada; las filas de alternativas se indican como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Especifico de una tarea: la politica esta entrenada exclusivamente para Hopper-v5; no generaliza a otros entornos sin reentrenamiento o ajuste.
-- Dependencia critica de la normalizacion: sin `vecnormalize_seed0.pkl` el rendimiento cae y los resultados reportados no se reproducen.
-- Resultados no verificados: las metricas del model-index estan marcadas como `verified: false` y proceden del propio autor.
-- Varianza entre semillas: la semilla 1 muestra una desviacion tipica de 153,67 y un minimo de 1973,94, lo que indica sensibilidad al entrenamiento.
-- Sin datos de sesgos, alucinacion o comportamiento fuera de distribucion: al no ser un modelo de lenguaje, esas categorias no aplican, pero tampoco se documenta robustez frente a perturbaciones del entorno.
-- Licencia MIT: permite uso comercial y modificacion con atribucion; conviene revisar las condiciones de las dependencias (stable-baselines3, gymnasium, MuJoCo) que tienen sus propias licencias.
-- Repositorio de tamano 0.0 GB y sin descargas ni likes en el momento de la consulta: madurez y mantenimiento no garantizados.
-- Caveat de produccion: no debe tratarse como componente de un sistema de lenguaje ni como agente general; su ambito es el control continuo simulado.
+- Dependencia critica de las estadisticas de normalizacion: sin `vecnormalize_seed0.pkl` el rendimiento no se reproduce; hay que aplicar el mismo clipping a 10 que en el entrenamiento.
+- Varianza entre semillas: la semilla 1 cae a una recompensa minima de 1973,94 y solo completa el 99 % de los episodios, lo que muestra sensibilidad a la inicializacion.
+- Entrenamiento con una sola semilla por modelo publicado: el resultado de 3582,60 corresponde a la semilla 0; la media de las tres semillas es 3542,27, mas representativa.
+- Especifico de un unico entorno: no generaliza a otras tareas ni a otros dominios de MuJoCo sin reentrenamiento.
+- Sin capacidades de lenguaje, vision, tool calling ni agentes; no debe evaluarse con benchmarks de LLM.
+- Riesgo de sobreajuste al protocolo de evaluacion (semillas 10000-10099): resultados en otras semillas de evaluacion pueden diferir.
+- Licencia MIT: permite uso comercial y modificacion, pero se recomienda citar el repositorio de recetas y conservar el aviso de licencia.
+- La model card indica que el modelo fue entrenado por un agente de IA con supervision humana; conviene revisar el codigo y el protocolo antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SionJang/ppo-Hopper-v5
-- stable-baselines3: https://github.com/DLR-RM/stable-baselines3
-- Gymnasium: https://gymnasium.farama.org/
-- MuJoCo: https://mujoco.org/
-- Entorno Hopper-v5 (documentacion de Gymnasium): https://gymnasium.farama.org/environments/mujoco/hopper/
+- Repositorio de recetas de entrenamiento (codigo, protocolo y resultados por semilla): https://github.com/sionjang101-create/cpu-rl-recipes

@@ -2,53 +2,51 @@
 
 ## Resumen
 
-MedRoBERTa.nl_MeSH_biencoder_cosine es un modelo de embeddings de frases (sentence-transformers) desarrollado por el UMCU (University Medical Center Utrecht) y entrenado sobre la arquitectura RoBERTa en neerlandés, especializado en el dominio biomédico. Su propósito es generar representaciones vectoriales densas de textos médicos en neerlandés para tareas de similitud semántica y recuperación de información, con un enfoque particular en la terminología MeSH (Medical Subject Headings) que estructura la literatura biomédica indexada en PubMed.
+MedRoBERTa.nl_MeSH_biencoder_cosine es un modelo de embeddings de frases (sentence transformer) especializado en texto biomedico en neerlandes, desarrollado por el UMCU (University Medical Center Utrecht). Se trata de un fine-tuning del modelo base CLTL/MedRoBERTa.nl, un RoBERTa adaptado al dominio medico neerlandes, entrenado con la perdida CosineSimilarityLoss para producir representaciones densas utiles en tareas de similitud semantica y recuperacion de informacion.
 
-El modelo emplea una arquitectura bi-encoder: dos torres RoBERTa que codifican de forma independiente la consulta y el documento (o dos frases cualesquiera) para producir embeddings comparables mediante similitud coseno. Se ha entrenado con la función de pérdida CosineSimilarityLoss sobre un conjunto de aproximadamente 900.000 pares, lo que lo orienta a la ordenación y recuperación de pasajes biomédicos más que a la generación de texto.
+El modelo resuelve el problema de la busqueda semantica y el emparejamiento de conceptos en literatura biomedica en neerlandes, un idioma con menos recursos que el ingles en el ambito clinico. Se ha entrenado sobre un conjunto de datos de aproximadamente 900.000 pares derivados de resumenes de PubMed en neerlandes anotados con terminos MeSH (Medical Subject Headings), lo que lo orienta especificamente al emparejamiento entre texto libre y vocabulario controlado medico.
 
-Con 125.978.112 parámetros (unos 126 millones) y pesos en formato safetensors, es un modelo ligero y desplegable en hardware modesto. Es relevante para equipos que construyen sistemas de búsqueda semántica, deduplicación o clustering de literatura médica en neerlandés, un idioma con menos recursos que el inglés en el ámbito clínico. La información pública disponible es limitada: no consta licencia explícita ni lista de idiomas declarada en la model card.
+Con 125.978.112 parametros (aproximadamente 126 millones), arquitectura RoBERTa y pesos en formato safetensors, es un modelo compacto y desplegable en hardware modesto. Su relevancia actual radica en la escasez de modelos de embeddings biomedicos para neerlandes y en su licencia AGPL-3.0, que condiciona su uso en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bi-encoder basado en RoBERTa (sentence-transformers) |
+| Arquitectura | RoBERTa (transformer encoder, biencoder de sentence-transformers) |
 | Parametros totales | 125.978.112 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; admite cuantizacion estandar via herramientas externas) |
-| Idiomas soportados | No disponible (el contenido de la model card y los ejemplos estan en neerlandes) |
-| Licencia | No disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (RoBERTa base, habitualmente 512 tokens; no confirmado en la informacion) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | neerlandes (nl); lista completa de idiomas no disponible |
+| Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma bi-encoder de sentence-transformers: dos codificadores RoBERTa independientes (o compartidos segun configuracion) transforman cada texto en un vector denso, y la similitud entre textos se calcula mediante producto escalar o similitud coseno. La funcion de perdida empleada es CosineSimilarityLoss, que optimiza directamente la similitud coseno entre pares etiquetados. El entrenamiento se realizo sobre un dataset de aproximadamente 900.000 pares, segun los metadatos del repositorio, y el modelo se genero con el flujo `generated_from_trainer` de Hugging Face.
+El modelo sigue la arquitectura RoBERTa, un transformer encoder bidireccional, configurado como biencoder dentro del ecosistema sentence-transformers. Produce un unico vector denso por frase o pasaje, pensado para similitud semantica y recuperacion. Parte del checkpoint CLTL/MedRoBERTa.nl, ya adaptado al dominio biomedico neerlandes mediante preentrenamiento continuado.
 
-La nomenclatura "MeSH" sugiere que los pares de entrenamiento estan vinculados a descriptores MeSH, lo que orienta el espacio de embeddings hacia la similitud entre terminos y pasajes biomedicos. No se dispone de informacion publica sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no habituales en modelos de embeddings). Tampoco consta informacion sobre innovaciones tecnicas adicionales como atencion lineal o decodificacion especulativa, que no aplican a este tipo de modelo.
+El fine-tuning emplea la perdida CosineSimilarityLoss sobre un conjunto de aproximadamente 900.000 pares (dataset_size:900000), construido a partir del dataset UMCU/PubmedAbstracts_Dutch_v1_with_MeSH. Este dataset vincula resumenes de PubMed traducidos al neerlandes con sus terminos MeSH, de modo que el entrenamiento enseña al modelo a acercar representaciones de texto libre y conceptos controlados. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO; estos datos no estan disponibles. El modelo se genero con la libreria Trainer (tag generated_from_trainer).
 
 ## Capacidades
 
-- Generacion de embeddings densos de frases y pasajes para similitud semantica.
-- Recuperacion de informacion biomedica: busqueda semantica sobre literatura medica en neerlandes.
-- Calculo de similitud coseno entre pares de textos (consulta-documento o texto-texto).
-- Feature extraction: representaciones vectoriales reutilizables para clasificacion, clustering o reranking.
-- Alineacion con terminologia MeSH, lo que facilita la comparacion entre descriptores y pasajes clinicos.
-- Integracion con sentence-transformers y con text-embeddings-inference (segun los tags del repositorio).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso (no es un modelo generativo).
-- Capacidades multilingues: no disponibles; el material de referencia esta en neerlandes.
-- No dispone de modo thinking, vision ni audio.
+- Generacion de embeddings densos de frases y pasajes en neerlandes biomedico.
+- Similitud semantica entre textos (pipeline sentence-similarity).
+- Extraccion de caracteristicas (feature-extraction) para tareas downstream.
+- Recuperacion de informacion y busqueda semantica sobre literatura medica.
+- Emparejamiento entre texto libre y terminos MeSH (vocabulario controlado).
+- Agrupamiento y deduplicacion semantica de documentos clinicos.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face.
+- No soporta generacion de texto, tool calling, agentes ni vision; es un modelo exclusivamente de representacion.
 
 ## Casos de uso
 
-- Busqueda semantica en repositorios biomedicos en neerlandes: el modelo vectoriza consultas y articulos para recuperar pasajes relevantes aunque no compartan terminos exactos, adecuado por su entrenamiento sobre pares vinculados a MeSH.
-- Deduplicacion de registros clinicos o bibliograficos: comparando embeddings de resumenes o titulos se detectan duplicados y near-duplicates en bases de datos de literatura medica.
-- Clustering tematico de publicaciones: agrupando embeddings de abstracts se obtienen mapas tematicos para revisiones sistematicas o vigilancia cientifica.
-- Reranking en pipelines de recuperacion: como segunda etapa tras un filtro lexical (BM25) para reordenar candidatos por similitud semantica en neerlandes.
-- Clasificacion y etiquetado automatico con MeSH: los embeddings sirven como features para modelos que asignan descriptores a nuevos articulos.
-- Sistemas de preguntas y respuestas extractivas: recuperando pasajes candidatos de una base documental antes de que un modelo generativo componga la respuesta.
-- Analisis de similitud entre ensayos clinicos o protocolos: para identificar estudios comparables o detectar solapamientos en la formulacion de criterios de inclusion.
+- Busqueda semantica en repositorios de literatura biomedica en neerlandes: indexar resumenes de PubMed y recuperar pasajes relevantes mediante similitud coseno de embeddings, superando la busqueda por palabras clave.
+- Anotacion automatica con MeSH: dado un resumen clinico, recuperar los terminos MeSH mas proximos en el espacio de embeddings para asistir el etiquetado manual o semi-automatico.
+- Sistemas de preguntas y respuestas sobre documentacion medica: usar los embeddings para seleccionar los fragmentos de contexto mas relevantes antes de pasarlos a un modelo generativo.
+- Deduplicacion y agrupamiento de articulos: calcular similitudes entre resumenes para detectar publicaciones redundantes o agrupar tematicamente una coleccion.
+- Recomendacion de literatura: sugerir articulos relacionados a un investigador a partir de un resumen o titulo de referencia.
+- Clasificacion y enrutamiento de documentos clinicos: emplear los embeddings como caracteristicas de entrada en clasificadores de especialidad medica o tipo de estudio.
+- Motor de busqueda interno para hospitales o bibliotecas medicas neerlandesas, con despliegue ligero gracias a sus 126 millones de parametros.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB para los pesos (126 M de parametros); en fp16 alrededor de 0,25 GB. El consumo real depende del tamano de lote y de la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para lotes pequenos; A100, H100 o RTX 4090 no son necesarias pero aceleran el procesamiento por lotes a gran escala.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090, etc.), e incluso en CPU para volumenes moderados.
-- Opciones de despliegue: sentence-transformers (nativo), text-embeddings-inference (soportado segun tags), ONNX Runtime, y exportacion a GGUF para llama.cpp si se requiere.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; para un modelo de este tamano se espera un throughput alto en GPU, pero no se aportan cifras verificables.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,5 GB para los pesos; en fp16, alrededor de 0,25 GB.
+- Cabe holgadamente en cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU para cargas moderadas.
+- GPU recomendadas para alto throughput: A100, H100 o L4 para servir lotes grandes; RTX 4090 para desarrollo y despliegue de pequena escala.
+- Opciones de despliegue: sentence-transformers, Hugging Face Text Embeddings Inference (TEI), vLLM con soporte de embeddings, FastAPI con sentence-transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera baja latencia en GPU, pero no hay cifras confirmadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UMCU/MedRoBERTa.nl_MeSH_biencoder_cosine | 126 M | No disponible | Biomedico, neerlandes | No disponible | Hugging Face |
-| Modelos MedRoBERTa.nl base (UMCU) | No disponible | No disponible | Biomedico, neerlandes | No disponible | Hugging Face |
-| Sentence-transformers multilingues genericos | Variable | Variable | General, multilingue | Variable | Hugging Face |
+| UMCU/MedRoBERTa.nl_MeSH_biencoder_cosine | 125.978.112 | no disponible | Biomedico neerlandes | AGPL-3.0 | Hugging Face |
+| CLTL/MedRoBERTa.nl (modelo base) | no disponible en esta informacion | no disponible | Biomedico neerlandes | no disponible | Hugging Face |
+| Otros modelos de embeddings biomedicos en neerlandes | no disponible | no disponible | Biomedico | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo verificables en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo ni de alternativas equivalentes documentadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, solo embeddings; no debe usarse para tareas de generacion, resumen o dialogo.
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre literatura biomedica puede heredar sesgos de la literatura publicada (infrarrepresentacion de ciertas poblaciones o idiomas).
-- Riesgo de alucinacion: no aplica directamente al no generar texto, pero los embeddings pueden producir similitudes espurias en textos fuera de dominio.
-- Limitaciones de contexto e idioma: la longitud maxima de secuencia no esta documentada; el modelo esta orientado al neerlandes y su rendimiento en otros idiomas es desconocido.
-- Restricciones de licencia: la licencia no esta declarada, lo que impide confirmar si se permite uso comercial; es imprescindible contactar con el autor antes de un despliegue en produccion.
-- Caveat de produccion: el repositorio tiene muy pocas descargas (32) y ningun "like", lo que sugiere validacion externa limitada; conviene evaluar el modelo en el dominio concreto antes de adoptarlo.
-- La model card no documenta el dataset de entrenamiento en detalle ni los criterios de evaluacion, lo que dificulta la reproducibilidad.
+- Modelo especializado exclusivamente en neerlandes biomedico; su rendimiento fuera de ese dominio o idioma no esta garantizado.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de sesgo derivado de la distribucion del corpus de PubMed y de los terminos MeSH, que pueden infrarrepresentar areas o poblaciones concretas.
+- Posible degradacion en textos clinicos no publicados (notas clinicas, informes) por el sesgo hacia literatura cientifica.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso en servicios en red puede requerir la publicacion del codigo modificado; revisar antes de un despliegue comercial.
+- La longitud de contexto no esta confirmada; asumir el limite habitual de RoBERTa (512 tokens) hasta verificarlo.
+- Con solo 64 descargas y 0 likes, la validacion comunitaria es muy limitada; conviene evaluar el modelo en el caso de uso concreto antes de produccion.
+- No se han publicado benchmarks que respalden su calidad frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UMCU/MedRoBERTa.nl_MeSH_biencoder_cosine
-- Paper de referencia de Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
-- Documentacion de sentence-transformers: https://www.sbert.net/
-- Documentacion de text-embeddings-inference: https://huggingface.co/docs/text-embeddings-inference
+- Modelo en Hugging Face: https://huggingface.co/UMCU/MedRoBERTa.nl_MeSH_biencoder_cosine
+- Modelo base: https://huggingface.co/CLTL/MedRoBERTa.nl
+- Dataset de entrenamiento: https://huggingface.co/datasets/UMCU/PubmedAbstracts_Dutch_v1_with_MeSH
+- Paper de Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084

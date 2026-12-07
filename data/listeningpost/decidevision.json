@@ -5,7 +5,7 @@
   "author": "listeningpost",
   "url": "https://huggingface.co/listeningpost/decidevision",
   "created_at": "2026-12-05T12:38:07.000Z",
-  "updated_at": "2026-12-05T12:39:59.000Z",
+  "updated_at": "2026-12-07T02:48:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

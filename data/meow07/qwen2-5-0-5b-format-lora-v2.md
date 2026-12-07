@@ -2,87 +2,93 @@
 
 ## Resumen
 
-Meow07/qwen2.5-0.5b-format-lora-v2 es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario Meow07, construido presumiblemente sobre el modelo base Qwen2.5-0.5B de Alibaba Cloud. El nombre del repositorio sugiere un ajuste fino orientado a tareas de formato ("format"), aunque la model card no documenta ni el objetivo concreto del entrenamiento ni la composicion del dataset utilizado.
+Meow07/qwen2.5-0.5b-format-lora-v2 es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. No es un modelo completo, sino un ajuste fino ligero que fuerza al modelo base a responder siempre con una estructura fija de tres secciones: resumen, tres puntos clave y un siguiente paso. Lo desarrolla el usuario Meow07 y se publica bajo licencia Apache 2.0.
 
-El modelo se distribuye como repositorio de transformers con pesos en formato safetensors y esta etiquetado como compatible con endpoints, lo que indica que puede desplegarse mediante la infraestructura de inferencia de Hugging Face. El tamano del repositorio es de 0.0 GB, dato coherente con un adaptador LoRA de rango bajo sobre un modelo de 0.5B parametros, si bien no se especifica el rango ni los modulos objetivo del adaptador.
+El problema que resuelve es la falta de consistencia en el formato de salida de un modelo pequeño: Qwen2.5-0.5B-Instruct, sin instrucciones adicionales, no respeta de forma fiable un formato estructurado. El adaptador consigue que la tasa de cumplimiento estricto del formato pase de 0/40 en el modelo base a 40/40 en una evaluacion de 40 preguntas retenidas.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto practicamente sin documentacion, sin descargas ni interacciones registradas en el momento de la consulta, y sin informacion sobre licencia, idiomas o evaluacion. Cualquier uso en produccion requeriria una validacion empirica independiente por parte del equipo adoptante.
+Es relevante como ejemplo de ajuste fino barato y reproducible: el entrenamiento se hizo en una T4 gratuita de Kaggle con 713 ejemplos de entrenamiento y 79 de validacion, y el autor documenta el codigo y los conjuntos de datos. Conviene subrayar que el adaptador ensena formato, no conocimiento: el modelo subyacente sigue siendo un transformer denso de 0,5 mil millones de parametros con las limitaciones factuales de ese tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre modelo base Qwen2.5-0.5B, segun el identificador del repositorio) |
-| Parametros totales | no disponible (modelo base Qwen2.5-0.5B: 0.5 mil millones, segun nomenclatura; parametros del adaptador no especificados) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo base Qwen2.5-0.5B: 32 768 tokens segun documentacion publica del modelo base) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only denso (Qwen2.5-0.5B-Instruct) |
+| Parametros totales | No disponible (adaptador LoRA; base de 0,5 mil millones de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del despliegue del modelo base) |
+| Idiomas soportados | No disponibles (el autor filtro caracteres no ingleses en los datos de entrenamiento) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura del adaptador ni del modelo base mas alla del identificador del repositorio. Por la nomenclatura, se trata de un LoRA aplicado sobre Qwen2.5-0.5B, un transformer decoder-only denso de la familia Qwen2.5. No obstante, el repositorio no confirma explicitamente el modelo base, el rango del adaptador, los modulos objetivo (q_proj, k_proj, v_proj, etc.) ni la escala alpha utilizada.
+El adaptador aplica LoRA con rango 16, alpha 32 y dropout 0,05 sobre todas las proyecciones de atencion y MLP del modelo base Qwen2.5-0.5B-Instruct, que se mantiene en fp32. El entrenamiento duro 2 epocas con tasa de aprendizaje 2e-4 y tamano de lote efectivo de 16, ejecutado en una GPU T4 gratuita de Kaggle.
 
-Tampoco se documentan los datos de entrenamiento: no hay informacion sobre el numero de tokens, la composicion del dataset, el uso de RLHF o DPO, ni hiperparametros de entrenamiento. La model card es la plantilla autogenerada por Hugging Face y todos los campos relevantes aparecen como "[More Information Needed]". La unica referencia tecnica presente es la cita a Lacoste et al. (2019) sobre el calculo de emisiones, que forma parte de la plantilla estandar y no aporta informacion sobre el modelo.
+Los datos consisten en 713 ejemplos de entrenamiento y 79 de validacion. Las preguntas provienen del conjunto HuggingFaceH4/no_robots y las respuestas fueron generadas por Qwen2.5-7B-Instruct en cuantizacion de 4 bits, usando un prompt de formato que ademas indicaba al profesor mantenerse en el tema y no adivinar. Posteriormente se filtraron por formato y por caracteres no ingleses espurios. El modelo estudiante se entreno sin ese prompt. Respecto a la version v1, que uso 440 ejemplos de un profesor de 1,5 mil millones de parametros, la unica diferencia es el conjunto de datos de entrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Por herencia del modelo base Qwen2.5-0.5B, cabria esperar generacion de texto y comprension basica del lenguaje, si bien esto no esta verificado para el adaptador.
-- El sufijo "format" del identificador sugiere un ajuste orientado a seguir formatos de salida estructurados, pero no hay evidencia documental que lo confirme.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion de texto con formato estructurado fijo: resumen, tres puntos clave y siguiente paso.
+- Cumplimiento estricto del formato: 40/40 en la evaluacion retenida de 40 preguntas (frente a 0/40 del modelo base sin prompt de formato).
+- Razonamiento basico y respuesta a preguntas generales, limitado por el tamano del modelo base de 0,5 mil millones de parametros.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; los datos de entrenamiento se filtraron para eliminar caracteres no ingleses.
+- No dispone de modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Prototipado de formato estructurado: si el ajuste LoRA cumple lo que su nombre sugiere, podria emplearse para forzar salidas en formatos concretos (JSON, plantillas) en entornos de prueba, aunque requeriria validacion previa.
-- Experimentacion academica con LoRA: el adaptador puede servir como ejemplo de ajuste fino de bajo coste sobre un modelo pequeno para estudiar tecnicas de adaptacion parametro-eficiente.
-- Inferencia en dispositivos con recursos muy limitados: al partir de un modelo base de 0.5B parametros, el conjunto podria ejecutarse en CPU o GPUs de gama baja, si bien el rendimiento real no esta documentado.
-- Filtrado y normalizacion de texto: un modelo de este tamano puede emplearse en tareas auxiliares de preprocesamiento donde la latencia y el coste importan mas que la calidad absoluta.
-- Generacion de texto auxiliar en pipelines: como componente secundario para tareas de reescritura o formateo dentro de un sistema mayor, siempre con evaluacion previa.
-- Docencia y formacion: util como material didactico para ilustrar el ciclo completo de publicacion de un adaptador LoRA en Hugging Face, dado su caracter minimalista.
+- Estandarizacion de respuestas en asistentes ligeros: el adaptador garantiza que cada respuesta siga la plantilla resumen / puntos clave / siguiente paso, lo que simplifica el parseo posterior en aplicaciones que necesitan una estructura predecible.
+- Prototipado rapido en local: al ser un adaptador sobre un modelo de 0,5 mil millones de parametros, se puede cargar con transformers y PEFT en hardware modesto para experimentar con formatos de salida controlados.
+- Generacion de resumentes estructurados de documentos cortos: el modelo produce un resumen y tres puntos clave, util para preprocesar notas o correos antes de un paso de revision humana.
+- Educacion y demostraciones de ajuste fino: sirve como caso practico reproducible de entrenamiento LoRA en una GPU gratuita, con codigo y datos publicados.
+- Investigacion sobre control de formato: permite estudiar como cambia la tasa de cumplimiento estricto al variar el tamano del conjunto de datos y el rango de LoRA, tal como documenta el autor.
+- Filtrado y enrutamiento en pipelines: el formato fijo facilita extraer campos concretos (por ejemplo, el siguiente paso) y usarlos como entrada de otro componente del sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Base | Base + prompt de formato | v1 | v2 |
+|---|---|---|---|---|
+| Cumplimiento estricto del formato (40 preguntas) | 0/40 | 0/40 | 37/40 | 40/40 |
+| Calidad segun juez LLM (1-5) | 3,50 | 3,40 | 3,48 | 3,58 |
+| Cumplimiento estricto del formato (111 preguntas) | No disponible | No disponible | 89,2 % | 97,3 % |
+
+El autor advierte que las diferencias de calidad estan dentro del ruido: el juez (Qwen2.5-7B) cambio su veredicto en 15 de 40 pares al invertir el orden de las respuestas, y una comprobacion humana ciega de 10 pares otorgo 6 a v1 y 4 a v2. Solo la mejora en el formato se considera un resultado fiable. En las 111 preguntas retenidas, v2 gano 11 de los 13 desacuerdos frente a v1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador. Como referencia, el modelo base Qwen2.5-0.5B en precision fp16 requiere aproximadamente 1 GB de VRAM; en cuantizacion de 4 bits, por debajo de 1 GB.
-- GPU recomendadas: no disponible. Por el tamano del modelo base, cualquier GPU consumer reciente (RTX 3060, RTX 4060, RTX 4090) seria suficiente en teoria.
-- Compatibilidad con GPU consumer: probablemente si, dado el tamano reducido del modelo base, aunque no verificado para este adaptador.
-- Opciones de despliegue: transformers (libreria declarada); compatibilidad con vLLM, llama.cpp, Ollama o TGI no confirmada. La etiqueta "endpoints_compatible" sugiere despliegue via Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador en si ocupa un espacio minimo (el repositorio figura como 0,0 GB); el coste real lo determina el modelo base de 0,5 mil millones de parametros.
+- VRAM estimada para inferencia: aproximadamente 1-2 GB en fp16 para el modelo base, y menos de 1 GB con cuantizacion de 4 bits (estimacion, no publicada por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; el entrenamiento se realizo en una T4.
+- Cabe holgadamente en GPU consumer e incluso en CPU para inferencia con cuantizacion.
+- Opciones de despliegue: transformers con PEFT (metodo documentado por el autor); llama.cpp u Ollama requeririan fusionar el adaptador con el modelo base y convertirlo a GGUF, procedimiento no documentado en la ficha.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Meow07/qwen2.5-0.5b-format-lora-v2 | no disponible (base 0.5B) | no disponible | no disponible | Hugging Face |
-| Qwen/Qwen2.5-0.5B | 0.5B | 32 768 tokens | Apache 2.0 (modelo base) | Hugging Face |
-| Qwen/Qwen2.5-1.5B | 1.5B | 32 768 tokens | Apache 2.0 | Hugging Face |
-| meta-llama/Llama-3.2-1B | 1.2B | 128 000 tokens | Llama 3.2 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Formato estricto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| qwen2.5-0.5b-format-lora-v2 | 0,5 mil millones (base) | No disponible | 40/40 | Apache 2.0 | Hugging Face |
+| qwen2.5-0.5b-format-lora (v1) | 0,5 mil millones (base) | No disponible | 37/40 | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct (base) | 0,5 mil millones | No disponible | 0/40 sin prompt | Apache 2.0 | Hugging Face |
 
-La comparacion se limita al modelo base y alternativas de tamano similar, ya que no hay datos publicados sobre el rendimiento del adaptador.
+La comparativa se limita al propio linaje del adaptador, ya que no se dispone de datos de otros adaptadores de formato comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla autogenerada y no aporta informacion sobre entrenamiento, datos, objetivos ni evaluacion.
-- Licencia no especificada: no puede asumirse uso comercial sin consultar al autor y verificar la licencia del modelo base subyacente.
-- Sin evidencia empirica de calidad: cero descargas y cero likes en el momento de la consulta; no hay validacion por parte de la comunidad.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, agravado por la falta de evaluacion del ajuste.
-- Sesgos desconocidos: no se ha documentado la composicion del dataset de ajuste, por lo que no puede evaluarse el sesgo introducido.
-- Idiomas no declarados: no puede asumirse soporte multilingue ni siquiera para castellano.
-- Modelo base no confirmado explicitamente: el identificador sugiere Qwen2.5-0.5B, pero el repositorio no lo verifica; existe riesgo de incompatibilidad si se carga con la configuracion equivocada.
-- Uso en produccion desaconsejado sin auditoria previa: la falta de benchmarks, licencia e idiomas hace inviable una adopcion responsable sin validacion propia.
+- Ensena formato, no hechos: puede inventar nombres, fechas y numeros, igual que el modelo base.
+- Los datos de entrenamiento fueron generados por un modelo de 7B y pueden contener errores factuales; no deben usarse como fuente de conocimiento.
+- Evaluacion pequena (40 preguntas, una sola ejecucion) y juez de calidad basado en un modelo pequeno que no puede verificar hechos.
+- El modelo base de 0,5 mil millones de parametros impone un techo bajo de capacidad de razonamiento y conocimiento.
+- Idiomas soportados no documentados; el filtrado de caracteres no ingleses en los datos sugiere un sesgo hacia el ingles.
+- Licencia Apache 2.0 permite uso comercial, pero el adaptador hereda las limitaciones y posibles sesgos del modelo base Qwen2.5-0.5B-Instruct.
+- No recomendado como componente de produccion sin validacion adicional del formato y de la veracidad de las respuestas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Meow07/qwen2.5-0.5b-format-lora-v2
-- Modelo base presumible (Qwen2.5-0.5B): https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental ML: https://mlco2.github.io/impact
+- Adaptador en Hugging Face: https://huggingface.co/Meow07/qwen2.5-0.5b-format-lora-v2
+- Adaptador v1: https://huggingface.co/Meow07/qwen2.5-0.5b-format-lora
+- Demo en vivo (base vs v1 vs v2): https://huggingface.co/spaces/Meow07/format-lora-demo
+- Codigo y conjuntos de datos: https://github.com/Aryan-1947/qwen-format-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

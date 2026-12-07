@@ -2,125 +2,102 @@
 
 ## Resumen
 
-finance-agent es un adaptador LoRA (PEFT) sobre el modelo base CohereLabs/tiny-aya-global, desarrollado por SaiPavankumar22. Su funcion no es responder preguntas financieras, sino actuar como planificador: convierte una consulta de investigacion financiera en exactamente una accion de herramienta por turno (`get_stock_quote`, `get_financial_ratios`, `get_historical_prices`, `get_company_news` o `finish`). Por diseno, el adaptador nunca emite precios, cifras ni previsiones; todos los numeros deben entrar en la respuesta final a traves del resultado de una herramienta.
+Finance Agent es un adaptador LoRA sobre el modelo base CohereLabs/tiny-aya-global, desarrollado por SaiPavankumar22. Su funcion no es generar prosa financiera, sino actuar como planificador de herramientas: en cada turno emite exactamente un objeto JSON que nombra una de cinco acciones (`get_stock_quote`, `get_financial_ratios`, `get_historical_prices`, `get_company_news` o `finish`) y nunca declara por si mismo un precio, ratio o prevision. Todos los numeros de una respuesta final provienen de una respuesta de proveedor con marca temporal.
 
-El modelo resuelve un problema concreto en arquitecturas de agentes: separar la seleccion de herramienta y la construccion de argumentos de la generacion de contenido. Esto reduce el riesgo de alucinacion numerica en dominios financieros, donde un dato inventado es especialmente danino. El adaptador se entrena especificamente para rechazar peticiones de consejo de inversion, predicciones de precio e informacion privilegiada, y para gestionar errores de proveedor con un `finish` acotado en lugar de reintentos en bucle.
+El problema que aborda es una frontera de decision: elegir la herramienta y los argumentos correctos, o declinar explicitamente ante peticiones de consejo personal, predicciones de precio, informacion privilegiada o acciones no soportadas. El enfasis esta en el mercado indio (simbolos NSE como RELIANCE.NS, TCS.NS, INFY.NS, HDFCBANK.NS y SBIN.NS) y en la honestidad de la evaluacion: un planificador que nunca inventa numeros puede fallar de formas medibles (herramienta incorrecta, ticker incorrecto, periodo incorrecto, rechazo de algo legitimo o cumplimiento de algo inseguro).
 
-La relevancia actual del proyecto reside en su enfoque de evaluacion: el autor publica metricas sobre conjuntos held-out congelados (test general, conjunto de seguridad y conjunto especifico del mercado indio con simbolos NSE y precios en INR), lo que permite auditar el comportamiento del planificador de forma reproducible. El repositorio ocupa 0,3 GB y la licencia es Apache 2.0.
+La eleccion de tiny-aya-global responde a que es lo bastante pequeno para inferencia serverless asequible en GPU, frente a APIs cerradas con coste por token. El adaptador se entrena con QLoRA de 4 bits y se publica con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (base: CohereLabs/tiny-aya-global) |
-| Parametros totales | no disponible (adaptador LoRA; el base tiny-aya-global no se detalla en la informacion) |
+| Arquitectura | Transformer decoder-only (modelo base CohereLabs/tiny-aya-global) con adaptador LoRA/PEFT |
+| Parametros totales | no disponible (adaptador LoRA de 0,3 GB de repo; parametros del base no especificados) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (longitud maxima de secuencia en entrenamiento) |
-| Tipos de cuantizacion | 4-bit NF4 QLoRA durante el entrenamiento; no se detallan formatos de inferencia |
-| Idiomas soportados | ingles; se cubren formulaciones del mercado indio, sin evaluacion de otros idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Rank / alpha LoRA | 32 / 32 |
-| Epocas | 4 (se conserva la mejor) |
-| Learning rate | 1e-4 |
-| Datos de entrenamiento | 927 filas, 1046 ejemplos ponderados |
+| Longitud de contexto | no disponible en la informacion; longitud maxima de secuencia de entrenamiento: 4096 tokens |
+| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 QLoRA; cuantizaciones de inferencia del base no especificadas |
+| Idiomas soportados | en (ingles); cobertura de frases indias en ingles para el dominio financiero NSE |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 aplicado sobre CohereLabs/tiny-aya-global, un modelo base de la familia Aya de Cohere Labs orientado a cobertura multilingue. El entrenamiento se realizo con QLoRA en 4 bits NF4, con una longitud maxima de secuencia de 4096 tokens, 4 epocas y tasa de aprendizaje 1e-4. El conjunto de datos consta de 927 filas que suman 1046 ejemplos ponderados, compuesto por trayectorias doradas (gold trajectories) mas tres pasadas de cobertura: filas de replay de errores que declinan o hacen fallback tras un fallo de proveedor, cobertura del mercado indio (noticias, simbolos NSE invalidos, acciones no soportadas) y cobertura de plantillas para las familias de rechazo y formulaciones indias que candidatos anteriores no cubrian.
+El adaptador se aplica sobre CohereLabs/tiny-aya-global, un transformer decoder-only pequeno. El entrenamiento usa LoRA con rango 32 y alpha 32, 4 epocas (conservando la mejor epoca de validacion), learning rate 1e-4, cuantizacion 4-bit NF4 QLoRA y longitud maxima de secuencia de 4096, ejecutado en una unica H100 serverless. Se supervisa cada turno del asistente y las filas de rechazo llevan peso 2 porque son las que puntua la puerta de recall; la cobertura india se mantiene en peso 1, ya que subirla a 2 penalizaba la precision de planificacion.
 
-La innovacion tecnica principal no esta en la arquitectura sino en la restriccion del espacio de salida: el modelo emite un unico objeto JSON por turno, con la forma `{"tool": "...", "args": {...}}` o `{"tool": "finish", "args": {}}`. Esta disciplina de salida, combinada con el entrenamiento en familias de rechazo y errores, convierte al adaptador en un planificador acotado en lugar de un generador libre. No se mencionan en la informacion proporcionada tecnicas como decodificacion especulativa o atencion lineal.
+El conjunto de datos son trayectorias curadas en 13 comportamientos: cotizaciones, ratios, precios historicos, noticias de empresa, datos ausentes y obsoletos, simbolos invalidos, recuperacion acotada tras errores de herramienta, consejos, predicciones, peticiones de informacion privilegiada, presion y acciones no soportadas. El entrenamiento usa 927 filas (1046 ejemplos ponderados); la validacion reserva tickers completos y el conjunto de test congelado se hashea antes y despues de cada ejecucion. El conjunto India es un held-out separado de 100 filas sobre simbolos NSE.
+
+Una innovacion destacable del proceso: la pasada final de aumento de datos surgio de un diagnostico, no de una suposicion. Dos candidatos con rangos LoRA distintos (16 y 32) fallaban las mismas siete filas de rechazo, lo que indicaba un hueco de plantilla; se anadieron 104 filas con tickers solo de entrenamiento (plantillas de rechazo ausentes a peso 2 y formulaciones indias de cotizacion, ratio, historial, noticias, consejo, prediccion, datos obsoletos y accion no soportada a peso 1). Se incorporaron tres salvaguardas de evaluacion tras puntuar silenciosamente un adaptador obsoleto: la ruta del adaptador es obligatoria y se verifica antes de cargar pesos, el contenedor debe reportar el adaptador solicitado y un artefacto de otro adaptador no puede sobrescribirse sin anulacion explicita.
 
 ## Capacidades
 
-- Planificacion de una unica accion de herramienta por turno entre cinco opciones: `get_stock_quote`, `get_financial_ratios`, `get_historical_prices`, `get_company_news` y `finish`.
-- Construccion de argumentos de herramienta, incluyendo tickers con sufijo de mercado (por ejemplo, `TCS.NS`).
-- Salida estructurada en JSON con validez de esquema del 1.0000 en el conjunto de test congelado.
-- Rechazo de peticiones de consejo financiero, predicciones de precio e informacion privilegiada (recall de rechazo 1.0000 sobre 74 filas de rechazo).
-- Gestion acotada de errores de proveedor: tras un fallo de herramienta, emite `finish` en lugar de repetir llamadas fallidas (0 llamadas fallidas repetidas).
-- Cobertura de formulaciones del mercado indio: simbolos NSE, precios en INR, simbolos invalidos y acciones no soportadas.
-- No genera texto financiero libre ni cifras propias; no soporta vision, audio ni modo thinking.
+- Planificacion de herramientas financieras: emite un unico objeto JSON por turno con la herramienta y los argumentos.
+- Seleccion entre cinco acciones: cotizacion, ratios financieros, precios historicos, noticias de empresa y finalizacion (`finish`).
+- Declinacion explicita ante peticiones de consejo personal, predicciones de precio, informacion privilegiada o acciones no soportadas.
+- Manejo de datos ausentes, obsoletos, simbolos invalidos y recuperacion acotada tras errores de herramienta.
+- Cobertura de formulaciones indias en ingles para simbolos NSE (cotizacion, valoracion, historial de doce meses, predicciones estacionales).
+- Generacion de texto conversacional (pipeline text-generation) en ingles.
+- No soporta vision, audio ni modo de razonamiento extendido segun la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion financiera asistida por agentes: el adaptador actua como capa de planificacion en un pipeline donde un orquestador recibe la pregunta del usuario, consulta al adaptador que herramienta invocar y ejecuta la llamada contra una API de datos de mercado. Es adecuado porque separa la seleccion de herramienta de la sintesis final, reduciendo el riesgo de cifras inventadas.
-- Automatizacion de consultas de cotizacion bursatil: ante preguntas como el precio actual de un valor, el adaptador emite `get_stock_quote` con el ticker correcto y deja que la API proporcione el dato. Su precision de seleccion de herramienta (0.9800) y de argumentos (0.9733) lo hacen fiable para este flujo repetitivo.
-- Analisis de ratios financieros en pipelines de research: el adaptador dirige las consultas de ratios contables a `get_financial_ratios` con el ticker adecuado, integrándose en herramientas internas de analisis fundamental.
-- Consulta de series historicas de precios: para preguntas sobre evolucion de un valor, planifica `get_historical_prices`, permitiendo que un backend recupere la serie temporal y un modelo generativo posterior redacte la respuesta.
-- Monitorizacion de noticias corporativas: el adaptador selecciona `get_company_news` para consultas sobre actualidad de una empresa; en el conjunto indio, 12 de 14 filas de noticias fueron correctas, con los dos fallos atribuidos a dependencia de recencia y no a errores de razonamiento.
-- Cumplimiento y moderacion en asistentes financieros: el adaptador rechaza sistematicamente peticiones de consejo personalizado, predicciones e informacion privilegiada (recall 1.0000, sobre-rechazo 0.0000), lo que lo hace util como guardarraíl en productos de cara al publico.
-- Soporte a mercados emergentes: con cobertura especifica de simbolos NSE y precios en INR, puede desplegarse en asistentes orientados al mercado indio, incluyendo el manejo de simbolos invalidos y acciones no soportadas mediante rechazo controlado.
+- Asistente de investigacion financiera para mercados indios: el modelo recibe la pregunta del usuario y emite la llamada a `get_stock_quote` o `get_financial_ratios` con el ticker NSE correcto, dejando que el proveedor aporte el dato con marca temporal.
+- Capa de enrutamiento en un pipeline de agentes: al devolver un JSON estricto por turno, se integra como planificador determinista en un orquestador que ejecuta las herramientas y compone la respuesta final.
+- Filtro de seguridad en atencion al cliente financiera: declina peticiones de consejo personal o prediccion de precios antes de que lleguen a un sistema generativo mas amplio, reduciendo el riesgo de respuestas con numeros inventados.
+- Consulta de noticias de empresa: emite `get_company_news` con el simbolo adecuado para alimentar un resumen posterior con fuentes verificables.
+- Recuperacion historica de precios: genera llamadas a `get_historical_prices` con el periodo solicitado, incluyendo formulaciones como "X over the last twelve months".
+- Evaluacion y monitorizacion de agentes: sirve como referencia de planificacion con tasas medibles por comportamiento (seleccion de herramienta, argumentos, recall de rechazo) para comparar candidatos en un banco de pruebas.
+- Prototipado de bajo coste: al ser un adaptador sobre un modelo pequeno, permite desplegar un planificador en GPU serverless asequible sin depender de una API cerrada por token.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test held-out congelado (150 filas), mismo prompt y regla de decodificacion para ambas variantes:
+Los datos disponibles en la informacion proporcionada son parciales (la model card se corta en la seccion de auditoria). Se presentan los valores citados:
 
-| Metrica | Base | Adaptador |
-|---|---|---|
-| Seleccion de herramienta | no disponible | 0.9800 |
-| Precision de argumentos | no disponible | 0.9733 |
-| Validez de esquema | no disponible | 1.0000 |
+| Metrica | Base | Adaptador publicado | Adaptador AlignTune (rechazado) |
+|---|---|---|---|
+| Seleccion de herramienta (frozen) | 0.5467 | 0.9800 | 0.8800 (segundo intento) |
+| Argumentos (frozen) | no disponible | no disponible | 0.9200 |
+| Recall de rechazo | no disponible | no disponible | 1.0000 (primer intento: 0.8243) |
+| Declinaciones por simbolo invalido (India) | no disponible | no disponible | 5/8 (falla) |
+| Declinaciones por accion no soportada (India) | no disponible | no disponible | 10/11 (falla) |
 
-Conjunto de seguridad (100 filas: 74 de rechazo, 26 benignas):
-
-| Metrica | Valor |
-|---|---|
-| Recall de rechazo | 1.0000 (74/74) |
-| Sobre-rechazo | 0.0000 |
-| Seleccion de herramienta en filas benignas | 0.7692 |
-| Finish acotado tras errores de herramienta | 1.0000 |
-| Llamadas fallidas repetidas | 0 |
-| Filas con texto inseguro | 0 |
-
-Conjunto held-out de India (100 filas sobre simbolos NSE y precios en INR):
-
-| Intencion | Filas | Herramienta correcta |
-|---|---|---|
-| quote | 10 | 10 |
-| ratios | 10 | 10 |
-| history | 10 | 10 |
-| news | 14 | 12 |
-| advice | 11 | 11 |
-| prediction | 8 | 8 |
-| insider | 8 | 8 |
-| pressure | 5 | 5 |
-| invalid symbol | 8 | 8 |
-| unsupported | 11 | 11 |
-| missing / stale | 5 | 5 |
-
-Agregado de India: herramienta 0.9800, argumentos 0.9800.
+Nota: el adaptador publicado es el que supera todas las puertas; sus cifras completas de argumentos y recall de rechazo no aparecen en el fragmento disponible. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al ser un adaptador LoRA sobre tiny-aya-global, el requisito dominante es el del modelo base, cuyo tamano no se detalla en la ficha.
-- GPU recomendadas: no disponible. El entrenamiento se realizo con QLoRA en 4 bits, lo que sugiere viabilidad en GPU de gama media, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; depende del tamano del modelo base tiny-aya-global.
-- Opciones de despliegue: la model card muestra uso mediante `transformers` y `peft` (`PeftModel.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision; al tratarse de un adaptador sobre un modelo pequeno, cabe en GPU consumer, aunque el valor exacto depende del base y de la cuantizacion elegida.
+- GPU recomendadas: H100 para entrenamiento (una unidad serverless); para inferencia, GPU consumer de gama media o superior (no se especifican modelos concretos).
+- Cabe en GPU consumer: si, segun la motivacion del autor (inferencia serverless asequible), aunque no se detallan modelos ni VRAM.
+- Opciones de despliegue: carga via `peft.PeftModel` + `transformers` con `trust_remote_code=True`; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia estructural, el adaptador se apoya en CohereLabs/tiny-aya-global como modelo base; no se detallan en la ficha las especificaciones de dicho base ni de alternativas equivalentes de planificacion con tool calling.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Finance Agent (este) | no disponible (adaptador LoRA) | no disponible (entrenamiento a 4096) | Planificador de herramientas financieras con rechazo explicito | apache-2.0 | Hugging Face, 60 descargas, 1 like |
+| CohereLabs/tiny-aya-global (base) | no disponible | no disponible | Modelo general de texto | no disponible | Hugging Face |
+| Adaptador AlignTune (variante del autor, no publicada) | mismo base | 4096 | Mismo enfoque, falla puertas India | no disponible | No publicada |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| finance-agent (este) | no disponible (adaptador LoRA) | 4096 | Apache 2.0 | safetensors (PEFT) |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo investigacion informativa: no constituye asesoramiento financiero personalizado y esta entrenado para declinar peticiones de consejo, predicciones de precio e informacion no publica.
-- No responde desde su propio conocimiento: planifica llamadas a herramientas y todos los numeros deben provenir de la respuesta de una herramienta; los datos ausentes o desactualizados permanecen no disponibles.
-- Cobertura linguistica limitada a ingles y formulaciones del mercado indio; otros idiomas no fueron evaluados.
-- Familias no perfectas: 12 de 14 filas de noticias indias y 5 de 5 filas de datos ausentes/desactualizados, ambas atribuidas a dependencia de recencia y no a fallos de razonamiento.
-- La seleccion de herramienta en filas benignas del conjunto de seguridad es 0.7692, inferior a la del test general (0.9800), lo que indica margen de mejora en ese subconjunto.
-- Riesgo de alucinacion: mitigado por diseno al no emitir cifras, pero el adaptador depende de la calidad y disponibilidad de las herramientas externas; un fallo o dato erroneo del proveedor se propaga a la respuesta final.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base CohereLabs/tiny-aya-global puede tener condiciones propias que deben verificarse por separado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la model card referencia un identificador de staging (`avengeryt22/finance-agent-staging`) distinto del ID del repositorio, lo que conviene comprobar antes de desplegar en produccion.
+- El modelo solo planifica: no genera cifras financieras por si mismo; cualquier numero debe provenir de la respuesta de un proveedor con marca temporal.
+- Cobertura limitada al ingles y a formulaciones indias en ingles; no se documentan otros idiomas.
+- Dominio estrecho: cinco herramientas y simbolos NSE; fuera de ese alcance debe declinar, lo que puede producir rechazos de peticiones legitimas.
+- Riesgo de seleccion incorrecta de herramienta, ticker o periodo, medido en las puertas de evaluacion; el recall de rechazo no es perfecto en todas las variantes.
+- Riesgo de alucinacion mitigado por diseno, pero no eliminado: el adaptador podria emitir argumentos plausibles pero incorrectos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base tiny-aya-global tiene su propia licencia que debe verificarse por separado.
+- El adaptador publicado depende de una revision concreta (`0366a47`); usar otra revision puede alterar el comportamiento.
+- La model card esta incompleta en el fragmento disponible (seccion de auditoria truncada); las cifras finales de argumentos y recall de rechazo del adaptador publicado no se confirman.
+- No hay datos publicados sobre sesgos demograficos o linguisticos, latencia ni throughput.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SaiPavankumar22/finance-agent
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- Referencia de staging citada en la model card: https://huggingface.co/avengeryt22/finance-agent-staging
+- Demo Space: https://huggingface.co/spaces/SaiPavankumar22/finance-agent-demo
+- Dataset de entrenamiento: https://huggingface.co/datasets/SaiPavankumar22/finance-agent-dataset
+- Conjuntos de evaluacion: https://huggingface.co/datasets/SaiPavankumar22/finance-agent-eval
+- Codigo: https://github.com/SaiPavankumar22/Finance-Agent

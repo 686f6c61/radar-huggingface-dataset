@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 63,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 51668614,
   "parameters_human": "51.7M",
@@ -42,5 +42,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "乔治·索罗斯（George Soros） - 知乎",
+      "url": "https://www.zhihu.com/topic/19580807/intro",
+      "snippet": "Apr 24, 2020 · 乔治·索罗斯（George Soros），1930年8月12日生于匈牙利布达佩斯，本名捷尔吉·施瓦茨（Gyoumlrgy Schwartz）， …Read more"
+    },
+    {
+      "title": "如何将整个wikipedia导出成一个纯文本文件?",
+      "url": "https://www.zhihu.com/question/21425170",
+      "snippet": "jwpl - Java-based Wikipedia Library -- An application programming interface for Wikipedia ，提供了API，可以直接由给定的词条名导 …Read more"
+    },
+    {
+      "title": "6个简单步骤注册Wikipedia账号 - 百度知道",
+      "url": "https://zhidao.baidu.com/question/2215483994157458188.html",
+      "snippet": "Feb 13, 2025 · 6个简单步骤注册Wikipedia账号步骤如下:1.在网页浏览器中访问维基百科的账户创建页面。您可以使用台式机或移动浏 …Read more"
+    },
+    {
+      "title": "bigbang一天一天的歌词、要原版歌词和中文版翻译的如题 谢谢了",
+      "url": "https://zhidao.baidu.com/question/1830391065414523220.html",
+      "snippet": "Aug 15, 2014 · BigBang 《一天一天》歌词 一天一天 离开吧 Ye the finally I realize that I'm nothing without you I was so wrong forgive …Read more"
+    }
+  ]
 }

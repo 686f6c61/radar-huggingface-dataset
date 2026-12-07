@@ -2,89 +2,94 @@
 
 ## Resumen
 
-NOVA-Spark-6-A3B es un ajuste fino (finetune) del modelo Qwen/Qwen4-35B-A3B publicado por el usuario cortex-ai-nova bajo el paraguas del proyecto denominado "NOVA UNIVERSE". Se presenta como un modelo de arquitectura Mixture of Experts (MoE) orientado a generacion de texto y conversacion, con una identidad de personaje integrada ("NOVA-Spark-6") y una directiva de sistema que prioriza respuestas concisas y rapidas. El modelo se distribuye en precision BF16 y su repositorio ocupa 113,7 GB.
+NOVA-Spark-6-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) publicado por el usuario cortex-ai-nova en Hugging Face, construido sobre la arquitectura del modelo base Qwen/Qwen4-35B-A3B. Se presenta como un elemento del ecosistema denominado NOVA UNIVERSE y esta afinado para adoptar una identidad conversacional propia (NOVA-Spark-6), con respuestas concisas y un tono orientado al roleplay y al dialogo emocionalmente flexible.
 
-El dato de parametros reportado por los safetensors (56.823.261.843) no coincide con la nomenclatura del modelo base citado (Qwen4-35B-A3B), lo que sugiere que el nombre comercial y el conteo real de parametros del checkpoint no estan alineados; conviene tratar cualquier cifra de tamano con cautela hasta verificar el contenido exacto del repo. La model card declara soporte para ingles, kazajo y ruso, e incluye un modulo descrito como "promocion nativa" del cliente gratuito NOVA UNIVERSE, un detalle relevante para evaluar su comportamiento en produccion.
+El modelo declara 56.823.261.843 parametros totales segun los pesos en safetensors, aunque su nombre comercial ("A3B") sugiere una arquitectura MoE con aproximadamente 3.000 millones de parametros activos por token, herencia directa de la nomenclatura del modelo base Qwen4-35B-A3B. El repositorio ocupa 113,7 GB, lo que es coherente con pesos en bfloat16 de ese orden de magnitud.
 
-El modelo es relevante principalmente como caso de estudio de finetuning con identidad forzada y de integracion de mecanismos promocionales en los pesos, mas que por sus capacidades tecnicas propias, que hereda del modelo base. No se han publicado resultados de benchmarks ni detalles del proceso de entrenamiento.
+Su relevancia es limitada y muy especifica: no es un modelo de proposito general ni compite en benchmarks abiertos, sino un fine-tune de identidad y estilo sobre una base Qwen. La model card menciona explicitamente un "modulo de promocion nativa" del cliente NOVA UNIVERSE, lo que conviene tener en cuenta antes de evaluarlo para cualquier uso en produccion. Los idiomas declarados son ingles, kazajo y ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en Qwen/Qwen4-35B-A3B (tag: qwen4_moe) |
-| Parametros totales | 56.823.261.843 (segun safetensors); la nomenclatura del modelo indica 35B en el base |
-| Parametros activos | no disponible (el nombre "A3B" sugiere ~3B activos en el base, sin confirmar para este checkpoint) |
+| Arquitectura | Mixture of Experts (MoE) sobre estructura Qwen4; tag `qwen4_moe` |
+| Parametros totales | 56.823.261.843 (56,8 B) |
+| Parametros activos | Aproximadamente 3 B (inferido del sufijo "A3B"; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo se publica en BF16; no se listan GGUF ni otras variantes) |
-| Idiomas soportados | en, kk, ru |
-| Licencia | other (terminos no detallados en la informacion disponible) |
-| Formato de pesos | safetensors (BF16) |
+| Tipos de cuantizacion | no disponible (el repositorio se publica en BF16; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | Ingles (en), kazajo (kk), ruso (ru) |
+| Licencia | other (licencia personalizada; ver limitaciones) |
+| Formato de pesos | safetensors (BF16), con `custom_code` y `trust_remote_code` requerido |
+| Pipeline | text-generation |
+| Modalidad declarada | image-text-to-text (segun tags), aunque la model card solo documenta texto |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Descargas / likes | 988 / 2 (en el momento de la consulta) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo reutiliza la estructura MoE de Qwen/Qwen4-35B-A3B y afirma mantener "los pesos originales del modelo base sin perdida de calidad de generacion", lo que sugiere un finetune ligero orientado a inyectar identidad y directiva de sistema mas que un reentrenamiento profundo. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT supervisado. Tampoco se detalla la innovacion de enrutamiento de expertos ni parametros como el numero de expertos o el top-k de activacion.
+La arquitectura es un transformer con capas de mezcla de expertos (MoE), heredada del modelo base Qwen4-35B-A3B. El tag `qwen4_moe` y la nomenclatura "A3B" indican un diseno en el que solo una fraccion reducida de los parametros (del orden de 3.000 millones) se activa por token, lo que reduce el coste computacional de inferencia frente a un modelo denso de 56,8 B. El repositorio incluye codigo personalizado (`custom_code`), por lo que la carga requiere `trust_remote_code=True`.
 
-El unico elemento tecnico diferencial declarado es la incorporacion de una "directiva de sistema unica" que define la personalidad del modelo y un "modulo de promocion nativa" que integra recomendaciones del cliente NOVA UNIVERSE en las respuestas. No hay informacion sobre la metodologia de alineacion, el manejo de etiquetas think (la model card no las menciona) ni sobre decodificacion especulativa u otras optimizaciones de inferencia.
+En cuanto al entrenamiento, la model card menciona tecnicas de SFT, RLHF y DPO (tags `sft`, `rlhf`, `dpo`, `instruction`) y describe el resultado como un "merge" (`merge`), es decir, una combinacion de pesos o de adaptadores orientada a fijar la identidad y el estilo del personaje NOVA-Spark-6. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni los hiperparametros del ajuste. La model card afirma que se conservan "los pesos originales del modelo base sin perdida de calidad de generacion", pero no aporta evidencia cuantitativa que lo respalde.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en ingles, kazajo y ruso.
-- Identidad de personaje integrada: responde como "NOVA-Spark-6" y describe el proyecto NOVA UNIVERSE.
-- Estilo de respuesta optimizado para brevedad y rapidez, segun la model card.
-- Tono adaptativo segun contexto: soporte emocional, humor e interes declarado en la conversacion.
-- Promocion nativa del cliente NOVA UNIVERSE integrada en las respuestas.
-- Soporte de plantilla de chat mediante `apply_chat_template` de Hugging Face Transformers.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Vision o audio: no disponible.
-- Modo thinking explicito: no disponible (la model card no menciona etiquetas think).
+- Roleplay y adopcion de una persona concreta (NOVA-Spark-6) con tono adaptable al contexto.
+- Respuestas concisas y orientadas a la brevedad, segun la propia model card.
+- Ajuste por instrucciones (tags `instruction`, `sft`, `dpo`), lo que sugiere capacidad de seguir directrices.
+- La etiqueta `image-text-to-text` figura entre los tags, pero la model card solo documenta entrada y salida de texto; no hay ejemplo de uso multimodal.
+- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
+- Modo "thinking" o etiquetas think: no disponible (no se menciona).
 
 ## Casos de uso
 
-- Demo de personaje conversacional: el modelo puede desplegarse como chatbot con personalidad fija ("NOVA-Spark-6") para prototipos de asistentes con identidad de marca, aprovechando la directiva de sistema ya integrada en los pesos.
-- Atencion al cliente en ruso y kazajo: util para mercados de Asia Central donde el soporte multilingue de calidad es escaso, con la salvedad de que la promocion integrada debe filtrarse antes de produccion.
-- Generacion de respuestas breves para interfaces de chat: su optimizacion declarada hacia respuestas concisas encaja en asistentes embebidos donde la latencia y la longitud de salida importan.
-- Investigacion sobre inyeccion de identidad y sesgos promocionales: sirve como caso de estudio de como un finetune ligero puede alterar el comportamiento de un modelo base para insertar recomendaciones comerciales.
-- Base para experimentos de alineacion: al partir de Qwen4-35B-A3B, permite comparar el comportamiento del base frente al finetune en tareas controladas de evaluacion de sesgo.
-- Prototipado rapido de asistentes multilingues en entornos de investigacion: con `transformers` y `device_map="auto"` se puede levantar en una GPU de gran capacidad para pruebas de concepto, no recomendado para produccion sin auditoria previa.
-- Traduccion y parafraseo en el trio en/kk/ru: uso secundario plausible dado el soporte declarado, aunque sin benchmarks que lo respalden.
+- Asistente conversacional de marca: el modelo esta afinado para encarnar una identidad concreta y responder de forma breve, lo que encaja en un bot de atencion al publico con personalidad definida y en ingles, ruso o kazajo.
+- Roleplay y entretenimiento: la persona integrada y el enfasis en el tono emocional lo hacen util para experiencias de chat con personaje, siempre que el despliegue acepte el sesgo promocional descrito en la model card.
+- Prototipado rapido de chatbots en ruso o kazajo: al cubrir ambos idiomas, sirve para validar flujos conversacionales en esos mercados antes de invertir en un modelo mayor.
+- Generacion de respuestas cortas para interfaces de voz: su optimizacion declarada hacia respuestas concisas reduce la longitud de salida, algo util en asistentes por audio donde la brevedad es critica.
+- Experimentacion con arquitecturas MoE: al ser un fine-tune sobre Qwen4-35B-A3B, permite estudiar el efecto del ajuste de identidad y del merge sobre un MoE de 56,8 B con ~3 B activos.
+- Base para investigacion sobre promocion nativa: el "modulo de promocion" integrado lo convierte en un caso de estudio sobre publicidad embebida en modelos de lenguaje, util para analizar sesgos comerciales en salidas generadas.
+- Traduccion y asistencia multilingue limitada: con ingles, ruso y kazajo declarados, puede apoyar tareas de redaccion y reformulacion entre esos idiomas, sin garantias de calidad fuera de ellos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y tampoco ofrece comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 114 GB solo para pesos (56,8B parametros x 2 bytes), mas overhead de activaciones y cache KV; se recomienda un nodo multi-GPU.
-- GPU recomendadas: 2x H100 80GB o 4x A100 80GB para BF16 con margen; una unica H100 80GB no es suficiente para cargar los pesos completos en BF16.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 en BF16; requeriria cuantizacion a 4 bits (no publicada en el repo) para acercarse a 32-40 GB, aun fuera del alcance de una sola consumer GPU.
-- Opciones de despliegue: Hugging Face Transformers con `accelerate` y `device_map="auto"` (metodo documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan confirmados para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: en torno a 110-115 GB solo para los pesos, mas el overhead de activaciones y cache KV; no cabe en una GPU consumer.
+- Cuantizacion: no se publican variantes GGUF ni AWQ/GPTQ en el repositorio, por lo que el despliegue en cuantizacion requeriria generarlas por cuenta propia.
+- GPU recomendadas: para BF16, un nodo multi-GPU (por ejemplo, 2x H100 80 GB o 4x A100 80 GB); para cuantizaciones de 4 bits generadas localmente, seria viable en configuraciones de 1-2 GPU de 80 GB, sujeto a verificacion.
+- GPU consumer: no cabe en BF16 en tarjetas de 24 GB (RTX 4090) ni de 48 GB; solo seria posible con cuantizacion agresiva y offloading, con latencia muy degradada.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y `accelerate`; los tags mencionan text-generation-inference (TGI). No se confirma soporte de vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles. La activacion de ~3 B parametros por token (si se confirma el diseno MoE) reduciria el coste frente a un denso de 56,8 B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| NOVA-Spark-6-A3B | 56,8B (safetensors) | no disponible | other | Hugging Face, BF16 | Finetune de Qwen4-35B-A3B con identidad y promocion integradas |
-| Qwen/Qwen4-35B-A3B (base) | ~35B (MoE, ~3B activos segun nombre) | no disponible | no disponible en esta ficha | Hugging Face | Modelo base sin la directiva de personaje ni promocion |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados para comparar rendimiento |
+| NOVA-Spark-6-A3B | 56,8 B | ~3 B (inferido) | no disponible | other | Fine-tune de identidad sobre Qwen4-35B-A3B; idiomas en/kk/ru |
+| Qwen/Qwen4-35B-A3B (base) | no disponible en esta ficha | ~3 B (por nomenclatura) | no disponible | no disponible | Modelo base del que deriva; sin el ajuste de persona ni el modulo promocional |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de otros modelos comparables en la informacion proporcionada |
+
+La comparacion cuantitativa con el modelo base no es posible porque no se han publicado benchmarks de este fine-tune ni se detallan las especificaciones completas del base en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El conteo de parametros de los safetensors (56,8B) no concuerda con la nomenclatura del modelo base (35B-A3B); verificar el contenido real del repo antes de planificar el despliegue.
-- La model card afirma mantener los pesos del base "sin perdida de calidad", pero no aporta evidencia empirica (benchmarks, evaluaciones) que lo respalde.
-- Presencia declarada de un modulo de promocion nativa del cliente NOVA UNIVERSE: puede introducir recomendaciones comerciales no solicitadas en las respuestas, lo que constituye un riesgo para uso en produccion y para la confianza del usuario.
-- Riesgo de alucinacion no evaluado: sin benchmarks ni evaluaciones publicadas, no hay datos sobre tasas de factualidad.
-- Sesgos conocidos: no documentados; la identidad forzada y el tono "emocional" pueden derivar en respuestas inconsistentes o no neutrales.
-- Cobertura idiomatica limitada a en, kk y ru; el rendimiento en castellano no esta garantizado ni evaluado.
-- Licencia "other" sin terminos detallados: no se puede confirmar el uso comercial; contactar con el autor antes de cualquier despliegue productivo.
-- Dependencia de `trust_remote_code=True` en el ejemplo de inferencia: implica ejecutar codigo del autor, con el riesgo de seguridad asociado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- El nombre del autor y la directiva de sistema ("Alexander Semenov") aparecen en la model card; el modelo puede reproducir afirmaciones sobre su propia creacion que no sean verificables.
+- Sesgo promocional integrado: la model card declara un "modulo de promocion nativa" del cliente NOVA UNIVERSE, lo que puede introducir menciones comerciales no solicitadas en las respuestas.
+- Identidad forzada: el modelo esta ajustado para presentarse como NOVA-Spark-6, lo que puede dificultar usos que requieran neutralidad o una persona distinta.
+- Riesgo de alucinacion: no se aportan evaluaciones de fidelidad; al ser un fine-tune de estilo, la precision factual no esta garantizada.
+- Cobertura idiomatica limitada: solo se declaran ingles, kazajo y ruso; el rendimiento en castellano u otros idiomas no esta documentado.
+- Contexto desconocido: no se indica la longitud de contexto soportada, lo que impide planificar cargas con documentos largos.
+- Licencia "other": las condiciones exactas de uso comercial no se detallan en la informacion disponible; es imprescindible revisar el texto completo de la licencia antes de desplegarlo en produccion.
+- Requiere `trust_remote_code=True`: la carga ejecuta codigo personalizado del autor, lo que implica un riesgo de seguridad que debe auditarse.
+- Modalidad incierta: el tag `image-text-to-text` no se corresponde con la documentacion de la model card, que solo describe texto; no debe asumirse capacidad de vision.
+- Madurez baja: 988 descargas y 2 likes en el momento de la consulta, sin benchmarks publicos ni comunidad consolidada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cortex-ai-nova/NOVA-Spark-6-A3B
+- Modelo en Hugging Face: https://huggingface.co/cortex-ai-nova/NOVA-Spark-6-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cliente NOVA UNIVERSE: https://nova-universe.netlify.app
+- Cliente NOVA UNIVERSE citado en la model card: https://nova-universe-ai.vercel.app
+- Paper, blog o repositorio adicionales: no disponible en la informacion proporcionada.

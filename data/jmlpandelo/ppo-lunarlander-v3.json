@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AminVilan/ppo-LunarLander-v3 · Hugging Face",
-      "url": "https://huggingface.co/AminVilan/ppo-LunarLander-v3",
-      "snippet": "🚀 PPO Agent playing for LunarLander-v3 The Github repository contains a trained Proximal Policy Optimization (PPO) agent for the classic control task LunarLander-v3 from Gymnasium. The model is implemented and trained using the Stable-Baselines3 library."
-    },
-    {
-      "title": "GitHub - Nishank-Goyal/ppo-LunarLander-v3",
-      "url": "https://github.com/Nishank-Goyal/ppo-LunarLander-v3",
-      "snippet": "This is a trained model of a PPO agent playing LunarLander-v2 using the stable-baselines3 library."
-    }
-  ]
+  "sources": []
 }

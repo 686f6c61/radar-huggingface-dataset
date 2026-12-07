@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DFRobot/yolo26-pose-rknn3-rk1828",
+  "renamed_at": "2026-12-07T11:57:49.099Z",
   "benchmarks": [],
   "sources": []
 }

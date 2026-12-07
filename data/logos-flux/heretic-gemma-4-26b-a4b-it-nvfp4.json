@@ -5,7 +5,7 @@
   "author": "logos-flux",
   "url": "https://huggingface.co/logos-flux/heretic-gemma-4-26B-A4B-it-NVFP4",
   "created_at": "2026-12-06T17:09:19.000Z",
-  "updated_at": "2026-12-06T17:16:22.000Z",
+  "updated_at": "2026-12-06T18:59:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

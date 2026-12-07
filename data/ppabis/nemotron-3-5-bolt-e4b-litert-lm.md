@@ -2,98 +2,117 @@
 
 ## Resumen
 
-Nemotron 3.5 Bolt E4B LiteRT-LM es una exportación cuantizada del modelo multimodal NVIDIA Nemotron 3.5 Bolt E4B en formato BF16, empaquetada por el usuario ppabis para su ejecución con la librería LiteRT-LM de Google. El paquete incluye el decodificador de texto, el codificador de visión, el codificador de audio y ambos proyectores de modalidad, además del tokenizador y la plantilla de chat originales de NVIDIA. Su propósito es permitir la inferencia local del modelo base en entornos donde LiteRT-LM esté disponible, con un tamaño de repositorio de 3,6 GB.
+Nemotron 3.5 Bolt E4B LiteRT-LM es una exportación cuantizada del modelo NVIDIA Nemotron 3.5 Bolt E4B en formato BF16, empaquetada para el runtime LiteRT-LM de Google. La publica el usuario ppabis (no NVIDIA) y su objetivo es permitir la ejecución del modelo en dispositivos móviles y entornos edge, en concreto en hardware Apple mediante Google AI Edge Gallery. El bundle incluye el decodificador de texto, el codificador de visión, el codificador de audio y ambos proyectores multimedia, además del tokenizer y la plantilla de chat de NVIDIA.
 
-La relevancia de esta ficha radica en que se trata de un artefacto de conversión, no de un modelo entrenado desde cero: hereda las capacidades del checkpoint original de NVIDIA pero las somete a un esquema de cuantización mixta agresivo (2, 4 y 8 bits según el componente). El contexto por defecto se reduce a 2.048 tokens, muy por debajo del que probablemente soporte el modelo base, lo que condiciona su uso en producción. La validación publicada es mínima y el propio autor reconoce que la integración con DFlash y las evaluaciones amplias de precisión y rendimiento están pendientes.
+El interés de esta ficha reside en que demuestra una ruta práctica de despliegue on-device de un modelo multimodal de la familia Nemotron: cuantización mixta agresiva (2 bits en embeddings y proyección de salida, 4 bits en atención y MLP, 8 bits en gates y proyecciones), contexto por defecto de 1.024 tokens y una variante con decodificación especulativa (MTP) que añade un drafter INT8 entrenado desde cero contra el modelo congelado. El repositorio ocupa 11,1 GB y contiene dos bundles de aproximadamente 3,7-3,8 GB cada uno.
 
-Se distribuye bajo licencia OpenMDW 1.1, con el identificador de modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` en la revisión `49843eed8db1f1c616c47af75cfd36e07aec0667`. No se han publicado datos sobre número de parámetros totales, idiomas soportados ni resultados de benchmarks en la información disponible.
+Es relevante ahora porque muestra cifras medidas en un iPhone 16e (entre 7,7 y 11,74 tok/s de decodificación según configuración), lo que sitúa la inferencia multimodal local en un rango usable para aplicaciones interactivas ligeras. No obstante, se trata de una exportación de terceros con validación limitada y sin benchmarks de calidad publicados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Exportación LiteRT-LM del modelo base NVIDIA Nemotron 3.5 Bolt E4B (decodificador de texto, codificador de visión, codificador de audio y proyectores de modalidad); arquitectura interna del modelo base no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 2.048 tokens (por defecto en el bundle) |
-| Tipos de cuantización | Mixta: 2 bits en embeddings de token, embeddings por capa y proyección de salida; 4 bits en pesos de atención y MLP; 8 bits en gates y proyecciones por capa; 8 bits en los dos codificadores de modalidad y proyectores |
+| Arquitectura | Transformer multimodal (decodificador de texto + codificador de visión + codificador de audio + proyectores), exportado a LiteRT-LM |
+| Parametros totales | no disponible (el nombre E4B sugiere del orden de 4B, dato no confirmado en la informacion) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.024 tokens por defecto |
+| Tipos de cuantizacion | Mixta: 2 bits en embeddings de token y por capa y proyección de salida; 4 bits en pesos de atención y MLP; 8 bits en gates y proyecciones por capa; 8 bits en codificadores multimedia y proyectores; drafter MTP en INT8 |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (openmdw-1.1) |
-| Formato de pesos | LiteRT-LM (`.litertlm`) |
-| Tamaño del bundle | 3,57 GB |
-| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 (revisión 49843eed8db1f1c616c47af75cfd36e07aec0667) |
-| SHA-256 | a1c8aa9e5d499bb5223756f5663f162659758b2c8292913840b1047add66d4ad |
-| Librería | litert-lm |
-| Backend validado | LiteRT-LM 0.19.2, Linux ARM64, CPU |
+| Licencia | openmdw-1.1 (etiquetada como "other") |
+| Formato de pesos | .litertlm (LiteRT-LM) |
+| Tamano del repo | 11,1 GB |
+| Tamano de cada bundle | 3,74 GB (sin MTP) / 3,84 GB (con MTP) |
+| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 (revision 49843eed8db1f1c616c47af75cfd36e07aec0667) |
+| Runtime | LiteRT-LM 0.18 / 0.19.2 |
+| Descargas | 62 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no documenta el entrenamiento del modelo subyacente. Lo que se describe es el proceso de exportación: se tomaron del checkpoint de NVIDIA el decodificador de texto, el codificador de visión, el codificador de audio y los dos proyectores de modalidad, y se generó un grafo LiteRT-LM con cuantización mixta. El grafo de texto emplea embeddings de token y por capa, así como la proyección de salida, a 2 bits; los pesos de atención y de las capas MLP a 4 bits; y los gates y proyecciones por capa a 8 bits. Los dos codificadores de modalidad y sus proyectores se cuantizan a 8 bits donde la receta de exportación lo permite.
+La arquitectura subyacente es la del modelo Nemotron 3.5 Bolt E4B de NVIDIA, un transformer multimodal que combina un decodificador de texto con un codificador de visión y otro de audio, cada uno con su proyector correspondiente. Esta exportación no entrena el modelo base: toma el checkpoint BF16 de NVIDIA y lo convierte a grafos LiteRT-LM con una receta de cuantización mixta. El decodificador de texto usa embeddings de token y por capa, así como la proyección de salida, a 2 bits; atención y MLP a 4 bits; y gates y proyecciones por capa a 8 bits. Los dos codificadores multimedia y sus proyectores se cuantizan a 8 bits donde la receta lo permite. Se incluyen el tokenizer y la plantilla de chat originales de NVIDIA.
 
-La innovación técnica del paquete es precisamente ese esquema de cuantización diferenciado por componente, orientado a reducir el peso a 3,57 GB manteniendo la ruta multimodal completa (texto, imagen y audio) en un único fichero. Se incluyen el tokenizador y la plantilla de chat de NVIDIA. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineamiento. La integración con DFlash está anunciada como pendiente.
+La innovación técnica destacable es la variante MTP (multi-token prediction): añade un verificador de cuatro posiciones y un drafter G-MTP en INT8 entrenado desde cero contra el Nemotron congelado, capaz de proponer hasta tres tokens por pasada. El bundle estándar no incluye drafter. La release almacena la proyección de vocabulario cuantizada dentro del grafo del decodificador por compatibilidad con LiteRT-LM 0.18. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card de NVIDIA, no a esta exportación.
 
 ## Capacidades
 
-- Generación de texto: validada con dos preguntas básicas de cultura general en LiteRT-LM 0.19.2 sobre Linux ARM64 CPU.
-- Comprensión de imagen: el codificador de visión y su proyector están incluidos; la validación identificó correctamente una imagen de color rojo sólido.
-- Comprensión de audio: el codificador de audio y su proyector están incluidos; la transcripción de una muestra de voz sintética se realizó con errores según el autor.
-- Multimodalidad integrada en un único bundle: texto, visión y audio comparten el mismo fichero `.litertlm`.
-- Plantilla de chat y tokenizador originales de NVIDIA incluidas en el paquete.
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto y razonamiento conversacional, con plantilla de chat incluida.
+- Procesamiento de visión: el bundle identifica imágenes (por ejemplo, una imagen roja sólida en la validación del mantenedor).
+- Procesamiento de audio: transcripción de voz, aunque la validación reporta errores en la transcripción de un sample sintético.
+- Multimodalidad nativa: texto, visión y audio en un único bundle.
+- Decodificación especulativa opcional mediante el bundle MTP, con hasta tres propuestas por pasada y verificador de cuatro posiciones.
+- Ejecución on-device en CPU (Linux ARM64) y GPU (iPhone 16e) a través de LiteRT-LM.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, decodificación especulativa u otras capacidades especiales: no disponibles; DFlash pendiente de integración.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en dispositivos ARM64: el bundle está validado en Linux ARM64 con backend CPU, por lo que encaja en estaciones de trabajo ARM, placas de desarrollo y entornos edge donde no se dispone de GPU dedicada. El tamaño de 3,57 GB permite almacenarlo en medios de capacidad moderada.
-- Clasificación y descripción de imágenes en pipelines ligeros: el codificador de visión incluido permite etiquetar imágenes o responder preguntas simples sobre ellas en flujos de preprocesado, con la cautela de que la precisión no está evaluada más allá de una prueba con una imagen de color sólido.
-- Transcripción aproximada de audio en entornos con recursos limitados: el codificador de audio permite obtener palabras clave de muestras de voz, útil para indexación o filtrado preliminar, aunque el propio autor advierte de errores en la transcripción.
-- Prototipado de asistentes multimodales: al incluir texto, visión y audio en un solo artefacto y una plantilla de chat, sirve para validar la ruta de entrada y la ejecución de extremo a extremo antes de invertir en despliegues mayores.
-- Evaluación comparativa de recetas de cuantización: investigadores que estudien el impacto de esquemas mixtos 2/4/8 bits pueden usar este bundle como referencia frente al checkpoint BF16 original de NVIDIA.
-- Pruebas de integración con LiteRT-LM: desarrolladores que adopten esta librería disponen de un ejemplo funcional de modelo multimodal con comandos de ejecución documentados (`litert-lm run ... --backend cpu`).
-- Despliegue en entornos con licencia OpenMDW 1.1: organizaciones que ya operen bajo este marco pueden incorporar el artefacto sin cambiar de régimen de licencia, verificando previamente las obligaciones del modelo base.
+- Asistente conversacional local en móvil: el bundle de 3,74 GB cabe en el almacenamiento de un iPhone moderno y ofrece 10-12 tok/s de decodificación en GPU, suficiente para respuestas cortas interactivas sin enviar datos a la nube.
+- Descripción de imágenes en el dispositivo: el codificador de visión integrado permite clasificar o describir imágenes capturadas por la cámara sin conexión, útil en aplicaciones de accesibilidad o inventario.
+- Transcripción de audio offline: el codificador de audio posibilita notas de voz transcritas localmente; conviene validar la calidad porque la prueba del mantenedor mostró errores en la transcripción.
+- Prototipado de aplicaciones edge con LiteRT-LM: el formato .litertlm y los ejemplos de CLI (`litert-lm run ... --backend cpu`) facilitan integrar el modelo en apps Android/iOS mediante Google AI Edge Gallery.
+- Evaluación de cuantización mixta: investigadores pueden comparar la variante sin MTP y con MTP para medir el impacto de la decodificación especulativa en latencia y throughput en hardware móvil.
+- Demos de inferencia multimodal privada: escenarios donde la confidencialidad impide usar APIs en la nube (salud, legal) y basta un contexto de 1.024 tokens para consultas puntuales.
+- Pruebas de concepto en Linux ARM64: el mantenedor validó respuesta a preguntas de texto e identificación de imágenes en CPU ARM64, lo que sirve para integrar el modelo en dispositivos tipo Raspberry Pi o servidores ARM de baja potencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única validación descrita es cualitativa: LiteRT-LM 0.19.2 sobre Linux ARM64 CPU respondió a dos preguntas de texto básicas, identificó una imagen roja sólida y transcribió con errores palabras clave de una muestra de voz sintética. No se aportan cifras de latencia, throughput ni métricas de precisión.
+Datos medidos por el mantenedor en un iPhone 16e (GPU, Google AI Edge Gallery 1.0.17), con 384 tokens de prefill y 512 de decode, tres ejecuciones por bundle:
+
+| Metrica | Sin MTP | Con MTP |
+|---|---:|---:|
+| Throughput medio de prefill | 122,09 tok/s | 122,42 tok/s |
+| Throughput medio de decode | 10,21 tok/s | 11,74 tok/s |
+| Tiempo medio hasta el primer token | 3,74 s | 3,71 s |
+| Tiempo de inicialización | 14.972,01 ms | 15.755,44 ms |
+
+Sesión previa de validación en iPhone 16e GPU con decodificación especulativa desactivada:
+
+| Metrica | iPhone 16e GPU |
+|---|---:|
+| Throughput medio de decode | 7,7 tok/s |
+| Throughput de prefill | 50,9 tok/s |
+| Tiempo hasta el primer token | 4.937 ms |
+| RAM reportada en uso | 1,50 GB |
+
+El bundle MTP decodificó aproximadamente un 15 % más rápido en la comparativa del mantenedor, quien advierte de variación entre ejecuciones y sospecha de throttling térmico. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el bundle ocupa 3,57 GB en disco y la ejecución validada fue en CPU, sin datos de consumo de memoria en GPU.
-- GPU recomendadas: no disponible; no se ha validado ningún backend GPU en la documentación publicada.
-- Compatibilidad con GPU de consumo: no confirmada; el único entorno validado es Linux ARM64 con backend CPU.
-- Opciones de despliegue: LiteRT-LM 0.19.2 (versión validada), con backend CPU. Otros runtimes (vLLM, llama.cpp, Ollama, TGI) no están soportados por el formato `.litertlm` según la información disponible.
-- Latencia y throughput: no disponibles; el autor indica que la evaluación de rendimiento está pendiente.
+- VRAM/RAM estimada: alrededor de 1,5 GB de RAM reportada en uso durante la validación en iPhone 16e GPU; el tamaño en disco de cada bundle es de 3,74-3,84 GB.
+- GPU recomendadas: GPU integrada del iPhone 16e (validada); no hay datos para A100, H100 o RTX 4090 en la información disponible.
+- ¿Cabe en GPU consumer? El modelo está pensado para dispositivos móviles y edge; no se documenta su ejecución en GPUs de escritorio.
+- Opciones de despliegue: LiteRT-LM 0.18 y 0.19.2 (CLI `litert-lm run`), Google AI Edge Gallery en iOS; backend CPU en Linux ARM64 y backend GPU en iPhone.
+- Latencia y throughput: 7,7-11,74 tok/s de decode según configuración y sesión; TTFT de 3,7-4,9 s; prefill de 50,9-122,42 tok/s. La inicialización tarda entre 15 y 16 segundos.
+- Integración DFlash: pendiente según el mantenedor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Estado de validación |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron 3.5 Bolt E4B LiteRT-LM (este artefacto) | no disponible | 2.048 tokens por defecto | LiteRT-LM | OpenMDW 1.1 | Cualitativa mínima en CPU ARM64 |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 (modelo base) | no disponible | no disponible | BF16 (safetensors presumiblemente) | no disponible en esta ficha | Checkpoint oficial de NVIDIA |
-| Otras exportaciones LiteRT-LM de modelos multimodales | no disponible | no disponible | LiteRT-LM | variable | no disponible |
+| Nemotron 3.5 Bolt E4B LiteRT-LM (esta ficha) | no disponible (familia E4B) | 1.024 tokens | .litertlm / LiteRT-LM | openmdw-1.1 | Hugging Face, 62 descargas |
+| NVIDIA Nemotron 3.5 Bolt E4B BF16 (base) | no disponible (familia E4B) | no disponible | safetensors / BF16 | openmdw-1.1 | Hugging Face (NVIDIA) |
+| Otras exportaciones LiteRT-LM de la familia Gemma | no disponible | no disponible | .litertlm / LiteRT-LM | según modelo | Hugging Face |
 
-La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada; la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Artefacto de conversión, no un modelo oficial: cualquier problema de precisión puede deberse a la cuantización mixta 2/4/8 bits y no al modelo base de NVIDIA.
-- Contexto reducido a 2.048 tokens por defecto, lo que limita conversaciones largas, documentos extensos y razonamiento multi-paso con historial amplio.
-- Transcripción de audio con errores reconocidos por el autor; no apta para producción sin evaluación adicional.
-- Validación de visión basada en una única imagen de color sólido; no hay evidencia sobre escenas complejas, OCR o preguntas visuales detalladas.
-- Sin datos de benchmarks, latencia ni throughput; imposible estimar rendimiento en producción.
-- Idiomas soportados no documentados; no se puede garantizar calidad en castellano ni en otros idiomas.
-- Integración con DFlash pendiente, lo que puede afectar a la decodificación y al rendimiento futuro.
-- Licencia OpenMDW 1.1: es necesario revisar sus términos y los del modelo base de NVIDIA antes de un uso comercial.
-- Sin soporte confirmado en GPU ni en runtimes distintos de LiteRT-LM; el formato `.litertlm` no es portable a ecosistemas como GGUF o safetensors.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; deben asumirse los del modelo base, agravados potencialmente por la cuantización.
-- Repositorio sin descargas ni interacciones en el momento de la consulta, lo que reduce la evidencia de uso comunitario.
+- Es una exportación de terceros (ppabis), no oficial de NVIDIA; la validación la realiza el mantenedor y es limitada.
+- Contexto por defecto de solo 1.024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- La cuantización mixta a 2-4 bits puede degradar la calidad respecto al checkpoint BF16 original; no hay benchmarks de calidad publicados que lo cuantifiquen.
+- La transcripción de audio mostró errores en la prueba del mantenedor con un sample sintético.
+- El rendimiento medido presenta variación entre ejecuciones y posible throttling térmico; las cifras de un único dispositivo no son extrapolables.
+- El checksum, el estado del toggle de especulación y el uso de RAM no se reportaron en la comparativa MTP frente a no-MTP.
+- La licencia openmdw-1.1 debe revisarse antes de uso comercial; la model card la etiqueta como "other".
+- Idiomas soportados no documentados; no se puede garantizar calidad en castellano.
+- Riesgo de alucinación inherente a modelos de este tamaño, agravado por la cuantización agresiva.
+- La integración DFlash está pendiente y la compatibilidad se limita a LiteRT-LM 0.18/0.19.2.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ppabis/Nemotron-3.5-Bolt-E4B-LiteRT-LM
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Revisión del modelo base: 49843eed8db1f1c616c47af75cfd36e07aec0667
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- LiteRT-LM (librería de ejecución): no disponible en la información proporcionada
+- Google AI Edge Gallery: no disponible enlace directo en la información proporcionada
+- LiteRT-LM: no disponible enlace directo en la información proporcionada

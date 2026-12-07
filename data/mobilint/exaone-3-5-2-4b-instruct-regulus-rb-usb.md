@@ -1,111 +1,90 @@
 # mobilint/EXAONE-3.5-2.4B-Instruct-regulus-rb-usb
 
-# Ficha de modelo: EXAONE-3.5-2.4B-Instruct-regulus-rb-usb (compilado para NPU de Mobilint)
-
 ## Resumen
 
-Este repositorio contiene `mobilint/EXAONE-3.5-2.4B-Instruct-regulus-rb-usb`, una compilación del modelo `LGAI-EXAONE/EXAONE-3.5-2.4B-Instruct` optimizada para el hardware NPU de Mobilint. No es un modelo entrenado desde cero ni un fine-tuning: la relación declarada con el modelo base es `quantized`, y la model card indica explícitamente que el paquete está pensado para desplegarse dentro de la pila de aceleración propietaria de Mobilint. El sufijo del nombre (`regulus`, `rb`, `usb`) apunta a un objetivo de hardware y a un formato de despliegue concretos, aunque la información disponible no los detalla.
+EXAONE-3.5-2.4B-Instruct-regulus-rb-usb es una compilacion del modelo EXAONE-3.5-2.4B-Instruct de LG AI Research, empaquetada por Mobilint para su ejecucion sobre la pila de aceleracion de NPU de dicha compania. No se trata de un modelo entrenado desde cero, sino de una conversion del checkpoint original a un formato propietario que depende del runtime `mobilint` (tag `custom_code` en el repositorio). El objetivo es permitir el despliegue del modelo en hardware de inferencia dedicado de Mobilint, fuera del ecosistema habitual de GPUs.
 
-El modelo base es un transformer decoder-only de 2,4 mil millones de parámetros desarrollado por LG AI Research, con una ventana de contexto de 32K tokens según su model card, afinado para conversación en inglés y coreano. Su tamaño lo sitúa en el segmento de modelos pequeños, aptos para inferencia en el borde o en aceleradores de bajo consumo, donde priman la latencia y la privacidad de los datos sobre la amplitud de conocimientos.
+El modelo base es un transformer decoder-only de 2.4 mil millones de parametros, disenado para generacion de texto conversacional en ingles y coreano, con una ventana de contexto de 32 000 tokens segun la documentacion publica de EXAONE 3.5. La variante aqui publicada mantiene la licencia EXAONE del modelo original y no anade capacidades nuevas: su interes es puramente de despliegue, ya que permite ejecutar el modelo en entornos de borde o servidores con aceleradores Mobilint en lugar de GPU convencionales.
 
-La relevancia de esta ficha es acotada pero clara: es un ejemplo de artefacto empaquetado para un NPU concreto, no un modelo de propósito general listo para ejecutarse en GPU. Cualquier evaluación debe partir de esa restricción: sin hardware de Mobilint, este repositorio no es utilizable con las herramientas de inferencia habituales.
+Es relevante para equipos que ya trabajan con el stack de Mobilint o que evaluan alternativas de inferencia de bajo consumo para modelos de ~2.4B. Para el resto de desarrolladores, el checkpoint original de LG AI Research sigue siendo la opcion recomendada, ya que esta version compilada no es portable a vLLM, llama.cpp ni otras herramientas estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base EXAONE-3.5-2.4B-Instruct); artefacto compilado para NPU de Mobilint |
-| Parametros totales | 2,4 mil millones en el modelo base. Los metadatos de safetensors del repositorio declaran 262.144.000, cifra inconsistente con el modelo base (ver "Limitaciones y advertencias") |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 32K tokens (32.768) segun la model card del modelo base; no se especifica para el artefacto compilado |
-| Tipos de cuantizacion | El repositorio es una version cuantizada/compilada (`base_model_relation: quantized`); no se detallan los esquemas (INT8, INT4, etc.) en la informacion disponible |
-| Idiomas soportados | Ingles (`en`) y coreano (`ko`) |
-| Licencia | `other` — EXAONE AI Model License, licencia propia de LG AI Research; no es una licencia aprobada por la OSI |
-| Formato de pesos | safetensors mas artefactos compilados propietarios (libreria `mobilint`, `custom_code`) |
-| Tamano del repositorio | 5,2 GB |
-| Libreria de carga | `mobilint` (no estandar; requiere `trust_remote_code=True`) |
-| Hardware objetivo | Acelerador NPU de Mobilint (nombre de compilacion `regulus-rb-usb`) |
-| Descargas / likes | 0 / 0 |
-| Fechas de metadatos | Creado y actualizado el 2026-09-10 |
+| Arquitectura | Transformer decoder-only (heredada de EXAONE-3.5-2.4B-Instruct); empaquetada para NPU Mobilint |
+| Parametros totales | 2.4 mil millones (segun nombre del modelo); el fichero safetensors del repo declara 262.144.000 tensores-elementos, dato que no cuadra con el nombre y debe tratarse con cautela |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base EXAONE 3.5 declara 32 000 tokens, pero esta ficha no lo confirma para la version compilada) |
+| Tipos de cuantizacion | no disponible; el repo se distribuye como artefacto compilado, no como pesos cuantizados estandar (GPTQ, AWQ, GGUF) |
+| Idiomas soportados | ingles (en), coreano (ko) |
+| Licencia | EXAONE license (other); enlace a la licencia del modelo base |
+| Formato de pesos | safetensors con codigo personalizado (`mobilint`, `custom_code`); no compatible con runtimes genericos |
+| Tamano del repositorio | 5.2 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base EXAONE-3.5-2.4B-Instruct: un transformer decoder-only autorregresivo de 2,4 mil millones de parámetros, con atención causal completa y contexto declarado de 32K tokens. La model card del repositorio no aporta ningún detalle sobre el preentrenamiento ni sobre el postentrenamiento (volumen de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos deben consultarse en la documentación de LG AI Research y no se reproducen aquí.
+La arquitectura subyacente corresponde a EXAONE-3.5-2.4B-Instruct, un transformer decoder-only de LG AI Research entrenado sobre un corpus multilingue con enfasis en ingles y coreano, y alineado mediante tecnicas de instruccion y preferencias (no se detalla en la informacion disponible el volumen de tokens, la composicion exacta del dataset ni si se uso RLHF o DPO). Esta version concreta no ha sido reentrenada: Mobilint ha compilado y optimizado el checkpoint para su NPU, lo que implica una conversion de operadores y un runtime propio.
 
-Lo específico de este repositorio no es la arquitectura, sino el proceso de compilación y empaquetado. Mobilint publica modelos ya compilados y optimizados para su stack de aceleración, con el objetivo de que se ejecuten dentro de ese entorno y no como pesos estándar de PyTorch. Esto implica una fase de conversión de pesos y de ajuste al grafo del compilador del NPU, con posibles restricciones en la forma del grafo, en los tipos de dato admitidos y en los kernels disponibles. La model card no documenta el método de cuantización, el calibrado, ni la pérdida de precisión asociada, ni tampoco si se ha aplicado decodificación especulativa o alguna técnica de atención lineal.
+La innovacion tecnica de este repositorio no esta en el modelo sino en el empaquetado: el tag `custom_code` y la libreria `mobilint` indican que la carga y la inferencia requieren codigo especifico del fabricante, probablemente con kernels fusionados y planificacion de memoria adaptada al acelerador. No se dispone de informacion sobre el proceso de calibracion, el tipo numerico interno (INT8, FP16 u otro) ni las perdidas de precision introducidas por la compilacion.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno: el pipeline declarado es `text-generation` y el repositorio incluye la etiqueta `conversational`. El modelo base está afinado con instrucciones, de modo que responde a prompts directivos y a formatos de chat.
-- Razonamiento y conocimiento general: capacidades heredadas del modelo base de 2,4 mil millones de parámetros, acotadas por su tamaño. No se publican evaluaciones específicas de este artefacto compilado.
-- Idiomas: inglés y coreano de forma nativa. No se declara soporte de español ni de otros idiomas.
-- Ejecución en acelerador dedicado: la capacidad diferencial es el despliegue sobre la pila de Mobilint, que no requiere GPU ni frameworks de inferencia convencionales.
-- Tool calling y function calling: no documentado en la información disponible.
-- Uso como agente y razonamiento multi-paso: no documentado en la información disponible.
-- Capacidades multimodales: no disponibles. EXAONE 3.5 es una familia de modelos de texto; no se declara visión ni audio.
-- Modo de razonamiento explícito (thinking mode): no documentado en la información disponible.
-- Carga con código remoto: el repositorio incluye la etiqueta `custom_code`, por lo que la carga exige `trust_remote_code=True` y la ejecución de código del autor.
+- Generacion de texto conversacional multi-turno en ingles y coreano.
+- Razonamiento basico y respuesta a instrucciones, heredados del modelo Instruct original.
+- Generacion de codigo y matematicas a nivel de modelo pequeno (sin datos de benchmark especificos para esta version).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta compilacion.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas.
+- Capacidades multimodales (vision, audio): no disponibles; el modelo base es solo texto.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en el borde: ejecución local sobre un NPU de bajo consumo para responder consultas en inglés y coreano sin enviar datos a la nube, lo que simplifica el cumplimiento de normativas de protección de datos en entornos sanitarios o industriales.
-- Atención al cliente en coreano: despliegue de un chatbot de primera línea para consultas frecuentes en mercados coreanos, con escalado a un modelo mayor cuando la consulta requiere razonamiento complejo.
-- Procesamiento de documentos confidenciales: resumen y extracción de información de contratos o informes internos que no pueden salir de la infraestructura de la organización, aprovechando el contexto de 32K del modelo base para documentos extensos.
-- Generación aumentada por recuperación (RAG) en local: indexación de un corpus interno y generación de respuestas ancladas a los fragmentos recuperados, con el modelo como componente de generación sobre el acelerador.
-- Integración en dispositivos embebidos y kioscos: asistentes de puesto fijo (aeropuertos, comercio, industria) que necesitan funcionar sin conexión y con un presupuesto térmico y energético reducido.
-- Evaluación de la pila de compilación de Mobilint: uso del modelo como carga de trabajo de referencia para medir latencia, throughput y consumo energético del NPU, o para validar que una aplicación propia se ejecuta correctamente en ese stack.
-- Etiquetado y clasificación por lotes en local: moderación de comentarios, categorización de tickets o extracción de entidades en grandes volúmenes de texto, donde la latencia por petición importa menos que el coste por token.
-- Traducción asistida inglés-coreano: borradores de traducción y reescritura de textos entre los dos idiomas soportados, con revisión humana posterior.
+- Despliegue en hardware Mobilint: el caso principal es ejecutar EXAONE 3.5 2.4B sobre NPUs de Mobilint en entornos donde no hay GPU o donde el consumo energetico es critico, usando el runtime propietario.
+- Asistentes conversacionales en coreano e ingles: el modelo base esta optimizado para ambos idiomas, por lo que esta compilacion sirve para chatbots de atencion al cliente en dispositivos de borde con acelerador Mobilint.
+- Procesamiento de texto en el borde (edge computing): con 2.4B parametros y un artefacto de 5.2 GB, puede integrarse en appliances o gateways que incorporen la NPU del fabricante para tareas de resumen o clasificacion.
+- Generacion de borradores y respuestas asistidas en herramientas internas: al ser una version Instruct, permite tareas de redaccion guiada siempre que el backend sea Mobilint.
+- Evaluacion comparativa de aceleradores: util para equipos que miden latencia y throughput de modelos pequenos en NPU frente a GPU, usando el mismo modelo base en ambos entornos.
+- Prototipado de pipelines de IA en entornos regulados o aislados: al no depender de CUDA, puede encajar en despliegues on-premise con hardware dedicado, siempre que se acepte la licencia EXAONE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de evaluación, comparativas ni mediciones de latencia o throughput sobre el NPU de destino. Las cifras del modelo base deben consultarse en la model card de `LGAI-EXAONE/EXAONE-3.5-2.4B-Instruct` y en el informe técnico de LG AI Research; no se reproducen aquí para no atribuir al artefacto compilado un rendimiento que no ha sido verificado tras la cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de MMLU, HumanEval, GSM8K ni comparativas de latencia o throughput para la version compilada.
 
 ## Requisitos de hardware
 
-- Hardware requerido para este artefacto: un acelerador NPU de Mobilint. El repositorio está empaquetado para su stack de aceleración y no está pensado para ejecutarse en GPU de propósito general.
-- Compatibilidad con runtimes convencionales: no disponible. No se declara soporte para vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM ni transformers estándar. La carga se realiza mediante la librería propietaria `mobilint`.
-- Estimaciones para el modelo base sin compilar (referencia orientativa, no aplicables a este repositorio):
-  - BF16/FP16: aproximadamente 4,9 GB solo de pesos.
-  - INT8: aproximadamente 2,5 GB de pesos.
-  - INT4: aproximadamente 1,3 GB de pesos.
-  - A estas cifras hay que sumar la caché KV, cuyo tamaño depende del número de capas, de cabezas KV y de la longitud de contexto efectiva; no disponible en la información proporcionada.
-- GPU de consumo para el modelo base: un modelo de 2,4B en BF16 cabe en GPUs con 8-12 GB de VRAM, como una RTX 3060 de 12 GB, una RTX 4070 o una RTX 4090. En cuantización de 4 bits podría ejecutarse en equipos con 4-6 GB de VRAM. Esta afirmación se refiere al modelo base y no al artefacto compilado, que depende de hardware dedicado.
-- GPU de centro de datos: A100, H100 o L40S para servir el modelo base con vLLM si se opta por esa vía, siempre que se trabaje con los pesos originales y no con este paquete.
-- Latencia y throughput del artefacto compilado: no disponible.
+- VRAM estimada para inferencia: no aplica en sentido estricto; el modelo esta compilado para NPU Mobilint, no para GPU.
+- GPU recomendadas: no disponibles; el artefacto no esta pensado para ejecucion en A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no; requiere el stack `mobilint` y hardware del fabricante.
+- Opciones de despliegue: exclusivamente la pila de aceleracion de Mobilint; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad de pesos |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Este modelo (compilado para NPU Mobilint) | 2,4B | 32K heredados del base (no confirmado) | en, ko | EXAONE AI Model License | safetensors + artefactos propietarios para NPU |
-| LGAI-EXAONE/EXAONE-3.5-2.4B-Instruct | 2,4B | 32K | en, ko | EXAONE AI Model License | safetensors en Hugging Face |
-| Qwen2.5-3B-Instruct | 3,09B | 32K | multilingue (mas de 25 idiomas) | Apache 2.0 | safetensors, GGUF y otros |
-| Llama-3.2-3B-Instruct | 3,21B | 128K | 8 idiomas oficiales, entre ellos el espanol | Llama 3.2 Community License | safetensors, GGUF y otros |
+| mobilint/EXAONE-3.5-2.4B-Instruct-regulus-rb-usb | 2.4B (nominal) | no disponible | en, ko | EXAONE (other) | Solo NPU Mobilint |
+| LGAI-EXAONE/EXAONE-3.5-2.4B-Instruct | 2.4B | 32 000 (segun documentacion del modelo base) | en, ko | EXAONE (other) | GPU estandar (Transformers, vLLM) |
+| Qwen2.5-3B-Instruct | 3B | 32 768 (segun documentacion del modelo) | multilingue | Apache 2.0 | GPU, CPU, llama.cpp, vLLM |
+| Llama-3.2-3B-Instruct | 3B | 128 000 (segun documentacion del modelo) | multilingue | Llama 3.2 Community | GPU, CPU, llama.cpp, vLLM |
 
-Nota: los datos de Qwen2.5-3B-Instruct y Llama-3.2-3B-Instruct proceden de sus model cards públicas y no han sido verificados en esta ficha. No se incluye columna de rendimiento porque no hay resultados de benchmarks publicados para el modelo objeto de esta ficha ni una comparación homogénea entre los cuatro modelos.
-
-La diferencia relevante no es de calidad, sino de destino: frente al modelo base de LG AI Research, este repositorio sacrifica portabilidad (queda atado a un compilador y a un NPU concretos) a cambio de despliegue eficiente en ese hardware. Frente a Qwen2.5-3B o Llama-3.2-3B, pierde cobertura de idiomas (no soporta español), flexibilidad de licencia y ecosistema de herramientas de inferencia, pero puede ejecutarse en un acelerador de bajo consumo donde esos modelos no están optimizados.
+La diferencia clave frente a las alternativas es la portabilidad: esta version solo funciona en hardware Mobilint, mientras que el checkpoint original de EXAONE y los modelos Qwen y Llama pueden ejecutarse en infraestructura estandar.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware: el artefacto está compilado para el NPU de Mobilint. Sin ese hardware no es ejecutable, y no hay ruta documentada para convertirlo de vuelta a un formato portable.
-- Licencia no estándar: la licencia EXAONE AI Model License es propia de LG AI Research y no está aprobada por la OSI. Antes de cualquier uso comercial es imprescindible revisar el texto completo enlazado en el repositorio y, si procede, obtener asesoramiento jurídico. Este artefacto deriva de un modelo con esa licencia, por lo que sus condiciones se heredan.
-- Cobertura de idiomas limitada: solo inglés y coreano. No hay soporte declarado de español, lo que descarta su uso directo en productos orientados al mercado hispanohablante sin un modelo adicional o un ajuste posterior.
-- Riesgo de alucinación: es un modelo de 2,4 mil millones de parámetros; genera texto plausible sin garantía de veracidad, especialmente en dominios especializados o en preguntas factuales poco frecuentes. Requiere verificación en aplicaciones sensibles.
-- Capacidad acotada por el tamaño: el razonamiento multi-paso, las matemáticas complejas y las tareas de código de larga duración quedan por debajo de modelos de 7B en adelante. El efecto de la cuantización sobre estas capacidades no está documentado.
-- Ejecución de código remoto: el repositorio usa `custom_code`. Cargar el modelo implica ejecutar código del autor; conviene auditar los ficheros antes de hacerlo en un entorno de producción.
-- Inconsistencia en los metadatos: el campo de parámetros de safetensors declara 262.144.000, una cifra incompatible con un modelo de 2,4B y que coincide exactamente con 250 MiB en bytes, lo que sugiere que corresponde a un tamaño de fichero y no a un recuento de parámetros. Además, las fechas de creación y actualización (2026-09-10) son posteriores a la fecha de esta ficha.
-- Ausencia de validación comunitaria: cero descargas y cero likes en el momento de redactar esta ficha. No hay informes independientes sobre su comportamiento real ni sobre la fidelidad respecto al modelo original.
-- Sin datos de rendimiento tras la compilación: no se publica la degradación de precisión ni de latencia introducida por la cuantización y el mapeo al NPU.
-- Documentación mínima: la model card se limita a indicar que el modelo está compilado para el hardware de Mobilint y no describe el proceso, los formatos ni los requisitos exactos de despliegue.
+- Dependencia total del runtime `mobilint` y del hardware del fabricante; no es portable a otros aceleradores ni a CPU.
+- El dato de parametros del fichero safetensors (262.144.000) no coincide con el nombre del modelo (2.4B), lo que sugiere un empaquetado no estandar o un error de metadatos; conviene verificar antes de usarlo en produccion.
+- Licencia EXAONE: no es una licencia de codigo abierto permisiva; revisar las condiciones de uso comercial antes de desplegar.
+- Idiomas limitados a ingles y coreano; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a un modelo de 2.4B, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- No hay informacion publica sobre perdida de precision tras la compilacion, ni sobre sesgos especificos de esta variante.
+- Sin benchmarks publicados: no se puede comparar su calidad con el modelo base ni con alternativas sin medirla uno mismo.
+- Repositorio con 57 descargas y 0 likes: ecosistema muy reducido, con escaso soporte comunitario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mobilint/EXAONE-3.5-2.4B-Instruct-regulus-rb-usb
+- Repositorio Hugging Face: https://huggingface.co/mobilint/EXAONE-3.5-2.4B-Instruct-regulus-rb-usb
 - Modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-2.4B-Instruct
-- Licencia EXAONE (texto completo): https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-2.4B-Instruct/blob/main/LICENSE
-- Sitio del autor del empaquetado: https://mobilint.com
-- Repositorio de modelos de Mobilint (referenciado en la model card): https://github.com/mobilint/mblt-model-zoo
-
-La busqueda web realizada no devolvio resultados tecnicos relevantes sobre este repositorio ni sobre el proceso de compilacion para los NPU de Mobilint; los resultados obtenidos eran contenido no relacionado y se han descartado.
+- Licencia EXAONE: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-2.4B-Instruct/blob/main/LICENSE
+- Sitio de Mobilint: https://mobilint.com

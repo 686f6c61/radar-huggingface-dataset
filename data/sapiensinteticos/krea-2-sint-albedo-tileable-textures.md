@@ -2,115 +2,102 @@
 
 ## Resumen
 
-Sint Albedo es un adaptador LoRA para generación de texturas de videojuego en formato albedo (mapa difuso plano, cenital y sin iluminación), diseñado para producir materiales que tilean sin costuras. Lo desarrolla Sapiensintéticos y se distribuye como un adaptador sobre el modelo base Krea 2 Turbo, con variantes compiladas para MOSS Image (1.0 y 1.1) y Z-Image Turbo. Su función es convertir modelos de texto-a-imagen de propósito general en una herramienta específica de producción de assets para motores de juego, evitando el aspecto de "fotografía de producto" que estos modelos suelen dar por defecto.
+Krea 2 Sint Albedo es un adaptador LoRA de tipo text-to-image especializado en la generacion de mapas de albedo (diffuse maps) planos, cenitales y sin iluminacion, pensados para motores de videojuegos. Lo desarrolla Sapiensinteticos, un estudio que distribuye modelos y estilos bajo su propia licencia (sint-fyi-model-license) y ofrece inferencia como servicio de pago por llamada. El adaptador se monta sobre modelos base de difusion como Krea 2 Turbo, MOSS Image, Z-Image Turbo y Qwen-Image 2.1, y transforma la salida tipica de estos modelos (imagenes "de producto" con iluminacion y perspectiva) en texturas de material reutilizables.
 
-El adaptador emplea la palabra de activación `sintalbedo` seguida de la descripción del material y de lo que varía en él. En Krea 2 los materiales orgánicos tilean sin necesidad de nodo de tiling, lo que elimina un paso habitual en el pipeline de texturizado. El repositorio ocupa 0,7 GB y contiene cuatro ficheros safetensors de entre 138 MB y 218 MB según la versión de destino.
+El problema que resuelve es concreto: los artistas tecnicos y disenadores de niveles necesitan texturas tileables y planas para materiales PBR, y los modelos generativos generalistas no las producen de forma fiable. Este LoRA impone una camara cenital, ausencia de sombreado y, sobre Krea 2, repeticion seamless sin necesidad de nodo de tiling. La palabra de activacion es `sintalbedo`, seguida del material y sus variaciones.
 
-Es relevante ahora porque ataca un cuello de botella concreto del desarrollo de juegos indie y de prototipado rápido: la generación de mapas de material coherentes y repetibles a partir de texto, con control explícito de escala, profundidad y patrón mediante la fuerza del LoRA y la resolución cuadrada.
+El repositorio pesa 0,7 GB e incluye cuatro ficheros safetensors entre 138 y 218 MB, uno por cada modelo base soportado. La ficha se centra en el adaptador; los datos de arquitectura y entrenamiento del modelo base no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión texto-a-imagen |
-| Parametros totales | no disponible (adaptador; pesos en ficheros de 138-218 MB) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelos de difusion text-to-image |
+| Parametros totales | no disponible (ficheros de 138-218 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a difusión) |
-| Tipos de cuantizacion | safetensors en precisión nativa; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponible (prompts en inglés en los ejemplos) |
+| Longitud de contexto | no disponible (prompt de texto, sin ventana declarada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | sint-fyi-model-license (license: other) |
-| Formato de pesos | safetensors (diffusers / ComfyUI) |
-
-Variantes de fichero incluidas en el repositorio:
-
-| Fichero | Modelo destino | Version | Tamano |
-|---|---|---|---|
-| krea-2-sint-albedo-tileable-textures_zit-1-0.safetensors | Z-Image Turbo | ZIT 1.0 | 162 MB |
-| krea-2-sint-albedo-tileable-textures_moss-1-1.safetensors | MOSS Image | MOSS 1.1 | 138 MB |
-| krea-2-sint-albedo-tileable-textures_moss-1-0.safetensors | MOSS Image | MOSS 1.0 | 138 MB |
-| krea-2-sint-albedo-tileable-textures_krea-1-0.safetensors | Krea 2 | Krea 1.0 | 218 MB |
+| Formato de pesos | safetensors |
+| Modelo base | krea/Krea-2-Turbo (relacion: adapter) |
+| Modelos base alternativos | MOSS Image 1.0/1.1, Z-Image Turbo, Qwen-Image 2.1 |
+| Palabra de activacion | sintalbedo |
+| Resolucion recomendada | cuadrada, ejemplos a 2048x2048 |
+| Fuerza recomendada | 1.0 (0.8-1.2 en Krea 2; 1.0 fijo en MOSS 1.1) |
+| Libreria | diffusers |
+| Tamano del repo | 0.7 GB |
+| Descargas | 225 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base de difusión para especializarlo en un dominio visual concreto. El modelo base declarado es krea/Krea-2-Turbo, un modelo de difusión texto-a-imagen de la familia Krea 2, y el adaptador se ha compilado además para MOSS Image 1.0/1.1 y Z-Image Turbo, lo que indica un entrenamiento o destilado cruzado entre arquitecturas compatibles. El repositorio no documenta el número de pasos de entrenamiento, el volumen del dataset ni la composición de las imágenes utilizadas.
+El adaptador es un LoRA que se inyecta sobre un modelo de difusion base. La model card no detalla la arquitectura interna del modelo base ni el proceso de entrenamiento: no se indica el numero de pasos, el dataset utilizado, la resolucion de entrenamiento ni si hubo tecnicas de RLHF o DPO (poco habituales en difusion). Tampoco se especifica el rango del LoRA ni que capas se adaptan.
 
-La innovación técnica principal no está en la arquitectura sino en el objetivo de entrenamiento: producir mapas albedo planos, cenitales y sin iluminación horneada, con repetición sin costuras en materiales orgánicos sobre Krea 2. El control de la fuerza del LoRA permite ajustar el compromiso entre profundidad aparente y planitud (0,8 en Krea conserva más profundidad a costa de inclinar la cámara; 1,2 aplana más y reduce la escala; en MOSS 1.1 se recomienda fijar 1,0 porque valores menores reorganizan el patrón sin recuperar profundidad). La restricción a encuadre cuadrado es deliberada: los formatos panorámicos rompen la repetición.
+La innovacion funcional descrita es el comportamiento que induce el adaptador: fuerza una vista cenital plana, elimina la iluminacion horneada y, sobre Krea 2, produce texturas que repiten sin costuras sin nodo de tiling. Sobre MOSS 1.1 el autor advierte que bajar la fuerza no recupera profundidad y solo reordena el patron. Los ejemplos de la model card usan configuraciones de pocos pasos (9-10) con CFG 1 y sampler euler, coherentes con modelos base de tipo turbo/destilado, aunque un ejemplo concreto usa 30 pasos y CFG 3.
 
 ## Capacidades
 
-- Generación de mapas albedo de materiales: roca, piedra, hierba, metal, arcilla, madera y superficies de fantasía o ciencia ficción.
-- Texturas tileables sin costuras en materiales orgánicos sobre Krea 2, sin nodo de tiling externo.
-- Control de escala y profundidad mediante la fuerza del LoRA y la resolución.
-- Estilización controlada: desde fotorrealismo de material hasta estilizado pintado a mano para juegos de fantasía.
-- Compatibilidad con múltiples bases: Krea 2 Turbo, MOSS Image 1.0/1.1 y Z-Image Turbo mediante ficheros específicos.
-- Uso en ComfyUI colocando el fichero en `models/loras` y cargándolo sobre el modelo base.
-- Uso como API sin GPU a través del servicio de Sapiensintéticos.
-- Soporte de pago por llamada para agentes mediante USDC en Base a través de x402.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión ni audio; es un modelo exclusivamente de generación de imagen.
+- Generacion de mapas de albedo planos y cenitales a partir de descripciones de material en texto.
+- Produccion de texturas tileables (seamless) sobre Krea 2 sin nodo de tiling adicional.
+- Control de materiales organicos e inorganicos: roca volcanica, adoquin con musgo, cristal alienigena, hierba estilizada, paneles metalicos sci-fi, arcilla agrietada, parquet en espinapez.
+- Estilos diferenciados: realista (basalto, arcilla) y estilizado hand-painted (hierba fantasia).
+- Compatibilidad con cuatro modelos base distintos mediante ficheros separados.
+- Generacion a resolucion cuadrada alta (2048x2048 en los ejemplos).
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de imagen, no de lenguaje.
+- Capacidades multilingues: no disponibles; el prompt de ejemplo esta en ingles.
 
 ## Casos de uso
 
-- Producción de materiales para motores de juego: generar el mapa difuso de un material (piedra, metal, hierba) con encuadre cenital y plano, listo para importar en Unity o Unreal como textura base de un material PBR.
-- Prototipado rápido de niveles: crear un set coherente de texturas para un blockout en minutos, con prompts como el de suelo de metal sci-fi con placas, remaches y franjas de peligro.
-- Texturizado de superficies tileables en Krea 2: suelos de cueva, caminos de adoquín con musgo o losas de cristal alienígena que deben repetirse sin costura en grandes extensiones de terreno.
-- Dirección de arte estilizada: generar hierba pintada a mano con estética de fantasía para juegos con look no fotorrealista, ajustando la fuerza del LoRA para conservar el estilo.
-- Generación por API en pipelines de CI/CD de assets: llamar al endpoint de Sapiensintéticos a 0,05 USD por imagen para producir variantes de material de forma automatizada sin disponer de GPU local.
-- Agentes autónomos con pago por uso: un agente con monedero puede solicitar texturas vía x402 pagando en USDC en Base por cada llamada, integrándose en flujos de generación de contenido sin intervención humana.
-- Iteración de material con semilla fija: los ejemplos de la model card usan semillas concretas (101, 202) y pasos bajos (9-10 con CFG 1), lo que permite reproducir y variar un material manteniendo coherencia entre iteraciones.
+- Produccion de materiales PBR para videojuegos: generar el mapa de albedo de un material (piedra, metal, tierra) y combinarlo con mapas de normales y rugosidad generados aparte, acelerando el bloqueo de materiales en el pipeline de arte.
+- Blockout de niveles: crear rapidamente texturas provisionales tileables para superficies de un nivel antes de que el arte final este listo, manteniendo coherencia visual entre zonas.
+- Prototipado de entornos en motores como Unity o Unreal: sustituir texturas de placeholder por albedos generados y ajustar la paleta cambiando solo el prompt.
+- Generacion de variantes de un mismo material: fijar la semilla y modificar la descripcion (color del musgo, tipo de piedra) para obtener familias coherentes de texturas.
+- Arte estilizado para juegos indie: el ejemplo de hierba hand-painted demuestra la capacidad de producir albedos con estetica pintada a mano para proyectos con direccion artistica estilizada.
+- Automatizacion via API sin GPU: integrar la generacion en una herramienta interna o pipeline CI que llame al endpoint de Sapiensinteticos a 0,05 USD por imagen, sin infraestructura propia.
+- Agentes con pago por llamada: el endpoint x402 permite que agentes con cartera paguen en USDC sobre Base, util para flujos automatizados de generacion de assets.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card sí documenta parámetros de inferencia de los ejemplos, que pueden tomarse como referencia de rendimiento práctico:
-
-| Receta | Pasos | CFG | Sampler | Semilla | Resolucion |
-|---|---|---|---|---|---|
-| Roca de lava enfriada | 10 | 1 | euler | 101 | 2048x2048 |
-| Suelo de cristal alienigena | 9 | 1 | euler | 101 | 2048x2048 |
-| Hierba de fantasia pintada | 9 | 1 | euler | 101 | 2048x2048 |
-| Suelo de metal sci-fi | 9 | 1 | euler | 101 | 2048x2048 |
-| Arcilla desertica agrietada | 30 | 3 | euler | 202 | 2048x2048 |
-
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; depende del modelo base. El adaptador en sí ocupa entre 138 MB y 218 MB, por lo que el requisito dominante es el del modelo de difusión subyacente.
-- GPU recomendadas: no disponible en la información proporcionada. Para resolución 2048x2048 con modelos de difusión de este tipo se suele requerir VRAM alta, pero no hay dato confirmado para estas bases concretas.
-- GPU de consumo: no confirmado; la viabilidad en RTX 4090 u otras GPU de consumo depende del modelo base y de la resolución, no del LoRA.
-- Despliegue: ComfyUI (copiar el fichero a `models/loras` y cargarlo sobre Krea 2, MOSS Image o Z-Image Turbo), librería diffusers, y API gestionada de Sapiensintéticos sin GPU.
-- Latencia y throughput: no disponibles. Los ejemplos usan 9-10 pasos con CFG 1 en Krea 2, lo que sugiere una generación relativamente rápida en la base Turbo, pero no se aportan tiempos.
+- El adaptador en si ocupa entre 138 y 218 MB en disco; el requisito real de VRAM lo marca el modelo base.
+- No se dispone de cifras de VRAM del modelo base en la informacion proporcionada; los modelos de difusion de este tipo suelen requerir GPU dedicada, pero no se confirma.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Despliegue local: ComfyUI (copiar el fichero a `models/loras` y cargarlo sobre el modelo base), o via diffusers por ser la libreria declarada.
+- Despliegue sin GPU: API de Sapiensinteticos, 0,05 USD por imagen, o endpoint x402 con pago en USDC sobre Base.
+- Generacion online sin instalacion: pagina de Civitai.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. A continuación se comparan únicamente los atributos documentados frente a alternativas genéricas de la misma categoría (LoRA de texturas para difusión):
-
-| Modelo | Tipo | Bases compatibles | Tileable | Licencia | Distribucion |
+| Modelo | Tipo | Modelos base | Contexto/resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sint Albedo (este) | LoRA de texturas albedo | Krea 2 Turbo, MOSS 1.0/1.1, Z-Image Turbo | Si, en organicos sobre Krea 2 | sint-fyi-model-license | HF, ComfyUI, API, x402 |
-| LoRA de texturas genericos | LoRA de estilo/material | Variable segun autor | No garantizado | Variable | Principalmente Civitai |
-| Modelo base sin LoRA | Difusion texto-a-imagen | no aplica | No | Segun base | HF / APIs |
+| Krea 2 Sint Albedo | LoRA de texturas albedo tileables | Krea 2, MOSS, Z-Image Turbo, Qwen-Image 2.1 | Cuadrada, hasta 2048x2048 en ejemplos | sint-fyi-model-license | HF, Civitai, API |
+| Otros LoRA de texturas tileables | LoRA de texturas | Variable | no disponible | variable | no disponible |
+| Modelos base (Krea 2 Turbo, MOSS Image) | Difusion text-to-image generalista | no aplica | no disponible | segun modelo base | no disponible |
 
-No se dispone de comparación cuantitativa de calidad, fidelidad de tileado ni velocidad frente a otras alternativas.
+No se dispone de datos de rendimiento ni de especificaciones de alternativas concretas en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con encuadre cuadrado: los formatos panorámicos rompen la repetición de la textura.
-- En MOSS 1.1 la fuerza debe fijarse en 1,0; valores menores reorganizan el patrón sin recuperar profundidad.
-- En Krea 2, la fuerza 0,8 conserva más profundidad pero puede inclinar la cámara, lo que rompe el requisito de vista cenital.
-- El tileado sin costuras solo está garantizado en materiales orgánicos sobre Krea 2; en otras bases o materiales no se documenta.
-- No se documentan idiomas soportados; los ejemplos están en inglés y no hay evidencia de buen rendimiento con prompts en castellano.
-- Riesgo de alucinación visual: el modelo puede introducir elementos no solicitados en el material; no hay evaluación publicada de fidelidad.
-- Sesgos: no documentados, pero al ser un modelo de difusión entrenado sobre imágenes de texturas puede heredar sesgos estéticos del dataset del modelo base.
-- Licencia `sint-fyi-model-license`: es una licencia "other" con términos propios recogidos en LICENSE.md; es imprescindible revisarla antes de uso comercial, ya que no se detallan aquí las restricciones.
-- Dependencia del modelo base: el rendimiento y la calidad final dependen de Krea 2 Turbo, MOSS Image o Z-Image Turbo, con sus propias licencias y requisitos.
-- El uso vía API tiene coste de 0,05 USD por imagen y el pago con x402 en USDC sobre Base requiere infraestructura de monedero para agentes.
-- No hay benchmarks publicados, por lo que la calidad frente a alternativas no está cuantificada.
+- Solo funciona correctamente con encuadre cuadrado; los marcos anchos rompen la repeticion de la textura.
+- La fuerza optima depende del modelo base: en MOSS 1.1 debe fijarse a 1.0, ya que valores menores reordenan el patron sin recuperar profundidad.
+- En Krea 2, bajar la fuerza a 0.8 puede inclinar la camara y romper la vista cenital.
+- El adaptador esta entrenado para albedo sin iluminacion; no genera mapas de normales, rugosidad ni oclusion, que deben producirse por separado.
+- Riesgo de alucinacion visual: el modelo puede introducir detalles incoherentes o romper la coherencia del material en prompts ambiguos.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; los ejemplos estan en ingles y se desconoce el comportamiento con prompts en castellano.
+- Licencia sint-fyi-model-license: es una licencia propia distinta de las abiertas habituales; deben revisarse los terminos del fichero LICENSE.md antes de uso comercial.
+- El uso via API tiene coste por imagen y depende de un servicio externo.
+- No hay garantia de mantenimiento ni de compatibilidad futura con versiones nuevas de los modelos base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Albedo-Tileable-Textures
-- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Pagina en Civitai: https://civitai.com/models/3049124
-- API y precios: https://www.sapiensinteticos.com/en/api-pricing
+- Pagina de Civitai: https://civitai.com/models/3049124
+- API de Sapiensinteticos (precios): https://www.sapiensinteticos.com/en/api-pricing
 - Endpoint x402: https://www.sapiensinteticos.com/api/x402/v1/styles/krea-2-sint-albedo
-- Licencia: LICENSE.md (en el repositorio de Hugging Face)
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo

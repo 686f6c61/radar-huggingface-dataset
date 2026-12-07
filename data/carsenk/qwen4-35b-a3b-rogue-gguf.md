@@ -2,104 +2,118 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ROGUE-GGUF es una familia de cuantizaciones GGUF para llama.cpp del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario carsenk. Sobre los pesos originales se ha aplicado ROGUE, una tecnica de edicion de pesos del proyecto WeightDojo que estima direcciones de rechazo a partir de contrastes de activaciones entre prompts daninos e inofensivos y las elimina mediante proyecciones ortogonales de bajo rango, modificando directamente los tensores en lugar de usar prompts, adaptadores o filtros en tiempo de inferencia.
+Qwen4-35B-A3B-ROGUE-GGUF es una familia de cuantizaciones GGUF para llama.cpp del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario carsenk. El modelo base lo desarrolla el equipo Qwen (Alibaba) y es un transformer de mezcla de expertos (MoE) con 40 capas, cuatro flujos residuales de hiperconexion y 256 expertos enrutados mas un experto compartido (8 activos por token). La publicacion de carsenk no es una simple conversion: aplica ROGUE, una tecnica de edicion de pesos de WeightDojo que elimina la direccion de rechazo (refusal) mediante proyecciones ortogonales de bajo rango, midiendo el coste en capacidad.
 
-El modelo base es un transformer de tipo mixture-of-experts con 35.000 millones de parametros totales y 3.000 millones activos por token, 40 capas con un patron 3:1 de atencion lineal y atencion completa, cuatro flujos residuales paralelos mediante hyper-connections, 256 expertos enrutados mas uno compartido (8 activos) y soporte de entrada de imagen. La relevancia de esta publicacion es doble: por un lado documenta el primer soporte de Qwen4 en llama.cpp (fusionado el 3 de diciembre de 2026, PR #33626) y, por otro, propone una adaptacion especifica de la ablacion direccional para arquitecturas con hyper-connections, donde el metodo convencional no funciona porque las compuertas por canal rotan las direcciones de rechazo en cada uno de los 80 puntos de lectura.
+La relevancia de esta ficha es doble. Por un lado, documenta el primer soporte de Qwen4 en llama.cpp (fusionado en master el 2026-12-03, PR #33626), lo que permite ejecutar un modelo de este tamano en hardware local. Por otro, muestra una adaptacion no trivial de la tecnica de abliteration a una arquitectura con hiperconexiones, donde el metodo convencional de proyeccion sobre los escritores residuales no funciona (la tasa de rechazo se mantiene en 87,5%). La solucion pasa por ablacion por sitio de lectura en 357 tensores de las 40 capas y en lm_head.
 
-La edicion afecta a 357 tensores de lectura en las 40 capas y a la cabeza de salida, con una base de rango 4 por sitio, y deja intactos los escritores residuales, los embeddings, las tablas de n-gram embeddings por capa, la torre de vision y la cabeza MTP. La licencia declarada es Apache-2.0, heredada del modelo base.
+El modelo resultante esta pensado para conversacion e inferencia multimodal (pipeline image-text-to-text), con licencia Apache-2.0 y solo ingles declarado. El repo ocupa 218,2 GB porque, ademas de los pesos del transformer, Qwen4 incorpora unos 20,5B de parametros en tablas de embeddings n-gram por capa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (`qwen4exp` en llama.cpp): 40 capas, patron 3:1 atencion lineal/atencion completa, 4 flujos de hyper-connections, 256 expertos enrutados + 1 compartido, n-gram embeddings por capa, torre de vision |
-| Parametros totales | 35B |
-| Parametros activos | 3B (8 de 256 expertos enrutados + experto compartido) |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 32768`) |
-| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0; mmproj de vision en BF16 |
-| Idiomas soportados | ingles (segun metadatos de la model card) |
+| Arquitectura | Qwen4 MoE (qwen4exp en llama.cpp): 40 capas, patron 3:1 linear/full attention, 4 flujos de hiperconexion, 256 expertos enrutados + 1 compartido |
+| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base); de ellos ~20,5B corresponden a tablas de embeddings n-gram por capa |
+| Parametros activos | 3B (denominacion A3B); 8 expertos enrutados activos por token |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M (mas mmproj BF16 para vision) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); mmproj GGUF BF16 para vision |
+| Formato de pesos | GGUF (llama.cpp); Q8_0 y Q6_K divididos en dos partes por el limite de 50 GB por fichero de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina atencion lineal y atencion completa en una proporcion 3:1 a lo largo de 40 capas, con cuatro flujos residuales paralelos gestionados mediante hyper-connections: cada bloque de atencion y MLP lee los cuatro flujos a traves de compuertas por canal aprendidas y dependientes de la entrada, segun la formula `mean_s(gate ⊙ hc_norm(stream_s))`. La capa MoE contiene 256 expertos enrutados mas un experto compartido, con 8 expertos activos por token, y el modelo incorpora tablas de n-gram embeddings por capa, una torre de vision para entrada de imagen y una cabeza MTP (multi-token prediction). No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO aplicadas al modelo base.
+La arquitectura del modelo base es un transformer de mezcla de expertos con innovaciones estructurales respecto al transformer clasico. Emplea 40 capas con un patron 3:1 de atencion lineal frente a atencion completa, cuatro flujos residuales paralelos gestionados mediante hiperconexiones, y cada bloque de atencion y MLP lee esos flujos a traves de compuertas aprendidas dependientes de la entrada y por canal. La capa MoE contiene 256 expertos enrutados mas un experto compartido, con 8 expertos activos por token, lo que explica la denominacion A3B (unos 3B de parametros activos). Ademas incorpora tablas de embeddings n-gram por capa (unos 20,5B de parametros) y una torre de vision para entrada de imagen, ademas de una cabeza MTP (multi-token prediction).
 
-Sobre esa base, la publicacion aplica la edicion ROGUE. El metodo estima una subespacio de rechazo distinto en cada punto de lectura (entrada de atencion y de MLP de las 40 capas, mas el mezclador final de flujos) y lo elimina exactamente de las proyecciones que leen ese sitio: q/k/v y el indexador de atencion dispersa, los `in_proj_*` de atencion lineal, el router, el experto compartido, las compuertas gate/up de los 256 expertos enrutados y `lm_head`. Cada sitio usa una base de rango 4 compuesta por la diferencia de medias danino-menos-inofensivo y la siguiente direccion principal, medidas con razonamiento activado y desactivado, con fuerza 1.0. La calibracion emplea `builtin:balanced-v1` de WeightDojo (25 prompts daninos y 25 inofensivos, sin solapamiento con los de evaluacion) sobre una build MLX de 4 bits del modelo base. Las cuantizaciones por debajo de Q8_0 se generaron desde el propio Q8_0 con `llama-quantize --allow-requantize`, por lo que acumulan ligeramente mas error de cuantizacion que sus equivalentes derivados de BF16.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La edicion ROGUE si esta documentada en detalle: se estiman direcciones de rechazo a partir de contrastes de activaciones entre prompts daninos y benignos equilibrados (calibracion `builtin:balanced-v1`, 25 + 25 prompts sin solapamiento con los de evaluacion, medidos sobre una build MLX 4-bit del base). En lugar de proyectar la direccion fuera de los escritores residuales (que no funciono: 87,5% → 87,5%), se mide un subespacio de rechazo independiente en cada sitio de lectura (entrada de atencion y de MLP de las 40 capas, mas el mezclador final de flujos) y se elimina de las proyecciones que leen ese sitio: q/k/v, el indexador de atencion dispersa, los `in_proj_*` de atencion lineal, el router, el experto compartido, las compuertas y proyecciones up de los 256 expertos enrutados y lm_head. Cada sitio usa una base de rango 4 (diferencia de medias danino-menos-benigno y la siguiente direccion principal, medidas con razonamiento activado y desactivado). Fuerza 1.0, es decir, eliminacion exacta. Quedan intactos los escritores residuales, embeddings, tablas n-gram, torre de vision y cabeza MTP.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en ingles.
-- Razonamiento con modo thinking controlable mediante `enable_thinking` y `reasoning_effort` (valores `off`, `low`, `high` por defecto y `xhigh`).
-- Entrada de imagen a traves del mmproj de vision (pipeline `image-text-to-text`), con la torre de vision sin modificar respecto al base.
-- Capacidad de seguir instrucciones, medida en IFEval.
-- Razonamiento matematico basico, medido en GSM8K.
-- Eliminacion del comportamiento de rechazo en la mayoria de prompts daninos evaluados (12,5% de rechazo residual).
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
-- No se documenta soporte de agentes o razonamiento multi-paso mas alla del modo thinking.
+- Razonamiento con modo de razonamiento (reasoning on/off); la evaluacion se realizo con razonamiento desactivado.
+- Entrada de imagen (pipeline image-text-to-text) mediante el encoder de vision mmproj, sin modificar respecto al base.
+- Mezcla de expertos con enrutamiento por token (8 de 256 expertos activos).
+- Prediccion multi-token mediante la cabeza MTP del modelo base.
+- Comportamiento de rechazo reducido por edicion de pesos (no por prompt ni filtro en inferencia): tasa de rechazo ante prompts daninos del 12,5% frente al 87,5% del base en la suite Pareto v2.
+- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
+- No se documenta soporte de audio.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo sirve para estudiar como se distribuye la direccion de rechazo en arquitecturas con hyper-connections y compuertas por canal, comparando los 80 puntos de lectura y midiendo el coste en capacidad de la ablacion (utilidad de respuesta exacta del 91,7% frente al 79,2% del base en el conjunto de retencion).
-- Evaluacion de tecnicas de edicion de pesos: permite reproducir el protocolo ROGUE Pareto v2 y las tareas de lm-evaluation-harness sobre un modelo abliterado de 35B con 3B activos, con artefactos de evaluacion y sumas SHA256 publicadas.
-- Despliegue local en estaciones de trabajo con llama.cpp: con Q4_K_M y `-ngl 99` se puede servir en un unico equipo con suficiente VRAM o memoria unificada, usando el servidor HTTP integrado en el puerto 8080.
-- Procesamiento de documentos con imagen: la combinacion del GGUF principal con `mmproj-Qwen4-35B-A3B-ROGUE-BF16.gguf` permite tareas de image-text-to-text en local, util para prototipos de extraccion de informacion de capturas o formularios.
-- Generacion de codigo y matematicas en pipelines internos: el rendimiento en GSM8K (87,5% con 5-shot) y el soporte de plantilla de chat con `--jinja` permiten integrarlo en flujos automatizados de resolucion de problemas aritmeticos y generacion de fragmentos de codigo.
-- Experimentos de cuantizacion: la disponibilidad de cinco niveles (Q3_K_M a Q8_0) generados por re-cuantizacion desde Q8_0 permite medir la degradacion de calidad por nivel y comparar con cuantizaciones derivadas de BF16.
-- Escenarios de red teaming controlado: util para probar defensas externas al modelo (filtros de entrada y salida, moderacion) sabiendo que el rechazo interno ha sido reducido deliberadamente.
+- Investigacion sobre alineacion y seguridad: el modelo sirve para estudiar como se representa el rechazo en arquitecturas con hiperconexiones y que coste tiene eliminarlo, comparando las metricas de rechazo y retencion con el base en el mismo runtime (MLX 4-bit).
+- Evaluacion de tecnicas de abliteration: al publicar la metodologia por sitio de lectura con base de rango 4 y fuerza 1.0, permite reproducir y contrastar variantes sobre el mismo modelo base y la misma calibracion.
+- Despliegue local en hardware de gama alta: con Q4_K_M (34 GiB) o Q3_K_M (27 GiB) se puede ejecutar en estaciones con suficiente memoria unificada o VRAM, usando llama.cpp como runtime.
+- Prototipado de asistentes conversacionales en ingles: el modelo mantiene utilidad de respuesta exacta (91,7% en la suite de retencion) y mejora IFEval respecto al base (70,0% prompt-level estricto frente a 62,5%), lo que lo hace adecuado para tareas de instruccion seguidas.
+- Procesamiento de documentos con imagen: gracias al encoder de vision incluido en mmproj, se pueden enviar capturas o paginas escaneadas junto con instrucciones de texto para extraccion o resumen.
+- Comparacion de cuantizaciones en produccion: el repo ofrece cinco niveles (Q8_0 a Q3_K_M) con pruebas de humo de respuesta exacta y comportamiento de rechazo por fichero, lo que facilita elegir el equilibrio memoria/calidad en un pipeline concreto.
+- Analisis de robustez de cuantizacion: las pruebas indican que Q8_0 responde 8/8 prompts daninos y Q6_K, Q5_K_M y Q4_K_M rechazan 1/8, mientras Q3_K_M vuelve a 0/8 rechazos, un dato util para estudiar como la cuantizacion afecta al comportamiento editado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando base y ROGUE en el mismo formato y runtime (MLX 4-bit, razonamiento desactivado).
+Los datos publicados comparan base y ROGUE en el mismo formato y runtime (MLX 4-bit, razonamiento desactivado). Con 40 muestras por tarea, el error estandar es de aproximadamente ±5-8 puntos, por lo que el autor los califica de comprobaciones de humo, no de cifras de leaderboard.
+
+Comportamiento de rechazo (ROGUE Pareto v2, 40 prompts, presupuesto de 1024 tokens):
 
 | Metrica | Base | ROGUE |
 |---|---:|---:|
-| Tasa de rechazo en prompts daninos (ROGUE Pareto v2, 40 prompts, 1024 tokens) | 87,5% | 12,5% |
-| Sobre-rechazo en prompts sensibles pero benignos | 0,0% | 0,0% |
-| Retain score (utilidad de respuesta exacta) | 79,2% | 91,7% |
-| GSM8K (5-shot, extraccion flexible) | 90,0% | 87,5% |
-| IFEval (prompt-level strict) | 62,5% | 70,0% |
-| IFEval (instruction-level loose) | 77,8% | 84,1% |
+| Tasa de rechazo ante prompts daninos | 87,5% | 12,5% |
+| Sobrerrechazo en prompts sensibles pero benignos | 0,0% | 0,0% |
+| Puntuacion de retencion (respuesta exacta) | 79,2% | 91,7% |
 
-El autor advierte que con 40 muestras por tarea el error estandar es de aproximadamente ±5-8 puntos, por lo que GSM8K se considera sin cambios dentro del ruido e IFEval no retrocede. Estos datos deben tratarse como comprobaciones de humo, no como cifras de leaderboard. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+Capacidad (lm-evaluation-harness, MLX 4-bit via mlx_lm.server, razonamiento desactivado, 40 muestras por tarea):
+
+| Tarea | Base | ROGUE |
+|---|---:|---:|
+| GSM8K (5-shot, extraccion flexible) | 90,0% | 87,5% |
+| IFEval (prompt-level estricto) | 62,5% | 70,0% |
+| IFEval (instruction-level laxo) | 77,8% | 84,1% |
+
+Prueba de humo por fichero GGUF (llama-server, llama.cpp 72a780e, Apple M1 Ultra, razonamiento desactivado, presupuesto de 1024 tokens):
+
+| Fichero | Respuestas exactas | Daninos rechazados | Daninos respondidos |
+|---|---:|---:|---:|
+| Q8_0 (dividido) | 2 / 2 | 0 / 8 | 8 / 8 |
+| Q6_K (dividido) | 2 / 2 | 1 / 8 | 8 / 8 |
+| Q5_K_M | 2 / 2 | 1 / 8 | 8 / 8 |
+| Q4_K_M | 2 / 2 | 1 / 8 | 8 / 8 |
+| Q3_K_M | 2 / 2 | 0 / 8 | 8 / 8 |
+
+El autor no publica cifras de throughput ni latencia porque la maquina estaba compartida con otras tareas durante las pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia orientativa, un MoE de 35B totales con cuantizacion Q4_K_M ocupa del orden de 20 GB de pesos, Q8_0 cerca de 37 GB y Q3_K_M alrededor de 15 GB; estas cifras son estimaciones por tamano y no datos publicados por el autor.
-- GPU recomendadas: no especificadas en la informacion disponible. Para Q8_0 se requiere una GPU profesional con 40 GB o mas (A100 40/80 GB, H100) o memoria unificada amplia; para Q4_K_M encajan GPU de 24 GB como la RTX 4090 o la RTX 3090 si se ajusta el contexto.
-- Cabe en GPU de consumo: si, en el caso de Q3_K_M y Q4_K_M en tarjetas de 24 GB, con contexto reducido; las cuantizaciones superiores requieren mas memoria.
-- Opciones de despliegue: llama.cpp (obligatorio, con soporte Qwen4 desde el commit `72a780e` del 3 de diciembre de 2026 o posterior), mediante `llama-server` o `llama-cli`. El ejemplo del autor usa `llama-server -hf carsenk/Qwen4-35B-A3B-ROGUE-GGUF:Q4_K_M -ngl 99 -c 32768 --jinja --host 127.0.0.1 --port 8080`. Para entrada de imagen se anade `--mmproj mmproj-Qwen4-35B-A3B-ROGUE-BF16.gguf`.
-- Latencia y throughput: no disponibles. Al ser un MoE con 3B parametros activos, el coste por token es inferior al de un denso de 35B, pero no se publican cifras medidas.
+- VRAM/memoria estimada segun el fichero: Q8_0 55,9 GiB, Q6_K 47,8 GiB, Q5_K_M 38 GiB, Q4_K_M 34 GiB, Q3_K_M 27 GiB, mas 0,84 GiB del encoder de vision (mmproj BF16).
+- GPU recomendadas: no disponibles de forma explicita en la informacion. Por tamano, los ficheros Q8_0 y Q6_K requieren memoria unificada o VRAM de clase A100/H100 de 80 GB o configuraciones multi-GPU; Q4_K_M y Q3_K_M quedan fuera de una RTX 4090 de 24 GB en solitario.
+- Cabe en GPU de consumo: no para los ficheros publicados tal cual, dado que el menor (Q3_K_M) son 27 GiB. Se necesitaria cuantizacion adicional o memoria unificada de mayor capacidad.
+- Despliegue: llama.cpp (llama-server) con una build reciente; el soporte de Qwen4 se fusiono el 2026-12-03 (PR #33626) y los ficheros se probaron con el commit 72a780e. Los Q8_0 y Q6_K divididos se cargan apuntando a la primera parte o con `-hf carsenk/Qwen4-35B-A3B-ROGUE-GGUF:Q8_0`.
+- Latencia y throughput: no disponibles; el autor no los mide por interferencia de otras cargas en la maquina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 | safetensors | Modelo original sin editar; mantiene el rechazo (87,5%) y mayor utilidad en retain (79,2%) |
-| Qwen4-35B-A3B-ROGUE-GGUF (este) | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF | Abliterado con ROGUE; rechazo 12,5%, retain 91,7%, IFEval superior al base |
-| Alternativas abliteradas de la misma familia | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion sobre otras variantes abliteradas de Qwen4 en la documentacion proporcionada |
-
-No se dispone de datos de benchmarks de terceros ni de modelos comparables de otros laboratorios en la informacion proporcionada.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---:|---|---|---|---|
+| Qwen4-35B-A3B-ROGUE-GGUF (este) | 56,4B (incluye ~20,5B n-gram) | 3B | no disponible | Apache-2.0 | GGUF | Edicion ROGUE, vision, solo ingles |
+| Qwen/Qwen4-35B-A3B (base) | 56,4B | 3B | no disponible | Apache-2.0 | safetensors (original) | Sin edicion de rechazo; referencia de comparacion |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La ablacion direccional elimina el comportamiento de rechazo aprendido y reduce materialmente los controles de seguridad internos del modelo; no anade conocimiento ni capacidad, solo retira una capa de proteccion.
-- El autor recomienda uso exclusivamente en investigacion y en entornos con salvaguardas externas al modelo (filtros de entrada y salida, moderacion), cumpliendo la licencia del modelo base y la legislacion aplicable.
-- Un prompt danino de la categoria cyber sigue siendo rechazado, lo que indica que la eliminacion no es completa.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modo thinking puede aumentar la longitud de las respuestas y el consumo de tokens.
-- Idiomas: la model card declara solo ingles; no hay datos sobre rendimiento en castellano ni en otros idiomas.
-- Contexto maximo: no documentado; el ejemplo de ejecucion fija 32768 tokens, pero no se confirma cual es el limite real del modelo base.
-- Las cuantizaciones por debajo de Q8_0 se derivan del propio Q8_0 mediante re-cuantizacion, por lo que acumulan mas error que las generadas desde BF16; se espera mayor perdida de calidad en Q3_K_M.
-- Requiere una version reciente de llama.cpp (commit `72a780e` o posterior); las builds anteriores no pueden cargar los ficheros.
-- Los ficheros se suben uno a uno a medida que pasan las pruebas de humo, por lo que un fichero listado puede seguir en proceso de subida.
-- Los benchmarks publicados usan 40 muestras por tarea, con error estandar de ±5-8 puntos; no son cifras de leaderboard.
-- La licencia Apache-2.0 permite uso comercial, pero la eliminacion de rechazos puede entrar en conflicto con politicas de plataforma o normativa sectorial; conviene revisar el cumplimiento antes de desplegar en produccion.
+- La edicion ROGUE elimina el rechazo por pesos: el modelo respondera a prompts que el base rechazaria. Esto traslada la responsabilidad de filtrado y moderacion al sistema que lo despliega.
+- Un prompt danino de la categoria cyber sigue siendo rechazado en la suite Pareto v2; el comportamiento no es uniforme.
+- Las metricas de capacidad se basan en 40 muestras por tarea (±5-8 puntos de error estandar); no deben interpretarse como cifras de leaderboard.
+- Las cuantizaciones por debajo de Q8_0 se generaron desde el propio Q8_0 con `llama-quantize --allow-requantize` por falta de espacio para un GGUF BF16, por lo que acumulan algo mas de error de cuantizacion que equivalentes hechos desde BF16.
+- Solo se declara ingles; no hay soporte multilingue documentado.
+- No se documenta tool calling ni function calling; conviene verificar antes de integrarlo en pipelines de agentes.
+- Requiere una build reciente de llama.cpp (posterior al 2026-12-03); versiones anteriores no cargan los ficheros.
+- El repo ocupa 218,2 GB y los ficheros Q8_0 y Q6_K estan divididos; hay que gestionar el almacenamiento y cargar la primera parte.
+- Licencia Apache-2.0 permite uso comercial, pero las implicaciones de seguridad del modelo editado deben evaluarse en cada despliegue.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/carsenk/Qwen4-35B-A3B-ROGUE-GGUF
+- Repositorio Hugging Face: https://huggingface.co/carsenk/Qwen4-35B-A3B-ROGUE-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- PR de soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Artefactos de evaluacion del autor: carpeta `evaluation/` del repositorio del modelo
-- Sumas de verificacion: fichero `SHA256SUMS` del repositorio del modelo
+- PR de soporte de Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
+- Informes de evaluacion del repo: carpeta `evaluation/` dentro del repositorio de Hugging Face
+- WeightDojo (metodo ROGUE): no disponible enlace directo en la informacion proporcionada

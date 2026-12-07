@@ -2,100 +2,90 @@
 
 ## Resumen
 
-Indic Transcribe Flex INT8 ONNX es un paquete de reconocimiento automatico del habla (ASR) cuantizado a INT8 y exportado a ONNX Runtime, derivado del modelo bodhan-ai/indic-transcribe-flex y publicado por el contribuidor adidsh. Su objetivo es ejecutar transcripcion de voz completamente en dispositivo (on-device), sin conexion y con privacidad total, en aplicaciones moviles Android con CPU ARM64-v8a, evitando cualquier llamada a servicios en la nube.
+Indic Transcribe Flex INT8 es una versión cuantizada a INT8 en formato ONNX del modelo de reconocimiento automático de voz bodhan-ai/indic-transcribe-flex, publicada por el contribuidor adidsh. Su propósito es permitir transcripción de voz completamente offline en dispositivos móviles, sin enviar audio a servidores externos, cubriendo 27 lenguas de la India, incluyendo las 22 lenguas oficiales, el inglés indio y cuatro variedades de bajos recursos (bhojpuri, chhattisgarhi, haryanvi y bhili).
 
-La arquitectura subyacente es la de NVIDIA Canary-1B-v2, un modelo de tipo attention encoder-decoder (AED) que combina un encoder FastConformer de 32 capas con un decoder transformer autoregresivo de 24 capas y un vocabulario de 7.152 piezas. El contribuidor ha mapeado 530 capas `nn.Linear` (289 en el encoder y 241 en el decoder) a operaciones `MatMulInteger` de ONNX, manteniendo en FP32 las rutas sensibles a la precision: bloques de subsampling convolucional, LayerNorm, embeddings posicionales rotatorios (RoPE) y sumas residuales.
+La arquitectura subyacente es Canary AED (Attention Encoder-Decoder) de NVIDIA, concretamente la variante canary-1b-v2, con un encoder FastConformer de 32 capas y un decoder Transformer autorregresivo de 24 capas. El paquete cuantizado reduce el checkpoint original de 4,55 GB en FP32 a 1,45 GB, un 68,1 % menos, manteniendo en FP32 las rutas sensibles a la precisión (submuestreo convolucional, LayerNorm, embeddings posicionales rotatorios y sumas residuales).
 
-La relevancia del modelo esta en su relacion tamano/cobertura: cubre 27 lenguas indias (22 oficiales, ingles indio y cuatro variedades de bajos recursos como bhojpuri, chhattisgarhi, haryanvi y bhili) en 1,45 GB de artefactos, un 68,1 % menos que el checkpoint FP32 original de 4,55 GB, con inferencia en CPU y sin acelerador dedicado. Es un caso claro de destilacion de un modelo fundacional grande hacia un artefacto desplegable en el borde.
+La relevancia actual reside en su orientación a edge-AI: el repositorio está diseñado como contrato de consumo para una app Android concreta, con manifiesto versionado, checksums SHA-256 y sesiones de ONNX Runtime en CPU. Es una pieza de despliegue más que un modelo de investigación, y su licencia derivada (Indic Open Model License v1.0) impone umbrales comerciales específicos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Attention encoder-decoder (AED): encoder FastConformer de 32 capas + decoder transformer de 24 capas (arquitectura base NVIDIA Canary-1B-v2) |
-| Parametros totales | No declarado por el autor. El checkpoint FP32 upstream ocupa 4,55 GB, compatible con un orden de ~1,1 B de parametros en FP32 (estimacion derivada del tamano de fichero, no confirmada) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de audio; no se especifica la ventana maxima de entrada en la informacion proporcionada) |
-| Tipos de cuantizacion | INT8 W8A8: pesos estaticos INT8 (`MatMulInteger`) + activaciones dinamicas INT8 (`DynamicQuantizeLinear`); FP32 preservado en subsampling convolucional, LayerNorm, RoPE y residuales. 530 capas `nn.Linear` cuantizadas y 1.060 tensores de pesos INT8 |
-| Idiomas soportados | 27: en (ingles indio), as, bn, brx, doi, gu, hi, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur, bho, hne, bgc, bhb |
-| Licencia | Indic Open Model License v1.0 (arquitectura base NVIDIA Canary-1B-v2 bajo CC-BY-4.0). Se permite inferencia comercial autoalojada en dispositivo; se requiere licencia separada por encima de 500 M de MAU o 250 M USD de ingresos anuales (texto truncado en la model card) |
-| Formato de pesos | ONNX (encoder.onnx de 1,04 GB + decoder.onnx de 427,5 MB); vocabulario `bodhan_vocab.json` (7.152 piezas, 84,8 KB) y tokenizadores SentencePiece (`tokenizer_multilingual.model`, `tokenizer_spl_tokens.model`) |
-| Tamano total del repositorio | 1,6 GB (artefactos de modelo: 1.570.095.829 bytes / 1,45 GB) |
-| Pipeline | automatic-speech-recognition |
-| Libreria | onnx |
+| Arquitectura | Canary AED: encoder FastConformer de 32 capas + decoder Transformer de 24 capas |
+| Parámetros totales | 1.229.877.232 (1,23 mil millones) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de audio no especificada en la información) |
+| Tipos de cuantización | INT8 dinámico W8A8 (activaciones dinámicas + pesos estáticos); rutas críticas en FP32 |
+| Idiomas soportados | 27: en, as, bn, brx, doi, gu, hi, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur, bho, hne, bgc, bhb |
+| Licencia | Indic Open Model License v1.0 (arquitectura base CC-BY-4.0) |
+| Formato de pesos | ONNX (encoder.onnx y decoder.onnx); también etiquetado como gguf en los tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la topologia de NVIDIA Canary-1B-v2: un encoder FastConformer de 32 capas que procesa la señal acustica y un decoder transformer de 24 capas que genera la transcripcion de forma autoregresiva, con prompts de idioma identificados por token. No se trata de un transformer decoder-only ni de un modelo SSM o hibrido, sino de un esquema AED clasico optimizado en el frente convolucional. Sobre esta base, bodhan-ai/indic-transcribe-flex adapta el modelo al dominio indico, y este repositorio aplica una cuantizacion de pesos y activaciones a INT8 con exportacion a ONNX.
+El modelo es un sistema AED (attention encoder-decoder) heredado de NVIDIA Canary-1B-v2. El encoder FastConformer procesa el audio con bloques de submuestreo convolucional seguidos de 32 capas de atención, mientras que el decoder Transformer de 24 capas genera la transcripción de forma autorregresiva condicionada por un token de idioma. La cuantización afecta a 530 capas `nn.Linear` (289 en el encoder, 241 en el decoder), convertidas a operaciones `MatMulInteger` de ONNX Runtime, con 1.060 tensores de pesos INT8 y cuantización dinámica de activaciones mediante nodos `DynamicQuantizeLinear`. Las LayerNorm, las convoluciones de submuestreo, las RoPE y las conexiones residuales permanecen en FP32.
 
-El contribuidor no documenta el proceso de entrenamiento original (numero de tokens, composicion del dataset, uso de RLHF o DPO): esa informacion pertenece al modelo upstream y no se reproduce en la model card. La innovacion tecnica destacable de esta derivacion es la cuantizacion selectiva: se cuantizan unicamente las proyecciones lineales, mientras que las convoluciones de subsampling, las LayerNorm, las RoPE y las sumas residuales permanecen en FP32, lo que limita la degradacion numerica con un ahorro de almacenamiento del 68,1 %. La decodificacion sigue siendo autoregresiva; no se emplea decodificacion especulativa ni atencion lineal.
+No se dispone de información sobre el volumen de tokens de audio, la composición exacta del dataset de entrenamiento ni si el modelo upstream empleó RLHF o DPO; esos datos corresponden a la model card del modelo base bodhan-ai/indic-transcribe-flex, no incluida en la información proporcionada. El vocabulario multilingüe es SentencePiece con 7.152 piezas, y el paquete incluye configuración de generación autorregresiva y tokens de prompt por idioma.
 
 ## Capacidades
 
-- Transcripcion de voz a texto (ASR) en 27 lenguas indias, incluidas 22 lenguas oficiales de la India, ingles indio y variedades de bajos recursos (bhojpuri, chhattisgarhi, haryanvi, bhili).
-- Identificacion automatica de idioma (language ID) integrada en el proceso de transcripcion.
-- Seleccion explicita de idioma mediante token de prompt, recomendada cuando el idioma es conocido.
-- Ejecucion 100 % offline y on-device, sin transferencia de audio a servidores externos.
-- Dictado en tiempo real mediante troceado adaptativo del audio (adaptive audio chunking); no dispone de estados de streaming nativos en la arquitectura Canary AED.
-- Inferencia en CPU ARM64-v8a a traves de sesiones ONNX Runtime, disenada para integracion en aplicaciones Android.
-- Verificacion de integridad de artefactos mediante SHA-256 y manifiesto versionado (`manifest.json`), con control de version minima de la app (`minimum_app_version_code: 295`).
-- No dispone de tool calling ni function calling, no soporta agentes, no genera codigo ni texto libre, no procesa vision ni audio mas alla del ASR y no tiene modo de razonamiento explicito.
+- Transcripción de voz a texto en 27 lenguas de la India, incluidas las 22 oficiales y el inglés indio.
+- Identificación automática de idioma en el audio, con menor fiabilidad en fragmentos cortos (menos de 2 segundos) entre variedades del norte de la India.
+- Paso explícito de token de idioma como prompt cuando la lengua es conocida, para evitar errores de identificación.
+- Dictado en tiempo real mediante troceado adaptativo del audio (chunking), no mediante estados de streaming nativos de la arquitectura Canary.
+- Inferencia 100 % local y offline en CPU ARM64, sin llamadas de red.
+- Verificación de integridad mediante SHA-256 y manifiesto versionado para despliegue determinista.
+- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Dictado de voz en aplicaciones Android de productividad: el modelo permite transcribir notas de voz a texto sin conexion en hindi, tamil o bengali, integrado mediante ONNX Runtime en CPU ARM64, con un requisito de 4 GB de RAM total y 2 GB libres durante la inferencia.
-- Historia clinica dictada en entornos rurales sin cobertura: un profesional sanitario puede dictar informes en marathi o gujarati y obtener texto en el dispositivo, garantizando que los datos sensibles del paciente nunca salen del terminal.
-- Subtitulado de contenido audiovisual en lenguas indias: el modelo genera transcripciones para videos en kannada, telugu o punjabi, y la identificacion de idioma permite enrutar automaticamente el audio al flujo de postprocesado correspondiente.
-- Atencion al ciudadano en servicios publicos multilingues: integrado en quioscos o aplicaciones de ventanilla unica para registrar solicitudes habladas en cualquiera de las 22 lenguas oficiales, con seleccion de token de idioma cuando el operador lo conoce de antemano.
-- Recogida de datos de campo para investigacion linguistica: permite transcribir entrevistas en variedades de bajos recursos (bhojpuri, chhattisgarhi, haryanvi, bhili) en zonas sin conectividad estable, generando corpus etiquetados por idioma.
-- Accesibilidad para personas con discapacidad auditiva: transcripcion en vivo de conversaciones presenciales en el propio dispositivo, con el troceado adaptativo como mecanismo para aproximar el tiempo real.
-- Asistentes de voz embebidos en vehiculos o electrodomesticos: el modelo ocupa 1,45 GB y funciona sin GPU, por lo que puede integrarse en hardware con 4 GB de RAM sin depender de un enlace de red permanente.
-- Documentacion de reuniones en empresas con equipos distribuidos en la India: transcripcion local de reuniones multilingues que despues se procesan con herramientas de resumen, sin exponer el audio a terceros.
+- Dictado offline en apps Android: integración mediante ONNX Runtime CPU con sesiones `CanaryAedEngine.kt`, útil para notas de voz y campos de texto por voz sin conexión y con privacidad total del audio.
+- Transcripción de reuniones y entrevistas en lenguas indias: el modelo cubre conversación de un solo hablante, escenario para el que está optimizado, y permite generar actas locales sin subir grabaciones a la nube.
+- Atención al ciudadano en administraciones multilingües: transcripción de consultas en hindi, tamil, bengala o urdu con identificación de idioma, para enrutar y documentar casos.
+- Subtitulado de contenido audiovisual regional: generación de subtítulos en lenguas oficiales indias a partir de audio de un hablante, con el paquete INT8 ejecutándose en servidores de bajo coste o en el propio dispositivo.
+- Investigación de campo y encuestas: captura de respuestas habladas en variedades de bajos recursos como bhojpuri, chhattisgarhi, haryanvi y bhili en zonas sin conectividad, con almacenamiento y verificación local de los modelos.
+- Aplicaciones de accesibilidad: entrada por voz para personas con movilidad reducida en dispositivos de gama media con 4 GB de RAM, gracias al tamaño reducido del paquete (1,45 GB de pesos).
+- Despliegue en kioscos o terminales sin red: transcripción de comandos o formularios hablados en entornos con requisitos de privacidad, usando la verificación de checksums del manifiesto antes de cargar el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor no incluye metricas de WER, CER ni comparaciones cuantitativas con otros modelos, y el repositorio no presenta ningun conjunto de evaluacion. No se deben asumir cifras de calidad derivadas del modelo upstream sin verificarlas empiricamente.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de WER, CER ni comparaciones numéricas con otros sistemas.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU ARM64-v8a, no en GPU. El modelo no es un LLM y no esta pensado para aceleradores CUDA.
-- RAM: minimo 4 GB de memoria total del sistema y al menos 2 GB libres durante la inferencia, segun los requisitos declarados por el autor.
-- Almacenamiento: mas de 2,0 GB libres en el dispositivo; los artefactos de modelo suman 1,45 GB (encoder 1,04 GB + decoder 427,5 MB).
-- GPU recomendadas: no aplica ni se documenta ninguna. No hay soporte declarado para ejecucion con ONNX Runtime GPU Execution Provider, TensorRT ni CUDA.
-- Cabe en GPU de consumo: no aplica en el escenario objetivo; el destino es movil y embebido. Un port a escritorio requeriria CPU x86-64 con ONNX Runtime, no evaluado por el autor.
-- Opciones de despliegue: ONNX Runtime CPU en Android (clase `CanaryAedEngine.kt`), consumo mediante `metadata/manifest.json` con verificacion de SHA-256 y version minima de app 295. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles. El dictado en tiempo real se logra con troceado adaptativo del audio, pero no se publican cifras de latencia por segundo de audio ni de factor de tiempo real.
+- VRAM/RAM estimada: inferencia en CPU; se requieren al menos 4 GB de RAM total del sistema y 2 GB libres durante la inferencia según el autor.
+- Almacenamiento: más de 2,0 GB libres para la descarga y verificación; pesos cuantizados de 1,45 GB (encoder 1,04 GB, decoder 427,5 MB).
+- GPU: no se documenta soporte GPU; el paquete está orientado a ONNX Runtime CPU.
+- CPU: procesador ARM64-v8a como requisito mínimo para el escenario móvil.
+- Cabe en dispositivos de consumo: sí, en móviles ARM64 con 4 GB de RAM; no se especifican requisitos para RTX 4090, A100 o H100.
+- Despliegue: ONNX Runtime (CPU); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo ASR.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato / despliegue | Licencia | Disponibilidad |
+| Modelo | Parámetros | Idiomas | Formato | Licencia | Contexto |
 |---|---|---|---|---|---|
-| Indic Transcribe Flex INT8 ONNX | No declarado (~1,1 B estimado por tamano del checkpoint FP32) | 27 lenguas indias | ONNX INT8 W8A8, CPU ARM64 | Indic Open Model License v1.0 | Hugging Face, 0 descargas |
-| bodhan-ai/indic-transcribe-flex (upstream) | No disponible | 27 lenguas indias (segun el derivado) | safetensors FP32 (4,55 GB) | Indic Open Model License v1.0 | Hugging Face |
-| NVIDIA Canary-1B-v2 (arquitectura base) | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada (modelo orientado a lenguas europeas) | Pesos NVIDIA NeMo | CC-BY-4.0 | Hugging Face |
-| OpenAI Whisper large-v3 | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | safetensors, multiples runtimes | No disponible en la informacion proporcionada | Hugging Face |
+| Indic Transcribe Flex INT8 (este) | 1,23 mil millones | 27 lenguas indias + inglés | ONNX INT8 | Indic Open Model License v1.0 | no disponible |
+| bodhan-ai/indic-transcribe-flex (upstream) | 1,23 mil millones | 27 lenguas indias + inglés | safetensors FP32 (4,55 GB) | Indic Open Model License v1.0 | no disponible |
+| nvidia/canary-1b-v2 (arquitectura base) | no disponible | no disponible | no disponible | CC-BY-4.0 | no disponible |
 
-Nota: los datos de los modelos comparados no proceden de la informacion proporcionada en esta ficha y deben verificarse en sus fichas oficiales antes de usarse en una decision de produccion.
+La comparación se limita a la línea de procedencia porque la información disponible no incluye métricas de rendimiento ni otros modelos ASR comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El modelo esta optimizado para habla conversacional de un unico interlocutor. Voces solapadas o distorsion de fondo intensa degradan la salida.
-- La identificacion automatica de idioma en fragmentos cortos (menos de 2 segundos) puede mostrar baja confianza entre variedades indicas del norte proximas entre si; se recomienda pasar explicitamente el token de idioma cuando se conoce.
-- Requiere procesador ARM64-v8a, 4 GB de RAM total y 2 GB libres durante la inferencia, lo que excluye dispositivos de gama baja.
-- No hay streaming nativo: el tiempo real se aproxima con troceado adaptativo del audio, lo que puede introducir latencia adicional no cuantificada.
-- No se han publicado benchmarks de WER ni evaluaciones de robustez acustica, por lo que la calidad real en produccion es desconocida.
-- Riesgo de alucinacion y de sustitucion de palabras en audio ruidoso o con acentos poco representados en el entrenamiento; no hay datos sobre sesgos por variedad dialectal.
-- El aviso de licencia de la model card esta truncado: se indica que los productos que superen 500 M de MAU o 250 M USD de ingresos anuales requieren una licencia comercial separada, pero el texto completo de esa clausula no esta disponible en la informacion proporcionada. Hay que leer `LICENSE` y `NOTICE.md` antes de un uso comercial.
-- La licencia es "other", no una licencia estandar aprobada por la OSI, y la arquitectura base impone ademas atribucion CC-BY-4.0 a NVIDIA.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en septiembre de 2026: no hay evidencia de uso en produccion ni de validacion externa por parte de la comunidad.
-- El flujo de consumo esta acoplado a una aplicacion Android concreta (version minima de app 295, ruta `/files/models/bodhan_flex_int8/` y clase `CanaryAedEngine.kt`), lo que limita la reutilizacion fuera de ese cliente.
+- Optimizado para habla conversacional de un solo hablante; solapamiento de voces o distorsión de fondo intensa degradan la salida.
+- La identificación automática de idioma en fragmentos de menos de 2 segundos puede tener baja confianza entre variedades índicas del norte; se recomienda forzar el token de idioma cuando se conozca.
+- El streaming es simulado mediante troceado adaptativo, no nativo; puede introducir latencia y cortes en la segmentación.
+- Requiere ARM64-v8a y al menos 4 GB de RAM; no apto para dispositivos de gama muy baja.
+- Licencia "other": el uso comercial self-hosted está permitido, pero productos con más de 500 millones de usuarios activos mensuales o más de 250 millones de dólares de ingresos anuales requieren una licencia comercial separada.
+- Riesgo de alucinación en transcripciones con audio ruidoso o lenguas de bajos recursos con pocos datos, aunque no se cuantifica en la información disponible.
+- Es un derivado cuantizado, no un modelo fundacional original; los derechos y la arquitectura pertenecen a Bodhan AI y NVIDIA, y deben preservarse las atribuciones de NOTICE.md.
+- No se documentan sesgos específicos ni evaluaciones de robustez por lengua.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/adidsh/indic-transcribe-flex-int8-onnx
-- Modelo base: https://huggingface.co/bodhan-ai/indic-transcribe-flex
-- Commit upstream referenciado: `d1f27e693a2d0dd5735492908720003bdac81712`
-- Arquitectura base NVIDIA Canary-1B-v2: https://huggingface.co/nvidia/canary-1b-v2
-- Licencia de la arquitectura base (CC-BY-4.0): https://creativecommons.org/licenses/by/4.0/
-- Ficheros de licencia del repositorio: `LICENSE`, `LICENSE_DEED.md`, `NOTICE.md`
-- Resultados de busqueda web: no se ha encontrado ningun enlace relevante sobre este modelo; los resultados devueltos corresponden a paginas de soporte de Microsoft sin relacion con el modelo.
+- Repositorio Hugging Face: https://huggingface.co/adidsh/indic-transcribe-flex-int8-onnx
+- Modelo upstream: https://huggingface.co/bodhan-ai/indic-transcribe-flex
+- Arquitectura base: https://huggingface.co/nvidia/canary-1b-v2
+- Licencia de la arquitectura base: https://creativecommons.org/licenses/by/4.0/
+- Licencia del modelo: incluida en el repositorio como LICENSE (Indic Open Model License v1.0)

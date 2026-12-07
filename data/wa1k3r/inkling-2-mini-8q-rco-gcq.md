@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Inkling-2-Mini 8Q RCO-GCQ es una cuantización de 8 bits del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario Wa1k3r. Se trata de un archivo GGUF de 18,26 GB diseñado específicamente para ejecutar el modelo completo, con una ventana de contexto de 524.288 tokens, en una única GPU de consumo con 24 GB de VRAM. El modelo base es un mixto de expertos (MoE) con arquitectura de transformer con bucles ("looped transformer"), desarrollado por Thinking Machines.
+Inkling-2-Mini 8Q RCO-GCQ es una cuantización de 8 bits del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario Wa1k3r. El modelo base es un mixture of experts con arquitectura de transformer con bucles (looped transformer): 24 capas de las cuales las 12 centrales se ejecutan tres veces con pesos compartidos, de modo que cada token atraviesa 48 aplicaciones de capa. Dispone de 128 expertos por capa con 8 activos por token y una longitud de contexto de 524.288 tokens.
 
-La relevancia de esta ficha radica en la estrategia de cuantización: en lugar de recodificar los expertos desde cero (lo que produciría un archivo de 27,8 GB que no cabría en 24 GB), el autor preserva los expertos en su formato original de 4 bits (NVFP4) copiados bit a bit, y aplica cuantización de 8 bits (Q8_0) con redondeo calibrado mediante GPTQ únicamente a las matrices de atención y al resto de tensores. Además, el archivo incluye la "draft head" del propio modelo (54 tensores, 0,64 GB) para decodificación especulativa, lo que permite acelerar la generación sin necesidad de un modelo borrador externo.
+La relevancia de esta ficha concreta reside en el empaquetado: el archivo GGUF de 18,26 GB mantiene los expertos en el formato de coma flotante de 4 bits original del proveedor (NVFP4) copiado bit a bit, cuantiza las matrices de atención a 8 bits con redondeo calibrado (GPTQ) y conserva el resto en 8 bits. Esto permite ejecutar el modelo completo, con su contexto máximo de 524.288 tokens, en una única GPU de 24 GB, algo que una conversión estándar a 8 bits (27,8 GB) no permite.
 
-El archivo no es compatible con llama.cpp estándar: requiere LexiEngine, un motor de inferencia escrito en Rust que utiliza Vulkan, también desarrollado por el mismo autor. Esto lo convierte en una propuesta muy específica para hardware Radeon (probado en RX 7900 XTX) y para usuarios dispuestos a adoptar el ecosistema LexiSuite.
+El archivo incluye además la cabeza de borrador (draft head) del propio modelo, 54 tensores y 0,64 GB, que habilita decodificación especulativa sin carpeta de checkpoint separada. Está diseñado para ejecutarse en LexiEngine, un motor de inferencia escrito en Rust sobre Vulkan, y no es un archivo compatible con llama.cpp estándar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixto de expertos (MoE) con transformer en bucle ("looped transformer") |
-| Parámetros totales | 26.388.288.144 (~26,4 mil millones) |
-| Parámetros activos | 8 expertos de 128 por capa (dato de la model card; total de parámetros activos no disponible) |
-| Longitud de contexto | 524.288 tokens (en 24 GB de VRAM con cachés de 4 bits) |
-| Tipos de cuantización | Expertos en NVFP4 (4 bits, copiados del checkpoint); matrices de atención y resto en Q8_0 (8 bits) con GPTQ; cachés KV en 4 bits u 8 bits |
-| Idiomas soportados | Inglés (según la model card; no se detallan más idiomas) |
+| Arquitectura | Mixture of experts con transformer con bucles (looped transformer); 24 capas, 12 centrales ejecutadas 3 veces con pesos compartidos (48 aplicaciones por token) |
+| Parametros totales | 26.388.288.144 (26,4 mil millones) |
+| Parametros activos | 8 de 128 expertos por capa (número exacto de parámetros activos no disponible) |
+| Longitud de contexto | 524.288 tokens (20 capas con ventana de 1.024 tokens; 4 capas con contexto completo) |
+| Tipos de cuantizacion | Expertos en NVFP4 (4 bits, copiados del checkpoint original); matrices de atención en Q8_0 con GPTQ; resto en Q8_0; cachés de 4 bits o 8 bits en tiempo de ejecución |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivo único de 18.263.767.520 bytes) |
+| Formato de pesos | GGUF (archivo único de 18.263.767.520 bytes; SHA-256 `e2033b2d8b54335f22c1cbe3bbb4cfa5da642c70750443958ef4d65e064b37fa`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un mixto de expertos con 24 capas, de las cuales las 12 centrales se ejecutan tres veces con pesos compartidos, de modo que cada token atraviesa 48 aplicaciones de capa y el runtime mantiene 48 cachés. Cada capa contiene 128 expertos, de los que se activan 8 por token. Veinte capas operan con una ventana de atención de 1.024 tokens y cuatro capas ven el contexto completo, lo que permite gestionar contextos muy largos con un coste de caché contenido.
+El modelo base es un mixture of experts con transformer con bucles: 24 capas, de las cuales las 12 centrales se reutilizan tres veces con pesos compartidos, lo que resulta en 48 aplicaciones de capa por token y 48 cachés en tiempo de ejecución. Cada capa contiene 128 expertos, con 8 activos por token. La atención es híbrida: 20 capas operan con una ventana local de 1.024 tokens y 4 capas atienden el contexto completo. El proveedor distribuye los expertos ya en su formato propietario de coma flotante de 4 bits (NVFP4).
 
-El proceso de cuantización de esta ficha se realizó con la herramienta Quant Forge de LexiPanel en cuatro fases: calibración con 16 ventanas de 512 tokens a través del modelo en precisión completa, ajuste GPTQ de las 176 matrices de atención contra esas entradas, búsqueda RCO del mejor mix de formatos bajo un presupuesto de tamaño (que resultó en 8 bits para todas las matrices) y construcción final del archivo. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El proceso de cuantización de esta ficha, realizado con Quant Forge de LexiPanel, consta de cuatro pasos: calibración con 16 ventanas de 512 tokens a través del modelo en precisión completa registrando las entradas de cada matriz de atención; ajuste GPTQ de las 176 matrices de atención contra esas entradas (ejemplo del autor: el error de salida de una matriz de 8 bits pasa de 6,48 con redondeo simple a 0,90 con ajuste); búsqueda RCO de la mejor combinación de formatos bajo el presupuesto de tamaño "cabe un contexto de 524k en 24 GB", que resulta en 8 bits para todas las matrices; y construcción final del archivo. No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento de múltiples pasos y contexto largo: soporta hasta 524.288 tokens, con recuperación verificada de información plantada a lo largo de todo el contexto (10 de 10 en la prueba de retrieval a 523.264 tokens).
-- Decodificación especulativa integrada mediante la draft head del propio modelo, incluida en el archivo GGUF.
-- Ejecución local en GPU de consumo con 24 GB de VRAM.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se documentan capacidades de tool calling, function calling, visión, audio ni otros idiomas distintos del inglés en la información disponible.
+- Generación de texto conversacional y de un solo turno (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento de múltiples pasos sobre contextos muy largos: recuperación verificada de 10 de 10 hechos plantados a lo largo de 523.264 tokens, desde el 1% hasta el 99% de la longitud del prompt.
+- Decodificación especulativa mediante la cabeza de borrador integrada en el archivo, con salida idéntica a la decodificación greedy simple en todas las ejecuciones medidas.
+- Procesamiento de documentos extensos en una sola pasada: el contexto de 524.288 tokens cubre aproximadamente 400.000 palabras de inglés.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Soporte de tool calling, function calling, agentes o visión: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 524.288 tokens de contexto, el modelo puede procesar libros completos, expedientes o bases de código de gran tamaño en una sola pasada, sin necesidad de fragmentación ni recuperación externa.
-- Asistente conversacional local con memoria larga: permite mantener conversaciones multi-turno con historial extenso en una única GPU de 24 GB, adecuado para entornos de privacidad donde no se quiere enviar datos a la nube.
-- Recuperación de información en corpus largos: la prueba de retrieval a 523.264 tokens (10 de 10) respalda su uso para preguntas sobre documentación técnica, contratos o informes extensos.
-- Inferencia en hardware Radeon: es una de las pocas opciones documentadas para ejecutar un MoE de 26,4 mil millones de parámetros con contexto de 524k en una RX 7900 XTX mediante Vulkan.
-- Prototipado e investigación en cuantización: el archivo sirve como referencia para estudiar el impacto de GPTQ frente al redondeo simple en matrices de atención, con métricas de divergencia KL publicadas.
-- Generación de texto a alta velocidad en local: con la draft head, alcanza 105,7 tok/s a 16k de contexto en la RX 7900 XTX, útil para tareas interactivas de escritura o resumen.
-- Evaluación de motores de inferencia alternativos: permite comparar LexiEngine con llama.cpp u otros motores en términos de velocidad y precisión para modelos MoE con bucles.
+- Análisis de repositorios completos: con 524.288 tokens de contexto, el modelo puede ingerir un árbol de código extenso y responder preguntas que requieran correlacionar archivos distantes; los 787,6 tok/s de procesamiento de prompt medidos a máxima longitud hacen viable la carga inicial en unos 11 minutos.
+- Auditoría de contratos y documentación legal: la recuperación verificada a lo largo de todo el contexto permite localizar cláusulas concretas en expedientes de cientos de páginas sin fragmentación ni recuperación externa.
+- Asistente local con privacidad estricta: al ejecutarse íntegramente en una GPU de consumo de 24 GB sin memoria del sistema, es adecuado para entornos donde los datos no pueden salir de la máquina.
+- Generación interactiva en estación de trabajo: con la cabeza de borrador, la generación a 16.384 tokens de prompt alcanza 105,7 tok/s (5,7 tokens por paso), suficiente para chat fluido sobre documentos medianos en hardware de gama alta de consumo.
+- Investigación sobre cuantización: el archivo incluye métricas de divergencia KL y coincidencia de token superior frente a los pesos publicados, lo que lo convierte en un caso de estudio reproducible para evaluar GPTQ frente a redondeo simple en modelos MoE con bucles.
+- Procesamiento por lotes de resúmenes largos: los 2.417 tok/s de procesamiento de prompt a 4.096 tokens permiten clasificar o resumir lotes de documentos en una sola tarjeta.
+- Desarrollo y pruebas de motores de inferencia: al requerir LexiEngine y exponer una cabeza de borrador empaquetada, sirve como banco de pruebas para validar decodificación especulativa sobre Vulkan.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en una Radeon RX 7900 XTX (24 GB), Intel i7-9700, Linux, Vulkan, cachés de 4 bits, decodificación greedy:
+Medido en una Radeon RX 7900 XTX (24 GB), Intel i7-9700, Linux, Vulkan, con filas de caché de 4 bits, ejecuciones únicas y decodificación greedy (22 de noviembre de 2026, imagen de pruebas `3a376f8`):
 
-| Longitud de prompt | Velocidad de prompt | Generación simple | Generación con draft head |
+| Longitud de prompt | Velocidad de prompt | Generación simple | Generación con cabeza de borrador |
 |---:|---:|---:|---:|
-| 4.096 | 2.417 tok/s | 66,3 tok/s | no disponible |
+| 4.096 | 2.417 tok/s | 66,3 tok/s | no medido |
 | 16.384 | 2.300 tok/s | 64,9 tok/s | 105,7 tok/s (5,7 tokens por paso) |
-| 523.264 | 787,6 tok/s (11 min 4 s) | 40,1 tok/s | 39,6 tok/s (3,0 tokens por paso) |
+| 523.264 | 787,6 tok/s (11 min 4 s) | 40,1 tok/s | 39,6 tok/s (3,0 tokens por paso; 37,0 tok/s simple en la misma ejecución) |
 
-Precisión (divergencia frente a una ejecución de referencia de los pesos publicados, 1.024 posiciones):
+Divergencia frente a una ejecución de referencia de los pesos publicados, 1.024 posiciones (dos textos de 512 tokens); menor es mejor:
 
 | Archivo | Cachés sin redondear: KL / mismo token superior | Cachés de 4 bits: KL / mismo token superior |
 |---|---|---|
-| Este archivo (ajustado con GPTQ) | 0,00141 / 99,02% | 0,00549 / 97,56% |
+| Este archivo (ajustado) | 0,00141 / 99,02% | 0,00549 / 97,56% |
 | Redondeo simple | 0,00175 / 99,22% | 0,00499 / 97,56% |
 
-Prueba de aceptación de la herramienta de cuantización en ventana reservada: KL 0,00214 frente a un límite de 0,02; mismo token superior 99,02% frente a un mínimo de 95%.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Prueba de aceptación de la herramienta de cuantización sobre ventana reservada: KL 0,00214 frente a un límite de 0,02; mismo token superior 99,02% frente a un mínimo de 95%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,62 GB de pesos + 5,02 GB de cachés (524.288 posiciones, 48 ranuras) + 0,58 GB de scratch = aproximadamente 23,2 GB en total.
-- GPU probada: Radeon RX 7900 XTX (24 GB) con Vulkan.
-- No cabe en GPUs de consumo con menos de 24 GB de VRAM si se quiere el contexto completo; para contextos menores podría reducirse el uso de caché, pero no se documentan medidas para otras configuraciones.
-- Motor de despliegue: LexiEngine (Rust, Vulkan). No es compatible con llama.cpp estándar. Se requiere la imagen de pruebas `3a376f8` o posterior para aprovechar la draft head; la imagen `b753bf3` carga el archivo pero no lee la draft head.
-- Latencia y throughput: ver tabla de benchmarks (66,3 tok/s a 4k, 40,1 tok/s a 523k en generación simple; 105,7 tok/s a 16k con draft head).
+- VRAM con contexto máximo: 17,62 GB de pesos + 5,02 GB de cachés (524.288 posiciones, 48 ranuras) + 0,58 GB de scratch = 23,22 GB; el modelo y las cachés caben íntegramente en una tarjeta de 24 GB.
+- GPU verificada: Radeon RX 7900 XTX (24 GB) mediante Vulkan. Otras GPU no están documentadas en la información disponible.
+- GPU de consumo: sí cabe en tarjetas de 24 GB; con contextos menores el margen aumenta, pero no se publican cifras para otras longitudes.
+- Motor de despliegue: exclusivamente LexiEngine (Vulkan, escrito en Rust). No es un archivo compatible con llama.cpp estándar; la model card remite a una sección de compatibilidad no incluida en la información proporcionada. No hay datos sobre vLLM, TGI, Ollama u otros.
+- Throughput medido: 2.417 tok/s de prompt a 4.096 tokens; 66,3 tok/s de generación simple; hasta 105,7 tok/s con la cabeza de borrador a 16.384 tokens de prompt.
+- Versión mínima del motor: imagen de pruebas `3a376f8` o posterior para leer la cabeza de borrador desde el archivo; la imagen `b753bf3` carga el archivo pero no lee la cabeza de borrador (53 tok/s en prompt corto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / motor | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini 8Q RCO-GCQ (esta ficha) | 26,4 mil millones (MoE, 8 de 128 expertos activos) | 524.288 | Apache-2.0 | GGUF / LexiEngine (Vulkan) | Cuantización específica para 24 GB; draft head incluida |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4 mil millones | no disponible | Apache-2.0 | safetensors | Pesos completos; requiere más VRAM o cuantización propia |
-| Conversión estándar a 8 bits del mismo modelo | 26,4 mil millones | no disponible | Apache-2.0 | GGUF | 27,8 GB; no cabe en 24 GB con contexto largo |
+| Inkling-2-Mini 8Q RCO-GCQ (esta ficha) | 26,4 mil millones totales, 8 de 128 expertos activos | 524.288 tokens | GGUF híbrido NVFP4/Q8_0, 18,26 GB | Apache-2.0 | Hugging Face; requiere LexiEngine |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4 mil millones totales | 524.288 tokens | Pesos completos; conversión estándar a 8 bits de 27,8 GB | Apache-2.0 | Hugging Face; no cabe en 24 GB a 8 bits |
+| Conversión estándar a 8 bits del mismo base | 26,4 mil millones totales | 524.288 tokens | 27,8 GB | Apache-2.0 | No cabe en una tarjeta de 24 GB |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El archivo no es compatible con llama.cpp estándar; requiere LexiEngine, lo que limita su portabilidad y obliga a adoptar el ecosistema LexiSuite.
-- Solo se documenta soporte de inglés; no hay información sobre otros idiomas.
-- La cuantización introduce divergencia: con cachés de 4 bits, el KL es de aproximadamente 0,005 y el acierto del token superior del 97,56%, lo que puede afectar a tareas sensibles a la precisión.
-- Con cachés de 4 bits, el archivo con redondeo simple obtiene métricas ligeramente mejores que este archivo ajustado con GPTQ (KL 0,00499 frente a 0,00549); la ventaja del ajuste es marginal en ese régimen.
-- La draft head pierde eficacia a gran profundidad de contexto: a 523k tokens la ganancia es mínima (39,6 frente a 37,0 tok/s en la misma ejecución).
-- El rendimiento medido corresponde a una única GPU y configuración (RX 7900 XTX, i7-9700, Vulkan); no se garantiza en otro hardware.
-- No se documentan sesgos conocidos ni tasas de alucinación; se recomienda validación en producción.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base y de las herramientas asociadas.
+- El archivo solo funciona en LexiEngine (Vulkan); no es un GGUF estándar de llama.cpp, lo que limita su portabilidad a otros ecosistemas de inferencia.
+- El idioma soportado es únicamente el inglés según la model card; el rendimiento en castellano no está documentado.
+- Con cachés de 4 bits, necesarias para el contexto de 524k en 24 GB, el error de cuantización de las cachés (KL ≈ 0,005) supera al del archivo de pesos (KL ≈ 0,002 con cachés de 8 bits); el ajuste GPTQ apenas aporta ventaja frente al redondeo simple en ese régimen.
+- La cabeza de borrador pierde eficacia a gran profundidad de contexto: a 523.264 tokens la ganancia es marginal (39,6 frente a 37,0 tok/s en la misma ejecución) porque su propia atención sobre el contexto consume parte del ahorro.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; deben evaluarse empíricamente antes de un despliegue en producción.
+- Las mediciones proceden de ejecuciones únicas y greedy en un único hardware (RX 7900 XTX, i7-9700); no hay datos de latencia en otras GPU ni de rendimiento bajo carga concurrente.
+- Licencia Apache-2.0, que permite uso comercial; deben respetarse las condiciones de la licencia del modelo base, también Apache-2.0.
 
 ## Enlaces
 
-- [Hugging Face: Wa1k3r/Inkling-2-Mini-8Q-RCO-GCQ](https://huggingface.co/Wa1k3r/Inkling-2-Mini-8Q-RCO-GCQ)
-- [Modelo base: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
-- [LexiSuite](https://huggingface.co/Wa1k3r/LexiSuite)
+- Modelo en Hugging Face: https://huggingface.co/Wa1k3r/Inkling-2-Mini-8Q-RCO-GCQ
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- LexiSuite: https://huggingface.co/Wa1k3r/LexiSuite

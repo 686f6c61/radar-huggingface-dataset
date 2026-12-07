@@ -2,97 +2,103 @@
 
 ## Resumen
 
-Qwen 3.5 4B Typed Decisions (16-bit) es un modelo de decisión y clasificación de texto desarrollado por el usuario benndevx, construido mediante fine-tuning con LoRA sobre el modelo base `unsloth/Qwen3.5-4B`. A diferencia de los LLM generativos convencionales, este modelo incorpora una cabeza de clasificación dedicada sobre el backbone transformer que mapea directamente las entradas a probabilidades de decisión discretas, evitando la generación autorregresiva de tokens para tareas de clasificación.
+Qwen 3.5 4B Typed Decisions (16-bit) es un modelo de decisión y clasificación derivado de `unsloth/Qwen3.5-4B`, desarrollado por el usuario benndevx y publicado en Hugging Face. En lugar de generar texto de forma autorregresiva para resolver tareas de clasificación, el modelo incorpora una cabeza de decisión especializada sobre el backbone transformer que mapea directamente la entrada a probabilidades discretas. Esto permite evaluar múltiples preguntas estructuradas (elección categórica, sí/no y puntuaciones escalares) en un único forward pass.
 
-El modelo resuelve el problema de la lentitud y fragilidad del parsing en tareas de decisión con LLM: en lugar de generar texto que luego hay que interpretar, evalúa múltiples preguntas estructuradas sobre un mismo input en un único forward pass, con probabilidades calibradas. Esto lo hace adecuado para pipelines de enrutamiento, moderación y clasificación multietiqueta donde la latencia y la fiabilidad del parseo son críticas.
+El modelo se ha afinado mediante LoRA con la librería Unsloth sobre el dataset `LocalLLaMA/typed-decisions`, con un rango LoRA de 32 y alpha de 16, y los pesos se distribuyen fusionados en precisión de 16 bits. Cuenta con 4.659.865.088 parámetros totales y un repositorio de 9,4 GB. Su propuesta de valor es reducir la latencia y el coste frente al parseo generativo, además de ofrecer probabilidades calibradas (ECE de 0,0318 en el split de test).
 
-Con 4.659.865.088 parámetros y pesos en 16 bits fusionados (repo de 9,4 GB), el modelo se distribuye en formato safetensors para la librería transformers. Está entrenado únicamente en inglés, licenciado bajo LGPL-3.0 y su pipeline declarado es text-classification. La fecha de creación en Hugging Face es 2026-11-27 y no registra descargas ni likes en el momento de la consulta.
+Es relevante para equipos que necesitan clasificación o enrutamiento de decisiones a gran escala con requisitos de baja latencia, como triaje de tickets, moderación o extracción de señales estructuradas a partir de texto. La licencia LGPL-3.0 y el soporte exclusivo del idioma inglés condicionan su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con cabeza de clasificación dedicada (fine-tuning LoRA fusionado sobre Qwen3.5-4B) |
+| Arquitectura | Transformer con cabeza de decisión/Clasificación (base Qwen3.5-4B) |
 | Parametros totales | 4.659.865.088 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `max_seq_length = 2048`) |
-| Tipos de cuantizacion | 16-bit (pesos fusionados); el ejemplo de carga usa `load_in_4bit = True` |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de uso configura max_seq_length = 2048) |
+| Tipos de cuantizacion | 16-bit fusionado (f16), 4-bit fusionado, GGUF |
 | Idiomas soportados | en (inglés) |
 | Licencia | LGPL-3.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (transformers); variante GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone transformer de `unsloth/Qwen3.5-4B` y añade una cabeza de clasificación especializada que transforma las representaciones del transformer en distribuciones de probabilidad sobre decisiones discretas: elecciones categóricas, consultas sí/no y puntuaciones escalares. El fine-tuning se realizó con Parameter-Efficient Fine-Tuning mediante LoRA (r=32, alpha=16) usando la optimización de Unsloth, y los pesos resultantes se fusionaron en precisión de 16 bits.
+El modelo parte del backbone de `unsloth/Qwen3.5-4B` y le añade una cabeza de clasificación dedicada que sustituye la generación autorregresiva por una proyección directa a probabilidades de decisión. La evaluación multitarea se realiza en un solo paso: el modelo recibe un contexto y un esquema de preguntas (tipos `choice`, `noul` y `score`) y devuelve, para cada pregunta, la respuesta y su distribución de probabilidades. Los pesos finales son el resultado de fusionar los adaptadores LoRA (r=32, alpha=16) en precisión de 16 bits.
 
-La configuración de entrenamiento empleó batch size de 8 con 4 pasos de acumulación de gradiente (batch efectivo de 32), optimizador AdamW, learning rate de 2e-4 con scheduler coseno y un total de 60 pasos. El dataset de ajuste es `LocalLLaMA/typed-decisions`. La innovación principal es la evaluación multitarea en un solo pase: varias preguntas estructuradas se resuelven simultáneamente sobre el mismo contexto, con calibración integrada de las probabilidades de salida (ECE de 0,0288 en held-out).
+El entrenamiento se realizó con Unsloth sobre el dataset `LocalLLaMA/typed-decisions`, con batch efectivo de 32 (batch 8 y 4 pasos de acumulación de gradiente), optimizador AdamW, learning rate de 2e-4 con scheduler coseno y 60 pasos totales. La convergencia fue rápida: la accuracy pasó del 30,75 % antes del ajuste al 80,25 % en el split de validación y 78,05 % en test, mientras que el ECE se mantuvo bajo (0,0288 y 0,0318 respectivamente), lo que indica una calibración razonable de las probabilidades.
 
 ## Capacidades
 
-- Clasificación de texto multietiqueta en un único forward pass.
-- Evaluación simultánea de múltiples preguntas estructuradas sobre un mismo input: elecciones categóricas (`choice`), consultas booleanas (`noul`) y puntuaciones escalares (`score`).
-- Salida de probabilidades calibradas por clase, con ECE de 0,0288 en held-out y 0,0318 en test.
-- Enrutamiento y toma de decisiones (por ejemplo, asignación de tickets a equipos: billing, technical, sales).
-- Interfaz de inferencia mediante `FastDecisionModel` de Unsloth, con soporte de carga en 4 bits.
-- Capacidades generativas: no disponibles en la información proporcionada (el modelo está orientado a clasificación, no a generación de texto).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la metadata del modelo.
+- Clasificación multitarea en un único forward pass: evalúa varias preguntas estructuradas simultáneamente sobre el mismo texto.
+- Tipos de decisión soportados: elección categórica (`choice`), sí/no (`noul`) y puntuación escalar (`score`).
+- Salida de probabilidades calibradas por clase, aptas para umbrales y enrutamiento automático.
+- Inferencia de baja latencia (0,1329 s por muestra en formato 16-bit sobre NVIDIA L4) frente al parseo generativo.
+- Interfaz de uso mediante `FastDecisionModel` de Unsloth (`from_pretrained`, `for_inference`, `predict`).
+- Capacidad multimodal heredada del pipeline `image-text-to-text` del modelo base (no documentada en la model card).
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto de la incidencia y evalúa simultáneamente preguntas de tipo `choice` (equipo destinatario), `noul` (si el cliente pide reembolso) y `score` (urgencia), devolviendo probabilidades calibradas en un solo pase, lo que reduce la latencia frente a un LLM generativo que deba redactar la clasificación.
-- Moderación de contenido: clasificación de mensajes en categorías de riesgo con umbrales ajustables gracias a la calibración integrada (ECE bajo), lo que permite fijar cortes de confianza fiables en producción.
-- Triaje automático de correo entrante: evaluación de múltiples etiquetas (departamento, intención, prioridad) sobre el cuerpo del mensaje en una sola inferencia, adecuado para volúmenes altos donde el coste por generación sería prohibitivo.
-- Análisis de feedback de clientes: puntuación escalar de sentimiento o satisfacción junto con categorización temática, aprovechando la salida de distribuciones por clase para priorizar revisiones humanas en los casos de baja confianza.
-- Clasificación de documentos en pipelines ETL: etiquetado de documentos con esquemas fijos definidos como diccionarios de preguntas, integrándose en flujos de datos batch o streaming sin necesidad de parsear texto generado.
-- Enrutamiento en sistemas multiagente: uso del modelo como decisor de bajo coste que selecciona qué agente o herramienta debe atender una consulta, sustituyendo llamadas a LLM generativos en el paso de decisión.
-- Control de calidad y auditoría: evaluación de cumplimiento de criterios sobre textos (por ejemplo, si una respuesta cumple una política) con probabilidades que permiten documentar la confianza de cada decisión.
+- Triaje de tickets de soporte: el modelo recibe el texto del ticket y un esquema con preguntas como equipo responsable (`choice`), si requiere reembolso (`noul`) y urgencia (`score`), devolviendo probabilidades para enrutar automáticamente.
+- Moderación de contenido: clasificación de mensajes en categorías de riesgo con umbrales calibrados, aprovechando el ECE bajo para fijar políticas de escalado.
+- Enrutamiento de correo entrante: asignación a departamentos (ventas, facturación, técnico) en un solo paso, con latencia de ~0,13 s por muestra en GPU L4.
+- Extracción de señales estructuradas: conversión de texto libre en etiquetas y puntuaciones discretas para pipelines analíticos, evitando el parseo frágil de salidas generativas.
+- Priorización de colas de trabajo: puntuación de urgencia o criticidad de incidencias para ordenar backlog con probabilidades interpretables.
+- Despliegue en edge o móvil: la variante GGUF (~3,24 GB de RAM) permite ejecutar clasificación local en dispositivos con recursos limitados mediante llama.cpp.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Antes del fine-tuning | Despues del fine-tuning (held-out) | Split de test |
+Métricas de clasificación publicadas por el autor:
+
+| Metrica | Antes del ajuste | Validacion (held-out) | Test |
 |---|---|---|---|
-| Accuracy | 30,75% | 80,25% | 78,05% |
-| Expected Calibration Error (ECE) | 0,0373 | 0,0288 | 0,0318 |
+| Accuracy | 30,75 % | 80,25 % | 78,05 % |
+| ECE | 0,0373 | 0,0288 | 0,0318 |
 | Loss | 1,2143 | 1,1419 | 1,1764 |
+
+Rendimiento de despliegue medido en NVIDIA L4:
+
+| Formato | Tiempo de carga (s) | VRAM pico (GB) | Latencia (s/muestra) | Plataforma objetivo |
+|---|---|---|---|---|
+| 16-bit nativo | 15,95 | 18,63 | 0,1329 | Nubes de alto rendimiento / APIs |
+| Carga cuantizada 4-bit | 16,66 | 14,42 | 0,1722 | Hardware de consumo / escritorio local |
+| GGUF 4-bit (movil) | no disponible (llama.cpp) | ~3,24 GB (RAM) | no disponible | Movil / edge con recursos limitados |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 16 bits: aproximadamente 9,3 GB solo para pesos (4,66 mil millones de parámetros × 2 bytes), más overhead de activaciones y contexto; en la práctica, en torno a 10-12 GB según longitud de secuencia.
-- VRAM estimada en 4 bits (según el ejemplo de carga del autor): aproximadamente 2,5-3,5 GB para pesos, más overhead.
-- GPU recomendadas: A100 o H100 para despliegues de alto throughput en 16 bits; RTX 4090 (24 GB) para inferencia en 16 bits con margen amplio; RTX 3090 (24 GB) igualmente viable.
-- GPU de consumo: cabe en 16 bits en GPUs de 12 GB o más (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080); en 4 bits cabe en GPUs de 6-8 GB.
-- Opciones de despliegue: transformers con la interfaz `FastDecisionModel` de Unsloth (método documentado por el autor). No se documenta soporte explícito para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles; el autor afirma latencia sustancialmente menor que los métodos de parsing generativo, pero sin cifras publicadas.
+- VRAM para 16-bit: 18,63 GB de pico medido en L4; requiere GPU con al menos 24 GB para margen operativo (A100, H100, L40S, RTX 4090).
+- VRAM para 4-bit: 14,42 GB de pico; cabe en RTX 4090 (24 GB) y en GPUs de 16 GB con margen ajustado.
+- GGUF 4-bit: ~3,24 GB de RAM, apto para CPU, dispositivos móviles y equipos sin GPU dedicada.
+- Despliegue: interfaz `FastDecisionModel` de Unsloth sobre transformers; variante GGUF para llama.cpp. Soporte de vLLM o TGI: no disponible en la información proporcionada.
+- Latencia medida: 0,1329 s/muestra (16-bit) y 0,1722 s/muestra (4-bit) en NVIDIA L4. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| benndevx/qwen-3.5-4b-td-16bit | 4,66 B | no disponible | Clasificación / decisión | LGPL-3.0 | Hugging Face |
-| unsloth/Qwen3.5-4B (base) | ~4 B (no confirmado) | no disponible | Generación de texto | no disponible en la información | Hugging Face |
-| LLM generativos para clasificación (p. ej. Qwen base con prompting) | variable | variable | Clasificación vía generación | variable | variable |
+| Qwen 3.5 4B Typed Decisions (16-bit) | 4,66 B | no disponible | Cabeza de decisión/Clasificación | LGPL-3.0 | Hugging Face (16-bit, 4-bit, GGUF) |
+| Qwen3.5-4B (base) | ~4 B | no disponible | Generación autorregresiva | no disponible | Hugging Face |
+| Clasificadores encoder tipo BERT/RoBERTa | 0,1–0,4 B | 512 tokens típico | Clasificación supervisada | Apache-2.0 / MIT habitual | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada. La comparación directa más relevante es con el modelo base sin fine-tuning, cuyos valores de accuracy (30,75%) y ECE (0,0373) se recogen en la tabla de evaluación del autor.
+La comparación directa con alternativas de la misma categoría (modelos de decisión con cabeza dedicada) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en inglés; el rendimiento en otros idiomas no está documentado y previsiblemente será deficiente.
-- El entrenamiento fue muy corto (60 pasos), lo que limita la generalización más allá de la distribución del dataset `LocalLLaMA/typed-decisions`; puede degradarse en dominios alejados de ese corpus.
-- Riesgo de alucinación inherente al backbone, aunque mitigado por la salida probabilística; aun así, las probabilidades calibradas no garantizan corrección semántica de la decisión.
-- Sesgos del modelo base Qwen3.5-4B no documentados en la información disponible; no se han publicado evaluaciones de sesgo.
-- La licencia LGPL-3.0 impone obligaciones de copyleft sobre la biblioteca modificada; conviene revisar su compatibilidad con el uso comercial previsto y con la distribución de derivados.
-- El modelo no genera texto: no es apto para tareas generativas, de resumen o de conversación; está especializado en clasificación estructurada.
-- No hay descargas ni validación comunitaria registradas (0 descargas, 0 likes), por lo que carece de evidencia externa de robustez en producción.
-- El soporte de despliegue está ligado a la interfaz `FastDecisionModel` de Unsloth; no se documenta compatibilidad con otros runtimes de inferencia.
-- El formato de preguntas (`choice`, `noul`, `score`) es específico del modelo; los esquemas fuera de ese formato pueden no ser interpretados correctamente.
+- Solo soporta inglés (`en`); el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- La licencia LGPL-3.0 impone obligaciones de copyleft sobre la biblioteca modificada; conviene revisar su compatibilidad con el producto antes de uso comercial.
+- El entrenamiento fue muy corto (60 pasos), por lo que la generalización a dominios alejados del dataset `typed-decisions` es incierta.
+- Riesgo de alucinación o clasificación errónea en entradas ambiguas; las probabilidades calibradas ayudan a fijar umbrales, pero no eliminan el error (accuracy de test del 78,05 %).
+- La longitud de contexto efectiva no está documentada; el ejemplo de uso fija 2048 tokens, lo que limita textos largos.
+- El pipeline declarado es `text-classification`, pero los tags incluyen `image-text-to-text`; las capacidades multimodales no están verificadas en la model card.
+- El modelo no está pensado para generación de texto libre; su uso fuera de tareas de clasificación o decisión no está soportado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/benndevx/qwen-3.5-4b-td-16bit
+- Modelo en Hugging Face (16-bit): https://huggingface.co/benndevx/qwen-3.5-4b-td-16bit
+- Variante 4-bit fusionada: https://huggingface.co/benndevx/qwen-3.5-4b-td-4bit
+- Variante GGUF: https://huggingface.co/benndevx/qwen-3.5-4b-td-gguf
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
-- Dataset de fine-tuning: `LocalLLaMA/typed-decisions` (referenciado en la model card; sin URL directa en la información disponible)
-- Unsloth (framework de entrenamiento e inferencia): https://github.com/unslothai/unsloth
+- Librería Unsloth: https://github.com/unslothai/unsloth
+- Dataset de entrenamiento (`LocalLLaMA/typed-decisions`): https://huggingface.co/datasets/LocalLLaMA/typed-decisions

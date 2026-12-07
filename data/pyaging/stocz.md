@@ -2,80 +2,86 @@
 
 ## Resumen
 
-`stocz` es un reloj epigenético de edad cronológica desarrollado por el grupo de pyaging, presentado en 2024 como parte del trabajo de Tong et al. sobre el componente estocástico del envejecimiento epigenético. A diferencia de los relojes de metilación clásicos (como Horvath o Zhang), `stocz` se construye a partir de trayectorias de metilación simuladas en los CpG del reloj de Zhang, lo que lo convierte en una contraparte estocástica de dicho reloj, no en una réplica exacta.
+stocz es un reloj epigenetico estocastico de edad cronologica desarrollado en el contexto del trabajo de Tong et al. publicado en Nature Aging en 2024. No es un modelo de lenguaje ni una red neuronal profunda: se trata de una regresion elastic net entrenada sobre datos de metilacion de ADN en monocitos ordenados de Homo sapiens, con el objetivo de predecir la edad cronologica de un individuo a partir de su perfil de metilacion.
 
-El modelo predice la edad cronológica en Homo sapiens a partir de datos de metilación de ADN en monocitos clasificados, utilizando regresión elastic net. Está diseñado para integrarse en el ecosistema `pyaging`, una librería Python especializada en relojes de envejecimiento. Su relevancia radica en que permite cuantificar la variabilidad estocástica en la estimación de la edad epigenética, un aspecto clave para entender los límites de precisión de estos biomarcadores.
+La peculiaridad del modelo es que se construye a partir de trayectorias de metilacion simuladas en los CpGs del reloj de Zhang, de modo que actua como contrapartida estocastica de dicho reloj y no como una reimplementacion del mismo. Esta orientacion permite cuantificar el componente estocastico del envejecimiento epigenetico, es decir, la variabilidad que no queda explicada por la edad cronologica ni por factores deterministas.
 
-Se distribuye bajo licencia BSD-3-Clause y su repositorio en Hugging Face apenas contiene metadatos y una breve documentación de uso, sin pesos publicados ni información adicional sobre entrenamiento.
+El modelo se distribuye a traves de la libreria pyaging, que actua como catalogo unificado de relojes epigeneticos, y su licencia declarada en el repositorio es MIT, si bien la model card advierte que los pesos conservan los terminos de los autores originales. Es relevante para investigadores en biologia del envejecimiento que necesiten separar senal determinista y ruido estocastico en estudios de metilacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Elastic net regression |
+| Arquitectura | Regresion elastic net |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no aplicable (no es modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de valores de metilacion) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (no se publican pesos en el repositorio) |
+| Licencia | MIT (los pesos conservan los terminos de los autores originales) |
+| Formato de pesos | no disponible (integrado en la libreria pyaging) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en regresión elastic net, una técnica de regularización lineal que combina penalizaciones L1 y L2. Se entrena sobre simulaciones de trayectorias de metilación en los sitios CpG definidos por el reloj de Zhang, con el objetivo de modelar la componente estocástica del envejecimiento epigenético. Los detalles exactos del procedimiento de simulación, el número de muestras o la configuración de hiperparámetros no se especifican en la información disponible.
+El modelo es una regresion elastic net, una combinacion lineal regularizada con penalizacion L1 y L2, aplicada sobre valores de metilacion de ADN en los CpGs definidos por el reloj de Zhang. La entrada es un vector de niveles de metilacion beta por sitio CpG y la salida es una prediccion de edad cronologica. No hay atencion, ni capas ocultas, ni mecanismo de contexto: la complejidad reside en la seleccion de caracteristicas y en la regularizacion.
 
-No se trata de un modelo de transformadores ni de un sistema de aprendizaje profundo; es un modelo estadístico clásico aplicado a datos de metilación de ADN. Su innovación conceptual reside en la generación de trayectorias simuladas para estimar la incertidumbre asociada a la predicción de edad, más que en una nueva arquitectura de aprendizaje automático.
+El entrenamiento no se realiza sobre cohortes reales convencionales, sino sobre trayectorias de metilacion simuladas generadas en los CpGs del reloj de Zhang. Esta decision de diseno es el nucleo del trabajo: permite modelar explicitamente el componente estocastico del envejecimiento epigenetico y separarlo de la componente determinista. El modelo se declara para tejido de monocitos ordenados y especie Homo sapiens. La informacion disponible no detalla el numero de muestras simuladas, la composicion exacta del dataset ni si hubo ajuste posterior.
 
 ## Capacidades
 
-- Predicción de edad cronológica en humanos a partir de perfiles de metilación de ADN.
-- Específico para tejido de monocitos clasificados (sorted monocytes).
-- Integración directa con la librería `pyaging` mediante la función `pya.pred.predict_age`.
-- Estimación de la variabilidad estocástica en la edad epigenética, útil para estudios de fiabilidad de relojes de envejecimiento.
-- No soporta generación de texto, razonamiento, código, visión, tool calling ni otras capacidades propias de modelos de lenguaje.
+- Prediccion de edad cronologica a partir de perfiles de metilacion de ADN en monocitos ordenados de Homo sapiens.
+- Modelado del componente estocastico del envejecimiento epigenetico, diferenciandolo de la senal determinista.
+- Integracion con el ecosistema pyaging mediante una unica llamada a `pya.pred.predict_age`.
+- Uso como contrapartida estocastica del reloj de Zhang, lo que permite comparaciones directas entre ambos enfoques.
+- Aplicable en pipelines de analisis de datos de metilacion tipo AnnData.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo generativo.
 
 ## Casos de uso
 
-- Investigación en biología del envejecimiento: permite estudiar la precisión y reproducibilidad de los relojes epigenéticos al comparar predicciones deterministas (Zhang) con su contraparte estocástica (`stocz`).
-- Validación de biomarcadores de edad: útil para evaluar cuánta variabilidad aleatoria afecta a las estimaciones de edad en cohortes de monocitos.
-- Análisis de datos de metilación en laboratorios de genómica: se integra en pipelines de `pyaging` para procesar matrices de metilación y obtener edades predichas junto con otros relojes.
-- Docencia y divulgación en epigenética: sirve como ejemplo de aplicación de regresión regularizada a datos biológicos de alta dimensionalidad.
-- Control de calidad en estudios longitudinales: ayuda a identificar muestras con señales de metilación anómalas mediante comparación de edades predichas por distintos relojes.
-- Desarrollo de nuevos relojes: el enfoque de simulación de trayectorias puede servir como plantilla metodológica para construir relojes estocásticos en otros tejidos o especies.
+- Investigacion en biologia del envejecimiento: comparar la prediccion de stocz con la del reloj de Zhang sobre la misma cohorte de monocitos para cuantificar cuanto de la senal de edad es atribuible a ruido estocastico.
+- Control de calidad en estudios de metilacion: usar la discrepancia entre edad predicha y edad cronologica como indicador de variabilidad biologica o tecnica en muestras de monocitos.
+- Analisis de intervenciones: evaluar si una intervencion (farmacologica, dietetica o de estilo de vida) altera el componente estocastico del reloj epigenetico en lugar de la trayectoria determinista.
+- Reproducibilidad metodologica: al estar integrado en pyaging, permite replicar el analisis del paper original con una interfaz estandarizada sobre objetos AnnData.
+- Docencia y formacion: servir como ejemplo didactico de reloj epigenetico basado en metodos lineales regularizados, frente a alternativas de deep learning.
+- Estudios de envejecimiento en poblaciones celulares especificas: su restriccion a monocitos ordenados lo hace adecuado para disenos experimentales con sorting celular y no para tejido mixto.
+- Benchmarking de relojes: incluirlo como linea base estocastica en comparativas de relojes epigeneticos dentro del catalogo de pyaging.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan métricas de error (MAE, correlación, etc.) ni comparaciones con otros relojes en el repositorio de Hugging Face.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de regresión lineal sobre datos de metilación, la inferencia es extremadamente ligera: se realiza sobre matrices de metilación (típicamente de miles a cientos de miles de CpG por muestra) y no requiere GPU.
-- Ejecutable en cualquier CPU moderna; el consumo de memoria depende del tamaño de la matriz de entrada, no del modelo en sí.
-- Despliegue mediante la librería `pyaging` en entornos Python estándar (pip install pyaging).
-- No aplican opciones como vLLM, llama.cpp u Ollama, propias de modelos generativos.
+- VRAM estimada para inferencia: practicamente nula; una regresion elastic net sobre un conjunto reducido de CpGs se ejecuta en CPU.
+- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente.
+- Cabe en cualquier GPU consumer, aunque no aporta ventaja usarla.
+- Opciones de despliegue: la libreria pyaging sobre Python, con el modelo invocado mediante `pya.pred.predict_age(adata, ["stocz"])`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por la naturaleza del metodo se espera un coste despreciable frente al preprocesado de los datos de metilacion.
+- Requisito practico principal: disponer de matrices de metilacion preprocesadas y normalizadas en los CpGs requeridos por el reloj.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Especie | Tejido | Año | Licencia |
-|---|---|---|---|---|---|
-| stocz | Elastic net (estocástico) | Homo sapiens | Monocitos | 2024 | BSD-3-Clause |
-| Zhang clock | Elastic net (determinista) | Homo sapiens | Múltiples | 2019 | no disponible |
-| Horvath clock | Elastic net (determinista) | Homo sapiens | Múltiples | 2013 | no disponible |
+| Modelo | Tipo | Predictor | Tejido | Especie | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| stocz | Elastic net sobre trayectorias simuladas | Edad cronologica | Monocitos ordenados | Homo sapiens | MIT (pesos con terminos de los autores) | Hugging Face via pyaging |
+| Reloj de Zhang | Reloj epigenetico de referencia (CpGs base) | Edad cronologica | No disponible en la informacion | Homo sapiens | No disponible | Referenciado en la literatura |
+| Otros relojes del catalogo pyaging | Diversos metodos | Edad cronologica o biologica | Variable | Variable | Variable | pyaging Clock Catalogue |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a características cualitativas.
+La informacion disponible no permite comparar metricas de rendimiento entre stocz y el reloj de Zhang, ni con otros relojes del catalogo. La comparativa se limita a la naturaleza metodologica y a la disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo específico para monocitos clasificados; su aplicación a otros tejidos puede producir sesgos significativos.
-- Construido a partir de simulaciones, por lo que su calibración depende de la calidad de las trayectorias simuladas y puede no reflejar completamente la variabilidad biológica real.
-- No se publican los pesos del modelo en el repositorio de Hugging Face; solo se ofrece la integración vía `pyaging`, lo que limita la reproducibilidad independiente.
-- No es un modelo de lenguaje ni de propósito general; no debe utilizarse fuera del ámbito de la metilación de ADN.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda revisar la publicación original para conocer restricciones de atribución.
-- Sin datos sobre sesgos poblacionales: no se indica si el entrenamiento incluye diversidad étnica o de edad, por lo que su precisión en poblaciones no representadas es desconocida.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite prompts; cualquier uso fuera de la prediccion de edad sobre metilacion es inadecuado.
+- Restringido a Homo sapiens y a monocitos ordenados; su aplicacion a otros tejidos o especies no esta validada en la informacion disponible.
+- Entrenado sobre trayectorias simuladas, no sobre cohortes reales, lo que puede introducir un desajuste respecto a la distribucion de datos experimentales reales.
+- No es el reloj de Zhang original: la model card lo describe explicitamente como contrapartida estocastica, por lo que no debe citarse ni usarse como sustituto.
+- Riesgo de interpretacion erronea: la prediccion de edad cronologica no equivale a edad biologica ni a riesgo clinico.
+- Licencia: el repositorio declara MIT, pero los pesos conservan los terminos de los autores originales; conviene revisar dichos terminos antes de un uso comercial.
+- Ausencia de datos publicos de rendimiento (MAE, correlacion, validacion externa) en la informacion disponible, lo que impide evaluar su calidad predictiva sin acudir al paper original.
+- Comunidad muy reducida (58 descargas, 0 likes en el momento de la consulta), lo que limita el soporte y la validacion independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pyaging/stocz
-- Publicación original: Tong, Huige, et al. "Quantifying the stochastic component of epigenetic aging." Nature Aging 4 (2024): 886–901. DOI: https://doi.org/10.1038/s43587-024-00600-8
-- Documentación de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
+- Modelo en Hugging Face: https://huggingface.co/pyaging/stocz
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io
+- Paper de referencia: Tong, Huige, et al. "Quantifying the stochastic component of epigenetic aging." Nature Aging 4 (2024): 886-901. https://doi.org/10.1038/s43587-024-00600-8

@@ -2,94 +2,94 @@
 
 ## Resumen
 
-AREX-2-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo BAAI/AREX-2, publicada por Xylolabs para su ejecucion en Apple Silicon. El modelo base emplea la arquitectura qwen3_5 (segun los tags del repositorio) y cuenta con 26.895.993.856 parametros totales segun los pesos en safetensors. La cuantizacion utiliza una mezcla de precisiones de 4, 6 y 8 bits con calibracion Hessian OBS y grupo afin de 64, manteniendo normas, escalas y sesgos en BF16.
+AREX-2-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo BAAI/AREX-2, publicada por Xylolabs para su ejecucion en Apple Silicon. El modelo base emplea la arquitectura qwen3_5 (segun los tags del repositorio) y cuenta con 26.895.993.856 parametros totales, lo que lo situa en la categoria de modelos densos de gran tamano. Esta version reduce el peso a 15,49 GB, lo que permite su despliegue en equipos Mac con memoria unificada desde 24 GB.
 
-El interes de esta publicacion reside en que permite ejecutar un modelo de casi 27.000 millones de parametros en equipos Apple con memoria unificada desde 24 GB, un escenario inviable con los pesos en BF16 (que rondarian los 53 GB). El repositorio ocupa 15,5 GB y esta pensado para la libreria MLX, no para CUDA. Se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial.
+La relevancia de esta ficha radica en que ofrece una alternativa practica para desarrolladores que trabajan en entornos macOS y necesitan ejecutar un modelo de ~27B parametros sin infraestructura GPU dedicada. La cuantizacion mezcla precisiones de 4, 6 y 8 bits con calibracion OBS (Hessian-based) y mantiene normas, escalas y sesgos en BF16, lo que preserva una fidelidad notable respecto a la referencia BF16.
 
-La model card reporta metricas de fidelidad frente a la referencia BF16: una divergencia KL media de 0,023979 en WikiText-2 y una concordancia top-1 del 93,31 %, con un deterioro mayor en prosa reservada (KL 0,047571, top-1 92,84 %). Estos datos permiten evaluar la perdida de calidad introducida por la cuantizacion antes de desplegar el modelo.
+La licencia Apache 2.0 facilita el uso comercial, aunque el modelo base BAAI/AREX-2 no expone en la informacion disponible detalles sobre su entrenamiento, idiomas o datos de composicion. Esta ficha se centra en las caracteristicas verificables de la cuantizacion y advierte explicitamente cuando un dato no esta disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (segun tags del repositorio); detalles internos no disponibles |
-| Parametros totales | 26.895.993.856 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32K (hasta 8K en equipos de 24 GB segun la model card) |
-| Tipos de cuantizacion | 4 bits con mezcla 4/6/8 bits, grupo afin g=64, calibracion Hessian OBS; normas, escalas y sesgos en BF16 |
+| Arquitectura | Transformer (familia qwen3_5, segun tags) |
+| Parametros totales | 26.895.993.856 (~26,9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 32K segun hardware (8K en 24 GB) |
+| Tipos de cuantizacion | 4-bit mixta (4/6/8-bit affine, grupo g=64), normas/escalas/sesgos en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX), ~15,5 GB de repo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base BAAI/AREX-2 mas alla de la etiqueta qwen3_5, que sugiere una familia de transformers derivada de Qwen 3.5. No se especifican el numero de capas, la dimension oculta, el tipo de atencion ni si emplea mezcla de expertos. Tampoco se documentan los datos de entrenamiento, el volumen de tokens, la composicion del corpus ni si hubo fases de RLHF o DPO.
+El modelo base BAAI/AREX-2 se etiqueta con la familia qwen3_5, lo que sugiere una arquitectura transformer derivada del linaje Qwen 3.5. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se confirma si emplea atencion lineal, decodificacion especulativa u otras innovaciones.
 
-La innovacion tecnica documentada corresponde al proceso de cuantizacion: Xylolabs aplica una calibracion Hessian OBS (Optimal Brain Surgeon) que asigna precision variable (4, 6 u 8 bits) por modulo, con grupo afin de 64 y manteniendo en BF16 las normas, escalas y sesgos. La model card acompania esta tecnica con una evaluacion de divergencia KL y concordancia top-1 frente a la referencia BF16, lo que permite cuantificar la degradacion de forma directa.
+La aportacion tecnica de esta publicacion es la cuantizacion: Xylolabs aplica una estrategia mixta de 4, 6 y 8 bits con calibracion OBS basada en la matriz Hessiana, manteniendo en BF16 las normas, escalas y sesgos. El resultado es un modelo de 15,49 GB que alcanza una divergencia KL media de 0,023979 y un acuerdo top-1 del 93,31% frente a la referencia BF16 en WikiText-2, y de 0,047571 / 92,84% en prosa reservada (held-out).
 
 ## Capacidades
 
-- Generacion de texto y conversacion, segun el pipeline text-generation y la etiqueta conversational.
-- Razonamiento y respuesta multi-turno presumiblemente heredados del modelo base, aunque no se documentan capacidades especificas en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Ejecucion nativa en Apple Silicon mediante MLX, con soporte de contexto hasta 32K segun memoria unificada.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
+- Razonamiento y respuesta a instrucciones, heredado del modelo base BAAI/AREX-2.
+- Ejecucion local en Apple Silicon mediante la libreria MLX.
+- Soporte de contexto largo de hasta 32K tokens en equipos con 36 GB o mas de memoria unificada.
+- Cuantizacion mixta que preserva capas sensibles en mayor precision (6/8 bits) para mantener calidad.
+- No se dispone de informacion sobre tool calling, function calling, vision, audio, modo thinking ni capacidades de agente en la documentacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede gestionar dialogos multi-turno con hasta 32K tokens de contexto en equipos con 36 GB o mas de memoria unificada, sin depender de servicios en la nube.
-- Prototipado y evaluacion en portatiles Apple: investigadores pueden probar un modelo de casi 27.000 millones de parametros en un MacBook Pro de 24 GB con contexto de 8K, lo que permite iterar sobre prompts y flujos sin GPU dedicada.
-- Generacion de texto y redaccion asistida en local: adecuado para tareas de resumen, reescritura y generacion de borradores con privacidad de datos, al ejecutarse integramente en el dispositivo.
-- Desarrollo de aplicaciones MLX: sirve como referencia para integraciones con mlx_lm y para comparar el comportamiento de la cuantizacion 4 bits frente a la variante 8 bits del mismo autor.
-- Evaluacion de calidad de cuantizacion: util para equipos que necesitan medir el impacto de la cuantizacion en sus propios dominios, partiendo de las metricas KL y top-1 publicadas.
-- Despliegue en estaciones de trabajo Mac Studio: con 128 o 256 GB de memoria unificada se puede mantener el contexto completo de 32K y servir peticiones concurrentes en entornos de desarrollo o demos internas.
-- Investigacion sobre eficiencia en inferencia: permite estudiar el equilibrio entre tamano (15,5 GB), precision (4/6/8 bits mixtos) y fidelidad (top-1 del 93,31 % en WikiText-2) en hardware de consumo.
+- Asistente de desarrollo en local para Mac: el modelo se ejecuta con `mlx_lm.generate` en un MacBook Pro de 36 GB o mas, permitiendo autocompletado y generacion de codigo sin conexion a la nube, con un contexto de hasta 32K tokens para archivos grandes.
+- Prototipado rapido de aplicaciones conversacionales: al caber en 24 GB de memoria unificada (con contexto de 8K), sirve para validar prompts y flujos de dialogo en un Mac mini antes de desplegar en produccion.
+- Procesamiento de documentos largos: con 32K de contexto en equipos de 36-128 GB, se pueden resumir o extraer informacion de contratos, informes o articulos sin truncar el contenido.
+- Generacion de texto asistida en escritura tecnica: el modelo puede redactar borradores de documentacion o articulos en local, manteniendo la confidencialidad del contenido al no salir del equipo.
+- Investigacion sobre cuantizacion: el repositorio incluye BENCHMARKS.md y graficos de KL/top-1, lo que lo convierte en un caso de estudio para evaluar el impacto de la cuantizacion OBS mixta en modelos de ~27B.
+- Despliegue en estaciones de trabajo Mac Studio: con 128-256 GB de memoria unificada se puede servir el modelo a varios usuarios o procesos concurrentes manteniendo 32K de contexto, adecuado para entornos de laboratorio o pequenos equipos.
+- Evaluacion comparativa de modelos base: al estar disponible tambien la version de 8 bits (28,58 GB), permite medir el trade-off calidad/espacio en un mismo hardware antes de elegir la variante definitiva.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Si incluye metricas de fidelidad de la cuantizacion frente a la referencia BF16:
+Los unicos datos publicados en la informacion disponible son las metricas de fidelidad de la cuantizacion frente a la referencia BF16:
 
-| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Prosa reservada KL | Prosa reservada top-1 |
+| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| MLX 8-bit (afin g=64, normas/escalas/sesgos BF16) | 28,58 GB | 0,001616 | 98,42 % | 0,001663 | 98,80 % |
-| MLX 4-bit OBS (4/6/8 bits mixtos, afin g=64, normas/escalas/sesgos BF16) | 15,49 GB | 0,023979 | 93,31 % | 0,047571 | 92,84 % |
+| MLX 4-bit OBS (esta ficha) | 15,49 GB | 0,023979 | 93,31% | 0,047571 | 92,84% |
+| MLX 8-bit | 28,58 GB | 0,001616 | 98,42% | 0,001663 | 98,80% |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: 15,5 GB de pesos en 4 bits; la model card indica encaje en equipos con 24 GB de memoria unificada (contexto 8K) y 36 GB o mas (contexto 32K).
-- GPU recomendadas: exclusivamente Apple Silicon (M-series). No hay soporte CUDA documentado para este repositorio.
-- Cabe en GPU de consumo: si, en MacBook Pro y Mac mini con 24 GB o mas; en Mac Studio con 48, 64, 128 o 256 GB se mantiene el contexto de 32K.
-- Opciones de despliegue: mlx_lm (comando `mlx_lm.generate --model Xylolabs/AREX-2-MLX-4bit --prompt "Hello"`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria unificada estimada: 15,49 GB de pesos; en la practica se recomienda al menos 24 GB de memoria unificada para contexto de 8K.
+- Equipos compatibles segun el autor: MacBook Pro, Mac mini (24 GB, contexto 8K), MacBook Pro (36 GB, 32K), MacBook Pro/Mac mini (48 GB, 32K), MacBook Pro/Mac Studio (64 GB, 32K), Mac Studio (128 GB, 32K), Mac Studio Ultra (256 GB, 32K).
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada; no aplica a GPU NVIDIA/AMD en esta variante MLX.
+- Cabe en GPU de consumo: si, en equipos Apple con 24 GB o mas de memoria unificada.
+- Opciones de despliegue: `mlx_lm` (libreria MLX); no se indica soporte para vLLM, llama.cpp, Ollama o TGI en esta variante.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
-|---|---|---|---|---|---|
-| Xylolabs/AREX-2-MLX-4bit | 26,9B | 32K (8K en 24 GB) | 4/6/8 bits mixtos, MLX | Apache 2.0 | Apple Silicon |
-| Xylolabs/AREX-2-MLX-8bit | 26,9B (mismo base) | 32K | 8 bits afin g=64, MLX | Apache 2.0 | Apple Silicon |
-| BAAI/AREX-2 | 26,9B | no disponible | BF16 (referencia) | Apache 2.0 | GPU / Apple Silicon |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Xylolabs/AREX-2-MLX-4bit | ~26,9B | hasta 32K | MLX safetensors | Apache 2.0 | Hugging Face |
+| Xylolabs/AREX-2-MLX-8bit | ~26,9B | hasta 32K | MLX safetensors | Apache 2.0 | Hugging Face |
+| BAAI/AREX-2 (base) | ~26,9B | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa con modelos de otras familias (Qwen, Llama, Mistral) no esta disponible en la informacion proporcionada, ya que no se documentan resultados de benchmarks que permitan una comparacion justa.
+No se dispone de datos de rendimiento de tareas para comparar con modelos de la misma categoria; la comparativa se limita a formato, tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 4 bits introduce degradacion medible: top-1 del 93,31 % en WikiText-2 y 92,84 % en prosa reservada, con divergencia KL de 0,023979 y 0,047571 respectivamente. Para tareas sensibles a la fidelidad conviene evaluar la variante 8 bits.
-- No se documentan sesgos conocidos, comportamiento multilingue ni tasas de alucinacion del modelo base; deben evaluarse empiricamente antes de produccion.
-- El repositorio no declara idiomas soportados, por lo que el rendimiento en castellano no esta verificado.
-- Solo es compatible con MLX y Apple Silicon; no hay soporte documentado para CUDA, vLLM, llama.cpp ni Ollama.
-- El contexto se reduce a 8K en equipos de 24 GB de memoria unificada, lo que limita casos de uso con documentos largos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base BAAI/AREX-2 debe verificarse por separado para confirmar compatibilidad de terminos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-12-03, por lo que carece de validacion comunitaria.
-- No se han publicado benchmarks de tareas (razonamiento, codigo, matematicas), lo que impide estimar su calidad frente a alternativas.
+- La cuantizacion a 4 bits introduce perdida de fidelidad: 93,31% de acuerdo top-1 en WikiText-2 y 92,84% en prosa reservada, con divergencia KL no nula; para tareas sensibles a la precision puede ser preferible la variante de 8 bits.
+- Solo es ejecutable en Apple Silicon mediante MLX; no es compatible con CUDA ni con herramientas como vLLM o llama.cpp.
+- El contexto maximo depende del hardware: 8K en equipos de 24 GB y 32K en equipos de 36 GB o mas.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni tasas de alucinacion del modelo base BAAI/AREX-2.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base BAAI/AREX-2, cuya licencia no se detalla en la informacion disponible.
+- El repositorio tiene un numero muy bajo de descargas (59) y cero likes, por lo que la validacion comunitaria es limitada.
+- No se confirma soporte de tool calling, agentes ni modo thinking; no debe asumirse en produccion sin pruebas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/AREX-2-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/AREX-2-MLX-4bit
+- Variante de 8 bits: https://huggingface.co/Xylolabs/AREX-2-MLX-8bit
 - Modelo base: https://huggingface.co/BAAI/AREX-2
-- Variante 8 bits del mismo autor: https://huggingface.co/Xylolabs/AREX-2-MLX-8bit
-- Repositorio de la herramienta de cuantizacion (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md (incluido en el repositorio del modelo): https://huggingface.co/Xylolabs/AREX-2-MLX-4bit/blob/main/BENCHMARKS.md

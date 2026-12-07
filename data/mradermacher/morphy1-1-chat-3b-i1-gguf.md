@@ -2,48 +2,52 @@
 
 ## Resumen
 
-Morphy1.1-Chat-3B-i1-GGUF es una redistribucion en formato GGUF del modelo Morphy1.1-Chat-3B, publicado por el usuario mradermacher en Hugging Face. El modelo original lo desarrolla moolvylabs y este repositorio se limita a ofrecer cuantizaciones de tipo imatrix/weighted generadas con llama.cpp, orientadas a la ejecucion local en CPU y GPU de consumo. No se trata, por tanto, de un modelo nuevo, sino de un empaquetado optimizado para inferencia eficiente.
+Morphy1.1-Chat-3B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Morphy1.1-Chat-3B, desarrollado originalmente por moolvylabs y cuantizado por mradermacher. Se trata de un modelo conversacional de 3.085.938.688 parametros (aproximadamente 3B) orientado a tareas de chat, con soporte declarado para ingles y ruso. Esta publicacion no es un modelo nuevo, sino una redistribucion optimizada para inferencia local mediante llama.cpp y herramientas compatibles.
 
-La informacion disponible sobre el modelo base es muy escasa. La model card del repositorio no incluye descripcion del modelo, arquitectura, datos de entrenamiento, licencia ni idiomas soportados; unicamente lista el conjunto de cuantizaciones generadas (desde IQ1_S hasta Q6_K, pasando por Q4_K_M, Q5_K_M, etc.). El unico dato cuantitativo real es el recuento de parametros en safetensors, que asciende a 1.680.588, una cifra que no concuerda con el sufijo "3B" del nombre y que probablemente corresponde a un tensor concreto o a un conteo parcial, no al total del modelo.
+La relevancia de esta ficha radica en que las cuantizaciones con imatrix (etiquetadas i1) permiten ejecutar un modelo de 3B en hardware de consumo con perdidas de calidad controladas. El repositorio ofrece un abanico de 24 variantes que van desde IQ1_S (0,9 GB) hasta Q6_K (2,6 GB), lo que facilita desplegar el modelo en GPUs con poca VRAM, CPUs o sistemas embebidos. La licencia Apache 2.0 del modelo base permite uso comercial sin restricciones adicionales.
 
-Por todo ello, esta ficha debe leerse como una descripcion del artefacto de cuantizacion y de sus opciones de despliegue, no como una evaluacion tecnica del modelo subyacente. Cualquier dato sobre capacidades, benchmarks o entrenamiento debe considerarse no disponible hasta que el autor original publique documentacion.
+El modelo base esta etiquetado como conversational y se distribuye bajo licencia apache-2.0. No se dispone de informacion detallada sobre la arquitectura interna, los datos de entrenamiento ni los benchmarks en la informacion proporcionada; esta ficha se limita a documentar lo que consta en la model card y los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.680.588 (segun safetensors; incoherente con el sufijo "3B" del nombre) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base transformers; presumiblemente transformer decoder-only, sin confirmar) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small-IQ4_NL) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones generadas con llama.cpp; el modelo base se distribuye en safetensors) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | en, ru |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tamano del repo | 36,8 GB (incluye todas las variantes) |
+| Cuantizacion | pesos cuantizados con imatrix (quantize_version 2, output_tensor_quantised 1) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Morphy1.1-Chat-3B. La model card del repositorio GGUF no describe si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante, ni tampoco aporta datos sobre el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se dispone de informacion sobre la arquitectura interna del modelo base moolvylabs/Morphy1.1-Chat-3B en la documentacion proporcionada. Por el nombre y el pipeline declarado (transformers) se trata presumiblemente de un transformer decoder-only de aproximadamente 3B parametros, pero no se confirma ni el tipo de atencion, ni si emplea GQA, ni la funcion de activacion. Tampoco consta el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT.
 
-Lo unico documentado es el proceso de cuantizacion: se han generado cuantizaciones de tipo weighted/imatrix con llama.cpp, lo que implica el uso de una matriz de importancia (imatrix) calculada sobre un corpus de calibracion para mejorar la calidad de los formatos de baja precision (especialmente los de la familia IQ). El repositorio incluye tanto cuantizaciones K-quant clasicas como cuantizaciones IQ, y omite el componente mmproj (skip_mmproj), lo que sugiere que no se ha empaquetado un proyector multimodal en estas versiones.
+Lo que si documenta esta publicacion es el proceso de cuantizacion: mradermacher ha generado las variantes i1 (imatrix) a partir del modelo base usando un fichero imatrix propio (Morphy1.1-Chat-3B.imatrix.gguf, 0,1 GB) y el pipeline de cuantizacion de llama.cpp con quantize_version 2 y cuantizacion de tensores de salida activada. Las cuantizaciones i1 suelen ofrecer mejor relacion calidad/tamano que las estaticas equivalentes, especialmente en rangos bajos (IQ2, IQ3). El autor indica que las cuantizaciones estaticas estan disponibles en un repositorio separado (Morphy1.1-Chat-3B-GGUF).
 
 ## Capacidades
 
-- Generacion de texto conversacional: el sufijo "Chat" del nombre indica que el modelo base esta ajustado para dialogo multi-turno, aunque no se detallan las caracteristicas concretas del ajuste.
-- Razonamiento y codigo: no disponible; no hay documentacion que confirme capacidades especificas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; la ausencia de mmproj en el repositorio descarta el soporte multimodal en estas cuantizaciones.
+- Generacion de texto conversacional multi-turno, segun la etiqueta "conversational" del modelo base.
+- Soporte bilingue declarado: ingles y ruso.
+- Inferencia local mediante llama.cpp y ecosistema GGUF (Ollama, LM Studio, koboldcpp, text-generation-webui, entre otros).
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- No consta soporte explicito de tool calling, function calling ni agentes multi-paso.
+- No consta modo thinking, vision, audio ni otras capacidades multimodales.
+- No consta soporte de razonamiento extendido ni decodificacion especulativa especifica.
 
 ## Casos de uso
 
-- Despliegue local en equipos de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs con 8-12 GB de VRAM o en CPU con llama.cpp, lo que facilita pruebas de prototipos sin infraestructura dedicada.
-- Experimentacion con cuantizaciones de baja precision: la disponibilidad de formatos IQ1_S, IQ2_XXS e IQ3_XXS permite estudiar la degradacion de calidad frente al modelo original en entornos con memoria muy limitada.
-- Chatbot de escritorio offline: integrable en aplicaciones tipo Ollama o LM Studio para asistentes conversacionales que no requieran conexion a Internet ni enviar datos a terceros.
-- Evaluacion comparativa de tecnicas de cuantizacion: util para investigadores que quieran medir el impacto de imatrix frente a K-quants clasicos sobre un mismo modelo base.
-- Fine-tuning ligero o adaptadores sobre el modelo base: el repositorio original en safetensors (moolvylabs/Morphy1.1-Chat-3B) sirve como punto de partida, mientras que estas cuantizaciones permiten validar rapidamente el comportamiento tras el ajuste.
-- Generacion de texto en pipelines de CI/CD o scripts: al ser un GGUF ejecutable con llama.cpp, puede embeberse en herramientas de linea de comandos para tareas de resumen o transformacion de texto sin dependencias de servidores externos.
+- Chat local en hardware modesto: con la variante i1-Q4_K_M (2,0 GB) el modelo cabe en GPUs de 4 GB de VRAM o incluso en CPU con RAM suficiente, lo que permite desplegar un asistente conversacional privado sin conexion.
+- Prototipado rapido de aplicaciones de chat: la variante i1-IQ3_M (1,6 GB) permite iterar en portatiles sin GPU dedicada, reduciendo el ciclo de desarrollo antes de escalar a un modelo mayor.
+- Procesamiento de texto en ruso e ingles: util para traduccion asistida, resumen o clasificacion en entornos bilingues donde no se requiere un modelo grande.
+- Despliegue en dispositivos edge: las variantes IQ1/IQ2 (0,9-1,2 GB) caben en Raspberry Pi 5 con 8 GB de RAM o en mini-PC, habilitando asistentes embebidos de bajo consumo.
+- Generacion de texto offline en entornos air-gapped: al ser un GGUF autocontenido y con licencia Apache 2.0, se puede integrar en sistemas sin acceso a red sin dependencias de API.
+- Filtrado y moderacion de contenido en pipelines: la baja latencia de un 3B cuantizado permite clasificar o reescribir textos en tiempo casi real dentro de un flujo mayor.
+- Educacion e investigacion: sirve como banco de pruebas para estudiar el impacto de distintas cuantizaciones (de IQ1_S a Q6_K) sobre la calidad de salida en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +55,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que no se conoce el numero real de parametros del modelo base. Para un modelo denso de ~3B, las cuantizaciones Q4_K_M ocuparian aproximadamente 1,8-2,2 GB y las Q6_K en torno a 2,5-3 GB; las IQ1/IQ2 quedarian por debajo de 1,5 GB. Estas cifras son estimaciones genericas y no estan confirmadas por el autor.
-- GPU recomendadas: para un modelo de ~3B, una RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB) son suficientes con margen amplio; tambien cabria en GPUs de 8 GB usando Q4_K_M o inferiores.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPUs con 6-8 GB o mas, aunque la cifra exacta depende del modelo base real.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF. vLLM y TGI no son las opciones naturales para este formato, aunque vLLM soporta GGUF de forma experimental.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (aproximada, segun variante):
+  - i1-IQ1_S: ~0,9 GB de pesos, ~1,5 GB con contexto y overhead.
+  - i1-IQ2_M: ~1,2 GB de pesos, ~1,8 GB con contexto.
+  - i1-IQ3_M: ~1,6 GB de pesos, ~2,2 GB con contexto.
+  - i1-Q4_K_M: ~2,0 GB de pesos, ~2,6 GB con contexto.
+  - i1-Q5_K_M: ~2,3 GB de pesos, ~3,0 GB con contexto.
+  - i1-Q6_K: ~2,6 GB de pesos, ~3,3 GB con contexto.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090, A100, H100). En GPUs de gama alta el modelo queda limitado por ancho de banda de memoria, no por computo.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GB o mas; las variantes IQ2/IQ3 caben incluso en iGPU con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, text-generation-webui, llama-cpp-python; tambien vLLM o TGI si se convierte a safetensors (no incluido en este repo).
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia orientativa, un 3B cuantizado a Q4 en una RTX 4090 suele superar las 100 tok/s, pero este dato no consta en la documentacion del autor.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de forma fiable porque no se dispone de informacion sobre el modelo base (arquitectura, tamano real, contexto, licencia ni rendimiento). Cualquier comparacion seria especulativa.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Morphy1.1-Chat-3B-i1-GGUF (este) | 3,09B | no disponible | en, ru | apache-2.0 | GGUF |
+| moolvylabs/Morphy1.1-Chat-3B (base) | 3,09B | no disponible | en, ru | apache-2.0 | safetensors |
+| mradermacher/Morphy1.1-Chat-3B-GGUF (estatico) | 3,09B | no disponible | en, ru | apache-2.0 | GGUF |
+| Otros 3B comparables (p. ej. Llama 3.2 3B, Qwen2.5 3B) | ~3B | 128K (Qwen2.5) / 128K (Llama 3.2) | multilingue | licencias propias | safetensors, GGUF |
+
+No se dispone de datos de rendimiento del modelo base ni de comparativas oficiales con alternativas, por lo que la comparacion se limita a parametros, licencia y formato. La principal ventaja frente a alternativas es la licencia Apache 2.0 y la disponibilidad de cuantizaciones imatrix muy agresivas (hasta IQ1_S), que permiten ejecucion en hardware extremadamente limitado.
 
 ## Limitaciones y advertencias
 
-- Falta total de documentacion: la model card no describe el modelo base, su licencia ni sus condiciones de uso, lo que impide evaluar su idoneidad para produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse el repositorio original moolvylabs/Morphy1.1-Chat-3B antes de cualquier despliegue.
-- Incoherencia en el recuento de parametros: el dato de safetensors (1.680.588) no cuadra con el sufijo "3B" del nombre, por lo que no debe tomarse como el tamano real del modelo.
-- Riesgo de alucinacion: desconocido, pero inherente a cualquier modelo de lenguaje; sin benchmarks ni evaluaciones publicadas no es posible cuantificarlo.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto e idioma: no disponible.
-- Cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS): pueden degradar notablemente la calidad y la coherencia del modelo; no se recomiendan para uso en produccion.
-- Sin soporte multimodal: el repositorio omite el componente mmproj, por lo que estas cuantizaciones no incluyen vision ni audio aunque el modelo base los tuviera.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion por terceros.
+- No se han publicado datos sobre sesgos del modelo base; al ser un modelo de 3B entrenado con datos desconocidos, es probable que presente sesgos de genero, raza o idioma, pero no consta documentacion al respecto.
+- Riesgo de alucinacion elevado por el tamano reducido (3B) y la falta de informacion sobre el proceso de alineacion.
+- Cobertura limitada de idiomas: solo consta ingles y ruso; el rendimiento en castellano no esta garantizado y probablemente sea deficiente.
+- Las cuantizaciones por debajo de Q4 (IQ1, IQ2) degradan notablemente la calidad; el propio autor advierte "very low quality" en Q2_K_S y "for the desperate" en IQ1_S. No se recomiendan para produccion.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el usuario debe verificar que el modelo base no incluya clausulas adicionales (la model card del base no se ha podido consultar en esta informacion).
+- No consta informacion sobre longitud de contexto; si el modelo base tiene una ventana corta (p. ej. 4K-8K), las conversaciones largas se truncaran.
+- El repositorio pesa 36,8 GB por incluir todas las variantes; conviene descargar solo el fichero GGUF necesario.
+- No hay garantia de soporte de tool calling ni de agentes; la etiqueta "conversational" sugiere uso de chat basico.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Morphy1.1-Chat-3B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Morphy1.1-Chat-3B-i1-GGUF
 - Modelo base: https://huggingface.co/moolvylabs/Morphy1.1-Chat-3B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Morphy1.1-Chat-3B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Morphy1.1-Chat-3B-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

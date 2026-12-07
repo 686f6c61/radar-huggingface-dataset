@@ -2,66 +2,65 @@
 
 ## Resumen
 
-Sentence-Qwen2.5-Bi-EN-0.5B es un modelo de embeddings de frases en ingles construido a partir de Qwen2.5-0.5B mediante aprendizaje contrastivo supervisado. Lo desarrolla el autor independiente iamtatsuki05 dentro del proyecto MIREI, una linea de investigacion que compara arquitecturas encoder y decoder para generar representaciones vectoriales de frases bajo condiciones de entrenamiento equivalentes. El modelo parte de un checkpoint preentrenado y afinado debilmente supervisado (Sentence-Qwen2.5-Bi-EN-0.5B-PT) y se afina despues sobre los subconjuntos supervisados de sentence-transformers/embedding-training-data (AllNLI, MS MARCO, Quora, NQ, SQuAD y TriviaQA).
+Sentence-Qwen2.5-Bi-EN-0.5B es un modelo de embeddings de frases en ingles desarrollado por iamtatsuki05 (Tatsuki Okada y colaboradores, en el marco del proyecto MIREI) que convierte texto en vectores densos de 896 dimensiones para tareas de similitud semantica y recuperacion de informacion. Parte del checkpoint Qwen2.5-0.5B y se afina mediante aprendizaje contrastivo supervisado sobre subconjuntos supervisados de sentence-transformers/embedding-training-data (AllNLI, MS MARCO, Quora, NQ, SQuAD y TriviaQA).
 
-El modelo resuelve la tarea de similitud semantica y recuperacion de informacion: convierte frases y parrafos en vectores densos de 896 dimensiones mediante mean pooling, con similitud coseno como metrica. Su interes practico es que ofrece una ventana de contexto de 32.768 tokens en un encoder de solo 494 millones de parametros, algo poco habitual en la categoria de 0,5B, donde la mayoria de alternativas se limita a 512 u 8.192 tokens.
+El modelo emplea una arquitectura decoder-only de tipo Qwen2.5 con 494 millones de parametros totales (357 millones sin contar embeddings) y una ventana de contexto de 32.768 tokens, lo que permite codificar documentos largos sin truncamiento agresivo. Usa pooling medio sobre las representaciones del ultimo token y similitud coseno, con el tokenizador byte-level BPE de Qwen2.5 (vocabulario de 151.936 entradas).
 
-En la comparativa interna de la serie MIREI, este checkpoint obtiene un MTEB-Avg de 57,19 en el subconjunto ingles de 37 tareas, por delante de las variantes ModernBERT, Llama y Mistral de tamano similar, y solo superado por Sentence-InstructLM-Bi-EN-0.5B (57,73). Es relevante ahora porque demuestra que un decoder pequeno con preentrenamiento de calidad puede competir con encoders especializados en tareas de retrieval, manteniendo un coste de despliegue muy bajo.
+Su relevancia radica en que demuestra que un decoder pequeno afinado de forma supervisada puede superar a encoders dedicados del mismo rango de tamano en MTEB (eng, v2): alcanza un promedio de 57,19 frente a 53,66 de ModernBERT-0.5B o 52,12 de Llama-Bi-0.5B. Se distribuye bajo licencia MIT, lo que facilita su uso comercial, y esta integrado en el ecosistema sentence-transformers y text-embeddings-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen2.5), adaptado a bi-encoder con mean pooling |
+| Arquitectura | Qwen2.5 (transformer decoder-only, RoPE) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; al ser safetensors bf16 es compatible con cuantizacion estandar de transformers) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en bfloat16 recomendado) |
 | Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 2,0 GB) |
-| Dimension del embedding | 896 (mean pooling) |
-| Tokenizer | Qwen2.5 byte-level BPE, vocabulario de 151.936 |
-| Codificacion posicional | RoPE |
+| Formato de pesos | safetensors |
+| Dimension de embedding | 896 (mean pooling) |
+| Tokenizador | Qwen2.5 byte-level BPE, vocabulario 151.936 |
 | Metrica de similitud | Coseno |
-| Libreria | sentence-transformers |
+| Parametros sin embeddings | 357M |
+| Tamano del repositorio | 2,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder basado en la arquitectura Qwen2.5, un transformer decoder con atencion causal, RoPE y tokenizer byte-level BPE de 151.936 entradas. Para producir embeddings de frase se aplica mean pooling sobre los estados ocultos y se normalizan los vectores, de modo que la similitud coseno equivale al producto escalar. El checkpoint final deriva de Sentence-Qwen2.5-Bi-EN-0.5B-PT, un modelo preentrenado y afinado con supervision debil, sobre el que se aplica aprendizaje contrastivo supervisado.
+El modelo es un transformer decoder-only Qwen2.5 de 0,5B parametros con codificacion posicional RoPE. Sobre el checkpoint base iamtatsuki05/Sentence-Qwen2.5-Bi-EN-0.5B-PT (un checkpoint debilmente supervisado) se aplica un afinamiento con aprendizaje contrastivo supervisado usando los subconjuntos supervisados de sentence-transformers/embedding-training-data: AllNLI, MS MARCO, Quora duplicate questions, NQ, SQuAD y TriviaQA. El resultado se agrega mediante mean pooling sobre las representaciones y se normaliza para usar similitud coseno.
 
-El entrenamiento utiliza los subconjuntos supervisados del dataset sentence-transformers/embedding-training-data, en concreto AllNLI, MS MARCO, Quora duplicate questions, NQ, SQuAD y TriviaQA. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta por tarea ni si se aplicaron tecnicas adicionales como decodificacion especulativa o atencion lineal. La innovacion principal del trabajo es metodologica: el proyecto MIREI entrena variantes encoder y decoder bajo condiciones controladas para aislar el efecto de la arquitectura en la calidad del embedding, y este checkpoint es la variante Qwen2.5 afinada desde un modelo preentrenado (frente a la variante Scratch, entrenada desde cero).
+La innovacion principal del trabajo (paper arXiv:2611.41554, "What Makes Decoder-Based Sentence Embeddings Strong? Rethinking Encoder and Decoder Architectures for Sentence Embeddings") es el analisis sistematico de por que los decoders producen embeddings de frases competitivos frente a encoders del mismo tamano, comparando variantes Encoder/Decoder/Decoder-PT y distintas fuentes preentrenadas (Mistral, Qwen2.5 entrenado desde cero, InstructLM-500M). No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni si se aplico RLHF o DPO; el pipeline es de aprendizaje contrastivo supervisado, no de alineamiento generativo.
 
 ## Capacidades
 
-- Generacion de embeddings de frases en ingles de 896 dimensiones con normalizacion L2 y similitud coseno.
-- Recuperacion de informacion (retrieval) densa sobre documentos largos gracias a la ventana de 32.768 tokens.
-- Similitud semantica de frases (STS), incluyendo parafrasis y deteccion de duplicados.
-- Clasificacion de texto por similitud con prototipos o etiquetas embebidas.
-- Reranking de candidatos recuperados previamente por un sistema de busqueda.
-- Clustering de documentos y deduplicacion semantica.
-- Soporte de tool calling / function calling: no disponible (es un modelo de embeddings, no generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de chat ni de razonamiento).
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidad especial: integracion nativa con text-embeddings-inference y endpoints compatibles, ademas de uso directo via sentence-transformers.
+- Generacion de embeddings de frases en ingles de 896 dimensiones para similitud semantica y recuperacion.
+- Codificacion de secuencias de hasta 32.768 tokens, adecuada para documentos largos y pasajes extensos.
+- Recuperacion densa (dense retrieval) query-documento con similitud coseno.
+- Clasificacion de textos y clustering semantico mediante representaciones normalizadas.
+- Reranking de candidatos recuperados en pipelines de dos etapas.
+- Deteccion de duplicados y parafrasis (entrenado con Quora duplicate questions y AllNLI).
+- Integracion nativa con sentence-transformers (encode, similarity) y compatibilidad con text-embeddings-inference.
+- Soporte de flash-attention 2 para inferencia acelerada.
+- No soporta tool calling, agentes, vision, audio ni modo thinking: es un modelo de embeddings, no generativo.
 
 ## Casos de uso
 
-- Busqueda semantica en documentacion tecnica: indexar manuales y articulos de hasta 32.768 tokens por fragmento, algo que permite reducir el numero de chunks y preservar contexto que se perderia con ventanas de 512 tokens.
-- Motor de preguntas frecuentes: embeber las preguntas de los usuarios y compararlas contra un banco de respuestas precalculado; el coste de inferencia es bajo (494M de parametros) y la latencia permite respuesta interactiva.
-- Deduplicacion de tickets de soporte: agrupar por similitud coseno los tickets entrantes para detectar incidencias repetidas y enrutarlas al mismo equipo.
-- Reranking en pipelines RAG: usar el modelo como segunda etapa tras un retriever BM25 o bi-encoder ligero, recalculando la similitud entre consulta y los 50-100 candidatos recuperados.
-- Moderacion y clasificacion cero-shot: comparar el embedding de un mensaje contra embeddings de prototipos de categorias (spam, abuso, consulta legitima) sin entrenar un clasificador especifico.
-- Clustering de corpus de investigacion: agrupar abstracts o articulos por tematica usando el embedding de 896 dimensiones y algoritmos como HDBSCAN, con la ventaja de procesar textos largos completos.
-- Deteccion de plagio y parafrasis: comparar pares de documentos con similitud coseno; la ventana larga permite comparar secciones extensas sin truncar.
+- Busqueda semantica en documentacion tecnica: indexar manuales o articulos de hasta 32.768 tokens por fragmento y recuperar por similitud coseno, aprovechando la ventana larga para reducir la perdida de contexto en el chunking.
+- Motor de preguntas y respuestas sobre corpus internos (RAG): codificar preguntas y pasajes de SQuAD/NQ-style para recuperar evidencia antes de pasarla a un LLM generativo; el modelo fue entrenado con esos mismos dominios.
+- Deduplicacion de tickets de soporte: comparar embeddings de incidencias entrantes con el historico para agrupar casos equivalentes, usando el entrenamiento en Quora duplicate questions.
+- Clustering de resenas o feedback de usuarios: agrupar opiniones por tematica con embeddings normalizados y metodos como k-means o HDBSCAN, apoyandose en la puntuacion MTEB-Clustering de 45,15 (la mejor de su serie).
+- Reranking en pipelines de busqueda en dos etapas: recuperar candidatos con BM25 y reordenarlos con similitud coseno del modelo, dado su rendimiento en MTEB-Reranking (45,23).
+- Clasificacion de textos por similitud a prototipos: usar embeddings como features en clasificadores ligeros (regresion logistica, SVM) para moderacion o enrutamiento de contenido, con MTEB-Classification de 71,92.
+- Deteccion de parafrasis y similitud entre frases: comparar pares con la metrica de similitud integrada de sentence-transformers, con MTEB-STS de 79,48.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en el subconjunto ingles de MTEB (eng, v2) de 37 tareas, agrupados en cinco familias. La media MTEB-Avg es la media macro de las cinco familias.
+Resultados en el subconjunto ingles de 37 tareas de MTEB (eng, v2), comparados con modelos de la misma serie:
 
 | Modelo | Arquitectura | Parametros | MTEB-Avg | Retrieval | STS | Classification | Reranking | Clustering |
 |---|---|---|---|---|---|---|---|---|
-| Sentence-Qwen2.5-Bi-EN-0.5B (este modelo) | Qwen2.5 | 494M | 57,19 | 44,18 | 79,48 | 71,92 | 45,23 | 45,15 |
+| Sentence-Qwen2.5-Bi-EN-0.5B (este) | Qwen2.5 | 494M | 57,19 | 44,18 | 79,48 | 71,92 | 45,23 | 45,15 |
 | Sentence-InstructLM-Bi-EN-0.5B | Mistral | 518M | 57,73 | 46,11 | 80,01 | 73,19 | 45,71 | 43,62 |
 | Sentence-Sarashina-Bi-EN-0.5B | Llama | 661M | 56,54 | 42,62 | 78,91 | 72,45 | 45,39 | 43,35 |
 | Sentence-ModernBERT-EN-0.5B | ModernBERT | 677M | 53,66 | 40,32 | 76,04 | 67,31 | 42,93 | 41,69 |
@@ -69,53 +68,48 @@ Resultados publicados por el autor en el subconjunto ingles de MTEB (eng, v2) de
 | Sentence-Mistral-Bi-EN-0.5B | Mistral | 518M | 52,70 | 38,44 | 75,04 | 66,60 | 42,53 | 40,87 |
 | Sentence-Qwen2.5-Scratch-Bi-EN-0.5B | Qwen2.5 | 494M | 51,73 | 36,70 | 73,86 | 65,20 | 42,00 | 40,90 |
 
-No se han publicado en la informacion disponible resultados de benchmarks externos (BEIR, MIRACL, etc.) ni comparaciones con modelos de embeddings de referencia como E5, BGE o GTE.
+Cada puntuacion de familia promedia todos los datasets, splits y subconjuntos de la familia; MTEB-Avg es la media macro de las cinco familias.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1 GB de pesos (494M de parametros a 2 bytes), mas overhead de activaciones; en la practica cabe en cualquier GPU con 2 GB o mas.
-- Cuantizacion a 8 bits: alrededor de 0,5 GB de pesos. A 4 bits: alrededor de 0,25 GB.
-- GPU recomendadas para produccion: NVIDIA T4, L4, A10G, A100 o H100 para alto throughput por lotes; tambien funciona en CPU para cargas moderadas.
-- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, RTX 4090). En CPU, con sentence-transformers, es viable para indexacion por lotes.
-- Opciones de despliegue: sentence-transformers (libreria nativa), Hugging Face Text Embeddings Inference (TEI, etiquetado como compatible), transformers con trust_remote_code, y servidores de inferencia estandar que acepten safetensors.
-- Latencia y throughput: no disponible en la informacion proporcionada. Como referencia cualitativa, un modelo de 0,5B en bf16 sobre una L4 procesa lotes de cientos de frases por segundo, pero no se ha publicado una medicion oficial.
-- Requisitos de software declarados: sentence-transformers >= 4.1.0, transformers >= 4.51.0, accelerate >= 1.6.0, sentencepiece >= 0.2.0 y flash-attn >= 2.7.3 para la ruta optimizada con FlashAttention 2.
+- VRAM estimada: aproximadamente 1 GB en bfloat16 (494M parametros) y en torno a 0,5-0,6 GB en cuantizacion de 8 bits; no se publican cifras oficiales de cuantizacion, por lo que son estimaciones derivadas del tamano.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, L4 o RTX 4090 para cargas de alto throughput.
+- Cabe en GPU de consumo: si, en GTX 1650, RTX 3060, RTX 4060 y superiores; tambien en CPU para lotes pequenos.
+- Opciones de despliegue: sentence-transformers (recomendado, requiere >=4.1.0), text-embeddings-inference, transformers con accelerate y flash-attn>=2.7.3; no se menciona soporte explicito de llama.cpp, Ollama o vLLM en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Requisitos de software: transformers>=4.51.0, accelerate>=1.6.0, sentencepiece>=0.2.0, flash-attn>=2.7.3, con trust_remote_code=True.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MTEB-Avg | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sentence-Qwen2.5-Bi-EN-0.5B | 494M | 32.768 | 57,19 | MIT | Hugging Face |
-| Sentence-InstructLM-Bi-EN-0.5B | 518M | no disponible | 57,73 | no disponible | Hugging Face |
-| Sentence-Sarashina-Bi-EN-0.5B | 661M | no disponible | 56,54 | no disponible | Hugging Face |
-| Sentence-ModernBERT-EN-0.5B | 677M | no disponible | 53,66 | no disponible | Hugging Face |
+| Modelo | Arquitectura | Parametros | Contexto | MTEB-Avg | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sentence-Qwen2.5-Bi-EN-0.5B | Qwen2.5 | 494M | 32.768 | 57,19 | MIT | Hugging Face |
+| Sentence-InstructLM-Bi-EN-0.5B | Mistral | 518M | no disponible | 57,73 | MIT (serie MIREI) | Hugging Face |
+| Sentence-Sarashina-Bi-EN-0.5B | Llama | 661M | no disponible | 56,54 | MIT (serie MIREI) | Hugging Face |
+| Sentence-ModernBERT-EN-0.5B | ModernBERT | 677M | no disponible | 53,66 | MIT (serie MIREI) | Hugging Face |
 
-La comparativa se limita a los modelos de la misma serie MIREI, que son los unicos con resultados publicados en la informacion disponible. Frente a ellos, este checkpoint ofrece el mayor rendimiento en clustering (45,15), el segundo mejor MTEB-Avg y el menor numero de parametros, ademas de una ventana de contexto de 32.768 tokens que no se documenta en las alternativas de la serie.
+Frente a alternativas mas establecidas del ecosistema de embeddings (por ejemplo, all-MiniLM-L6-v2 o bge-small-en), no se dispone de resultados comparativos directos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; el rendimiento en otros idiomas no esta evaluado y previsiblemente sera deficiente.
-- Es un modelo de embeddings, no generativo: no puede responder preguntas, razonar ni ejecutar tool calling. Usarlo como generador produciria salidas sin sentido.
-- Riesgo de sesgo heredado del corpus de entrenamiento (AllNLI, MS MARCO, NQ, SQuAD, TriviaQA, Quora), dominado por texto en ingles de dominio general y enciclopedico; puede infrarrepresentar jerga tecnica de nicho o dominios especializados.
-- Riesgo de falsos positivos en similitud: frases con alto solapamiento lexico pero significado distinto pueden obtener puntuaciones altas; conviene calibrar umbrales por dominio.
-- La ventana de 32.768 tokens es nominal; la calidad del embedding con mean pooling puede degradarse en entradas muy largas sin evaluacion publicada al respecto.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion; no impone restricciones adicionales, pero el autor no ofrece garantias.
-- El modelo tiene muy poca traccion (2 descargas, 0 likes en el momento de la consulta) y no se han publicado evaluaciones independientes; validar en el dominio propio antes de produccion.
-- Requiere trust_remote_code=True para cargar el codigo personalizado, lo que implica revisar el codigo del repositorio antes de desplegarlo en entornos sensibles.
-- flash-attn >= 2.7.3 es necesario solo para la ruta optimizada; sin el, la inferencia funciona pero con mayor consumo de memoria en contextos largos.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta evaluado y probablemente sea deficiente.
+- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de sesgos heredados de los datos de entrenamiento (AllNLI, MS MARCO, Quora, NQ, SQuAD, TriviaQA), con posible infrarrepresentacion de dominios especializados o variedades no estandar del ingles.
+- La recuperacion densa puede fallar en dominios muy alejados de los datos de entrenamiento (juridico, biomedico, codigo); se recomienda evaluar en el dominio objetivo antes de produccion.
+- El contexto maximo es de 32.768 tokens, pero el mean pooling sobre secuencias muy largas puede diluir la senal semantica; conviene validar el chunking.
+- Requiere trust_remote_code=True y flash-attn para el maximo rendimiento; sin flash-attention la inferencia es mas lenta y consume mas memoria.
+- Licencia MIT: permite uso comercial, pero no se ofrece garantia ni soporte oficial; el modelo tiene pocas descargas (68) y 0 likes, lo que indica baja validacion por la comunidad.
+- No se han publicado datos de cuantizacion oficiales; las estimaciones de VRAM son aproximadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iamtatsuki05/Sentence-Qwen2.5-Bi-EN-0.5B
-- Modelo base (PT): https://huggingface.co/iamtatsuki05/Sentence-Qwen2.5-Bi-EN-0.5B-PT
+- Hugging Face: https://huggingface.co/iamtatsuki05/Sentence-Qwen2.5-Bi-EN-0.5B
+- Checkpoint base: https://huggingface.co/iamtatsuki05/Sentence-Qwen2.5-Bi-EN-0.5B-PT
 - Coleccion MIREI: https://huggingface.co/collections/iamtatsuki05/mirei
-- Repositorio GitHub: https://github.com/iamtatsuki05/MIREI
+- GitHub: https://github.com/iamtatsuki05/MIREI
+- Paper arXiv: https://arxiv.org/abs/2611.41554
 - Dataset de entrenamiento: https://huggingface.co/datasets/sentence-transformers/embedding-training-data
-- Variante ModernBERT: https://huggingface.co/iamtatsuki05/Sentence-ModernBERT-EN-0.5B
-- Variante Llama: https://huggingface.co/iamtatsuki05/Sentence-Llama-Bi-EN-0.5B
-- Variante Sarashina: https://huggingface.co/iamtatsuki05/Sentence-Sarashina-Bi-EN-0.5B
-- Variante Mistral: https://huggingface.co/iamtatsuki05/Sentence-Mistral-Bi-EN-0.5B
-- Variante Qwen2.5 Scratch: https://huggingface.co/iamtatsuki05/Sentence-Qwen2.5-Scratch-Bi-EN-0.5B
-- Variante InstructLM: https://huggingface.co/iamtatsuki05/Sentence-InstructLM-Bi-EN-0.5B
+- Modelo comparable (InstructLM): https://huggingface.co/iamtatsuki05/Sentence-InstructLM-Bi-EN-0.5B
+- Modelo comparable (ModernBERT): https://huggingface.co/iamtatsuki05/Sentence-ModernBERT-EN-0.5B
+- Modelo comparable (Sarashina): https://huggingface.co/iamtatsuki05/Sentence-Sarashina-Bi-EN-0.5B
 - Licencia MIT: https://opensource.org/license/mit/
-- Paper de referencia (NLP2026): no disponible como enlace directo; cita en la model card como "同一条件下における Encoder/Decoder アーキテクチャによる文埋め込みの性能分析", Okada y Sugimoto, Actas de NLP2026.

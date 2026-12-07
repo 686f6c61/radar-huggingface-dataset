@@ -2,87 +2,86 @@
 
 ## Resumen
 
-GeoPres projection es un artefacto de reduccion de dimensionalidad publicado por el usuario kkalyfo. No es un modelo de lenguaje ni un encoder de texto autonomo: es un mapa lineal `W` de dimensiones 2 x 768 entrenado con la libreria GeoPres para proyectar embeddings de `sentence-transformers/all-mpnet-base-v2` (768 dimensiones) a un espacio bidimensional preservando las distancias euclideas por pares entre ellos. El backbone original queda congelado y no se incluye en el repositorio; el artefacto publicado es unicamente la matriz de proyeccion.
+GeoPres projection es un artefacto de reduccion de dimensionalidad publicado por el usuario kkalyfo (Konstantinos Kalyfommatos) bajo el identificador `kkalyfo/geopres-all-mpnet-base-v2-2`. No es un modelo de lenguaje en sentido estricto, sino un mapa lineal `W` de dimensiones 2 x 768 entrenado con la libreria GeoPres para proyectar embeddings del modelo `sentence-transformers/all-mpnet-base-v2` a un espacio bidimensional preservando las distancias euclideas por pares. El backbone original esta congelado y no se incluye en el repositorio, que ocupa 0.0 GB y contiene unicamente los pesos de la proyeccion.
 
-El problema que resuelve es concreto: cuando se dispone de embeddings de alta dimension y se quiere una representacion en 2D para visualizacion (por ejemplo, scatter plots de clusters semanticos), las tecnicas clasicas como PCA o t-SNE no respetan de forma explicita la estructura de distancias del espacio original. GeoPres entrena una proyeccion lineal que minimiza la distorsion de esas distancias, y este repositorio ofrece el caso extremo de 2 dimensiones.
+El problema que resuelve es la visualizacion y el analisis exploratorio de espacios de embeddings de 768 dimensiones, donde tecnicas como t-SNE o UMAP requieren recalcular la proyeccion para cada nuevo lote de datos. Al tratarse de una transformacion lineal fija, la inferencia se reduce a una unica multiplicacion de matrices, lo que permite proyectar embeddings ya calculados sin volver a ejecutar el encoder.
 
-La relevancia practica esta acotada: el propio autor advierte en la model card que en 2D la retencion en MTEB cae al 35-38 % respecto al modelo completo, por lo que el uso previsto es la visualizacion y no la recuperacion semantica ni el ranking. El repositorio tiene 0 descargas y 0 likes, un tamano de 0.0 GB (solo la matriz) y fue creado el 23 de noviembre de 2026.
+El artefacto se asocia al paper "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027) y esta pensado para flujos de trabajo donde los embeddings se generan en un servicio externo (TEI, una base de datos vectorial, un job por lotes) y solo se necesita la proyeccion posterior. Su relevancia es acotada: es un caso extremo de reduccion (2 dimensiones) que el propio autor documenta como perdida severa de calidad semantica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mapa lineal (matriz de proyeccion) de 2 x 768 sobre embeddings de all-mpnet-base-v2 |
-| Parametros totales | 1536 (matriz 2 x 768); el backbone MPNet no se incluye |
+| Arquitectura | Mapa lineal (matriz de proyeccion 2 x 768) sobre embeddings congelados de all-mpnet-base-v2 |
+| Parametros totales | 1.536 (matriz W de 2 x 768); backbone no incluido en el repo |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende del backbone, no del proyector) |
+| Longitud de contexto | no disponible (hereda la del backbone all-mpnet-base-v2, 384 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (heredados del backbone all-mpnet-base-v2, no declarados) |
+| Idiomas soportados | no disponible (limitado por el backbone all-mpnet-base-v2, predominantemente ingles) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible en la informacion proporcionada (carga via `geopres.GeoPres.from_pretrained` y `geopres.Projection.from_pretrained`) |
+| Formato de pesos | no disponible (empaquetado para la libreria `geopres`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una transformacion lineal `W` que mapea un vector de 768 dimensiones a 2 dimensiones. Se entrena con GeoPres, una libreria del mismo autor, cuyo objetivo es preservar las distancias euclideas por pares del espacio de embeddings original tras la reduccion. El backbone `sentence-transformers/all-mpnet-base-v2` permanece congelado: la inferencia consiste en una unica multiplicacion de matrices, sin pasar por la red neuronal.
+La pieza entrenada es una matriz `W` de 2 x 768 que actua como proyeccion lineal post-hoc sobre los embeddings de 768 dimensiones producidos por `sentence-transformers/all-mpnet-base-v2`. El backbone es un transformer MPNet de 12 capas y 109 millones de parametros, pero permanece congelado y no forma parte del repositorio: solo se distribuye la matriz de proyeccion.
 
-La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si hubo optimizacion adicional mas alla del ajuste de la proyeccion. La referencia metodologica es el paper "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027), que describe el enfoque de reduccion post-hoc. El autor indica que la entrada debe ser embeddings de all-mpnet-base-v2 calculados con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento, lo que implica que el proyector no es transferible a embeddings de otros encoders.
+El criterio de entrenamiento es la preservacion de distancias euclideas por pares entre los embeddings originales y los proyectados, segun la metodologia GeoPres descrita en el paper asociado (EACL 2027). No se documentan en la model card el numero de pares de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de regularizacion o validacion cruzada. Tampoco se especifica el proceso de optimizacion (funcion de perdida exacta, optimizador, epochs). El requisito critico es que los embeddings de entrada se calculen con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento.
 
 ## Capacidades
 
-- Proyeccion de embeddings de 768 a 2 dimensiones mediante una sola multiplicacion de matrices.
-- Preservacion de distancias euclideas por pares en el espacio reducido, segun el objetivo de entrenamiento de GeoPres.
-- Dos modos de uso: `GeoPres.from_pretrained(...).embed(["texto"])`, que codifica y proyecta, y `Projection.from_pretrained(...).project(embeddings)`, que solo proyecta embeddings ya calculados sin descargar el backbone.
-- No realiza generacion de texto, razonamiento, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No implementa agentes ni razonamiento multi-paso.
-- No declara capacidades multilingues propias; depende del backbone.
-- No dispone de modo thinking, vision ni audio.
+- Proyeccion de embeddings de 768 a 2 dimensiones mediante una unica multiplicacion de matrices.
+- Preservacion aproximada de distancias euclideas por pares en el espacio reducido.
+- Proyeccion de embeddings preexistentes sin necesidad de descargar ni ejecutar el backbone (`Projection.project`).
+- Codificacion de texto y reduccion en un solo paso cuando se usa la clase `GeoPres` (descarga el backbone).
+- Integracion con la libreria `geopres` (PyPI) y con embeddings generados por TEI, bases de datos vectoriales o jobs por lotes.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Visualizacion de clusters semanticos: proyectar un corpus de embeddings all-mpnet-base-v2 a 2D y representarlo en un scatter plot para inspeccionar la separacion entre topicos, ya que el ajuste de GeoPres prioriza preservar las distancias relativas entre puntos.
-- Diagnostico de calidad del corpus: comparar la estructura 2D de embeddings de distintos lotes o periodos para detectar desplazamientos en la distribucion de los textos antes de indexarlos en un sistema de recuperacion.
-- Exploracion interactiva de un indice vectorial: usar la proyeccion como vista de bajo coste (una multiplicacion de matrices) para navegar por un conjunto de embeddings ya almacenados en una base vectorial, sin recalcular el encoder.
-- Demos y material docente: mostrar de forma tangible como se relacionan frases semanticamente proximas en un espacio de 768 dimensiones, con un coste computacional minimo.
-- Preprocesado para tecnicas de clustering sobre representaciones 2D: en pipelines donde se necesita una reduccion barata previa a un agrupamiento visual, aceptando la perdida de calidad documentada.
-- Validacion de pipelines de embeddings: comprobar que los embeddings de produccion (calculados en TEI o en un batch job) coinciden en estructura con los de entrenamiento, proyectandolos y verificando que las distancias se mantienen coherentes.
+- Visualizacion de clusters semanticos: proyectar un corpus de embeddings de 768 dimensiones a 2D para inspeccionar la separacion entre temas en un scatter plot, con la ventaja de que la proyeccion es fija y no requiere reajustar t-SNE o UMAP para cada nuevo lote.
+- Dashboard interactivo de similitud: calcular embeddings en un servicio TEI y aplicar `Projection.project` en el frontend o en un endpoint ligero para mostrar mapas 2D actualizados en tiempo real.
+- Deteccion de duplicados aproximados: usar la distancia euclidea en el espacio 2D como filtro rapido de candidatos antes de una comparacion mas costosa en 768 dimensiones.
+- Analisis exploratorio de bases de datos vectoriales: exportar embeddings almacenados y proyectarlos sin volver a ejecutar el encoder, aprovechando que el backbone no se descarga.
+- Docencia y divulgacion: ilustrar como se estructura un espacio de embeddings de sentence-transformers en dos dimensiones para explicar conceptos de similitud semantica.
+- Preprocesado para clustering ligero: reducir dimensionalidad antes de aplicar k-means o DBSCAN en entornos con recursos limitados, aceptando la perdida de calidad documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica aportada por el autor es que, en 2 dimensiones, la retencion en MTEB cae al 35-38 % del modelo completo (seccion 6 del paper citado).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente cuantifica la retencion en MTEB: en 2 dimensiones la retencion cae al 35-38 % del modelo completo (seccion 6 del paper). No se aportan cifras de MMLU, HumanEval, GSM8K ni de tareas de recuperacion o clasificacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula para el proyector (matriz de 2 x 768, 1536 parametros); el coste real lo determina el backbone all-mpnet-base-v2 (aproximadamente 420 MB en fp32).
-- GPU recomendadas: cualquier GPU consumer moderna sirve; el cuello de botella es el encoder, no la proyeccion.
-- Cabe en cualquier GPU consumer y tambien en CPU para el modo `Projection`, que solo aplica la matriz.
-- Opciones de despliegue: la libreria `geopres` es la via documentada; el modo `Projection` puede integrarse en pipelines existentes (TEI, bases vectoriales, batch jobs) sin descargar el backbone.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La proyeccion en si es una multiplicacion de matrices de coste despreciable frente a la codificacion.
+- VRAM estimada: inferior a 1 MB para la matriz de proyeccion; si se usa la clase `GeoPres` con codificacion, se suma la del backbone all-mpnet-base-v2 (aproximadamente 0.5 GB en FP32, 0.25 GB en FP16).
+- GPU recomendadas: ninguna en particular; la proyeccion es una multiplicacion de matrices que se ejecuta en CPU sin penalizacion apreciable.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: libreria `geopres` (PyPI), integracion en pipelines Python, servicio HTTP propio; no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
+- Latencia y throughput: no disponibles de forma oficial; al ser una multiplicacion 768 x 2, el coste dominante es el acceso a memoria y el transporte de los embeddings.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimension de salida | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| kkalyfo/geopres-all-mpnet-base-v2-2 | Proyeccion lineal post-hoc | 2 | 1536 (matriz) | no disponible | no disponible | Hugging Face, 0 descargas |
-| PCA sobre all-mpnet-base-v2 | Reduccion lineal clasica | configurable | sin parametros entrenados | no disponible | no disponible | implementacion estandar |
-| t-SNE / UMAP sobre all-mpnet-base-v2 | Reduccion no lineal | configurable (habitualmente 2) | sin parametros entrenados (UMAP aprende) | no disponible | no disponible | librerias estandar |
-| sentence-transformers/all-mpnet-base-v2 | Encoder completo | 768 | aproximadamente 109 M | no disponible | no disponible en la informacion | Hugging Face, ampliamente adoptado |
+| Modelo | Tipo | Dimension de salida | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kkalyfo/geopres-all-mpnet-base-v2-2 | Proyeccion lineal post-hoc | 2 | no disponible | no disponible | Hugging Face |
+| PCA sobre all-mpnet-base-v2 | Proyeccion lineal estadistica | configurable | no aplica | no aplica | scikit-learn |
+| UMAP sobre all-mpnet-base-v2 | Reduccion no lineal | configurable | no aplica | BSD-3 | umap-learn |
+| t-SNE sobre all-mpnet-base-v2 | Reduccion no lineal | configurable | no aplica | BSD-3 | scikit-learn |
 
-La diferencia frente a PCA, t-SNE o UMAP es que GeoPres entrena la proyeccion con un objetivo explicito de preservacion de distancias por pares, mientras que las alternativas optimizan varianza explicada o estructura local de vecindad. No hay datos publicados que permitan comparar la retencion MTEB de este artefacto con esas alternativas en este repositorio.
+La diferencia principal frente a PCA, UMAP y t-SNE es que GeoPres fija la proyeccion en el momento del entrenamiento: no requiere reajustar el algoritmo para datos nuevos y se aplica con una sola multiplicacion. Como contrapartida, PCA, UMAP y t-SNE permiten elegir el numero de dimensiones de salida, mientras que este artefacto esta fijado a 2.
 
 ## Limitaciones y advertencias
 
-- La retencion en MTEB en 2 dimensiones es del 35-38 % del modelo completo, segun el propio autor; no es apto para recuperacion semantica, ranking ni clasificacion en produccion.
-- Solo acepta embeddings de `sentence-transformers/all-mpnet-base-v2` calculados con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento; con otros encoders la proyeccion carece de validez.
-- El backbone no esta incluido en el repositorio; el modo `embed` requiere descargarlo por separado.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en noviembre de 2026, sin senales de adopcion ni mantenimiento.
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; conviene contactar con el autor antes de cualquier uso en produccion.
-- No se declaran sesgos, idiomas soportados ni evaluaciones de robustez; cualquier sesgo del backbone se hereda en la proyeccion.
-- El caso de 2 dimensiones es un extremo incluido para visualizacion; el autor remite al paper para el analisis de la perdida de calidad.
+- La retencion en MTEB cae al 35-38 % del modelo completo, segun el propio autor; no es adecuada para tareas de recuperacion, clasificacion o similitud de produccion.
+- Solo acepta embeddings de `sentence-transformers/all-mpnet-base-v2` calculados con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento; cualquier otra configuracion invalida la proyeccion.
+- La licencia no esta declarada en la model card, lo que impide confirmar si el uso comercial esta permitido.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion porque el artefacto no genera texto; los sesgos heredados del backbone no se abordan en la documentacion.
+- El repositorio no incluye el backbone, por lo que la clase `GeoPres` requiere descargar `all-mpnet-base-v2` por separado.
+- El numero de descargas (62) y la ausencia de likes indican una validacion comunitaria muy limitada.
+- No hay informacion sobre cuantizacion ni formatos alternativos de pesos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kkalyfo/geopres-all-mpnet-base-v2-2
-- Repositorio de la libreria GeoPres: https://github.com/konstantinoskalyfommatos/geopres
-- Paper "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027): https://openreview.net/forum?id=vAWo3CIzqp
+- Hugging Face: https://huggingface.co/kkalyfo/geopres-all-mpnet-base-v2-2
 - Backbone: https://huggingface.co/sentence-transformers/all-mpnet-base-v2
+- Paper: https://openreview.net/forum?id=vAWo3CIzqp
+- Codigo: https://github.com/konstantinoskalyfommatos/geopres
+- Paquete PyPI: https://pypi.org/project/geopres/

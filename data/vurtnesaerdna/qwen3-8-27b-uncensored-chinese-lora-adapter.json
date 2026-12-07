@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?sort=modified&search=lora",
-      "snippet": "RunningHubAI/rh-new-version-of-seedance-2.0-lora. Updated in about 3 hours · vurtnesaerdna/Qwen3.8-27B-Uncensored-Chinese-LoRa-adapter. Updated in about 3 hours ..."
-    },
-    {
-      "title": "Text Generation Models - Hugging Face",
-      "url": "https://huggingface.co/models?pipeline_tag=text-generation&p=1&sort=created",
-      "snippet": "antonyamal071/crisisgraph-qwen3-4b-triage-lora-v3. Text Generation ... vurtnesaerdna/Qwen3.8-27B-Uncensored-Chinese. Text Generation • 28B • Updated ..."
-    }
-  ]
+  "sources": []
 }

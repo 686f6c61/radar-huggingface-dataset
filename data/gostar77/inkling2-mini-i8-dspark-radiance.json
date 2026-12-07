@@ -5,7 +5,7 @@
   "author": "gostar77",
   "url": "https://huggingface.co/gostar77/inkling2-mini-i8-dspark-radiance",
   "created_at": "2026-11-22T02:50:59.000Z",
-  "updated_at": "2026-11-22T04:48:35.000Z",
+  "updated_at": "2026-12-06T19:48:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

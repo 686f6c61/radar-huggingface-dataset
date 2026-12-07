@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "tobiwiecz/cvp-vlm-ivon",
+  "slug": "tobiwiecz-cvp-vlm-ivon",
+  "author": "tobiwiecz",
+  "url": "https://huggingface.co/tobiwiecz/cvp-vlm-ivon",
+  "created_at": "2026-12-07T08:33:13.000Z",
+  "updated_at": "2026-12-07T09:14:39.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bayesian-deep-learning",
+    "uncertainty",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11843797327,
+  "storage_human": "11.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Laya Indonesian Online-Gambling Promotion Detector es un modelo de clasificación de texto afinado a partir de `convaiinnovations/laya-multilingual`, un encoder multilingüe basado en `jhu-clsp/mmBERT-base`. Lo desarrolla el usuario `cacadosman` y su tarea concreta es detectar comentarios de YouTube y mensajes de donación de Saweria en indonesio y javanés que promocionan el juego online ilegal, conocido localmente como `JUDOL`. No es un modelo generativo: devuelve una decisión binaria (`JUDOL` o `NON_JUDOL`) con probabilidades en un único forward pass.
+Laya Indonesian Online-Gambling Promotion Detector es un checkpoint afinado de `convaiinnovations/laya-multilingual`, un modelo de la familia Laya ("system-one") construido sobre el encoder `jhu-clsp/mmBERT-base`. Lo desarrolla el usuario cacadosman y su tarea es binaria: clasificar comentarios de YouTube y mensajes de donacion de Saweria en indonesio y javanes como `JUDOL` (promocion de juego online, apuestas o sitios de slots) o `NON_JUDOL` (chat ordinario, discusion neutral, criticas al juego, peticiones de moderacion o menciones de marca sin intencion promocional).
 
-El modelo resuelve un problema de moderación muy específico del ecosistema digital indonesio: el spam de promoción de casinos y sitios de apuestas en directos y chats de donación. A diferencia de un filtro por palabras clave, clasifica la intención completa del comentario, de modo que una mención aislada de términos como `slot`, `gacor` o `freebet` no basta para etiquetarlo como promoción. Esto reduce falsos positivos en conversaciones normales, quejas o peticiones de moderación.
+No es un modelo generativo: devuelve una etiqueta y sus probabilidades en un unico forward pass. Con 321.908.998 parametros y una ventana de 512 tokens, esta pensado como herramienta de moderacion de contenido para plataformas de streaming y donaciones en Indonesia, donde el spam de "judol" (judi online) es un problema recurrente en directos y chats.
 
-Con 321.908.998 parámetros y un repositorio de 0,7 GB, es un modelo compacto pensado para despliegue en producción con baja latencia. Su relevancia actual radica en que ofrece una alternativa ligera y de licencia Apache-2.0 frente a soluciones propietarias de moderación, con métricas publicadas sobre un benchmark externo y un mecanismo opcional de guardas deterministas para reducir falsos positivos en producción.
+Su relevancia practica esta en la politica de clasificacion por intencion: no basta con detectar palabras clave como `slot`, `gacor`, `jackpot`, `judi` o `freebet`, sino que se evalua el conjunto del comentario, lo que reduce falsos positivos frente a filtros lexicos. La licencia Apache-2.0 facilita su integracion en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (base `jhu-clsp/mmBERT-base` vía `convaiinnovations/laya-multilingual`) |
-| Parámetros totales | 321.908.998 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud máxima de entrenamiento) |
-| Tipos de cuantización | no disponible (el repo contiene safetensors; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | indonesio (`id`), javanés (`jv`) |
+| Arquitectura | Transformer encoder (mmBERT-base) con cabeza de clasificacion, familia Laya |
+| Parametros totales | 321.908.998 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (max length de entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | indonesio (id), javanes (jv) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `convaiinnovations/laya-multilingual`, cuyo encoder es `jhu-clsp/mmBERT-base`. Sobre esa base se añade una cabeza de clasificación binaria para la tarea `judol_detection`, que devuelve la etiqueta `JUDOL` o `NON_JUDOL` junto con sus probabilidades. El checkpoint subido corresponde a la versión "V8 data-only", es decir, los pesos afinados sin la capa de guardas deterministas que el autor ofrece por separado.
+El modelo parte de `convaiinnovations/laya-multilingual`, que envuelve el encoder `jhu-clsp/mmBERT-base`. Sobre ese encoder se anade una cabeza de clasificacion para la pregunta `judol_detection`, con dos opciones (`JUDOL` y `NON_JUDOL`). El modelo espera texto plano; el autor advierte de que no debe envolverse la entrada en un diccionario JSON como `{"body": text}`, porque Laya serializa los estados como JSON y eso altera la distribucion de entrada.
 
-El entrenamiento se realizó con 4.598 filas sintéticas en indonesio y javanés, balanceadas 2.299 / 2.299, durante 2 épocas, con micro-batch 2 y acumulación de gradiente 8. Se usó un learning rate de `2.5e-5` para el encoder y `1e-4` para la cabeza, longitud máxima de 512 tokens y entropía cruzada suave (soft cross-entropy). No se emplearon filas de Kaggle para el entrenamiento; los datos externos se reservaron para evaluación y para evitar coincidencias exactas con el conjunto de entrenamiento. El autor advierte que el modelo se entrenó con datos sintéticos, por lo que puede sufrir deriva frente a datos reales.
+El entrenamiento uso 4.598 filas sinteticas en indonesio y javanes, balanceadas 2.299 / 2.299, con 2 epocas, micro-batch de 2, acumulacion de gradiente de 8, learning rate de `2.5e-5` para el encoder y `1e-4` para la cabeza, longitud maxima de 512 y entropia cruzada suave (soft cross-entropy). No se usaron filas de Kaggle para entrenar; los datos externos se reservaron solo para evaluacion y para evitar coincidencias exactas. No se documenta uso de RLHF ni DPO, algo coherente con un clasificador discriminativo.
 
 ## Capacidades
 
-- Clasificación binaria de texto: devuelve `JUDOL` o `NON_JUDOL` con probabilidades en un solo forward pass.
-- Detección de promoción explícita e indirecta de juego online: reclutamiento, referencias a sitios de apuestas o slots, ofertas de freebet o depósito, y mensajes de donantes/TTS que promocionan servicios de apuestas.
-- Distinción entre promoción y menciones neutras: no basta una palabra clave aislada; se clasifica la intención del comentario completo.
-- Manejo de comentarios de YouTube y mensajes de donación de Saweria en indonesio y javanés.
-- Entrada de texto plano: el modelo espera texto sin envolver en estructuras JSON; el autor advierte que serializar un diccionario altera la distribución de entrada.
-- Capa opcional de guardas deterministas (`apply_policy_guard.py`) que suprime falsos positivos en chat ordinario y quejas claras; solo puede convertir `JUDOL` en `NON_JUDOL`, nunca al contrario.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido: es un clasificador, no un modelo generativo.
+- Clasificacion binaria de texto en indonesio y javanes: `JUDOL` frente a `NON_JUDOL` con probabilidades por clase.
+- Deteccion de promocion explicita o indirecta de juego online: publicidad, reclutamiento, referidos a sitios de apuestas o slots, ofertas de freebet o deposito, y mensajes de donantes o TTS que promocionan servicios de apuestas.
+- Clasificacion por intencion del comentario completo, no por palabra clave aislada.
+- Distincion de casos negativos dificiles: noticias o discusiones sobre juego, declaraciones antitjuego, quejas por spam, peticiones de moderacion y menciones de marca sin intencion promocional.
+- Inferencia en un unico forward pass, sin generacion autoregresiva.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Moderación de chat en directo de YouTube: el modelo puede clasificar en tiempo real cada comentario entrante y marcar los que promocionan apuestas, con una latencia baja gracias a sus 321 millones de parámetros y a una sola pasada de inferencia.
-- Moderación de mensajes de donación en Saweria: permite filtrar mensajes de donantes que incluyen promociones de sitios de apuestas o referencias a slots, un vector habitual de spam en directos indonesios.
-- Pre-filtro en pipelines de moderación humana: el modelo actúa como primera capa que prioriza los comentarios sospechosos para revisión manual, reduciendo la carga de los moderadores sin automatizar el baneo.
-- Detección de campañas de spam coordinado: al clasificar grandes volúmenes de comentarios, permite identificar patrones de promoción repetidos y generar listas de cuentas o términos para revisión.
-- Análisis de toxicidad y spam en comunidades de gaming: útil para equipos de confianza y seguridad que necesitan cuantificar la prevalencia de promoción de juego en sus plataformas.
-- Investigación sobre moderación en lenguas de bajos recursos: el modelo sirve como referencia para estudiar la detección de spam en indonesio y javanés, idiomas con pocos recursos anotados.
-- Integración en sistemas de comentarios propios: cualquier plataforma indonesia con sección de comentarios puede usar el modelo como servicio de clasificación vía `transformers` o endpoints compatibles.
+- Moderacion de chat en directo de YouTube: el modelo puede puntuar cada comentario entrante y marcar como `JUDOL` los que promocionan sitios de apuestas, con la ventana de 512 tokens suficiente para comentarios cortos tipicos de live chat.
+- Filtrado de mensajes de donacion en Saweria: permite separar donaciones neutrales de mensajes TTS que insertan publicidad de slots o freebets, un vector habitual de spam en directos indonesios.
+- Cola de revision asistida por humanos: dado su alto recall en la sonda externa, se puede usar como primera capa que envia candidatos a moderadores humanos en lugar de banear automaticamente.
+- Analitica de spam en comunidades: procesar historicos de comentarios para medir la prevalencia de promocion de juego por canal, horario o streamer.
+- Filtro previo a sistemas de recomendacion o indexacion de comentarios: descartar contenido promocional antes de almacenarlo o mostrarlo en widgets publicos.
+- Investigacion sobre discurso de juego online en Indonesia y Java: clasificar corpus de comentarios para estudiar tacticas de promocion (freebet, deposito, referidos) y su evolucion.
+- Enrutado en pipelines de moderacion multilingue: como componente especifico para `id`/`jv` dentro de un sistema mas amplio que cubra otros idiomas con otros modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card.
+Resultados publicados en la model card:
 
-| Split / benchmark | Accuracy | Macro-F1 | Precision JUDOL | Recall JUDOL |
+| Split / benchmark | Accuracy | Macro-F1 / F1 | Precision (JUDOL) | Recall (JUDOL) |
 |---|---:|---:|---:|---:|
-| Validación sintética | 99,71% | 99,71% | 99,42% | 100,00% |
-| Test sintético | 99,33% | 99,33% | 98,68% | 100,00% |
+| Validacion (sintetico held-out) | 99,71% | 99,71% (macro-F1) | 99,42% | 100,00% |
+| Test (sintetico held-out) | 99,33% | 99,33% (macro-F1) | 98,68% | 100,00% |
+| Externo `yaemico/deteksi-judi-online` (2.695 filas) | 99,37% | 79,01% (F1) | 65,31% | 100,00% |
 
-Benchmark externo `yaemico/deteksi-judi-online` (2.695 filas deduplicadas, con cuatro comentarios corregidos a `NON_JUDOL` según la política del modelo):
-
-| Pipeline | Accuracy | Precision | Recall | F1 | FP | FN |
-|---|---:|---:|---:|---:|---:|---:|
-| V8 data-only | 99,37% | 65,31% | 100,00% | 79,01% | 17 | 0 |
-| V8 + guarda opcional | 99,81% | 86,49% | 100,00% | 92,75% | 5 | 0 |
-
-Sonda de recall: de los 36 positivos externos únicos excluidos del entrenamiento, el modelo detecta 30/30 ejemplos genuinamente promocionales (100% de recall según la política); los cuatro restantes son quejas, peticiones de moderación o menciones de marca sin intención promocional que la política etiqueta como `NON_JUDOL`. En los 24 comentarios de chat ordinario del benchmark, con la guarda se obtienen 0/24 falsos positivos; sin ella, 2/24.
+En el benchmark externo se registran 17 falsos positivos y 0 falsos negativos. Los 24 comentarios de chat ordinario del benchmark son todos `NON_JUDOL`, con 2/24 falsos positivos. En la sonda de recall, los 36 positivos externos unicos quedaron excluidos del entrenamiento y el modelo detecta 30/30 ejemplos promocionales genuinos (100% de recall segun la politica); los 4 restantes son quejas, peticiones de moderacion o menciones de marca que la politica etiqueta como `NON_JUDOL`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 1,3 GB para los pesos (321,9 M de parámetros); en fp16 aproximadamente 0,65 GB. La memoria real depende del batch y de la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en fp16 con batches pequeños; una RTX 3060, RTX 4060 o superior es suficiente.
-- Cabe en GPU de consumo: sí, en modelos como RTX 3050, RTX 3060, RTX 4060, RTX 4090, así como en Apple Silicon y en CPU para volúmenes moderados.
-- Opciones de despliegue: `transformers` con PyTorch, `laya` (librería indicada en la model card), y endpoints compatibles con Hugging Face. No se documentan variantes GGUF para llama.cpp u Ollama, ni integración con vLLM o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo y la longitud máxima de 512 tokens, se espera una latencia de milisegundos por lote en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: con 321,9 millones de parametros, en fp32 ocupa aproximadamente 1,3 GB de pesos; en fp16/bf16 alrededor de 0,65 GB; en int8 en torno a 0,32 GB. El repo pesa 0,7 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre es suficiente; una RTX 3060, RTX 4060 o superior cubre el caso con holgura. Para lotes grandes, A100 o H100 no son necesarias pero permiten mayor throughput.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna, e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: transformers con la libreria `laya` (segun el quickstart del autor), y en general cualquier runtime compatible con safetensors y arquitectura de encoder tipo BERT (por ejemplo, ONNX Runtime o TGI con soporte de clasificacion). No se documenta soporte explicito para llama.cpp, Ollama o vLLM.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un encoder de 512 tokens, la latencia por muestra deberia ser baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con alternativas equivalentes en la información proporcionada. Como referencia estructural, el modelo se apoya en `jhu-clsp/mmBERT-base` y en `convaiinnovations/laya-multilingual`, ambos encoders multilingües de tamaño base; sin embargo, no se conocen modelos de clasificación de promoción de juego en indonesio/javanés con métricas comparables en esta ficha.
+No se dispone de datos de rendimiento de alternativas en la informacion proporcionada. Comparativa estructural:
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Laya ID Online-Gambling Judol (este) | 321,9 M | 512 | Clasificación binaria judol | Apache-2.0 | Hugging Face |
-| `convaiinnovations/laya-multilingual` (base) | no disponible | no disponible | Modelo base multilingüe | Apache-2.0 | Hugging Face |
-| `jhu-clsp/mmBERT-base` (encoder subyacente) | no disponible | no disponible | Encoder multilingüe | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cacadosman/laya-id-online-gambling-judol-promotion | 321,9 M | 512 tokens | Clasificacion binaria judol en id/jv | Apache-2.0 | Hugging Face |
+| convaiinnovations/laya-multilingual (base) | no disponible | no disponible | Modelo base multilingue de la familia Laya | Apache-2.0 | Hugging Face |
+| jhu-clsp/mmBERT-base (encoder subyacente) | no disponible | no disponible | Encoder multilingue | no disponible | Hugging Face |
+
+No hay benchmarks comparativos publicados frente a otros clasificadores de spam de juego en indonesio.
 
 ## Limitaciones y advertencias
 
-- Entrenado con datos sintéticos: el autor advierte de posible deriva frente a datos reales de producción.
-- Diseñado para comentarios cortos en indonesio y javanés; su rendimiento fuera de esos idiomas o en textos largos no está validado.
-- El benchmark externo contiene ruido de etiquetas; algunos falsos positivos restantes parecen promocionales pero están etiquetados como `NON_JUDOL`.
-- No debe usarse para banear o borrar comentarios de forma autónoma: el autor lo plantea como apoyo a la moderación humana.
-- La guarda opcional está ajustada para chat ordinario y quejas claras; no es un motor genérico de políticas de contenido.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas en casos límite o de sarcasmo.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de la licencia del modelo base y del encoder subyacente.
-- Solo 15 descargas y 0 likes en el momento de la ficha: ecosistema de validación todavía muy limitado.
+- Entrenado con datos sinteticos: el autor advierte de posible deriva (drift) en datos reales.
+- Pensado para comentarios cortos en indonesio y javanes; su rendimiento fuera de ese dominio o en textos largos no esta validado.
+- El benchmark externo tiene ruido de etiquetas; algunos falsos positivos restantes parecen promocionales pero estan etiquetados como `NON_JUDOL`.
+- Precision baja en el benchmark externo (65,31%) pese al recall del 100%: el modelo tiende a sobremarcar, por lo que no debe usarse para banear o borrar comentarios de forma autonoma, solo como apoyo a moderacion humana.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificacion erronea en casos ambiguos o con sarcasmo.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del encoder subyacente.
+- La entrada debe ser texto plano; envolverla en JSON altera la distribucion y degrada la prediccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cacadosman/laya-id-online-gambling-judol-promotion
+- Hugging Face: https://huggingface.co/cacadosman/laya-id-online-gambling-judol-promotion
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
 - Encoder subyacente: https://huggingface.co/jhu-clsp/mmBERT-base
 - Benchmark externo: https://huggingface.co/datasets/yaemico/deteksi-judi-online

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "RhoCassiopeiae/SeedVR2-3B-Chromastering",
+  "slug": "rhocassiopeiae-seedvr2-3b-chromastering",
+  "author": "RhoCassiopeiae",
+  "url": "https://huggingface.co/RhoCassiopeiae/SeedVR2-3B-Chromastering",
+  "created_at": "2026-12-07T11:11:17.000Z",
+  "updated_at": "2026-12-07T11:16:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3392101088,
+  "parameters_human": "3.39B",
+  "storage_bytes": 13767577760,
+  "storage_human": "13.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

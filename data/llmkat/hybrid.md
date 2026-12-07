@@ -2,84 +2,76 @@
 
 ## Resumen
 
-`llmkat/hybrid` es un checkpoint construido manualmente por el usuario llmkat sobre la arquitectura Qwen3.5, compuesto por dos capas Gated DeltaNet (atención lineal recurrente) y una capa de atención con compuerta. No es un modelo de lenguaje entrenado para generar texto útil: es un fixture de pruebas diseñado para verificar el correcto funcionamiento de motores de servicio de LLM (vLLM, SGLang, etc.), en particular la gestión de caché de estado recurrente y de bloques KV.
+llmkat/hybrid es un checkpoint construido a mano por el autor llmkat (usuario de Hugging Face) cuyo propósito no es generar lenguaje, sino servir como fixture de pruebas para motores de inferencia LLM. Concretamente, reproduce la arquitectura Qwen3.5 (dos capas Gated DeltaNet y una capa de atención con compuertas) y está diseñado para que su salida greedy sea conocida en forma cerrada: el modelo se limita a seguir un "pointer chase" sobre el prompt, de modo que cada token correcto se puede verificar contra una respuesta precalculada.
 
-Su propiedad distintiva es que la salida greedy (argmax) es conocida en forma cerrada: el modelo se limita a seguir una cadena de punteros sobre el propio prompt, de modo que cada token correcto puede compararse contra una respuesta precalculada. Según el autor, cada token correcto gana por unos 39 nats, lo que significa que un token erróneo indica un fallo real del motor (lectura de bloque KV o estado recurrente incorrecto) y no una diferencia de redondeo.
+El modelo tiene 58.015.616 parámetros totales (unos 58 millones) y un tamaño de repositorio de 0,1 GB, lo que lo convierte en un artefacto ligero y rápido de cargar. Su interés radica en que permite validar aspectos del servidor que normalmente son difíciles de comprobar de forma determinista: la correcta lectura de bloques de caché KV, la gestión del estado recurrente (recurrent-state caching) y la decodificación especulativa con un modelo draft.
 
-Con 58.015.616 parámetros y un repositorio de 0,1 GB, es un artefacto ligero orientado a ingeniería de infraestructura y CI de motores de inferencia, no a aplicaciones de NLP. Es relevante para equipos que desarrollan o mantienen servidores de inferencia que necesitan validar caché de prefijos, caché de estado recurrente y decodificación token a token de forma determinista.
+Es, por tanto, una herramienta de ingeniería para equipos que desarrollan o mantienen motores como vLLM o SGLang, no un modelo de propósito general. Se distribuye bajo licencia MIT y con la etiqueta de librería transformers, con soporte declarado para vLLM y SGLang.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (tag `qwen3_5_text`): 2 capas Gated DeltaNet + 1 capa de atención con compuerta |
-| Parametros totales | 58.015.616 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Híbrida tipo Qwen3.5: 2 capas Gated DeltaNet + 1 capa de atención con compuertas |
+| Parámetros totales | 58.015.616 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura híbrida dentro de la familia Qwen3.5: dos capas Gated DeltaNet, un mecanismo de atención lineal con estado recurrente, seguidas de una capa de atención con compuerta. Esta combinación es precisamente lo que permite probar dos rutas de caché distintas en un mismo motor: el estado recurrente de las capas DeltaNet y los bloques KV de la capa de atención.
+La arquitectura es una reproducción a pequeña escala del diseño Qwen3.5, que combina capas Gated DeltaNet (un mecanismo de estado recurrente lineal con compuertas) con una capa de atención con compuertas. El modelo no ha sido entrenado en el sentido convencional: los pesos se construyen a mano para que la salida greedy sea determinista y verificable. Los registros de la pointer chase viven en el estado recurrente, lo que permite comprobar que el motor de inferencia gestiona correctamente dicho estado además de la caché KV clásica.
 
-No hay información sobre entrenamiento: el autor describe el checkpoint como "hand-built" (construido a mano) y como un fixture de pruebas, no como un modelo entrenado con datos. No se documentan número de tokens, composición del dataset ni etapas de RLHF/DPO. La innovación relevante no está en el aprendizaje sino en el diseño verificable: la salida greedy está definida en forma cerrada mediante una cadena de punteros sobre el prompt, con un margen de aproximadamente 39 nats entre el token correcto y el siguiente, lo que hace la comprobación robusta frente a errores numéricos.
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, porque el modelo no se entrena con esos procedimientos. La innovación técnica relevante es su utilidad como oráculo: cada token correcto gana por unos 39 nats, de modo que un token erróneo indica un fallo del motor (lectura de bloque KV incorrecta o estado recurrente mal gestionado) y no una diferencia de redondeo.
 
 ## Capacidades
 
-- No genera lenguaje natural de forma útil: su comportamiento es seguir una cadena de punteros sobre el prompt.
-- Salida greedy determinista y verificable contra una respuesta conocida.
-- Verificación de caché de estado recurrente (capas Gated DeltaNet).
-- Verificación de caché de prefijos y de bloques KV (capa de atención con compuerta).
-- Compatible con motores de servicio como vLLM (con `--enable-prefix-caching`) y SGLang, según los tags del repositorio.
-- Integración con `transformers` y con endpoints compatibles (`endpoints_compatible`).
-- No dispone de tool calling, capacidades de agente, visión, audio ni multilingüismo documentados.
+- Verificación determinista de motores de inferencia: la salida greedy es conocida en forma cerrada y se puede comparar token a token.
+- Comprobación de caché KV: valida que el servidor lee el bloque correcto de la caché.
+- Comprobación de estado recurrente (recurrent-state caching): los registros de la pointer chase residen en el estado recurrente.
+- Compatibilidad con decodificación especulativa: se puede servir junto a llmkat/qwen3.5-draft con num_speculative_tokens.
+- Compatible con vLLM y SGLang, incluyendo la flag --enable-prefix-caching.
+- No soporta generación de lenguaje natural, tool calling, agentes, visión, audio ni capacidades multilingües; su comportamiento se limita a seguir un puntero sobre el prompt.
 
 ## Casos de uso
 
-- Validación de caché de prefijos en vLLM: servir el modelo con `--enable-prefix-caching` y comprobar cada token con `check.py`; un fallo indica que el motor reutilizó un bloque KV incorrecto.
-- Pruebas de caché de estado recurrente: al residir los registros en el estado recurrente de las capas DeltaNet, el fixture detecta si el motor reinicia o corrompe dicho estado entre peticiones.
-- CI de motores de inferencia: ejecutar `check.py` con varias pasadas (`--passes 2`) contra un servidor recién compilado para detectar regresiones en decodificación antes de desplegar.
-- Comparación entre motores: servir el mismo checkpoint en vLLM y SGLang y contrastar que ambos producen la secuencia conocida, aislando diferencias de implementación.
-- Validación de endpoints compatibles con OpenAI: comprobar que un proxy o gateway no altera tokens ni rompe el estado de caché.
-- Pruebas de decodificación especulativa o de batching: verificar que técnicas de optimización no cambian la salida greedy esperada.
-- Diagnóstico de precisión numérica: el margen de 39 nats permite distinguir errores de implementación de diferencias de redondeo en kernels.
+- Validación de motores de serving en CI: ejecutar check.py contra un servidor vLLM o SGLang y comparar cada token con la respuesta conocida para detectar regresiones en la gestión de caché.
+- Pruebas de prefix caching: servir el modelo con --enable-prefix-caching y verificar que la reutilización de prefijos no altera la salida determinista.
+- Verificación de decodificación especulativa: arrancar el modelo con su draft (llmkat/qwen3.5-draft) y comprobar que la aceptación de tokens especulativos produce exactamente la misma secuencia que la decodificación normal.
+- Depuración de estado recurrente: usar la pointer chase para confirmar que el motor persiste y recupera correctamente el estado recurrente entre pasos.
+- Pruebas de integración de nuevas versiones de motores: comparar la salida antes y después de actualizar vLLM o SGLang para aislar fallos de lectura de bloques KV.
+- Validación de pipelines de cuantización o de cambios en el runtime: al ser un modelo de 58 M de parámetros, se puede desplegar rápidamente en entornos de test sin coste de GPU significativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El modelo no está pensado para evaluarse con MMLU, HumanEval ni GSM8K; su métrica de referencia es la coincidencia exacta token a token con la salida conocida, con un margen de aproximadamente 39 nats por token correcto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, unos 116 MB de pesos (58 M de parámetros); en FP32, unos 232 MB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquiera con suficiente memoria para el runtime del motor; una RTX 4090, A100 o H100 son válidas, pero el modelo no las aprovecha por tamaño.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~1 GB libre considerando overhead del motor.
-- Opciones de despliegue: vLLM (`vllm serve llmkat/hybrid --enable-prefix-caching`), SGLang y `transformers`; también puede ejecutarse en CPU para comprobaciones básicas.
-- Latencia y throughput: no disponibles; al ser un fixture de pruebas, el rendimiento relevante es la determinación de la salida, no la velocidad.
+- VRAM estimada: muy baja; con 58 M de parámetros y pesos en safetensors de 0,1 GB, la inferencia cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquier GPU con suficiente memoria para el runtime del motor (por ejemplo, RTX 4090, A100, H100); no requiere hardware de gama alta.
+- Cabe en GPU consumer: sí, en cualquier GPU moderna con al menos unos pocos GB de VRAM para el motor.
+- Opciones de despliegue: vLLM (con soporte de prefix caching y speculative decoding) y SGLang; también transformers por la etiqueta de librería.
+- Latencia y throughput: no disponibles; al ser un fixture de test, el objetivo es la corrección, no el rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| llmkat/hybrid | 58.015.616 | no disponible | Fixture de pruebas de motores de inferencia | MIT | Hugging Face |
-| Qwen3.5 (modelos oficiales) | no disponible | no disponible | Modelo de lenguaje de propósito general | no disponible | no disponible |
-| Otros fixtures de pruebas de motores | no disponible | no disponible | Validación de caché y decodificación | no disponible | no disponible |
-
-No se dispone de información sobre alternativas comparables en la misma categoría de fixtures de pruebas.
+No disponible. No se conocen en la información proporcionada otros fixtures de test comparables con la misma arquitectura híbrida y salida determinista.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe usarse para generación de texto, razonamiento, código ni atención al cliente.
-- No hay información sobre sesgos, alucinación o cobertura idiomática porque no ha sido entrenado con datos.
-- La longitud de contexto no está documentada; el comportamiento depende del prompt de punteros definido por el autor.
-- Licencia MIT: permite uso comercial y modificación, pero el uso previsto es testing, no producción como modelo generativo.
-- La verificación depende de `check.py` del repositorio `sansblues/llmkat`; sin ese script, la salida conocida no es trivial de reproducir.
-- Un token incorrecto con margen de ~39 nats señala un fallo del motor (bloque KV o estado recurrente), no un problema de precisión; conviene tratarlo como error bloqueante en CI.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- No es un modelo de lenguaje: no genera texto útil, no razona, no programa y no responde preguntas.
+- Solo sigue una pointer chase sobre el prompt; cualquier uso fuera de la verificación de motores carece de sentido.
+- No se dispone de información sobre sesgos, alucinación o comportamiento multilingüe porque el modelo no se entrena con datos naturales.
+- La licencia MIT permite uso comercial, pero el modelo no aporta valor fuera del testing de infraestructura.
+- La longitud de contexto y los tipos de cuantización no están documentados; conviene consultar el repositorio de GitHub para detalles y límites.
+- El nombre del repositorio (llmkat/hybrid) y el título de la model card (llmkat/qwen3.5) no coinciden; verificar el identificador correcto al servir el modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/llmkat/hybrid
-- Repositorio del proyecto: https://github.com/sansblues/llmkat
+- Repositorio GitHub: https://github.com/sansblues/llmkat
+- Modelo draft para decodificación especulativa: https://huggingface.co/llmkat/qwen3.5-draft (referenciado en la model card)

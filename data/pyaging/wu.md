@@ -2,70 +2,90 @@
 
 ## Resumen
 
-El modelo `pyaging/wu` es un reloj epigenético de envejecimiento desarrollado por Wu et al. en 2019, diseñado específicamente para predecir la edad cronológica en niños a partir de perfiles de metilación de ADN en sangre total. Se trata de un modelo de regresión basado en *sure independence screening* seguido de *elastic net*, que selecciona 111 sitios CpG como predictores. La librería `pyaging` lo integra y convierte la salida original en unidades de meses a años, facilitando su uso en análisis de envejecimiento biológico pediátrico.
+El modelo `wu` es un reloj epigenético de edad cronológica específico para población infantil, desarrollado originalmente por Wu et al. y publicado en 2019 en la revista *Aging*. Predice la edad cronológica a partir de perfiles de metilación de ADN en sangre completa de *Homo sapiens*, empleando un predictor de 111 sitios CpG construido mediante cribado de independencia segura (sure independence screening) seguido de regresión elastic net. No es un modelo de lenguaje ni una red neuronal: es un modelo estadístico lineal regularizado empaquetado para su uso dentro de la librería `pyaging`.
 
-Este modelo es relevante porque aborda una población poco cubierta por los relojes epigenéticos clásicos (como Horvath o Hannum), que suelen estar entrenados en adultos. Su simplicidad computacional lo hace accesible para estudios con recursos limitados, y su publicación en 2019 lo sitúa como una referencia en el campo de la epigenética del desarrollo. No es un modelo de lenguaje ni de visión, sino una herramienta estadística para investigación biológica.
+El artefacto alojado en Hugging Face bajo el identificador `pyaging/wu` es una redistribución del modelo original con fines de interoperabilidad con el ecosistema `pyaging`, que normaliza la salida publicada en escala de meses a años. Su relevancia actual radica en la estandarización de relojes epigenéticos dispares en una interfaz común, lo que facilita la reproducibilidad en estudios de envejecimiento biológico pediátrico.
+
+El repositorio es de tamaño mínimo (0.0 GB), no declara pipeline ni idiomas, y cuenta con 56 descargas y ningún "like" en el momento de la consulta. La licencia del contenedor es MIT, pero los pesos conservan los términos de los autores originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Screened elastic net regression (selección de características + regresión lineal regularizada) |
-| Parametros totales | 111 CpG (coeficientes de regresión, no es una red neuronal) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (integrado en la librería `pyaging`, probablemente coeficientes en formato interno) |
+| Arquitectura | Regresión elastic net con cribado previo de variables (sure independence screening) |
+| Parametros totales | 111 predictores CpG (coeficientes del modelo lineal) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada tabular de metilación, no secuencial) |
+| Tipos de cuantizacion | No disponible (coeficientes en precisión nativa; no se documentan variantes) |
+| Idiomas soportados | No disponible (no procesa lenguaje) |
+| Licencia | MIT para el contenedor pyaging; los pesos retienen los términos de los autores originales |
+| Formato de pesos | No disponible (artefacto gestionado por la librería `pyaging`; tamaño de repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una estrategia de dos etapas: primero, un *sure independence screening* (SIS) reduce el espacio de características de miles de CpG a un subconjunto relevante; después, se aplica una regresión *elastic net* sobre esos CpG seleccionados para obtener un predictor lineal de la edad. Este enfoque combina selección de variables con regularización L1/L2, lo que permite manejar alta dimensionalidad y correlación entre sitios. El entrenamiento se realizó con datos de metilación de sangre total de niños, y la salida original se expresa en meses, que `pyaging` convierte a años. No se han publicado detalles adicionales sobre el tamaño exacto del dataset de entrenamiento ni sobre el proceso de validación en la información disponible.
+El modelo es un regresor lineal regularizado (elastic net) precedido de una etapa de selección de variables por cribado de independencia segura, que reduce el espacio de CpGs candidatos antes de la regularización. El resultado final es un conjunto de 111 sitios CpG con coeficientes asociados que predicen la edad cronológica en sangre completa. La salida original se expresa en meses y `pyaging` la convierte a años.
+
+No se dispone en la información proporcionada de detalles sobre el número de muestras de entrenamiento, la composición del dataset, el esquema de validación ni el valor de los hiperparámetros de regularización (alpha, l1_ratio). Tampoco se documenta ningún proceso de ajuste tipo RLHF o DPO, algo por otra parte ajeno a este tipo de modelo. La innovación técnica reseñable es metodológica: el uso combinado de cribado de independencia segura y elastic net para obtener un predictor escaso y estable en un rango de edad pediátrico, donde los relojes epigenéticos de adultos rinden peor.
 
 ## Capacidades
 
-- Predicción de edad cronológica en niños a partir de metilación de ADN en sangre total.
-- Utiliza 111 sitios CpG específicos, lo que lo hace ligero y rápido de ejecutar.
-- Integración directa con la librería `pyaging` mediante la función `pya.pred.predict_age`.
-- Orientado a investigación biológica y estudios de envejecimiento pediátrico.
-- No soporta generación de texto, código, visión ni tool calling (no es un modelo generativo).
+- Predicción de edad cronológica a partir de metilación de ADN en sangre completa.
+- Modelo específico para población infantil, con 111 CpGs seleccionados.
+- Salida en escala de años tras la conversión automática desde meses por `pyaging`.
+- Integración directa con el ecosistema `pyaging` mediante `pya.pred.predict_age(adata, ["wu"])`.
+- Entrada tabular: matriz de valores de metilación (beta values) alineados con los CpGs requeridos.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No procesa texto, imagen ni audio.
+- No dispone de modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Estudios de envejecimiento biológico en cohortes pediátricas: permite estimar la edad epigenética en niños y compararla con la edad cronológica para detectar aceleración o deceleración del envejecimiento.
-- Evaluación de intervenciones tempranas: se puede usar para medir el impacto de factores ambientales, nutricionales o clínicos en el ritmo de envejecimiento de poblaciones infantiles.
-- Validación de biomarcadores epigenéticos: sirve como referencia para comparar nuevos relojes o paneles de CpG en el contexto pediátrico.
-- Análisis de datos de metilación en biobancos: al ser un modelo ligero, puede aplicarse a grandes conjuntos de muestras sin requerir hardware especializado.
-- Investigación sobre programación temprana de la salud: ayuda a explorar cómo las condiciones perinatales influyen en la edad epigenética durante la infancia.
-- Docencia y formación en epigenética computacional: como ejemplo práctico de un reloj epigenético simple y reproducible con código abierto.
+- Investigación en envejecimiento pediátrico: estimar la edad epigenética en cohortes infantiles y calcular la aceleración de edad (edad predicha menos edad cronológica) como biomarcador de desarrollo.
+- Estudios longitudinales de cohortes: aplicar el mismo predictor de forma consistente a lo largo de múltiples visitas gracias a la interfaz estable de `pyaging`, reduciendo la variabilidad entre pipelines.
+- Comparación de relojes epigenéticos: ejecutar `wu` junto a otros relojes del catálogo de `pyaging` sobre el mismo objeto `AnnData` para contrastar predicciones en muestras pediátricas frente a relojes entrenados en adultos.
+- Control de calidad de datos de metilación: usar la desviación entre edad predicha y cronológica como señal de alerta ante muestras mal procesadas o mezclas de tejido.
+- Reproducción de literatura: replicar los resultados del artículo original de Wu et al. (2019) sin reimplementar el modelo desde cero.
+- Docencia y formación bioinformática: ejemplo didáctico de reloj epigenético con arquitectura interpretable (coeficientes por CpG) para enseñar regresión regularizada aplicada a datos ómicos.
+- Análisis secundario de datos públicos: aplicar el reloj a matrices de metilación de acceso abierto (por ejemplo, series de GEO) para generar hipótesis sobre desarrollo infantil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión (como error absoluto medio o correlación) ni comparaciones con otros relojes.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de error (MAE, RMSE ni correlación) ni comparaciones cuantitativas con otros relojes.
 
 ## Requisitos de hardware
 
-- El modelo es extremadamente ligero: solo requiere almacenar 111 coeficientes y realizar una operación lineal.
-- No necesita GPU. Puede ejecutarse en cualquier CPU moderna con Python y la librería `pyaging` instalada.
-- La memoria RAM necesaria es mínima (menos de 1 MB para los pesos).
-- El despliegue se realiza localmente mediante `pyaging`; no se requieren servidores de inferencia como vLLM u Ollama.
-- La latencia es del orden de milisegundos por muestra, dependiendo del tamaño del dataset de entrada.
+- VRAM: no aplica; el modelo es un conjunto de coeficientes lineales y se ejecuta en CPU.
+- GPU: no requiere GPU. Cualquier CPU moderna es suficiente.
+- GPU de consumo: irrelevante para este modelo; cabe en cualquier equipo, incluidos portátiles de gama baja.
+- Memoria: el cuello de botella es la matriz de metilación de entrada, no el modelo; conviene disponer de RAM suficiente para el `AnnData` completo.
+- Despliegue: mediante la librería `pyaging` en Python. No aplican vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
+- Latencia y throughput: no disponibles en la información proporcionada; en la práctica la inferencia es una multiplicación matriz-vector sobre 111 CpGs por muestra.
 
 ## Comparativa con modelos similares
 
-Existen otros relojes epigenéticos como el de Horvath (353 CpG, multi-tejido) o el de Hannum (71 CpG, sangre adulta), pero no se dispone de una comparación cuantitativa directa con `wu` en la información proporcionada. La principal diferencia es que `wu` está específicamente entrenado para niños, mientras que los otros se centran en adultos o en múltiples tejidos. No se incluyen tablas comparativas por falta de datos.
+| Modelo | Tipo | CpGs | Población diana | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| wu (este modelo) | Elastic net con cribado | 111 | Infantil | MIT (contenedor), pesos con términos de los autores | Hugging Face vía `pyaging` |
+| Horvath 2013 | Elastic net | 353 | Multi-tejido, amplio rango de edad | No disponible en esta consulta | Ampliamente reimplementado |
+| Hannum 2013 | Elastic net | 71 | Adultos, sangre | No disponible en esta consulta | Ampliamente reimplementado |
+| PhenoAge (Levine 2018) | Elastic net sobre mortalidad | 513 | Adultos | No disponible en esta consulta | Ampliamente reimplementado |
+
+La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada. La diferencia principal de `wu` frente a los relojes clásicos es su entrenamiento específico en población infantil y su menor número de CpGs que Horvath o PhenoAge.
 
 ## Limitaciones y advertencias
 
-- Específico para sangre total y para población infantil; su uso en otros tejidos o en adultos puede producir predicciones poco fiables.
-- No se han documentado sesgos poblacionales o étnicos, pero al ser un modelo entrenado con una cohorte concreta, podría no generalizar a todas las poblaciones.
-- Riesgo de alucinación no aplica (no es generativo), pero sí existe riesgo de error sistemático si los datos de metilación de entrada no siguen el mismo preprocesamiento que el utilizado en el entrenamiento.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda citar el trabajo original (Wu et al., 2019) en publicaciones.
-- No hay información sobre la estabilidad temporal del modelo ni sobre su rendimiento en datos longitudinales.
+- Ámbito restringido: solo válido para sangre completa y especie *Homo sapiens*; su aplicación a otros tejidos o especies carece de respaldo.
+- Población diana pediátrica: el rendimiento fuera del rango de edad de entrenamiento no está documentado en la información disponible.
+- Dependencia del preprocesado: requiere que los 111 CpGs estén presentes y normalizados según la convención esperada; metilación medida con plataformas distintas (450K frente a EPIC) puede introducir desviaciones no cuantificadas aquí.
+- Sensibilidad a la composición celular: los relojes de sangre completa pueden verse afectados por la heterogeneidad de tipos celulares; la model card no documenta corrección por composición.
+- Licencia: el contenedor es MIT, pero los pesos conservan los términos de los autores originales; es necesario revisar la licencia de la publicación original antes de un uso comercial.
+- Interpretación clínica: es una herramienta de investigación; no debe usarse como diagnóstico ni para decisiones médicas.
+- Alucinación: no aplica en el sentido generativo, pero la predicción puede ser errónea ante entradas fuera de distribución sin que el modelo emita señal de incertidumbre.
+- Documentación escasa: no se publican métricas de error, hiperparámetros ni detalles del conjunto de entrenamiento en la información disponible.
+- Repositorio con muy baja adopción (56 descargas, 0 likes): menor probabilidad de validación independiente por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pyaging/wu
-- Publicación original: Wu, X., et al. "DNA methylation profile is a quantitative measure of biological aging in children." Aging 11(22): 10031–10051 (2019). DOI: https://doi.org/10.18632/aging.102399
-- Documentación de pyaging (Clock Catalogue): https://pyaging.readthedocs.io
+- Catálogo de relojes de pyaging: https://pyaging.readthedocs.io
+- Publicación original: Wu, X., et al. "DNA methylation profile is a quantitative measure of biological aging in children." *Aging* 11(22): 10031–10051 (2019). https://doi.org/10.18632/aging.102399

@@ -5,7 +5,7 @@
   "author": "nkmyeti-lab",
   "url": "https://huggingface.co/nkmyeti-lab/yetipure-qwen38-27b-ja-v1-lora",
   "created_at": "2026-12-06T15:10:23.000Z",
-  "updated_at": "2026-12-06T15:36:04.000Z",
+  "updated_at": "2026-12-06T16:37:33.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,6 +17,8 @@
     "peft",
     "safetensors",
     "gguf",
+    "qwen3.8",
+    "qwen",
     "lora",
     "japanese",
     "sft",
@@ -47,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nkmyeti-lab/yetipure-qwen3.8-27b-ja-v1",
+  "renamed_at": "2026-12-07T11:24:50.094Z",
   "benchmarks": [],
   "sources": []
 }

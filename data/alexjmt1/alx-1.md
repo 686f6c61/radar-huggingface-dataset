@@ -2,82 +2,90 @@
 
 ## Resumen
 
-ALX-1 es un modelo publicado en Hugging Face por el usuario alexjmt1 bajo licencia MIT. La informacion disponible en su model card es practicamente nula: unicamente declara la licencia, sin especificar arquitectura, tamano, datos de entrenamiento ni capacidades. No se trata, por tanto, de un modelo documentado de forma suficiente para evaluar su idoneidad en produccion.
+ALX-1 es un modelo de lenguaje de tipo GPT, con arquitectura transformer decoder-only, desarrollado por el usuario alexjmt1 y entrenado desde cero para generar codigo Python a partir de una descripcion breve de la tarea en lenguaje natural. Con 17,7 millones de parametros, 6 capas, 4 cabezas de atencion y una dimension de embedding de 256, se posiciona como un ejercicio didactico de pipeline completo (tokenizacion, entrenamiento e inferencia) mas que como una herramienta de generacion de codigo utilizable en produccion.
 
-El repositorio presenta cero descargas y cero likes en el momento de la consulta, y no cuenta con pipeline declarado ni idiomas soportados. No hay evidencia publica de benchmarks, papers asociados ni documentacion tecnica complementaria. Cualquier afirmacion sobre su comportamiento seria especulativa.
+El modelo se entrena sobre el dataset `iamtarun/python_code_instructions_18k_alpaca`, compuesto por unas 18.000 parejas de instruccion y codigo Python en formato Alpaca. Utiliza el tokenizador GPT-2 BPE mediante `tiktoken` y una ventana de contexto de solo 256 tokens, compartida entre el prompt y la salida generada, lo que limita tanto la longitud de las instrucciones como la del codigo producido.
 
-Esta ficha se limita a reflejar los metadatos verificables del repositorio e indica explicitamente como "no disponible" todos aquellos parametros que el autor no ha publicado. Se recomienda precaucion antes de considerar su uso en cualquier flujo de trabajo real.
+Su relevancia es fundamentalmente pedagogica: sirve como referencia minima para estudiar como se entrena un modelo pequeno desde cero, comparar estrategias de muestreo y evaluacion, o disponer de una linea base ligera frente a modelos de mayor tamano. La model card advierte explicitamente de que no es apto para uso en produccion ni para tareas donde la correccion o la seguridad del codigo generado sean criticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (estilo GPT) |
+| Parametros totales | 17.670.400 (17,7 M) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256 tokens (compartidos entre prompt y salida) |
+| Tipos de cuantizacion | no disponible (pesos publicados en F32; no se documentan variantes GGUF, INT8 ni INT4) |
+| Idiomas soportados | Ingles (prompts) y Python (salida); segun la model card |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | `model.safetensors` (F32) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), ni sobre el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens procesados o si se aplicaron tecnicas de alineacion como RLHF o DPO.
+ALX-1 es un transformer decoder-only clasico con 6 capas, 4 cabezas de atencion y dimension de embedding de 256, lo que da lugar a los 17,7 millones de parametros. Usa el tokenizador GPT-2 BPE a traves de `tiktoken`, lo que facilita la compatibilidad con herramientas del ecosistema GPT-2 y simplifica el preprocesado. El modelo se entrena desde cero, sin inicializacion a partir de pesos preentrenados, sobre el dataset `iamtarun/python_code_instructions_18k_alpaca`, que contiene aproximadamente 18.000 pares instruccion-codigo en formato Alpaca. La mejor perdida de validacion reportada es 2,1852.
 
-La model card del repositorio se limita a declarar la licencia MIT mediante metadatos YAML. No incluye seccion de entrenamiento, hiperparametros, innovaciones tecnicas ni referencias a papers. Toda esta informacion debe considerarse no disponible.
+La model card no documenta el numero exacto de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado adicional. Tampoco se describen innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. El formato de prompt esperado es `Task:\n<instruction>\nCode:\n`, y el helper `ask` incluido en `model.py` aplica esta plantilla automaticamente. El repositorio incluye unicamente los pesos en safetensors y la definicion del modelo con sus funciones de carga e inferencia, sin scripts de entrenamiento ni de evaluacion.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo.
-- No hay evidencia publica de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues ni sobre idiomas cubiertos.
-- No se ha documentado ningun modo especial (thinking mode, vision, audio u otros).
+- Generacion de codigo Python a partir de instrucciones breves en ingles, orientada a tareas simples de una sola funcion.
+- Generacion de texto condicionada por el formato de prompt `Task:` / `Code:`.
+- Capacidad limitada de seguir instrucciones cortas dentro del formato Alpaca empleado en el entrenamiento.
+- No dispone de soporte documentado de tool calling ni de function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- No dispone de capacidades multimodales (vision, audio) ni de modo thinking.
+- Capacidades multilingues no disponibles: el modelo esta orientado a prompts en ingles y salida en Python.
 
 ## Casos de uso
 
-- No es posible recomendar casos de uso concretos sin informacion sobre arquitectura, tamano, contexto o capacidades. Cualquier escenario de aplicacion seria especulativo y no verificable.
-- Evaluacion experimental controlada: un investigador podria descargar los pesos, si estan disponibles, para inspeccionar su estructura y comportamiento en un entorno aislado, asumiendo el riesgo de que el contenido no este documentado.
-- Prototipado interno sin requisitos de calidad: dado que no hay benchmarks ni documentacion, solo tendria sentido en entornos donde el fallo no tenga consecuencias.
-- Analisis de seguridad de artefactos de Hugging Face: el repositorio puede servir como caso de estudio sobre modelos publicados sin model card sustantiva.
-- Verificacion de licencia: la declaracion MIT permite teoricamente uso comercial, pero sin conocer la procedencia de los pesos no es posible validar esa compatibilidad en la practica.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, pipelines de CI/CD, analisis documental ni ninguna aplicacion con requisitos de fiabilidad, dado que no hay datos que respalden su rendimiento.
+- Aprendizaje de pipelines de entrenamiento: el modelo sirve como ejemplo completo y reproducible para estudiar tokenizacion, entrenamiento e inferencia de un transformer decoder-only desde cero, dado que el repositorio incluye la definicion del modelo y los helpers de carga.
+- Linea base para experimentos de generacion de codigo: util como referencia minima contra la que comparar modelos mas grandes o estrategias de ajuste fino en tareas de generacion de funciones Python sencillas.
+- Experimentacion con estrategias de muestreo: al ser un modelo pequeno y rapido de ejecutar en CPU, permite probar temperatura, top-k, top-p y otras tecnicas de decodificacion sin coste de GPU.
+- Docencia y talleres: adecuado para explicar el funcionamiento interno de un modelo GPT, el efecto del contexto limitado y las limitaciones de los modelos pequenos en tareas de codigo.
+- Pruebas de integracion de `tiktoken` y safetensors: sirve para validar flujos de carga de pesos y tokenizacion GPT-2 BPE en entornos de desarrollo.
+- Evaluacion de riesgos de codigo generado: util para demostrar, en entornos controlados, por que el codigo generado por modelos pequenos debe revisarse y probarse antes de ejecutarse.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la mejor perdida de validacion (2,1852) durante el entrenamiento. No hay datos de MMLU, HumanEval, GSM8K ni de comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al desconocerse el formato de pesos y la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en F32 (17,7 M de parametros suponen aproximadamente 70 MB de pesos); en la practica cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no se requieren GPU dedicadas; el modelo puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, GTX 1650, RTX 3060 o superiores) es mas que suficiente.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de memoria, e incluso en CPU.
+- Opciones de despliegue: el modelo se distribuye como safetensors con una definicion propia en `model.py`, por lo que la inferencia se realiza cargando los pesos con PyTorch y `safetensors`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. Por el tamano del modelo y la ventana de 256 tokens, la latencia esperada es muy baja en CPU y practicamente despreciable en GPU, aunque no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable al desconocerse el tamano, la arquitectura y las capacidades del modelo. La siguiente tabla recoge unicamente los datos verificables frente a la ausencia de informacion del resto de alternativas.
+No se dispone de datos de rendimiento comparables en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con alternativas de la misma categoria (modelos pequenos de generacion de codigo), sin datos de benchmarks:
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion publica |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| ALX-1 (alexjmt1) | no disponible | no disponible | MIT | Solo metadatos de licencia |
-| Alternativa comparable | no disponible | no disponible | no disponible | no disponible |
+| ALX-1 | 17,7 M | 256 tokens | MIT | GPT decoder-only entrenado desde cero para Python |
+| GPT-2 small | 124 M | 1024 tokens | MIT | GPT-2 preentrenado generalista, no especifico de codigo |
+| CodeParrot small | 110 M | 1024 tokens | Apache 2.0 | GPT-2 ajustado para generacion de codigo Python |
+| TinyLlama | 1,1 B | 2048 tokens | Apache 2.0 | Llama 2 pequeno preentrenado en gran corpus multilingue |
 
-No se dispone de modelos comparables identificables a partir de la informacion proporcionada.
+ALX-1 es considerablemente mas pequeno que cualquiera de estas alternativas y su ventana de contexto es la mas reducida, por lo que su utilidad practica queda limitada a experimentacion y aprendizaje.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no hay informacion sobre datos de entrenamiento, arquitectura ni evaluacion, lo que impide auditar sesgos o comportamiento.
-- Riesgo de alucinacion: desconocido, pero no evaluable sin benchmarks ni documentacion.
-- Limitaciones de contexto e idioma: no disponibles.
-- Procedencia de los pesos no verificada: la licencia MIT declarada no garantiza que el autor tenga derechos sobre los datos o pesos subyacentes; conviene revisar la trazabilidad antes de un uso comercial.
-- Cero descargas y cero likes: no hay evidencia de uso por parte de la comunidad ni de validacion externa.
-- Sin pipeline declarado: la plataforma no reconoce una tarea concreta, lo que puede indicar que el repositorio no contiene un modelo cargable o que no esta configurado correctamente.
-- No apto para produccion sin una evaluacion independiente previa.
+- Escala muy reducida: 17,7 M de parametros y unas 18.000 muestras de entrenamiento limitan seriamente la calidad del codigo generado.
+- Correccion: el codigo generado a menudo es incorrecto, incompleto o no ejecutable; debe revisarse y probarse siempre.
+- Cobertura estrecha: funciona mejor con tareas simples de una sola funcion; los programas multi-paso, las bases de codigo grandes y otros lenguajes quedan fuera de su alcance.
+- Contexto muy corto: 256 tokens compartidos entre prompt y salida restringen tanto la instruccion como la longitud del codigo generado.
+- Seguridad: la salida puede contener patrones inseguros o no seguros; no debe ejecutarse codigo generado en entornos sensibles sin revision.
+- Sesgos: el modelo hereda los sesgos y peculiaridades presentes en su dataset de entrenamiento.
+- Licencia: MIT permite uso comercial, pero la model card desaconseja explicitamente el uso en produccion y en cualquier tarea donde la correccion o seguridad del codigo sea critica.
+- Idiomas: no hay soporte documentado para prompts en castellano ni para generacion de codigo en otros lenguajes distintos de Python.
+- No documenta cuantizaciones ni integraciones con motores de inferencia optimizados, lo que limita su despliegue fuera de PyTorch.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/alexjmt1/ALX-1
+- Modelo en Hugging Face: https://huggingface.co/alexjmt1/ALX-1
+- Dataset de entrenamiento: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Tokenizador tiktoken: https://github.com/openai/tiktoken
+- Licencia MIT: https://opensource.org/licenses/MIT

@@ -2,93 +2,91 @@
 
 ## Resumen
 
-GPT-OSS-20B-PrismVerify-GGUF es una recopilación de cuantizaciones estáticas en formato GGUF del modelo flintglass/GPT-OSS-20B-PrismVerify, publicada por el usuario mradermacher. Se trata de un modelo conversacional de aproximadamente 20.914 millones de parámetros (unos 20,9 mil millones), derivado de la familia GPT-OSS de OpenAI, según se deduce del identificador del modelo base. Esta ficha se centra en el artefacto GGUF distribuido, que permite ejecutar el modelo en hardware modesto mediante llama.cpp y herramientas compatibles.
+GPT-OSS-20B-PrismVerify es un modelo de lenguaje de 20.914.757.184 parámetros (aproximadamente 20,9 mil millones) desarrollado por flintglass como un ajuste fino del modelo GPT-OSS-20B de OpenAI, especializado en la detección de alucinaciones y la evaluación de la fidelidad (groundedness y faithfulness) en sistemas de generación aumentada por recuperación (RAG). La versión aquí descrita es una cuantización GGUF estática producida por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta publicación radica en que ofrece múltiples niveles de cuantización (desde Q2_K hasta F16) para un modelo de ~21B, lo que facilita su despliegue en GPUs de consumo y en CPU. Sin embargo, la model card es extremadamente escueta: solo indica que se trata de cuantizaciones estáticas del modelo original y lista los formatos generados, sin aportar detalles sobre arquitectura, entrenamiento, licencia o idiomas.
+El modelo parte de una arquitectura de mezcla de expertos (MoE) heredada de GPT-OSS-20B, con 20,9 mil millones de parámetros totales. Su propósito es actuar como verificador: dado un contexto recuperado y una respuesta generada, determina si la respuesta está respaldada por el contexto o si contiene afirmaciones no fundamentadas. Para ello, el autor emplea técnicas de aprendizaje por refuerzo (GRPO y RLVR) orientadas a mejorar la capacidad de verificación.
 
-Al no disponer de información detallada en la model card ni en los metadatos de Hugging Face, muchos de los campos de esta ficha se marcan como "no disponible". Se recomienda consultar la página del modelo base (flintglass/GPT-OSS-20B-PrismVerify) para obtener especificaciones completas.
+Esta ficha se centra en la versión cuantizada GGUF, que ofrece múltiples niveles de compresión (desde Q2_K hasta Q8_0) con tamaños que van de 12,2 GB a 22,4 GB. Es relevante ahora porque permite desplegar un verificador de alucinaciones especializado en entornos locales y de bajo coste, integrándolo en pipelines de RAG sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base GPT-OSS; probable transformer, sin confirmar) |
-| Parametros totales | 20.914.757.184 (~20,9 B) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | Mezcla de expertos (MoE), basada en GPT-OSS-20B |
+| Parametros totales | 20.914.757.184 (aprox. 20,9 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estáticas; no se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicación) |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base está en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. El identificador sugiere que deriva de GPT-OSS-20B, un modelo de la familia GPT-OSS de OpenAI, pero la model card del artefacto GGUF no detalla si se trata de un transformer denso, un MoE o una arquitectura híbrida. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo base es GPT-OSS-20B, un transformer con arquitectura de mezcla de expertos. El ajuste fino PrismVerify, realizado por flintglass, se orienta a tareas de detección de alucinaciones, groundedness y faithfulness, y emplea técnicas de aprendizaje por refuerzo: GRPO (Group Relative Policy Optimization) y RLVR (Reinforcement Learning with Verifiable Rewards), según las etiquetas de la model card. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni la configuración exacta del proceso de RL.
 
-La única información técnica disponible es que las cuantizaciones se generaron con quantize_version 2, con output_tensor_quantised activado y convert_type hf, lo que indica una conversión desde pesos en formato Hugging Face a GGUF. No se documentan innovaciones técnicas adicionales.
+La versión GGUF aquí documentada es una conversión estática realizada por mradermacher con la herramienta de conversión a formato HF (convert_type: hf) y quantize_version 2. No se han publicado cuantizaciones ponderadas (imatrix) para este modelo en el momento de la publicación, según indica el propio autor. No se detalla ninguna innovación arquitectónica adicional más allá de la herencia del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" en Hugging Face indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse a través de infraestructuras de inferencia estándar.
-- Capacidades de razonamiento, código o matemáticas: no disponibles en la documentación.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Detección de alucinaciones: evalúa si una respuesta generada está respaldada por el contexto proporcionado.
+- Evaluación de groundedness y faithfulness en sistemas RAG.
+- Verificación de afirmaciones (claim verification) contra fuentes recuperadas.
+- Clasificación de respuestas como fundamentadas o no fundamentadas.
+- Soporte de conversación multi-turno (etiqueta conversational).
+- Compatible con endpoints (endpoints_compatible).
+- Capacidad multilingüe limitada al inglés (único idioma declarado).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en GPUs de consumo con 12-16 GB de VRAM mediante llama.cpp u Ollama, lo que permite prototipar asistentes conversacionales sin depender de la nube.
-- Inferencia en CPU para entornos sin GPU: las variantes Q2_K y Q3_K_S reducen el peso a unos 8-10 GB, lo que hace viable ejecutar el modelo en servidores sin acelerador gráfico, a costa de cierta pérdida de calidad.
-- Chatbot de atención al cliente autoalojado: al ser un modelo conversacional de ~21B, puede gestionar diálogos multi-turno en infraestructura propia, aunque la longitud de contexto no está documentada y debe verificarse antes de producción.
-- Experimentación e investigación: las múltiples cuantizaciones permiten comparar el impacto de la precisión numérica en la calidad de las respuestas, útil para estudiar técnicas de compresión.
-- Integración en pipelines de inferencia compatibles con GGUF: herramientas como llama.cpp, Ollama o servidores compatibles con endpoints pueden cargar directamente estos pesos para servicios de generación de texto.
-- Evaluación de modelos derivados: al ser una variante "PrismVerify" del modelo base, puede emplearse para comparar el comportamiento de la versión ajustada frente al GPT-OSS-20B original en tareas de verificación o diálogo.
+- Evaluación de pipelines RAG: integrar el modelo como verificador final que recibe el contexto recuperado y la respuesta del generador, y emite un juicio de fidelidad para filtrar respuestas antes de mostrarlas al usuario.
+- Control de calidad en atención al cliente automatizada: validar que las respuestas del chatbot están respaldadas por la base de conocimiento antes de enviarlas, reduciendo el riesgo de información inventada.
+- Auditoría de respuestas en dominios regulados (legal, sanitario, financiero): usar el modelo como segunda capa de verificación que marca afirmaciones sin respaldo documental para revisión humana.
+- Generación de datasets de evaluación: emplear el modelo para etiquetar pares (contexto, respuesta) como fundamentados o alucinados, alimentando benchmarks internos de fidelidad.
+- Filtrado en producción de asistentes documentales: descartar o regenerar respuestas cuando el verificador detecta falta de soporte en los documentos recuperados, mejorando la fiabilidad del sistema.
+- Investigación en RLVR y verificación: servir como modelo de recompensa o verificador en pipelines de entrenamiento por refuerzo con recompensas verificables.
+- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_S (14,8 GB) y Q4_K_M (15,9 GB), puede ejecutarse en GPUs de consumo con 16-24 GB de VRAM para verificación en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada según el tamaño de los ficheros de cuantización):
-  - F16: ~42 GB (no cabe en GPU de consumo).
-  - Q8_0: ~22 GB.
-  - Q6_K: ~17 GB.
-  - Q5_K_M: ~14-15 GB.
-  - Q4_K_M: ~12-13 GB.
-  - Q3_K_M: ~10-11 GB.
-  - Q2_K: ~8 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) para Q6_K y Q5_K_M; RTX 4080/4070 Ti (16 GB) para Q4_K_M; GPUs de 12 GB para Q3_K_M con contexto reducido.
-- Cabe en GPU de consumo: sí, en configuraciones de 12-24 GB según la cuantización elegida.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con endpoints GGUF (el tag endpoints_compatible lo sugiere).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia según cuantización: Q2_K y Q3_K_S requieren aproximadamente 12,2 GB; IQ4_XS, 12,3 GB; Q3_K_M, 13,0 GB; Q3_K_L, 13,4 GB; Q4_K_S, 14,8 GB; Q4_K_M, 15,9 GB; Q5_K_S, 16,0 GB; Q5_K_M, 17,0 GB; Q6_K, 22,3 GB; Q8_0, 22,4 GB. A estos valores hay que añadir el espacio para el contexto KV cache.
+- GPU recomendadas: para Q4_K_M en adelante, GPUs con 16-24 GB de VRAM como RTX 4090, RTX 4080, A10G o L4. Para Q6_K y Q8_0, se recomienda 24 GB o más (RTX 3090/4090, A100 40 GB, H100).
+- Cabe en GPU de consumo: sí, las cuantizaciones Q2_K a Q5_K_M caben en GPUs de 16 GB (con contexto moderado); Q4_K_S y Q4_K_M son las recomendadas por el autor por su equilibrio velocidad/calidad. Q6_K y Q8_0 requieren 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base es compatible con transformers y endpoints compatibles.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparación se limita a aspectos estructurales y de disponibilidad.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialidad | Licencia | Formato |
 |---|---|---|---|---|---|
-| GPT-OSS-20B-PrismVerify-GGUF (este) | ~20,9 B | no disponible | no disponible | GGUF | Hugging Face |
-| GPT-OSS-20B (modelo base de OpenAI, referencia) | ~20,9 B (según identificador) | no disponible | no disponible | safetensors/GGUF | Hugging Face |
-| Alternativas de ~20B en GGUF | no disponible | no disponible | no disponible | GGUF | Hugging Face |
+| GPT-OSS-20B-PrismVerify (este) | 20,9 mil millones (MoE) | no disponible | Detección de alucinaciones y groundedness | Apache 2.0 | GGUF, safetensors |
+| GPT-OSS-20B (base) | 20,9 mil millones (MoE) | no disponible | Propósito general | Apache 2.0 | safetensors |
+| Otros verificadores de alucinaciones | no disponible | no disponible | Verificación de fidelidad | no disponible | no disponible |
 
-No se conocen modelos comparables con datos verificables en la información proporcionada; se indica "no disponible" para los campos no confirmados.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al derivar de un modelo base no identificado con detalle, los sesgos del original se heredan sin cuantificar.
-- Riesgo de alucinación: no evaluado en la documentación; debe asumirse el comportamiento típico de los modelos generativos de ~20B.
-- Limitaciones de contexto e idioma: no disponibles; no se puede garantizar soporte multilingüe ni una ventana de contexto concreta.
-- Restricciones de licencia: la licencia no está indicada en los metadatos ni en la model card, lo que impide confirmar si el uso comercial está permitido. Es imprescindible verificar la licencia del modelo base antes de cualquier despliegue en producción.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- El tamaño del repo (26,7 GB) incluye todas las cuantizaciones; conviene descargar solo el fichero necesario.
+- El modelo está entrenado y declarado únicamente para inglés; su rendimiento en castellano u otros idiomas no está garantizado.
+- Es un modelo especializado en verificación, no un modelo generativo de propósito general; su uso fuera de tareas de detección de alucinaciones puede dar resultados pobres.
+- Riesgo de alucinación inherente a todo modelo de lenguaje, incluso en tareas de verificación; no debe usarse como única barrera de seguridad en producción.
+- No se han publicado datos de sesgos, evaluación de seguridad ni benchmarks de fidelidad, lo que limita la confianza en su comportamiento en dominios específicos.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar la calidad de la verificación; el autor recomienda Q4_K_S o superiores.
+- No hay cuantizaciones imatrix/ponderadas disponibles, lo que puede reducir la calidad frente a alternativas con cuantización ponderada.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base GPT-OSS-20B de OpenAI por si imponen condiciones adicionales.
+- El tamaño del repositorio (170,3 GB) incluye todas las cuantizaciones; la descarga de una sola variante es mucho menor.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/GPT-OSS-20B-PrismVerify-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/GPT-OSS-20B-PrismVerify-GGUF
 - Modelo base: https://huggingface.co/flintglass/GPT-OSS-20B-PrismVerify
-- Otros enlaces (papers, blogs, repos, demos): no disponibles en la información proporcionada.
+- Página de descargas del autor: https://hf.tst.eu/model#GPT-OSS-20B-PrismVerify-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

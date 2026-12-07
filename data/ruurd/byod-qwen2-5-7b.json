@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Eva Lassak - KSV Baunatal - LADV",
-      "url": "https://ladv.de/leistungsdatenbank/athletenprofil/406685/Eva-Lassak.htm",
-      "snippet": "Apr 27, 2025 · Eva Lassak KSV Baunatal (Hessen) W65 (Jg. 1959) | GER Startrecht 106168 Häufigste Disziplin/en: Halbmarathon …"
-    },
-    {
-      "title": "Eva Lassak - Facebook",
-      "url": "https://www.facebook.com/eva.lassak/",
-      "snippet": "Jul 10, 2025 · Eva hat eine hölzerne Medaille! Eva hat fleißig gearbeitet und Medaillen in Royal Sto..."
-    },
-    {
-      "title": "Marathon | KSV Baunatal | Running | Nordhessencup | KSV Baunatal",
-      "url": "https://www.ksv-baunatal.de/marathon/News/Hessische-Meisterschaften-Strassenlauf-10-km-in-Eschwege__news3638",
-      "snippet": "Mar 21, 2025 · Eva erreichte das Ziel nach 28:52 min. Annette Krug startete beim 10 km Orga-Lauf und konnte sich ebenfalls den 1. …"
-    },
-    {
-      "title": "Marathon | KSV Baunatal | Running | Nordhessencup | KSV Baunatal",
-      "url": "https://www.ksv-baunatal.de/marathon/News/Nordhessencup-18-Lauf-Warburg__news3885",
-      "snippet": "Sep 26, 2025 · Trotz dessen zeigten unsere Läuferin Eva Lassak und unsere beiden Läufer Manuel Allschinger und Karsten Mundt …"
-    },
-    {
-      "title": "Marathon | KSV Baunatal | Running | Nordhessencup | KSV Baunatal",
-      "url": "https://www.ksv-baunatal.com/marathon/News/Abschlussveranstaltung-des-Nordhessencup-2025-in-Kaufungen__news3919",
-      "snippet": "Nov 7, 2025 · Nordhessencup 2025 – Erfolgreicher Abschluss in Kaufungen 08.11.2025. Am vergangenen Samstag fand die …"
-    }
-  ]
+  "sources": []
 }

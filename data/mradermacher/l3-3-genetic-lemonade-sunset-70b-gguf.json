@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/L3.3-Genetic-Lemonade-Sunset-70B-GGUF",
+  "slug": "mradermacher-l3-3-genetic-lemonade-sunset-70b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/L3.3-Genetic-Lemonade-Sunset-70B-GGUF",
+  "created_at": "2025-03-12T17:50:40.000Z",
+  "updated_at": "2026-12-07T07:40:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:zerofata/L3.3-Genetic-Lemonade-Sunset-70B",
+    "base_model:quantized:zerofata/L3.3-Genetic-Lemonade-Sunset-70B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 476,
+  "trending_score": 0,
+  "parameters": 70553935936,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481304882080,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "zerofata/L3.3-Genetic-Lemonade-Sunset-70B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -42,7 +42,7 @@
   "base_model": "thinkingmachines/Inkling-2-Mini, peonist-ai/halogen-inkling-2-mini",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

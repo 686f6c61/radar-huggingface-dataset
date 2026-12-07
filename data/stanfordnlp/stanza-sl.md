@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Stanza-sl es el paquete de modelos lingüísticos de Stanza para el esloveno (código ISO `sl`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de texto en más de 70 idiomas, y este repositorio contiene los modelos entrenados específicamente para el procesamiento del esloveno: tokenización, análisis morfológico, lematización, etiquetado POS, análisis de dependencias y reconocimiento de entidades nombradas.
+Stanza-sl es el paquete de modelos de procesamiento del lenguaje natural para esloveno (código ISO `sl`) desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No se trata de un unico modelo generativo, sino de una coleccion de pipelines neuronales especializados en analisis linguistico: tokenizacion, segmentacion de frases, analisis morfologico (POS y rasgos), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas. El repositorio se publica como un artefacto de la libreria `stanza` y se consume a traves de su API Python.
 
-El repositorio se publica como un artefacto de la librería Stanza (no como un modelo único de Hugging Face Transformers), por lo que la etiqueta `token-classification` refleja únicamente el pipeline de Hugging Face bajo el que se indexa, no una arquitectura de clasificación de tokens monolítica. Internamente, Stanza combina redes neuronales recurrentes con embeddings contextuales (habitualmente vectores de fastText y, según la versión, representaciones derivadas de transformers) para cada una de las tareas del pipeline.
+El modelo resuelve el problema del analisis linguistico profundo para esloveno, un idioma eslavo con morfologia rica y orden de palabras flexible, donde los enfoques basados en reglas o en modelos multilingues genericos rinden por debajo de un pipeline entrenado especificamente. La relevancia actual radica en que ofrece anotaciones de calidad investigadora (procedentes de treebanks UD) con una licencia permisiva Apache 2.0, algo poco habitual en recursos linguisticos de alta calidad.
 
-Es relevante para quien necesite un pipeline NLP completo y listo para producción en esloveno con una licencia permisiva (Apache 2.0), sin tener que entrenar ni ensamblar componentes individuales. El tamaño del repositorio (8,7 GB) refleja el conjunto de pesos de todos los procesadores del pipeline, no un único modelo de ese tamaño.
+El repositorio ocupa 8,7 GB, lo que refleja que contiene todos los componentes del pipeline (incluido el lexico del lematizador derivado de Sloleks 3.1) y no un unico conjunto de pesos. La ficha se centra en lo que la informacion disponible permite afirmar con rigor; los detalles de arquitectura interna de cada componente no se documentan en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza basado en redes neuronales recurrentes (BiLSTM) con embeddings; componentes por tarea (tokenizador, lematizador, tagger POS, parser de dependencias, NER) |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias, NER); arquitectura interna por componente no detallada en la informacion disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa documentos completos por frases, sin límite fijo documentado) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch nativos; no se publican variantes GGUF/AWQ/GPTQ) |
+| Longitud de contexto | no disponible (procesamiento por frase/oracion) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | esloveno (`sl`) |
-| Licencia | Apache 2.0 (con datos externos del lematizador bajo CC BY-SA 4.0, ver limitaciones) |
-| Formato de pesos | artefactos PyTorch propios de Stanza (`.pt`); no safetensors ni GGUF |
+| Licencia | Apache 2.0 (con datos externos del lematizador bajo CC BY-SA 4.0) |
+| Formato de pesos | artefactos de la libreria `stanza` (no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Stanza implementa un pipeline lingüístico en cascada donde cada tarea se resuelve con una red neuronal entrenada de forma supervisada sobre corpus anotados. El tokenizador y el segmentador de frases emplean redes recurrentes sobre caracteres; el etiquetador POS, el lematizador, el parser de dependencias y el reconocedor de entidades usan BiLSTM con embeddings de palabras y de caracteres, siguiendo el linaje del Stanford CoreNLP neural pipeline. Los embeddings de palabra combinan vectores preentrenados (fastText) con representaciones contextuales en las versiones más recientes del paquete.
+Stanza es un toolkit de analisis linguistico que encadena varios modelos neuronales especializados, cada uno entrenado para una tarea concreta sobre corpus anotados (tipicamente Universal Dependencies y corpus de NER). El paquete `stanza-sl` agrupa los modelos correspondientes al esloveno y se invoca mediante la API de Stanza, que descarga y orquesta los componentes segun la tarea solicitada. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
 
-El entrenamiento se realiza sobre treebanks y corpus anotados del esloveno (SSJ, SST entre otros, según la configuración estándar de Stanza) para las tareas sintácticas y morfológicas. El lematizador incorpora además un diccionario derivado del léxico morfológico Sloleks 3.1 (CLARIN.SI), lo que amplía la cobertura de lemas más allá de las formas vistas en entrenamiento. La model card no detalla el número de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO (no aplica en un modelo de análisis lingüístico).
+Una particularidad documentada es el uso de datos externos en el lematizador: su diccionario incorpora entradas derivadas del Lexico Morfologico del Esloveno Sloleks 3.1 (CLARIN.SI), cuyas entradas estan bajo licencia CC BY-SA 4.0. La model card enlaza una descripcion de las modificaciones aplicadas en `stanfordnlp.github.io/stanza/combined_models.html#sloleks`. Este detalle es relevante para el cumplimiento de licencias en uso comercial.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en esloveno.
-- Etiquetado morfosintáctico (POS) con el inventario de etiquetas Universal Dependencies.
-- Lematización, apoyada en el diccionario Sloleks 3.1.
-- Análisis de dependencias sintácticas (árboles UD).
+- Tokenizacion y segmentacion de frases en texto esloveno.
+- Etiquetado morfologico (POS) y rasgos gramaticales (token-classification).
+- Lematizacion, apoyada en un lexico derivado de Sloleks 3.1.
+- Analisis de dependencias sintacticas (parseo).
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes de documentos completos mediante la API de Stanza.
-- Integración con el ecosistema Stanza (`stanza.Pipeline`) y con CoreNLP Client.
-- No soporta tool calling, function calling ni razonamiento agéntico: es un pipeline de análisis, no un modelo generativo.
-- Capacidad multilingüe limitada al esloveno en este repositorio (Stanza ofrece paquetes equivalentes para otros idiomas).
+- Procesamiento por oracion, adecuado para anotacion por lotes de corpus.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- Soporte de tool calling / function calling: no disponible (no aplica).
+- Capacidades de agente o razonamiento multi-paso: no aplica.
+- Multilingue: no; exclusivamente esloveno.
 
 ## Casos de uso
 
-- **Preprocesado para pipelines de NLP en esloveno**: tokenización, lematización y POS tagging como paso previo a búsqueda, indexación o entrenamiento de modelos posteriores. La lematización con Sloleks mejora la cobertura léxica frente a un lematizador puramente estadístico.
-- **Análisis sintáctico de corpus**: generación de árboles de dependencias en formato CoNLL-U para investigación lingüística, anotación de treebanks o estudios de sintaxis del esloveno.
-- **Extracción de entidades en documentos**: NER sobre textos administrativos, noticias o informes para poblar bases de conocimiento o sistemas de extracción de información.
-- **Enriquecimiento de motores de búsqueda**: indexación por lema y etiqueta POS para mejorar la recuperación en esloveno, donde la morfología flexiva es rica y la búsqueda por forma superficial pierde recall.
-- **Anonimización y análisis de textos legales o clínicos**: detección de entidades (personas, organizaciones, lugares) como paso previo a la seudonimización, usando el pipeline NER de Stanza.
-- **Docencia y herramientas lingüísticas**: análisis gramatical interactivo de frases eslovenas (POS, dependencias, lemas) para aplicaciones educativas.
-- **Evaluación de traducción automática**: análisis morfosintáctico de hipótesis y referencias para métricas que dependen de lemas o etiquetas POS.
+- Anotacion linguistica de corpus: uso del pipeline completo para generar treebanks con POS, lemas y dependencias a partir de texto en bruto, aprovechando que Stanza esta disenado para anotacion por lotes.
+- Preprocesamiento para busqueda y recuperacion: lematizacion y normalizacion de terminos en esloveno antes de indexar documentos, lo que mejora la coincidencia en buscadores sobre un idioma con alta flexión morfologica.
+- Extraccion de entidades en dominios especializados: identificacion de personas, organizaciones y lugares en noticias o informes en esloveno mediante el componente NER.
+- Analisis de sentimiento y mineria de opiniones: uso de POS y dependencias como caracteristicas de entrada para clasificadores posteriores en resenas o redes sociales.
+- Construccion de recursos lexicograficos: generacion de listas de lemas y formas flexionadas a partir de corpus para diccionarios o correctores ortograficos.
+- Investigacion en linguistica computacional: reproduccion de experimentos sobre esloveno con un pipeline estandar y comparable con resultados publicados de Stanza.
+- Ensenanza de idiomas asistida: analisis sintactico y morfologico de oraciones para herramientas de aprendizaje del esloveno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall ni F1 para los componentes del pipeline.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El repositorio completo ocupa 8,7 GB en disco, pero la carga en memoria es por procesador y por frase, por lo que la VRAM real depende de qué componentes se activen.
-- GPU: funciona en CPU sin problema para volúmenes moderados; para lotes grandes se recomienda cualquier GPU con al menos 8 GB (RTX 3060/4060 en adelante). Con A100/H100 el cuello de botella pasa a ser el preprocesado de entrada, no la memoria.
-- Cabe en GPU de consumo: sí, en la práctica cualquier GPU consumer moderna es suficiente; incluso CPU es viable para uso interactivo.
-- Despliegue: librería Stanza (Python), servidor CoreNLP, o integración en pipelines propios. No hay soporte nativo de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y del número de procesadores activados.
+- VRAM estimada para inferencia: no disponible; depende del componente invocado y del lote. El paquete completo ocupa 8,7 GB en disco.
+- GPU recomendadas: no especificadas en la informacion disponible. Stanza puede ejecutarse en CPU o GPU; para lotes grandes se recomienda una GPU con memoria suficiente para el componente activo.
+- Cabe en GPU de consumo: previsiblemente si para los componentes individuales, pero no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: API Python de `stanza`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de pipeline).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idiomas | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-sl | Esloveno | Tokenización, POS, lemas, dependencias, NER | Apache 2.0 (con datos CC BY-SA 4.0 en lematizador) | Hugging Face / Stanza |
-| spaCy `sl_core_news` (si existe para esloveno) | Esloveno | Tokenización, POS, lemas, dependencias, NER | MIT | spaCy / Explosion |
-| UDPipe (modelo esloveno) | Esloveno | Tokenización, POS, lemas, dependencias | CC BY-NC-SA (modelos UD) | LINDAT / UFAL |
-| Stanza multilingüe (otros paquetes) | Varios | Mismas tareas | Apache 2.0 | Hugging Face / Stanza |
+| stanza-sl | Esloveno | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 (lematizador con datos CC BY-SA 4.0) | Hugging Face, libreria stanza |
+| Stanza para otros idiomas (p. ej. stanza-es, stanza-en) | Cada uno un idioma | Mismo pipeline | Apache 2.0 | Hugging Face, libreria stanza |
+| Modelos multilingues de NER/POS genericos | Varios | Principalmente NER/POS | Variable | Variable |
 
-No se dispone de cifras comparativas de rendimiento entre estos sistemas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo cubre esloveno; no sirve para otros idiomas.
-- Es un pipeline de análisis, no un modelo generativo: no produce texto, no razona y no soporta instrucciones ni tool calling.
-- El lematizador incorpora datos de Sloleks 3.1 bajo CC BY-SA 4.0; aunque el paquete se distribuye como Apache 2.0, el uso de esos datos puede imponer obligaciones de atribución y compartir-igual en determinados escenarios. Conviene revisar la nota del autor en `combined_models.html#sloleks` antes de un uso comercial estricto.
-- Riesgo de errores en texto ruidoso (redes sociales, OCR, dominios muy distintos del corpus de entrenamiento), habitual en modelos supervisados.
-- Sin métricas publicadas en la model card, no es posible verificar el rendimiento esperado sin evaluar en el dominio objetivo.
-- El tamaño del repositorio (8,7 GB) hace poco práctico su uso en entornos con almacenamiento limitado si solo se necesita una tarea concreta.
-- La model card se genera automáticamente; la información sobre entrenamiento es escasa y no incluye detalles de hiperparámetros ni composición exacta del dataset.
+- Cobertura limitada a un unico idioma: esloveno; no procesa otros idiomas.
+- No es un modelo generativo: no puede usarse para chat, resumen ni generacion de texto.
+- Riesgo de error en texto ruidoso, dominios muy especializados o variedades no representadas en los corpus de entrenamiento; no hay metricas publicadas que acoten este riesgo.
+- El lematizador incorpora datos de Sloleks 3.1 bajo CC BY-SA 4.0, lo que puede imponer obligaciones de atribucion y comparticion si se redistribuyen derivados; conviene revisar la nota de modificaciones enlazada en la model card antes de un uso comercial.
+- El repositorio de 8,7 GB implica costes de descarga y almacenamiento; en entornos con recursos limitados conviene descargar solo los componentes necesarios.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- No hay garantias de mantenimiento ni hoja de ruta publicada en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-sl
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-sl
 - Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub: https://github.com/stanfordnlp/stanza
 - Nota sobre modelos combinados y Sloleks: https://stanfordnlp.github.io/stanza/combined_models.html#sloleks
-- Léxico Sloleks 3.1 (CLARIN.SI): http://hdl.handle.net/11356/2080
+- Lexico Sloleks 3.1 (CLARIN.SI): http://hdl.handle.net/11356/2080
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Repositorio de preparación de modelos: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de preparacion de modelos: https://github.com/stanfordnlp/huggingface-models

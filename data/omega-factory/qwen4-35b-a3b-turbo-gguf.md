@@ -2,108 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Turbo-GGUF es una compilacion comprimida y cuantizada del modelo base Qwen/Qwen4-35B-A3B, publicada por Omega-Factory bajo licencia Apache 2.0. El modelo original es un transformer de tipo Mixture of Experts (MoE) con 40 capas y una arquitectura hibrida que combina atencion lineal con atencion dispersa, ademas de incorporar un codificador visual que lo convierte en un modelo multimodal. El build Turbo reduce el tamano en disco de 111,09 GB a 40,92 GB (un 63,2 % menos) mediante la poda de expertos enrutados (de 256 a 216) y la cuantizacion a Q4_K_M.
+Qwen4-35B-A3B-Turbo-GGUF es una compilacion cuantizada y comprimida del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por Omega-Factory. Se distribuye en formato GGUF para su uso con llama.cpp y Ollama, e incluye pesos en varias precisiones (Q8_0, Q4_K_M y Q2_K) junto con un proyector multimodal en BF16 para tareas de imagen-texto. El repositorio ocupa 265,7 GB e incluye todas las variantes; la variante recomendada Q4_K_M pesa 41,05 GB en disco.
 
-La relevancia de esta ficha radica en que documenta de forma transparente el coste de calidad de la compresion, algo poco habitual en el ecosistema de modelos cuantizados. El autor publica una matriz de precision con intervalos de confianza al 95 % y un analisis de McNemar a nivel de item, lo que permite al desarrollador decidir con datos si la perdida de rendimiento es aceptable para su caso de uso. El modelo esta pensado para despliegue local y en servidores mediante llama.cpp, con soporte para inferencia multimodal a traves del proyector mmproj.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 50.481.624.192 parametros totales y 40 capas, con 256 expertos enrutados de los que se activan los 8 principales (top-8) por token. La model card declara una longitud de contexto de 1.048.576 tokens, lo que lo situa en la categoria de contexto muy largo, y capacidades multimodales de texto y vision. La licencia es Apache 2.0.
 
-El contexto declarado es de 1.048.576 tokens y el repositorio incluye pesos en formato GGUF Q4_K_M junto con un proyector multimodal BF16 de 0,90 GB. El modelo base figura con 50.481.624.192 parametros en safetensors, aunque la model card menciona 51.786.820.243 parametros, una discrepancia que conviene tener en cuenta.
+La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo MoE multimodal de gran tamano en hardware de gama alta (la model card menciona evaluacion en 2x NVIDIA H200) reduciendo el peso en disco un 63,1 % respecto a los pesos BF16 originales (111,09 GB). El autor publica ademas una matriz de precision y una evaluacion pareada con McNemar para documentar la perdida de calidad introducida por la cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida (atencion lineal + atencion dispersa + codificador visual) |
-| Parametros totales | 50.481.624.192 (safetensors); la model card cita 51.786.820.243 |
-| Parametros activos | top-8 expertos enrutados por token (mas experto compartido); numero exacto de parametros activos no disponible |
-| Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico nivel publicado en este repo) |
-| Idiomas soportados | en (segun metadatos del Hub) |
+| Arquitectura | MoE (mezcla de expertos), 40 capas, 256 expertos enrutados con top-8 |
+| Parametros totales | 50.481.624.192 |
+| Parametros activos | no disponible (top-8 de 256 expertos enrutados; numero exacto de parametros activos no indicado) |
+| Longitud de contexto | 1.048.576 tokens (segun model card) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M (recomendada), Q2_K; proyector mmproj en BF16 |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M para el modelo principal; BF16 para el proyector multimodal) |
+| Formato de pesos | GGUF (llama.cpp); incluye mmproj BF16 para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas y 256 expertos enrutados originalmente, de los cuales se activan los top-8 por token, junto con un experto compartido y un mecanismo N-gram PLE. La arquitectura es hibrida: combina capas de atencion lineal con capas de atencion dispersa, lo que permite manejar contextos muy largos (hasta 1.048.576 tokens) con un coste computacional mas contenido que un transformer denso equivalente. Ademas, integra un codificador visual que habilita la entrada de imagenes, gestionada mediante un proyector multimodal separado en formato BF16.
+El modelo base es un transformer de mezcla de expertos con 40 capas y 256 expertos enrutados, de los que se activan los 8 principales por token. Esta ficha corresponde a una compilacion cuantizada, no a un reentrenamiento: los pesos se derivan de Qwen/Qwen4-35B-A3B (revision c06f0c19d941) y se distribuyen en formato GGUF con cuantizaciones Q8_0, Q4_K_M y Q2_K, acompanados de un proyector multimodal mmproj en BF16 para el procesamiento de imagenes. La model card indica el uso de imatrix en el proceso de cuantizacion.
 
-Este build concreto no ha sido reentrenado: es una derivacion por poda y cuantizacion. Omega-Factory redujo los expertos enrutados de 256 a 216, preservando el experto compartido y el mecanismo N-gram PLE, y posteriormente cuantizo el resultado a Q4_K_M. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO, ya que la model card de esta derivacion no los detalla. La revision base empleada es `c06f0c19d9411aba77f8d5948f69ae825c7161cb`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO; esos datos corresponden a la model card del modelo base, que no se incluye en la informacion proporcionada. La innovacion tecnica documentada por el autor es el proceso de compresion: reduce el peso de 111,09 GB a 41,05 GB (63,1 %) y publica una evaluacion pareada con intervalos de confianza al 95 % y recuento de flips McNemar (preguntas que pasan de correctas a incorrectas y viceversa) para cada variante.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de multiples pasos, con modo de razonamiento configurable (la model card recomienda modo zero-thinking mediante `--reasoning-budget 0`).
-- Razonamiento matematico: los benchmarks reportados incluyen GSM8K y MATH-500, con resultados cercanos al modelo base.
-- Capacidades multimodales: procesamiento de imagenes mediante el proyector `mmproj-Qwen4-35B-A3B-Turbo-BF16.gguf` y el binario `llama-mtmd-cli`.
-- Soporte de contexto largo: hasta 1.048.576 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidades multilingues: los metadatos solo declaran ingles (`en`); no hay evidencia publicada de soporte para otros idiomas en esta derivacion.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integracion con infraestructuras de inferencia tipo API.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Razonamiento matematico (evaluado en GSM8K y MATH-500) y resolucion de preguntas de conocimiento (ARC-MC).
+- Capacidades multimodales de imagen a texto: el repositorio incluye un proyector mmproj BF16 que permite describir imagenes y responder preguntas sobre ellas mediante `llama-mtmd-cli`.
+- Contexto muy largo de hasta 1.048.576 tokens, adecuado para documentos extensos y conversaciones prolongadas.
+- Compatibilidad con endpoints OpenAI a traves de `llama-server`.
+- Soporte de inferencia en llama.cpp y Ollama.
+- Capacidades de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: la model card solo declara ingles (`en`).
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede ingerir libros tecnicos, expedientes o bases de codigo completas en una sola pasada, algo inviable en modelos con ventanas de 8K o 32K.
-- Asistencia conversacional multi-turno: el contexto largo permite mantener historiales de conversacion muy prolongados sin truncamiento, util en atencion al cliente o tutoria.
-- Procesamiento de imagenes en local: mediante `llama-mtmd-cli` y el proyector mmproj, se pueden describir imagenes, extraer texto de capturas o interpretar diagramas en entornos sin conexion a la nube.
-- Razonamiento matematico asistido: los resultados en GSM8K (97,00 %) y MATH-500 (61,50 %) lo hacen adecuado para resolver problemas aritmeticos y algebraicos de nivel escolar y competicion basica en pipelines automatizados.
-- Despliegue en servidores con VRAM limitada: al ocupar 40,92 GB en disco frente a los 111,09 GB del BF16, permite servir el modelo en GPUs de 48 GB o en configuraciones multi-GPU mas modestas que las requeridas por el original.
-- Evaluacion de calidad de cuantizacion: la matriz de precision publicada y el analisis de McNemar convierten este repo en una referencia para investigadores que estudian el impacto de la poda de expertos y la cuantizacion Q4_K_M en modelos MoE.
-- Prototipado rapido con Ollama: el comando `ollama run hf.co/Omega-Factory/...` facilita probar el modelo en estaciones de trabajo sin configuracion manual de llama.cpp.
+- Analisis de documentos extensos: gracias a su ventana de contexto de 1.048.576 tokens, puede procesar libros tecnicos, expedientes o bases de codigo completas en una sola pasada sin trocear el contenido, lo que facilita tareas de resumen y extraccion de datos.
+- Descripcion y comprension de imagenes: con el proyector mmproj BF16 y `llama-mtmd-cli`, se puede usar para generar descripciones de fotografias, transcribir contenido visual o responder preguntas sobre diagramas y capturas.
+- Asistente conversacional local: desplegado con `llama-server` en modo compatible con la API de OpenAI, sirve como backend de chat multi-turno en entornos con requisitos de privacidad, ya que la inferencia se ejecuta en hardware propio.
+- Razonamiento matematico asistido: sus resultados en GSM8K (95,00 % en Q4_K_M) y MATH-500 (47,00 %) lo hacen util para tutoria de problemas y verificacion de calculos en flujos educativos.
+- Evaluacion de calidad de cuantizaciones: la matriz de precision y los datos McNemar publicados permiten a un equipo comparar el comportamiento de Q8_0, Q4_K_M y Q2_K frente al BF16 antes de elegir la variante para produccion.
+- Prototipado rapido en estaciones de trabajo: con Ollama (`ollama run hf.co/Omega-Factory/Qwen4-35B-A3B-Turbo-GGUF`) se puede levantar un entorno de pruebas sin infraestructura de servidores dedicada, siempre que se disponga de memoria suficiente.
+- Procesamiento por lotes con llama.cpp: la integracion con `-ngl 99 -fa on` permite descargar capas en GPU y ajustar el uso de memoria segun la longitud de contexto objetivo.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card y comparan el build Q4_K_M con el base BF16. Las cifras se midieron sobre 200 items por categoria.
+Datos publicados por el autor en la model card (evaluacion pareada, 200 preguntas por categoria):
 
-| Benchmark | Base BF16 | Q4_K_M | Delta | IC 95 % |
-|---|---:|---:|---:|---|
-| ARC-MC | 98,00 % | 98,50 % | +0,50 pp | [-1,70, 2,70] |
-| GSM8K | 97,50 % | 97,00 % | -0,50 pp | [-1,48, 0,48] |
-| MATH-500 | 64,00 % | 61,50 % | -2,50 pp | [-8,47, 3,47] |
+| Variante | Tamano en disco | Compresion | ARC-MC | GSM8K | MATH-500 |
+|---|---:|---|---:|---:|---:|
+| Base-BF16 | 111,09 GB | 1,00x | 98,00 % | 96,00 % | 48,00 % |
+| Q8_0 | 44,98 GB | 2,47x | 98,50 % (+0,50 pp) | 94,50 % (-1,50 pp) | 41,50 % (-6,50 pp) |
+| Q4_K_M (recomendada) | 41,05 GB | 2,71x | 97,50 % (-0,50 pp) | 95,00 % (-1,00 pp) | 47,00 % (-1,00 pp) |
+| Q2_K | 34,36 GB | 3,23x | 97,50 % (-0,50 pp) | 95,00 % (-1,00 pp) | 47,50 % (-0,50 pp) |
 
-Analisis de McNemar a nivel de item (Q4_K_M frente a base):
-
-| Categoria | Aciertos Q4_K_M | Aciertos base | Total | Rotos | Arreglados | Delta neto |
-|---|---:|---:|---:|---:|---:|---:|
-| arc_challenge | 197 | 196 | 200 | 2 | 3 | +0,50 pp |
-| gsm8k | 194 | 195 | 200 | 1 | 0 | -0,50 pp |
-| math500 | 123 | 128 | 200 | 21 | 16 | -2,50 pp |
-
-La mayor perdida se concentra en MATH-500, con 21 items que el modelo base resolvia y este build falla, frente a 16 en sentido contrario. Todos los intervalos de confianza incluyen el cero, por lo que las diferencias no son estadisticamente concluyentes con el tamano de muestra empleado.
+El autor senala que las diferencias con intervalos de confianza al 95 % que cruzan cero no son estadisticamente distinguibles del BF16 a ese tamano de muestra. Destaca la perdida de MATH-500 en Q8_0 (-6,50 pp), mayor que en Q4_K_M y Q2_K, lo que el autor atribuye a variacion de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no medida ni cualificada por el autor. El tamano en disco del artefacto Q4_K_M es de 40,92 GB, pero la VRAM real depende de la arquitectura MoE, del backend, del batch y de la longitud de contexto (la KV cache a 1M de tokens puede ser muy elevada).
-- GPU recomendadas: el autor no cualifica ninguna clase de GPU. Por tamano, cabria esperar ejecucion en GPUs de 48 GB (A6000, L40S) o en configuraciones multi-GPU (2x A100 40 GB, 2x H100). El modelo base BF16 (111,09 GB) requeriria al menos 4x A100 80 GB o equivalente.
-- GPU de consumo: no confirmado. Un unico modelo de 40,92 GB no cabe en GPUs de 24 GB (RTX 4090, 3090) sin offloading a RAM o CPU, lo que degradaria notablemente el throughput.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/Omega-Factory/...`) y `llama-mtmd-cli` para uso multimodal. No se menciona soporte para vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor indica explicitamente que la memoria en tiempo de ejecucion no se ha medido y recomienda validar el despliegue con perfilado de memoria pico.
+- VRAM estimada: el autor advierte que el tamano del artefacto es uso de disco, no un requisito de VRAM medido; la memoria en tiempo de ejecucion depende de la arquitectura, el backend, el batch y la longitud de contexto. El modelo fue evaluado en 2x NVIDIA H200.
+- GPU recomendadas: NVIDIA H200 (entorno de evaluacion del autor); para el resto de configuraciones no hay datos publicados.
+- GPU de consumo: no disponible. Con 50.481 millones de parametros totales y una variante Q4_K_M de 41,05 GB, no se confirma que quepa en GPU de consumo; el autor no publica cifras al respecto.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama-mtmd-cli` para vision) y Ollama; no se mencionan vLLM ni TGI.
+- Ajustes recomendados: `-ngl 99 -fa on` para descarga en GPU; temperatura 0,0 y semilla 42 para evaluacion determinista; temperatura 0,6-0,7 y min_p 0,01 para chat interactivo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Omega-Factory/Qwen4-35B-A3B-Turbo-GGUF | ~50,5 B (MoE, podado) | 1.048.576 | GGUF Q4_K_M | Apache 2.0 | Build comprimido con matriz de calidad publicada |
-| Qwen/Qwen4-35B-A3B (base) | ~50,5 B (MoE) | 1.048.576 | safetensors / GGUF BF16 | Apache 2.0 | Modelo original sin poda ni cuantizacion; 111,09 GB en BF16 |
-| Alternativas comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos MoE de ~50 B con contexto de 1M en la informacion proporcionada |
-
-La comparativa directa con otros modelos de la misma categoria no esta disponible en la informacion proporcionada; la unica referencia solida es el propio modelo base.
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+|---|---:|---|---|---|---|
+| Qwen4-35B-A3B-Turbo-GGUF (esta ficha) | 50.481.624.192 | 1.048.576 | GGUF (Q8_0, Q4_K_M, Q2_K) | Apache 2.0 | Multimodal, evaluado en 2x H200 |
+| Qwen/Qwen4-35B-A3B (base) | 50.481.624.192 | no disponible | BF16 (safetensors) | no disponible | Modelo original sin cuantizar |
+| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Perdida de capacidad por compresion: el autor advierte que "esto es compresion, no mejora" y que no se reclama que la capacidad perdida pueda recuperarse. La poda de 40 expertos (de 256 a 216) puede degradar tareas no cubiertas por los benchmarks publicados.
-- Perdida medible en matematicas: MATH-500 cae 2,50 pp, con 21 items rotos frente a 16 arreglados. Aunque el IC incluye el cero, es la senal mas clara de degradacion.
-- Riesgo de alucinacion: no cuantificado en la model card. Como en cualquier LLM, existe riesgo, y la cuantizacion puede amplificarlo en tareas de razonamiento largo.
-- Idiomas: los metadatos solo declaran ingles. No hay evidencia de rendimiento en castellano ni en otros idiomas; su uso en produccion multilingue requeriria evaluacion propia.
-- Contexto largo: aunque se declaran 1.048.576 tokens, no se han publicado mediciones de calidad en contextos extremos (needle-in-a-haystack, etc.) para este build.
-- VRAM no cualificada: el autor no ha medido ni validado requisitos de memoria en tiempo de ejecucion. El tamano en disco no equivale a VRAM; la KV cache a contexto maximo puede exceder con creces los 40,92 GB.
-- Tool calling y agentes: no hay soporte documentado en la informacion disponible; no asumir su funcionamiento en produccion sin validacion.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B, que la model card declara tambien como Apache 2.0.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente.
-- Discrepancia de parametros: safetensors indica 50.481.624.192 y la model card 51.786.820.243; conviene tratarlo como dato a verificar.
+- La cuantizacion no anade capacidades: reduce el peso en disco y memoria, pero no mejora al modelo base; cualquier mejora aparente en las metricas es varianza de evaluacion.
+- Las evaluaciones se basan en 200 preguntas por categoria; los intervalos de confianza al 95 % cruzan cero en varias comparaciones, por lo que no se puede concluir equivalencia exacta con el BF16 en todos los prompts.
+- Q8_0 muestra una caida de -6,50 pp en MATH-500 respecto al BF16, con 26 preguntas que pasan de correctas a incorrectas; conviene validar esta variante en tareas matematicas antes de usarla en produccion.
+- El unico idioma declarado es ingles (`en`); el rendimiento en castellano no esta documentado.
+- Sesgos conocidos y riesgo de alucinacion: no disponible en la informacion proporcionada; se aplican los sesgos del modelo base, no documentados aqui.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen4-35B-A3B por si anaden requisitos adicionales.
+- El requisito real de VRAM no esta medido; el autor recomienda hacer perfilado de memoria pico para la longitud de contexto objetivo antes de desplegar.
+- Soporte de tool calling y de agentes no confirmado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Omega-Factory/Qwen4-35B-A3B-Turbo-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Omega-Factory/Qwen4-35B-A3B-Turbo-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pagina de release de Omega Factory: https://omega-factory.ai/models/qwen4-35b-a3b-turbo-gguf-v1
-- Organizacion Omega Factory en Hugging Face: https://huggingface.co/Omega-Factory
-- Sitio de Omega Factory: https://omega-factory.ai
+- Pagina de verificacion y benchmarks del autor: https://omega-factory.ai/models/qwen4-35b-a3b-turbo-gguf-v1
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

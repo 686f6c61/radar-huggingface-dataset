@@ -2,86 +2,100 @@
 
 ## Resumen
 
-Sakura-Qwen4-35B-A3B-Uncensored-GGUF es una cuantización en formato GGUF del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, publicada por el usuario webmp3 bajo licencia Apache 2.0. Se trata de un derivado de la familia Qwen4 con arquitectura de mezcla de expertos (MoE), según se deduce del sufijo "A3B" del nombre (aproximadamente 3.000 millones de parámetros activos) y del recuento real de parámetros en safetensors del modelo base, que asciende a 56.376.690.560 parámetros totales. El modelo está etiquetado como "uncensored", lo que indica que ha sido ajustado para reducir los filtros de rechazo típicos de los modelos alineados comercialmente.
+Sakura-Qwen4-35B-A3B-Uncensored-GGUF es una cuantización en formato GGUF, realizada por el usuario webmp3, del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez es una variante con comportamiento de rechazo reducido del Qwen/Qwen4-35B-A3B original del equipo Qwen. No se trata de un lanzamiento oficial ni del equipo Qwen ni de OpenUncensored, sino de una conversión y cuantización comunitaria independiente publicada bajo licencia Apache 2.0.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el repositorio tiene cero descargas y cero "likes" en el momento de la consulta, fue creado el 4 de diciembre de 2026 y la model card del autor está incompleta ("Upload in progress; the full card follows when all files are up"). No se dispone de información sobre el proceso de entrenamiento, los datos utilizados, los idiomas soportados ni resultados de benchmarks. El tamaño del repositorio es de 37,0 GB, coherente con múltiples archivos GGUF de distintas cuantizaciones de un modelo de ~56.000 millones de parámetros.
+El modelo emplea una arquitectura MoE (`qwen4_moe`, identificada como `qwen4exp` en GGUF) con 35B parámetros totales y 3B activos por token, a los que se suman una tabla de embeddings n-gram por capa de 20B (tensor `per_layer_token_embd`) y 2B adicionales de MTP (multi-token prediction). El repositorio reporta 56.376.690.560 parámetros en safetensors, cifra que incluye esos componentes auxiliares. Admite entrada de visión mediante un proyector multimodal independiente (`mmproj`).
 
-El modelo resuelve el problema de desplegar un modelo de gran tamaño con activación dispersa en hardware de consumo mediante cuantización GGUF, pero su naturaleza "uncensored" y la ausencia de documentación técnica lo hacen inadecuado para producción sin una evaluación previa exhaustiva.
+La relevancia de esta ficha radica en que la cuantización introduce una peculiaridad técnica notable: la tabla n-gram, con filas de 128 valores, no puede almacenarse en formatos K-quant, por lo que llama.cpp la guarda en un formato legacy y la lee bajo demanda desde disco en lugar de cargarla en VRAM o RAM. Esto permite ejecutar un modelo de gran tamaño en GPUs de consumo con requisitos de memoria mucho menores de lo que sugeriría el tamaño del fichero.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), según el sufijo "A3B" del nombre; detalles no disponibles |
-| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base) |
-| Parametros activos | Aproximadamente 3.000 millones (inferido del sufijo "A3B"; no confirmado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles; repositorio de 37,0 GB) |
-| Idiomas soportados | No disponible |
+| Arquitectura | qwen4_moe (GGUF `qwen4exp`), transformer MoE con tabla n-gram por capa y MTP |
+| Parámetros totales | 56.376.690.560 (incluye 35B del modelo base, ~20B de tabla n-gram y ~2B de MTP) |
+| Parámetros activos | 3B por token (MoE) |
+| Longitud de contexto | no disponible (el ejemplo de servidor usa `-c 8192`, no es un límite declarado) |
+| Tipos de cuantización | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M; proyector de visión en F16 |
+| Idiomas soportados | inglés y chino (según etiquetas de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado) |
+| Formato de pesos | GGUF (safetensors como origen de la conversión) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no permite detallar la arquitectura interna del modelo. El nombre "Qwen4-35B-A3B" sugiere una arquitectura de mezcla de expertos con aproximadamente 35.000 millones de parámetros nominales y unos 3.000 millones activos por token, aunque el recuento real en safetensors del modelo base (56.376.690.560) supera esa cifra, lo que podría deberse a componentes adicionales como embeddings, cabezas de salida o expertos compartidos. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación.
+El modelo base es un transformer de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos por token, identificado en GGUF como `qwen4exp`. Incorpora dos componentes singulares: una tabla de embeddings n-gram por capa (`per_layer_token_embd`) de aproximadamente 20B parámetros, con filas de 128 valores, y un módulo de multi-token prediction (MTP) de unos 2B. Dispone además de una torre de visión que se distribuye por separado como proyector multimodal F16.
 
-El calificativo "Uncensored" indica que el modelo base ha sido sometido a algún proceso de desalineación o ajuste fino para eliminar rechazos, pero no se documenta la metodología. Tampoco hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos híbridos. La cuantización GGUF la realiza el autor del repositorio (webmp3) a partir del modelo base, sin que se especifiquen los parámetros exactos de cuantización empleados.
+La conversión se realizó desde los safetensors del commit `98e9ab722ecaca12eb6cabe892d15e91187b7fe3` con el conversor sin modificar de llama.cpp b12973, y la cuantización la ejecutó webmp3. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, ni para el modelo original ni para la variante sin censura. La model card indica que el comportamiento de rechazo reducido y su evaluación provienen del release de OpenUncensored, sin detallar la metodología de esa modificación.
+
+La innovación técnica más destacable de esta cuantización es el tratamiento de la tabla n-gram: al no poder almacenarse en K-quant, llama.cpp la conserva en formato legacy (por ejemplo Q4_0 en Q3_K_M) y, con `--lazy-mode auto` (predeterminado para tensores de más de 4 GiB), lee las filas necesarias directamente del fichero en disco mediante memory-mapping, sin cargarla en GPU ni en RAM. El token embedding también permanece en CPU.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con el formato de endpoints estándar.
-- Modo "uncensored": el ajuste elimina o reduce los rechazos ante solicitudes que los modelos alineados bloquearían, lo que amplía el rango de respuestas pero incrementa el riesgo de contenido inapropiado.
-- Razonamiento y código: no confirmado; no hay documentación que lo verifique.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, modo thinking): no disponible.
+- Generación de texto conversacional y razonamiento de propósito general, heredado del Qwen4-35B-A3B base.
+- Entrada de imágenes mediante el proyector `mmproj` en F16, aunque la model card advierte que la entrada de imagen no se probó en este release.
+- Soporte de inglés y chino según las etiquetas declaradas.
+- Capacidad de responder a solicitudes que el modelo original rechazaría, por su naturaleza de derivado con rechazo reducido.
+- Compatibilidad con la API OpenAI de llama-server (`/v1`), lo que habilita integración en pipelines existentes.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre desalineación y seguridad: el modelo permite estudiar cómo se comporta un modelo "uncensored" frente a solicitudes sensibles, comparándolo con su contraparte alineada. Es adecuado por su naturaleza explícitamente desalineada, pero requiere supervisión ética.
-- Despliegue local en hardware de consumo: gracias a la cuantización GGUF y a los ~3.000 millones de parámetros activos, puede ejecutarse en GPUs de gama alta para consumo (por ejemplo, RTX 4090 con 24 GB) usando llama.cpp u Ollama, lo que facilita pruebas sin infraestructura de datacenter.
-- Generación creativa sin restricciones: escritura de ficción, guiones o contenido narrativo que requiera explorar temas que los modelos alineados rechazan; el ajuste "uncensored" evita bloqueos, aunque exige revisión humana posterior.
-- Prototipado de asistentes conversacionales: su tag "conversational" y la compatibilidad con endpoints permiten integrarlo en un backend de chat para pruebas de concepto, siempre que se acepte la falta de garantías de calidad.
-- Evaluación comparativa de cuantizaciones: al existir múltiples archivos GGUF en el repositorio (37,0 GB), sirve para medir el impacto de distintas cuantizaciones en la calidad de salida de un MoE de ~56.000 millones de parámetros.
-- Experimentación con mezcla de expertos en local: permite estudiar el comportamiento de un MoE con activación dispersa en entornos sin clúster, aunque la documentación ausente limita la reproducibilidad.
+- Despliegue local en estación de trabajo con GPU de 24 GB: cargando Q4_K_M con `-ngl 99`, la parte de pesos ocupa unos 20,2 GiB y deja margen para contexto y buffers, lo que permite ejecutar un MoE de 35B en una RTX 4090 o similar.
+- Servicio de chat autoalojado: `llama-server` expone una interfaz web y una API compatible con OpenAI en el puerto 8080, adecuada para prototipos internos o entornos de investigación que requieran control total de los datos.
+- Investigación sobre alineación y rechazo: al ser un derivado sin censura, sirve para estudiar diferencias de comportamiento frente al Qwen4 original en tareas de evaluación de seguridad, siempre dentro de marcos éticos y legales.
+- Procesamiento de documentos en inglés y chino: la ventana de contexto configurable y el soporte bilingüe lo hacen apto para resumen y extracción en corpus de esos idiomas.
+- Experimentación multimodal controlada: con el proyector F16 puede probarse descripción de imágenes, aunque la model card no valida este uso y requiere verificación propia.
+- Despliegue en hardware con poca VRAM: con Q2_K en una GPU de 16 GB, o con `--n-cpu-moe N` para mantener expertos en RAM del sistema, se puede ejecutar el modelo en equipos modestos a costa de velocidad.
+- Integración en LM Studio u Ollama: la model card documenta ambos flujos de descarga y ejecución, útiles para evaluación rápida sin montar infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una imagen con los resultados publicados por el equipo Qwen para el modelo original Qwen/Qwen4-35B-A3B, pero no proporciona los valores numéricos en texto y advierte explícitamente que no se midieron sobre esta variante sin censura ni sobre estos ficheros cuantizados. No se han publicado resultados de benchmarks en la información disponible para esta cuantización.
+
+| Benchmark | Este modelo | Qwen4-35B-A3B original | Notas |
+|---|---|---|---|
+| MMLU | no disponible | solo imagen, sin cifras | resultados del original no medidos aquí |
+| HumanEval | no disponible | solo imagen, sin cifras | resultados del original no medidos aquí |
+| GSM8K | no disponible | solo imagen, sin cifras | resultados del original no medidos aquí |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. Como referencia, un modelo de ~56.000 millones de parámetros en GGUF de 4 bits requiere aproximadamente 28-32 GB de VRAM; en 8 bits, unos 56 GB; en 16 bits, unos 112 GB. Estas cifras son estimaciones generales, no datos del autor.
-- GPU recomendadas: para cuantizaciones de 4 bits, una RTX 4090 (24 GB) podría ser insuficiente para el modelo completo y requerir offloading a RAM; una A100 de 40 GB o 80 GB, o una H100, serían adecuadas para cuantizaciones mayores.
-- ¿Cabe en GPU de consumo? Parcialmente: con cuantizaciones agresivas (Q4 o inferiores) y offloading parcial a RAM del sistema, podría ejecutarse en una RTX 4090 o RTX 3090, con latencia elevada.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con APIs de tipo OpenAI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM para inferencia según cuantización (parte de pesos en GPU): Q2_K ~12,4 GiB, Q3_K_M ~16,0 GiB, Q4_K_M ~20,2 GiB, Q5_K_M ~23,6 GiB.
+- La tabla n-gram (11,5–15,4 GB según cuantización) permanece en SSD y el token embedding (0,2–0,3 GB) en RAM; no consumen VRAM con la configuración predeterminada de llama.cpp.
+- GPU mínimas recomendadas por la model card: 16 GB para Q2_K, 24 GB para Q3_K_M y Q4_K_M, 32 GB para Q5_K_M, dejando al menos 2 GiB para contexto y buffers.
+- Cabe en GPUs de consumo: RTX 4090 (24 GB) para Q3_K_M y Q4_K_M; tarjetas de 16 GB para Q2_K. Para Q5_K_M se requiere una GPU de 32 GB o superior.
+- Alternativa en GPUs pequeñas: `--n-cpu-moe N` mantiene los expertos de N capas en RAM del sistema, con penalización de velocidad no medida.
+- Opciones de despliegue: llama.cpp (b12973 o superior, imprescindible por la arquitectura `qwen4_moe`), llama-server con API OpenAI, llama-mtmd-cli para imágenes, LM Studio y Ollama (ambos no probados por el autor).
+- Latencia y throughput: no medidos. La model card señala que la velocidad de lectura de la tabla n-gram desde SSD no se ha medido y que un NVMe rápido mejora la experiencia; la RAM libre actúa como caché del sistema operativo.
+- Verificación real: solo se confirma una carga de Q4_K_M en llama.cpp b12973 con generación de texto coherente una vez; el resto de combinaciones no se probaron en GPU real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sakura-Qwen4-35B-A3B-Uncensored-GGUF | 56.376.690.560 | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored (base) | 56.376.690.560 | No disponible | No disponible | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Sakura-Qwen4-35B-A3B-Uncensored-GGUF | 56,4B (incl. tabla n-gram y MTP) | 3B | no disponible | Apache 2.0 | GGUF | Cuantización comunitaria sin censura |
+| Qwen/Qwen4-35B-A3B | 35B | 3B | no disponible | Apache 2.0 (según base) | safetensors | Modelo original del equipo Qwen |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B | 3B | no disponible | no disponible | safetensors | Derivado con rechazo reducido, origen de esta cuantización |
 
-No se dispone de información suficiente para comparar con modelos alternativos de la misma categoría (MoE de ~56.000 millones de parámetros, cuantizados en GGUF, con ajuste "uncensored"). No se conocen modelos comparables documentados en la información proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Documentación incompleta: la model card del autor indica "Upload in progress", por lo que no hay información sobre el proceso de cuantización, los archivos incluidos ni las variantes disponibles.
-- Cero validación comunitaria: el repositorio tiene 0 descargas y 0 "likes", lo que impide confirmar la calidad o integridad de los archivos.
-- Naturaleza "uncensored": el ajuste elimina filtros de rechazo, lo que puede producir contenido ofensivo, ilegal o peligroso; no es apto para aplicaciones orientadas al público sin moderación adicional.
-- Riesgo de alucinación: no evaluado; al no haber benchmarks ni documentación, no se puede estimar la fiabilidad factual.
-- Idiomas y contexto desconocidos: no se especifican los idiomas soportados ni la longitud de contexto, lo que impide planificar su uso en aplicaciones multilingües o de contexto largo.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base podría tener restricciones adicionales no documentadas; se recomienda verificar la licencia del modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored.
-- Sin garantías de producción: la ausencia de benchmarks, de información sobre el entrenamiento y de validación externa desaconseja su uso en entornos productivos sin una evaluación propia.
-- Fecha de creación futura (2026-12-04): el repositorio parece tener una fecha anómala, lo que puede indicar metadatos inconsistentes.
+- Modelo sin censura: puede responder a solicitudes que el original rechaza; su uso debe ajustarse a la ley y a políticas de contenido, con especial cautela en producción orientada al público.
+- No es un lanzamiento oficial: la cuantización la realiza un tercero (webmp3) y no cuenta con validación del equipo Qwen ni de OpenUncensored.
+- Verificación mínima: solo se probó una generación coherente con Q4_K_M; el resto de cuantizaciones y la entrada de imagen no se validaron.
+- La tabla n-gram se lee desde SSD en cada inferencia, lo que puede introducir latencia dependiente del almacenamiento; no se han publicado mediciones.
+- Requiere versiones recientes de llama.cpp (b12973 o superior); versiones antiguas, LM Studio u Ollama con llama.cpp desactualizado no cargarán la arquitectura.
+- Idiomas limitados a inglés y chino según las etiquetas; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la falta de benchmarks sobre esta variante concreta.
+- Sesgos: no se documenta ninguna evaluación de sesgos para esta cuantización ni para el derivado sin censura.
+- La licencia Apache 2.0 permite uso comercial, pero el autor remite a la licencia y atribución de los autores originales; conviene verificar la cadena completa de licencias antes de un despliegue comercial.
+- Los ficheros de más de 45 GB se dividen en partes numeradas que deben mantenerse juntas y cargarse desde la primera.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo de origen sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Commit de safetensors usado para la conversión: `98e9ab722ecaca12eb6cabe892d15e91187b7fe3` (en el repositorio de OpenUncensored)
+- llama.cpp (build b12973 o superior): no se proporciona URL en la información disponible

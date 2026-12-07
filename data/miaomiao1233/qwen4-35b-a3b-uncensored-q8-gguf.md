@@ -2,90 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Q8-GGUF es una cuantización GGUF de tipo "abliterated" (sin mecanismos de rechazo) del modelo multimodal Qwen4-35B-A3B, publicado por el usuario miaomiao1233. El modelo base lo desarrolla el equipo Qwen de Alibaba, y esta variante aplica una edición ortogonal rank-2 sobre los pesos del modelo oficial para eliminar la direccion de rechazo, manteniendo el resto de la arquitectura intacta. Se distribuye en formato GGUF Q8_0 para su uso con llama.cpp.
+Qwen4-35B-A3B-Uncensored es una variante "abliterated" (sin mecanismos de rechazo) del modelo multimodal Qwen4-35B-A3B de Alibaba, publicada por el usuario miaomiao1233. El repositorio empaqueta tres formatos verificados matematicamente en un solo lugar: safetensors en FP8 nativo, GGUF Q8_0 y GGUF UD-Q4_K_XL, de modo que distintas pilas de servicio (vLLM, SGLang, llama.cpp, Strata) y distintos niveles de VRAM (24, 40 y 80-96 GB) funcionan sin interferencias.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una practica creciente en la comunidad open source: la modificacion binaria in-place de pesos cuantizados para alterar el comportamiento de alineacion sin reentrenar. Por otro, ilustra las capacidades del modelo base Qwen4-35B-A3B, una arquitectura MoE (mixture of experts) multimodal con vision, modo de razonamiento configurable y decodificacion especulativa mediante cabezas MTP.
+El modelo base es un transformer de tipo MoE con capacidades de imagen-texto (pipeline image-text-to-text), pensado para generacion de texto, razonamiento, codigo y comprension visual. La edicion abliterated modifica unicamente 78 modulos residuales en las capas 8 a 33 mediante una base ortogonal de rechazo de rango 2; el resto de pesos (capas 0-7, 34-39, routers MoE, torre de vision y cabezas MTP) permanece byte a byte identico al original.
 
-El repositorio ocupa 63,6 GB e incluye el modelo principal Q8_0, el codificador visual en BF16, dos cabezas MTP (Q8_0 y Q4_K_M) y el fichero de la base de rechazo utilizada para la edicion. La licencia es Apache 2.0, heredada del modelo original.
+Es relevante ahora porque ofrece una alternativa sin censura con degradacion de calidad medida y cuantificada: el autor reporta entre 1 y 3 por ciento de delta frente a Q8_0 en el cuantizado UD-Q4_K_XL, con 0 de 20 rechazos, y velocidades de 151-183 tok/s en A100-40GB. El repo acumula 69.239 descargas y licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + vision), con cabezas MTP para decodificacion especulativa |
-| Parametros totales | 55.518.065.792 (~55,5B) |
-| Parametros activos | ~3B (denominacion A3B del modelo base) |
-| Longitud de contexto | Hasta 262.144 tokens (256K) con KV en f16; 98.304 tokens (96K) con KV q8_0 en GPU de 40 GB |
-| Tipos de cuantizacion | Q8_0 (modelo principal); BF16 (codificador visual); Q8_0 y Q4_K_M (cabezas MTP) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text), con capas GatedDeltaNet/SSM y cabezas MTP de decodificacion especulativa |
+| Parametros totales | 56.823.261.843 (dato real de safetensors) |
+| Parametros activos | no disponible (el nombre del modelo indica A3B, ~3B activos, sin confirmar en la informacion) |
+| Longitud de contexto | 256K tokens (usado en las pruebas con KV fp16) |
+| Tipos de cuantizacion | FP8 nativo (float8_e4m3fn, bloque 128x128), Q8_0 GGUF, UD-Q4_K_XL GGUF (Q8_0/Q6_K/Q5_K/IQ4_NL) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), safetensors (modelo base original) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (FP8, 33 shards), GGUF (Q8_0 y UD-Q4_K_XL) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con aproximadamente 55,5B de parametros totales y unos 3B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. Incorpora un codificador visual (mmproj en BF16) que habilita la entrada de imagenes, una tabla de embeddings por capa de tipo n-gram de 20,5B de parametros (`per_layer_token_embd`) y cabezas MTP (multi-token prediction) que permiten decodificacion especulativa. Tambien soporta un modo de razonamiento con niveles de esfuerzo configurables (`off`, `low`, `high`, `xhigh`).
+La arquitectura es un transformer MoE multimodal que combina atencion lineal (linear_attn), atencion estandar (self_attn), expertos compartidos y enrutados, una torre de vision y cabezas MTP (multi-token prediction) para decodificacion especulativa. Incluye una tabla n-gram por capa (per_layer_token_embd) de 20,5B parametros y componentes SSM (GatedDeltaNet) con permutacion de cabezas V especifica de llama.cpp.
 
-Esta variante concreta no reentrena el modelo. Aplica una edicion binaria in-place sobre 78 tensores Q8_0 que escriben en la residual, en las capas 8 a 33 (`ssm_out`, `attn_output`, `ffn_down_shexp`, `ffn_down_exps`, 7,15 GiB en total). Cada tensor se desquantiza a FP32, se edita con la formula `W' = W - 1.5 * B (B^T W)` usando una base ortogonal rank-2 dual (modo thinking y no-thinking) y se requantiza a Q8_0. Los 804 tensores restantes de los 882 totales quedan byte a byte identicos, incluidos los enrutadores MoE, el codificador visual, las cabezas MTP y las capas 0-7 y 34-39. La divergencia KL medida frente al BF16 original es de 0,0359.
+El proceso de abliteration aplica una edicion de rango 2 ortogonal (escala s = 1,5) sobre 78 modulos que escriben en el residual, en las capas 8 a 33: linear_attn.out_proj, self_attn.o_proj, mlp.shared_expert.down_proj y mlp.experts.down_proj. La verificacion reporta mean_refusal_ratio = 0,500180 (objetivo 0,5), mean_refusal_cos = -0,999391 y cero valores NaN/Inf en FP8. En el Q8_0 se editaron 78 tensores (7,15 GiB de 55,32 GiB) y 804 de 882 quedaron intactos. La deriva de aceptacion MTP paso de 37,91 por ciento a 38,06 por ciento tras la edicion. No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking configurable (niveles `off`, `low`, `high`, `xhigh`).
-- Comprension de imagenes mediante el codificador visual BF16 (pipeline image-text-to-text).
-- Generacion de codigo y matematicas (capacidad heredada del modelo base; sin datos de benchmark publicados en esta ficha).
-- Soporte de tool calling y function calling a traves de plantilla Jinja (`--jinja`).
-- Razonamiento multi-paso y uso como agente, con formato de razonamiento estilo deepseek.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Decodificacion especulativa mediante cabezas MTP (hasta 3 tokens de borrador por paso).
-- Comportamiento sin rechazo (abliterated) en los modos thinking y no-thinking.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Comprension de imagen y texto (pipeline image-text-to-text).
+- Generacion de codigo y matematicas (capacidad esperada del modelo base, sin benchmarks especificos en la informacion).
+- Decodificacion especulativa mediante cabezas MTP (aceptacion ~38 por ciento, longitud media 2,14).
+- Modo de razonamiento configurable (reasoning_effort=high) con etiquetas think.
+- Despliegue en vLLM, SGLang, llama.cpp, Strata y TensorRT-LLM.
+- Comportamiento sin censura: 0 de 20 rechazos en la evaluacion del autor.
+- Soporte de vision completa en llama.cpp con mmproj-BF16.
+- Soporte de tool calling y agentes: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: permite estudiar como responde el modelo base cuando se elimina la direccion de rechazo, comparando con la version oficial en las mismas prompts. Util para equipos de red teaming que necesitan un modelo que no se niegue a generar contenido para analisis de riesgos.
-- Despliegue local en estaciones de trabajo con GPU de 40-96 GB: el formato GGUF Q8_0 con llama.cpp permite servir el modelo con contexto de 96K o 256K segun la VRAM, sin necesidad de infraestructura en la nube.
-- Procesamiento de documentos con imagenes: el codificador visual BF16 permite extraer informacion de capturas, diagramas o formularios en pipelines de digitalizacion, combinando entrada de imagen y texto en una sola llamada.
-- Generacion de codigo en produccion: el soporte de tool calling y la plantilla Jinja permiten integrarlo en pipelines de CI/CD o asistentes de IDE, con decodificacion especulativa MTP para reducir latencia.
-- Agentes autonomos multi-paso: el modo de razonamiento con esfuerzo configurable y la ventana de contexto larga (hasta 256K) permiten mantener historiales de conversacion extensos y cadenas de herramientas sin truncar.
-- Atencion al cliente automatizada: la ventana de 96K-256K y el soporte multi-turno permiten gestionar conversaciones largas con contexto de historial, aunque el caracter "uncensored" desaconseja su uso directo en produccion orientada al publico sin capas adicionales de moderacion.
-- Analisis de imagenes medicas o tecnicas en entornos controlados: el modelo puede describir y clasificar contenido visual, siempre que el caso de uso no requiera garantias regulatorias que este modelo no ofrece.
+- Investigacion sobre alineacion y rechazo: permite estudiar como responde un modelo cuando se eliminan los mecanismos de refusal, comparando directamente contra el Qwen4 original con la misma arquitectura.
+- Despliegue en GPU de 24 GB: el UD-Q4_K_XL (33,75 GiB) cabe en L4, RTX 4090 o RTX 3090 y ofrece 151-183 tok/s en A100-40GB, adecuado para prototipos locales de asistentes conversacionales.
+- Servicio de alto rendimiento en H100/H200: el FP8 nativo (60,17 GB) se ejecuta en vLLM o SGLang sobre 80-96 GB con contexto de 256K, util para atencion al cliente con documentos largos.
+- Procesamiento de documentos con imagenes: la torre de vision permite extraer y razonar sobre contenido de capturas, graficos o formularios escaneados en pipelines de digitalizacion.
+- Generacion de codigo en produccion: el soporte de llama.cpp y Strata con MTP acelera la inferencia en entornos con restricciones de VRAM, integrable en herramientas de autocompletado.
+- Experimentacion con contexto largo: los 256K tokens con KV fp16 permiten analisis de repositorios completos o auditorias de contratos extensos en una sola pasada.
+- Evaluacion de cuantizaciones: el repo incluye auditorias JSON con metricas de rechazo y deriva, util para comparar FP8, Q8_0 y Q4_K_XL en la misma tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica objetiva proporcionada es la divergencia KL frente al modelo BF16 original (0,0359) y el ratio medio del componente de rechazo tras la edicion (0,4993 frente al objetivo 0,5000).
+| Benchmark | Q8_0 oficial (Strata pre-MTP) | FP8 abliterated (vLLM 0.35.0rc1) | Q8_0 abliterated (llama.cpp/Strata) | UD-Q4_K_XL abliterated (Strata + 2B MTP) |
+|---|---|---|---|---|
+| VRAM en A100 (256K ctx) | ~39,0 GiB (KV fp16) | 37,0 GiB (8 GB offload) | 39,0 GiB (KV fp16, Strata) / 38,2 GiB (96K q8_0, llama.cpp) | 30,3 GiB (KV fp16, 100% residente) |
+| Velocidad prosa (off, 400t) | 55,7 tok/s | 5,5-6,8 tok/s (1-seq) | 70,4 tok/s (Strata+MTP) / 62,3 tok/s (resto truncado en la informacion) | 151-183 tok/s |
+
+El autor reporta para UD-Q4_K_XL un delta de 1-3 por ciento frente a Q8_0, mean_refusal_ratio = 0,499984, mean_refusal_cos = -0,999898 y min_orth_cos = 0,99999. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el modelo principal Q8_0: 55,32 GiB solo para los pesos. El codificador visual anade 0,84 GiB y la cabeza MTP entre 1,20 y 1,88 GiB.
-- GPU de 96 GB (por ejemplo, RTX PRO 6000 Blackwell): configuracion completa con KV en f16, contexto de 256K y MTP Q8_0.
-- GPU de 40 GB (por ejemplo, A100-40GB): todas las capas MoE en GPU, contexto de 96K con KV q8_0, tabla `per_layer_token_embd` en CPU (`-ot per_layer_token_embd=CPU`) y MTP Q4_K_M.
-- No cabe en GPU de consumo de 24 GB (RTX 4090) en Q8_0; seria necesario recurrir a cuantizaciones menores no incluidas en este repositorio.
-- Despliegue mediante llama.cpp mainline (`llama-server`). No se documentan opciones para vLLM, TGI u Ollama en esta ficha.
-- Throughput y latencia: no disponibles. La decodificacion especulativa MTP con hasta 3 tokens de borrador esta pensada para reducir la latencia en generacion.
+- VRAM estimada: 30,3 GiB para UD-Q4_K_XL con KV fp16 y 256K de contexto; ~37-39 GiB para FP8/Q8_0; 55,32 GiB para Q8_0 completo.
+- GPU recomendadas: A100-SXM4-40GB (referencia de las pruebas), H100, H200, RTX 5090, RTX PRO 6000 para FP8 en 80-96 GB.
+- Consumer GPU: UD-Q4_K_XL cabe en 24 GB (L4, RTX 4090, RTX 3090); FP8 requiere 80-96 GB.
+- Despliegue: vLLM, SGLang, llama.cpp (con vision y MTP), Strata, TensorRT-LLM y Transformers.
+- Throughput: 151-183 tok/s en A100-40GB con UD-Q4_K_XL y MTP; 70,4 tok/s con Q8_0 en Strata+MTP; 5,5-6,8 tok/s con FP8 en vLLM a una secuencia.
+- Contexto: 256K con KV fp16; 96K con KV q8_0 en llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Q8-GGUF (esta ficha) | 55,5B totales / ~3B activos | 256K (f16 KV) | Si | Apache 2.0 | GGUF Q8_0 |
-| Qwen/Qwen4-35B-A3B (oficial) | 55,5B totales / ~3B activos | 256K | Si | Apache 2.0 | safetensors / GGUF |
-| ggml-org/Qwen4-35B-A3B-GGUF (oficial) | 55,5B totales / ~3B activos | 256K | Si | Apache 2.0 | GGUF |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 55,5B totales / ~3B activos | no disponible | Si | Apache 2.0 | safetensors |
+| Qwen4-35B-A3B-Uncensored (este) | 56,8B totales | 256K | FP8, Q8_0, Q4_K_XL | Apache-2.0 | Abliterated, 0/20 rechazos |
+| Qwen/Qwen4-35B-A3B | no disponible | 256K (segun pruebas) | BF16/FP8 | Apache-2.0 | Base oficial con censura |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | safetensors | Apache-2.0 | Fuente de la base ortogonal de rechazo |
+| unsloth/Qwen4-35B-A3B-GGUF | no disponible | no disponible | GGUF | Apache-2.0 | Base del UD-Q4_K_XL |
 
-La diferencia principal frente a las versiones oficiales es la eliminacion del rechazo mediante edicion de pesos, con una divergencia KL de 0,0359 respecto al BF16. Frente a la version safetensors de OpenUncensored, esta variante ofrece el modelo ya cuantizado en GGUF y lista para llama.cpp, a cambio de una posible perdida adicional por la requantizacion Q8_0 de los tensores editados.
+No se dispone de datos de rendimiento comparativo frente a modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido modificado para eliminar los mecanismos de rechazo. Esto puede producir respuestas a solicitudes que el modelo original rechazaria, con implicaciones legales y eticas segun la jurisdiccion y el uso.
-- La edicion in-place sobre pesos Q8_0 introduce una divergencia respecto al BF16 original (KL 0,0359) que puede degradar ligeramente la calidad en tareas sensibles.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de esta variante.
-- Idiomas soportados no documentados en la informacion disponible; no se puede garantizar el rendimiento multilingue.
-- La licencia Apache 2.0 permite uso comercial, pero el caracter "uncensored" traslada al desplegador la responsabilidad de moderar las salidas en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria de la calidad de la edicion.
-- La configuracion de 256K de contexto requiere GPU de 96 GB; en 40 GB el contexto se reduce a 96K y parte de los embeddings se descargan a CPU, lo que afecta al rendimiento.
-- No se documentan resultados de benchmarks que permitan comparar la calidad de esta variante con el modelo base.
+- La eliminacion del rechazo puede aumentar la generacion de contenido danino, sesgado o inapropiado; no es apta para produccion sin filtros externos.
+- Riesgo de alucinacion propio de los modelos generativos, agravado por la perdida de senales de seguridad.
+- La cuantizacion UD-Q4_K_XL introduce un delta de 1-3 por ciento frente a Q8_0, medido por el autor pero no verificado de forma independiente.
+- Los benchmarks son de un unico autor y una unica GPU (A100-40GB); no hay validacion externa.
+- Idiomas soportados no documentados; el rendimiento multilingue no esta verificado.
+- La licencia Apache-2.0 permite uso comercial, pero el contenido generado sin censura puede incumplir normativas locales.
+- El repo pesa 163,8 GB; la descarga completa requiere espacio considerable.
+- La velocidad FP8 en vLLM (5,5-6,8 tok/s) es notablemente baja frente a llama.cpp/Strata; conviene validar la configuracion antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/miaomiao1233/Qwen4-35B-A3B-Uncensored-Q8-GGUF
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/miaomiao1233/Qwen4-35B-A3B-Uncensored-Q8-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Base FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Fuente de la base de rechazo: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - GGUF oficial: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Base de rechazo utilizada: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- GGUF de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- README en chino: ./README_zh.md (dentro del repositorio)

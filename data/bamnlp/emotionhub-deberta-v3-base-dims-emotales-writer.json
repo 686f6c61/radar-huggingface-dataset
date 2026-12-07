@@ -5,7 +5,7 @@
   "author": "bamnlp",
   "url": "https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-dims-emotales-writer",
   "created_at": "2026-11-24T01:22:01.000Z",
-  "updated_at": "2026-11-24T01:23:29.000Z",
+  "updated_at": "2026-12-06T08:28:30.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

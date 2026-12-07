@@ -2,103 +2,89 @@
 
 ## Resumen
 
-KeyAI-LLM/Qwen4-35B-A3B-oQ6e-MLX-MTP es una distribucion cuantizada del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por KeyAI-LLM y optimizada especificamente para Apple Silicon mediante el framework MLX y el toolkit oMLX. El modelo base combina procesamiento vision-lenguaje (pipeline image-text-to-text) con una arquitectura de mezcla de expertos (MoE) que activa aproximadamente 3.000 millones de parametros por token sobre un total de 35.000 millones, lo que reduce la presion sobre el ancho de banda de memoria y mantiene una eficiencia computacional alta.
+KeyAI-LLM/Qwen4-35B-A3B-oQ6e-MLX-MTP es una distribucion cuantizada del modelo multimodal Qwen/Qwen4-35B-A3B, adaptada especificamente para Apple Silicon mediante el framework MLX y la herramienta de conversion oMLX. El autor, KeyAI-LLM, publica esta version con cuantizacion de 6 bits (esquema oQ6e) guiada por una matriz de importancia (imatrix), con el objetivo de reducir la degradacion de precision respecto al modelo original en FP16/BF16 y, al mismo tiempo, disminuir el uso de memoria unificada en equipos Mac.
 
-La aportacion principal de esta release es la cuantizacion oQ6e (6 bits) guiada por una importance matrix (imatrix), disenada para preservar la precision en cargas de trabajo criticas como generacion de codigo, tool-use estructurado, razonamiento visual y flujos agenticos. Ademas, se conservan las cabezas de Multi-Token Prediction (MTP) del modelo original, lo que permite acelerar la generacion mediante decodificacion especulativa en runtimes compatibles.
+El modelo base es un Mixture-of-Experts (MoE) de tipo vision-language con 35 mil millones de parametros totales que activa aproximadamente 3 mil millones por token, lo que le confiere una eficiencia computacional alta y una baja presion sobre el ancho de banda de memoria. Esta version conserva los modulos de Multi-Token Prediction (MTP) del modelo original, lo que permite acelerar la generacion mediante decodificacion especulativa en runtimes compatibles.
 
-El modelo es relevante para desarrolladores e investigadores que trabajan en entornos macOS con memoria unificada y necesitan ejecutar localmente un VLM de gran tamano con capacidades agenticas y de codigo, sin depender de infraestructura GPU en la nube. La licencia Apache 2.0 facilita su adopcion en proyectos comerciales.
+La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo MoE multimodal de gran tamano en hardware de consumo de Apple (a partir de 36 GB de memoria unificada), algo que con cuantizaciones de 8 bits o superiores resultaria inviable en muchos equipos. La licencia Apache 2.0 heredada del modelo base facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (vision-lenguaje), con cabezas MTP |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | ~3.000 millones (~3B) por token |
-| Longitud de contexto | hasta 128k tokens (soportado segun requisitos de hardware recomendados) |
-| Tipos de cuantizacion | oQ6e (6 bits, con importance matrix); pesos base sin cuantizar no incluidos en esta release |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal con vision y modulos MTP |
+| Parametros totales | 56.823.261.843 (segun safetensors); el autor declara 35B en la nomenclatura del modelo |
+| Parametros activos | Aproximadamente 3B por token (declarado por el autor) |
+| Longitud de contexto | Hasta 128k tokens (mencionado en requisitos de hardware; no confirmado en ficha tecnica) |
+| Tipos de cuantizacion | 6 bits (esquema oQ6e con imatrix); no se ofrecen otras variantes en este repo |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (cuantizacion oQ6e), libreria mlx |
+| Formato de pesos | Safetensors (formato MLX), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) dentro de un transformer multimodal: de los 35.000 millones de parametros totales, solo unos 3.000 millones se activan por token, lo que reduce el coste computacional por paso de decodificacion. La componente de vision permite entrada image-text-to-text, integrando proyecciones visuales junto con el flujo de lenguaje. Esta release concreta no reentrena el modelo, sino que aplica una cuantizacion de 6 bits (oQ6e) mediante oMLX, calculando una importance matrix para proteger los pesos de routing del MoE, las proyecciones de vision y las representaciones asociadas a codigo y razonamiento.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con capacidades de vision-lenguaje (pipeline image-text-to-text). Activa aproximadamente 3 mil millones de parametros por token sobre un total de 35 mil millones, lo que reduce el coste computacional por token manteniendo una capacidad de representacion elevada. Incluye modulos de Multi-Token Prediction (MTP), que permiten predecir varios tokens futuros de forma simultanea y habilitan decodificacion especulativa en runtimes compatibles.
 
-Se conservan las cabezas de Multi-Token Prediction (MTP), que habilitan decodificacion especulativa: el modelo predice varios tokens por adelantado y un runtime compatible los valida, acelerando el throughput. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base dentro de la informacion proporcionada.
+Esta distribucion concreta no ha sido reentrenada: es una conversion y cuantizacion del modelo original realizada con la herramienta oMLX. La cuantizacion oQ6e aplica una matriz de importancia (imatrix) calculada para preservar los pesos criticos de enrutamiento del MoE, las proyecciones de vision y las representaciones asociadas a codigo y razonamiento. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO, ya que la model card no lo detalla.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking y non-thinking (con parametros de muestreo diferenciados).
-- Procesamiento vision-lenguaje: descripcion de imagenes, razonamiento visual y respuesta a consultas image-text-to-text.
-- Generacion de codigo y tareas de programacion (etiquetado como "code" en el modelo).
-- Tool calling y function calling estructurado (etiqueta "tool-use").
-- Flujos agenticos y razonamiento multi-paso (etiqueta "agentic").
-- Decodificacion especulativa acelerada mediante MTP.
+- Generacion de texto y razonamiento en modo thinking y non-thinking, con parametros de muestreo recomendados distintos para cada modo.
+- Procesamiento de vision-lenguaje: entrada de imagenes junto con texto (image-text-to-text), descripcion de imagenes y tareas multimodales.
+- Generacion de codigo y tareas de programacion (etiqueta code en el repo).
+- Tool calling y function calling (etiqueta tool-use).
+- Capacidades agenticas y razonamiento multi-paso (etiqueta agentic).
+- Decodificacion especulativa mediante modulos MTP preservados.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Procesamiento de multiples imagenes y contexto largo (hasta 128k tokens segun recomendaciones de hardware).
 
 ## Casos de uso
 
-- Asistente de codigo local en macOS: el modelo puede generar y revisar codigo directamente en un Mac con memoria unificada, aprovechando la cuantizacion de 6 bits para mantener precision en tareas de programacion y la decodificacion especulativa MTP para reducir latencia.
-- Agente autonomo con tool calling: gracias a su soporte de tool-use y razonamiento multi-paso, puede orquestar llamadas a APIs y ejecutar tareas encadenadas en un pipeline agentico local.
-- Analisis de documentos con imagenes: al ser un VLM image-text-to-text, permite extraer informacion de capturas, diagramas o formularios combinando vision y contexto largo de hasta 128k tokens.
-- Prototipado de aplicaciones multimodales: desarrolladores pueden validar flujos de vision-lenguaje en Apple Silicon antes de desplegar en infraestructura mayor, usando mlx-vlm y oMLX Desktop.
-- Investigacion en eficiencia de inferencia: la combinacion de MoE con 3B activos, cuantizacion oQ6e y MTP ofrece un banco de pruebas para estudiar trade-offs entre precision y throughput en memoria unificada.
-- Automatizacion de tareas de oficina y analisis de imagenes: procesamiento de multiples imagenes concurrentes con 48-64 GB de memoria unificada para flujos de clasificacion, resumen o QA visual.
-- Chat multimodal interactivo de escritorio: integrable en oMLX Desktop para sesiones de chat con arrastrar y soltar imagenes y aceleracion nativa.
+- Asistente de vision por computadora en local: el modelo puede describir y analizar imagenes directamente desde una app de escritorio en Mac, sin enviar datos a la nube, gracias a su pipeline image-text-to-text y a la aceleracion MLX.
+- Desarrollo de agentes autonomos en Apple Silicon: con soporte de tool calling y comportamiento agentico, puede integrarse en flujos que consultan APIs, ejecutan comandos y encadenan pasos de razonamiento, aprovechando la decodificacion especulativa MTP para reducir latencia.
+- Generacion de codigo en entornos de desarrollo locales: la cuantizacion preserva representaciones de codigo segun el autor, lo que permite usarlo como asistente de programacion en editores o pipelines locales sin depender de servicios externos.
+- Procesamiento de documentos con imagenes y texto: extraccion de informacion de capturas, diagramas o formularios combinando entrada visual y textual, util para tareas de automatizacion documental en estaciones de trabajo Mac.
+- Prototipado e investigacion en vision-lenguaje: investigadores que necesitan evaluar un MoE multimodal de gran tamano en hardware de consumo pueden usar esta version de 6 bits para experimentos de prompting, evaluacion cualitativa y comparativas.
+- Chat conversacional multimodal de contexto largo: con soporte declarado de hasta 128k tokens en configuraciones de 48-64 GB de memoria, puede mantener conversaciones extensas con historial de imagenes y texto.
+- Despliegue en escritorio mediante oMLX Desktop: la model card documenta una integracion directa en la aplicacion oMLX Desktop para interfaz grafica con aceleracion nativa y MTP activable.
 
 ## Benchmarks y rendimiento
 
-La model card referencia una imagen de resultados de benchmarks del modelo base (Qwen4-35B-A3B) que incluye pruebas como Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy. Sin embargo, los valores numericos no estan disponibles en formato textual en la informacion proporcionada.
-
-| Benchmark | Resultado |
-|---|---|
-| Terminal Bench 4.1 | no disponible (solo referencia grafica) |
-| FrontierCode-AA 2.0 | no disponible (solo referencia grafica) |
-| AA-Briefcase v1.1 | no disponible (solo referencia grafica) |
-| AutomationBench-AA | no disponible (solo referencia grafica) |
-| APEX-Agents v1.1 | no disponible (solo referencia grafica) |
-| Work360 | no disponible (solo referencia grafica) |
-| ChartoGraphy | no disponible (solo referencia grafica) |
-
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+La model card incluye una imagen de resultados de benchmarks del modelo base (Qwen4-35B-A3B) con referencias a Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy, pero los valores numericos no estan disponibles en formato textual en la informacion proporcionada. No se han publicado resultados de benchmarks especificos de esta version cuantizada en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada minima: 36 GB de memoria unificada en Apple Silicon (contextos estandar y resoluciones moderadas).
-- Memoria recomendada: 48-64 GB o mas para contexto largo de hasta 128k tokens, procesamiento de multiples imagenes y throughput concurrente alto.
-- Plataforma: exclusivamente Apple Silicon con memoria unificada; no esta pensado para GPUs NVIDIA ni AMD.
-- GPU/dispositivos: chips de la familia Apple M (M-series) con memoria unificada suficiente; no se especifican modelos concretos.
-- Despliegue: mlx-vlm, oMLX y oMLX Desktop; requiere `pip install -U mlx-vlm mlx omlx`.
-- Aceleracion: habilitar MTP o decodificacion especulativa en oMLX Desktop para maximizar el throughput de tokens.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Memoria unificada minima: 36 GB (contextos estandar y tareas multimodales moderadas).
+- Memoria unificada recomendada: 48-64 GB o mas para contextos largos de hasta 128k tokens, procesamiento multi-imagen y alto throughput concurrente.
+- Hardware objetivo: Apple Silicon (M-series) con memoria unificada; no esta pensado para GPUs NVIDIA ni CUDA.
+- Cabe en equipos de consumo Apple de gama alta (Mac Studio, MacBook Pro con 48-64 GB o mas); no cabe en configuraciones de 16-32 GB.
+- Opciones de despliegue: mlx-vlm (CLI y API Python), oMLX Desktop, runtime omlx.
+- Latencia y throughput: no disponibles de forma numerica; el autor indica que la decodificacion especulativa MTP aporta aceleracion significativa en runtimes compatibles.
+- Tamano del repositorio: 48,7 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| KeyAI-LLM/Qwen4-35B-A3B-oQ6e-MLX-MTP | 35B | ~3B | hasta 128k | Apache 2.0 | MLX (Apple Silicon) |
-| Qwen/Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache 2.0 | safetensors (multiplataforma) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| KeyAI-LLM/Qwen4-35B-A3B-oQ6e-MLX-MTP | ~56,8B totales (3B activos) | Hasta 128k (declarado) | 6 bits oQ6e | Apache 2.0 | Apple Silicon (MLX) |
+| Qwen/Qwen4-35B-A3B (base) | ~56,8B totales (3B activos) | No disponible | FP16/BF16 | Apache 2.0 | Multiples |
+| Versiones GGUF del mismo base | ~56,8B totales (3B activos) | No disponible | 4-8 bits | Apache 2.0 | CPU/GPU (llama.cpp) |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Exclusividad de plataforma: solo funciona en Apple Silicon con memoria unificada; no es desplegable en GPUs NVIDIA/AMD ni en entornos cloud convencionales.
-- Cuantizacion de 6 bits: aunque la importance matrix mitiga la degradacion, puede haber perdida de precision frente al modelo base sin cuantizar, especialmente en tareas de razonamiento complejo.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido incorrecto, especialmente en contextos largos o con imagenes ambiguas.
-- Idiomas soportados no documentados: no se especifica cobertura multilingue, lo que limita su uso en produccion para idiomas distintos del ingles sin validacion previa.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Requisito de memoria elevado: 36 GB minimos y 48-64 GB recomendados restringen su uso a equipos de gama alta.
-- Dependencia de runtimes especificos: requiere mlx-vlm y oMLX actualizados; la aceleracion MTP solo funciona en runtimes compatibles.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo base Qwen/Qwen4-35B-A3B.
+- La cuantizacion de 6 bits, aunque guiada por imatrix, puede introducir degradacion de precision frente al modelo original en tareas exigentes; el autor la describe como casi sin perdida, pero no aporta metricas comparativas.
+- El modelo esta disenado exclusivamente para Apple Silicon con MLX; no es portable a CUDA, ROCm ni otros backends sin conversion adicional.
+- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni evaluaciones de seguridad.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran tamano; no se han publicado evaluaciones especificas de fiabilidad.
+- El contexto de 128k se menciona solo en la seccion de hardware y no se confirma como limite oficial del modelo base en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen4-35B-A3B, que conviene revisar.
+- El numero de parametros reportado por safetensors (56,8B) difiere de la nomenclatura "35B" del modelo; probablemente refleja el total incluyendo capas de vision y MTP, pero no se aclara en la ficha.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/KeyAI-LLM/Qwen4-35B-A3B-oQ6e-MLX-MTP
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Imagen de benchmarks: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+- Imagen de benchmarks del modelo base: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
 - Artificial Analysis: https://artificialanalysis.ai/
-- Mercor APEX-Agents leaderboard: https://www.mercor.com/apex/apex-agents-leaderboard/
+- Leaderboard APEX-Agents de Mercor: https://www.mercor.com/apex/apex-agents-leaderboard/

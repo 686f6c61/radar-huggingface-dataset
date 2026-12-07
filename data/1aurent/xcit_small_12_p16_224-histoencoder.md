@@ -2,98 +2,90 @@
 
 ## Resumen
 
-`1aurent/xcit_small_12_p16_224.histoencoder` es un backbone de extracción de características visuales para patología digital, concretamente el encoder `prostate_small` del modelo fundacional HistoEncoder, desarrollado por Joona Pohjeros y colaboradores (Universidad de Helsinki, HUS Helsinki University Hospital) y portado al formato nativo de timm/Hugging Face Hub por el usuario 1aurent. Resuelve el problema de obtener representaciones densas y transferibles de teselas (tiles) de tejido prostático sin necesidad de etiquetas, lo que permite reutilizar el modelo en tareas downstream como clasificación de cáncer, gradación Gleason o predicción de pronóstico con pocos datos anotados.
+xcit_small_12_p16_224.histoencoder es un backbone de extracción de características basado en XCiT (Cross-Covariance Image Transformer) especializado en histopatología de próstata. Lo publica el usuario 1aurent en Hugging Face como conversión al formato nativo de timm del modelo HistoEncoder original de Jonathan Poupard (repositorio jopo666/HistoEncoder), y está pensado para servir como extractor de embeddings de parches de tejido en pipelines de patología digital.
 
-Arquitectura XCiT (Cross-Covariance Image Transformer) en su variante `small_12_p16_224`: 12 bloques, patch size 16x16, dimensión de embedding 384 y 25,9 millones de parámetros. El preentrenamiento es auto-supervisado con DINO sobre HelsinkiProstate, un corpus de 48 millones de teselas de tejido prostático procedentes de 1.307 pacientes. El resultado es un encoder de propósito general para imagen histopatológica que se usa como extractor de features congelado o como inicialización para fine-tuning.
+El modelo parte de la arquitectura XCiT small de 25,9 millones de parámetros, con parches de 16x16 píxeles, dimensión de embedding de 384 y resolución de entrada de 224x224 (aunque admite cualquier tamaño divisible por 16 gracias a la codificación posicional de Fourier). Se ha preentrenado con DINO, un método de aprendizaje autosupervisado, sobre 48 millones de parches de tejido prostático, lo que lo convierte en un modelo fundacional de dominio específico en lugar de un clasificador de propósito general.
 
-Su relevancia radica en que los modelos fundacionales de patología reducen drásticamente la dependencia de anotaciones expertas, caras y escasas, y este port facilita su uso dentro del ecosistema timm con una sola línea de código. La licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
+Su relevancia actual radica en que los modelos fundacionales de patología digital permiten reutilizar representaciones visuales robustas para múltiples tareas downstream (detección de cáncer, graduación de Gleason, segmentación de tejido) con poco etiquetado adicional. La licencia Apache-2.0 y la integración directa con timm facilitan su adopción en entornos de investigación y producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XCiT (Cross-Covariance Image Transformer), variante `xcit_small_12_p16_224` |
+| Arquitectura | XCiT (Cross-Covariance Image Transformer), backbone sin cabeza de clasificación (num_classes=0) |
 | Parametros totales | 25.878.960 (25,9 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224x224, cualquier tamaño divisible por 16) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de PyTorch/timm, no documentada por el autor) |
-| Idiomas soportados | no aplica (modelo de imagen, sin capacidades de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); resolución de entrada 224x224, admite cualquier tamaño divisible por 16 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas como timm/ONNX, no documentada por el autor) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería timm); checkpoint original en `.pth` |
-| Dimensión de embedding | 384 |
-| Tamaño de parche | 16x16 |
-| Número de bloques | 12 |
-| Tamaño de imagen de entrada | 224x224 (posicional Fourier dinámico, admite otras resoluciones divisibles por 16) |
-| Pooling | `global_pool='token'`, `num_classes=0` |
-| Tamaño del repositorio | 0,1 GB |
+| Formato de pesos | safetensors (repo de 0,1 GB), cargable con timm vía hf-hub |
 
 ## Arquitectura y entrenamiento
 
-XCiT sustituye la atención self-attention clásica sobre tokens por una atención sobre la matriz de covarianza cruzada de features, lo que reduce la complejidad de O(N²) a O(N·d) en el número de tokens N y permite escalar a imágenes de alta resolución. En esta variante small, el modelo tiene 12 bloques, dimensión de embedding 384 y patch size 16, con codificación posicional de tipo Fourier que es dinámica y por tanto acepta resoluciones distintas de 224 sin reentrenar.
+XCiT sustituye la autoatención global de los transformers de visión por una atención sobre la matriz de covarianza cruzada entre tokens (canales) y patches, lo que reduce la complejidad de O(N²) a O(N·d) y permite procesar imágenes de alta resolución de forma más eficiente. La variante small usada aquí tiene 12 bloques, dimensión de embedding 384, patch size 16x16x3 y codificación posicional de Fourier, que hace que el modelo sea agnóstico al tamaño de entrada siempre que sea múltiplo de 16.
 
-El preentrenamiento es auto-supervisado con DINO (self-distillation con teacher-student) sobre HelsinkiProstate, un dataset de 48 millones de teselas de tejido prostático de 1.307 pacientes. No se documenta en la información disponible el número exacto de tokens vistos, la composición detallada del dataset ni si hubo etapas posteriores de ajuste supervisado o RLHF (no aplicable en este dominio). Los pesos del port son bit a bit idénticos a los del checkpoint upstream `prostate_small.pth` (sha256 `1f3bf05a...`), con las mismas claves de `state_dict`.
-
-Una innovación práctica destacable es la inclusión de `pretrained_cfg` compatible con `timm.data.resolve_model_data_config`, que resuelve automáticamente las transformaciones de resize y normalización. El autor advierte de una discrepancia: el CLI original de HistoEncoder usa interpolación bilineal y estadísticas de normalización estimadas del propio dataset (histoprep), mientras que este port usa las estadísticas de ImageNet (media 0.485, 0.456, 0.406; desviación 0.229, 0.224, 0.225) y resize bicúbico con `crop_pct` 1.0.
+El preentrenamiento es autosupervisado con DINO sobre 48 millones de parches de tejido prostático, según indica la model card. No se especifican en la información disponible el número exacto de épocas, la composición detallada del dataset (fuentes de imágenes, balance de clases o centros de origen) ni si hubo fases posteriores de ajuste supervisado. El modelo resultante es un extractor de features sin cabeza de clasificación, pensado para generar embeddings de 384 dimensiones por imagen o parche.
 
 ## Capacidades
 
-- Extracción de características de imágenes histopatológicas: produce un vector pooled de 384 dimensiones por tesela, útil para búsqueda por similitud, clustering y clasificación downstream.
-- Representaciones transferibles sin etiquetas: al estar preentrenado con DINO sobre tejido prostático, las features capturan morfología tisular y patrones glandulares relevantes para patología.
-- Uso como backbone congelado o para fine-tuning: `num_classes=0` permite añadir cabezas de clasificación, regresión o segmentación.
-- Compatibilidad con resoluciones variables: la codificación posicional Fourier dinámica admite entradas de cualquier tamaño divisible por 16.
-- Integración nativa con timm: carga vía `timm.create_model('hf-hub:...')`, transforms automáticos y compatibilidad con el resto del ecosistema timm.
-- Sin capacidades de texto, tool calling, agentes, visión generalista, audio ni razonamiento multi-paso: es exclusivamente un backbone visual de dominio específico.
+- Extracción de embeddings visuales de parches de histopatología de próstata (salida de 384 dimensiones por imagen).
+- Aprendizaje autosupervisado de dominio específico, lo que favorece la transferencia a tareas de patología con pocos datos etiquetados.
+- Procesamiento de imágenes de resolución variable (cualquier tamaño divisible por 16) gracias a la codificación posicional de Fourier.
+- Integración nativa con timm: creación del modelo, transformaciones de datos y extracción de features en pocas líneas de código.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente visual de extracción de características.
+- No tiene capacidades multilingües ni de generación de texto.
+- No incluye modo thinking, visión generativa, audio ni otras capacidades especiales más allá de la extracción de features.
 
 ## Casos de uso
 
-- Clasificación de cáncer de próstata en WSI: extraer embeddings de 384 dimensiones de cada tesela y entrenar un clasificador ligero (regresión logística, MLP o attention MIL) sobre las features congeladas, reduciendo la necesidad de anotaciones a nivel de tesela.
-- Gradación Gleason asistida: usar los embeddings como entrada a un modelo de regresión ordinal que estime el grado histológico, aprovechando que el preentrenamiento captura morfología glandular.
-- Predicción de pronóstico y supervivencia: agregar features por paciente (pooling sobre teselas) y entrenar modelos de supervivencia; el paper original reporta este escenario como caso de uso principal de HistoEncoder.
-- Búsqueda de imágenes similares en archivos de patología: indexar embeddings en una base vectorial para recuperar casos morfológicamente parecidos, útil en control de calidad y educación médica.
-- Detección de artefactos y control de calidad de WSI: entrenar un clasificador binario sobre las features para descartar teselas con desenfoque, pliegues o tinción deficiente antes del análisis principal.
-- Preentrenamiento inicial para tareas con pocos datos: fine-tuning del backbone en cohortes pequeñas de otros tejidos u otras tinciones, aprovechando la transferencia del dominio prostático.
-- Segmentación y detección a nivel de tesela: usar los mapas de features (no solo el pooled) como entrada a cabezas densas para localizar regiones tumorales dentro de una WSI.
+- Detección de cáncer de próstata en biopsias digitalizadas: los embeddings del modelo pueden alimentar un clasificador ligero (regresión logística, MLP) entrenado con pocas muestras etiquetadas para distinguir tejido tumoral de benigno, aprovechando el preentrenamiento sobre 48 M de parches prostáticos.
+- Graduación de Gleason asistida: usando los embeddings como entrada a un cabezal de clasificación ordinal, se puede estimar el grado histológico de los parches y agregar las predicciones a nivel de portaobjetos.
+- Segmentación de tejido y control de calidad de portaobjetos: los vectores de características permiten agrupar parches por morfología (tejido, fondo, artefactos) mediante clustering no supervisado, útil para filtrar regiones antes de análisis posteriores.
+- Búsqueda por similitud de casos (retrieval): indexar los embeddings de miles de parches en una base vectorial (FAISS, Milvus) para recuperar casos histológicamente similares y apoyar la revisión de patólogos.
+- Preentrenamiento de modelos whole-slide image (WSI): los embeddings actúan como features de parche para modelos de atención múltiple (MIL) que predicen a nivel de portaobjetos completo, un patrón habitual en patología computacional.
+- Investigación en modelos fundacionales: servir como baseline de dominio específico en estudios comparativos de representaciones autosupervisadas frente a otros encoders de patología (por ejemplo, modelos de HistoSSLscaling o UNI).
+- Despliegue en pipelines de investigación clínica: al ser un modelo de 25,9 M de parámetros y licencia Apache-2.0, puede ejecutarse en GPUs de gama media o incluso en CPU para lotes pequeños, integrándose en flujos de preprocesado de imágenes médicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas numéricas (AUC, accuracy, F1) ni comparaciones cuantitativas con otros encoders; únicamente referencia el paper de HistoEncoder (arXiv:2411.11458) donde podrían consultarse los resultados originales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de tareas downstream (AUC, F1, precisión de graduación) ni comparaciones numéricas con otros encoders de patología.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el modelo tiene 25,9 M de parámetros, aproximadamente 104 MB en fp32 y unos 52 MB en fp16. Con batch pequeño y activaciones, la inferencia cabe holgadamente en menos de 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna sirve; para throughput alto en procesado de WSI (millones de teselas), se recomiendan A100, H100, L40S o RTX 4090. Para uso puntual, una GTX 1650 o incluso CPU es suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM (RTX 3050, RTX 4060, etc.), y en CPU con latencia aceptable para lotes pequeños.
-- Opciones de despliegue: timm + PyTorch es la vía nativa; también es exportable a ONNX y TorchScript para servir con ONNX Runtime o Triton. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput muy alto en GPU moderna (miles de teselas por segundo en batch), pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en FP32, los 25,9 M de parámetros ocupan aproximadamente 104 MB de pesos; el pico de memoria depende del tamaño de lote y de la resolución de entrada. Con lotes pequeños (8-32 imágenes de 224x224) cabe holgadamente en menos de 2 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia en lotes moderados; para procesar miles de parches por segundo se recomienda una RTX 3090, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: sí, en tarjetas como GTX 1660, RTX 3060, RTX 4060 y superiores; también es viable en CPU para volúmenes pequeños.
+- Opciones de despliegue: timm (carga directa desde el hub), exportación a ONNX o TorchScript para serving, y frameworks de inferencia como TorchServe o Triton. No se documenta soporte nativo en vLLM, llama.cpp ni Ollama, que están orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del hardware y del tamaño de lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `1aurent/xcit_small_12_p16_224.histoencoder` | 25,9 M | Imagen 224x224 (divisible por 16) | Patología prostática | Apache-2.0 | Hugging Face Hub (timm) |
-| HistoEncoder `prostate_medium` (upstream) | no disponible en la información | Imagen 224x224 | Patología prostática | Apache-2.0 | GitHub `jopo666/HistoEncoder` |
-| HistoEncoder `prostate_large` (upstream) | no disponible en la información | Imagen 224x224 | Patología prostática | Apache-2.0 | GitHub `jopo666/HistoEncoder` |
-| XCiT small base (`xcit_small_12_p16_224`, ImageNet) | 26,2 M aprox. | Imagen 224x224 | Visión general | Apache-2.0 | timm |
+| xcit_small_12_p16_224.histoencoder | 25,9 M | 224x224 (cualquier tamaño divisible por 16) | Extracción de features en histopatología de próstata | Apache-2.0 | Hugging Face (timm) |
+| HistoEncoder prostate_small (original) | 25,9 M (misma arquitectura) | 224x224 | Extracción de features en histopatología de próstata | Apache-2.0 | pip (histoencoder), GitHub |
+| XCiT small base (ImageNet) | 26,2 M | 224x224 | Clasificación/features de propósito general | Apache-2.0 | timm |
+| Otros encoders de patología (p. ej. modelos de HistoSSLscaling) | no disponible | no disponible | Features de histopatología general | no disponible | Hugging Face / GitHub |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. Las variantes `prostate_medium` y `prostate_large` del proyecto HistoEncoder son alternativas directas del mismo autor con mayor capacidad, pero sus especificaciones exactas no están documentadas en la información disponible.
+La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada. La principal diferencia del modelo frente a un XCiT small de ImageNet es el preentrenamiento DINO sobre tejido prostático, que debería mejorar la transferencia en tareas de ese dominio.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el preentrenamiento se hizo exclusivamente sobre tejido prostático; el rendimiento en otros tejidos u otras tinciones puede degradarse sin fine-tuning.
-- Discrepancia de preprocesado: las estadísticas de normalización de este port (ImageNet) difieren de las del CLI original de HistoEncoder (estadísticas del dataset). Mezclar ambos flujos puede producir embeddings inconsistentes.
-- Sin benchmarks publicados en la model card: no hay métricas que permitan validar el rendimiento downstream sin ejecutar evaluaciones propias.
-- Riesgo de sesgo de cohorte: el dataset HelsinkiProstate proviene de un número limitado de centros (1.307 pacientes), lo que puede introducir sesgos hacia prácticas de tinción, escáneres o poblaciones concretas.
-- Sin capacidades de texto ni razonamiento: no es un modelo de lenguaje; no admite prompts, tool calling ni generación.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene revisar la licencia del dataset subyacente y del paper original para cumplimiento normativo en aplicaciones clínicas.
-- No apto como dispositivo médico: no se documenta validación regulatoria; cualquier uso clínico requiere validación prospectiva independiente.
-- Repositorio con 0 descargas y 0 likes: comunidad mínima, lo que reduce la probabilidad de soporte y de reportes de errores.
+- Modelo de dominio específico: el preentrenamiento se limita a tejido prostático; su uso en otros órganos o modalidades de imagen requiere validación adicional.
+- No es un clasificador: la salida son embeddings de 384 dimensiones; cualquier tarea predictiva requiere entrenar un cabezal o un modelo downstream.
+- Riesgo de sesgo por la composición del dataset de entrenamiento: no se detalla en la información disponible la procedencia de los 48 M de parches, por lo que pueden existir sesgos de centro, tinción o población.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de representaciones poco fiables en regiones fuera de distribución (artefactos, tejido necrótico, imágenes de baja calidad).
+- No procesa texto ni lenguaje, por lo que no hay limitaciones idiomáticas que considerar, pero tampoco capacidades multilingües.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías clínicas; no debe usarse como dispositivo médico sin las validaciones regulatorias correspondientes.
+- La model card no documenta procesos de calibración, evaluación clínica ni métricas de robustez, lo que limita su uso directo en producción sanitaria.
+- El repositorio tiene pocas descargas (60) y ningún like en el momento de la consulta, lo que sugiere una adopción todavía limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/1aurent/xcit_small_12_p16_224.histoencoder
-- Paper HistoEncoder (arXiv): https://arxiv.org/abs/2411.11458
-- Paper HistoEncoder (Journal of Pathology Informatics, DOI): https://doi.org/10.1016/j.jpi.2026.100715
-- Paper HistoEncoder (ScienceDirect): https://www.sciencedirect.com/science/article/pii/S215335392600177X
+- Paper HistoEncoder: https://arxiv.org/abs/2411.11458
 - Paper XCiT: https://arxiv.org/abs/2106.09681
 - Repositorio original HistoEncoder: https://github.com/jopo666/HistoEncoder
-- Pesos originales (`prostate_small.pth`): https://dl.dropboxusercontent.com/s/tbff9wslc8p7ie3/prostate_small.pth?dl=0
+- Licencia Apache-2.0 del proyecto original: https://github.com/jopo666/HistoEncoder/blob/main/LICENSE
+- DOI de la publicación: https://doi.org/10.1016/j.jpi.2026.100715

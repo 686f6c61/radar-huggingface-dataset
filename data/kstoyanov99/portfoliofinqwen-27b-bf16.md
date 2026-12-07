@@ -2,114 +2,117 @@
 
 ## Resumen
 
-PortfolioFinQwen-27B es un ajuste fino supervisado del modelo Qwen3.8-27B (familia de arquitectura `qwen3_5`) desarrollado por kstoyanov99, orientado a razonamiento financiero, mecánica de opciones y gestión de carteras. El modelo parte del checkpoint base de Qwen y se adapta con ejemplos supervisados de decisiones financieras y correcciones mecánicas, con el objetivo de soportar flujos de investigación de inversión que conecten ingresos por opciones con asignación de capital a largo plazo.
+PortfolioFinQwen-27B es un ajuste fino supervisado del modelo Qwen3.8-27B orientado a razonamiento financiero, mecanica de opciones y gestion de carteras. Lo desarrolla el usuario independiente kstoyanov99 y se publica bajo licencia Apache 2.0, tanto en formato BF16 completo (este repositorio) como en una exportacion NVFP4 de aproximadamente 19,8 GB. El objetivo declarado es asistir en flujos de investigacion de inversion: interpretar posiciones con signo, conciliar flujos de caja y exposiciones, razonar sobre estructuras de opciones conectadas y detectar cuando una suposicion o una fuente ausente cambia una decision.
 
-El modelo cuenta con 27.356.728.560 parámetros (aproximadamente 27,4 mil millones) y se distribuye en formato BF16 como checkpoint completo fusionado, con un peso de repositorio de 54,7 GB. La adaptación se centra en texto: aunque hereda los componentes de procesador y visión del modelo base, el autor no reclama ninguna capacidad multimodal nueva.
+El modelo conserva la arquitectura y el procesador multimodal heredados del modelo base (familia `qwen3_5`, pipeline `image-text-to-text`), aunque el autor indica explicitamente que la adaptacion y las evaluaciones publicadas se refieren unicamente a texto y que no se reclama ninguna capacidad multimodal nueva. Cuenta con 27.356.728.560 parametros (aproximadamente 27,36B) y el repositorio ocupa 54,7 GB en safetensors BF16. La ventana de contexto no se declara en la model card; el ejemplo de servicio usa `--context-length 32768`.
 
-Es relevante ahora porque aborda un nicho específico —la interpretación de posiciones firmadas, la reconciliación de flujos de caja y exposiciones, y el razonamiento sobre estructuras de opciones conectadas— que los modelos generalistas no cubren con precisión mecánica. Se distribuye bajo licencia Apache 2.0 y está pensado como modelo de investigación experimental, no como sistema de ejecución de operaciones.
+Su relevancia es doble: por un lado, es un ejemplo de especializacion vertical de un modelo grande sobre dominios financieros con correcciones mecanicas supervisadas; por otro, publica una evaluacion comparativa honesta frente al modelo base, con resultados mixtos que incluyen mejoras en mecanica de cartera y en respuestas exactas de TAT-QA, pero caidas en FinQA y en el F1 de TAT-QA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5` (transformer, familia Qwen3.8) |
-| Parametros totales | 27.356.728.560 (~27,4 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (configuración de ejemplo en SGLang; no confirmado como máximo oficial) |
-| Tipos de cuantizacion | BF16 (este repo); NVFP4 (repo hermano) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer denso, familia `qwen3_5` (heredada de Qwen3.8-27B) |
+| Parametros totales | 27.356.728.560 (aprox. 27,36B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de servicio usa 32768 tokens |
+| Tipos de cuantizacion | BF16 (este repo) y NVFP4 (repo hermano, aprox. 19,8 GB) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16, checkpoint completo fusionado) |
+| Libreria | transformers |
+| Pipeline | image-text-to-text (procesador/vision heredados; evaluaciones solo de texto) |
+| Modelo base | Qwen/Qwen3.8-27B (finetune) |
+| Tamano del repositorio | 54,7 GB |
+| Descargas / likes | 62 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint Qwen/Qwen3.8-27B, cuya familia de arquitectura se identifica como `qwen3_5`. Se trata de un transformer denso de aproximadamente 27,4 mil millones de parámetros. El autor conserva los componentes de procesador y visión heredados del modelo base, pero la adaptación y las evaluaciones descritas se refieren exclusivamente a texto, sin que se reclame capacidad multimodal nueva.
+La arquitectura es la del modelo base Qwen3.8-27B: un transformer denso de aproximadamente 27,36B parametros, con los componentes de procesador y vision heredados del release original. El autor no detalla en la model card la configuracion interna (numero de capas, dimensiones, cabezas de atencion ni tipo exacto de atencion), por lo que esos datos deben consultarse en la documentacion del modelo base. El identificador de familia `qwen3_5` es el mismo que usa el release Qwen3.8.
 
-El entrenamiento consistió en adaptación supervisada con ejemplos de decisiones financieras y correcciones mecánicas. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El autor indica explícitamente que no se distribuyen conjuntos de datos de entrenamiento, estados de optimizador ni trazas de agentes. La plantilla de chat incluida acepta los valores `reasoning_effort="low"`, `"medium"` y `"xhigh"` (por defecto), rechaza `"high"` y permite `enable_thinking=False` para comportamiento sin razonamiento; se trata de controles basados en instrucciones, no de presupuestos fijos de tokens de pensamiento.
+El entrenamiento consistio en adaptacion mediante ejemplos supervisados de decisiones financieras y correcciones mecanicas, seguido de exportacion a BF16 completo y a NVFP4 con ModelOpt. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO; la model card solo menciona "supervised examples". Tampoco se publican datos sobre decodificacion especulativa u otras optimizaciones de inferencia. La plantilla de chat incluida acepta `reasoning_effort` con valores `"low"`, `"medium"` y `"xhigh"` (por defecto), rechaza `"high"` y permite `enable_thinking=False`; el autor advierte que estos son controles de esfuerzo basados en instrucciones, no presupuestos fijos de tokens de razonamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento financiero orientado a decisiones de cartera.
-- Interpretación de posiciones firmadas (signed positions) y reconciliación de flujos de caja y exposiciones.
-- Razonamiento sobre mecánica de opciones y estructuras de opciones conectadas.
-- Identificación de supuestos faltantes o fuentes ausentes que cambian una decisión.
-- Modo de razonamiento configurable mediante `reasoning_effort` (low, medium, xhigh) y modo sin razonamiento (`enable_thinking=False`).
-- Soporte de tool calling / function calling (parser `qwen3_coder` en la configuración de SGLang de ejemplo).
-- Capacidades multilingües: limitadas a inglés (`en`).
-- Capacidad de visión: componentes heredados del modelo base, sin capacidad multimodal nueva reclamada.
+- Generacion de texto y razonamiento financiero: interpretacion de posiciones con signo, conciliacion de flujos de caja y exposiciones, y analisis de mecanica de opciones.
+- Razonamiento con modo thinking: la plantilla soporta `reasoning_effort` en tres niveles (`low`, `medium`, `xhigh`) y modo sin thinking (`enable_thinking=False`).
+- Deteccion de supuestos faltantes: el modelo esta entrenado para identificar cuando una suposicion o una fuente ausente altera una decision.
+- Respuesta a preguntas sobre documentos financieros: evaluado en FinQA y TAT-QA.
+- Soporte de tool calling y function calling: la plantilla de chat y el ejemplo de SGLang incluyen `--tool-call-parser qwen3_coder`, lo que indica soporte de llamadas a herramientas en el runtime.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades multimodales: el pipeline es `image-text-to-text` y se conservan los componentes de vision heredados, pero el autor no reclama ninguna capacidad multimodal nueva ni la evalua.
 
 ## Casos de uso
 
-- Investigación de carteras con opciones: el modelo interpreta posiciones firmadas y reconcilia exposiciones, adecuado para analistas que necesitan coherencia mecánica entre ingresos por opciones y asignación de capital.
-- Auditoría de flujos de caja: permite detectar inconsistencias entre cantidades firmadas, fechas de origen y unidades, gracias a su adaptación sobre correcciones mecánicas.
-- Análisis de estructuras de opciones conectadas: razona sobre la relación entre patas de una estrategia y el efecto de supuestos cambiantes en la decisión final.
-- Verificación de supuestos en informes: identifica cuándo una fuente ausente o un supuesto no declarado altera una conclusión, útil en revisión de tesis de inversión.
-- Respuesta a preguntas sobre estados financieros: con resultados medidos en FinQA y TAT-QA, puede emplearse en tareas de QA financiero sobre documentos, aunque con rendimiento mixto frente al base.
-- Integración en runtime multiagente: el autor publica un runtime complementario que añade herramientas, perspectivas independientes y registros de evidencia; el modelo sirve como motor de razonamiento dentro de ese flujo.
-- Asistencia en documentación de decisiones: con modo de razonamiento activado, genera trazas de razonamiento útiles para documentar por qué se acepta o rechaza una operación bajo un rubric dado.
+- Investigacion de carteras con opciones: el modelo puede interpretar posiciones con signo, conciliar primas y flujos de caja, y razonar sobre estructuras de opciones conectadas (por ejemplo, spreads y patas cubiertas), lo que encaja con su entrenamiento especifico en mecanica de opciones.
+- Revision de decisiones de asignacion de capital: dado un conjunto de supuestos y fuentes, el modelo puede senalar que dato falta o que hipotesis, si cambia, invalidaria la decision, util como paso de control previo a una decision humana.
+- Analisis de documentos financieros: con 250 casos de FinQA y 250 de TAT-QA evaluados, es adecuado para extraer y razonar sobre cifras en informes, aunque con precision moderada (52,8% en FinQA) que exige verificacion.
+- Asistente de investigacion con tool calling: integrado en SGLang con `--tool-call-parser qwen3_coder`, puede conectarse a herramientas de calculo, consulta de datos o registro de evidencia dentro de un runtime multi-agente como el que el autor enlaza.
+- Generacion de informes de analisis con trazabilidad: el modelo esta disenado para registrar evidencia y supuestos; puede usarse para redactar borradores de tesis de inversion que citen las fuentes y marquen explicitamente las lagunas.
+- Formacion y simulacion: al no ejecutar ordenes ni acceder a datos en vivo, es apto para entornos de practica donde se simulan decisiones de cartera y se comparan con correcciones mecanicas.
+- Preprocesamiento en pipelines de riesgo: puede clasificar y estructurar exposiciones descritas en texto libre antes de pasarlas a un motor de calculo determinista.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a la exportación NVFP4 del mismo checkpoint, no a esta exportación BF16, que no fue puntuada independientemente en estas comparativas.
+Los resultados publicados se midieron sobre la exportacion NVFP4 del mismo checkpoint, no sobre este BF16. El autor advierte que las puntuaciones del BF16 no deben asumirse identicas.
 
-Evaluación de desarrollo en mecánica de carteras (160 peticiones congeladas, 11 clústeres):
+Evaluacion de desarrollo en mecanica de cartera (160 peticiones congeladas, agrupadas en 11 clusters, no 160 carteras independientes):
 
 | Metrica | Qwen3.8-27B NVFP4 | PortfolioFinQwen-27B NVFP4 |
 |---|---:|---:|
-| Crédito parcial semántico | 76,99% | 81,31% |
+| Credito parcial semantico | 76,99% | 81,31% |
 | Aprobaciones estrictas | 88 / 160 | 96 / 160 |
 | Decisiones correctas | 137 / 160 | 147 / 160 |
-| Campos numéricos correctos | 414 / 560 | 438 / 560 |
-| Aprobaciones inseguras bajo el rubric | 9 | 4 |
+| Campos numericos correctos | 414 / 560 | 438 / 560 |
+| Aprobaciones inseguras | 9 | 4 |
 
-Evaluación pública de QA financiero (250 FinQA y 250 TAT-QA):
+Evaluacion publica de QA financiero (250 FinQA y 250 TAT-QA):
 
 | Metrica | Qwen3.8-27B NVFP4 | PortfolioFinQwen-27B NVFP4 |
 |---|---:|---:|
 | FinQA correctas | 141 / 250 (56,4%) | 132 / 250 (52,8%) |
-| FinQA incorrectas / no puntuadas | 51 / 58 | 58 / 60 |
+| FinQA incorrectas / sin puntuar | 51 / 58 | 58 / 60 |
 | TAT-QA respuestas exactas | 190 / 250 (76,0%) | 193 / 250 (77,2%) |
 | TAT-QA F1 | 0,85644 | 0,85236 |
-| TAT-QA incorrectas / no puntuadas | 58 / 2 | 53 / 4 |
-| Errores/timeouts en 500 peticiones | 0 | 7 |
+| TAT-QA incorrectas / sin puntuar | 58 / 2 | 53 / 4 |
 
-En una suite de decisión separada, la exportación NVFP4 adaptada obtuvo 45/45 aprobaciones estrictas básicas y 44/45 difíciles con razonamiento activado. Un protocolo de estrés heredado sin razonamiento solo alcanzó 2/30 aprobaciones estrictas (43,33% de crédito parcial).
+En una suite de decision separada, la exportacion NVFP4 ajustada obtuvo 45/45 aprobaciones estrictas en casos basicos y 44/45 en casos dificiles con thinking activado. Un protocolo heredado sin thinking solo alcanzo 2/30 aprobaciones estrictas (43,33% de credito parcial), por lo que el autor advierte que los resultados con thinking no deben extrapolarse al modo sin thinking.
 
 ## Requisitos de hardware
 
-- VRAM estimada para BF16: aproximadamente 54,7 GB de pesos, más overhead de activaciones y KV cache; se recomienda un servidor con al menos 80 GB de VRAM para contexto largo.
-- VRAM estimada para NVFP4: aproximadamente 19,8 GB de pesos, apto para GPUs con 24 GB o más.
-- GPUs recomendadas: A100 80 GB, H100 para BF16 con contexto completo; RTX 4090 (24 GB) viable para NVFP4, no para BF16 completo.
-- Cabe en GPU de consumo: solo la variante NVFP4 en GPUs de 24 GB; BF16 no cabe en consumer GPU de una sola tarjeta.
-- Opciones de despliegue: SGLang (comando de ejemplo con `--reasoning-parser qwen3` y `--tool-call-parser qwen3_coder`), transformers; NVFP4 requiere runtime compatible con ModelOpt NVFP4 y hardware NVIDIA soportado.
-- Latencia y throughput: no disponibles; el autor indica que las condiciones de hardware y runtime difieren entre ejecuciones y que no es un benchmark controlado de velocidad.
+- VRAM para BF16: el checkpoint completo ocupa aproximadamente 54,7 GB, por lo que se necesita al menos una GPU de 80 GB (A100 80 GB, H100 80 GB) o varias GPUs con tensor parallelism.
+- VRAM para NVFP4: la exportacion cuantizada ocupa aproximadamente 19,8 GB, lo que permite ejecucion en una sola GPU de 24 GB (RTX 4090, L40S) o en GPUs de 32 GB con margen para cache KV.
+- GPU consumer: el BF16 no cabe en GPUs consumer de 24 GB; el NVFP4 si cabe en RTX 4090 (24 GB) y en RTX 5090 (32 GB), siempre con runtime compatible con ModelOpt NVFP4 y hardware NVIDIA soportado.
+- Opciones de despliegue: SGLang es el runtime documentado en la model card (con `--reasoning-parser qwen3 --tool-call-parser qwen3_coder`); tambien es compatible con transformers. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor indica que las condiciones de hardware y runtime difieren entre las ejecuciones almacenadas y que la comparacion no es un benchmark controlado de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PortfolioFinQwen-27B | ~27,4 B | 32.768 (config. ejemplo) | apache-2.0 | Finanzas y carteras | HF (BF16 y NVFP4) |
-| Qwen3.8-27B (base) | ~27,4 B | no disponible | no disponible | Generalista | HF |
-| Modelos financieros de 7-13 B | 7-13 B | variable | variable | Finanzas | HF |
+| PortfolioFinQwen-27B | 27,36B | No disponible (ejemplo a 32768) | Finanzas y carteras, finetune supervisado | Apache 2.0 | Hugging Face (BF16 y NVFP4) |
+| Qwen3.8-27B (base) | 27,36B | No disponible | Proposito general | Segun release de Qwen | Hugging Face |
+| Modelos financieros de 7B-13B (familia generica) | 7B-13B | Variable | Finanzas | Variable | Hugging Face |
 
-La comparativa directa con alternativas financieras de tamaño similar no está disponible en la información proporcionada. El único contraste cuantificado es frente al modelo base Qwen3.8-27B, con resultados mixtos: mejora en mecánica de carteras y TAT-QA exactas, empeora en FinQA y TAT-QA F1.
+La comparacion directa solo es posible con el modelo base, del que se dispone de resultados en las mismas condiciones de evaluacion. Frente a el, PortfolioFinQwen mejora en mecanica de cartera (81,31% vs 76,99% de credito parcial) y en respuestas exactas de TAT-QA (77,2% vs 76,0%), pero empeora en FinQA (52,8% vs 56,4%) y en F1 de TAT-QA (0,85236 vs 0,85644). No se dispone de datos de otros modelos financieros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación experimental: no ejecuta operaciones, no proporciona datos de mercado en vivo ni establece capacidad de margen de bróker.
-- Los resultados de benchmarks corresponden a la exportación NVFP4; no deben asumirse idénticos para esta exportación BF16.
-- Los resultados de desarrollo en mecánica de carteras provienen de una familia de tareas que informó la adaptación y selección; no son un benchmark de generalización intacto.
-- FinQA usa puntuación adaptada de respuesta final, no precisión oficial de ejecución de programas.
-- Rendimiento mixto en QA público: FinQA cae de 56,4% a 52,8% y TAT-QA F1 baja de 0,85644 a 0,85236 frente al base.
-- El modo sin razonamiento (`enable_thinking=False`) mostró solo 2/30 aprobaciones estrictas en el protocolo de estrés; validar ese modo por separado antes de usarlo en producción.
-- Solo soporta inglés; no se declaran capacidades multilingües.
-- El verificador de hechos del runtime es falible y no hace seguro ejecutar un informe; se requiere verificación independiente de cifras que dirijan acciones.
-- Riesgo de alucinación no cuantificado en la información disponible; tratándose de un modelo financiero, cualquier cifra debe validarse contra fuentes primarias.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Modelo experimental de investigacion: no ejecuta ordenes, no proporciona datos de mercado en vivo ni establece capacidad de margen con brokers.
+- Resultados de evaluacion mixtos: pierde precision en FinQA y en F1 de TAT-QA respecto al modelo base, lo que sugiere que la especializacion no es uniforme.
+- Evaluaciones de desarrollo: los fallos de la familia de tareas evaluada informaron la adaptacion y la seleccion, por lo que no constituyen un benchmark de generalizacion intacto.
+- Benchmarks medidos sobre NVFP4: las puntuaciones de este BF16 no se han evaluado de forma independiente y no deben asumirse identicas.
+- Modo sin thinking fragil: el protocolo sin thinking solo logro 2/30 aprobaciones estrictas, por lo que ese modo requiere validacion separada antes de usarse en produccion.
+- Idioma: solo ingles declarado; el rendimiento en castellano no esta evaluado.
+- Multimodalidad no evaluada: aunque se conservan los componentes de vision, no se reclama ni se evalua capacidad multimodal.
+- Riesgo de alucinacion: no se publican tasas de alucinacion; en dominio financiero, cualquier cifra debe verificarse contra la fuente original.
+- Sesgos: no se documentan sesgos conocidos en la model card.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el autor no ofrece garantias y lo describe como modelo experimental.
+- Contexto: la longitud de contexto no se declara; el valor de 32768 aparece solo como ejemplo de configuracion de servicio.
 
 ## Enlaces
 
-- Modelo en Hugging Face (BF16): https://huggingface.co/kstoyanov99/PortfolioFinQwen-27B-BF16
-- Modelo en Hugging Face (NVFP4): https://huggingface.co/kstoyanov99/PortfolioFinQwen-27B-NVFP4
+- Hugging Face (BF16): https://huggingface.co/kstoyanov99/PortfolioFinQwen-27B-BF16
+- Hugging Face (NVFP4): https://huggingface.co/kstoyanov99/PortfolioFinQwen-27B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Runtime multiagente complementario: https://github.com/krisitown/multiagent-portfolio-management
+- Runtime multi-agente del autor: https://github.com/krisitown/multiagent-portfolio-management

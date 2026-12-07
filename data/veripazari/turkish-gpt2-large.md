@@ -2,50 +2,50 @@
 
 ## Resumen
 
-turkish-gpt2-large es un modelo de generacion de texto en turco basado en la arquitectura GPT-2 en su variante *large*. Fue desarrollado originalmente por el grupo de investigacion COSMOS AI de la Universidad Tecnica de Yildiz (YTU) y esta archivado en Hugging Face bajo el identificador `veripazari/turkish-gpt2-large` por la plataforma VeriPazari, que preserva la documentacion y la licencia originales. El modelo esta pensado para continuar fragmentos de texto de forma coherente y contextualmente relevante en turco.
+turkish-gpt2-large es un modelo de generacion de texto en turco basado en la arquitectura GPT-2 en su variante large, desarrollado originalmente por el grupo de investigacion COSMOS de la Universidad Tecnica de Yildiz (YTU) y reempaquetado por VeriPazari como espejo documentado en turco. El modelo resuelve la generacion de texto continuado y coherente en turco, un idioma con menos recursos que el ingles en el ecosistema de modelos abiertos, y se presenta como una alternativa monolingue entrenada especificamente para ese idioma.
 
-Con 774 millones de parametros (dato extraido de los pesos en safetensors), se trata de un transformer decoder-only de tipo GPT-2 entrenado de forma monolingue sobre el corpus CulturaX. Es relevante para la comunidad hispanohablante de investigadores como referencia de adaptacion monolingue de arquitecturas GPT-2 a idiomas de recursos medios, y como ejemplo de reempaquetado y preservacion de modelos open source por parte de plataformas de terceros.
+Con 774 millones de parametros (aproximadamente 0,77 B), se situa en la categoria de modelos pequenos dentro de la familia GPT-2, lo que lo hace viable para inferencia en hardware de consumo y para tareas de generacion de texto de baja latencia. El modelo se entreno sobre el corpus CulturaX y se documenta en el articulo "Introducing cosmosGPT: Monolingual Training for Turkish Language Models" (arXiv:2404.17336).
 
-El modelo es de acceso libre bajo licencia MIT, lo que permite uso comercial sin restricciones significativas, aunque su rendimiento esta acotado por el tamano y la antiguedad de la arquitectura base.
+Es relevante ahora por su licencia MIT, que permite uso comercial sin restricciones, y por su disponibilidad en formatos pytorch, TensorFlow y safetensors. No obstante, su tamano y su naturaleza como modelo GPT-2 sin ajuste por instrucciones lo limitan a tareas de continuacion de texto, no a dialogos complejos ni a razonamiento avanzado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2 large) |
+| Arquitectura | GPT-2 (transformer decoder-only, variante large) |
 | Parametros totales | 774.030.080 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (tipica de GPT-2 large: 1024 tokens, no confirmado en la informacion) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
+| Longitud de contexto | no disponible (GPT-2 large estandar: 1024 tokens, no confirmado en la informacion) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, PyTorch, TensorFlow |
+| Formato de pesos | pytorch, TensorFlow, safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-2 large: un transformer decoder-only con atencion causal, capas de normalizacion previa y embeddings posicionales aprendidos. No incorpora innovaciones arquitectonicas recientes como atencion lineal, mezcla de expertos o decodificacion especulativa. El entrenamiento es monolingue en turco y emplea el dataset `uonlp/CulturaX`, un corpus multilingue a gran escala que en su componente turco agrega texto web, libros y otras fuentes diversas.
+El modelo sigue la arquitectura GPT-2 large: un transformer decoder-only con atencion causal, disenado para generacion autorregresiva de texto. No incorpora innovaciones como attention linear, decodificacion especulativa ni mezcla de expertos; es una implementacion estandar de GPT-2 adaptada al turco. El entrenamiento se realizo sobre el dataset uonlp/CulturaX, un corpus multilingue de gran escala extraido de web, y segun la model card fue apoyado por Cloud TPUs del programa TensorFlow Research Cloud (TFRC) de Google.
 
-Segun la model card, el entrenamiento se apoyo en Cloud TPUs de Google a traves del programa TensorFlow Research Cloud (TFRC). El trabajo asociado es el paper *Introducing cosmosGPT: Monolingual Training for Turkish Language Models* (arXiv:2404.17336). No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion precisa del dataset ni si se aplicaron etapas de RLHF o DPO; la model card solo advierte que la diversidad de las fuentes puede introducir sesgos.
+No se especifican en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases de RLHF o DPO. El articulo asociado (arXiv:2404.17336) describe el enfoque de entrenamiento monolingue para modelos de lengua turca, pero los detalles cuantitativos no se recogen en la model card. El modelo no ha sido ajustado por instrucciones, por lo que su comportamiento esperado es la continuacion de texto, no el seguimiento de ordenes.
 
 ## Capacidades
 
-- Generacion de texto en turco: continuacion de fragmentos con coherencia local y relevancia contextual.
-- Razonamiento basico y generacion de texto libre, limitado por el tamano del modelo y la ausencia de etapas de alineamiento.
-- Capacidades multilingues: exclusivamente turco; no se declara soporte para otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo de pensamiento (thinking mode), vision ni audio.
-- Uso via `transformers` con `pipeline('text-generation')` y clases `GPT2LMHeadModel` / `AutoTokenizer`.
+- Generacion de texto en turco: continuacion coherente de fragmentos de texto con coherencia local y contextual.
+- Modelado de lenguaje: util para tareas de completado, parafraseo y generacion creativa en turco.
+- No soporta tool calling ni function calling de forma nativa.
+- No incorpora capacidades de agente ni razonamiento multi-paso.
+- No dispone de modo thinking ni etiquetas think.
+- Capacidades multilingues limitadas al turco; no se documenta soporte para otros idiomas.
+- No tiene vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Generacion de texto creativo en turco: redaccion de parrafos, esbozos de articulos o continuaciones de relatos, aprovechando la capacidad de continuacion coherente del modelo en dicho idioma.
-- Prototipado de asistentes conversacionales en turco: como base para experimentos de dialogo simple donde el contexto no exceda la ventana tipica de GPT-2.
-- Aumento de datos para NLP en turco: generacion de variaciones de texto para entrenar clasificadores o modelos de etiquetado con pocos datos.
-- Investigacion academica sobre adaptacion monolingue: referencia para estudiar el rendimiento de arquitecturas GPT-2 en idiomas de recursos medios y comparar con modelos posteriores.
-- Completado de texto en herramientas de escritura: sugerencias de continuacion en editores o interfaces de autocompletado para usuarios turcoparlantes.
-- Base para fine-tuning especifico de dominio: al ser un modelo pequeno (774 M parametros) y con licencia MIT, sirve como punto de partida para ajuste en dominios como legal, sanitario o educativo en turco.
-- Educacion y divulgacion: ejemplo didactico de pipeline completo de entrenamiento y despliegue de un modelo de lenguaje monolingue.
+- Generacion de contenido editorial en turco: el modelo puede completar parrafos y sugerir continuaciones en articulos, blogs o descripciones de producto, aprovechando su entrenamiento monolingue en turco.
+- Prototipado rapido de aplicaciones de texto: al ser un modelo pequeno con licencia MIT, sirve para validar pipelines de generacion antes de escalar a modelos mayores.
+- Aumento de datos en turco: puede generar variaciones de frases para aumentar corpus de entrenamiento en tareas de NLP en turco.
+- Educacion y demostraciones: util en entornos docentes para ilustrar el funcionamiento de modelos GPT-2 sin requerir hardware costoso.
+- Generacion de subtitulos o descripciones cortas: para completar metadatos o textos breves en turco en sistemas de gestion de contenido.
+- Investigacion en modelos monolingues: como linea base para comparar tecnicas de entrenamiento en turco frente a modelos multilingues.
+- Chatbots simples de continuacion: en escenarios donde se requiere completar respuestas breves sin necesidad de razonamiento complejo.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 3,1 GB solo para pesos, mas memoria para activaciones y cache KV.
-- VRAM estimada en fp16/bf16: aproximadamente 1,6 GB para pesos.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,8 GB; en 4 bits, aproximadamente 0,4 GB (estimaciones teoricas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 4-6 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en A100 y H100 sin aprovechar su capacidad.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 6 GB o mas.
-- Opciones de despliegue: `transformers` (PyTorch/TensorFlow), llama.cpp y Ollama mediante conversion a GGUF, vLLM y TGI (compatibilidad no verificada en la informacion disponible).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 3,1 GB solo para pesos (774 M parametros x 4 bytes), mas overhead de activaciones.
+- VRAM estimada en fp16: aproximadamente 1,6 GB para pesos.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060).
+- GPU recomendadas: RTX 3060, RTX 4090, A100 o H100 para mayor throughput; el modelo no requiere GPU de datacenter.
+- Opciones de despliegue: transformers (PyTorch/TensorFlow), llama.cpp si se convierte a GGUF, Ollama si se empaqueta, y servidores de inferencia compatibles con GPT-2.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
 |---|---|---|---|---|---|
-| veripazari/turkish-gpt2-large | 774 M | no disponible | turco | MIT | Hugging Face |
-| ytu-ce-cosmos/turkish-gpt2-large | 774 M | no disponible | turco | MIT | Hugging Face (original) |
-| Modelos GPT-2 large multilingues | ~774 M | 1024 tokens (tipico) | multilingue | MIT | Hugging Face |
+| veripazari/turkish-gpt2-large | 774 M | no disponible | MIT | turco | Hugging Face |
+| ytu-ce-cosmos/turkish-gpt2-large (original) | 774 M | no disponible | MIT | turco | Hugging Face |
+| ytu-ce-cosmos/turkish-gpt2-medium | no disponible | no disponible | MIT | turco | Hugging Face |
+| GPT-2 large (OpenAI) | 774 M | 1024 | MIT | ingles | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad.
+La comparativa se limita a variantes del mismo modelo y a GPT-2 large original, ya que no se dispone de datos de rendimiento de alternativas turcas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: la model card advierte explicitamente de que la diversidad de las fuentes de entrenamiento (webs, libros y otros textos) puede introducir sesgos; el modelo no ha pasado por etapas de alineamiento documentadas.
-- Alucinacion: al ser un modelo GPT-2 sin RLHF, tiende a generar texto plausible pero no verificado; no es fiable para tareas factuales sin supervision.
-- Contexto limitado: la arquitectura GPT-2 large no maneja ventanas largas; textos extensos pueden perder coherencia.
-- Monolingue: solo turco; no se debe esperar buen rendimiento en castellano ni en otros idiomas.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias; conviene revisar la procedencia de los datos de CulturaX para cumplimiento normativo.
-- Modelo archivado: el repositorio `veripazari/turkish-gpt2-large` es un reempaquetado del original `ytu-ce-cosmos/turkish-gpt2-large`; para soporte o actualizaciones conviene consultar el repositorio original.
-- Sin datos de benchmarks: no hay evidencia publicada de calidad comparativa frente a modelos mas recientes.
+- Sesgos: al entrenarse sobre datos web (CulturaX), puede reproducir sesgos sociales, de genero y culturales presentes en el corpus; la model card advierte explicitamente de este riesgo.
+- Alucinacion: como modelo de lenguaje sin ajuste por instrucciones, puede generar contenido factualmente incorrecto o incoherente, especialmente en contextos largos.
+- Contexto limitado: la longitud de contexto no se documenta; en GPT-2 estandar es de 1024 tokens, lo que restringe tareas que requieran ventanas amplias.
+- Idioma: solo soporta turco; su uso en otros idiomas producira resultados deficientes.
+- Licencia: MIT permite uso comercial, pero el usuario debe asumir la responsabilidad sobre el contenido generado y los sesgos subyacentes.
+- Produccion: no es adecuado para tareas de razonamiento, dialogo multi-turno complejo ni tool calling; se recomienda para generacion de texto simple y como linea base.
+- Este repositorio es un espejo de terceros (VeriPazari) del modelo original de ytu-ce-cosmos; para citas y soporte conviene referirse al repositorio original.
 
 ## Enlaces
 
-- Hugging Face (archivo): https://huggingface.co/veripazari/turkish-gpt2-large
-- Hugging Face (original): https://huggingface.co/ytu-ce-cosmos/turkish-gpt2-large
-- Paper: https://arxiv.org/abs/2404.17336
-- Dataset: https://huggingface.co/datasets/uonlp/CulturaX
-- Grupo de investigacion COSMOS AI (YTU): https://cosmos.yildiz.edu.tr/
+- Repositorio Hugging Face (espejo): https://huggingface.co/veripazari/turkish-gpt2-large
+- Repositorio original: https://huggingface.co/ytu-ce-cosmos/turkish-gpt2-large
+- Articulo arXiv: https://arxiv.org/abs/2404.17336
 - Plataforma VeriPazari: https://veripazari.com.tr
-- Programa TensorFlow Research Cloud: https://sites.research.google/trc/about/
+- Grupo COSMOS (YTU): https://cosmos.yildiz.edu.tr/
+- Dataset CulturaX: https://huggingface.co/datasets/uonlp/CulturaX
+- TensorFlow Research Cloud: https://sites.research.google/trc/about/

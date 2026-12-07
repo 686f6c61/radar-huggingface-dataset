@@ -2,102 +2,99 @@
 
 ## Resumen
 
-AX-Qwen4-35B-A3B-MLX-AXQ-MXFP8-MTP es una conversión cuantizada para Apple Silicon del modelo Qwen4-35B-A3B, desarrollada por AutomatosX. Se trata de un checkpoint en formato MLX (MXFP8) pensado para ejecutar un modelo multimodal de arquitectura MoE (mezcla de expertos) directamente en hardware de Apple, con soporte nativo de decodificación especulativa mediante MTP (multi-token prediction) y del motor DFlash2.
+AX-Qwen4-35B-A3B-MLX-AXQ-MXFP8-MTP es una conversión cuantizada del modelo Qwen4-35B-A3B (Qwen) realizada por AutomatosX, optimizada para ejecutarse en Apple Silicon mediante el framework MLX. El checkpoint parte del modelo base en BF16 oficial y aplica cuantización MXFP8 (8,69 bits por parámetro en los pesos principales) con una escala compartida por cada 32 pesos, empaquetando 541 módulos en formato nativo MLX. El repositorio ocupa 62,5 GB e incluye un sidecar MTP (multi-token prediction) de 31 tensores que coinciden byte a byte con la fuente.
 
-El modelo base es Qwen4-35B-A3B, un MoE con 35.000 millones de parámetros nominales y aproximadamente 3.000 millones de parámetros activos por token (según la nomenclatura A3B). La conversión incluye los tensores de visión en BF16, los 31 tensores MTP nativos y los pesos principales empaquetados en MXFP8 con una escala por cada 32 pesos, ocupando 62,5 GB en total. El pipeline declarado es image-text-to-text, por lo que cubre tanto generación de texto como comprensión de imágenes.
+El modelo es de arquitectura Mixture-of-Experts (MoE) con 55.964.637.075 parámetros totales según los safetensors, aunque la nomenclatura "35B-A3B" del modelo base sugiere 35 mil millones de parámetros con aproximadamente 3 mil millones activos por token. Conserva la torre de visión del modelo original (333 tensores BF16 verificados tras la transformación de layout), lo que le permite generar texto e interpretar imágenes. La licencia es Apache 2.0.
 
-La relevancia de esta ficha es doble: por un lado, documenta una receta concreta de cuantización de un MoE grande para el ecosistema MLX; por otro, es una versión de desarrollo (development release) cuyas métricas de velocidad, precisión en tareas y calidad en contexto largo aún no se han medido. Es un artefacto orientado a experimentación en Mac con chip de la serie M, no a producción general.
+Su relevancia actual reside en que permite ejecutar localmente en hardware Apple Silicon un modelo multimodal MoE de gran tamaño con cuantización de 8 bits nativa, decodificación especulativa (DFlash2) y predicción multi-token, algo que normalmente requiere GPUs de centro de datos. No obstante, el autor lo etiqueta explícitamente como "development release" y advierte de que velocidad, precisión en tareas, calidad en contexto largo y ejecución nativa de MTP no se han medido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (image-text-to-text), con MTP nativo y soporte DFlash2 |
-| Parametros totales | 55.964.637.075 (según safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | Aproximadamente 3B por token (según nomenclatura A3B del modelo base; no verificado en la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MXFP8 (8,69 bits por parámetro en los pesos principales), 541 módulos empaquetados con una escala por 32 pesos; visión en BF16; MTP en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, con MTP (multi-token prediction); formato MLX |
+| Parametros totales | 55.964.637.075 (55,96 B) |
+| Parametros activos | aproximadamente 3 B (según nomenclatura "A3B" del modelo base; no confirmado en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP8 (8,69 bits por parámetro en pesos principales, una escala por cada 32 pesos); tensores de visión en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con parche de runtime AXQuant y sidecar MTP |
+| Formato de pesos | safetensors (MLX), 62,5 GB de repositorio; requiere mlx-vlm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos dispersa (MoE), en el que solo se activa una fracción de los parámetros por token, lo que reduce el coste computacional en inferencia frente a un modelo denso del mismo tamaño total. La conversión de AutomatosX preserva tres componentes: los pesos principales empaquetados en MXFP8, los 333 tensores de visión en BF16 (que coinciden con el origen tras la transformación de layout de MLX) y los 31 tensores MTP nativos, que coinciden byte a byte con el fuente. El modelo incluye además un sidecar MTP y un parche de runtime (`axquant_mxfp8_runtime.patch`) que acepta la cabeza BF16, el token embedding, los routers y los fragmentos protegidos de n-gramas.
+El modelo base Qwen4-35B-A3B es un transformer MoE con capacidad multimodal (image-text-to-text), desarrollado por Qwen. Esta conversión no entrena el modelo: transforma los pesos BF16 oficiales (revisión fijada `849378c8db0d4537b7c6731738147378729d8920`) a formato MLX. Los pesos principales se empaquetan en MXFP8 con cuantización de bloque (una escala por cada 32 pesos) en 541 módulos; los 31 tensores MTP nativos se preservan sin alteración y los 333 tensores de visión BF16 se transforman al layout MLX conservando sus valores.
 
-No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). La innovación técnica destacable de esta conversión es la combinación de cuantización MXFP8 con decodificación especulativa: el motor AX Engine usa los embeddings y la cabeza de salida de este target MXFP8 junto con un drafter externo en BF16 (RadixArk Qwen4-35B-A3B-Dflash2), con una ruta greedy acotada a 512 tokens totales y 128 tokens generados. El verifier aceptó 34 de 39 propuestas comparadas en 9 rondas, y las tres pruebas cortas de texto produjeron IDs de token idénticos entre la generación directa y DFlash2.
+La innovación técnica del checkpoint es la integración con AX Engine (runtime MLX de AutomatosX), que ofrece una ruta de generación de texto greedy con DFlash2, un mecanismo de decodificación especulativa que usa un drafter BF16 separado (RadixArk) junto con el embedding y la cabeza de salida del modelo objetivo. En las pruebas del autor, el verificador aceptó 34 de 39 propuestas a lo largo de 9 rondas en tres prompts cortos, produciendo IDs de token idénticos a la generación directa. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni procesos de RLHF/DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Comprensión de imágenes (pipeline image-text-to-text): el modelo identificó un 7 impreso en una imagen en las pruebas del autor.
-- Razonamiento aritmético básico: respondió correctamente a una multiplicación simple (6 × 7 = 42).
-- Modo thinking opcional, controlable mediante el parámetro `enable_thinking` en la plantilla de chat.
-- Decodificación especulativa con MTP nativo y con el drafter externo DFlash2 (hasta 128 tokens generados por ruta greedy acotada).
+- Generación de texto conversacional en formato chat con plantilla de prompt (`apply_chat_template`).
+- Comprensión de imágenes (image-text-to-text): en la prueba del autor identificó correctamente un "7" impreso en una imagen.
+- Razonamiento aritmético básico (respondió 42 a 6×7 en la prueba de humo).
+- Modo de pensamiento opcional (`enable_thinking`), desactivable en la plantilla de chat.
+- Decodificación especulativa DFlash2 en AX Engine (ruta solo texto, greedy).
+- Predicción multi-token (MTP) mediante tensores sidecar nativos.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado local en Mac con chip de la serie M: el checkpoint está empaquetado en MLX y se carga con `mlx-vlm` en un entorno Python 3.12, lo que permite experimentar con un MoE multimodal sin GPU dedicada.
-- Investigación en cuantización: sirve como referencia reproducible de conversión MXFP8 de un MoE con visión y MTP, con verificación byte a byte de los tensores MTP y de los tensores de visión.
-- Evaluación de decodificación especulativa: el par target MXFP8 + drafter BF16 DFlash2 permite medir tasas de aceptación del verifier y comparar con generación directa en igualdad de condiciones.
-- Pruebas de comprensión de imágenes en local: tareas de descripción, OCR simple o preguntas sobre capturas, usando el pipeline image-text-to-text con los tensores de visión en BF16.
-- Asistente conversacional de escritorio: integrable en aplicaciones macOS mediante MLX, con modo thinking desactivable para respuestas rápidas.
-- Docencia y formación: ejemplo práctico de despliegue de un MoE de gran tamaño en hardware de consumo Apple, con instrucciones de instalación y scripts de verificación incluidos.
+- Asistente local en Mac con Apple Silicon: el checkpoint está diseñado para ejecutarse con mlx-vlm en hardware Apple, permitiendo un asistente conversacional multimodal sin conexión a servicios en la nube.
+- Análisis de imágenes en local: interpretación de capturas, documentos escaneados o fotografías directamente desde un Mac, gracias a la torre de visión conservada en BF16.
+- Prototipado de pipelines multimodales: desarrolladores que necesiten validar flujos image-text-to-text antes de desplegar en infraestructura GPU pueden usar este checkpoint como banco de pruebas en MLX.
+- Investigación en cuantización y decodificación especulativa: el repositorio incluye resultados por prompt de DFlash2 y un recibo de humo de publicación, útiles para estudiar el comportamiento de la verificación especulativa sobre un MoE cuantizado.
+- Evaluación de MTP y MoE en hardware de consumo: sirve para medir experimentalmente el rendimiento de un MoE de ~56 B parámetros en memoria unificada de Apple Silicon, aunque el autor no publica cifras de velocidad.
+- Desarrollo de runtimes alternativos: el formato MXFP8 con escalas por bloque de 32 pesos y la separación de tensores MTP facilitan la integración en otros motores MLX o la comparación con implementaciones nativas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo documenta comprobaciones cualitativas y de consistencia en Apple M2 Ultra:
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye comprobaciones cualitativas en Apple M2 Ultra:
 
-| Comprobación | Observación |
+| Comprobacion | Resultado |
 |---|---|
-| Generación directa con MLX-VLM | Respondió 42 a una multiplicación e identificó un 7 impreso en una imagen |
-| AX Engine frente a MLX-VLM | 9/10 prompts teacher-forced dentro de una tolerancia de 0,5 nats |
-| AX Engine directo frente a DFlash2 | Los tres prompts cortos produjeron IDs de token idénticos; el verifier aceptó 34 de 39 propuestas en 9 rondas |
+| Generacion directa con MLX-VLM | Respondio 42 a una multiplicacion e identifico un 7 impreso en una imagen |
+| AX Engine frente a MLX-VLM | 9 de 10 prompts con teacher forcing dentro de tolerancia de 0,5 nats |
+| AX Engine directo frente a DFlash2 | IDs de token identicos en tres prompts cortos; verificador acepto 34 de 39 propuestas en 9 rondas |
 
-El propio autor indica que la velocidad, la precisión en tareas, la calidad en contexto largo y la ejecución nativa de MTP siguen sin medirse.
+El propio autor indica que velocidad, precisión en tareas, calidad en contexto largo y ejecución nativa de MTP no se han medido.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 62,5 GB para el repositorio completo (pesos principales MXFP8 más sidecar MTP).
-- Memoria unificada: al menos 64 GB recomendados para cargar el checkpoint completo en un Mac; el autor lo probó en un M2 Ultra.
-- VRAM estimada en GPU no Apple: no disponible; el formato MLX está orientado a Apple Silicon y no se documenta su uso en CUDA.
-- GPU recomendadas: Apple Silicon de gama alta (M2 Ultra, M3 Max o superior según la memoria disponible); no se documentan requisitos para A100, H100 ni RTX 4090.
-- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí en equipos con memoria unificada suficiente; en GPUs de consumo NVIDIA no se ha validado.
-- Opciones de despliegue: MLX-VLM (revisión fijada del fork de Neywa-Labs) y AX Engine con el binario `qwen4_35b_infer`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa 62,5 GB, por lo que se necesita un Mac con al menos 64 GB de memoria unificada; con menos memoria no cabe el checkpoint completo en MXFP8.
+- GPU recomendadas: Apple Silicon de gama alta (M2 Ultra, M3 Max/M4 Max con 64 GB o más). No está pensado para GPUs NVIDIA ni CUDA.
+- Cabe en GPU de consumo: no aplica en el sentido habitual; requiere Apple Silicon con memoria unificada amplia. No cabe en GPUs de consumo NVIDIA de 24 GB.
+- Opciones de despliegue: mlx-vlm (revisión concreta del fork de Neywa-Labs indicada en la model card) y AX Engine (runtime MLX propio) para la ruta DFlash2. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| AX-Qwen4-35B-A3B-MLX-AXQ-MXFP8-MTP | 55,96B totales, ~3B activos | No disponible | Apache 2.0 | Hugging Face (MLX) | Cuantización MXFP8 con MTP y DFlash2 |
-| Qwen4-35B-A3B (base) | 35B nominales, ~3B activos | No disponible | Apache 2.0 | Hugging Face | Fuente BF16 oficial; sin cuantizar |
-| RadixArk Qwen4-35B-A3B-Dflash2 | No disponible | No disponible | No disponible | Hugging Face | Drafter BF16 para decodificación especulativa |
+| AX-Qwen4-35B-A3B-MLX-AXQ-MXFP8-MTP | 55,96 B (MoE, ~3 B activos) | no disponible | Apache 2.0 | Hugging Face, MLX | Cuantizado MXFP8, multimodal, MTP, DFlash2 |
+| Qwen4-35B-A3B (base) | 35 B (MoE, ~3 B activos) | no disponible | Apache 2.0 | Hugging Face | Pesos BF16 oficiales, sin cuantizar |
+| Otros checkpoints MLX de Qwen4 | no disponible | no disponible | Apache 2.0 | Hugging Face | No se dispone de datos verificados en la información proporcionada |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+La comparación con alternativas de la misma categoría (otros MoE multimodales cuantizados para Apple Silicon) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una versión de desarrollo: el autor advierte explícitamente que la velocidad, la precisión en tareas, la calidad en contexto largo y la ejecución nativa de MTP no se han medido.
-- Las comprobaciones se limitan a prompts cortos en un M2 Ultra; no hay evidencia de comportamiento en cargas largas o en otros chips.
-- La longitud de contexto no se documenta, lo que impide planificar casos de uso con ventanas grandes.
-- Los idiomas soportados no se detallan; no se puede asumir un rendimiento multilingüe homogéneo.
-- El despliegue depende de revisiones fijadas de un fork de MLX-VLM y de un parche de runtime concreto, lo que añade fragilidad de mantenimiento.
-- La ruta DFlash2 está acotada a 512 tokens totales y 128 generados, insuficiente para tareas de generación larga.
-- Riesgo de alucinación inherente al modelo base: no se han publicado evaluaciones de fidelidad factual en esta conversión.
-- Sesgos conocidos del modelo base: no documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero la cadena de dependencias (fork de MLX-VLM, parche AX Engine, drafter externo) debe revisarse por separado antes de producción.
+- Lanzamiento de desarrollo: el autor lo califica explícitamente como "development release"; no debe asumirse estabilidad para producción.
+- Sin mediciones de rendimiento: velocidad, precisión en tareas, calidad en contexto largo y ejecución nativa de MTP no se han evaluado.
+- Dependencia de forks: requiere una revisión concreta de mlx-vlm (fork de Neywa-Labs) y de AX Engine; la compatibilidad con versiones futuras no está garantizada.
+- DFlash2 es solo texto y greedy: la ruta de decodificación especulativa no cubre generación multimodal ni sampling.
+- Requisito de memoria elevado: 62,5 GB de pesos implican Macs de gama alta; no es desplegable en GPUs de consumo convencionales.
+- Idiomas no declarados: no hay información sobre cobertura multilingüe.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinación; al derivar de Qwen4, hereda los del modelo base, no evaluados aquí.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del drafter RadixArk, que se descarga por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-MLX-AXQ-MXFP8-MTP
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B (revisión fijada 849378c8db0d4537b7c6731738147378729d8920)
-- Instrucciones de compilación y launcher de AX Engine: https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-MLX-DFlash2-Runtime/tree/5a3b337e86f8e59a123f918a98201a715a756f77
-- Drafter externo DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7
-- Fork de MLX-VLM usado en las pruebas: https://github.com/Neywa-Labs/mlx-vlm (commit f7fcdbe30c6258aee2c4cc0455f61ecfa0bd3c0d)
-- Resultados DFlash2 por prompt: ./axquant_dflash2_check.json (incluido en el repositorio)
-- Recibo de publicación: ./axquant_publication_smoke.json (incluido en el repositorio)
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Revisión fijada del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Runtime DFlash2 para AX Engine (MLX): https://huggingface.co/AutomatosX/AX-Qwen4-35B-A3B-MLX-DFlash2-Runtime
+- Fork de mlx-vlm usado: https://github.com/Neywa-Labs/mlx-vlm
+- Resultados DFlash2 por prompt: ./axquant_dflash2_check.json (en el repositorio)
+- Recibo de humo de publicación: ./axquant_publication_smoke.json (en el repositorio)

@@ -2,96 +2,102 @@
 
 ## Resumen
 
-`Ashish666/anlp-a3-transformer` es un modelo de investigación de tipo transformer encoder de 6 capas y aproximadamente 4,7 millones de parámetros, publicado en Hugging Face como parte de la asignatura ANLP (Assignment 3, Part A). Su propósito declarado es la desencriptación de texto a nivel de carácter: dado un texto cifrado mediante algún esquema de substitución, el modelo intenta reconstruir el texto original carácter a carácter. No es un modelo de lenguaje de propósito general, sino un artefacto académico orientado a una tarea muy concreta.
+anlp-a3-transformer es un modelo de investigación de tipo transformer encoder de 6 capas y 4.701.184 parámetros, desarrollado por el usuario Ashish666 en el contexto de la asignatura ANLP (Assignment 3, Part A). Su propósito es específico y acotado: el descifrado a nivel de carácter (character-level cipher decryption) de texto cifrado con algún esquema de sustitución. No es un modelo de propósito general ni un asistente conversacional, sino un artefacto académico entrenado para una tarea concreta de transformación secuencia a secuencia sobre caracteres.
 
-El modelo se distribuye en formato PyTorch con pesos en safetensors y etiquetas que mencionan "mamba" y "deltanet", aunque la model card solo confirma una arquitectura transformer de 6 capas. El repositorio es de tamaño prácticamente nulo (0,0 GB) y no registra descargas ni interacciones, lo que indica que se trata de un experimento de curso sin distribución posterior.
+El modelo se publica con pesos en formato safetensors bajo la librería PyTorch y apenas 61 descargas, sin licencia declarada ni idiomas especificados. Los resultados reportados en su model card son modestos: una precisión por carácter de 0,1736, un exact match del 1,59 % y una tasa de error de carácter (CER) de 0,8263, lo que indica que el descifrado es parcial y que el modelo no recupera textos completos de forma fiable. La longitud de contexto no se declara, aunque los FLOPs de forward se reportan para 1024 posiciones.
 
-Su relevancia práctica es muy limitada: los resultados publicados en la propia model card muestran un rendimiento bajo (exact match de 0,0 y CER de 0,83), por lo que debe interpretarse como una entrega académica reproducible más que como una herramienta lista para producción. Aun así, resulta útil como referencia para estudiar tareas de descifrado carácter a carácter con transformers pequeños y para reproducir el pipeline de evaluación del curso.
+Su relevancia es fundamentalmente didáctica y de reproducibilidad: sirve como referencia de una arquitectura transformer pequeña aplicada a una tarea de criptoanálisis académico, y como punto de partida para quien quiera experimentar con descifrado neuronal a nivel de carácter. No debe confundirse con los modelos de la familia Mamba o DeltaNet que aparecen en sus tags, que parecen indicar comparaciones realizadas en el mismo trabajo académico y no componentes de este checkpoint.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder, 6 capas |
+| Arquitectura | Transformer (6 capas), modelado a nivel de caracter |
 | Parametros totales | 4.701.184 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (los benchmarks usan 1024 posiciones) |
+| Longitud de contexto | no disponible (FLOPs reportados para 1024 posiciones) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería pytorch) |
+| Formato de pesos | safetensors (libreria PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La model card especifica una arquitectura transformer con 6 capas y 4.701.184 parámetros, con un coste declarado de 16.020.144.128 FLOPs en una pasada forward de 1024 posiciones. Las etiquetas del repositorio incluyen `mamba` y `deltanet`, lo que sugiere que el autor experimentó o comparó variantes de estado (SSM y DeltaNet) junto al transformer, pero la ficha solo confirma el transformer como arquitectura final. No se detalla el número de cabezas de atención, la dimensión del modelo ni el tipo de embedding posicional.
+La model card describe una arquitectura transformer de 6 capas que opera a nivel de carácter, es decir, el vocabulario de entrada y salida son caracteres individuales y no tokens subword. El modelo reporta 4.701.184 parámetros y un coste de 16.020.144.128 FLOPs en un forward pass de 1024 posiciones, dato coherente con un transformer pequeño de dimensión moderada. No se especifican en la información disponible la dimensión del modelo, el número de cabezas de atención, la dimensión del feed-forward ni el tipo de positional encoding.
 
-No se especifica el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. La tarea es de descifrado a nivel de carácter, con un vocabulario presumiblemente reducido (caracteres del alfabeto y del esquema de cifrado). El tiempo de inferencia declarado sobre el conjunto de test es de 12,83 segundos con un pico de memoria de 1,357 GB, coherente con un modelo de este tamaño.
+Tampoco se detallan los datos de entrenamiento: no se indica el número de tokens, la composición del corpus, el esquema de cifrado concreto (sustitución monoalfabética, César, Vigenère u otro), ni si hubo etapas de RLHF, DPO o ajuste supervisado adicional. Los tags del repositorio mencionan "cipher", "mamba", "deltanet" y "anlp", lo que sugiere que el trabajo académico compara o discute arquitecturas alternativas (Mamba, DeltaNet) frente al transformer, pero no hay información que confirme que este checkpoint incorpore componentes de estado recurrente o híbridos. No se documenta ninguna innovación técnica destacable más allá del propio planteamiento del descifrado a nivel de carácter.
 
 ## Capacidades
 
-- Descifrado de texto a nivel de carácter: reconstruye secuencias de caracteres a partir de entradas cifradas, con un vocabulario y una tarea acotados al experimento del curso.
-- Generación de secuencias carácter a carácter: produce salidas de la misma longitud que la entrada (length match de 1,0 en test).
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- Multilingüismo: no disponible; la model card no declara idiomas y el alcance es un cifrado concreto.
-- No incluye modo de pensamiento, visión, audio ni otras modalidades.
+- Descifrado de texto a nivel de carácter: el modelo transforma secuencias de caracteres cifrados en secuencias de texto plano, con una precisión por carácter reportada de 0,1736.
+- Generación de secuencias de longitud controlada: la métrica test_length_match de 1,0000 indica que el modelo produce salidas de la misma longitud que la entrada.
+- Tarea de transformación secuencia a secuencia sobre vocabulario de caracteres, sin tokenización subword.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
+- No se documenta una API de generación estándar (pipeline no disponible).
 
 ## Casos de uso
 
-- Reproducción académica de la práctica ANLP Assignment 3 Part A: sirve para verificar el pipeline de entrenamiento y evaluación de un transformer pequeño en una tarea de descifrado carácter a carácter.
-- Estudio de esquemas de cifrado por substitución: el modelo puede usarse como línea base para comparar con enfoques estadísticos (análisis de frecuencias, n-gramas) en textos cifrados del mismo dominio.
-- Comparación de arquitecturas en docencia: las etiquetas `mamba` y `deltanet` permiten usar el repositorio como punto de partida para contrastar transformer frente a modelos de estado en tareas secuenciales cortas.
-- Experimentos de tokenización a nivel de carácter: útil para estudiar cómo un vocabulario mínimo afecta al aprendizaje en modelos de 4,7 M de parámetros.
-- Pruebas de infraestructura de evaluación: el conjunto de métricas de la model card (CER, Levenshtein, exact match, F1 micro/macro) sirve como plantilla para evaluar otros modelos de descifrado.
-- Docencia sobre limitaciones de modelos pequeños: el bajo rendimiento publicado (CER 0,83, exact match 0,0) ejemplifica los fallos típicos de un modelo infraentrenado en una tarea de secuencia a secuencia.
+- Práctica académica de criptoanálisis: el modelo sirve como referencia reproducible para estudiar cómo un transformer pequeño aborda el descifrado por sustitución, comparando su CER y exact match con líneas base estadísticas como el análisis de frecuencias.
+- Experimentación docente en procesamiento a nivel de carácter: permite ilustrar el pipeline completo (tokenización por carácter, entrenamiento, evaluación con Levenshtein y CER) en un curso de NLP, con un coste computacional de 1,36 GB de memoria pico según la model card.
+- Punto de partida para investigación en descifrado neuronal: quien quiera mejorar el descifrado puede reentrenar o ajustar este checkpoint con más datos o esquemas de cifrado más complejos, usando sus métricas como línea base.
+- Comparación de arquitecturas: dado el contexto del trabajo (tags mamba y deltanet), el checkpoint puede emplearse como referencia transformer frente a alternativas de estado recurrente en la misma tarea.
+- Evaluación de métricas de descifrado: útil para validar implementaciones de CER, Levenshtein normalizado y exact match sobre salidas de un modelo pequeño.
+- Reproducción de resultados: con 4,7 M de parámetros y pesos safetensors, el modelo se puede cargar en CPU o en una GPU consumer modesta para verificar las métricas publicadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test:
+Resultados reportados en la model card del autor sobre el conjunto de test:
 
 | Metrica | Valor |
 |---|---|
-| test_char_accuracy | 0,1691 |
-| test_word_accuracy | 0,0007 |
-| test_precision | 0,0247 |
-| test_recall | 0,0373 |
-| test_f1 | 0,0114 |
-| test_precision_micro | 0,1691 |
-| test_recall_micro | 0,1691 |
-| test_f1_micro | 0,1691 |
-| test_levenshtein_mean | 738,7147 |
-| test_levenshtein_norm_mean | 0,8778 |
-| test_cer | 0,8309 |
-| test_exact_match | 0,0000 |
+| test_char_accuracy | 0,1736 |
+| test_word_accuracy | 0,0033 |
+| test_precision | 0,7267 |
+| test_recall | 0,0423 |
+| test_f1 | 0,0213 |
+| test_precision_micro | 0,1736 |
+| test_recall_micro | 0,1736 |
+| test_f1_micro | 0,1736 |
+| test_levenshtein_mean | 734,6889 |
+| test_levenshtein_norm_mean | 0,7155 |
+| test_cer | 0,8263 |
+| test_exact_match | 0,0159 |
 | test_length_match | 1,0000 |
-| test_loss | 2,5273 |
-| test_infer_seconds | 12,8342 |
-| test_peak_mem_gb | 1,3570 |
-| flops_fwd_1024 | 16.020.144.128 |
+| test_loss | 2,5093 |
+| test_infer_seconds | 5,9320 |
+| test_peak_mem_gb | 1,3571 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados comparativos frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1,36 GB de pico de memoria según la propia model card, medido en el conjunto de test.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe holgadamente en tarjetas de consumo como GTX 1650, RTX 3050 o superiores.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: al ser un modelo PyTorch con safetensors y sin pipeline declarado, requiere cargar los pesos con la clase del repositorio o con `transformers`/`torch` según la implementación del autor; no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 12,83 segundos para el conjunto de test completo según la model card; no se detalla el tamaño del conjunto ni el hardware empleado.
+- VRAM estimada para inferencia: el modelo ocupa aproximadamente 18,8 MB en pesos fp32 (4.701.184 parámetros × 4 bytes); la model card reporta una memoria pico de 1,3571 GB durante la inferencia de test, probablemente incluyendo activaciones y el conjunto de evaluación.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior cubre el requisito con holgura.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: al ser un checkpoint PyTorch en safetensors sin pipeline declarado, requiere cargar los pesos con `transformers` o PyTorch directamente; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card reporta 5,9320 segundos para la inferencia completa del conjunto de test, sin especificar el tamaño de dicho conjunto; no es posible derivar una latencia por muestra fiable.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la información proporcionada modelos comparables de descifrado carácter a carácter con parámetros, contexto y licencia documentados.
+No disponible. No se han identificado en la información proporcionada modelos comparables de descifrado a nivel de carácter con los que establecer una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo: exact match de 0,0 y CER de 0,83 indican que el modelo no descifra correctamente en la práctica.
-- Sesgos conocidos: no disponibles; no se documenta el corpus de entrenamiento ni su procedencia.
-- Riesgo de alucinación: alto en el sentido de que genera secuencias de la longitud correcta pero con contenido incorrecto (length match 1,0 frente a exact match 0,0).
-- Limitaciones de contexto e idioma: no se declara ventana de contexto ni idiomas soportados; los benchmarks usan 1024 posiciones.
-- Restricciones de licencia: la licencia no está disponible, por lo que no se puede asumir uso comercial.
-- Caveat para producción: es un artefacto académico sin mantenimiento, sin descargas ni validación externa; no debe usarse como componente de sistemas reales de criptografía o seguridad.
+- Rendimiento limitado: la precisión por carácter es de 0,1736, el exact match del 1,59 % y el CER de 0,8263; el modelo no descifra textos completos de forma fiable.
+- El recall de 0,0423 y el F1 de 0,0213 indican que el modelo detecta muy pocos caracteres correctos en relación con el total esperado.
+- La distancia de Levenshtein media de 734,69 sobre secuencias de test sugiere salidas muy alejadas del texto original.
+- Sesgos conocidos: no disponible; no se documenta el corpus de entrenamiento ni su composición, por lo que no es posible evaluar sesgos.
+- Riesgo de alucinación: no aplica en el sentido conversacional, pero el modelo puede producir texto plano plausible sin correspondencia real con el cifrado de entrada.
+- Limitaciones de contexto e idioma: no se declara la longitud de contexto ni los idiomas soportados; los FLOPs se reportan para 1024 posiciones.
+- Licencia no disponible: la ausencia de licencia declarada impide asumir permisos de uso comercial; debe contactarse con el autor antes de cualquier uso en producción.
+- Carácter académico: el modelo está vinculado a una asignatura (ANLP Assignment 3) y no ha pasado por un proceso de validación orientado a producción.
+- No se documenta el esquema de cifrado concreto, lo que limita la reproducibilidad fuera del contexto original.
+- El repositorio muestra un tamaño de 0,0 GB, lo que puede indicar que los pesos ocupan muy poco o que la información de tamaño no está actualizada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ashish666/anlp-a3-transformer
+- Modelo en Hugging Face: https://huggingface.co/Ashish666/anlp-a3-transformer
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

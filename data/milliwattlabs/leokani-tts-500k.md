@@ -2,112 +2,122 @@
 
 ## Resumen
 
-Leokani-tts 500K es un modelo de síntesis de voz (text-to-speech) desarrollado por Milliwatt Labs, un laboratorio centrado en modelos de IA de muy baja huella computacional. Con solo 521.898 parámetros, es la variante más pequeña de la familia Leokani-tts, cuyo modelo de referencia es Leokani-tts 7M. El modelo genera voz femenina en inglés americano (identidad "Dala") y está diseñado explícitamente para ejecutarse en microcontroladores y CPUs lentas sin GPU ni centro de datos.
+Leokani-tts 500K es un modelo de síntesis de voz (text-to-speech) ultraligero desarrollado por Milliwatt Labs, un laboratorio centrado en modelos de IA que funcionan en dispositivos de bajísimo consumo. Con tan solo 521.898 parámetros y un peso de 2,1 MB en fp32 (1,1 MB en fp16 o int8), es la variante más pequeña de la familia Leokani-tts, que también incluye versiones de 1M, 4,5M y 7M de parámetros. Su objetivo es claro: llevar la síntesis de voz a microcontroladores como el ESP32-S3 y el ESP32-P4, así como a CPUs lentas de un solo núcleo, sin necesidad de GPU ni de centro de datos.
 
-La relevancia del modelo reside en su extrema ligereza: 2,1 MB en fp32 y 1,1 MB en fp16 o int8, con una salida de audio mono a 24 kHz. Está pensado para escenarios de borde (edge computing) donde otros modelos de TTS no caben, como placas ESP32-S3 y ESP32-P4, donde alcanza velocidades de 1,93× y 3,6× en tiempo real respectivamente. En una única CPU Arm Cortex-A725 a 2,8 GHz logra 67× de velocidad en tiempo real.
+El modelo genera voz femenina en inglés americano (la voz se llama Dala) y fue entrenado sobre habla sintética producida con Kokoro-82M. Está pensado como una alternativa de bolsillo a modelos TTS mucho más grandes: sacrifica naturalidad y precisión en la pronunciación de nombres poco comunes a cambio de un consumo mínimo y una latencia muy baja (30-62 ms hasta el primer audio en hardware embebido). Se distribuye en formato PyTorch y ONNX, con soporte para cuantización fp16 e int8.
 
-La arquitectura sigue la estela de Kokoro-82M (el modelo del que se generaron los datos de entrenamiento sintéticos), con soporte para PyTorch y ONNX Runtime, y un fonemizador propio compatible con espeak-ng llamado Leokani G2P. La licencia es propietaria (milliwatt-labs-model-license), lo que condiciona su uso comercial.
+La relevancia actual del modelo reside en su nicho: aplicaciones de voz embebidas, domótica, dispositivos portátiles y sistemas de interacción por voz donde el coste energético y el espacio de almacenamiento son críticos. No compite con modelos TTS de gran escala en calidad, sino en viabilidad de despliegue en hardware restringido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (inspirada en Kokoro; detalles no publicados) |
-| Parametros totales | 521.898 (0,52 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, int8 (ONNX) |
-| Idiomas soportados | inglés (en), voz femenina americana "Dala" |
-| Licencia | milliwatt-labs-model-license (propietaria) |
-| Formato de pesos | safetensors (fp32/fp16), ONNX (fp32, fp16, int8) |
+| Arquitectura | No disponible (modelo TTS tipo Kokoro, detalles de capas no especificados) |
+| Parametros totales | 521.898 (0,52M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp32, fp16, int8 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | milliwatt-labs-model-license (other) |
+| Formato de pesos | safetensors, ONNX (leokani-tts.onnx, leokani-tts-fp16.onnx, leokani-tts-int8.onnx) |
+| Frecuencia de muestreo de salida | 24 kHz mono |
+| Tamano del repo | 0,0 GB (2,1 MB fp32 / 1,1 MB fp16) |
+| Voz | Femenina, inglés americano (Dala) |
+| Fonemizador | espeak-ng (por defecto) o Leokani G2P (incluido) |
 
 ## Arquitectura y entrenamiento
 
-No se publican detalles de la arquitectura interna (número de capas, tipo de bloques, mecanismo de atención) más allá de que sigue el linaje de Kokoro-82M y que se distribuye como modelo PyTorch y ONNX. El modelo se entrenó sobre habla sintética generada con Kokoro-82M, no sobre corpus de voz humana, lo que explica su tamaño reducido y su carácter "más plano" respecto a las variantes mayores. La salida es audio mono a 24 kHz.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Por la nomenclatura y el pipeline (text-to-speech, tag "kokoro"), se trata de un modelo TTS de la familia Kokoro, que habitualmente emplea una arquitectura basada en StyleTTS2 con decodificador de audio ligero. El modelo card no especifica el número de capas, dimensiones ocultas ni el mecanismo de atención.
 
-El pipeline de inferencia convierte texto a fonemas mediante espeak-ng (por defecto) o el fonemizador propio Leokani G2P, incluido en el repositorio bajo `g2p/` y compatible con espeak-ng, de modo que no requiere dependencias GPL externas si se usa `--g2p leokani`. Se ofrecen scripts de inferencia para PyTorch (`leokani.py`) y ONNX Runtime (`leokani_onnx.py`), con soporte de control de velocidad (`--speed`) y cuantización fp16/int8. No se documentan datos de RLHF, DPO ni número de tokens de entrenamiento.
+El entrenamiento se realizó sobre habla sintética generada con Kokoro-82M, lo que explica que herede la voz Dala. No se indica el número de tokens de audio, la composición exacta del dataset ni si hubo etapas de ajuste fino con RLHF o DPO (poco habituales en TTS). La innovación principal es la compresión extrema: mantener inteligibilidad (WER del 0,55 %) con solo 0,52M de parámetros, lo que permite inferencia en un núcleo ARM a 2,8 GHz a 67× velocidad en tiempo real y en un ESP32-P4 a 3,6×.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) en inglés americano con una única voz femenina ("Dala").
-- Generación de audio mono a 24 kHz a partir de texto plano.
-- Control de velocidad de habla mediante el parámetro `--speed`.
-- Fonemización integrada mediante Leokani G2P o espeak-ng; también acepta fonemas en estilo Kokoro directamente.
-- Ejecución en CPU y microcontroladores (ESP32-S3, ESP32-P4) sin GPU.
-- Exportación a ONNX con cuantización fp16 e int8 para reducir tamaño y latencia.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni capacidades multilingües más allá del inglés.
+- Síntesis de voz en inglés americano con una única voz femenina (Dala).
+- Generación de audio a 24 kHz mono en formato WAV.
+- Control de velocidad de habla mediante el parámetro `--speed` (por ejemplo, 0,85 para ralentizar).
+- Fonemización con espeak-ng o con Leokani G2P propio (compatible con espeak-ng, incluido en el repo).
+- Soporte de fonemas estilo Kokoro mediante `--phonemes`.
+- Inferencia en PyTorch y ONNX Runtime, con variantes fp32, fp16 e int8.
+- Ejecución en CPU de un solo hilo y en microcontroladores (ESP32-S3, ESP32-P4).
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es exclusivamente TTS.
+- Manejo razonable de fechas, unidades y nombres comunes (según los samples), aunque con más errores en nombres poco frecuentes.
 
 ## Casos de uso
 
-- Asistentes de voz en microcontroladores: el modelo cabe en 1,1 MB (int8) y corre a 1,93× en un ESP32-S3, lo que permite dotar de voz a dispositivos empotrados con recursos mínimos.
-- Domótica y Home Assistant: la familia Leokani incluye integración con Home Assistant en la variante 7M; el modelo 500K puede usarse para anuncios locales de estado sin enviar texto a la nube.
-- Lectura de notificaciones y alertas en dispositivos de bajo consumo: con 30-58 ms hasta el primer audio en ESP32, es adecuado para respuestas habladas inmediatas en wearables o sensores.
-- Prototipado rápido de interfaces de voz: los scripts PyTorch y ONNX permiten generar muestras en un portátil sin GPU, útil para validar flujos de UX antes de escalar a modelos mayores.
-- Sistemas de accesibilidad en hardware barato: lectura de texto en pantalla para dispositivos tipo Raspberry Pi o placas Arm, con 67× de velocidad en un solo núcleo Cortex-A725.
-- Pruebas de pipelines de audio en CI: al ser un modelo de 2,1 MB, se puede incluir en tests automatizados de generación de audio sin coste de infraestructura GPU.
-- Generación de voz para juguetes y dispositivos infantiles: la licencia propietaria debe revisarse, pero técnicamente el modelo encaja en presupuestos de memoria y cómputo de microcontroladores.
+- **Domótica y asistentes de voz embebidos**: el modelo cabe en un ESP32-P4 y produce voz a 3,6× tiempo real, lo que permite integrarlo en dispositivos de hogar conectado (Home Assistant, sensores) sin depender de la nube.
+- **Wearables y dispositivos portátiles**: con 1,1 MB en int8 y 30-58 ms hasta el primer audio, es adecuado para relojes, pulseras o audífonos que necesiten respuestas habladas con consumo mínimo.
+- **Sistemas de accesibilidad de bajo coste**: lectores de pantalla o dispositivos de comunicación aumentativa que funcionen con una CPU ARM básica o una Raspberry Pi, sin GPU.
+- **Notificaciones y alertas por voz en tiempo real**: anuncios de vuelos, recordatorios o avisos industriales donde la latencia baja (62 ms en un núcleo ARM) es prioritaria.
+- **Prototipado rápido de interfaces de voz**: al incluir scripts de PyTorch y ONNX y un fonemizador propio, permite validar ideas de TTS en local sin infraestructura.
+- **Sistemas embebidos con restricciones de memoria y energía**: aplicaciones de milivatios (como indica el nombre del laboratorio) donde modelos de 7M o 82M no caben o consumen demasiado.
+- **Generación de voz para pruebas automatizadas**: creación de audio sintético en pipelines de test de sistemas de reconocimiento de voz, gracias a su velocidad (67× en un núcleo ARM).
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (PyTorch, un solo hilo):
+Datos publicados en la model card (medidos en un hilo, PyTorch salvo indicación):
 
-| Modelo | Params | Tamano | Velocidad Mac (M3 Pro) | Velocidad 1 nucleo Arm | Primer audio Mac | Primer audio 1 nucleo Arm | WER | UTMOS |
+| Modelo | Params | Tamano | Velocidad, Mac | Velocidad, 1 nucleo ARM | Primer audio, Mac | Primer audio, 1 nucleo ARM | WER | UTMOS |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Leokani-tts 500K** | 0,52 M | 2,1 MB | — | 67× | — | 62 ms | 0,55 % | 1,88 |
-| Leokani-tts 4.5M | 4,3 M | 17 MB | — | 38× | — | 128 ms | 0,07 % | 3,56 |
-| Leokani-tts 7M | 7,0 M | 28 MB | 90× | 27× | 50 ms | 181 ms | 0,07 % | 3,61 |
-| KittenTTS nano 0.8 | 14,0 M | 60 MB | 26× | 3,6× | 240 ms | 1,7 s | 0,41 % | 2,18 |
-| Piper (en_US lessac medium) | 15,7 M | 63 MB | 49× | 5,6× | 86 ms | 710 ms | 0,90 % | 3,77 |
-| Kokoro-82M | 82 M | 328 MB | 7,6× | 0,48× | 670 ms | 11 s | 0,35 % | 3,76 |
+| **Leokani-tts 500K** | 0,52M | 2,1 MB | — | 67× | — | 62 ms | 0,55 % | 1,88 |
+| Leokani-tts 4.5M | 4,3M | 17 MB | — | 38× | — | 128 ms | 0,07 % | 3,56 |
+| Leokani-tts 7M | 7,0M | 28 MB | 90× | 27× | 50 ms | 181 ms | 0,07 % | 3,61 |
+| KittenTTS nano 0.8 | 14,0M | 60 MB | 26× | 3,6× | 240 ms | 1,7 s | 0,41 % | 2,18 |
+| Piper (en_US lessac medium) | 15,7M | 63 MB | 49× | 5,6× | 86 ms | 710 ms | 0,90 % | 3,77 |
+| Kokoro-82M | 82M | 328 MB | 7,6× | 0,48× | 670 ms | 11 s | 0,35 % | 3,76 |
 
-Velocidad = segundos de habla por segundo de cómputo; primer audio = mediana sobre 20 frases. Mac: CPU M3 Pro; Arm: un Cortex-A72 a 2,8 GHz.
-
-Rendimiento en plataformas empotradas:
+Rendimiento en plataformas embebidas:
 
 | Plataforma | Dispositivo | Velocidad | Primer audio |
 |---|---|---:|---:|
-| Linux | 1 núcleo Arm (Cortex-A725, 2,8 GHz) | 67× | 62 ms |
+| Linux | 1 núcleo ARM (Cortex-A725, 2,8 GHz) | 67× | 62 ms |
 | ESP32-P4 | ESP32-P4, 360 MHz, Arduino | 3,6× | 30 ms |
 | ESP32-S3 | ESP32-S3, 240 MHz, Arduino | 1,93× | 58 ms |
 
+Velocidad = segundos de habla por segundo de cómputo. Primer audio = tiempo hasta el primer audio de una línea con la voz ya cargada. En ESP32 se usan ambos núcleos. Para comparar, Leokani-tts 7M en el mismo ESP32-P4 rinde 0,85×.
+
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo (2,1 MB fp32, 1,1 MB fp16/int8) cabe en memoria de sistema de cualquier dispositivo.
-- GPU recomendadas: no aplica; el modelo está optimizado para CPU y microcontroladores. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja significativa.
-- Cabe en GPU consumer y en microcontroladores: ESP32-S3 (240 MHz) y ESP32-P4 (360 MHz) con Arduino, además de Raspberry Pi y CPUs Arm.
-- Opciones de despliegue: PyTorch (`leokani.py`), ONNX Runtime (`leokani_onnx.py`), con cuantización int8 y fp16; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
-- Latencia y throughput: 67× en tiempo real en un núcleo Cortex-A725 con 62 ms hasta el primer audio; 3,6× y 30 ms en ESP32-P4; 1,93× y 58 ms en ESP32-S3. La versión ONNX es ligeramente más rápida que PyTorch en el mismo núcleo Arm.
+- **VRAM**: no requiere GPU; está diseñado para CPU. En fp32 ocupa 2,1 MB de pesos; en fp16 o int8, 1,1 MB, por lo que cabe en cualquier memoria disponible.
+- **GPU recomendadas**: no aplica; no se ha optimizado para GPU. Puede ejecutarse en cualquier GPU, pero no es su objetivo.
+- **Consumer GPU**: no es necesario; funciona en CPU de un solo hilo e incluso en microcontroladores.
+- **Plataformas verificadas**: Linux con núcleo ARM Cortex-A725 a 2,8 GHz, ESP32-P4 a 360 MHz y ESP32-S3 a 240 MHz (Arduino). También se mencionan Mac, iPhone, Android, Raspberry Pi, Home Assistant y navegador para la variante de 7M, no confirmados para esta de 500K.
+- **Opciones de despliegue**: PyTorch (`leokani.py`), ONNX Runtime (`leokani_onnx.py`), con soporte int8 y fp16. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- **Latencia y throughput**: 62 ms hasta el primer audio y 67× tiempo real en un núcleo ARM; 30 ms y 3,6× en ESP32-P4; 58 ms y 1,93× en ESP32-S3. La versión ONNX es ligeramente más rápida en el mismo núcleo ARM.
+- **Dependencias**: torch y safetensors para PyTorch; onnxruntime para ONNX; espeak-ng (GPL-3.0, no incluido) o Leokani G2P incluido en `g2p/`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Tamano | Velocidad (1 núcleo Arm) | WER | UTMOS | Licencia |
-|---|---:|---:|---:|---:|---:|---|
-| Leokani-tts 500K | 0,52 M | 2,1 MB | 67× | 0,55 % | 1,88 | Propietaria (milliwatt-labs) |
-| Leokani-tts 4.5M | 4,3 M | 17 MB | 38× | 0,07 % | 3,56 | Propietaria (milliwatt-labs) |
-| KittenTTS nano 0.8 | 14,0 M | 60 MB | 3,6× | 0,41 % | 2,18 | no disponible |
-| Piper (en_US lessac medium) | 15,7 M | 63 MB | 5,6× | 0,90 % | 3,77 | no disponible |
-| Kokoro-82M | 82 M | 328 MB | 0,48× | 0,35 % | 3,76 | no disponible |
+| Modelo | Params | Tamano | Licencia | Contexto/idioma | WER | UTMOS | Disponibilidad |
+|---|---:|---:|---|---:|---:|---:|---|
+| **Leokani-tts 500K** | 0,52M | 2,1 MB | milliwatt-labs-model-license | Inglés | 0,55 % | 1,88 | Hugging Face |
+| Leokani-tts 7M | 7,0M | 28 MB | milliwatt-labs-model-license | Inglés | 0,07 % | 3,61 | Hugging Face |
+| KittenTTS nano 0.8 | 14,0M | 60 MB | No disponible | Inglés | 0,41 % | 2,18 | Hugging Face |
+| Piper (en_US lessac medium) | 15,7M | 63 MB | No disponible | Inglés | 0,90 % | 3,77 | Repositorio Piper |
+| Kokoro-82M | 82M | 328 MB | Apache 2.0 (según su model card) | Inglés | 0,35 % | 3,76 | Hugging Face |
 
-El modelo 500K es el más rápido de la comparativa en CPU y el de menor tamaño, pero también el de peor calidad subjetiva (UTMOS 1,88 frente a 3,56-3,77 de Piper, Kokoro y Leokani 4.5M). Su WER de 0,55 % es competitivo pero superior al 0,07 % de las variantes mayores de Leokani y al 0,35 % de Kokoro.
+La comparativa muestra que Leokani-tts 500K es el modelo con menor huella y mayor velocidad de la tabla, pero también el de menor calidad subjetiva (UTMOS 1,88 frente a 3,6-3,8 de los modelos mayores). Su WER es competitivo (0,55 %), aunque superior al de sus hermanos de 4,5M y 7M (0,07 %). La licencia propia de Milliwatt Labs difiere de la Apache 2.0 de Kokoro-82M, lo que conviene revisar antes de un uso comercial.
 
 ## Limitaciones y advertencias
 
-- Calidad de voz limitada: UTMOS de 1,88, muy por debajo de modelos de mayor tamaño; el autor lo describe como "más plano" que las variantes 4.5M y 7M.
-- Mayor tasa de errores en nombres poco comunes y en la lectura de ciertos términos respecto a modelos mayores.
-- Solo inglés americano y una única voz femenina; no hay soporte multilingüe ni cambio de hablante.
-- Entrenado sobre habla sintética de Kokoro-82M, lo que puede introducir artefactos o sesgos heredados del modelo generador.
-- Licencia propietaria (milliwatt-labs-model-license): es imprescindible revisar el texto de la licencia antes de cualquier uso comercial; no es una licencia open source estándar.
-- Dependencia opcional de espeak-ng (GPL-3.0) si no se usa el fonemizador Leokani G2P; el autor no incluye espeak-ng en el repositorio.
-- No dispone de benchmarks de robustez ante texto ruidoso, dominios técnicos o nombres propios más allá de los ejemplos de la model card.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí de pronunciación incorrecta de palabras fuera del vocabulario de entrenamiento.
+- **Calidad de voz limitada**: UTMOS de 1,88, muy por debajo de modelos de mayor tamaño; la voz es "más plana" según el propio autor.
+- **Errores en nombres poco comunes**: el modelo card advierte que lee mal nombres infrecuentes con más frecuencia que las variantes mayores.
+- **Solo inglés americano y una única voz**: no soporta otros idiomas ni cambio de hablante.
+- **Sesgos**: al entrenarse con habla sintética de Kokoro-82M, hereda los sesgos y limitaciones de ese modelo y de su voz Dala; no se documentan sesgos específicos.
+- **Riesgo de alucinación**: en TTS se traduce en pronunciaciones incorrectas o entonación extraña, no en contenido inventado; el WER de 0,55 % indica que la mayoría del texto se pronuncia bien, pero no es perfecto.
+- **Licencia restrictiva**: `milliwatt-labs-model-license` (other), distinta de licencias permisivas; es necesario revisar el archivo LICENSE-MILLIWATT-LABS.md para conocer las restricciones de uso comercial.
+- **Dependencia de espeak-ng**: la ruta por defecto usa espeak-ng, que es GPL-3.0 y no se incluye; para evitarlo hay que usar Leokani G2P o pasar fonemas manualmente.
+- **Contexto**: no se especifica longitud máxima de texto por inferencia; el ejemplo más largo del model card es una frase de unas 30 palabras.
+- **Madurez**: modelo con 59 descargas y 0 likes en el momento de la consulta; ecosistema y documentación limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/milliwattlabs/leokani-tts-500K
-- Modelo mayor Leokani-tts 7M: https://huggingface.co/milliwattlabs/leokani-tts-7M
-- Modelo intermedio Leokani-tts 4.5M: https://huggingface.co/milliwattlabs/leokani-tts-4.5M
+- Hugging Face: https://huggingface.co/milliwattlabs/leokani-tts-500K
+- Modelo mayor (7M): https://huggingface.co/milliwattlabs/leokani-tts-7M
+- Variante 4.5M: https://huggingface.co/milliwattlabs/leokani-tts-4.5M
+- Variante 1M: https://huggingface.co/milliwattlabs/leokani-tts-1M
 - Fonemizador Leokani G2P: https://huggingface.co/milliwattlabs/leokani-g2p
-- Modelo base de datos sintéticos Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Kokoro-82M (modelo base del habla sintética): https://huggingface.co/hexgrad/Kokoro-82M
 - Licencia: https://huggingface.co/milliwattlabs/leokani-tts-500K/blob/main/LICENSE-MILLIWATT-LABS.md
-- Sitio del autor: https://milliwattlabs.com
-- Muestras de audio: https://huggingface.co/milliwattlabs/leokani-tts-500K/tree/main/samples
+- Sitio del laboratorio: https://milliwattlabs.com
+- Samples de audio: https://huggingface.co/milliwattlabs/leokani-tts-500K/resolve/main/samples/hello.wav (y resto de archivos en `samples/`)

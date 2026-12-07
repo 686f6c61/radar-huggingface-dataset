@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mistralai/Ministral-3-3B-Instruct-2512 · Hugging Face",
-      "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512",
-      "snippet": "Usage of the model Here we assume that the model mistralai/Ministral-3-3B-Instruct-2512 is served and you can ping it to the domain localhost with the port 8000 which is the default for vLLM. Vision Reasoning Let&#x27;s see if the Ministral 3 knows when to pick a fight !"
-    },
-    {
-      "title": "mistralai/Ministral-3-3B-Reasoning-2512 · Hugging Face",
-      "url": "https://huggingface.co/mistralai/Ministral-3-3B-Reasoning-2512",
-      "snippet": "Usage of the model Here we assume that the model mistralai/Ministral-3-3B-Reasoning-2512 is served and you can ping it to the domain localhost with the port 8000 which is the default for vLLM. Vision Reasoning Let&#x27;s see if the Ministral 3 model knows when to pick a fight !"
-    },
-    {
-      "title": "Ministral 3 3B Instruct 2512 download | SourceForge.net",
-      "url": "https://sourceforge.net/projects/ministral-3-3b-instruct-2512/",
-      "snippet": "Ministral 3 3B Instruct 2512 is the smallest model in the Ministral 3 family, offering a lightweight yet capable multimodal architecture designed for edge and low-resource deployments. It includes a 3.4B-parameter language model paired with a 0.4B vision encoder, enabling it to understand both text and visual inputs."
-    },
-    {
-      "title": "Ministral 3 3B - docs.mistral.ai",
-      "url": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
-      "snippet": "Ministral 3 3B is the smallest and most efficient model in the Ministral 3 family, offering robust language and vision capabilities in a compact package. Designed for edge deployment, it delivers high performance across diverse hardware, including local setups."
-    },
-    {
-      "title": "Ministral-3-3B-Instruct-2512 - Norman SDK - sdk.norman-ai.com",
-      "url": "https://sdk.norman-ai.com/models/ministral-3-3b-instruct-2512",
-      "snippet": "Ministral-3-3B-Instruct-2512 is a solid middle option when you want dependable instruction following without scaling to large models. It works well for assistants, automation, and text processing where speed and cost matter."
-    }
-  ]
+  "sources": []
 }

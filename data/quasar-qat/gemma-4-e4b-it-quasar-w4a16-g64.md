@@ -2,68 +2,56 @@
 
 ## Resumen
 
-QUASAR-QAT/gemma-4-E4B-it-QUASAR-W4A16-G64 es un checkpoint cuantizado a 4 bits de google/gemma-4-E4B-it, publicado por la organización QUASAR-QAT. No es una cuantización posterior al entrenamiento (PTQ): se trata de un checkpoint de quantization-aware training (QAT) nativo, es decir, los códigos INT4 provienen directamente del proceso de entrenamiento, no de una re-cuantización. El modelo conserva las capacidades multimodales del base (entrada de texto, imagen y audio), una ventana de contexto de 131.072 tokens y soporte de razonamiento, tool calling y uso agéntico.
+Gemma 4 E4B it QUASAR W4A16 G64 es un checkpoint cuantizado a 4 bits del modelo multimodal Gemma 4 E4B it de Google, producido por QUASAR-QAT mediante entrenamiento consciente de la cuantizacion (QAT, quantization-aware training). El modelo base pertenece a la familia Gemma 4, con arquitectura transformer multimodal que acepta texto e imagen como entrada y genera texto, con una ventana de contexto de 131.072 tokens. Los pesos INT4 provienen directamente del entrenamiento, no de una recuantizacion posterior, lo que reduce la degradacion respecto al modelo BF16 original.
 
-El problema que resuelve es la pérdida de calidad típica de la cuantización a 4 bits en modelos pequeños. Según la model card, este checkpoint reduce la divergencia KL respecto a BF16 de 0,064 a 0,022 (unas 3 veces menos) y mejora las estimaciones puntuales en los 8 benchmarks downstream evaluados frente a la cuantización W4A16 QAT oficial de Google, con un coste de 4,25 bits por peso (bpw) frente a 4,5 del modelo de Google. Además, en la configuración probada con vLLM sobre una H100, el group_size 64 despacha al kernel Machete y alcanza 4.225 tokens/s de salida frente a 3.111 del checkpoint de Google.
+La relevancia de este checkpoint es practica: frente a la version oficial W4A16 QAT de Google, el autor reporta una divergencia KL de 0,022 frente a 0,064 respecto a BF16, una tasa de acuerdo top-1 del 95,5 % frente al 92,6 %, y un rendimiento superior en los ocho benchmarks downstream evaluados. Ademas, el uso de group size 64 permite despachar al kernel Machete en vLLM, con un throughput de 4.225 frente a 3.111 tokens de salida por segundo en una H100.
 
-La relevancia práctica es doble: por un lado, ofrece una alternativa de despliegue más barata y más rápida que la cuantización oficial; por otro, demuestra que el QAT con reconstrucción consciente de la pérdida (QUASAR) puede exportarse a formatos de despliegue estándar (compressed-tensors para vLLM, GGUF para llama.cpp) sin sobrecoste de inferencia. El modelo totaliza 7.941.106.250 parámetros y un repositorio de 10,2 GB.
+El modelo pesa 7.941.106.250 parametros y ocupa 10,2 GB en el repositorio. Esta pensado para despliegue en produccion con vLLM y clientes compatibles con la API de OpenAI, y dispone de un gemelo en formato GGUF para llama.cpp, Ollama y LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder multimodal de la familia Gemma 4 (variante E4B); cuantización weight-only sobre las capas lineales del decodificador |
-| Parametros totales | 7.941.106.250 (~7,94 B) |
-| Parametros activos | no disponible (no se describe un esquema MoE; la nomenclatura E4B no se detalla en la model card) |
+| Arquitectura | Transformer multimodal (texto e imagen), modelo base Gemma 4 E4B it |
+| Parametros totales | 7.941.106.250 |
+| Parametros activos | no disponible |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | INT4 simétrico weight-only (W4A16), group_size 64, escalas fp16, compressed-tensors pack-quantized; 4,25 bpw efectivos. Gemelo GGUF en Q4_0 |
-| Idiomas soportados | Inglés y multilingüe según etiquetas; lista completa de idiomas no disponible |
-| Licencia | apache-2.0 en los metadatos de Hugging Face; la model card remite a las licencias upstream de Gemma 4 (LICENSE/NOTICE de Google DeepMind) |
-| Formato de pesos | safetensors (compressed-tensors, pack-quantized); existe un gemelo GGUF Q4_0 |
-| Modalidades de entrada | Texto, imagen y audio (pipeline any-to-any) |
-| Alcance de la cuantizacion | 258 capas lineales del decodificador (q/k/v/o/gate/up/down); embeddings, normalizaciones, tablas per-layer-input y torres de visión/audio se mantienen en bf16 |
-| Tamano del repositorio | 10,2 GB |
-| Libreria | transformers |
-| Modelo base | google/gemma-4-E4B-it |
+| Tipos de cuantizacion | W4A16, INT4 simetrico, group size 64, escalas fp16, compressed-tensors pack-quantized |
+| Idiomas soportados | Ingles y multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (compressed-tensors); GGUF disponible en checkpoint gemelo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 4 E4B-it: un transformer decoder multimodal que acepta texto, imagen y audio, con 131.072 tokens de contexto y entrenamiento orientado a conversación, razonamiento (modo thinking), tool calling y uso agéntico. Sobre esa base, el checkpoint aplica cuantización weight-only W4A16: las activaciones permanecen en 16 bits y solo se cuantizan los pesos de las 258 capas lineales del decodificador (q, k, v, o, gate, up y down), con enteros simétricos de 4 bits, grupo de 64 y escalas en fp16. El resto del modelo (embeddings, normalizaciones, tablas per-layer-input y las torres de visión y audio) permanece en bf16, lo que explica en parte que el repositorio ocupe 10,2 GB pese al esquema de 4 bits.
+El modelo base es un transformer multimodal de la familia Gemma 4 que procesa texto e imagen. En este checkpoint se cuantizan 258 capas lineales del decodificador (q, k, v, o, gate, up, down) a INT4 simetrico con group size 64 y escalas en fp16, mientras que las embeddings, las normas, las tablas de entrada por capa y las torres de vision y audio permanecen en bf16. El resultado es un checkpoint de 10,2 GB con pesos INT4 nativos.
 
-El método, descrito en el paper QUASAR (arXiv:2608.13966), es un QAT consciente de la pérdida que mejora la reconstrucción en baja precisión durante el propio entrenamiento y después exporta a formatos de despliegue estándar sin sobrecoste en inferencia. Según la model card, este checkpoint se «curó» contra el profesor BF16 durante 626 millones de tokens: una época sobre aproximadamente 398.000 prompts autodestilados desde google/gemma-4-E4B-it en BF16 con el modo thinking activado, pesos maestros en fp32 y cuantización INT4 con grupo 64. El archivo export_receipt.json permite verificar la exportación tensor a tensor, y el gemelo GGUF incorpora un script --verify que comprueba que los dos ficheros comparten códigos y escalas.
+El entrenamiento QAT, denominado QUASAR, es una cuantizacion consciente de la perdida que mejora la reconstruccion en baja precision durante el entrenamiento y exporta a formatos de despliegue estandar sin sobrecoste en inferencia. El checkpoint se entreno con pesos maestros en fp32 e INT4 group-64 durante 626 millones de tokens: una epoca sobre aproximadamente 398.000 prompts auto-destilados del modelo BF16 Gemma 4 E4B it con el modo thinking activado. El archivo export_receipt.json verifica la exportacion tensor a tensor, y el gemelo GGUF incluye un script de verificacion cruzada entre ambos ficheros.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y multilingüe, con ventana de contexto de hasta 131.072 tokens.
-- Razonamiento explícito en modo thinking, heredado del modelo base.
-- Capacidades matemáticas y de código, evidenciadas por los resultados en GSM8K (82,0) y MATH-hard (60,7).
-- Seguimiento de instrucciones, medido con IFEval (82,6).
-- Entrada multimodal: texto, imagen y audio (pipeline any-to-any). Las torres de visión y audio no están cuantizadas.
-- Soporte de function calling y tool calling, según las etiquetas y la descripción del modelo base.
-- Capacidades agénticas y de razonamiento multi-paso (etiqueta agentic).
-- Despliegue compatible con cualquier cliente OpenAI-compatible a través de vLLM.
+- Generacion de texto conversacional y razonamiento, incluido modo thinking (etiquetas think).
+- Procesamiento de imagen como entrada (modelo vision-language) y salida de texto.
+- Razonamiento matematico y resolucion de problemas, con resultados en GSM8K, MATH-hard, AIME 2025 y HMMT 2026.
+- Generacion de codigo, evaluada en OJBench Python.
+- Function calling y tool calling, orientado a flujos agenticos.
+- Razonamiento multi-paso y uso en agentes.
+- Contexto largo de 131.072 tokens, con rendimiento medido en MRCR, LongProc-2k y LongBench-v2.
+- Soporte multilingue (etiqueta multilingual, con ingles como idioma principal declarado).
+- Capacidad any-to-any segun el pipeline declarado, aunque la model card solo detalla entrada de texto e imagen.
 
 ## Casos de uso
 
-- Despliegue de asistentes conversacionales de contexto largo: con 131.072 tokens de ventana, el modelo puede mantener historiales extensos o procesar documentos completos sin troceado agresivo, reduciendo la pérdida de información entre turnos.
-- Automatización de atención al cliente: conversaciones multi-turno con acceso a base de conocimiento inyectada en el contexto, en inglés o en varios idiomas, con el coste de servido reducido por el esquema de 4 bits.
-- Pipelines de generación de código con tool calling: integración en entornos de CI/CD donde el modelo invoca herramientas externas (linters, ejecutores de tests, APIs de repositorio) gracias al soporte de function calling.
-- Agentes multi-paso: tareas que requieren planificación, uso de herramientas y razonamiento encadenado, apoyándose en el modo thinking del modelo base.
-- Análisis de documentos con imagen: al aceptar entrada de imagen, puede procesar capturas, diagramas o páginas escaneadas junto con instrucciones textuales.
-- Transcripción y explotación de audio: la entrada de audio permite construir flujos de resumen o extracción de información a partir de grabaciones, sin necesidad de un ASR externo.
-- Evaluación de modelos cuantizados: dado que el repositorio incluye EVAL.md y export_receipt.json, sirve como referencia reproducible para comparar estrategias de QAT frente a PTQ en modelos de ~8 B.
-- Servido de alto rendimiento en producción: en la configuración probada con vLLM sobre H100 alcanza 4.225 tokens/s de salida, lo que lo hace apto para cargas concurrentes en batch.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con un contexto de 131.072 tokens, suficiente para arrastrar historial extenso y documentacion de producto sin truncar.
+- Generacion de codigo en produccion: con soporte de tool calling puede integrarse en pipelines de CI/CD para revision de parches, generacion de tests o consulta de APIs mediante function calling.
+- Analisis de documentos con imagenes: al aceptar entrada de imagen, sirve para extraer y razonar sobre capturas, diagramas o formularios escaneados en flujos documentales.
+- Asistentes agenticos multi-paso: su combinacion de razonamiento con modo thinking, tool calling y contexto largo permite orquestar tareas que requieren varias llamadas a herramientas y mantener el estado.
+- Razonamiento matematico y tutorizacion: los resultados en GSM8K (82,0), MATH-hard (60,7) y AIME 2025 (37,5) lo hacen util para resolucion guiada de problemas y generacion de explicaciones paso a paso.
+- Despliegue de bajo coste en produccion: al ocupar 10,2 GB en INT4 y despachar al kernel Machete en vLLM, reduce los requisitos de memoria y aumenta el throughput frente a alternativas group-32, lo que abarata el servicio a gran escala.
+- Analisis de contexto largo: con 131.072 tokens y resultados medidos en MRCR hasta 64K, es adecuado para resumir o consultar corpus extensos, contratos o bases de codigo.
 
 ## Benchmarks y rendimiento
 
-Comparación de fidelidad respecto a BF16 (mismos 512 prompts reservados y misma referencia BF16 para ambos checkpoints). Los «hard tokens» son posiciones donde la probabilidad top-1 de BF16 es inferior a 0,9.
-
-| W4A16 | KL a BF16 (↓) | Coincidencia top-1 (↑) | Top-1 en hard tokens (↑) | bpw cuantizados |
-|---|---:|---:|---:|---:|
-| QUASAR (g64) | 0,022 | 95,5 % | 86,9 % | 4,25 |
-| Google QAT (g32) | 0,064 | 92,6 % | 78,9 % | 4,5 |
-
-Benchmarks downstream, mismo harness y mismo backend para ambos checkpoints:
+Resultados reportados por el autor frente al checkpoint oficial W4A16 QAT de Google, con el mismo harness y backend:
 
 | Benchmark | QUASAR | Google QAT |
 |---|---:|---:|
@@ -77,57 +65,66 @@ Benchmarks downstream, mismo harness y mismo backend para ambos checkpoints:
 | MATH-hard | 60,7 | 59,4 |
 | Media | 56,0 | 54,4 |
 
-Rendimiento de servido (vLLM 0.28 sobre una H100, mismo batch):
+| Benchmark | QUASAR | Google QAT |
+|---|---:|---:|
+| HMMT 2026 (avg@32) | 29,0 | 28,6 |
+| AIME 2025 (avg@32) | 37,5 | 33,3 |
+| SuperGPQA | 40,5 | 39,7 |
+| OJBench Python | 18,1 | 17,7 |
+| MRCR | 24,4 | 21,0 |
+| MRCR >=64K | 12,0 | 8,0 |
+| MRCR 8-needle | 12,7 | 11,5 |
+| LongProc-2k | 53,6 | 51,1 |
+| LongBench-v2 | 40,4 | 39,8 |
 
-| Configuración | Kernel | Tokens/s de salida |
-|---|---|---:|
-| QUASAR W4A16 (g64) | Machete | 4.225 |
-| Google QAT W4A16 (g32) | Marlin | 3.111 |
-| BF16 (referencia) | no indicado | 4.823 |
+Metricas de fidelidad respecto a BF16 (512 prompts reservados):
 
-La model card indica que la latencia de una sola petición está en paridad entre ambos checkpoints cuantizados. Los intervalos de confianza por bootstrap emparejado y las configuraciones completas están en EVAL.md. No se han publicado en la información disponible resultados de MMLU ni HumanEval.
+| Metrica | QUASAR (g64) | Google QAT (g32) |
+|---|---:|---:|
+| KL a BF16 | 0,022 | 0,064 |
+| Acuerdo top-1 | 95,5 % | 92,6 % |
+| Top-1 en tokens dificiles | 86,9 % | 78,9 % |
+| Bits por peso cuantizado | 4,25 | 4,5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: el repositorio ocupa 10,2 GB, por lo que se necesita del orden de 10-12 GB de VRAM solo para cargar el checkpoint en vLLM; hay que sumar la caché KV, que a 131.072 tokens de contexto es considerable.
-- GPU recomendadas para producción: H100 (configuración de referencia de las pruebas, con kernel Machete para group-64) y A100. El checkpoint también debería funcionar en GPUs Ampere o posteriores, aunque el kernel seleccionado puede variar.
-- GPU de consumo: cabe en una RTX 4090 (24 GB) con margen para contexto amplio; en una RTX 4080 (16 GB) o similar el checkpoint entra, pero el contexto práctico queda limitado por la caché KV. No es viable en GPUs de 8-12 GB en esta configuración.
-- Opciones de despliegue: vLLM (probado en 0.28.0 y 0.29.0; se recomienda `--dtype float16` para preservar las escalas fp16 almacenadas), con comando `vllm serve QUASAR-QAT/gemma-4-E4B-it-QUASAR-W4A16-G64 --dtype float16`. Para llama.cpp, Ollama o LM Studio debe usarse el gemelo GGUF Q4_0.
-- Throughput: 4.225 tokens/s de salida en la prueba de vLLM 0.28 sobre una H100 con group-64; la latencia de una sola petición es equivalente a la del checkpoint QAT de Google.
-- Soporte de TGI, TensorRT-LLM u otros motores: no disponible.
+- VRAM estimada para inferencia: el checkpoint ocupa 10,2 GB; con cache KV para contexto largo la huella crece de forma proporcional al numero de tokens en vuelo.
+- GPU recomendadas: H100 para produccion de alto throughput (medicion del autor: 4.225 tokens de salida por segundo); A100 como alternativa de centro de datos.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12-16 GB de VRAM para contexto moderado; no se especifican modelos concretos en la informacion disponible.
+- Opciones de despliegue: vLLM 0.28.0 y 0.29.0 con `--dtype float16` (recomendado por el autor para mantener las escalas fp16 exactas); llama.cpp, Ollama y LM Studio mediante el checkpoint GGUF gemelo.
+- Latencia y throughput: 4.225 frente a 3.111 tokens de salida por segundo en una H100 con vLLM 0.28, al mismo batch; la latencia por peticion individual esta a la par con la alternativa de Google.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Fidelidad / rendimiento | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| QUASAR W4A16-G64 (este) | 7,94 B | 131.072 | W4A16, grupo 64, 4,25 bpw | KL 0,022; media 56,0 en 8 benchmarks; 4.225 tok/s (H100) | apache-2.0 según metadatos; upstream Gemma 4 |
-| Google gemma-4-E4B-it-qat-w4a16-ct | no disponible en la información | no disponible en la información (el base soporta 128K) | W4A16, grupo 32, 4,5 bpw | KL 0,064; media 54,4; 3.111 tok/s (H100) | no disponible |
-| google/gemma-4-E4B-it (BF16) | mismo base | 131.072 | ninguna (bf16) | Referencia de fidelidad; 4.823 tok/s (H100) | Gemma 4 (Google DeepMind) |
-| QUASAR Q4_0 GGUF (gemelo) | mismo base | 131.072 | GGUF Q4_0, mismos códigos y escalas | No se publican métricas separadas | apache-2.0 según metadatos; upstream Gemma 4 |
+| QUASAR W4A16 G64 (este) | 7,94 B | 131.072 | safetensors INT4, GGUF | Apache 2.0 | KL 0,022; 4.225 tok/s en H100 |
+| Google Gemma 4 E4B it QAT W4A16 | no disponible | no disponible | compressed-tensors | Apache 2.0 | KL 0,064; 3.111 tok/s en H100 |
+| QUASAR Gemma 4 12B W4A16 | no disponible | no disponible | safetensors, GGUF | Apache 2.0 | Misma receta, mayor tamano |
+
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos específicos del checkpoint; al derivar de Gemma 4, hereda los sesgos del modelo base, no evaluados aquí.
-- Riesgo de alucinación inherente al modelo base. Nótese que los resultados en NQ-open (4,7) y TriviaQA (23,8) son bajos en términos absolutos, aunque superiores a los del QAT de Google; conviene validar la factualidad en dominios sensibles.
-- La mayor parte de las evaluaciones publicadas se centran en inglés. El soporte multilingüe se declara mediante etiquetas, pero no hay métricas por idioma disponibles.
-- La licencia es ambigua: los metadatos de Hugging Face indican apache-2.0, mientras que la model card afirma que se aplican las licencias upstream de Gemma 4. Antes de un uso comercial conviene verificar los términos de Google DeepMind aplicables al modelo base.
-- El checkpoint solo está cuantizado en las 258 capas lineales del decodificador; las torres de visión y audio permanecen en bf16, lo que limita el ahorro de memoria en cargas multimodales.
-- Requiere `--dtype float16` en vLLM para preservar exactamente las escalas fp16 almacenadas; otros dtype pueden degradar la fidelidad.
-- El rendimiento medido con el kernel Machete corresponde a una H100 con vLLM 0.28-0.29; en otro hardware o versión del motor las cifras de throughput no son extrapolables.
-- El modelo tiene 9 descargas y 1 like en el momento de los datos, por lo que la validación por parte de la comunidad es todavía muy limitada.
-- La caché KV a 131.072 tokens de contexto puede consumir más VRAM que los propios pesos cuantizados en despliegues de contexto largo.
+- Alucinacion: los resultados en NQ-open (4,7) y TriviaQA (23,8) son bajos en terminos absolutos, lo que indica una fiabilidad limitada en recuperacion de conocimiento factual.
+- Contexto largo: el rendimiento en MRCR decae con la longitud (12,0 en MRCR >=64K frente a 24,4 global), por lo que la ventana de 131.072 tokens no garantiza recuperacion fiable en todo su rango.
+- Idiomas: la model card declara ingles y multilingue, pero no detalla la cobertura por idioma; el rendimiento en castellano no esta verificado.
+- Cuantizacion: aunque la perdida es baja, sigue existiendo divergencia respecto a BF16 (KL 0,022, acuerdo top-1 del 95,5 %); para tareas de alta sensibilidad conviene validar contra el modelo completo.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base remite a los terminos de Google Gemma 4, que deben revisarse.
+- Despliegue: requiere vLLM con soporte de compressed-tensors y `--dtype float16` para preservar las escalas; otros backends deben usar el GGUF gemelo.
+- Datos de benchmarks: todos los resultados proceden del autor del checkpoint; no se han verificado de forma independiente en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/QUASAR-QAT/gemma-4-E4B-it-QUASAR-W4A16-G64
-- Paper QUASAR: https://arxiv.org/abs/2608.13966
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Cuantización QAT oficial de Google (referencia comparativa): https://huggingface.co/google/gemma-4-E4B-it-qat-w4a16-ct
-- Gemelo GGUF Q4_0 de este checkpoint: https://huggingface.co/QUASAR-QAT/gemma-4-E4B-it-QUASAR-Q4_0-GGUF
-- Gemma 4 12B, misma receta (W4A16): https://huggingface.co/QUASAR-QAT/gemma-4-12B-it-QUASAR-W4A16-G64
-- Gemma 4 12B, misma receta (GGUF): https://huggingface.co/QUASAR-QAT/gemma-4-12B-it-QUASAR-Q4_0-GGUF
-- Colección QUASAR 4-bit QAT para Gemma 4 E4B y 12B: https://huggingface.co/collections/QUASAR-QAT/quasar-native-4-bit-gemma-4-6aa3561770e6e4001271bf1e
-- Resultados de evaluación detallados (EVAL.md): https://huggingface.co/QUASAR-QAT/gemma-4-E4B-it-QUASAR-W4A16-G64/blob/main/EVAL.md
-- Recibo de exportación (export_receipt.json): https://huggingface.co/QUASAR-QAT/gemma-4-E4B-it-QUASAR-W4A16-G64/blob/main/export_receipt.json
-- Organización QUASAR-QAT: https://huggingface.co/QUASAR-QAT
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo: los enlaces encontrados corresponden a proyectos homónimos sin relación (Quasar Framework, la herramienta de administración remota Quasar, el término astronómico «quásar» y una tienda de scripts para FiveM).
+- Checkpoint oficial QAT de Google: https://huggingface.co/google/gemma-4-E4B-it-qat-w4a16-ct
+- Gemelo GGUF: https://huggingface.co/QUASAR-QAT/gemma-4-E4B-it-QUASAR-Q4_0-GGUF
+- Gemma 4 12B QUASAR W4A16: https://huggingface.co/QUASAR-QAT/gemma-4-12B-it-QUASAR-W4A16-G64
+- Gemma 4 12B QUASAR GGUF: https://huggingface.co/QUASAR-QAT/gemma-4-12B-it-QUASAR-Q4_0-GGUF
+- Coleccion QUASAR: https://huggingface.co/collections/QUASAR-QAT/quasar-native-4-bit-gemma-4-6aa3561770e6e4001271bf1e
+- Paper QUASAR: https://arxiv.org/abs/2608.13966
+- Pagina del proyecto: https://quasar-qat.github.io/
+- Codigo: https://github.com/vincentcounathe/quasar-qat
+- Resultados de evaluacion: https://huggingface.co/QUASAR-QAT/gemma-4-E4B-it-QUASAR-W4A16-G64/blob/main/EVAL.md
+- Recibo de exportacion: https://huggingface.co/QUASAR-QAT/gemma-4-E4B-it-QUASAR-W4A16-G64/blob/main/export_receipt.json

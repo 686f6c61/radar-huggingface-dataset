@@ -2,84 +2,99 @@
 
 ## Resumen
 
-Sentinel-7B-Tools-GGUF es la version cuantizada en formato GGUF del modelo Sentinel-7B-Tools, publicado por el usuario mradermacher a partir de los pesos originales del repositorio Sentovara/Sentinel-7B-Tools. Se trata de una conversion estatica orientada a inferencia local y despliegue ligero, que empaqueta el modelo base de 7.298.011.136 parametros en multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS) para adaptarse a distintos presupuestos de memoria.
+Sentinel-7B-Tools-GGUF es una colección de cuantizaciones en formato GGUF del modelo Sentinel-7B-Tools, desarrollado originalmente por Sentovara. El modelo base es un transformer de 7.298.011.136 parámetros (aproximadamente 7,3 mil millones) especializado en tool calling y function calling, construido sobre la arquitectura OLMo. Esta versión GGUF, publicada por mradermacher, facilita la ejecución local del modelo mediante llama.cpp y otras herramientas compatibles con este formato, sin necesidad de GPUs de datacenter.
 
-El modelo base pertenece a la familia de modelos conversacionales de 7B y, por el nombre y las etiquetas del repositorio, esta orientado a tareas de tool calling y function calling en entornos de agentes. La model card del repositorio cuantizado es minima: solo documenta los parametros de conversion (quantize_version 2, output_tensor_quantised 1, convert_type hf) y la lista de cuantizaciones generadas, sin aportar informacion sobre arquitectura, datos de entrenamiento, licencia o idiomas.
+El modelo resuelve el problema de integrar capacidades de invocación de herramientas y funciones en flujos de trabajo de agentes y automatización, un requisito habitual en pipelines de producción que necesitan que un LLM decida cuándo y cómo llamar a APIs externas. Al estar cuantizado en múltiples niveles (desde Q2_K hasta f16), permite desplegarlo en hardware de consumo con un equilibrio ajustable entre calidad y requisitos de memoria.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente la disponibilidad de una version GGUF lista para usar con llama.cpp, Ollama o servidores compatibles con la API de endpoints, algo especialmente util para desarrolladores que necesitan ejecutar un modelo de 7B en hardware de consumo. No obstante, la ausencia de datos tecnicos en la model card obliga a marcar numerosos campos como "no disponible".
+La relevancia actual radica en su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, y en la disponibilidad de cuantizaciones estáticas que cubren desde 3,0 GB hasta 14,7 GB. El modelo está etiquetado como conversacional y orientado a inglés, aunque la información disponible sobre idiomas es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 7B, presumiblemente transformer decoder-only; no confirmado en la informacion) |
+| Arquitectura | Transformer basado en OLMo (según tags del modelo) |
 | Parametros totales | 7.298.011.136 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); pesos originales en safetensors en el repo base |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Inglés (según model card); no disponible para otros idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la documentacion proporcionada. El recuento de parametros (aproximadamente 7.300 millones) es coherente con un transformer decoder-only de escala 7B, pero no se confirma en la model card. Tampoco se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o instruction tuning.
+El modelo base Sentinel-7B-Tools emplea una arquitectura transformer derivada de OLMo, según los tags de la model card. Con 7.298.011.136 parámetros, se sitúa en la categoría de modelos de 7B, un tamaño que equilibra capacidad y eficiencia computacional. La especialización en tool calling y function calling sugiere que el entrenamiento incluyó datos orientados a la invocación estructurada de herramientas, aunque la información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Lo unico documentado en el repositorio es el proceso de cuantizacion: se trata de una conversion estatica (convert_type hf, quantize_version 2) con cuantizacion de tensores de salida activada (output_tensor_quantised 1). El repositorio ocupa 65,1 GB, lo que refleja la suma de todos los ficheros GGUF generados para cada nivel de cuantizacion, no el tamano de un unico fichero.
+La versión aquí descrita es una cuantización estática realizada por mradermacher, que convierte los pesos originales en formato GGUF mediante herramientas de conversión de Hugging Face. No se han aplicado cuantizaciones ponderadas ni imatrix según la model card, y se ofrecen tanto cuantizaciones K-quant como IQ-quant. La innovación principal del modelo base es su enfoque en la generación de llamadas a funciones estructuradas, una capacidad crítica para sistemas de agentes.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" del repositorio indica uso previsto para dialogos multi-turno.
-- Tool calling / function calling: el nombre del modelo (Sentinel-7B-Tools) y su orientacion sugieren soporte para invocacion de herramientas, aunque no se detalla el formato ni el esquema soportado.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede servirse mediante APIs compatibles con el estandar de endpoints.
-- Razonamiento multi-paso y agentes: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto conversacional multi-turno.
+- Tool calling y function calling: el modelo está específicamente entrenado para decidir cuándo invocar herramientas externas y generar los argumentos estructurados correspondientes.
+- Soporte para agentes y razonamiento multi-paso, aunque no se detalla explícitamente en la información disponible.
+- Capacidades multilingües limitadas: la model card indica únicamente inglés.
+- No se dispone de información sobre modo thinking, visión, audio u otras capacidades especiales.
 
 ## Casos de uso
 
-- Asistente conversacional local: desplegar la cuantizacion Q4_K_M o Q5_K_M en un equipo con GPU de consumo para mantener conversaciones multi-turno sin depender de servicios en la nube, gracias a que el modelo cabe en menos de 6 GB en Q4.
-- Integracion en agentes con tool calling: usar el modelo como motor de decision para seleccionar y parametrizar llamadas a funciones en pipelines de automatizacion, aprovechando su orientacion explicita a herramientas.
-- Prototipado rapido con Ollama o llama.cpp: cargar el fichero GGUF directamente para validar flujos de producto antes de comprometerse con infraestructura mayor.
-- Servidor de inferencia compatible con API de endpoints: exponer el modelo mediante un backend que hable el protocolo de endpoints para integrarlo en aplicaciones existentes sin reescribir el cliente.
-- Evaluacion comparativa de cuantizaciones: al ofrecer desde Q2_K hasta Q8_0, permite medir la perdida de calidad frente al coste de memoria en un mismo modelo base.
-- Entornos con VRAM limitada: emplear IQ4_XS o Q3_K_M en GPUs de 4-6 GB o incluso en CPU con llama.cpp para tareas de generacion de texto de baja latencia.
-- Educacion e investigacion: estudiar el efecto de la cuantizacion estatica en un modelo de 7B orientado a herramientas sin necesidad de pesos completos en F16.
+- Automatización de atención al cliente: el modelo puede gestionar conversaciones multi-turno e invocar APIs de CRM o sistemas de tickets mediante function calling, lo que permite resolver consultas que requieren consultar datos externos sin intervención humana.
+- Orquestación de agentes en pipelines de CI/CD: integrado en un agente que decide qué herramientas de build, test o despliegue invocar según el contexto del repositorio, aprovechando su especialización en tool calling.
+- Asistentes de desarrollo con acceso a herramientas: el modelo puede generar llamadas a linters, compiladores o APIs de documentación, facilitando flujos de trabajo donde el LLM actúa como intermediario entre el usuario y el entorno de desarrollo.
+- Automatización de tareas administrativas: invocación de APIs de calendario, correo o gestión documental mediante function calling para ejecutar acciones concretas a partir de instrucciones en lenguaje natural.
+- Despliegue en edge o hardware de consumo: gracias a las cuantizaciones Q4_K_S (4,3 GB) y Q4_K_M (4,6 GB), el modelo puede ejecutarse en GPUs de consumo como la RTX 3060 o RTX 4060, lo que permite prototipar agentes locales sin coste de API.
+- Sistemas de extracción de datos estructurados: el modelo puede generar salidas JSON estructuradas mediante llamadas a funciones, útil para convertir texto no estructurado en registros de base de datos.
+- Chatbots especializados con integración de herramientas: al ser conversacional y soportar tool calling, puede integrarse en asistentes verticales que necesiten consultar bases de conocimiento o servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion):
-  - Q2_K: en torno a 2,7-3 GB.
-  - Q3_K_M: en torno a 3,3-3,8 GB.
-  - Q4_K_M: en torno a 4,4-5 GB.
-  - Q5_K_M: en torno a 5,2-5,8 GB.
-  - Q6_K: en torno a 6-6,5 GB.
-  - Q8_0: en torno a 7,7-8,2 GB.
-  - F16: en torno a 14,6 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones altas; A100 o H100 no son necesarias para un 7B, pero permiten mayor throughput en serving.
-- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 en tarjetas de 8 GB o mas; Q4_K_M es la opcion equilibrada para 6-8 GB.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con endpoints, y potencialmente vLLM o TGI si se convierte el GGUF o se usan los pesos safetensors originales.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia según cuantización:
+  - Q2_K: ~3,0 GB
+  - Q3_K_S: ~3,4 GB
+  - Q4_K_S: ~4,3 GB
+  - Q4_K_M: ~4,6 GB
+  - Q5_K_M: ~5,3 GB
+  - Q6_K: ~6,1 GB
+  - Q8_0: ~7,9 GB
+  - f16: ~14,7 GB
+- GPU recomendadas:
+  - Consumer: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB (para cuantizaciones Q4 a Q8).
+  - Datacenter: A100 40/80 GB, H100 80 GB (para f16 o despliegues de alta concurrencia).
+- Cabe en GPU de consumo: sí, desde Q2_K hasta Q8_0 en GPUs con 8 GB o más de VRAM; f16 requiere 16 GB o más.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. No se menciona soporte para vLLM o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion fiable con alternativas de la misma categoria. Se desconoce tambien la licencia, lo que impide contrastar condiciones de uso frente a otros modelos de 7B.
+| Modelo | Parametros | Contexto | Licencia | Formato | Especialidad |
+|---|---|---|---|---|---|
+| Sentinel-7B-Tools-GGUF | 7,3B | No disponible | Apache 2.0 | GGUF | Tool calling |
+| Mistral-7B-Instruct (GGUF) | 7,2B | 32k (típico) | Apache 2.0 | GGUF | Instrucciones generales |
+| Llama-3.1-8B-Instruct (GGUF) | 8,0B | 128k | Llama 3.1 Community | GGUF | Instrucciones generales |
+| Qwen2.5-7B-Instruct (GGUF) | 7,6B | 128k | Apache 2.0 | GGUF | Instrucciones generales |
+
+No se dispone de datos de rendimiento comparativo para Sentinel-7B-Tools, por lo que la comparación se limita a parámetros, contexto y licencia. Los modelos alternativos citados son referencias habituales en la categoría de 7-8B, pero no se confirma que igualen la especialización en tool calling.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio cuantizado no documenta sesgos, riesgos de alucinacion ni limitaciones del modelo base; deben evaluarse empiricamente antes de usarlo en produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar el repositorio original Sentovara/Sentinel-7B-Tools antes de desplegarlo.
-- Idiomas soportados no disponibles: no se puede garantizar calidad en castellano ni en otros idiomas distintos del ingles.
-- Longitud de contexto no disponible: no se debe asumir una ventana concreta sin verificarla en el modelo base.
-- Las cuantizaciones bajas (Q2_K, Q3_K_S) degradan la calidad de forma notable; para tool calling conviene Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que carece de validacion comunitaria.
-- El tag "endpoints_compatible" no garantiza compatibilidad con un backend concreto; hay que verificar el formato de plantilla de chat y de tool calling.
+- Idiomas: la model card indica únicamente inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Sesgos conocidos: no se documentan en la información disponible, pero al ser un modelo entrenado sobre datos web es probable que herede sesgos presentes en ellos.
+- Riesgo de alucinación: inherente a los modelos de 7B; en tool calling, una alucinación puede traducirse en una llamada a función con argumentos incorrectos, lo que requiere validación en producción.
+- Limitaciones de contexto: no se especifica la longitud de contexto, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero se recomienda verificar la licencia del modelo base original.
+- Caveat para producción: las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar la precisión en la generación de llamadas estructuradas; se recomienda Q4_K_M o superior para tool calling fiable.
+- No se dispone de información sobre el proceso de entrenamiento ni de evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizado): https://huggingface.co/mradermacher/Sentinel-7B-Tools-GGUF
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/Sentinel-7B-Tools-GGUF
 - Modelo base: https://huggingface.co/Sentovara/Sentinel-7B-Tools
+- Página de overview de cuantizaciones: https://hf.tst.eu/model#Sentinel-7B-Tools-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de comparación de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

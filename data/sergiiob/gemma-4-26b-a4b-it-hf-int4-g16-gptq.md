@@ -2,67 +2,66 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GPTQ de tipo W4A16 (y modo mixto W4A8/W4A16 en inferencia) del modelo `google/gemma-4-26B-A4B-it`, un transformer de tipo mezcla de expertos (MoE) con 26B parámetros totales y aproximadamente 4B activos por token. Lo publica el usuario SergiioB con el objetivo específico de habilitar la inferencia del modelo en hardware Intel Arc (XPU), en concreto sobre una GPU Intel Arc Pro B70 de 32 GB, mediante un fork propio de vLLM (`vllm-hf-int4-g16-xpu`). No es un modelo nuevo, sino un artefacto de cuantización reproducible y verificado byte a byte.
+`SergiioB/gemma-4-26B-A4B-it-HF-INT4-G16-GPTQ` es una cuantizacion GPTQ en formato propietario `hf_int4_g16` del modelo `google/gemma-4-26B-A4B-it`, un transformer de tipo Mixture-of-Experts (MoE) con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token. El checkpoint lo publica el desarrollador independiente SergiioB y esta pensado especificamente para ejecutarse sobre GPUs Intel Arc (arquitectura Xe2 / Battlemage) mediante los runners `xe-serve` y `vllm-hf-int4-g16-xpu`.
 
-La relevancia de esta ficha reside en que documenta un formato de cuantización poco habitual (`hf_int4_g16`), que empaqueta 8 pesos INT4 en cada `int32` (`q_pack`), lo que provoca que el contador de parámetros del Hub muestre solo ~7B elementos físicos aunque el checkpoint contenga los 26B lógicos del modelo base. El autor incluye métricas de calidad frente a BF16, comparativas contra cuantización RTN, pruebas de paridad entre inferencia servida y offline, y cifras de rendimiento medidas en hardware concreto.
+El problema que resuelve es la falta de soporte nativo de pesos INT4 empaquetados en hardware Intel Arc dentro del ecosistema vLLM estandar. El autor define un formato de empaquetado propio que almacena ocho pesos INT4 en un unico `int32` (`q_pack`), junto con escalas de grupo de 16 elementos, y aporta kernels Xe2 DPAS y una extension de vLLM para servir el modelo tanto en modo texto como multimodal.
 
-El checkpoint se calibró con GPTQ de Hessiana completa secuencial sobre un corpus envuelto en plantilla de chat, cuantizando las 205 capas densas y las 11.520 matrices de expertos enrutados, mientras que embeddings, routers, normas y `layer_scalar` se mantienen en BF16. La licencia es la Gemma License de Google, heredada del modelo base.
+La relevancia actual radica en que demuestra que un MoE de 26B puede servirse en una unica GPU de consumo profesional Intel (Arc Pro B70 de 32 GB) a 86 tok/s en decodificacion con prompts cortos y 58 tok/s con contexto de 7.271 tokens, manteniendo una divergencia KL de 0,045 frente a la referencia BF16, un 68 % inferior a la cuantizacion RTN ingenua. El checkpoint ocupa 15,8 GB en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), modelo base Gemma-4-26B-A4B-it |
-| Parametros totales | 26B lógicos (4B activos); el repo safetensors reporta 4.782.254.926 elementos físicos por el empaquetado INT4 |
-| Parametros activos | ~4B por token (modelo base A4B) |
-| Longitud de contexto | 32.768 tokens (configurado en el comando de servicio; contexto nativo del base no disponible) |
-| Tipos de cuantizacion | GPTQ W4A16 (expertos) y modo mixto `auto` con densas W4A8; formato `hf_int4_g16` (8x INT4 por int32) |
-| Idiomas soportados | no disponible (heredados del modelo base Gemma-4) |
-| Licencia | Gemma License (Google) |
-| Formato de pesos | safetensors (empaquetado INT4 + BF16 para no cuantizados) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), base `google/gemma-4-26B-A4B-it` |
+| Parametros totales | 26.000 millones (logicos); 4.782.254.926 elementos fisicos en safetensors por el empaquetado INT4 8x |
+| Parametros activos | Aproximadamente 4.000 millones por token (segun nomenclatura A4B) |
+| Longitud de contexto | 32.768 tokens por defecto; configurable hasta 131.072 en `xe-serve` (`--max-seq`) |
+| Tipos de cuantizacion | INT4 con grupo de 16 (`hf_int4_g16/2`); dense linears en W4A8 y expertos en W4A16 en modo `auto`; embeddings, routers, norms y `layer_scalar` en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Gemma (terminos de uso de Google) |
+| Formato de pesos | safetensors con empaquetado INT4 propietario (`q_pack` int32), GPTQ |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con enrutamiento por token: 26B parámetros totales de los que aproximadamente 4B se activan por paso. Esta cuantización cuantiza las 205 capas lineales densas y las 11.520 matrices de expertos enrutados (con Hadamard de 128 y 64 dimensiones aplicadas), dejando en BF16 los embeddings, routers, normas y `layer_scalar`. El proceso emplea GPTQ de Hessiana completa secuencial (`full_h_uncentered_gptq_v1`) con calibración sobre un corpus envuelto en plantilla de chat, con `eval_start_pos = 19` y `--min-expert-tokens auto = 2816`.
+El modelo base es un transformer MoE de Google con 26B parametros totales y 4B activos, disenado para activar solo un subconjunto de expertos por token. La cuantizacion se ha realizado con GPTQ secuencial de Hessiana completa (`full_h_uncentered_gptq_v1`) sobre un corpus envolvente con chat template, con `eval_start_pos = 19` y `--min-expert-tokens auto = 2816`. Se cuantizaron las 205 capas lineales densas y las 11.520 matrices de expertos enrutados, aplicando rotaciones Hadamard Had128 y Had64 para reducir el error de cuantizacion.
 
-El autor publica una verificación de integridad del checkpoint: 35.923 de 35.923 payloads de tensores y 10 de 10 ficheros no-peso coinciden bit a bit con el manifiesto SHA256. No se dispone de información sobre el dataset de entrenamiento original del modelo base, número de tokens ni si hubo RLHF/DPO; esos datos corresponden a la model card de `google/gemma-4-26B-A4B-it`, no incluida aquí.
+El checkpoint conserva en BF16 los embeddings, los routers, las capas de normalizacion y el `layer_scalar`. El formato `hf_int4_g16/2` (`xe2_dpas_native_v1`) empaqueta ocho pesos INT4 en un `int32`, lo que explica que el badge de Hugging Face muestre solo unos 7B de elementos fisicos pese a contener los pesos completos de 26B. El autor verifica la integridad byte a byte: 35.923 de 35.923 tensores y 10 de 10 ficheros no-peso coinciden bit a bit con el manifiesto SHA-256.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno (el modelo base es una variante `-it`, instruction-tuned).
-- Generación de código: la batería de calidad incluye pruebas de código (2/2 superadas) y perplejidad específica sobre corpus de código.
-- Tool calling / function calling: soportado mediante `--enable-auto-tool-choice --tool-call-parser gemma4` en vLLM; la batería reporta 7/12 en pruebas de herramientas.
-- Razonamiento multi-paso y agentes: el modo `auto` y el soporte de tool calling permiten flujos agénticos, aunque con reservas (ver limitaciones).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
-- Visión y audio: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno, con muestreo recomendado `temperature 1.0`, `top_p 0.95`, `top_k 64`.
+- Generacion de codigo: la bateria de evaluacion incluye pruebas de codigo (2/2 superadas) y la perplexity en dominio Code es de 12,15 frente a 12,17 en BF16.
+- Tool calling / function calling: soportado en vLLM XPU con `--enable-auto-tool-choice --tool-call-parser gemma4`; la bateria reporta 7/12 en pruebas de herramientas.
+- Razonamiento multi-paso y agentes: soportado a traves del servidor compatible con OpenAI (`/v1/chat/completions`, streaming).
+- Capacidades multimodales: el runner `vllm-hf-int4-g16-xpu` sirve el modelo con soporte multimodal completo; `xe-serve` es solo texto.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo de decodificacion especulativa Suffix-4 (`--suffix-draft 4`), que eleva el throughput de 98,1 a 118,9 tok/s en tareas de matematicas.
+- KV cache configurable: `auto`, `fp8` (desaconsejado en esta plataforma) o `int8-shared` para GPUs de 16 GB.
 
 ## Casos de uso
 
-- Despliegue de Gemma-4-26B-A4B en hardware Intel Arc: el caso principal. Permite servir el modelo en una única GPU Arc Pro B70 de 32 GB con vLLM XPU, algo inviable en BF16 por tamaño.
-- Atención al cliente multi-turno: con 32.768 tokens de contexto configurados y plantilla de chat, el modelo puede mantener conversaciones largas con historial extenso; la batería reporta 3/3 en pruebas multiturno.
-- Asistentes con tool calling: integración en pipelines que requieran llamadas a funciones (APIs, bases de datos) mediante el parser `gemma4` de vLLM, adecuado para agentes de automatización.
-- Generación de código en producción: la perplejidad en código (12,15 offline, 12,25 servido) es prácticamente idéntica a BF16 (12,17), lo que permite usar la cuantización en tareas de código sin degradación medible en esa métrica.
-- Evaluación comparativa de cuantizaciones: el checkpoint sirve como referencia reproducible para medir deriva KL y perplejidad frente a BF16 y RTN en arquitecturas MoE.
-- Investigación en formatos de cuantización empaquetada: útil para estudiar el formato `hf_int4_g16` y su integración con vLLM XPU en entornos de investigación de hardware.
-- Prototipado en estaciones de trabajo con GPU Intel: para equipos que ya dispongan de Arc Pro B70 y quieran validar cargas de trabajo LLM sin adquirir GPUs NVIDIA.
+- Asistencia de codigo en estaciones de trabajo con GPU Intel Arc: el modelo puede generar funciones, refactorizar y explicar codigo con perplexity en dominio Code practicamente identica a BF16 (12,15 frente a 12,17), lo que permite usarlo como copiloto local sin depender de la nube.
+- Servicio de chat autoalojado en una unica Arc Pro B70: con 32.768 tokens de contexto y 86 tok/s en decodificacion con prompts cortos, es viable para equipos pequenos que necesiten un asistente conversacional con soberania de datos.
+- Procesamiento de documentos largos: con contexto de hasta 131.072 tokens (sujeto a VRAM) y 58 tok/s a 7.271 tokens de entrada, se puede usar para resumir informes, contratos o bases de codigo extensas.
+- Agentes con tool calling: la integracion con `--enable-auto-tool-choice` y el parser `gemma4` permite construir pipelines de agentes que invoquen APIs externas, consulten bases de datos o ejecuten calculos.
+- Razonamiento matematico asistido: el modo Suffix-4 eleva el throughput a 118,9 tok/s en tareas de matematicas, adecuado para tutoria o resolucion de problemas paso a paso.
+- Despliegue en hardware de 16 GB: con `--kv-dtype int8-shared --max-seq 8192` el modelo cabe en una Arc Pro B50, habilitando inferencia de un MoE de 26B en una GPU de gama de entrada profesional.
+- Evaluacion y prototipado de cuantizacion: al incluir manifiestos SHA-256 y scripts de verificacion, sirve como referencia reproducible para investigadores que estudien el impacto de GPTQ frente a RTN en MoE.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a BF16 (offline, causal, con plantilla de chat):
+Calidad frente a BF16 (offline, causal, con chat template):
 
-| Variante | WT2 KL | WT2 PPL | WT2 top-1 | Code KL | Code PPL | Code top-1 | OOD Chat KL | OOD Chat PPL |
+| Armazon | WT2 KL | WT2 PPL | WT2 top-1 | Code KL | Code PPL | Code top-1 | OOD Chat KL | OOD Chat PPL |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 referencia | 0,0000 | 25,49 | 100,00% | 0,0000 | 12,17 | 100,00% | 0,0000 | 1222,45 |
-| RTN W4A16 | 0,1438 | 26,01 | 88,49% | 0,1863 | 12,94 | 88,79% | 1,3569 | 965,51 |
-| V2 GPTQ W4A16 | 0,0451 | 24,86 | 93,61% | 0,0555 | 12,15 | 94,07% | 0,4136 | 1109,70 |
-| V2 GPTQ AUTO (servido) | 0,0460 | 24,90 | 93,61% | 0,0561 | 12,16 | 94,02% | 0,4512 | 1134,73 |
+| BF16 referencia | 0,0000 | 25,49 | 100,00 % | 0,0000 | 12,17 | 100,00 % | 0,0000 | 1222,45 |
+| RTN W4A16 | 0,1438 | 26,01 | 88,49 % | 0,1863 | 12,94 | 88,79 % | 1,3569 | 965,51 |
+| V2 GPTQ W4A16 | 0,0451 | 24,86 | 93,61 % | 0,0555 | 12,15 | 94,07 % | 0,4136 | 1109,70 |
+| V2 GPTQ AUTO (servido) | 0,0460 | 24,90 | 93,61 % | 0,0561 | 12,16 | 94,02 % | 0,4512 | 1134,73 |
 
-Frente a RTN, el modo `V2_GPTQ_AUTO` reduce la deriva KL un 68,0% (WT2), 69,9% (Code) y 66,7% (OOD Chat). Paridad servido vs offline: WT2 24,7174 vs 24,9014 (0,739%), Code 12,2540 vs 12,1614 (0,761%), gate PASS con tolerancia del 1,0%.
+Frente a RTN, el modo `V2_GPTQ_AUTO` reduce la deriva KL un 68,0 % (WT2), 69,9 % (Code) y 66,7 % (OOD Chat). La bateria determinista de 26 items (greedy, seed 4242) obtiene 20/26 frente a 17/26 de RTN.
 
-Batería determinista de 26 ítems (greedy, seed 4242): 20/26 (code 2/2, exact 4/5, logprob 4/4, multiturn 3/3, tool 7/12). La misma sesión con RTN obtuvo 17/26.
-
-Rendimiento en una Intel Arc Pro B70 (32 GB, 230 W, `--kv-cache-dtype auto`, sampling temperature 1.0, top_p 0.95, top_k 64, 256 tokens de salida, medianas de n=3):
+Velocidad en una Arc Pro B70 (32 GB, 230 W, `--kv-cache-dtype auto`, 256 tokens de salida, medianas de n=3):
 
 | Tokens de prompt | Decode tok/s | TTFT | Prefill tok/s |
 |---:|---:|---:|---:|
@@ -70,42 +69,46 @@ Rendimiento en una Intel Arc Pro B70 (32 GB, 230 W, `--kv-cache-dtype auto`, sam
 | 7.271 | 58,24 | 11,91 s | 610,4 |
 | 28.766 | 40,49 | 152,30 s | 188,9 |
 
+Paridad servido vs offline: WT2 servido 24,7174 frente a offline 24,9014 (0,739 %); Code servido 12,2540 frente a 12,1614 (0,761 %); umbral `tol = 1,0 %` superado.
+
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 15,8 GB en disco; en inferencia se midió sobre una GPU de 32 GB con `--gpu-memory-utilization 0.90`, por lo que el consumo efectivo ronda los 28-29 GB incluyendo KV cache y overhead.
-- GPU recomendadas: Intel Arc Pro B70 (32 GB), única configuración validada. Otras GPUs Intel Arc XPU no están documentadas; GPUs NVIDIA no están soportadas por este fork.
-- Cabe en consumer GPU: no hay validación en GPUs de consumo; el requisito de 32 GB y el soporte exclusivo XPU lo limitan a hardware profesional Intel.
-- Opciones de despliegue: exclusivamente `vllm-hf-int4-g16-xpu` v0.4.1 sobre vLLM XPU stock, con `--tensor-parallel-size 1` (el fork rechaza MoE con TP > 1). No es compatible con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 0,069 s a 71 tokens de prompt y 152,30 s a 28.766 tokens; decode de 86,04 a 40,49 tok/s según longitud de contexto. Importante: usar `--kv-cache-dtype auto`, no `fp8` (con fp8 el decode a 8K cae de 58,2 a 24,2 tok/s).
+- VRAM estimada: 15,8 GB de pesos; con KV cache `auto` y 8K de contexto el consumo en una B50 es de 13,91 GiB mas 1,00 GiB de reserva en modo `int8-shared`.
+- GPU recomendadas: Intel Arc Pro B70 (32 GB) para contexto completo de 32K-131K; Arc Pro B60/B65 (24-32 GB) con Suffix-4; Arc Pro B50 (16 GB) en modo KV compacto a 8K.
+- No esta soportado en GPUs NVIDIA ni AMD segun la informacion disponible; los kernels son Xe2 DPAS nativos.
+- Opciones de despliegue: `xe-serve` (C++20 nativo, sin Python, solo texto) y `vllm-hf-int4-g16-xpu` (vLLM XPU, multimodal y tool calling).
+- Latencia: TTFT de 0,069 s con prompts cortos y 11,91 s con 7.271 tokens; prefill de 1.030 tok/s en el mejor caso.
+- Throughput: 98,1 tok/s serial y 118,9 tok/s con Suffix-4 en tareas de matematicas; 86 tok/s en decodificacion con prompt corto.
+- Carga en frio desde NVMe: 3,6 s.
+- Requisitos de software: Linux con `intel-level-zero-gpu` / `libze-dev`, `cmake >= 3.20`, `g++` con C++20 y `huggingface_hub`; permisos de grupo `render` y `video`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Este checkpoint (Gemma-4-26B-A4B INT4 GPTQ) | 26B (4B activos) | 32.768 configurado | Gemma | vLLM XPU únicamente | Cuantización W4A16/mixta, calibrada con GPTQ |
-| google/gemma-4-26B-A4B-it (BF16) | 26B (4B activos) | no disponible | Gemma | vLLM, TGI, etc. | Referencia de calidad; requiere ~52 GB en BF16 |
-| Gemma-4-26B-A4B RTN W4A16 | 26B (4B activos) | no disponible | Gemma | vLLM XPU | Peor calidad: 17/26 en batería vs 20/26 |
-| Otras cuantizaciones INT4 del mismo base | 26B (4B activos) | no disponible | Gemma | según formato | No disponibles en la información proporcionada |
+| Este checkpoint (gemma-4-26B-A4B-it INT4 GPTQ) | 26B totales / 4B activos | 32K por defecto, hasta 131K | safetensors INT4 empaquetado | Gemma | Intel Arc Xe2 |
+| `google/gemma-4-26B-A4B-it` (BF16) | 26B totales / 4B activos | no disponible | safetensors BF16 | Gemma | GPU genericas |
+| RTN W4A16 del mismo modelo | 26B totales / 4B activos | 32K | safetensors INT4 | Gemma | Intel Arc Xe2 |
 
-No se dispone de datos de benchmarks estándar (MMLU, HumanEval, GSM8K) para comparar con modelos de la misma categoría; las métricas publicadas son de deriva KL, perplejidad y una batería interna de 26 ítems.
+La comparativa con alternativas de otros fabricantes (por ejemplo, MoE de tamano similar en formato GGUF o AWQ) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El contador de parámetros del Hub muestra ~7B elementos físicos por el empaquetado INT4; no confundir con el tamaño lógico de 26B.
-- Solo funciona con el fork `vllm-hf-int4-g16-xpu` v0.4.1 sobre vLLM XPU; no es portable a otros runtimes ni a GPUs NVIDIA.
-- No soporta tensor parallelism para MoE (TP > 1 rechazado), lo que limita el escalado a una sola GPU.
-- El rendimiento en tool calling es el punto más débil de la batería (7/12); revisar antes de usar en agentes críticos.
-- La perplejidad OOD Chat servida (1134,73) difiere de BF16 (1222,45) y de RTN (965,51); la calibración no reproduce exactamente el comportamiento fuera de distribución.
-- Riesgo de alucinación y sesgos: heredados del modelo base; no se documentan mitigaciones específicas en esta cuantización.
-- Idiomas soportados no documentados en el repo; consultar la model card del base.
-- Licencia Gemma: restricciones de uso comercial según los términos de Google; revisar antes de desplegar en producción.
-- Solo 34 descargas y 0 likes en el momento de la consulta; el checkpoint es reciente (diciembre de 2026) y con poca validación comunitaria.
-- El autor advierte explícitamente de no usar `--kv-cache-dtype fp8` por la caída de rendimiento observada.
+- El formato `hf_int4_g16` es propietario del autor: no funciona con vLLM estandar, llama.cpp, Ollama ni TGI sin la extension `vllm-hf-int4-g16-xpu` o `xe-serve`.
+- Dependencia de hardware Intel Arc Xe2; no hay soporte documentado para NVIDIA, AMD ni CPU.
+- El badge de Hugging Face muestra un recuento de parametros fisicos erroneo (unos 7B) por el empaquetado 8x INT4; no debe interpretarse como el tamano real del modelo.
+- En `vllm/vllm-openai-xpu:v0.31.0`, el KV cache `fp8` degrada la decodificacion de 58,2 a 24,2 tok/s a 8K; debe usarse `--kv-cache-dtype auto`.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribucion; es necesario revisar los terminos de Google antes de desplegar en produccion.
+- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones de sesgo ni de seguridad en la informacion disponible.
+- Idiomas soportados no documentados; no se garantiza calidad multilingue.
+- La bateria de evaluacion es pequena (26 items) y de autoria del propio publicador; la puntuacion de tool calling es la mas baja (7/12), lo que sugiere fragilidad en ese dominio.
+- El modelo se publico en diciembre de 2026 y acumula 61 descargas y 0 likes; el soporte de la comunidad es practicamente inexistente.
+- Requiere Linux con runtime Intel Level Zero; no hay soporte Windows documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SergiioB/gemma-4-26B-A4B-it-HF-INT4-G16-GPTQ
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Fork de vLLM: https://github.com/SergiioB/vllm-hf-int4-g16-xpu
-- Receipts de benchmarks: https://github.com/SergiioB/intel-arc-pro-b70-inference-cookbook/tree/master/results/gemma4-26b-a4b/hf-int4-g16-v2-20261201
-- Imagen Docker de vLLM XPU: vllm/vllm-openai-xpu:v0.31.0 (referenciada en la model card)
+- Runner nativo: https://github.com/SergiioB/xe-serve
+- Extension vLLM XPU: https://github.com/SergiioB/vllm-hf-int4-g16-xpu
+- Cookbook de inferencia (receipts): https://github.com/SergiioB/intel-arc-pro-b70-inference-cookbook (ruta `results/gemma4-26b-a4b/hf-int4-g16-v2-20261201`; URL truncada en la informacion disponible)

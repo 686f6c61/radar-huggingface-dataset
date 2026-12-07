@@ -2,100 +2,100 @@
 
 ## Resumen
 
-`swedishembedded/minilm-l6-option-head-doom` es un adaptador de decision de 444.673 parametros publicado por Swedish Embedded AB (usuario `swedishembedded`). No es un modelo generativo: se acopla a un codificador de frases congelado, `sentence-transformers/all-MiniLM-L6-v2`, y lo convierte en una politica que puntua un conjunto variable de acciones candidatas. Dada una situacion descrita en texto y una lista de opciones tambien en texto, devuelve una probabilidad para cada opcion. Nunca escribe acciones; solo clasifica las que recibe.
+minilm-l6-option-head-doom es un adaptador de 445.673 parámetros (1,7 MB en safetensors) que convierte el codificador de frases congelado `sentence-transformers/all-MiniLM-L6-v2` en una política de decisión. No genera texto ni acciones: recibe una situación descrita en lenguaje natural y una lista variable de opciones candidatas, y devuelve una probabilidad para cada una. Lo desarrolla Martin Schröder (Swedish Embedded AB) y está pensado para sustituir controladores escritos a mano en dispositivos embebidos y de borde, donde no cabe un modelo grande.
 
-El interes tecnico esta en su diseno: la cabeza es un mecanismo de cross-attention de una sola capa que lee filas `[CLS]` (una por opcion) como consultas y asiste sobre las filas de la situacion. Esto permite que el numero de opciones cambie en cada llamada sin necesidad de reentrenar ni reconfigurar kernels, algo poco habitual en cabezas de politica convencionales, que suelen tener una dimension de salida fija. El softmax se calcula en el host, sobre las opciones de esa llamada concreta.
+La pieza entrenable es únicamente una cabeza de atención cruzada de 445k parámetros; el encoder base permanece congelado. El modelo se entrenó en DOOM mediante clonación de comportamiento de un jugador scriptado y posterior refinamiento con PPO. Sobre 24 episodios compartidos iguala a su profesor (10 salidas, progreso 0,73 frente a 0,70) pero no lo supera, y el propio autor lo presenta como demostración de arquitectura más que como agente competente.
 
-El modelo se entreno sobre DOOM mediante clonacion de comportamiento de un jugador scriptado y despues con PPO. Segun su propia model card, iguala a su profesor pero no lo supera: "doce iteraciones de gradiente de politica compraron lo que la clonacion ya habia alcanzado". Debe interpretarse como una demostracion de arquitectura, no como un agente competitivo. Su relevancia actual es como patron de diseno para sistemas de decision con espacio de acciones dinamico (por ejemplo, agentes que operan sobre APIs o herramientas definidas en tiempo de ejecucion).
+Su relevancia es conceptual: muestra cómo un adaptador minúsculo sobre un encoder de 22,7M de parámetros puede puntuar conjuntos de acciones definidos en tiempo de ejecución, sin lista fija de acciones y con un coste de memoria despreciable. La licencia es Apache 2.0 y el repositorio no incluye pesos del encoder base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cabeza de cross-attention sobre encoder Transformer congelado (MiniLM-L6, 6 capas, hidden 384) |
-| Parametros totales | 444.673 (solo la cabeza; el encoder base suma aproximadamente 22,7 M adicionales) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. La cabeza opera sobre ventanas de `max_span` tokens con solape (valor de `max_span` no publicado); el encoder base all-MiniLM-L6-v2 esta limitado a 256 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no declarados en la model card ni en los metadatos) |
+| Arquitectura | Cabeza de atención cruzada (cross-attention) sobre encoder transformer congelado all-MiniLM-L6-v2 |
+| Parámetros totales | 445.673 (solo la cabeza; el encoder base no está incluido) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; la situación se trocea en ventanas de `max_span` tokens con solapamiento (valor de `max_span` no especificado) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (1,7 MB solo de la cabeza) |
-| Libreria de referencia | `brain` |
-| Modelo base | sentence-transformers/all-MiniLM-L6-v2 (congelado) |
-| Tamano del repositorio | 0,0 GB (metadato del Hub) |
+| Formato de pesos | safetensors (1,7 MB) |
+| Librería | brain |
+| Modelo base | sentence-transformers/all-MiniLM-L6-v2 (congelado, requerido) |
+| Dimensión oculta | 384 |
+| Pipeline | reinforcement-learning |
+| Descargas / likes | 59 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El componente entrenable es una cabeza de atencion minima. La secuencia de entrada se empaqueta en un unico tensor para el encoder: las filas `0..R` contienen la situacion troceada en ventanas de `max_span` tokens con solape, y las filas `R..R+S` contienen un span por opcion con el formato `<instructions> [SEP] <option text>`, cada uno empezando por `[CLS]`. La cabeza proyecta las filas `[CLS]` como consultas (`Wq`, salida 384) y las filas de la situacion como claves y valores (`Wkv`, salida 768), aplica cross-attention, suma residual con `LayerNorm`, y produce un escalar por opcion mediante un producto con `w` mas un sesgo. El softmax final se calcula en el host sobre las opciones de esa llamada, no dentro de la cabeza. Los tensores son: `head.wq.weight [384, 384]`, `head.wkv.weight [768, 384]`, `head.wq.bias [384]`, `head.wkv.bias [768]`, `head.ln.weight [384]`, `head.ln.bias [384]`, `head.score.weight [1, 384]` y `head.score.bias [1]`.
+El encoder all-MiniLM-L6-v2 procesa una única secuencia empaquetada: las filas 0..R contienen la situación en ventanas de `max_span` tokens con solapamiento, y las filas R..R+S contienen un span por opción con el formato `<instructions> [SEP] <option text>`, cada uno comenzando por `[CLS]`. La cabeza toma los tokens `[CLS]` de las opciones como consultas, aplica atención cruzada sobre las filas de la situación y emite un escalar por opción. La softmax se calcula en el host sobre las opciones de esa llamada concreta, lo que permite que el número de opciones cambie entre decisiones sin recompilar ni ajustar kernels.
 
-En cuanto al entrenamiento, el adaptador se entreno sobre DOOM a traves de un motor que entrega al agente una observacion textual y una lista de opciones en cada decision. El proceso consistio en clonacion de comportamiento a partir de un jugador scriptado, seguida de optimizacion con PPO. No se publican detalles sobre el volumen de datos, la composicion del dataset ni hiperparametros de RL. La innovacion destacable es la independencia de la dimension de salida: como el softmax vive fuera del kernel, el numero de opciones es libre entre llamadas, lo que encaja con escenarios donde el conjunto de acciones se define en tiempo de ejecucion.
+Los tensores son: `head.wq.weight [384,384]`, `head.wq.bias [384]`, `head.wkv.weight [768,384]`, `head.wkv.bias [768]`, `head.ln.weight [384]`, `head.ln.bias [384]`, `head.score.weight [1,384]` y `head.score.bias [1]`. El entrenamiento se realizó en DOOM a través de un motor que entrega al agente una observación textual y una lista de opciones en cada decisión: primero clonación de comportamiento de un jugador scriptado y después PPO durante doce iteraciones, que no mejoraron lo alcanzado por la clonación.
 
 ## Capacidades
 
-- Puntuacion de opciones discretas: recibe una situacion y una lista de acciones en texto, y devuelve una probabilidad normalizada por accion.
-- Espacio de acciones dinamico: el numero de opciones puede variar entre llamadas sin reconfiguracion.
-- Procesamiento de situacion extensa mediante ventanas con solape sobre el encoder congelado.
-- Decision secuencial en entornos simulados (demostrado en DOOM).
-- No genera texto: carece de capacidad de generacion, resumen o traduccion.
-- No dispone de tool calling ni function calling en el sentido habitual; el equivalente funcional es su mecanismo de puntuacion sobre opciones que le entrega el host.
-- No se declaran capacidades multilingues, de vision ni de audio.
-- No hay modo de razonamiento explicito (thinking mode) ni cadena de pensamiento.
+- Puntuación de opciones: asigna una probabilidad a cada opción de una lista arbitraria y variable en cada llamada.
+- Toma de decisiones basada en texto: interpreta la situación y las instrucciones como lenguaje natural mediante el encoder congelado.
+- Aprendizaje por refuerzo: política entrenada con PPO sobre recompensas de entorno (en este caso, DOOM).
+- Clonación de comportamiento: capacidad de imitar un controlador scriptado existente.
+- Integración como adaptador: se acopla a un encoder estándar de sentence-transformers sin modificarlo.
+- No soporta generación de texto, tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido; no es un modelo generativo.
 
 ## Casos de uso
 
-- Seleccion de acciones en agentes sobre APIs: el host puede listar en cada turno las llamadas disponibles (definidas dinamicamente segun el estado) y usar la cabeza para elegir la mas probable. La dimension de salida variable es exactamente lo que este escenario requiere.
-- Investigacion en aprendizaje por refuerzo con acciones textuales: sirve como cabeza de politica ligera sobre un encoder congelado, util para prototipar entornos donde las acciones se describen en lenguaje natural.
-- Evaluacion de arquitecturas de decision: al ser un adaptador de 445k parametros, permite reproducir y auditar el mecanismo de cross-attention y softmax en host con coste computacional minimo.
-- Sistemas de recomendacion contextual con candidatos variables: dado un contexto textual y un conjunto de items descritos en texto, obtener una distribucion sobre los candidatos presentes en esa consulta.
-- Enrutamiento de consultas en pipelines de agentes: decidir entre un conjunto de herramientas o subagentes descritos textualmente, como paso previo a la ejecucion.
-- Simulacion y entornos de investigacion: integrado en un motor que exponga observaciones textuales y opciones, para experimentar con clonacion de comportamiento y ajuste posterior con PPO.
-- Despliegue en hardware muy limitado: al ocupar 1,7 MB de pesos de cabeza mas el encoder MiniLM, cabe en dispositivos embebidos o CPU, lo que habilita prototipos de decision en el borde.
+- Sustitución de lógica de decisión scriptada en dispositivos embebidos: el adaptador de 1,7 MB puntúa acciones definidas en tiempo de ejecución y cabe en memoria muy limitada, lo que permite reemplazar árboles de decisión rígidos por una política aprendida.
+- Selección de acciones en robótica de bajo consumo: dado un estado descrito en texto y un conjunto de comandos disponibles, el modelo devuelve la opción preferida sin necesidad de GPU dedicada.
+- Enrutamiento de peticiones en sistemas de borde: las opciones pueden ser rutas o servicios descritos textualmente y el modelo puntúa cuál conviene según el contexto de la petición.
+- Prototipado de políticas de RL con observaciones textuales: sirve como base para experimentar con clonación de comportamiento y PPO en entornos donde el estado se representa como texto.
+- Investigación en arquitecturas de decisión: el diseño de atención cruzada con softmax en host es un ejemplo reproducible para estudiar cómo desacoplar el número de opciones del grafo computacional.
+- Agentes de juego ligeros: integrado en un motor que expone observaciones textuales y opciones, puede controlar un personaje con un coste computacional mínimo, como demuestra el experimento en DOOM.
+- Filtrado o ranking de alternativas: cualquier tarea donde haya que ordenar un conjunto de opciones descritas en lenguaje natural (respuestas candidatas, configuraciones, acciones) y el criterio sea inferible del texto de la situación.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son episodios compartidos en DOOM comparando la politica entrenada con su profesor scriptado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Resultados del autor sobre 24 episodios compartidos en DOOM (10 salidas por episodio):
 
-| Metrica | Profesor scriptado | Esta politica |
+| Métrica | Scripted (profesor) | Esta política |
 |---|---|---|
-| Episodios compartidos | 24 | 24 |
-| Salidas (exits) | 10 | 10 |
+| Salidas | 10 | 10 |
 | Muertes | 5 | 2 |
 | Progreso | 0,70 | 0,73 |
 
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+
 ## Requisitos de hardware
 
-- VRAM para la cabeza: aproximadamente 1,7 MB en safetensors; el encoder base all-MiniLM-L6-v2 anade en torno a 90 MB en fp32 o 45 MB en fp16.
-- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (GTX 1050 o superior) es mas que suficiente; funciona tambien en CPU.
-- Compatibilidad con GPU consumer: si, en practicamente cualquier GPU moderna e incluso en dispositivos embebidos o Raspberry Pi.
-- Opciones de despliegue: la libreria de referencia es `brain` (campo `library_name`). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni formato GGUF.
-- Latencia y throughput: no disponibles. Al tratarse de una cabeza de una sola capa de atencion sobre un encoder de 6 capas, la latencia dominante sera la codificacion del texto de situacion y opciones.
+- VRAM estimada: despreciable para la cabeza (1,7 MB); el grueso corresponde al encoder all-MiniLM-L6-v2 congelado (22,7M de parámetros, del orden de 90 MB en fp32 y menos de 50 MB en fp16).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también CPU. No requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en cualquier modelo con al menos unos cientos de MB de memoria libre, e incluso en CPU y dispositivos embebidos.
+- Opciones de despliegue: la librería `brain` del autor; al ser un adaptador sobre sentence-transformers, puede servirse con PyTorch estándar. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Por el tamaño (445k parámetros de cabeza más un encoder MiniLM), la latencia esperada es de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos directamente comparables publicados con la misma combinacion de encoder congelado y cabeza de puntuacion de opciones con dimension de salida variable. La comparacion mas util es contra el propio encoder base y frente a cabezas de politica convencionales.
+No se dispone de información sobre modelos directamente comparables en la documentación proporcionada. Como referencia estructural, se compara con su propio encoder base y con políticas de RL convencionales:
 
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| minilm-l6-option-head-doom | 444.673 (cabeza) | No disponible | Probabilidad por opcion (variable) | Apache 2.0 | Hugging Face, libreria `brain` |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | Embedding de frase | Apache 2.0 | Hugging Face, sentence-transformers |
-| Cabeza de politica MLP convencional | Segun diseno | Segun diseno | Logits de dimension fija | Segun implementacion | Depende del proyecto |
+| Modelo | Parámetros entrenables | Contexto | Tarea | Licencia |
+|---|---|---|---|---|
+| minilm-l6-option-head-doom | 445.673 | ventanas de `max_span` (no especificado) | puntuación de opciones | Apache 2.0 |
+| all-MiniLM-L6-v2 (base) | 0 (congelado aquí) | 256 tokens típicos | embeddings de frases | Apache 2.0 |
+| Política RL convencional (MLP sobre observaciones) | variable, típicamente similar o mayor | no aplica (vector de estado) | selección de acciones con lista fija | depende |
 
 ## Limitaciones y advertencias
 
-- No es un generador: no puede redactar texto ni acciones; solo puntua opciones que le proporciona el host.
-- Las puntuaciones son independientes entre si: cada opcion se evalua solo frente a la situacion y las opciones se acoplan unicamente mediante el softmax de normalizacion. No existe un mecanismo para comparar dos opciones directamente, por lo que cualquier preferencia entre ellas debe ser inferible desde el texto de la situacion.
-- Rendimiento demostrado limitado: iguala a su profesor scriptado pero no lo supera; no debe presentarse como un agente competente en DOOM.
-- Dependencia total del modelo base: los pesos de la cabeza carecen de utilidad sin `sentence-transformers/all-MiniLM-L6-v2` congelado.
-- Idiomas no declarados: no hay informacion sobre el comportamiento fuera del idioma o idiomas de entrenamiento.
-- Longitud de contexto no documentada: se desconoce el valor de `max_span` y como escala el rendimiento con situaciones muy largas.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de puntuaciones mal calibradas ante situaciones fuera de la distribucion de entrenamiento.
-- Sesgos: no se documenta ningun analisis de sesgos. Al entrenarse sobre un unico entorno (DOOM) y un unico profesor scriptado, la politica heredara las preferencias y los sesgos de ese profesor.
-- Licencia Apache 2.0: permite uso comercial, pero el aviso de la model card indica que la empresa ofrece servicios de integracion por contacto directo.
-- Madurez: el repositorio registra 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
+- No supera a su profesor: doce iteraciones de PPO no mejoraron lo alcanzado por clonación de comportamiento; el autor lo describe como demostración de arquitectura.
+- Las opciones solo se acoplan mediante la softmax de normalización: no hay mecanismo para comparar dos opciones directamente, por lo que cualquier preferencia entre ellas debe ser inferible del texto de la situación.
+- Dependencia total del encoder base: los pesos de la cabeza no significan nada sin `sentence-transformers/all-MiniLM-L6-v2`.
+- No es un generador: no produce texto ni acciones, solo puntúa opciones suministradas.
+- Riesgo de sobreajuste al dominio de entrenamiento (DOOM); no hay evidencia de generalización a otros entornos.
+- Sesgos conocidos: no documentados, pero al entrenarse clonando un controlador scriptado hereda los sesgos de ese profesor.
+- Idiomas soportados: no disponibles; el encoder base es mayoritariamente inglés.
+- Licencia Apache 2.0 permite uso comercial, pero el autor ofrece servicios de adaptación a medida y no documenta garantías de rendimiento en producción.
+- Sin datos de cuantización ni de latencia, la planificación de despliegue en producción requiere medición propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/swedishembedded/minilm-l6-option-head-doom
+- Hugging Face: https://huggingface.co/swedishembedded/minilm-l6-option-head-doom
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Swedish Embedded AB (contacto indicado en la model card): info@swedishembedded.com
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en los resultados de busqueda web disponibles.
+- LinkedIn del autor: https://www.linkedin.com/in/martinschroder/
+- Contacto del autor: info@swedishembedded.com

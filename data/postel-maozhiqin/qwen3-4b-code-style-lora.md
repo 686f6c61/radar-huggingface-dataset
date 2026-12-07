@@ -2,91 +2,86 @@
 
 ## Resumen
 
-Qwen3-4B Code Style LoRA es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por el usuario postel-MaoZhiqin sobre el modelo base Qwen/Qwen3-4B de Alibaba Cloud. No se trata de un modelo nuevo ni de una mejora de capacidades: es un ejercicio de transferencia de estilo que clona un formato muy concreto de generación de código Python sobre un modelo ya existente. El adaptador se entrenó con tan solo 129 muestras propias en formato `messages`, con peticiones en chino y respuestas consistentes en un único bloque de código Python.
+qwen3-4b-code-style-lora es un adaptador LoRA de PEFT entrenado sobre el modelo base Qwen/Qwen3-4B por el autor postel-MaoZhiqin (毛治钦, Leo Postel). No es un modelo completo, sino un ajuste fino supervisado (SFT) de bajo rango que modifica exclusivamente el estilo de escritura de los bloques de codigo generados por el modelo base, sin alterar el texto explicativo que los rodea. Su objetivo es homogeneizar la forma en que Qwen3-4B escribe funciones utilitarias en Python, C++, Kotlin y C#.
 
-El objetivo declarado es que el modelo responda siempre con un solo bloque ` ```python `, sin texto explicativo alrededor, aplicando una convención de tipado "amplia en la entrada, estricta en la salida" (tipos abstractos como `Iterable`, `Mapping` o `Real` en los parámetros, y tipos concretos como `list`, `dict`, `float` o `Path` en el retorno), con `docstring` en cada función y tratamiento explícito de condiciones límite (entradas vacías, división por cero, valores negativos). El autor insiste explícitamente en que esto es estilo, no capacidad: el modelo base no mejora su habilidad para programar.
+El adaptador resuelve un problema muy concreto: la inconsistencia estilistica en las anotaciones de tipo y el manejo de casos borde en el codigo generado. Concretamente, fuerza el uso de tipos abstractos para los parametros (por ejemplo, `collections.abc` y `numbers` en Python, tipos nativos en el resto de lenguajes), tipos concretos para los valores de retorno, tratamiento explicito de entradas vacias, division por cero y numeros negativos, y la produccion de una implementacion completa en lugar de fragmentos de ejemplo.
 
-El adaptador es relevante como ejemplo práctico y reproducible de un pipeline de fine-tuning ligero: LoRA con r=16 y alpha=32 sobre los módulos de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`), 5 épocas, 325 pasos de optimización y unos 3 minutos de entrenamiento en una única AMD Radeon RX 7900 XT con ROCm. Su utilidad real es acotada: forzar consistencia de formato en un asistente de generación de utilidades Python pequeñas, no sustituir a un modelo de código de propósito general.
+Es relevante por su caracter acotado y transparente: el autor documenta con claridad que el adaptador no mejora la capacidad de programacion del modelo base, solo la presentacion del codigo. Con 516 muestras de entrenamiento y un unico objetivo estilistico, es un ejemplo de ajuste fino quirurgico y de bajo coste (entrenado en una GPU de consumo AMD Radeon RX 7900 XT bajo ROCm) orientado a equipos que necesiten salidas de codigo homogeneas en pipelines automatizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-4B |
-| Parametros totales | no disponible para el adaptador; modelo base Qwen3-4B (4 mil millones, dato no confirmado en la información proporcionada) |
+| Parametros totales | no disponible para el adaptador; el modelo base Qwen3-4B tiene 4 mil millones |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada; `max_length` de entrenamiento: 2048 tokens |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | zh, en (entrenamiento y validación solo con prompts en chino) |
+| Longitud de contexto | 2048 tokens (max_length de entrenamiento); contexto del base segun Qwen3-4B |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | zh, en (validado solo con prompts en chino) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), combinable con el base |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-4B, un transformer decoder-only del que la información proporcionada no detalla capas, atención ni composición del corpus original. Lo relevante aquí es la configuración del fine-tuning: LoRA con rango 16, alpha 32 y dropout 0,05, inyectado únicamente en las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`), sin tocar las capas MLP. El entrenamiento usó transformers 5.x, peft 0.21 y trl 1.17, con loss calculada solo sobre los turnos del asistente (assistant-only loss), batch efectivo de 2 (per_device=1 con acumulación de gradiente 2), learning rate 2e-4, `max_length` de 2048 y 5 épocas sobre 129 muestras, lo que equivale a 645 ejemplos vistos y 325 pasos de optimización.
+El adaptador aplica LoRA con rango r=16, alpha=32 y dropout=0.05 sobre los modulos de atencion `q_proj`, `k_proj`, `v_proj` y `o_proj` del modelo Qwen3-4B. El entrenamiento se realizo durante 5 epocas (258 pasos por epoca, 1290 pasos de optimizacion totales) con un batch efectivo de 2 (per_device=1, gradient_accumulation=2), learning rate de 2e-4 y longitud maxima de 2048 tokens. Se empleo perdida assistant-only, es decir, solo se calcula el error sobre los turnos del asistente. El stack fue transformers 5.x, peft 0.21 y trl 1.17, ejecutado en una AMD Radeon RX 7900 XT con ROCm.
 
-El conjunto de datos es enteramente sintético y de autoría propia: 129 pares `user`/`assistant` en los que el usuario plantea una necesidad en chino y el asistente devuelve un fichero Python completo y ejecutable. Los temas cubiertos son procesamiento de cadenas y rutas, utilidades sobre iterables, cálculo numérico, lectura y escritura de JSON/JSONL y estimadores al estilo scikit-learn. No hay split de validación ni datos de preferencia (RLHF/DPO); es SFT puro. La innovación técnica es nula por diseño: el valor está en la reproducibilidad del pipeline y en lo acotado del experimento, no en aportar mecanismos nuevos de atención, decodificación especulativa ni arquitecturas híbridas.
+El dataset consta de 516 pares (question, answer) en los que el prompt del usuario es una necesidad en chino y la respuesta es una version estilizada: el modelo base genero primero la respuesta y despues solo se reescribieron los bloques de codigo al estilo objetivo, manteniendo intacto el texto explicativo. La cobertura tematica se limita a funciones utilitarias pequenas (manipulacion de cadenas, operaciones numericas, iterables, E/S de ficheros) en Python, C++, Kotlin y C#. No se aplico RLHF ni DPO, ni se realizo particion de validacion, early stopping o seleccion del mejor checkpoint.
 
 ## Capacidades
 
-- Generación de código Python en un formato fijo: un único bloque ` ```python ` sin explicaciones adicionales.
-- Aplicación consistente de una convención de tipado concreta: tipos abstractos en parámetros (`Iterable`, `Mapping`, `Real`) y tipos de implementación en el retorno (`list`, `dict`, `float`, `Path`).
-- Inclusión sistemática de `docstring` en las funciones generadas.
-- Tratamiento explícito de condiciones límite en el código producido: entradas vacías, división por cero, valores negativos.
-- Generación de utilidades pequeñas: manipulación de cadenas y rutas, herramientas sobre iterables, cálculos numéricos, lectura y escritura de JSON/JSONL.
-- Generación de estimadores con interfaz compatible con scikit-learn (con las salvedades indicadas en limitaciones).
-- Conversación multi-turno en formato `messages` (pipeline `text-generation`, tag `conversational`).
-- Soporte de `enable_thinking=False` en la plantilla de chat de Qwen3 (modo sin razonamiento explícito).
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento entrenado específicamente; no hay evidencia en la información proporcionada de que estas capacidades del modelo base se conserven o se hayan visto afectadas.
+- Generacion de codigo en Python, C++ y Kotlin, y C# con la salvedad de que a veces produce fragmentos sin `using` y por tanto no compilables directamente.
+- Aplicacion de un estilo uniforme de anotacion de tipos: tipos abstractos en parametros y tipos concretos en retornos.
+- Tratamiento explicito de casos borde en el codigo generado: entradas vacias, division por cero y valores negativos.
+- Generacion de docstrings en las salidas de Python.
+- Produccion de implementaciones completas dentro de un unico bloque de codigo, en lugar de multiples fragmentos de ejemplo.
+- Conversacion multi-turno y generacion de texto heredadas del modelo base Qwen3-4B.
+- Soporte de modo thinking del base, aunque el ejemplo de uso de la model card lo desactiva con `enable_thinking=False`.
+- Capacidades multilingues limitadas a chino e ingles, con validacion unicamente sobre prompts en chino.
 
 ## Casos de uso
 
-- Estandarización de estilo en un asistente interno de generación de utilidades Python: el adaptador fuerza un formato de salida uniforme (un solo bloque de código, sin prosa), lo que simplifica el parseo automático y la integración en editores o pipelines que esperan código puro.
-- Generación de funciones auxiliares para scripts de datos: conversión de segundos a formato `HH:MM:SS`, normalización de rutas, lectura de JSONL línea a línea; son exactamente las familias de tareas cubiertas por el conjunto de entrenamiento.
-- Docencia y ejemplos de estilo de código: sirve para producir snippets con `docstring` y manejo de casos límite de forma consistente, útil en materiales formativos sobre buenas prácticas en Python.
-- Prototipado de plantillas de código en herramientas de baja latencia: al ser un adaptador LoRA sobre un modelo de 4B, puede desplegarse en una GPU de consumo y responder con latencias bajas para tareas de generación corta.
-- Investigación sobre transferencia de estilo con SFT de bajo coste: el pipeline completo (129 muestras, 3 minutos en una RX 7900 XT) es reproducible y sirve como referencia para experimentos de formato condicionado.
-- Filtrado y post-procesado en pipelines de generación de código: usar el adaptador como generador de candidatos con formato canónico para luego validar sintaxis o ejecutar tests en una etapa posterior.
-- No es adecuado para generación de código en producción de propósito general (clases complejas, redes, algoritmos), donde el autor documenta degradación y alucinación de APIs.
+- Estandarizacion de code review automatizado: el adaptador permite que un pipeline de generacion de sugerencias de codigo produzca salidas con un estilo de tipos homogeneo, lo que simplifica la revision y reduce ruido en los diffs propuestos.
+- Generacion de utilidades de cadena y conversion en proyectos con convenciones estrictas: el modelo aplica sistematicamente tipos abstractos en parametros y concretos en retornos, util para equipos que exigen esa convencion en Python.
+- Scaffolding de funciones pequenas en C++ y Kotlin: para tareas de manipulacion de contenedores, conversion de tipos o E/S de ficheros, el adaptador entrega una implementacion unica y completa con manejo de casos borde.
+- Generacion de ejemplos didacticos: las salidas incluyen tratamiento explicito de entradas vacias y division por cero, lo que las hace adecuadas para materiales de formacion que ensenen buenas practicas defensivas.
+- Prototipado rapido de utilidades en C#: aunque el autor advierte de la posible ausencia de `using`, el adaptador sirve para generar esqueletos de funciones que despues se completan manualmente.
+- Homogeneizacion de asistentes de codigo internos: al ser un adaptador ligero (0,1 GB) sobre Qwen3-4B, puede desplegarse junto al base en un asistente conversacional que responda en chino con codigo de estilo consistente.
+- Generacion de docstrings en Python: el adaptador anade docstrings a las funciones generadas, lo que facilita la documentacion automatica de utilidades internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (MMLU, HumanEval, GSM8K ni evaluaciones de estilo), y el autor señala que no existe split de validación, por lo que no es posible medir sobreajuste ni calidad de forma objetiva.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona comparaciones cualitativas entre el base y el adaptador en el repositorio de entrenamiento (`eval/results/`), reproducibles con `python eval/compare_langs.py` y `python eval/compare_style.py`, pero no aporta cifras numericas ni metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa del modelo base de 4B: en FP16 en torno a 8-9 GB, en cuantización de 8 bits en torno a 4-5 GB y en 4 bits en torno a 2,5-3 GB (estimaciones habituales para modelos de este tamaño, no verificadas en la información disponible).
-- GPU recomendadas: el adaptador se entrenó en una AMD Radeon RX 7900 XT (ROCm) con unos 3 minutos de cómputo para 5 épocas sobre 129 muestras; para inferencia, cualquier GPU con suficiente VRAM para el modelo base.
-- Cabe en GPU de consumo: sí, siempre que se disponga de VRAM suficiente para el modelo base en la cuantización elegida; el adaptador en sí ocupa muy poco (repo de 0,1 GB).
-- Opciones de despliegue: transformers + peft (carga del adaptador y `merge_and_unload()`), y en principio cualquier runtime que soporte el modelo base fusionado; la información proporcionada no confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Qwen3-4B. En fp16 el base requiere del orden de 8 GB, y el adaptador anade una cantidad marginal (repo de 0,1 GB).
+- GPU recomendadas: el adaptador se entreno en una AMD Radeon RX 7900 XT (20 GB) bajo ROCm; para inferencia del base en fp16 es suficiente una GPU con 8-10 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM para el base en fp16, y en configuraciones menores si se cuantiza el base (aunque la cuantizacion del adaptador no esta documentada).
+- Opciones de despliegue: transformers + peft (metodo documentado con `merge_and_unload`), y en principio cualquier stack compatible con el base Qwen3-4B (vLLM, llama.cpp, Ollama, TGI) tras fusionar el adaptador, si bien la model card solo documenta la via transformers/peft.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B Code Style LoRA (este) | Adaptador LoRA SFT sobre Qwen3-4B | no disponible (base 4B) | no disponible (entreno 2048) | Apache-2.0 | Especializado en formato de código Python; 129 muestras; sin benchmarks |
-| Qwen/Qwen3-4B (base) | Modelo completo | 4B (dato no confirmado en la información) | no disponible en la información | Apache-2.0 | Capacidad general; sin el sesgo de formato del adaptador |
-| Adaptadores LoRA de estilo/código en Hugging Face | Adaptadores PEFT | variable | variable | variable | No se dispone de datos concretos de alternativas comparables en la información proporcionada |
+| qwen3-4b-code-style-lora | adaptador sobre 4B | 2048 (entrenamiento) | LoRA SFT de estilo | apache-2.0 | Solo modifica estilo de bloques de codigo; no mejora capacidad |
+| Qwen/Qwen3-4B (base) | 4B | segun base | modelo completo | apache-2.0 | Capacidad de codigo original, sin estilo uniforme |
+| Adaptadores LoRA de code-generation genericos | variable | variable | LoRA | variable | Orientados a mejorar capacidad, no a homogeneizar estilo |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría; la comparación se limita a aspectos estructurales y de licencia.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo se entrenó con funciones utilitarias pequeñas; clases, código de red y problemas algorítmicos quedan fuera de distribución y pueden degradar la calidad o inventar APIs. El autor documenta un caso concreto: al pedir un bosque aleatorio compatible con scikit-learn, el modelo referencia `BaseForest` y `_get_n_features`, que no existen.
-- No mejora la corrección del código, solo la consistencia de formato y estilo; no debe evaluarse como un modelo de código mejorado.
-- El conjunto de entrenamiento es de 129 muestras sin split de validación, por lo que no es posible cuantificar el sobreajuste; más de 5 épocas tiende a producir respuestas memorizadas del conjunto de entrenamiento.
-- Solo se validó con prompts en chino; el comportamiento con prompts en inglés u otros idiomas no está verificado.
-- Riesgo de alucinación de APIs y de firmas de funciones, especialmente fuera del dominio de utilidades cubierto.
-- Sin datos de sesgo: no se ha realizado ninguna evaluación de sesgos en la información proporcionada.
-- Licencia Apache-2.0, que permite uso comercial, pero al derivar de Qwen3-4B conviene verificar las condiciones del modelo base y atribuir correctamente.
-- En producción, el adaptador debe combinarse con validación sintáctica y tests automáticos; no se recomienda usarlo como única fuente de código ejecutable.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- El adaptador solo unifica el formato del codigo; no mejora la correccion ni la capacidad de programacion del modelo base.
+- La distribucion de entrenamiento se limita a funciones utilitarias pequenas; clases, codigo asincrono, peticiones de red y problemas algoritmicos quedan fuera de distribucion y pueden degradarse o provocar APIs inventadas.
+- Las salidas en C# pueden carecer de directivas `using` y no ser compilables como fichero completo.
+- No se realizo particion de validacion, early stopping ni seleccion del mejor checkpoint; las 5 epocas son un valor empirico.
+- Solo se valido con prompts en chino, pese a que la model card declara zh y en como idiomas.
+- Riesgo de alucinacion heredado del base, especialmente en dominios fuera de distribucion.
+- Licencia apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-4B.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/postel-MaoZhiqin/qwen3-4b-code-style-lora
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Hugging Face: https://huggingface.co/postel-MaoZhiqin/qwen3-4b-code-style-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
 - GitHub del autor: https://github.com/re-ITRT
-- Repositorio de entrenamiento con `train/train.json`: no disponible como enlace directo en la información proporcionada (el autor lo menciona sin URL)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada

@@ -2,106 +2,102 @@
 
 ## Resumen
 
-lagutenko-4B es un repositorio de modelo publicado en Hugging Face por el usuario aebarthyi bajo el identificador aebarthyi/lagutenko-4B. La model card asociada está vacía: el único contenido es la declaración de licencia apache-2.0, sin descripción, sin arquitectura declarada, sin datos de entrenamiento y sin instrucciones de uso. El repositorio no declara pipeline, no lista idiomas soportados y registra cero descargas y cero "likes" en el momento de la consulta.
+Lagutenko-4B es un ajuste fino del modelo Qwen3-4B-Instruct-2507 (4.022 millones de parametros) desarrollado por aebarthyi para una tarea muy concreta: generar el plan de compilacion de un repositorio de software dirigido a Linux/riscv64. Forma parte de la herramienta de codigo abierto will-it-riscv, cuyo comando `plan` construye un paquete de evidencias a partir de la documentacion de instalacion, scripts de build, manifiestos, ficheros de CMake y CI del repositorio, y le pide al modelo que escriba en JSON cada paso de compilacion, en orden, con las opciones de configure y los paquetes de sistema necesarios.
 
-Por el nombre se puede suponer que se trata de un modelo de aproximadamente 4.000 millones de parámetros, pero esto no está confirmado en ninguna parte de la información disponible. Los tags publicados se limitan a la licencia (apache-2.0) y a la región (region:us), lo que no aporta información técnica sobre el modelo. Las fechas de creación y actualización registradas son idénticas (2026-10-11T18:28:51Z) y apuntan a una fecha futura respecto al momento de redacción, un indicio de metadatos inconsistentes o de un repositorio de prueba.
+El modelo no es un asistente conversacional general: espera el system prompt y el formato de pack de la herramienta, y su salida se restringe mediante un esquema JSON con temperatura 0. Su interes practico esta en que, con solo 4B parametros, alcanza un acuerdo de veredicto del 0,867 frente a las referencias escritas por Claude Opus en un conjunto de test de 60 repositorios, muy por encima del modelo base (0,367 en el mismo bucle) y a la altura de gpt-oss-20b, cinco veces mas grande.
 
-La relevancia actual de esta ficha es, por tanto, fundamentalmente negativa: no existe información suficiente para evaluar el modelo, recomendarlo o descartarlo por motivos técnicos. Un desarrollador o investigador que encuentre este repositorio debería tratarlo como no verificable hasta que el autor publique una model card completa, pesos accesibles y, preferiblemente, resultados de evaluación reproducibles.
+La relevancia actual es doble: demuestra que un ajuste fino LoRA pequeno y barato (1,5 horas en una H100) puede especializar un modelo de 4B para una tarea de ingenieria de builds con un rendimiento cercano a modelos frontera en ese dominio acotado, y lo hace con licencia Apache-2.0 y pesos GGUF Q8_0 listos para llama.cpp.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible (el nombre sugiere ~4B, sin confirmar) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-| Autor | aebarthyi |
-| Pipeline declarado | no disponible |
-| Tags | license:apache-2.0, region:us |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creación | 2026-10-11T18:28:51Z |
-| Última actualización | 2026-10-11T18:28:51Z |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507), ajuste fino con LoRA |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 40.960 tokens (entrenado con secuencias de hasta 32.768) |
+| Tipos de cuantizacion | GGUF Q8_0 (unico publicado) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (Q8_0); el adaptador se fusiono en fp32, se guardo en fp16 y se convirtio a GGUF |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, híbrida u otra), no indica el número de tokens de entrenamiento, no detalla la composición del dataset y no menciona si se aplicaron técnicas de alineación como RLHF, DPO o similares. Tampoco se documenta ninguna innovación técnica asociada.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.022 millones de parametros, y se especializa mediante un ajuste fino LoRA con rango 64, alpha 128 y dropout 0 aplicado a todas las proyecciones lineales (q, k, v, o, gate, up, down). La perdida se calcula solo sobre el plan generado, no sobre el prompt. El entrenamiento uso lr 2e-4 con schedule coseno, 3% de warmup, batch efectivo 8 (1 × 8 de acumulacion), 5 epocas (795 pasos), bf16, semilla 0 y secuencias de hasta 32.768 tokens sin descartar ninguna. Se ejecuto en una unica NVIDIA H100 de 80 GB durante aproximadamente 1,5 horas el 28 de septiembre de 2026.
 
-La única información estructural disponible es el identificador del repositorio y su etiqueta de licencia. No hay papers, repositorios de código ni notas técnicas enlazados desde la model card, y la búsqueda web realizada no ha devuelto ningún resultado relacionado con el modelo.
+El checkpoint publicado corresponde al paso 318 (final de la epoca 2), el de menor perdida de validacion (0,522); a partir de ahi la validacion subio hasta 0,670 al final. El conjunto de entrenamiento contiene 1.266 ejemplos (5,5 millones de tokens segun la informacion disponible, truncada en la model card). Las etiquetas de entrenamiento las genero Claude Opus y cada plan de referencia se verifico ejecutandolo. El adaptador se fusiono en fp32, se guardo en fp16 y se convirtio a GGUF Q8_0 con `convert_hf_to_gguf.py` de llama.cpp.
 
 ## Capacidades
 
-No disponible. Al no existir model card, demo, documentación ni resultados de evaluación, no es posible determinar qué tareas soporta el modelo. En concreto, se desconoce por completo:
-
-- Si genera texto, código, matemáticas o contenido multimodal.
-- Si soporta tool calling o function calling.
-- Si está preparado para flujos agénticos o razonamiento multi-paso.
-- Qué idiomas cubre y con qué calidad relativa.
-- Si incorpora modos especiales (thinking mode, visión, audio, decodificación especulativa).
-
-Cualquier afirmación sobre sus capacidades sería especulativa y no debe utilizarse para tomar decisiones de integración.
+- Generacion de planes de compilacion en JSON para repositorios C/C++/CMake dirigidos a Linux/riscv64.
+- Lectura y sintesis de evidencias heterogeneas: documentacion de instalacion, scripts de build, manifiestos, ficheros de CMake y configuracion de CI.
+- Razonamiento multi-paso sobre dependencias: identifica pasos de build, opciones de configure y paquetes de sistema en el orden correcto.
+- Soporte de bucle de feedback: recibe los errores observados al ejecutar los configure en un sysroot vacio y revisa el plan.
+- Salida estructurada restringida por esquema JSON (el tool la fuerza con temperatura 0).
+- Capacidades multilingues limitadas al ingles.
+- No es un modelo de chat general: no esta pensado para conversacion abierta ni para tareas fuera de su dominio.
 
 ## Casos de uso
 
-No se pueden determinar casos de uso concretos y verificables con la información disponible. Cualquier escenario que se enumere a continuación es hipotético y está condicionado a que el modelo resulte ser un transformer decoder-only de ~4B parámetros con pesos publicados; el autor no ha confirmado ninguno de estos supuestos.
-
-- Atención al cliente automatizada: solo tendría sentido si el modelo dispusiera de una ventana de contexto suficiente y de una calidad de conversación multi-turno evaluada; ambos datos se desconocen.
-- Generación de código en pipelines de CI/CD: requeriría soporte de tool calling e integración con APIs, capacidades no documentadas.
-- Resumen y extracción de información sobre documentos largos: dependería de la longitud de contexto real, que no está publicada.
-- Clasificación y etiquetado de texto a escala: exigiría conocer el rendimiento en tareas discriminativas, no disponible.
-- Asistente local en hardware de consumo: plausible si el tamaño real fuese ~4B y existieran pesos en GGUF, pero no hay evidencia de que se publiquen dichos formatos.
-- Generación aumentada por recuperación (RAG): necesitaría un tokenizador documentado y una ventana de contexto conocida, ninguno de los cuales está disponible.
-
-Hasta que el autor publique documentación técnica, benchmarks y pesos verificables, ninguno de estos escenarios debe llevarse a producción.
+- Planificacion de builds para riscv64 en CI: el modelo genera el plan JSON que un pipeline ejecuta como build linux/riscv64 confinado en un sysroot vacio, lo que permite detectar de antemano dependencias y opciones de configure en proyectos que no publican wheels ni binarios para esa arquitectura.
+- Portabilidad de paquetes Spack y sdists de PyPI: dado un paquete CMake o un sdist que solo distribuye wheels para x86_64/arm64, el modelo propone los pasos y paquetes de sistema necesarios para compilarlo en Ubuntu 26.04 riscv64.
+- Auditoria de dependencias minimas: siguiendo la filosofia del nombre (el arquitecto Vitaly Lagutenko y su vivienda utilitaria), el modelo tiende a proponer el conjunto minimo de dependencias que el build realmente necesita, util para reducir superficie de ataque y tiempos de compilacion.
+- Automatizacion de onboarding de repositorios: integrar el comando `plan` en la documentacion de un proyecto para que cualquier colaborador obtenga un plan de build reproducible sin leer manualmente los ficheros de CMake y CI.
+- Bucle de correccion con feedback de ejecucion: en un entorno de integracion continua, ejecutar el plan, recoger los fallos de configure y realimentar al modelo (hasta 3 rondas) para refinar el plan antes de la compilacion final.
+- Evaluacion comparativa de herramientas de build: usar el modelo como planificador de referencia barato (6k-9k tokens por repositorio) frente a modelos frontera en estudios de coste/rendimiento para tareas de ingenieria de software.
+- Despliegue local en estaciones de trabajo: con llama.cpp y una GPU Vulkan (AMD, NVIDIA o Intel) un plan tarda menos de un minuto; en CPU sola, unos dos minutos y 11 GB de memoria, lo que permite uso offline sin enviar codigo a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+El test consta de 60 repositorios no vistos en entrenamiento (45 paquetes CMake de Spack en GitHub y 15 sdists de PyPI sin wheels para riscv64), sorteados el 2026-10-11. Cada fila se ejecuto una vez con will-it-riscv en el commit 759ad6b, planificando para Ubuntu 26.04 riscv64. La metrica "verdict" mide el acuerdo del veredicto (si, probablemente, desconocido, no) con la referencia; "required" mide la proporcion de lo que el configure de referencia demostro necesario que el plan del modelo tambien exige (sobre 52 repositorios).
+
+| Planificador | Bucle | Verdict | Required | Tokens/repo |
+|---|---|---|---|---|
+| Este modelo | one shot | 0,867 | 0,854 | 6k |
+| Este modelo | feedback de ejecucion, 3 rondas | 0,867 | 0,861 | 9k |
+| Qwen3-4B-Instruct-2507 (base) | one shot | 0,050 | 0,093 | 6k |
+| Qwen3-4B-Instruct-2507 (base) | feedback de ejecucion, 3 rondas | 0,367 | 0,308 | 18k |
+| gpt-oss-20b | feedback de ejecucion, 3 rondas | 0,817 | 0,792 | 14k |
+| Claude Sonnet | feedback de ejecucion, 3 rondas | 0,967 | 0,926 | 11k |
+| Claude Sonnet | agente con herramientas | 0,950 | 0,953 | 31k |
+
+En el mismo bucle, el veredicto de este modelo queda 0,100 por debajo de Claude Sonnet (bootstrap pareado al 95%: 0,033 a 0,183), diferencia significativa; la brecha en "required" (0,065) no lo es. Esta a la altura de gpt-oss-20b, cinco veces mayor. De los 8 repositorios fallados, Claude Sonnet acerto 6; en dos casos el modelo copio un backend GPU del README al build por defecto y en otros dos su configure apuntaba a un lugar equivocado del arbol.
 
 ## Requisitos de hardware
 
-No hay requisitos oficiales publicados. Las cifras siguientes son estimaciones genéricas para un hipotético transformer denso de ~4.000 millones de parámetros y deben tratarse como orientativas, no como especificaciones del modelo:
-
-- Pesos en fp16/bf16: en torno a 8 GB de VRAM solo para los pesos.
-- Pesos en int8: en torno a 4 GB.
-- Pesos en cuantización de 4 bits (Q4_K_M y similares): en torno a 2,5-3 GB, más overhead de caché KV.
-- VRAM total estimada en fp16 con contexto moderado: 10-12 GB; en 4 bits con contexto moderado: 4-6 GB.
-- Cabe en GPU de consumo si la estimación anterior se confirma: RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090 (24 GB) sin problemas; en 4 bits podría ejecutarse incluso en GPUs de 6-8 GB.
-- GPU de数据中心 (A100, H100) solo tendrían sentido para servir muchas peticiones concurrentes o contextos muy largos, no por requisito de memoria.
-- Opciones de despliegue: no disponibles, porque no se ha confirmado qué formatos de pesos publica el autor. vLLM, llama.cpp, Ollama y TGI requieren pesos en formatos concretos (safetensors, GGUF) que no están documentados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el fichero GGUF Q8_0 ocupa 4,3 GB; con overhead de contexto de 40.960 tokens conviene reservar entre 6 y 8 GB de VRAM en GPU.
+- En CPU sola, el autor reporta unos 11 GB de memoria y unos dos minutos por plan.
+- GPU recomendadas: cualquier GPU con Vulkan (AMD, NVIDIA o Intel) acelera el plan a menos de un minuto; el entrenamiento se hizo en una NVIDIA H100 80GB, pero para inferencia es sobredimensionada.
+- Cabe en GPU de consumo: si, cualquier tarjeta con al menos 8 GB de VRAM (por ejemplo RTX 3060 Ti, RTX 4060, RX 7600) puede servir el Q8_0 con contexto completo.
+- Opciones de despliegue: llama.cpp (`llama-server`) es el soportado oficialmente; el comando recomendado es `llama-server -m lagutenko-4B-Q8_0.gguf --jinja -c 40960 -fa on -ngl 99`. Tambien se puede usar a traves del cliente `will-it-riscv` con `--planner-url`.
+- Latencia: menos de un minuto por plan con GPU Vulkan; unos dos minutos en CPU.
+- Throughput: no disponible de forma explicita; el consumo es de 6k tokens por repositorio en one shot y 9k con 3 rondas de feedback.
 
 ## Comparativa con modelos similares
 
-No es posible comparar el rendimiento de lagutenko-4B con alternativas porque no existe ningún dato de evaluación. La tabla siguiente recoge únicamente datos públicos de referencia de modelos de tamaño comparable, no una comparación funcional:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Veredicto (3 rondas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aebarthyi/lagutenko-4B | no disponible (~4B según el nombre) | no disponible | apache-2.0 | Repositorio en Hugging Face sin model card | no disponible |
-| Qwen2.5-7B | ~7,6B | hasta 128K en las variantes que lo declaran | apache-2.0 (mayoría de variantes) | Hugging Face, múltiples cuantizaciones | Amplia batería publicada por el autor |
-| Llama-3.2-3B | ~3,2B | 128K | Llama 3.2 Community License | Hugging Face | Publicados en la model card del autor |
-| Phi-3.5-mini-instruct | ~3,8B | 128K | MIT | Hugging Face | Publicados en la model card del autor |
+| Lagutenko-4B | 4,0B | 40.960 | 0,867 | Apache-2.0 | GGUF en Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | 4,0B | no disponible | 0,367 | Apache-2.0 | Hugging Face |
+| gpt-oss-20b | 20B (MoE, activos no disponibles) | no disponible | 0,817 | no disponible | no disponible |
+| Claude Sonnet | no disponible | no disponible | 0,967 | propietaria | API |
 
-Los datos de las tres alternativas provienen de la documentación pública de sus respectivos autores y deben verificarse en la fuente original antes de citarlos. Para lagutenko-4B no existe ninguno de estos datos.
+La comparacion se limita al benchmark del autor y a la tarea de planificacion de builds riscv64; no hay datos publicos de estos modelos en otras tareas dentro de la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción, arquitectura, datos de entrenamiento ni instrucciones de uso.
-- Imposibilidad de auditar sesgos: al desconocerse el corpus de entrenamiento, no se puede estimar qué sesgos incorpora el modelo.
-- Riesgo de alucinación desconocido: no hay evaluaciones de fidelidad factual ni de tasas de error.
-- Cobertura idiomática desconocida: no se declara ningún idioma, por lo que no se puede asumir un rendimiento aceptable ni siquiera en inglés.
-- Licencia apache-2.0: permite uso comercial y modificación, pero la licencia del repositorio no garantiza que los pesos o los datos de entrenamiento tengan una procedencia lícita o libre de reclamaciones de terceros. La responsabilidad recae en quien despliega el modelo.
-- Riesgo de cadena de suministro: un repositorio sin documentación, sin descargas y sin validación comunitaria es un candidato habitual para artefactos maliciosos o pesos corruptos. No se debe cargar en entornos de producción sin inspección previa del contenido del repositorio.
-- Metadatos inconsistentes: las fechas de creación y actualización apuntan a octubre de 2026, lo que sugiere que el repositorio puede ser una prueba, un placeholder o tener campos generados automáticamente.
-- Cero señales de validación: 0 descargas y 0 "likes" implican que ningún tercero ha verificado el funcionamiento del modelo.
-- Incompatibilidad potencial con tooling: al no declararse pipeline ni formato de pesos, no se puede garantizar su carga en vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Modelo de proposito especifico: no es un chat general y espera el system prompt y el formato de pack de will-it-riscv; fuera de ese contexto su comportamiento no esta caracterizado.
+- Solo ingles: la model card declara unicamente `en`.
+- Riesgo de alucinacion en detalles de build: en el test confundio backends GPU del README con el build por defecto y apunto a rutas equivocadas del arbol en varios repositorios.
+- Sesgo de imitacion del profesor: las referencias y las etiquetas de entrenamiento las genero Claude Opus, por lo que parte del acuerdo mide imitacion; ademas, las referencias no se han contrastado con builds reales en riscv64.
+- El conjunto de test ya se ha usado; el autor advierte que la siguiente evaluacion necesita un sorteo nuevo.
+- El checkpoint se eligio sobre un split de validacion que tambien guio el desarrollo de la herramienta, lo que puede inflar las cifras respecto a un uso completamente ciego.
+- Contexto de 40.960 tokens: los packs mas largos rondan los 32k y dejan poco margen para el plan y las rondas de feedback en casos extremos.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo hereda las condiciones del base Qwen3-4B-Instruct-2507; conviene revisar la model card del base para obligaciones adicionales.
+- Un unico formato de pesos publicado (GGUF Q8_0): no hay safetensors ni otras cuantizaciones en el repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aebarthyi/lagutenko-4B
-- Búsqueda web: no se ha encontrado ningún resultado relevante sobre el modelo (paper, blog, repositorio de código o demo). Los resultados devueltos por el buscador no guardan relación con el repositorio y no se incluyen por no ser fuentes válidas.
+- Modelo en Hugging Face: https://huggingface.co/aebarthyi/lagutenko-4B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Repositorio de la herramienta will-it-riscv: https://github.com/aebarthyi/will-it-riscv

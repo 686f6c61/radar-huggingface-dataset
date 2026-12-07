@@ -2,114 +2,124 @@
 
 ## Resumen
 
-LowOnMind-1M es un modelo de lenguaje decoder-only de 985.152 parámetros, desarrollado por DedeProGames como parte de un experimento controlado de escalado. Preentrenado desde cero sobre 200 millones de tokens del subconjunto sample-10BT de HuggingFaceFW/fineweb-edu, este modelo representa una ampliación 3,3 veces mayor que su predecesor LowOnMind-300k, manteniendo idénticos tokenizador, dataset, presupuesto de tokens y programación de entrenamiento. El objetivo es aislar el efecto del número de parámetros sobre la pérdida de validación y los benchmarks downstream.
+LowOnMind-1M es un modelo de lenguaje decoder-only de 985.152 parámetros entrenado desde cero por el desarrollador independiente DedeProGames. Se trata de un experimento controlado de escalado: parte de LowOnMind-300k (296.960 parámetros) y multiplica el tamaño por 3,3 manteniendo idénticos tokenizador, dataset, presupuesto de tokens, schedule de entrenamiento y ratio de aspecto entre capas ocultas y número de capas. El único parámetro que varía es el recuento de parámetros, lo que permite comparar ambos modelos directamente en pérdida de validación y en benchmarks downstream.
 
-La arquitectura hereda características de DynamicMind-Mini: atención con GQA, SwiGLU, RMSNorm, embeddings atados, QK-Norm por cabeza, RoPE precomputado con re-expansión automática y proyecciones residuales inicializadas con std / sqrt(2 * num_layers). Con una ventana de contexto de 512 tokens y un vocabulario byte-level de 1024 tokens, el modelo está diseñado para estudiar los límites del escalado en regímenes de datos extremadamente escasos (203 tokens por parámetro, muy por debajo del ratio óptimo de Chinchilla). Su relevancia radica en ser un caso de estudio reproducible sobre cómo la capacidad de un modelo diminuto se distribuye entre ortografía, formación de palabras y capacidades semánticas, más que en su utilidad práctica.
+El modelo se entrenó sobre 200 millones de tokens de `HuggingFaceFW/fineweb-edu` (muestra sample-10BT) con una longitud de secuencia de 512 y un vocabulario byte-level de 1.024 tokens. Con 203 tokens por parámetro, la run queda muy por encima del ratio óptimo de Chinchilla, y las curvas de pérdida de entrenamiento y validación se mantuvieron pegadas durante todo el proceso, lo que indica que el modelo está limitado por parámetros y no por datos.
+
+Su relevancia es fundamentalmente metodológica: documenta con rigor qué gana y qué no gana un modelo al escalar de 300k a 1M de parámetros en un régimen extremo. El resultado principal es que casi toda la capacidad adicional se invirtió en ortografía y formación de palabras (tasa de palabras reales del 98,0% frente a un techo práctico del 98,4% del propio corpus), mientras que las ganancias downstream son marginales y algunas categorías incluso retroceden. No es un modelo utilizable en producción; es una pieza de investigación sobre los límites del escalado en modelos minúsculos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA, SwiGLU, RMSNorm, QK-Norm, RoPE precomputado |
+| Arquitectura | Transformer decoder-only con GQA, SwiGLU, RMSNorm, QK-Norm por cabeza, RoPE precomputado y embeddings atados |
 | Parametros totales | 985.152 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos en float16, sin cuantizaciones publicadas) |
-| Idiomas soportados | ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | No disponible (el autor no publica variantes cuantizadas) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (librería `transformers`, requiere `custom_code`) |
+
+Detalles arquitectónicos adicionales: `hidden_size` 96, `intermediate_size` 256 (ratio 2,67x), 9 capas ocultas, 6 cabezas de query y 2 de key/value con `head_dim` 16, `vocab_size` 1.024 y ratio de aspecto 10,7. Las proyecciones residuales se inicializan con `std / sqrt(2 * num_layers)`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con 9 capas ocultas, tamaño de hidden de 96, intermediate size de 256 (factor 2,67x), 6 cabezas de consulta y 2 de clave/valor (GQA), con head_dim de 16. Usa SwiGLU como activación, RMSNorm para normalización, embeddings atados entre entrada y salida, y QK-Norm por cabeza para estabilizar el entrenamiento. El RoPE se precomputa y se re-expande automáticamente si se supera la longitud de contexto. Las proyecciones residuales se inicializan con una desviación estándar escalada por sqrt(2 * num_layers).
+La arquitectura deriva de DynamicMind-Mini con modificaciones: se adopta atención con consultas agrupadas (GQA) para reducir el coste de las cabezas key/value, SwiGLU como activación del bloque feed-forward, RMSNorm en lugar de LayerNorm, embeddings atados entre entrada y salida, normalización QK por cabeza para estabilizar los logits de atención, y RoPE precomputado con re-expansión automática. El tokenizador es byte-level con 1.024 tokens, idéntico al de LowOnMind-300k, lo que hace comparables las perplexidades entre ambos modelos.
 
-El entrenamiento se realizó sobre 200M tokens de fineweb-edu (sample-10BT), con secuencias de 512 tokens, batch de 64, optimizador AdamW (betas 0.9/0.95, weight decay 0.1), learning rate pico de 1.5e-3 con decaimiento coseno hasta 1.5e-4 y 250 pasos de warmup. Se usó precisión float16 con GradScaler en una Tesla T4, completando el entrenamiento en 11 minutos. La pérdida de entrenamiento y validación se mantuvieron correlacionadas durante todo el proceso, lo que indica que el modelo está limitado por parámetros y no por datos. No se aplicaron técnicas de RLHF ni DPO.
+El entrenamiento consistió en 6.103 pasos con batch de 32.768 tokens (200M tokens en total), secuencia de 512, batch size 64, optimizador AdamW con betas (0,9, 0,95) y weight decay 0,1, learning rate pico de 1,5e-03 con decaimiento coseno hasta 1,5e-04 y 250 pasos de warmup, clipping de gradiente 1,0 y precisión float16 con GradScaler. Todo el entrenamiento se ejecutó en una única Tesla T4 en 11 minutos de reloj de pared. No se documenta ninguna fase de RLHF, DPO ni ajuste por instrucciones: es un modelo base puro preentrenado sobre texto crudo.
 
 ## Capacidades
 
-- Generacion de texto basica: produce texto coherente a nivel local, con cambios de registro segun el prompt (por ejemplo, prompts con fechas generan formato bibliografico).
-- Formacion de palabras: alcanza un 98,0% de palabras reales en ingles sobre muestras incondicionales, cerca del techo del corpus (98,4%).
-- Razonamiento logico basico: obtiene un 28% de aciertos en la categoria logical_reasoning del BananaMind Base Bench 1.1, por encima del azar.
-- Seguimiento de contexto: mejora notablemente respecto al modelo de 300k (24% vs 14% en context_tracking), aunque sigue siendo bajo en terminos absolutos.
-- Capacidad multilingue: no disponible, solo entiende ingles.
-- Tool calling / function calling: no soportado.
-- Modo agente o razonamiento multi-paso: no soportado.
+- Generación de texto autoregresiva a nivel de carácter y fragmento de palabra, con cambio de registro según el prompt (formato bibliográfico ante prompts con fecha, prosa de tipo normativo ante prompts directivos).
+- Formación de palabras: tasa de palabras reales del 98,0% sobre 5.647 palabras generadas en 64 muestras incondicionales, frente a un techo práctico del 98,4% medido en el propio corpus de entrenamiento.
+- Continuación de texto con coherencia local limitada: mantiene sintaxis superficial y patrones de formato, pero sin continuidad semántica ni referencial.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No dispone de modo de razonamiento explícito ni etiquetas think.
+- Capacidades multilingües: nulas más allá del inglés; el modelo se entrenó exclusivamente con datos en inglés.
+- Sin capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Investigacion academica sobre scaling laws: sirve como punto de comparacion controlado para estudiar como el numero de parametros afecta a la perdida, la perplejidad y la formacion de palabras cuando el presupuesto de tokens es fijo. Los investigadores pueden reproducir el experimento y extenderlo a otros tamanos.
-- Educacion en arquitecturas transformer: por su tamano reducido y entrenamiento rapido (11 minutos en una T4), es util para ensenar conceptos como GQA, SwiGLU, RMSNorm o QK-Norm en cursos de deep learning, permitiendo a los estudiantes inspeccionar pesos y activaciones sin necesidad de hardware caro.
-- Benchmarking de metricas de evaluacion: su comportamiento en el BananaMind Base Bench 1.1 permite probar metodologias de evaluacion (como la seleccion por log-probabilidad condicional) en un entorno de bajo coste y alta reproducibilidad.
-- Pruebas de tokenizacion byte-level: al usar un vocabulario de 1024 tokens, es un banco de pruebas para estudiar como los modelos ensamblan palabras a partir de fragmentos y como afecta la tasa de palabras reales a la calidad percibida.
-- Desarrollo de tecnicas de regularizacion o inicializacion: su arquitectura con inicializacion residual escalada y QK-Norm permite validar rapidamente variantes de estas tecnicas antes de aplicarlas a modelos grandes.
-- Generacion de texto de juguete en demos o prototipos: aunque no es util para produccion, puede servir para demostraciones interactivas de generacion de texto en entornos con recursos minimos, como una Raspberry Pi o un navegador via WebAssembly.
+- Estudio de leyes de escalado en el régimen sub-millonario: el modelo sirve como punto de datos reproducible para analizar cómo varía la pérdida de validación y la perplejidad al multiplicar por 3,3 los parámetros con presupuesto de tokens fijo, usando el par 300k/1M como control experimental.
+- Investigación sobre tokenizadores de vocabulario mínimo: con 1.024 tokens byte-level, el modelo obliga a ensamblar cada palabra desde fragmentos, lo que lo convierte en un banco de pruebas para medir el coste de la composición léxica y evaluar tasas de palabras reales frente al techo del corpus.
+- Enseñanza de fundamentos de entrenamiento de LLM: la run completa cabe en 11 minutos de una T4 y está documentada paso a paso (optimizador, schedule, precisión, inicialización), lo que la hace adecuada para demostraciones prácticas de preentrenamiento desde cero.
+- Validación de infraestructura y pipelines de evaluación: el autor documenta la verificación de integridad del benchmark (SHA-256 del dataset, validación de esquema, comprobación de que ningún contexto requiere truncamiento contra la ventana de 512), un patrón reutilizable para auditar harnesses de evaluación propios.
+- Generación de texto de relleno con estructura superficial plausible: para prototipos de interfaz, maquetas o pruebas de carga donde se necesita texto con formato verosímil pero sin requisito de significado, el modelo produce salida con registro variable a coste computacional despreciable.
+- Estudio de fallos de generación: los errores característicos documentados (`sculieness`, `lockholm`, `scul`, `purpled`, `paradigmar`, `prefection`, `frushing`, `fullly`) son un corpus útil para investigar cómo se degrada la morfología cuando el vocabulario no contiene palabras completas.
+- Comparación de metodologías de evaluación: el contraste entre métricas de pérdida (que mejora un 9,3% en perplejidad) y benchmarks de opción múltiple (que apenas se mueven y en algunas categorías empeoran) sirve para ilustrar la divergencia entre objetivos de entrenamiento y capacidad downstream.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados en el BananaMind Base Bench 1.1, un benchmark de 350 items de continuacion en ingles. La puntuacion se basa en seleccionar la continuacion con mayor log-probabilidad media condicional. Tambien se reportan metricas de validacion y tasa de palabras reales.
+Métricas de validación sobre el mismo dataset y tokenizador que LowOnMind-300k:
 
-| Metrica | LowOnMind-1M | LowOnMind-300k | Delta |
+| Métrica | LowOnMind-300k | LowOnMind-1M | Delta |
 |---|---:|---:|---:|
-| Perdida de validacion | 2,9908 | 3,2982 | -0,3074 |
-| Perplejidad de validacion | 19,90 | 27,06 | -7,16 |
-| Bits por caracter | 1,836 | 2,030 | -0,194 |
-| Tasa de palabras reales | 98,0% | no reportado | - |
+| Pérdida de validación | 3,2982 | 2,9908 | -0,3074 |
+| Perplejidad de validación | 27,06 | 19,90 | -7,16 |
+| Bits por carácter | 2,030 | 1,836 | -0,194 |
+| Tasa de palabras reales | no disponible | 98,0% | no disponible |
 
-| Categoria (BananaMind Base Bench 1.1) | LowOnMind-1M | LowOnMind-300k | Delta | Elo (1M) |
+Resultados en BananaMind Base Bench 1.1 (350 ítems de verosimilitud de continuación en inglés, selección por mayor log-probabilidad condicional media):
+
+| Categoría | LowOnMind-1M | LowOnMind-300k | Delta | Elo (1M) |
 |---|---:|---:|---:|---:|
-| language_completion | 52,0% | 46,0% | +6,0pp | 937 |
-| logical_reasoning | 28,0% | 24,0% | +4,0pp | 925 |
-| context_tracking | 24,0% | 14,0% | +10,0pp | 770 |
-| code_completion | 20,0% | 14,0% | +6,0pp | 851 |
-| world_knowledge | 22,0% | 22,0% | +0,0pp | 752 |
-| quantitative | 28,0% | 32,0% | -4,0pp | 913 |
-| commonsense | 28,0% | 34,0% | -6,0pp | 786 |
+| language_completion | 52,0% | 46,0% | +6,0 pp | 937 |
+| logical_reasoning | 28,0% | 24,0% | +4,0 pp | 925 |
+| context_tracking | 24,0% | 14,0% | +10,0 pp | 770 |
+| code_completion | 20,0% | 14,0% | +6,0 pp | 851 |
+| world_knowledge | 22,0% | 22,0% | +0,0 pp | 752 |
+| quantitative | 28,0% | 32,0% | -4,0 pp | 913 |
+| commonsense | 28,0% | 34,0% | -6,0 pp | 786 |
 
-| Metrica global | LowOnMind-1M | LowOnMind-300k |
+| Métrica agregada | LowOnMind-1M | LowOnMind-300k |
 |---|---:|---:|
 | Elo global | 843 | 833 |
-| Elo del azar | 805 | 805 |
-| Precision bruta | 28,9% | 26,6% |
+| Elo a nivel de azar (misma rejilla) | 805 | 805 |
+| Precisión bruta | 28,9% | 26,6% |
 | IC 95% | [24,1%, 33,6%] | [22,0%, 31,2%] |
-| z vs. azar | +1,67 | +0,69 |
+| z frente al azar | +1,67 | +0,69 |
 
-No se han publicado resultados comparativos con otros modelos de tamano similar en la informacion disponible.
+La mejora de Elo global (843 frente a 833) es de 10 puntos con un intervalo de confianza que solapa ampliamente con el nivel de azar (z = +1,67), de modo que la ventaja sobre el azar no es concluyente. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 1 GB en float16 (985.152 parametros * 2 bytes ≈ 1,97 MB de pesos, mas overhead de activaciones y optimizador). Cabe en cualquier GPU moderna, incluso integradas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una Tesla T4 (16 GB) es mas que suficiente. Tambien se puede ejecutar en CPU sin problemas.
-- Compatibilidad con GPU de consumo: si, cualquier GPU de consumo (GTX 1060, RTX 3060, etc.) puede ejecutarlo con margen amplio.
-- Opciones de despliegue: transformers (pipeline de text-generation), llama.cpp (si se convierte a GGUF), Ollama (si se empaqueta), o directamente con PyTorch en CPU.
-- Latencia y throughput: no se han publicado mediciones oficiales, pero dado el tamano, la generacion es practicamente instantanea en GPU y de pocos milisegundos por token en CPU moderna.
+- VRAM estimada para inferencia: por debajo de 1 GB en float32 (985.152 parámetros, aproximadamente 3,9 MB de pesos) y del orden de 2 MB en float16. El cuello de botella real es el código personalizado y la gestión del contexto, no la memoria de pesos.
+- GPU recomendadas: cualquier GPU, incluida una Tesla T4, que es precisamente el hardware usado para el entrenamiento. También funciona en CPU sin dificultad apreciable.
+- Cabe holgadamente en cualquier GPU de consumo, incluidas GTX 1050, RTX 3060, RTX 4090 y GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía documentada, dado que el repositorio usa `custom_code`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y la arquitectura personalizada probablemente requiera conversión previa.
+- Latencia y throughput: no disponibles. El entrenamiento completo de 200M tokens en una T4 en 11 minutos da una idea del orden de magnitud del coste computacional, extremadamente bajo.
 
 ## Comparativa con modelos similares
 
-No existen modelos publicados con exactamente las mismas caracteristicas (vocabulario de 1024 tokens, contexto 512, entrenados con 200M tokens). La comparacion directa mas relevante es con su predecesor LowOnMind-300k, que comparte tokenizador, dataset y presupuesto de tokens.
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---:|---:|---|---|---|
+| LowOnMind-1M | 985.152 | 512 | Apache 2.0 | Preentrenamiento desde cero, experimento de escalado | Hugging Face, `transformers` con código personalizado |
+| LowOnMind-300k | 296.960 | 512 | Apache 2.0 | Preentrenamiento desde cero, modelo base del experimento | Hugging Face |
+| DynamicMind-Mini | no disponible | no disponible | no disponible | Arquitectura de la que hereda LowOnMind-1M | Hugging Face (DedeProGames) |
+| TinyStories (modelos de referencia) | del orden de 1M a 10M | no disponible | no disponible | Preentrenamiento en corpus sintético simplificado | No disponible en la información proporcionada |
 
-| Modelo | Parametros | Contexto | Vocabulario | Perdida validacion | Perplejidad | Licencia |
-|---|---:|---:|---:|---:|---:|---|
-| LowOnMind-1M | 985.152 | 512 | 1024 | 2,9908 | 19,90 | Apache-2.0 |
-| LowOnMind-300k | 296.960 | 512 | 1024 | 3,2982 | 27,06 | Apache-2.0 |
-
-Otros modelos tiny como TinyLlama (1,1B parametros) o SmolLM (135M-1,7B) no son comparables directamente por su tokenizador, dataset y tamano muy superiores. No se dispone de datos de rendimiento de estos modelos en los mismos benchmarks.
+La comparación con modelos de la literatura como TinyStories no puede cuantificarse porque la información disponible no incluye sus cifras de pérdida ni de benchmarks bajo el mismo protocolo. La única comparación directa y controlada posible es con LowOnMind-300k, que comparte tokenizador, dataset, presupuesto de tokens y schedule.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: disenado exclusivamente para estudiar limites de escalado, no para uso en produccion. No tiene capacidades semanticas ni referenciales coherentes.
-- Alucinacion severa: genera texto fluido pero sin significado real; inventa nombres, fechas y conceptos (ejemplos en la model card: "sculieness", "lockholm", "paradigmar").
-- Contexto muy corto: 512 tokens, insuficiente para tareas que requieran memoria a largo plazo.
-- Solo ingles: no soporta otros idiomas.
-- Sin tool calling ni capacidades de agente: no puede interactuar con APIs ni ejecutar funciones.
-- Rendimiento en benchmarks por debajo del azar en varias categorias: en world_knowledge, quantitative y commonsense obtiene resultados iguales o inferiores al azar, lo que indica ausencia de conocimiento real.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo no es apto para aplicaciones comerciales reales por sus limitaciones.
-- No se proporcionan cuantizaciones oficiales ni formatos GGUF; el unico formato disponible es safetensors en float16.
+- Ausencia total de coherencia semántica y continuidad referencial: el propio autor indica que el significado y la continuidad referencial están ausentes en la salida.
+- Alucinación estructural: el modelo genera morfología inventada de forma sistemática. Aunque la tasa de palabras reales alcanza el 98,0%, los no-palabras restantes son frecuentes y predecibles (`sculieness`, `lockholm`, `paradigmar`, `prefection`).
+- Capacidad downstream no demostrada: la precisión bruta del 28,9% en BananaMind Base Bench 1.1 tiene un intervalo de confianza que incluye el nivel de azar (z = +1,67), y dos categorías (quantitative y commonsense) empeoran respecto al modelo de 300k parámetros.
+- Contexto muy limitado: 512 tokens, sin margen para conversaciones multi-turno, documentos largos ni recuperación aumentada.
+- Monolingüe: entrenado exclusivamente con datos en inglés de fineweb-edu; no hay evidencia de competencia en castellano ni en ningún otro idioma.
+- Sin ajuste por instrucciones ni alineación: es un modelo base, no responde a directrices ni rechaza contenido inapropiado. No debe exponerse a usuarios finales sin capas de moderación externas.
+- Sesgos heredados del corpus: fineweb-edu es un subconjunto filtrado de web en inglés, con los sesgos demográficos, culturales y de dominio propios de esa fuente. No se documenta ninguna evaluación de sesgo.
+- Dependencia de código personalizado: la carga requiere `trust_remote_code=True`, lo que implica ejecutar código del autor en el entorno de inferencia; conviene auditar el módulo antes de usarlo en infraestructura compartida.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero dado el rendimiento del modelo no hay escenario práctico de producción en el que resulte adecuado.
+- Escalado agotado en la dimensión léxica: con la tasa de palabras reales al 98,0% frente a un techo de 98,4%, futuros incrementos de parámetros en esta configuración no pueden mejorar sustancialmente la formación de palabras; las ganancias tendrían que venir de otro eje (datos, contexto, tokenizador).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DedeProGames/LowOnMind-1M
-- Modelo predecesor: https://huggingface.co/DedeProGames/LowOnMind-300k
+- Modelo predecesor LowOnMind-300k: https://huggingface.co/DedeProGames/LowOnMind-300k
+- Arquitectura base DynamicMind-Mini: https://huggingface.co/DedeProGames/DynamicMind-Mini
+- Perfil del autor: https://huggingface.co/DedeProGames
 - Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Benchmark BananaMind Base Bench 1.1: https://huggingface.co/datasets/BananaMind/BananaMind-Base-Bench-1.1
-- Perfil del autor: https://huggingface.co/DedeProGames
-- Modelo base de arquitectura (DynamicMind-Mini): https://huggingface.co/DedeProGames/DynamicMind-Mini

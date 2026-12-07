@@ -2,99 +2,102 @@
 
 ## Resumen
 
-KoASR-Stream-0.6B es un modelo de reconocimiento automático del habla (ASR) en coreano, publicado por el desarrollador minpeter, especializado en transcripción en streaming de baja latencia. Se trata de un ajuste fino (fine-tuning) del checkpoint `nvidia/nemotron-3.5-asr-streaming-0.6b` de NVIDIA, orientado a entornos de producción que requieren transcripción en tiempo real con latencias configurables en tiempo de ejecución.
+KoASR-Stream-0.6B es un modelo de reconocimiento automático del habla (ASR) en coreano, especializado en streaming de baja latencia, desarrollado por el usuario minpeter como parte de la suite KoASR Commercial-Safe Korean ASR Suite. Se trata de un fine-tuning del modelo `nvidia/nemotron-3.5-asr-streaming-0.6b`, una arquitectura Cache-Aware FastConformer con aproximadamente 638 millones de parámetros, orientado a transcripción en tiempo real con puntuación nativa en coreano.
 
-El modelo emplea una arquitectura Cache-Aware FastConformer con aproximadamente 0,6 mil millones de parámetros y soporta tres configuraciones de lookahead o contexto de anticipación: 80 ms, 320 ms y 1120 ms, ajustables mediante el parámetro `att_context_size`. Forma parte de la suite KoASR Commercial-Safe Korean ASR Suite, que el autor presenta como entrenada al 100 % con datos de licencia comercialmente permisiva, sin uso de AI Hub ni de material CC-BY-NC.
+La relevancia del modelo radica en tres aspectos: ofrece latencia configurable en tiempo de ejecución (lookahead de 80 ms, 320 ms o 1120 ms), incorpora puntuación coreana nativa (punto, coma e interrogación) con un salto sustancial en F1 respecto a la versión sin puntuar, y distribuye pesos GGUF Q8_0 listos para ejecutar en CPU mediante transcribe.cpp, voxtype o Hex. Todo ello con datos de entrenamiento declarados como 100% commercial-safe, sin dependencia de AI Hub ni de material CC-BY-NC.
 
-Su relevancia radica en dos factores: por un lado, ofrece una mejora sustancial frente al modelo base de NVIDIA en coreano (por ejemplo, 3.689 % frente a 14.195 % en FLEURS con contexto de 1120 ms bajo el mismo arnés de evaluación), y por otro, su licencia OpenMDW-1.1 permite uso comercial, algo crítico para despliegues empresariales de transcripción en directo.
+El modelo está pensado para aplicaciones de dictado en vivo, subtitulado y asistentes de voz en coreano, donde el compromiso entre latencia y precisión es crítico. La versión actual es `v3.1-punct` (diciembre de 2026) y mantiene los pesos previos sin puntuación accesibles mediante la etiqueta git `v2-r2-nopunct` para rollback.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cache-Aware FastConformer (NeMo) |
-| Parametros totales | aproximadamente 0,6 mil millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (contexto de streaming configurable: 80 ms / 320 ms / 1120 ms de lookahead; `att_context_size` [56,0] / [56,3] / [56,13]) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (ko) |
-| Licencia | OpenMDW-1.1 (heredada del modelo base; no es Apache-2.0) |
-| Formato de pesos | archivo `.nemo` (2,55 GB); requiere `nemo_toolkit[asr]` o cargador NeMo/FastConformer compatible en `transformers` |
+| Arquitectura | Cache-Aware FastConformer (NeMo), encoder con atención cache-aware para streaming |
+| Parametros totales | 637.991.968 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Configurable en streaming: `att_context_size` `[56,13]` (1120 ms), `[56,3]` (320 ms), `[56,0]` (80 ms, sin lookahead) |
+| Tipos de cuantizacion | Q8_0 (GGUF verificado); pesos safetensors en precisión original |
+| Idiomas soportados | Coreano (ko) |
+| Licencia | OpenMDW-1.1 (etiquetada como `other` con `license_name: openmdw-1.1`) |
+| Formato de pesos | safetensors (NeMo) y GGUF (Q8_0 y Q8_0-hex) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Cache-Aware FastConformer de NVIDIA NeMo, un diseño de conformer con atención en caché que permite procesar audio en fragmentos (chunks) manteniendo estado entre ellos, lo que habilita la transcripción en streaming con latencia controlada. El ajuste fino parte del checkpoint `nvidia/nemotron-3.5-asr-streaming-0.6b` y conserva la capacidad de configurar el contexto de anticipación en tiempo de ejecución mediante `att_context_size`.
+El modelo se basa en la arquitectura FastConformer con atención cache-aware, heredada de `nvidia/nemotron-3.5-asr-streaming-0.6b`. Esta variante permite procesar audio de forma incremental manteniendo una caché de estados de atención, lo que habilita streaming real con distintos niveles de lookahead configurables en tiempo de ejecución sin reentrenar. El encoder consta de capas conformes con atención por bloques y el decoder es de tipo CTC/RNNT según la implementación NeMo subyacente.
 
-El entrenamiento se realizó exclusivamente con datos de licencia comercialmente segura: `espnet/yodas2` (CC-BY-3.0), `kresnik/zeroth_korean` (CC-BY-4.0), `google/fleurs` (CC-BY-4.0), Common Voice (CC0-1.0), `PolyAI/minds14` (CC-BY-4.0) y `FBK-MT/Speech-MASSIVE` (CC-BY-4.0), complementados con aumento de datos telefónicos a 8 kHz y ruido. No se especifica en la información disponible el número exacto de horas de audio ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en ASR). La model card menciona una ronda 2 (R2) del checkpoint, con métricas sincronizadas entre `eval_report.json` y `metrics.json` tras corregir un registro de validación obsoleto.
+El fine-tuning hacia coreano se realizó sobre datos declarados como 100% commercial-safe (0% AI Hub, 0% CC-BY-NC). La versión `v3.1-punct` introdujo la puntuación nativa mediante regularización L2-SP congelando 22 de las 24 capas del encoder, lo que permitió añadir puntuación con una deriva mínima de precisión (de 4.948% a 5.059% KoCER en el conjunto Gold de 16 kHz). No se detalla en la información disponible el número exacto de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Transcripción de voz a texto en coreano en modo streaming con latencia configurable (80 ms, 320 ms o 1120 ms de lookahead).
-- Procesamiento por fragmentos con atención en caché, adecuado para audio continuo en directo.
-- Evaluación sobre audio telefónico a 8 kHz (G.711 μ-law), lo que indica robustez ante canales de banda estrecha.
-- Manejo de múltiples dominios de audio: lectura de laboratorio (zeroth), voz abierta (Common Voice), habla multilingüe de FLEURS, dominios de asistente (MASSIVE, MINDS-14).
-- No se documenta soporte de tool calling, agentes, visión, audio de entrada más allá del propio ASR ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al coreano; no se reporta code-switching coreano-inglés en este modelo (el autor lo atribuye a la variante `koasr-1.7b`).
+- Reconocimiento automático del habla en coreano con streaming de baja latencia y lookahead configurable (80 ms, 320 ms, 1120 ms).
+- Puntuación nativa en coreano: punto, coma e interrogación, con F1 de puntuación de hasta 83.99% en FLEURS.
+- Ejecución en CPU mediante GGUF Q8_0 (751 MB) con velocidades de 5x a 10x en tiempo real según el clip.
+- Compatibilidad con transcribe.cpp, voxtype y Hex (incluye variante Q8_0-hex con parche de código de idioma corto).
+- Robustez ante ruido real (Google SVQ) y audio telefónico 8 kHz G.711 μ-law.
+- No se documenta soporte de tool calling, agentes ni multimodalidad; es un modelo puramente ASR.
+- Capacidad monolingüe: solo coreano.
 
 ## Casos de uso
 
-- Subtitulado en directo de retransmisiones: con lookahead de 80 ms o 320 ms, el modelo puede generar subtítulos casi simultáneos al habla, adecuado para eventos, webinars o televisiones en coreano.
-- Atención al cliente telefónica: la evaluación específica sobre audio de 8 kHz (G.711 μ-law) con tasas de error del 6,6-7,3 % lo hace apto para transcribir llamadas en centros de contacto.
-- Asistentes de voz embebidos: el tamaño de 0,6 B y el archivo `.nemo` de 2,55 GB permiten despliegue en infraestructura moderada con `nemo_toolkit`, útil para dictado o comandos por voz.
-- Transcripción de reuniones en tiempo real: aunque el autor recomienda su variante offline `koasr-1.7b` para máxima precisión, este modelo puede emplearse en actas en vivo donde la latencia importa más que la exactitud absoluta.
-- Anotación y búsqueda de archivos de audio: la transcripción por chunks permite indexar contenido hablado para motores de búsqueda o sistemas de compliance.
-- Investigación en ASR coreano: sirve como referencia de ajuste fino comercialmente seguro sobre un modelo base de NVIDIA, con métricas reproducibles sobre el conjunto `TeamUNIVA/ko_asr_benchmarks`.
+- Subtitulado en vivo de reuniones y eventos en coreano: el modo de 320 ms permite generar subtítulos con latencia baja manteniendo una tasa de error de 5.383% en el conjunto Gold de 16 kHz, adecuada para lectura en tiempo real.
+- Dictado por voz en aplicaciones de escritorio: los pesos GGUF Q8_0 ejecutables en CPU (5x-10x tiempo real) permiten integrar dictado coreano sin GPU dedicada, con puntuación automática que mejora la legibilidad del texto generado.
+- Transcripción de llamadas telefónicas: el modelo mantiene 5.934% KoCER en audio telefónico 8 kHz μ-law, lo que lo hace apto para centros de contacto y análisis de calidad de conversaciones.
+- Asistentes de voz embebidos: el modo de 80 ms sin lookahead posibilita respuestas casi instantáneas en dispositivos con recursos limitados, a costa de un ligero aumento del error (5.720% en Gold 16k).
+- Anotación y accesibilidad: generación de transcripciones puntuadas para vídeos y pódcasts coreanos, con la ventaja de que la puntuación nativa reduce el post-procesado necesario.
+- Investigación en ASR de streaming: la licencia OpenMDW-1.1 y los datos commercial-safe permiten usar el modelo como base para experimentos académicos y comerciales sin restricciones de procedencia de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre `TeamUNIVA/ko_asr_benchmarks` (1.395 clips: zeroth 449, common_voice_ko 564, fleurs_ko 382) con métrica `kocer` (caracteres), más prueba telefónica a 8 kHz. Menor es mejor.
+Resultados verificados sobre `TeamUNIVA/ko_asr_benchmarks` (1.395 clips) con métrica KoCER (menor es mejor) y F1 de puntuación FLEURS:
 
-| Modelo y contexto | zeroth | common_voice_ko | fleurs_ko | Media Gold 3 conjuntos | 8 kHz telefono | RTFx (BS=16, A100-80GB) |
-|---|---|---|---|---|---|---|
-| koasr-stream-0.6b R2 (1120 ms, [56,13]) | no disponible | no disponible | no disponible | 4,948 % | 6,587 % | 281,1x |
-| koasr-stream-0.6b R2 (320 ms, [56,3]) | 3,304 % | 10,841 % | 3,689 % | 5,233 % | 6,938 % | 292,7x |
-| koasr-stream-0.6b R2 (80 ms, [56,0]) | 3,531 % | 11,116 % | 3,870 % | 5,455 % | 7,306 % | 300,0x |
-| koasr-stream-0.6b R1 (1120/320/80 ms) | 4,324 / 4,593 / 4,819 % | 11,258 / 11,862 / 12,351 % | 3,710 / 3,942 / 4,208 % | 5,748 / 6,083 / 6,386 % | 7,601 / 8,117 / 8,578 % | 277,2-330,4x |
-| nemotron-3.5-asr-streaming-0.6b base (1120 ms) | 13,702 % | 29,391 % | 14,195 % | 17,606 % | 17,986 % | 292,9x |
-| nemotron-3.5-asr-streaming-0.6b base (80 ms) | 14,525 % | 34,132 % | 15,229 % | 19,436 % | 20,619 % | 330,4x |
-| koasr-1.7b offline (referencia, Apache-2.0) | 1,478 % | 6,525 % | 1,559 % | 2,705 % | 3,884 % | 42-55x |
-| qwen3_asr_1.7b_ko offline (referencia, Apache-2.0) | 1,882 % | 5,806 % | 1,045 % | 2,510 % | 3,940 % | 42-53x |
+| Modelo y contexto | zeroth | common_voice_ko | fleurs_ko | Gold 16k | Gold 8k Tel | SVQ ruido real | F1 punt. (coma%) |
+|---|---|---|---|---|---|---|---|
+| koasr-stream-0.6b v3.1 (1120 ms) | 3.325% | 10.119% | 3.657% | 5.059% | 5.934% | 9.730% | 83.29% (13.35%) |
+| koasr-stream-0.6b v3.1 (320 ms) | 3.542% | 10.884% | 3.812% | 5.383% | 6.316% | 10.753% | 83.99% (13.61%) |
+| koasr-stream-0.6b v3.1 (80 ms) | 3.754% | 11.390% | 4.175% | 5.720% | 6.777% | 12.021% | 82.82% (13.87%) |
+| koasr-stream-0.6b R2 sin puntuar (1120 ms) | 3.230% | 9.962% | 3.558% | 4.948% | 5.733% | 9.903% | 0.91% (0.26%) |
+| nemotron-3.5-asr-streaming-0.6b base (1120 ms) | 13.702% | 29.391% | 14.195% | 17.606% | 17.986% | — | — |
+| nemotron-3.5-asr-streaming-0.6b base (80 ms) | 14.525% | 34.132% | 15.229% | 19.436% | 20.619% | — | — |
+| koasr-1.7b offline (referencia, Apache-2.0) | 1.478% | 6.525% | 1.559% | 2.705% | 3.884% | — | — |
 
-Nota del autor: la cifra oficial de NVIDIA para FLEURS coreano es 7,12 % bajo su propio arnés; la tabla reporta 14,195 % porque el checkpoint base se evaluó con el mismo arnés de streaming y métrica `kocer` que el modelo ajustado, para permitir una comparación conservadora.
+Verificación en CPU con GGUF Q8_0: `voxtype` reporta `load=712 ms / run=528 ms` para un clip de 6,14 s y `load=706 ms / run=373 ms` para uno de 4,85 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el archivo `.nemo` ocupa 2,55 GB, por lo que la inferencia en FP32 requiere del orden de varios GB de VRAM y en FP16 aproximadamente la mitad del peso más memoria de activaciones.
-- GPU de referencia en las evaluaciones: NVIDIA A100-80GB con `batch_size=16`.
-- El autor advierte que el rendimiento en GPU de consumo (TITAN RTX, RTX 3090/4090, T4) será inferior en latencia y throughput a los valores RTFx reportados, que corresponden a procesamiento por lotes.
-- Cabe en GPU de consumo con memoria suficiente (por ejemplo, RTX 3090/4090) para inferencia de un solo flujo, aunque no se publican cifras de latencia BS=1.
-- Opciones de despliegue: `nemo_toolkit[asr]` (Python 3.11+) o cargador NeMo/FastConformer compatible en `transformers`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 281,1x-300,0x RTFx con BS=16 en A100-80GB; latencia de un solo flujo pendiente de publicación en el `eval_report.json` v3.
+- VRAM estimada para inferencia: los pesos Q8_0 ocupan 751 MB; en FP16 el modelo de 638 M parámetros requiere aproximadamente 1,3 GB. En GPU, la VRAM necesaria es modesta (2-4 GB incluyendo buffers de streaming).
+- GPU recomendadas: cualquier GPU moderna es suficiente; RTX 3060/4060 en adelante ofrecen holgura. A100/H100 no son necesarias salvo para despliegues de alta concurrencia.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más, e incluso en CPU pura.
+- Despliegue: transcribe.cpp (v0.5.2 verificado), voxtype, Hex; también es compatible con el ecosistema NeMo para pesos safetensors. No se documenta soporte de vLLM o TGI (no aplica a ASR).
+- Latencia y throughput: 5x-10x tiempo real en CPU con 12 hilos según los clips verificados; en GPU se espera mucho mayor throughput, aunque no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / streaming | Media Gold 3 conjuntos | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto streaming | Gold 16k KoCER | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| koasr-stream-0.6b (este) | ~0,6 B | 80/320/1120 ms lookahead | 4,948-5,455 % | OpenMDW-1.1 | Hugging Face |
-| nemotron-3.5-asr-streaming-0.6b (base) | ~0,6 B | 80/320/1120 ms lookahead | 17,606-19,436 % | OpenMDW-1.1 | Hugging Face (NVIDIA) |
-| koasr-1.7b | ~1,7 B | offline | 2,705 % | Apache-2.0 | Hugging Face |
-| qwen3_asr_1.7b_ko | ~1,7 B | offline | 2,510 % | Apache-2.0 | Hugging Face |
+| koasr-stream-0.6b v3.1 | 638 M | 80/320/1120 ms | 5.059% | OpenMDW-1.1 | HF + GGUF |
+| nemotron-3.5-asr-streaming-0.6b base | 638 M | 80/320/1120 ms | 17.606% | según NVIDIA | HF |
+| koasr-1.7b (offline) | ~1.700 M | no streaming | 2.705% | Apache-2.0 | HF |
+| koasr-0.6b (offline) | ~600 M | no streaming | 3.88% (Gold) | no disponible en la información | HF |
+
+El modelo ofrece un compromiso claro: mejor que su base NVIDIA en streaming (17.606% a 5.059% en Gold 16k), pero por detrás de las variantes offline de mayor tamaño en precisión pura. Su ventaja diferencial es la puntuación nativa y la ejecución en CPU.
 
 ## Limitaciones y advertencias
 
-- Solo soporta coreano; no se documenta code-switching ni otros idiomas.
-- La licencia OpenMDW-1.1 no es Apache-2.0; es necesario revisar el archivo `LICENSE` antes de un despliegue comercial.
-- Las cifras de RTFx corresponden a `batch_size=16` en A100-80GB; el rendimiento en un solo flujo y en GPU de consumo no está publicado.
-- Los desgloses por conjunto para la configuración de 1120 ms no están disponibles todavía (marcados con daga en la model card).
-- Riesgo de alucinación en silencios: el autor atribuye al modelo offline `koasr-1.7b` la propiedad de 0,0 % de alucinación en silencio, sin indicar que este modelo de streaming la tenga.
-- Se corrigió un registro de validación obsoleto en `metrics.json`; conviene verificar que las métricas consultadas correspondan a la ronda 2.
-- No se publican datos de sesgo, robustez ante acentos regionales ni evaluación de dominios fuera de los conjuntos citados.
+- Evaluación de interrogación limitada: el conjunto FLEURS coreano contiene solo una frase interrogativa de referencia, por lo que la métrica de `?` se basa en n=1 y no es representativa.
+- Sesgo hacia el punto declarativo: en finales retóricos el modelo tiende a emitir `.` en lugar de `?`, más conservador de lo deseable.
+- Solo coreano: no soporta code-switching coreano-inglés (para ello el autor recomienda `koasr-1.7b`).
+- Alucinación en silencio: la model card no reporta la tasa de alucinación en silencio de esta variante; la versión offline 1.7B se promociona con 0.0%, pero no se confirma para este modelo.
+- Deriva de precisión por la puntuación: la incorporación de puntuación añade +0.111 puntos porcentuales de KoCER respecto a la versión sin puntuar.
+- Licencia OpenMDW-1.1: aunque se etiqueta como commercial-safe, conviene revisar los términos exactos antes de uso comercial en producción.
+- Dependencia de herramientas específicas: los GGUF verificados están pensados para transcribe.cpp, voxtype y Hex; la variante `-hex` corrige un parche de código de idioma corto necesario en ese ecosistema.
+- Sin datos de benchmarks en tareas distintas de ASR (no aplica a MMLU, HumanEval, etc.).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/minpeter/koasr-stream-0.6b
-- Modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Variante offline 1.7B: https://huggingface.co/minpeter/koasr-1.7b
-- Variante offline 0.6B: https://huggingface.co/minpeter/koasr-0.6b
 - Colección KoASR Commercial-Safe Korean ASR Suite: https://huggingface.co/collections/minpeter/koasr-commercial-safe-korean-asr-suite
-- Conjunto de evaluación: https://huggingface.co/datasets/TeamUNIVA/ko_asr_benchmarks
+- Modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Modelo offline recomendado (mayor precisión): https://huggingface.co/minpeter/koasr-1.7b
+- Modelo offline 0.6b: https://huggingface.co/minpeter/koasr-0.6b
+- Pesos previos sin puntuación (rollback): https://huggingface.co/minpeter/koasr-stream-0.6b/tree/v2-r2-nopunct
+- Dataset de benchmarks: https://huggingface.co/datasets/TeamUNIVA/ko_asr_benchmarks

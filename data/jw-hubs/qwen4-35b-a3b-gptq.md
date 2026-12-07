@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GPTQ es una cuantizacion de 4 bits del modelo multimodal Qwen4-35B-A3B desarrollado por el equipo Qwen (Alibaba). La cuantizacion la firma Vishva007 y se distribuye a traves del repositorio JW-Hubs en Hugging Face. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35B parametros totales y 3B activos por token, disenado para tareas de imagen-texto-a-texto, lo que lo situa en la categoria de modelos multimodales con capacidad de razonamiento y generacion.
+Qwen4-35B-A3B-GPTQ es una cuantizacion W4A16 (pesos de 4 bits, activaciones de 16 bits) del modelo multimodal Qwen4-35B-A3B, publicada por el usuario JW-Hubs. Se ha generado con Intel AutoRound en modo RTN (round-to-nearest, `iters=1`), sin el refinamiento iterativo SignRound, y se distribuye en formato GPTQ compatible con `auto_gptq` (group_size=128, simetrico). El modelo base lo desarrolla el equipo Qwen y combina una arquitectura MoE con atencion dispersa (QSA), atencion lineal Gated DeltaNet, un embedding lexico N-gram de 20B parametros (PLE) y una capa de prediccion multi-token (MTP).
 
-La relevancia de esta version cuantizada radica en que reduce el peso en VRAM hasta permitir su despliegue en una unica GPU con un footprint de pesos de aproximadamente 25,84 GiB, manteniendo precision BF16 en los modulos criticos (encoder visual, atencion lineal Gated DeltaNet, routers de expertos y cabezas de prediccion). Emplea el esquema W4A16 (pesos de 4 bits, activaciones de 16 bits) con formato GPTQ generado mediante Intel AutoRound en modo RTN (Round-To-Nearest) sin iteraciones de refinamiento SignRound.
+El objetivo de esta publicacion es reducir el peso en VRAM de un modelo de 35B totales y 3B activos por token para hacerlo desplegable en una sola GPU, manteniendo en BF16 los componentes sensibles a la precision (encoder visual, atencion lineal, routers y expertos compartidos, indexadores QSA, embedding PLE y cabecera MTP). El resultado son unos 25,84 GiB de pesos y memoria no-torch en GPU, con la tabla N-gram PLE fijada en RAM del host.
 
-El modelo incorpora innovaciones arquitectonicas poco habituales: atencion dispersa Qwen Sparse Attention (QSA), capas de atencion lineal Gated DeltaNet, embeddings lexicos parametrizados (PLE) con una tabla N-gram de 10 millones de entradas, y una capa de prediccion multi-token (MTP) para decodificacion especulativa. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+Es relevante porque el modelo base es multimodal (image-text-to-text) y soporta razonamiento con modo thinking configurable, tool calling y decodificacion especulativa MTP. La contrapartida es que exige una build especifica de vLLM (`vllm/vllm-openai:qwen4`) que incluya la integracion Qwen4 MoE + QSA + PLE; las versiones estables no soportan aun `Qwen4MoeForConditionalGeneration`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con Qwen Sparse Attention (QSA), Gated DeltaNet linear attention, PLE y MTP |
-| Parametros totales | 27.873.163.155 (segun safetensors); 35B declarados en la model card (incluye 20B de embeddings N-gram PLE y 2B de capa MTP) |
+| Arquitectura | Transformer MoE hibrido con atencion dispersa QSA, atencion lineal Gated DeltaNet, embedding lexico N-gram (PLE) y capa MTP |
+| Parametros totales | 35B nominales (27.873.163.155 en safetensors del repo cuantizado); incluye 20B de embedding PLE y 2B de capa MTP segun la model card |
 | Parametros activos | 3B por token |
-| Longitud de contexto | 32K configurado en el ejemplo de despliegue (maximo nativo no disponible) |
-| Tipos de cuantizacion | W4A16 (4 bits pesos, 16 bits activaciones), group_size=128, simetrica, formato GPTQ/AutoGPTQ |
+| Longitud de contexto | 32K verificados en la configuracion de servicio indicada (`--max-model-len 32k`); maximo nativo no disponible |
+| Tipos de cuantizacion | W4A16 GPTQ (RTN, group_size=128, sym=True); componentes criticos en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout auto_gptq), compatible con vLLM |
+| Formato de pesos | safetensors con layout `auto_gptq`; libreria transformers; tags vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas de expertos enrutados (256 expertos por capa) y 10 capas de Qwen Sparse Attention. Incorpora ademas capas de atencion lineal Gated DeltaNet, un encoder visual para entrada de imagenes, conexiones hiperbolicas con restriccion de variedad (Manifold-Constrained Hyper-Connections) e indexadores de atencion dispersa. La capa PLE (Parameterized Lexical Embedding) anade una tabla N-gram de 10 millones de entradas que en el despliegue con vLLM se fija en RAM del host, y la capa MTP actua como cabeza de borrador para decodificacion especulativa.
+El modelo base es un transformer de mezcla de expertos con 40 capas MoE y 256 expertos enrutados por capa (`gate_proj`, `up_proj`, `down_proj`), de los cuales se activan 3B parametros por token. Incorpora 10 capas de Qwen Sparse Attention (QSA) con indexadores propios, capas de atencion lineal Gated DeltaNet, conexiones hiperbolicas con restriccion de variedad (Manifold-Constrained Hyper-Connections), un embedding lexico parametrizado de 10M entradas N-gram (PLE) y una cabecera de prediccion multi-token (MTP) para decodificacion especulativa. Dispone ademas de un encoder visual, lo que habilita la entrada image-text-to-text.
 
-La cuantizacion se realizo con Intel AutoRound 0.18.0.dev355 en modo RTN con `iters=1`, sin el refinamiento iterativo SignRound. Se cuantizaron 30.760 de las 31.434 capas lineales: todos los expertos enrutados de las 40 capas MoE y las proyecciones q/k/v/o de las 10 capas QSA. Se preservaron en BF16 el encoder visual, las capas de atencion lineal, los expertos compartidos y routers, las conexiones hiperbolicas, los indexadores QSA, la capa PLE, la cabeza MTP y el `lm_head`. La calibracion uso NeelNanda/pile-10k con 256 muestras y longitud de secuencia 2048. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si se aplico RLHF o DPO.
+Esta publicacion no entrena el modelo: solo cuantiza. El proceso usa Intel AutoRound `0.18.0.dev355` con `iters=1` (RTN puro), calibrado sobre `NeelNanda/pile-10k` con 256 muestras de 2048 tokens. Se cuantizan 30.760 de las 31.434 capas lineales: todos los expertos enrutados de las 40 capas MoE y las proyecciones q/k/v/o de las 10 capas QSA. Se preservan en BF16 el encoder visual, las capas `linear_attn.*`, los expertos compartidos y routers, las hyper-connections, los indexadores QSA, el embedding PLE y la cabecera MTP junto con `lm_head`. No se documentan datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento configurable (`reasoning_effort`: xhigh, high, low, off).
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text) mediante encoder visual.
-- Generacion de codigo, matematicas y tareas de razonamiento complejo.
-- Tool calling y function calling nativo, con parser `qwen4` en vLLM y soporte de `--enable-auto-tool-choice`.
-- Capacidades de agente con razonamiento multi-paso y preservacion de contexto de pensamiento (`preserve_thinking`).
-- Decodificacion especulativa mediante capa MTP con 3 tokens especulativos y aceptacion media verificada de 2,39 a 2,85 tokens por paso.
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Etiquetas think para separar razonamiento de respuesta final en la API.
+- Generacion de texto y razonamiento con modo thinking configurable mediante `reasoning_effort` (`xhigh`, `high`, `low`, `off`) y preservacion del bloque de razonamiento con `preserve_thinking`.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): el encoder visual se mantiene en BF16.
+- Tool calling y function calling, con parser dedicado (`--tool-call-parser qwen4`) y eleccion automatica de herramienta en vLLM.
+- Razonamiento multi-paso y uso en agentes, apoyado por el parser de razonamiento (`--reasoning-parser qwen4`).
+- Decodificacion especulativa con la cabecera MTP integrada (hasta 3 tokens especulativos por paso).
+- Generacion de codigo: la model card incluye ejemplos de funciones Python (fusion de listas enlazadas ordenadas).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede procesar capturas de pantalla, facturas o imagenes enviadas por el usuario junto con texto, manteniendo conversaciones multi-turno gracias a la ventana de 32K tokens y a la cache KV en fp8 que permite 57,60x de concurrencia a esa longitud.
-- Generacion de codigo en produccion: con tool calling nativo y parser `qwen4`, puede integrarse en pipelines de CI/CD para autocompletar, revisar y corregir codigo, con decodificacion especulativa que alcanza 300-400 tok/s en single-stream en RTX PRO 600.
-- Analisis de documentos con imagenes: extraccion de informacion de PDFs escaneados, graficos y tablas combinando el encoder visual con el razonamiento del modelo.
-- Agentes autonomos multi-paso: el modo de pensamiento configurable y la preservacion de contexto permiten construir agentes que planifican, ejecutan herramientas y verifican resultados en cadena.
-- Asistencia tecnica especializada: razonamiento sobre documentacion tecnica extensa gracias a la ventana de 32K y a la atencion dispersa QSA, que reduce el coste computacional en secuencias largas.
-- Despliegue en infraestructura limitada: al caber en una sola GPU con 25,84 GiB de pesos y 5,29 GiB de activaciones pico, es viable en entornos con una unica GPU de 48 GB o superior, sin necesidad de cluster.
-- Prototipado de aplicaciones multimodales: la licencia Apache 2.0 y la compatibilidad con la API OpenAI de vLLM facilitan la integracion en entornos de desarrollo sin coste de licencia.
+- Asistencia de codigo en produccion: el modelo puede generar y completar funciones en Python y otros lenguajes, integrarse en pipelines de CI/CD mediante la API OpenAI-compatible de vLLM y usar tool calling para consultar repositorios o ejecutar tests.
+- Agentes autonomos multi-paso: con `reasoning_effort` alto y parser de razonamiento, encaja en orquestadores que requieren planificacion, llamadas a herramientas y verificacion de resultados dentro de una ventana de 32K tokens.
+- Analisis de documentos con imagenes: al ser image-text-to-text, puede extraer informacion de capturas, diagramas o formularios combinando el encoder visual con el razonamiento textual.
+- Atencion al cliente automatizada: la ventana de 32K y el KV cache en fp8 (1.843.200 tokens, 57,60x de concurrencia a 32K) permiten conversaciones multi-turno con historial largo en un unico servidor.
+- Generacion aumentada por recuperacion (RAG): el contexto de 32K admite insertar varios fragmentos recuperados; el modo no-thinking con `temperature=0.7` reduce latencia en respuestas extractivas.
+- Despliegue en infraestructura de una sola GPU: con ~25,84 GiB de pesos en GPU y PLE en RAM del host, es viable en GPUs profesionales de 48-96 GB para servir endpoints compatibles con OpenAI.
+- Prototipado de investigacion en multimodalidad: la licencia Apache 2.0 y el formato transformers permiten experimentar con el modelo cuantizado sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son de serving:
 
-Los unicos datos de rendimiento proporcionados son de despliegue: en RTX PRO 600 con `num_speculative_tokens=3`, la aceptacion media es de 2,39 a 2,85 tokens por paso y la generacion single-stream alcanza 300-400 tok/s. La cache KV en fp8 permite 1.843.200 tokens de capacidad (57,60x concurrencia a 32K de contexto) con 54,24 GiB disponibles.
+| Metrica | Valor |
+|---|---|
+| Pesos + memoria no-torch en GPU | 25,84 GiB |
+| Memoria pico de activaciones + CUDA graphs | 5,29 GiB (3,41 + 1,88) |
+| KV cache disponible (fp8) | 54,24 GiB (1.843.200 tokens, 57,60x concurrencia a 32K) |
+| Longitud media de aceptacion MTP | 2,39 - 2,85 tokens por paso |
+| Throughput en un solo stream (RTX PRO 600) | ~300 - 400 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 25,84 GiB de pesos y memoria no-torch en GPU, mas 5,29 GiB de activaciones pico y CUDA graphs (3,41 GiB de activacion + 1,88 GiB de CUDA graphs). Total aproximado: 31,13 GiB en GPU, con la tabla PLE N-gram fijada en RAM del host.
-- GPU recomendadas: RTX PRO 600 (verificada en la model card), A100 80GB, H100 80GB. Cualquier GPU con al menos 32-48 GiB de VRAM.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) el margen es muy ajustado y probablemente insuficiente con la configuracion de 32K; se requiere reducir `max-model-len` o `gpu-memory-utilization`. En GPUs de 48 GB (RTX 6000 Ada, L40S) es viable.
-- Opciones de despliegue: vLLM exclusivamente, mediante la imagen Docker `vllm/vllm-openai:qwen4` o un build que incluya el soporte de Qwen4 MoE + QSA + PLE. Las versiones estables de vLLM no incluyen `Qwen4MoeForConditionalGeneration` ni `Qwen4Exp`. Requiere `--dtype bfloat16` obligatoriamente.
-- Latencia y throughput: 300-400 tok/s single-stream en RTX PRO 600 con decodificacion especulativa MTP activada.
+- VRAM estimada: ~25,84 GiB de pesos en GPU mas ~5,29 GiB de activaciones y CUDA graphs; el embedding PLE (10M entradas N-gram) se fija en RAM del host, por lo que se necesita RAM de sistema suficiente para alojarlo.
+- GPU recomendadas: RTX PRO 600 (verificada por el autor para las cifras de throughput), A100 80 GB, H100 80 GB y GPUs profesionales con 48 GB o mas para dejar margen al KV cache.
+- GPU de consumo: no cabe en GPUs de 24 GB (RTX 4090) con la configuracion documentada; el peso en GPU ya supera los 25 GiB.
+- Despliegue: exclusivamente vLLM con la imagen `vllm/vllm-openai:qwen4` (build con soporte Qwen4 MoE + QSA + PLE). Requiere `--dtype bfloat16`, `--trust-remote-code`, `--kv-cache-dtype fp8`, `--attention-config.indexer_kv_dtype fp8` y `--speculative-config` con metodo `mtp`.
+- Latencia y throughput: ~300-400 tok/s en un solo stream con MTP de 3 tokens especulativos y aceptacion media de 2,39-2,85 tokens por paso (medido en RTX PRO 600). Throughput agregado no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-GPTQ (este) | 27,87B (safetensors) / 35B declarados | 3B | 32K configurado | Apache 2.0 | safetensors GPTQ W4A16 |
-| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | safetensors BF16 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-GPTQ (esta ficha) | 35B (27,87B en safetensors) | 3B | 32K verificado | W4A16 GPTQ RTN | Apache 2.0 | HF, requiere vLLM `qwen4` |
+| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | BF16 | Apache 2.0 | HF |
+| Alternativas de ~30-35B MoE con 3B activos | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre otros modelos comparables de la misma familia o categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion RTN con `iters=1` es la variante mas agresiva y rapida de AutoRound; no aplica el refinamiento SignRound, por lo que la perdida de calidad respecto al modelo BF16 puede ser mayor que en cuantizaciones con multiples iteraciones.
-- Requiere una build especifica de vLLM (`vllm/vllm-openai:qwen4`); las versiones estables no soportan la arquitectura Qwen4 MoE + QSA + PLE. Esto limita el despliegue a entornos Docker controlados.
-- `--dtype bfloat16` es obligatorio: el kernel QSA lanza `NotImplementedError` si se carga en float16.
-- La tabla PLE N-gram de 10 millones de entradas se fija en RAM del host, lo que anade un requisito de memoria del sistema no contabilizado en la VRAM.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion en la informacion disponible.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingue.
-- Aunque la licencia es Apache 2.0, el uso comercial del modelo cuantizado hereda las condiciones del modelo base; conviene verificar la model card de Qwen/Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que la cuantizacion no ha sido validada por la comunidad.
-- El autor de la cuantizacion (Vishva007) difiere del autor del repositorio (JW-Hubs), lo que puede generar confusion sobre el mantenimiento y soporte.
+- Compatibilidad restringida: las versiones estables de vLLM no soportan `Qwen4MoeForConditionalGeneration` ni `Qwen4Exp`; es obligatorio usar la imagen `vllm/vllm-openai:qwen4` o una build equivalente.
+- Requiere `--dtype bfloat16` de forma estricta: el kernel QSA lanza `NotImplementedError` si se carga en float16.
+- La cuantizacion es RTN pura (`iters=1`) sin refinamiento SignRound, lo que puede degradar mas la calidad que una cuantizacion GPTQ con optimizacion iterativa; no se publican evaluaciones de la perdida de calidad.
+- Riesgo de alucinacion inherente al modelo base; no se documentan tasas ni evaluaciones de fidelidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingue.
+- El contexto maximo nativo no se documenta; las cifras de 32K corresponden a la configuracion de servicio verificada, no al limite del modelo.
+- El embedding PLE se descarga en RAM del host: un servidor con poca RAM puede degradar el rendimiento o impedir el arranque.
+- Licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento del modelo cuantizado en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/JW-Hubs/Qwen4-35B-A3B-GPTQ
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Intel AutoRound: https://github.com/intel/auto-round
-- Paper de AutoRound (SignRound): https://arxiv.org/abs/2309.05516
+- Paper de AutoRound (arXiv:2309.05516): https://arxiv.org/abs/2309.05516
 - Dataset de calibracion: https://huggingface.co/datasets/NeelNanda/pile-10k
-- Imagen Docker vLLM para Qwen4: `vllm/vllm-openai:qwen4`

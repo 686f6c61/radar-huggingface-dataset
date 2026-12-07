@@ -5,7 +5,7 @@
   "author": "Solstice-AI",
   "url": "https://huggingface.co/Solstice-AI/Qwen3.8-27B-TTURBO-Cold-Fusion-709-L-Uncensored-mlx-oQ4e",
   "created_at": "2026-09-11T06:12:42.000Z",
-  "updated_at": "2026-12-06T06:58:32.000Z",
+  "updated_at": "2026-10-15T02:55:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -55,7 +55,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 177,
+  "downloads_30d": 169,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",

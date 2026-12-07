@@ -2,91 +2,85 @@
 
 ## Resumen
 
-CCORE-Web-Coder-4B-oQ2h es una versión cuantizada del modelo CCORE-Web-Coder-4B, publicada por el usuario dima1810 en Hugging Face. Se trata de un checkpoint en formato MLX (Apple Silicon) generado con la herramienta oQ (oMLX v0.8.2) mediante cuantización de precisión mixta, que combina capas en 3 bits afines con grupos de 64, capas en BF16 y tensores en U32. El resultado es un checkpoint de 1.317 millones de parámetros lógicos almacenados en 2.329 GB.
+CCORE-Web-Coder-4B-oQ2h es una cuantización experimental del modelo ccore/CCORE-Web-Coder-4B, publicada por el usuario dima1810 en Hugging Face. El checkpoint emplea la herramienta oQ (oMLX v0.8.2) para aplicar cuantización de precisión mixta sobre el modelo base, con el objetivo declarado de explorar hasta qué punto se puede comprimir el modelo sin atender a la pérdida de calidad. El propio autor advierte explícitamente en la model card que no debe utilizarse en producción.
 
-El modelo subyacente emplea la arquitectura `qwen3_5`, lo que indica una base derivada de la familia Qwen 3.5, y el sufijo "Web-Coder" sugiere un ajuste orientado a generación de código para entornos web. Sin embargo, la model card publicada no incluye información sobre el proceso de entrenamiento, los datos utilizados ni los benchmarks, por lo que gran parte de las especificaciones habituales no están disponibles.
+El modelo está etiquetado con la arquitectura qwen3_5 y la librería mlx, lo que lo orienta al ecosistema de Apple Silicon (MLX). Según los datos de safetensors, el checkpoint contiene 1.316.672.512 parámetros totales, muy por debajo de los 4B que sugiere el nombre del modelo base, y el repositorio ocupa 2,3 GB. La distribución de bits revela una mezcla poco convencional: un 48,3% de los pesos en 3 bits afines con grupo 64, un 25,6% en BF16 y un 26,2% en U32, resultando en una media efectiva de 14,151 bits por peso.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de cuantización para inferencia local en hardware Apple, con cero descargas y cero likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria. Debe evaluarse con cautela antes de cualquier uso en producción.
+La relevancia de esta ficha es limitada y fundamentalmente documental: se trata de un experimento de cuantización agresiva, no de un modelo destinado a uso real. No se dispone de información sobre licencia, idiomas, pipeline ni benchmarks, y el autor desaconseja su empleo. Se documenta aquí como referencia técnica del proceso de cuantización oQ sobre arquitecturas Qwen 3.5 con componente de visión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (según tag de Hugging Face; detalles no disponibles) |
-| Parametros totales | 1.316.672.512 (1.317B lógicos) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | qwen3_5 (transformer, según etiqueta del repo) |
+| Parametros totales | 1.316.672.512 (1,317B según safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precisión mixta oQ: affine 3-bit grupo 64 (48,281% de los pesos), BF16 (25,557%), U32 (26,162%); media efectiva 14,151 bits/peso |
+| Tipos de cuantizacion | Precisión mixta oQ (oMLX v0.8.2): affine 3-bit grupo 64, BF16 y U32; media efectiva 14,151 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (librería mlx) |
-| Tamano del repo | 2,3 GB (2.329 GB / 2.169 GiB de pesos) |
-| Desglose de almacenamiento | Lenguaje: 0,983B pesos / 1,662 GB; Visión: 0,334B pesos / 0,667 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible solo permite afirmar que el modelo base pertenece a la arquitectura `qwen3_5`, según el tag declarado en el repositorio. No se especifica el número de capas, la dimensión del modelo, el mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa. El desglose de pesos revela dos componentes claramente diferenciados: un modelo de lenguaje de 0,983B parámetros lógicos y un módulo de visión de 0,334B parámetros lógicos, lo que confirma que el modelo base es multimodal.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta qwen3_5, que sugiere una variante de la familia Qwen 3.5. El desglose de almacenamiento indica la presencia de dos componentes: un modelo de lenguaje con 0,983B de pesos lógicos (1,662 GB) y un módulo de visión con 0,334B de pesos lógicos (0,667 GB). Esto confirma que el modelo base es multimodal, con capacidad de procesamiento de imágenes, aunque no se especifican detalles del encoder visual ni del mecanismo de fusión.
 
-El proceso de cuantización sí está documentado: se aplicó oQ (oMLX v0.8.2), una técnica de precisión mixta que asigna distintos formatos según la sensibilidad de cada tensor. Casi la mitad de los pesos lógicos (48,281%) se almacenan en affine 3-bit con grupo de 64, mientras que un 25,557% se mantiene en BF16 y un 26,162% en U32. Esta distribución explica que la media efectiva sea de 14,151 bits por peso, muy por encima de una cuantización uniforme de 4 bits, lo que sugiere que el autor preservó en alta precisión los componentes considerados críticos (probablemente embeddings, normas y cabezas de salida). No hay información sobre el dataset de entrenamiento, el número de tokens, ni sobre si se aplicaron técnicas de RLHF o DPO.
+No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. El proceso de cuantización sí está documentado: oQ aplica precisión mixta asignando 3 bits afines (grupo 64) al 48,281% de los pesos lógicos, BF16 al 25,557% y U32 al 26,162%. Esta distribución heterogénea, con una fracción notable en 32 bits, explica la media de 14,151 bits/peso y el tamaño final de 2,329 GB.
 
 ## Capacidades
 
-- Generación de texto y código: el sufijo "Web-Coder" apunta a un ajuste para programación orientada a desarrollo web, aunque no se detalla el alcance exacto.
-- Procesamiento de visión: el checkpoint incluye un módulo de visión de 0,334B parámetros, por lo que el modelo base es multimodal imagen-texto.
-- Razonamiento y matemáticas: no disponible, no se documenta ninguna capacidad específica.
+- Generación de texto y código: el nombre del modelo base (Web-Coder) sugiere especialización en generación de código orientado a desarrollo web, aunque no se aportan detalles concretos.
+- Procesamiento de visión: el desglose de pesos confirma un componente visual de 0,334B de parámetros, lo que implica capacidad de entrada de imágenes.
+- Razonamiento multi-paso: no disponible en la información proporcionada.
 - Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible, no se declaran idiomas.
+- Soporte de agentes: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados).
 - Modo thinking: no disponible.
-- Audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: al estar en formato MLX, el modelo está pensado para ejecutarse mediante el framework MLX de Apple, aprovechando la memoria unificada de los chips M-series. Su tamaño de 2,3 GB permite cargarlo en equipos con 8 GB o 16 GB de RAM unificada.
-- Asistencia de código en editor local: si el ajuste "Web-Coder" cumple lo que su nombre sugiere, podría emplearse para autocompletado y generación de fragmentos de código en HTML, CSS y JavaScript dentro de entornos de desarrollo integrados que consuman modelos locales.
-- Prototipado de aplicaciones multimodales en local: la presencia del módulo de visión permitiría experimentar con tareas de imagen a texto o de comprensión de capturas de pantalla, útil para maquetas de herramientas de accesibilidad o análisis de interfaces.
-- Evaluación de técnicas de cuantización: el checkpoint es un caso de estudio útil para investigadores que quieran medir el impacto de la precisión mixta oQ (3-bit, BF16 y U32 combinados) frente a cuantizaciones uniformes en un modelo multimodal pequeño.
-- Pruebas de pipelines MLX: sirve como artefacto de prueba para validar flujos de carga, tokenización e inferencia en MLX antes de invertir en modelos de mayor tamaño.
-- Educación y demostraciones: con 1,3B parámetros y 2,3 GB de almacenamiento, es manejable para talleres o clases donde se explique cuantización y despliegue local sin requerir infraestructura de GPU.
+- Evaluación de técnicas de cuantización: el checkpoint sirve como referencia para estudiar el comportamiento de oQ con precisión mixta extrema y comparar la degradación de calidad frente al modelo base sin cuantizar.
+- Investigación sobre límites de compresión: permite analizar cómo afecta una media de 14,151 bits/peso con una fracción significativa en 3 bits a tareas de generación de código.
+- Pruebas en Apple Silicon con MLX: al estar empaquetado para la librería mlx, puede ejecutarse en entornos macOS con chip Apple para validar pipelines de inferencia local.
+- Docencia y divulgación: útil como ejemplo didáctico de distribución de bits por componente (lenguaje frente a visión) en modelos multimodales cuantizados.
+- Benchmarking de herramientas de cuantización: comparar oQ frente a otras alternativas (GGUF, AWQ, GPTQ) en términos de tamaño final y fidelidad.
+- Reproducción de experimentos: sirve para replicar el proceso de cuantización documentado y verificar las cifras de almacenamiento publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: al menos 2,5-3 GB libres para cargar los pesos (2,169 GiB) más el overhead del runtime MLX y la caché KV; se recomienda un mínimo de 8 GB de memoria unificada.
-- GPU recomendadas: el formato MLX está diseñado para Apple Silicon (series M1, M2, M3, M4); no es directamente compatible con CUDA sin conversión.
-- Compatibilidad con GPU de consumo: cabe holgadamente en cualquier Mac con 8 GB o más de memoria unificada. En GPUs NVIDIA no es utilizable tal cual, ya que la librería declarada es `mlx`.
-- Opciones de despliegue: MLX (librería nativa), `mlx-lm` para el componente de lenguaje y el runtime oMLX referenciado por el autor. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible, no se publican mediciones.
+- VRAM estimada para inferencia: aproximadamente 2,3 GB de almacenamiento de pesos; el consumo real en memoria unificada dependerá del runtime MLX y de la longitud de contexto.
+- GPU recomendadas: el formato mlx está orientado a Apple Silicon (series M1, M2, M3, M4); no se documenta soporte para GPU NVIDIA.
+- Cabe en GPU de consumo: sí, por tamaño, en equipos Apple Silicon con memoria unificada suficiente; no se especifican requisitos mínimos.
+- Opciones de despliegue: MLX (librería declarada); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CCORE-Web-Coder-4B-oQ2h | 1,317B lógicos | no disponible | safetensors MLX (oQ mixto) | no disponible | Cuantización mixta 14,151 bits/peso; multimodal (lenguaje + visión) |
-| Qwen2.5-Coder-1.5B | 1,5B | 32.768 tokens (versión base) | safetensors, GGUF | Apache 2.0 (versión oficial) | Referencia de código pequeño; solo texto |
-| Qwen2-VL-2B | 2,2B | 32.768 tokens (versión base) | safetensors | Apache 2.0 (versión oficial) | Multimodal imagen-texto de tamaño comparable |
-| SmolVLM-2B | 2,25B | 8.192 tokens (versión base) | safetensors | Apache 2.0 (versión oficial) | Multimodal ligero para hardware de consumo |
+| CCORE-Web-Coder-4B-oQ2h | 1,317B (checkpoint) | no disponible | oQ mixta (14,151 bits/peso) | no disponible | Hugging Face (62 descargas) |
+| ccore/CCORE-Web-Coder-4B (base) | no disponible | no disponible | sin cuantizar | no disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación es aproximada: no se dispone de datos de rendimiento del modelo evaluado, y las alternativas se incluyen por similitud de tamaño y categoría, no por equivalencia verificada.
+No se dispone de información suficiente sobre modelos comparables de la misma categoría (coder multimodal de ~4B) para establecer una comparativa rigurosa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explícita no puede asumirse permiso para uso comercial; es imprescindible contactar con el autor o consultar el modelo base antes de desplegarlo en producción.
-- Cero validación comunitaria: el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el mismo día, lo que indica ausencia de revisión por terceros.
-- Model card incompleta: no se documentan datos de entrenamiento, idiomas, contexto, benchmarks ni sesgos conocidos.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; sin evaluaciones publicadas no puede acotarse su magnitud.
-- Cuantización agresiva: un 48,281% de los pesos lógicos en 3 bits puede degradar tareas sensibles a la precisión numérica, como matemáticas o generación de código complejo.
-- Dependencia de plataforma: el formato MLX limita su uso a hardware Apple Silicon; no es portable a CUDA sin reconversión.
-- Ambigüedad de nomenclatura: el nombre indica "4B" pero el recuento real de safetensors es de 1,317B parámetros lógicos; conviene verificar el modelo base antes de asumir capacidades.
-- Sin información sobre restricciones de contexto o idioma: no puede garantizarse un comportamiento correcto fuera del inglés o en conversaciones de contexto largo.
+- El autor desaconseja explícitamente su uso: la model card indica "You should really not use this" y lo describe como un experimento sin atención a la pérdida de calidad.
+- La cuantización agresiva (48,281% de pesos en 3 bits) implica una degradación de calidad no medida ni documentada.
+- No se declara licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse la licencia del modelo base ccore/CCORE-Web-Coder-4B.
+- No se especifican idiomas soportados, por lo que no puede garantizarse un comportamiento adecuado en castellano.
+- El número de parámetros del checkpoint (1,317B) no coincide con el "4B" del nombre del modelo base, lo que sugiere que la cuantización pudo alterar la representación o que el nombre comercial no refleja el tamaño real.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- El formato mlx limita el despliegue a entornos Apple Silicon; no hay soporte documentado para CUDA.
+- Solo 62 descargas y 0 likes: escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/dima1810/CCORE-Web-Coder-4B-oQ2h
+- Modelo base: https://huggingface.co/ccore/CCORE-Web-Coder-4B
 - Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
-- Framework MLX de Apple: no disponible en la información proporcionada
-- Modelo base CCORE-Web-Coder-4B: no disponible en la información proporcionada
-- Paper o documentación técnica: no disponible en la información proporcionada

@@ -60,31 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "patronus-studio/orca-sonar-document-classifier · Hugging Face",
-      "url": "https://huggingface.co/patronus-studio/orca-sonar-document-classifier",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "README.md · patronus-studio/orca-sonar-document-classifier at main",
-      "url": "https://huggingface.co/patronus-studio/orca-sonar-document-classifier/blob/main/README.md",
-      "snippet": "Multilingual Document Topic Classifier for Real-World AI Security & DLP Orca-Sonar is a Multilingual ModernBERT-based (mmBERT) classifier that assigns a document/text to one of 7 topic classes. It is part of the Patronus Protect security stack and is designed for topic-/risk-routing of incoming texts (e.g. before they reach an LLM, a DLP gate, or a storage tier)."
-    },
-    {
-      "title": "Orca-Sonar: Our Multilingual Document Classifier for AI Security",
-      "url": "https://patronus.studio/posts/orca-sonar-our-multilingual-document-classifier-for-ai-security",
-      "snippet": "We&#x27;re releasing Orca-Sonar, a fast, multilingual model (German + English) that sorts text into 7 topic classes. It&#x27;s part of the Patronus Protect stack and routes incoming content by topic and sensitivity before it reaches an LLM, a DLP gate, or a storage tier."
-    },
-    {
-      "title": "Our AI-Security Model Zoo Is Now Open Source - patronus.studio",
-      "url": "https://patronus.studio/de/posts/our-ai-security-model-zoo-is-now-open-source",
-      "snippet": "Orca Sonar classifies documents before they reach a context window or leave the device. Lion Warden consolidates all seven tasks into one model with a shared encoder and seven heads, trained with masked losses on partially labeled data."
-    },
-    {
-      "title": "Our AI-Security Model Zoo Is Now Open Source - Medium",
-      "url": "https://medium.com/@PatronusProtect/our-ai-security-model-zoo-is-now-open-source-41654d5d7dc6",
-      "snippet": "Orca Sonar&#x27;s training data deliberately mixes these forms so the model classifies what a text is about, not what it looks like. → orca-sonar-document-classifier"
-    }
-  ]
+  "sources": []
 }

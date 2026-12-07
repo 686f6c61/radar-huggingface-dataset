@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Granite Docling V2 2B LLM-Compressor es una versión cuantizada a 4 bits del modelo multimodal `ibm-granite/granite-docling-v2-2b` de IBM, publicada por el usuario Vishva007. Se trata de un modelo de imagen-a-texto especializado en el análisis y conversión de documentos: reconocimiento óptico de caracteres (OCR), detección de maquetación, reconocimiento de tablas y de fórmulas matemáticas. El modelo base cuenta con 2.201.851.376 parámetros y una arquitectura de tipo vision-language model (VLM) con un codificador visual de 27 capas y 24 bloques de decodificador de lenguaje.
+Granite Docling V2 2B es un modelo de visión-lenguaje (VLM) especializado en el análisis y conversión de documentos, desarrollado originalmente por IBM Research bajo el paraguas de la familia Granite. Resuelve el problema de la digitalización estructurada de documentos: dado el render de una página, produce una representación en DocLang (un dialecto XML con etiquetas estructurales y coordenadas de bounding-box) que puede deserializarse a Markdown, HTML o JSON. Es relevante porque combina OCR, análisis de layout, reconocimiento de tablas y de fórmulas en un único modelo de 2.200 millones de parámetros, con un contexto de 16.384 tokens y decodificación especulativa MTP.
 
-La relevancia de esta variante reside en su receta de cuantización selectiva: solo se cuantizan a 4 bits los 24 bloques del decodificador de lenguaje (96 capas lineales), mientras que el torreón visual, el conector, los embeddings, el `lm_head` y las tres capas MTP (Multi-Token Prediction) de decodificación especulativa se conservan en BF16. Esto permite reducir la huella de memoria hasta aproximadamente 2,67 GiB en vLLM sin degradar la precisión en OCR, bounding boxes o estructura de tablas, lo que la hace apta para despliegues en GPUs de consumo.
+La ficha que nos ocupa corresponde a una **variante cuantizada** publicada por el usuario Vishva007 (atribuida en la model card a OpenTensorLab): una compresión W4A16 de los bloques del decodificador de lenguaje del modelo base `ibm-granite/granite-docling-v2-2b`, manteniendo en BF16 la torre de visión, el conector, las embeddings, el `lm_head` y las capas de borrador MTP. El objetivo es reducir la huella de memoria de ~5,4 GB en BF16 a ~2,7 GB en INT4 sin degradar la precisión de OCR ni de las coordenadas espaciales.
 
-El modelo se distribuye con licencia Apache 2.0, soporta 12 idiomas (inglés, chino, japonés, coreano, árabe, alemán, español, francés, italiano, neerlandés, polaco y portugués) y emplea el formato de salida DocLang, un lenguaje estructurado con etiquetas especiales para bounding boxes de 512×512, lo que permite reconstruir documentos completos desde una imagen de página.
+La relevancia actual radica en que permite desplegar un VLM de parsing documental en GPUs de consumo con vLLM, manteniendo decodificación especulativa funcional. La licencia Apache 2.0 del modelo base facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (VLM) con codificador visual de 27 capas, conector y decodificador de lenguaje de 24 bloques; incluye 3 capas MTP de decodificación especulativa |
-| Parámetros totales | 2.201.851.376 (2,68B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 16.384 tokens (configurado en vLLM con `--max-model-len 16384`) |
-| Tipos de cuantización | W4A16 (INT4 pesos / BF16 activaciones), `group_size=32`, simétrico, vía Intel AutoRound (SignRound); exportación en `compressed-tensors` (`wint-a16`); variante alternativa en `auto-round`/`auto-gptq` |
+| Arquitectura | Transformer VLM (encoder de visión + conector + decodificador de lenguaje) con cabezas MTP para decodificación especulativa |
+| Parametros totales | 2.201.851.376 (2,2 B); 2,68 B según la model card incluyendo componentes |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (configuración recomendada en vLLM) |
+| Tipos de cuantizacion | W4A16 (INT4 pesos / BF16 activaciones), group_size=32, simétrica, vía Intel AutoRound (SignRound); export `compressed-tensors` (`wint-a16`) |
 | Idiomas soportados | en, zh, ja, ko, ar, de, es, fr, it, nl, pl, pt |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`compressed-tensors`); repo de 2,7 GB |
+| Formato de pesos | safetensors (compressed-tensors); tensores MTP en `model_extra_tensors.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLM compuesto por un codificador visual de 27 capas, un conector `GraniteDoclingConnector` y un decodificador de lenguaje de 24 bloques transformer. La variante cuantizada aplica Intel AutoRound (algoritmo SignRound) sobre las 96 capas lineales del decodificador de lenguaje, con `group_size=32`, cuantización simétrica, 1.200 iteraciones, 512 muestras y longitud de secuencia de 4.096. El proceso se ejecutó en una NVIDIA RTX PRO 6000 Blackwell con CUDA 13.2 y PyTorch 2.14.
+El modelo base es un VLM compuesto por una torre de visión de 27 capas, un conector `GraniteDoclingConnector` que proyecta las características visuales al espacio del decodificador, y un decodificador de lenguaje de 24 bloques transformer con vocabulario de 133.800 tokens y embeddings atados. La variante cuantizada conserva en BF16 la torre de visión, el conector, `embed_tokens`, `lm_head` y las tres capas de borrador MTP (208 M de parámetros), y solo cuantiza a INT4 las 96 capas lineales del decodificador de lenguaje. Esta decisión de diseño preserva la fidelidad de las características espaciales (necesarias para las bounding-box de 512×512) y la precisión de la decodificación especulativa.
 
-La innovación principal es la preservación selectiva de precisión: el torreón visual, el conector, los embeddings acoplados (`133.800` tokens de vocabulario), el `lm_head` y las tres capas MTP (208M parámetros) se mantienen en BF16. Esto permite que la decodificación especulativa MTP funcione sin pérdida con `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'` en vLLM. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO en la información proporcionada.
+La cuantización se realizó con Intel AutoRound (algoritmo SignRound) sobre una GPU NVIDIA RTX PRO 6000 Blackwell, con 1.200 iteraciones, 512 muestras de calibración y secuencia de 4.096 tokens. No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento original (número de tokens, composición, uso de RLHF/DPO). La innovación técnica destacable es la integración de Multi-Token Prediction (MTP) con tres capas de borrador que permiten decodificación especulativa nativa en vLLM (`--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`).
 
 ## Capacidades
 
-- Conversión de imagen de documento a texto estructurado en formato DocLang (XML con etiquetas estructurales y bounding boxes de 512×512).
-- OCR multilingüe en 12 idiomas.
-- Análisis de maquetación (layout analysis) con detección de regiones y coordenadas.
+- Conversión de imagen de página a DocLang (XML estructurado) con etiquetas de layout, tablas y fórmulas.
+- OCR multilingüe en 12 idiomas (incluido español).
+- Análisis de layout con bounding-box normalizadas a 512×512.
 - Reconocimiento de estructura de tablas.
 - Reconocimiento de fórmulas matemáticas.
-- Decodificación especulativa MTP (Multi-Token Prediction) con 3 tokens especulativos para acelerar la inferencia.
+- Deserialización a Markdown, HTML o JSON mediante `docling-core`.
+- Decodificación especulativa MTP para acelerar la generación.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
+- Soporte de agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos documentales: el modelo convierte imágenes de páginas escaneadas en DocLang estructurado, que se deserializa con `DocLangDocDeserializer` y se exporta a Markdown, facilitando la indexación de corpus históricos o administrativos.
-- Extracción de tablas de informes financieros: gracias al reconocimiento de estructura de tablas y bounding boxes, se pueden reconstruir tablas de balances y estados de resultados para su carga en bases de datos.
-- Procesamiento de documentación técnica con fórmulas: el reconocimiento de fórmulas permite convertir papers y manuales científicos en texto estructurado listo para RAG.
-- Pipeline de OCR multilingüe en atención al cliente: con soporte para 12 idiomas, se pueden procesar facturas, contratos y formularios en distintos idiomas europeos y asiáticos.
-- Despliegue en GPUs de consumo para prototipado: con aproximadamente 2,67 GiB de huella en vLLM, cabe en GPUs consumer y permite iterar localmente antes de escalar a producción.
-- Servicio de conversión de documentos como API: el servidor vLLM con cliente compatible con OpenAI permite exponer un endpoint de conversión de imagen a Markdown integrable en aplicaciones web.
-- Análisis de maquetación para accesibilidad: la detección de regiones y coordenadas permite generar descripciones alternativas y estructuras navegables de documentos para lectores de pantalla.
+- **Digitalización masiva de archivos PDF escaneados**: el modelo convierte cada página renderizada a DocLang y de ahí a Markdown o JSON, preservando la estructura de secciones, listas y tablas; su contexto de 16.384 tokens permite procesar páginas densas en una sola pasada.
+- **Extracción de tablas financieras**: gracias al reconocimiento de estructura de tablas y a las bounding-box de 512×512, se pueden reconstruir tablas de balances e informes anuales para su carga en bases de datos relacionales.
+- **Procesamiento de literatura científica**: la capacidad de reconocimiento de fórmulas permite extraer ecuaciones de artículos en PDF junto con su contexto textual, facilitando la indexación en motores de búsqueda académicos.
+- **Pipeline RAG sobre documentación corporativa**: el modelo actúa como etapa de ingesta que normaliza contratos, manuales y políticas internas a Markdown limpio antes de la fragmentación y embedding, mejorando la calidad de la recuperación.
+- **Accesibilidad documental**: conversión de documentos escaneados a texto estructurado para lectores de pantalla, aprovechando el soporte multilingüe (incluido español) y la preservación de jerarquía de encabezados.
+- **Automatización de back-office en seguros y banca**: extracción de datos de pólizas, facturas y formularios con coordenadas espaciales, lo que permite validar la posición de campos clave y detectar anomalías de maquetación.
+- **Despliegue en GPUs de consumo para prototipado**: con ~2,7 GB en INT4 y decodificación MTP en vLLM, un equipo de desarrollo puede levantar el servicio en una RTX 4090 o similar para iterar sobre pipelines de parsing sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card enlaza a un explorador de benchmarks (`https://docling.ai/benchmarks`) pero no incluye cifras concretas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card enlaza a un explorador de benchmarks externo (`docling.ai/benchmarks`) y a un informe técnico (arXiv:2611.37727), pero no reproduce cifras concretas de MMLU, HumanEval, GSM8K ni métricas de parsing documental (como TEDS u OmniDocBench) en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,67 GiB para el modelo + pesos MTP, y aproximadamente 3,04 GiB en total incluyendo CUDA graphs (según la model card, en vLLM).
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (usada para la cuantización); cualquier GPU con al menos 4-6 GiB de VRAM libre para el despliegue en vLLM.
-- Cabe en GPU de consumo: sí, dado el reducido footprint de aproximadamente 3 GiB.
-- Opciones de despliegue: vLLM (recomendado, con kernels `compressed-tensors` o `INC`/`GPTQ`/`Marlin` según la variante) y Transformers (`AutoModelForImageTextToText` con `dtype=torch.bfloat16`). No se menciona soporte de llama.cpp u Ollama en la información disponible.
-- Latencia y throughput estimados: no disponibles; la decodificación especulativa MTP con 3 tokens puede acelerar la generación, pero no se aportan cifras.
+- **VRAM estimada en INT4 (esta variante)**: ~2,67 GiB para pesos del modelo más los pesos MTP; ~3,04 GiB totales incluyendo CUDA graphs en vLLM.
+- **VRAM estimada en BF16 (modelo base)**: aproximadamente 5,4 GB solo para pesos, más overhead de activaciones y caché KV.
+- **GPU recomendadas**: NVIDIA RTX PRO 6000 Blackwell (usada para la cuantización), A100, H100 para despliegues de alta concurrencia; RTX 4090, RTX 4080 o superiores para esta variante cuantizada.
+- **¿Cabe en GPU de consumo?**: sí, la variante INT4 cabe holgadamente en GPUs con 8 GB o más de VRAM.
+- **Opciones de despliegue**: vLLM (runtime `compressed-tensors`, kernels INC/GPTQ/Marlin para la variante AutoRound) y Hugging Face Transformers (`transformers>=5.23.0`). No se menciona soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- **Latencia y throughput**: no disponibles. La decodificación especulativa MTP con 3 tokens de borrador está diseñada para reducir la latencia, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Granite Docling V2 2B LLM-Compressor (este) | 2,68B | 16.384 tokens | W4A16 (`compressed-tensors`) | Apache 2.0 | Hugging Face |
-| Granite Docling V2 2B AutoRound (misma familia) | 2,68B | 16.384 tokens | W4A16 (`auto-round`/`auto-gptq`) | Apache 2.0 | Hugging Face |
-| ibm-granite/granite-docling-v2-2b (base) | 2,68B | no disponible | BF16 sin cuantizar | Apache 2.0 | Hugging Face |
+| Granite Docling V2 2B (esta variante, INT4) | 2,2 B | 16.384 | Apache 2.0 | compressed-tensors (safetensors) | Cuantizado W4A16, MTP en BF16, ~2,7 GiB en vLLM |
+| ibm-granite/granite-docling-v2-2b (base) | 2,2 B | 16.384 | Apache 2.0 | safetensors BF16 | Modelo original sin cuantizar, ~5,4 GB |
+| OpenTensorLab/granite-docling-v2-2b-AutoRound | 2,2 B | 16.384 | Apache 2.0 | auto-round / auto-gptq | Misma receta de cuantización, export alternativo para kernels GPTQ/Marlin |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (VLM para parsing de documentos) en la información proporcionada.
+No se dispone en la información proporcionada de datos de rendimiento comparado con otros modelos de parsing documental (por ejemplo, Donut, Nougat o Qwen2-VL) que permitan una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits puede introducir degradación en tareas de OCR o estructura de tablas en documentos con tipografías o maquetaciones atípicas, aunque la receta preserva el torreón visual en BF16 para mitigarlo.
-- Es imprescindible pasar `extra_body={"skip_special_tokens": False}` en el cliente: las etiquetas estructurales DocLang y los tokens de bounding box son tokens especiales y su eliminación deja texto plano sin estructura.
-- El modelo está especializado en conversión de documentos; no se ha validado para razonamiento general, código o matemáticas fuera del contexto de fórmulas en documentos.
-- Riesgo de alucinación en la transcripción de texto manuscrito o de baja calidad, no cuantificado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y de los datos de entrenamiento originales.
-- El modelo fue creado y actualizado el 30 de noviembre de 2026; con 42 descargas y 0 likes, tiene una validación comunitaria muy limitada.
-- No se dispone de información sobre sesgos conocidos ni sobre evaluación de robustez en dominios específicos.
+- **Sesgos**: no documentados en la información disponible; al ser un modelo de OCR y parsing, puede heredar sesgos de los corpus de documentos usados en el entrenamiento original (predominio de ciertos idiomas o tipos de maquetación).
+- **Alucinación**: los modelos de conversión documento-a-texto pueden inventar texto en regiones de baja calidad o generar etiquetas DocLang mal formadas; se recomienda validar la salida con el deserializador `docling-core`.
+- **Tokens especiales críticos**: es imprescindible pasar `skip_special_tokens: False` en el cliente; de lo contrario se pierden las etiquetas estructurales y las coordenadas de bounding-box.
+- **Cuantización parcial**: solo se cuantiza el decodificador de lenguaje; la torre de visión, el conector, las embeddings y el `lm_head` permanecen en BF16, por lo que la ganancia de memoria es menor que en una cuantización completa.
+- **Compatibilidad de versiones**: requiere `transformers>=5.23.0` y vLLM nightly; versiones anteriores pueden no cargar el formato `compressed-tensors` ni las capas MTP.
+- **Idiomas**: aunque soporta 12 idiomas, no se aportan métricas de calidad por idioma; el rendimiento en español puede diferir del inglés.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de entrenamiento originales, no detallada aquí.
+- **Repositorio**: la model card atribuye la autoría a OpenTensorLab mientras que el ID de Hugging Face corresponde al usuario Vishva007; conviene confirmar la procedencia antes de usarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vishva007/granite-docling-v2-2b-LLM-Compressor
-- Variante AutoRound: https://huggingface.co/Vishva007/granite-docling-v2-2b-AutoRound
 - Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
+- Variante AutoRound hermana: https://huggingface.co/OpenTensorLab/granite-docling-v2-2b-AutoRound
 - Informe técnico: https://arxiv.org/abs/2611.37727
 - Explorador de benchmarks: https://docling.ai/benchmarks
 - Repositorio Docling: https://github.com/docling-project/docling

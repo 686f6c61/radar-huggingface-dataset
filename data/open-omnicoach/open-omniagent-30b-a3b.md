@@ -2,101 +2,108 @@
 
 ## Resumen
 
-Open-OmniAgent-30B-A3B es un agente de video omni-modal con percepción activa desarrollado por Open-OmniCoach, un grupo de investigacion vinculado a Weisong Liu, Xiangtai Li, Haochen Wang, Haiquan Wen y Zhaoxiang Zhang. Se construye mediante fine-tuning sobre Qwen/Qwen3-Omni-30B-A3B-Instruct y esta disenado para resolver tareas de comprension de video de larga duracion donde el modelo debe decidir activamente que fragmentos de video, audio o clips consultar antes de responder.
+Open-OmniAgent-30B-A3B es un agente de video omni-modal con percepción activa desarrollado por Open-OmniCoach, un grupo de investigacion vinculado a la Academia China de las Ciencias (Zhaoxiang Zhang) y a la Universidad de Wuhan (Xiangtai Li). Se construye mediante ajuste fino supervisado y aprendizaje por refuerzo sobre el modelo base Qwen/Qwen3-Omni-30B-A3B-Instruct, una arquitectura Mixture-of-Experts (MoE) con 35.260 millones de parametros totales y aproximadamente 3.000 millones activos por token. El modelo resuelve el problema de la comprension de video largo: en lugar de procesar pasivamente un unico contexto visual, invoca activamente herramientas nativas (`get_frames`, `get_audio`, `get_clip`, `get_multi_span`) para recuperar evidencia de multiples segmentos del video antes de responder.
 
-El modelo parte de la arquitectura Qwen3-Omni-MoE (tag `qwen3_omni_moe`), con aproximadamente 35.260 millones de parametros totales en pesos safetensors y un repositorio de 70,5 GB. Su innovacion principal es la invocacion nativa de herramientas multi-span (`get_frames`, `get_audio`, `get_clip`, `get_multi_span`) que permiten al agente muestrear selectivamente evidencia audiovisual en videos largos en lugar de procesar el video completo de una vez.
+El modelo es relevante porque demuestra que el paradigma de agente con herramientas aplicado a video omni-modal (vision y audio) mejora de forma medible sobre el modelo base: +5,4 puntos porcentuales en la media de cinco benchmarks omni-video (58,1% global), +13,3 pp en LVBench y +10,3 pp en Video-MME v2. El entrenamiento combina SFT multi-span con reflexion sobre el dataset OmniCoach-240K, seguido de RL con SEPO y Turn-Level GSPO.
 
-Es relevante porque mejora de forma medible el rendimiento de su modelo base en benchmarks de video omni-modal (58,1% de media en Omni-Video 5-Benchmark, +5,4 pp sobre Qwen3-Omni-30B-A3B) y en video largo centrado en vision (75,9% en Video-MME, 63,5% en LVBench). Se distribuye bajo licencia Apache 2.0. En el momento de redactar esta ficha, el repositorio esta inicializado pero los pesos del checkpoint aun no se han subido (estado declarado: "checkpoint weights will be uploaded upon public release").
+La ficha se basa unicamente en la model card y los metadatos de Hugging Face; no se dispone de informacion adicional sobre composicion exacta del dataset, idiomas o detalles de despliegue mas alla de lo publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-Omni-MoE (transformer multimodal con mezcla de expertos), fine-tuning sobre Qwen3-Omni-30B-A3B-Instruct |
-| Parametros totales | 35.259.818.545 (~35,26 mil millones) |
-| Parametros activos | no disponible (el nombre del modelo sugiere ~3B activos, pero no se confirma en la informacion proporcionada) |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, derivada de Qwen3-Omni-30B-A3B (transformer con encoder de vision y audio) |
+| Parametros totales | 35.259.818.545 (35,26 mil millones) |
+| Parametros activos | Aproximadamente 3 mil millones (segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni cuantizaciones oficiales) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Pipeline | video-text-to-text |
+| Tamano del repositorio | 70,5 GB |
+| Modelo base | Qwen/Qwen3-Omni-30B-A3B-Instruct |
+| Fecha de creacion | 22 de noviembre de 2026 |
+| Descargas / likes | 63 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3-Omni-MoE de su base, un transformer multimodal con mezcla de expertos orientado a entrada y salida omni-modal (texto, vision y audio). Sobre esa base, Open-OmniCoach aplica un pipeline de entrenamiento en dos fases: primero un SFT multi-span con reflexion sobre el dataset OmniCoach-240K, y despues un entrenamiento por refuerzo que combina SEPO y Turn-Level GSPO. Este esquema de RL por turnos esta disenado para optimizar trayectorias de agente con multiples pasos de invocacion de herramientas antes de emitir la respuesta final.
+El modelo hereda la arquitectura omni-modal de Qwen3-Omni-30B-A3B: un transformer MoE con capacidades de entrada de video, imagen, audio y texto, y salida de texto. Sobre esa base, Open-OmniCoach anade un comportamiento de agente con herramientas nativas para recuperacion de evidencia en videos largos. El modelo aprende a decidir que herramienta invocar y sobre que intervalo temporal (`get_frames` para fotogramas, `get_audio` para audio, `get_clip` para un clip concreto y `get_multi_span` para multiples intervalos), lo que constituye el mecanismo central de "percepcion activa".
 
-La innovacion tecnica destacable es el uso nativo de herramientas multi-span (`get_frames`, `get_audio`, `get_clip`, `get_multi_span`), que permiten al agente seleccionar dinamicamente evidencia audiovisual en videos largos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni los detalles del proceso de RLHF/DPO mas alla de lo indicado.
+El entrenamiento sigue dos fases. Primero, un ajuste fino supervisado (SFT) multi-span con reflexion sobre el dataset OmniCoach-240K, que ensena al modelo a emitir llamadas a herramientas y a razonar sobre la evidencia recuperada. Despues, un aprendizaje por refuerzo en dos variantes: SEPO (step-level credit, cuyo recipe completo esta anunciado como proxima publicacion) y Turn-Level GSPO (Group Sequence Policy Optimization a nivel de turno). La model card anuncia tambien la publicacion futura de 17.400 trayectorias de recuperacion por reflexion. No se detalla el numero total de tokens de entrenamiento ni la composicion exacta del dataset mas alla de su nombre y tamano nominal (240K).
 
 ## Capacidades
 
-- Comprension de video omni-modal: procesa video, audio y texto de forma conjunta para responder preguntas sobre contenido audiovisual.
-- Percepcion activa: invoca herramientas (`get_frames`, `get_audio`, `get_clip`, `get_multi_span`) para muestrear fragmentos concretos de videos largos antes de responder.
-- Razonamiento multi-paso orientado a agentes: entrenado con RL por turnos (SEPO + Turn-Level GSPO) para trayectorias de multiples pasos.
-- Video de larga duracion: evaluado especificamente en Video-MME, Video-MME v2 y LVBench.
-- Capacidades de audio-visual: el tag `audio-visual` y la herramienta `get_audio` indican soporte de entrada de audio.
-- Capacidades de texto y vision heredadas del modelo base Qwen3-Omni-30B-A3B-Instruct (no detalladas en la informacion proporcionada).
-- Capacidades multilingues: no disponible.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Comprension de video omni-modal: procesa video, audio, imagen y texto de forma conjunta para responder preguntas sobre contenido audiovisual.
+- Percepcion activa con herramientas nativas: invoca `get_frames`, `get_audio`, `get_clip` y `get_multi_span` para recuperar evidencia de segmentos concretos de videos largos antes de responder.
+- Razonamiento multi-step sobre video: encadena varias llamadas a herramientas y reflexiona sobre la evidencia recuperada (entrenado con trayectorias de reflexion).
+- Video largo: resultados especificos en Video-MME, Video-MME v2 y LVBench, benchmarks orientados a videos de larga duracion.
+- Comprension audio-visual combinada: el modelo base Qwen3-Omni incorpora entrada de audio, y el agente puede recuperar audio de intervalos concretos.
+- Capacidades de texto y vision heredadas del modelo base Qwen3-Omni (generacion de texto, razonamiento, vision), aunque la model card no las detalla de forma especifica para este checkpoint.
+- Soporte de tool calling: si, con un conjunto propio de herramientas de video definidas por el framework Open-OmniCoach.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de videos largos de vigilancia o monitorizacion: el agente puede invocar `get_multi_span` para localizar eventos concretos en grabaciones de horas sin procesar el video completo, gracias a su percepcion activa entrenada con RL.
-- Revision de reuniones y clases grabadas: usando `get_audio` y `get_clip`, el modelo puede extraer fragmentos de audio y video relevantes para responder preguntas sobre lo tratado, adecuado por su rendimiento en Video-MME y LVBench.
-- Moderacion de contenido audiovisual: el muestreo selectivo de frames y clips permite inspeccionar segmentos sospechosos de videos largos de forma dirigida y eficiente.
-- Asistencia en produccion audiovisual: busqueda de planos, momentos o declaraciones concretas en material de archivo mediante consultas en lenguaje natural y recuperacion multi-span.
-- Analisis de retransmisiones deportivas o eventos en directo: la combinacion de audio y video con herramientas de muestreo permite responder preguntas sobre jugadas o comentarios concretos.
-- Investigacion en agentes multimodales: el modelo y el kit de evaluacion (`video-agent-evalkit`) sirven como base reproducible para experimentar con politicas de percepcion activa en video.
-- Descripcion accesible de contenido audiovisual: generacion de resumenes y descripciones de videos largos para usuarios con discapacidad visual o auditiva, apoyandose en la entrada conjunta de audio y video.
+- Analisis de videos largos de vigilancia o monitorizacion: el agente puede recuperar fotogramas y clips de intervalos concretos con `get_multi_span` para responder preguntas sobre eventos distribuidos a lo largo de horas de grabacion, sin necesidad de cargar todo el video en contexto.
+- Revision de reuniones y clases grabadas: combinando `get_audio` y `get_frames`, el modelo puede localizar momentos concretos, transcribir lo relevante y responder preguntas sobre lo discutido, aprovechando su entrenamiento audio-visual.
+- Moderacion de contenido audiovisual: el agente inspecciona segmentos especificos de un video para clasificar o describir contenido potencialmente problematico, justificando la decision con la evidencia recuperada.
+- Asistencia a produccion audiovisual: localizacion de tomas o fragmentos por descripcion semantica ("el momento en que aparece el coche rojo"), usando `get_clip` para extraer y verificar el fragmento.
+- Investigacion en agentes de video: el checkpoint y el framework Open-OmniCoach (con recetas SFT y RL) sirven como base para reproducir y extender el paradigma de percepcion activa en video, incluyendo el entrenamiento con SEPO y GSPO.
+- Evaluacion de modelos omni-video: el Video Agent EvalKit publicado permite reproducir los resultados en los cinco benchmarks omni-video y en Video-MME, Video-MME v2 y LVBench, util para comparar variantes.
+- Deporte y analisis de rendimiento: extraccion de clips y audio de momentos clave para generar informes descriptivos sobre acciones concretas en un partido o entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del autor (comparacion con Qwen3-Omni-30B-A3B):
+Datos publicados en la model card (comparacion con Qwen3-Omni-30B-A3B, el modelo base):
 
-| Benchmark | Open-OmniAgent-30B-A3B | Mejora vs. base |
-|---|---|---|
-| Omni-Video 5-Benchmark (media) | 58,1% | +5,4 pp |
-| LVOmniBench | no disponible (solo se indica la mejora) | +12,2 pp |
-| OmniVideoBench | no disponible (solo se indica la mejora) | +9,5 pp |
-| Video-MME | 75,9% | +5,4 pp |
-| Video-MME v2 | 44,4% | +10,3 pp |
-| LVBench | 63,5% | +13,3 pp |
+| Benchmark | Open-OmniAgent-30B-A3B | Qwen3-Omni-30B-A3B (base) | Delta |
+|---|---|---|---|
+| Media Omni-Video 5 benchmarks | 58,1% | 52,7% (inferido del +5,4 pp) | +5,4 pp |
+| LVOmniBench | no disponible (valor absoluto) | no disponible | +12,2 pp |
+| OmniVideoBench | no disponible (valor absoluto) | no disponible | +9,5 pp |
+| Video-MME | 75,9% | 70,5% (inferido del +5,4 pp) | +5,4 pp |
+| Video-MME v2 | 44,4% | 34,1% (inferido del +10,3 pp) | +10,3 pp |
+| LVBench | 63,5% | 50,2% (inferido del +13,3 pp) | +13,3 pp |
 
-No se han publicado en la informacion disponible los valores absolutos de LVOmniBench ni OmniVideoBench, ni resultados de benchmarks de texto (MMLU, GSM8K, HumanEval) o de otros modelos comparables.
+Nota: los valores del modelo base se han derivado restando el delta indicado en la model card; no se publican de forma explicita. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 35,26 mil millones de parametros totales y arquitectura MoE, en BF16 los pesos ocuparian aproximadamente 70 GB; en cuantizacion de 8 bits, en torno a 35 GB; en 4 bits, en torno a 18-20 GB (estimaciones a partir del tamano de parametros, no confirmadas por el autor).
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por volumen de pesos, se requeririan GPUs de clase A100/H100 (80 GB) para BF16, o configuraciones multi-GPU.
-- Cabe en GPU de consumo: no confirmado; probablemente solo con cuantizaciones agresivas y verificacion previa, dado el tamano total.
-- Opciones de despliegue: el autor indica servir con SGLang o vLLM-Omni (ver `docs/deployment.md` del repositorio) y evaluar con `evalkit/` o `scripts/infer.py`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo MoE de 35,26 mil millones de parametros en safetensors ocupa unos 70,5 GB en precision de 16 bits; en cuantizaciones de 8 bits o 4 bits (no publicadas oficialmente) el peso se reduciria aproximadamente a la mitad o a un cuarto, respectivamente, aunque no hay confirmacion de soporte.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el checkpoint completo en 16 bits requiere GPUs de clase profesional con 80 GB (A100, H100) o multiples GPUs.
+- Cabe en GPU de consumo: no disponible. El checkpoint en safetensors no cabe en una unica GPU de consumo de 24 GB sin cuantizacion, y no se documentan versiones GGUF.
+- Opciones de despliegue: la model card indica servir el checkpoint con SGLang o vLLM siguiendo `docs/deployment.md` del repositorio Open-OmniCoach. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (Video-MME) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Open-OmniAgent-30B-A3B | ~35,26 B (MoE) | no disponible | Agente de video omni-modal con percepcion activa | Apache 2.0 | Pesos pendientes de publicacion |
-| Qwen3-Omni-30B-A3B-Instruct | ~30 B (MoE, segun nombre) | no disponible | Omni-modal base (texto, vision, audio) | no disponible en la informacion | Publico en Hugging Face |
-| Otros agentes de video comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Open-OmniAgent-30B-A3B | 35,26B totales / ~3B activos | no disponible | 75,9% | Apache 2.0 | Hugging Face (63 descargas) |
+| Qwen3-Omni-30B-A3B-Instruct (base) | 35,26B totales / ~3B activos | no disponible | 70,5% (derivado) | Apache 2.0 (segun modelo base) | Hugging Face |
+| Otros agentes de video omni-modal | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion documentada es contra su modelo base Qwen3-Omni-30B-A3B-Instruct, sobre el que mejora entre 5,4 y 13,3 pp en los benchmarks citados. No se dispone de datos de otros agentes de video omni-modales para una comparativa adicional.
+La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye otros modelos comparables de la misma categoria. No se dispone de datos de alternativas como Qwen2.5-Omni, Video-LLaVA o similares en esta busqueda.
 
 ## Limitaciones y advertencias
 
-- Pesos no publicados: el repositorio esta inicializado pero los checkpoints aun no se han subido; no es posible usarlo en produccion en el momento de redactar esta ficha.
-- Sesgos conocidos: no documentados en la informacion proporcionada; al heredar de Qwen3-Omni, puede arrastrar los sesgos del modelo base.
-- Riesgo de alucinacion: no cuantificado; los agentes de video con muestreo selectivo pueden responder sin haber consultado evidencia suficiente si la politica de herramientas falla.
-- Limitaciones de contexto e idioma: no disponibles; no se especifican idiomas soportados ni longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-Omni y de los datasets utilizados.
-- Dependencia de infraestructura especifica: el despliegue recomendado requiere SGLang o vLLM-Omni, lo que limita opciones frente a stacks mas comunes como llama.cpp u Ollama.
-- Rendimiento en Video-MME v2 relativamente bajo (44,4%) pese a la mejora, lo que sugiere margen de error en escenarios de video largo complejos.
-- Datos de benchmarks parciales: faltan valores absolutos de varios benchmarks y no hay resultados de tareas de texto o codigo.
+- Sesgos conocidos: no documentados en la model card; al heredar el modelo base Qwen3-Omni, puede arrastrar sesgos de sus datos de entrenamiento, pero no se especifican.
+- Riesgo de alucinacion: no evaluado en la informacion disponible. El agente puede invocar herramientas y basarse en evidencia recuperada, lo que en principio reduce la alucinacion, pero no se publican metricas de fidelidad.
+- Limitaciones de contexto e idioma: la longitud de contexto no se documenta y los idiomas soportados no estan disponibles. El modelo esta entrenado principalmente para tareas de video, por lo que su rendimiento en texto puro puede diferir del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3-Omni-30B-A3B-Instruct y de los datos de entrenamiento (OmniCoach-240K) antes de desplegar en produccion.
+- Dependencia del framework: el uso correcto requiere el chat template y las herramientas del framework Open-OmniCoach; no es un modelo autonomo sin ese entorno.
+- Madurez: checkpoint con 63 descargas y 0 likes, publicado en noviembre de 2026, con recetas de RL (SEPO) y trayectorias anunciadas pero aun no publicadas. La validacion externa es limitada.
+- Requisitos de infraestructura: el tamano del checkpoint (70,5 GB) exige hardware profesional; no hay versiones cuantizadas oficiales, lo que limita el despliegue en entornos con recursos modestos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Open-OmniCoach/Open-OmniAgent-30B-A3B
-- Repositorio GitHub: https://github.com/Open-OmniCoach/omnicoach
+- Paper (arXiv:2611.31891): https://arxiv.org/abs/2611.31891
+- Repositorio GitHub (codigo y recetas de entrenamiento): https://github.com/Open-OmniCoach/omnicoach
+- Issues y soporte: https://github.com/Open-OmniCoach/omnicoach/issues
 - Pagina del proyecto: https://open-omnicoach.github.io
 - Dataset OmniCoach-240K: https://huggingface.co/datasets/Open-OmniCoach/OmniCoach-240K
-- Kit de evaluacion: https://github.com/Open-OmniCoach/video-agent-evalkit
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Evaluation Kit (Video Agent EvalKit): https://github.com/Open-OmniCoach/video-agent-evalkit
+- Documentacion de despliegue: https://github.com/Open-OmniCoach/omnicoach/blob/main/docs/deployment.md
+- Coleccion de modelos y datos en Hugging Face: https://huggingface.co/collections/Open-OmniCoach/open-omnicoach-6b02b581ecac90284c6009d9

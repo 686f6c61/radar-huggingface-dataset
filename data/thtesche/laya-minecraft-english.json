@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "thtesche/laya-minecraft-english · Hugging Face",
-      "url": "https://huggingface.co/thtesche/laya-minecraft-english",
-      "snippet": "Laya fine-tuned for Minecraft System-1 decisions A domain-specialised Laya checkpoint that decides what a Minecraft agent does next — in one forward pass, with calibrated probabilities. This is an RLCD fine-tune of the English Laya checkpoint (convaiinnovations/laya, ModernBERT-large) on decision ticks recorded by a live Minecraft agent."
-    },
-    {
-      "title": "GitHub - thtesche/ai-minebot",
-      "url": "https://github.com/thtesche/ai-minebot/tree/main/",
-      "snippet": "LLM- und Laya-gesteuerter Minecraft-Bot auf Basis von mineflayer und minecraft-mcp-server. Der Bot wird über das Model Context Protocol gesteuert. Ein LLM übernimmt die Planung (System 2), Laya — ein non-autoregressives Decision-Modell — übernimmt schnelle, kalibrierte Entscheidungen (System 1). Projektstatus: Phase 0 (Setup)."
-    }
-  ]
+  "sources": []
 }

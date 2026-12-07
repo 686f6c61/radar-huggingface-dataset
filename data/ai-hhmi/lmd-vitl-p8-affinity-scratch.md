@@ -2,90 +2,89 @@
 
 ## Resumen
 
-`lmd-vitl-p8-affinity-scratch` es un modelo de segmentación de imágenes 3D especializado en predicción de afinidades de vóxeles para la segmentación de neuronas en microscopía electrónica y de expansión. Lo desarrolla el equipo AI-HHMI y se distribuye a través de Hugging Face. El modelo resuelve un problema concreto del campo de la conectómica: transformar volúmenes de imagen en mapas de afinidad que permiten reconstruir neuronas individuales mediante algoritmos de watershed mutex.
+lmd-vitl-p8-affinity-scratch es un modelo de segmentación de imágenes volumetricas especializado en microscopia electronica y de expansion 3D, desarrollado por AI-HHMI. Predice afinidades por voxel entre neuronas, es decir, la probabilidad de que dos voxeles separados por un desplazamiento concreto pertenezcan al mismo objeto biologico. El modelo resuelve el cuello de botella de la segmentacion neuronal en connectomica, donde reconstruir el cableado del tejido nervioso a escala de nanometros requiere separar membranas y procesos neuronales de forma automatica y fiable.
 
-Arquitectónicamente es un híbrido: un codificador DINOv3 ViT-L adaptado a 3D (parches de 8³ vóxeles) acoplado a un decodificador UNETR. El codificador se inicializa desde `lmd-vitl-p8-simmim-scratch` (entrenado con SimMIM sobre el dataset LMD) y se afina de extremo a extremo junto al decodificador. El checkpoint publicado corresponde al paso 75.000 de un entrenamiento de 100.000 pasos, seleccionado por su rendimiento en el split de ajuste del benchmark del autor.
+Tecnicamente es un hibrido entre un encoder Vision Transformer 3D (DINOv3 ViT-L adaptado a parches de 8³ voxeles) y un decoder UNETR ligero de 1,85 M de parametros. El encoder parte de inicializacion aleatoria y se preentrena con SimMIM sobre el dataset LMD, tras lo cual se afina de extremo a extremo con el decoder sobre 41 volumenes etiquetados. El checkpoint publicado corresponde al paso 75.000 de una ejecucion de 100.000 pasos, seleccionado por su rendimiento en el split de ajuste del benchmark.
 
-La relevancia del modelo radica en su especialización: no es un modelo de propósito general, sino una herramienta de precisión para un pipeline científico concreto (resolución de 8 nm, vóxeles isotrópicos, ventanas de 256³). Con 304,8 M de parámetros totales y un tamaño de repo de 1,2 GB, está pensado para ejecutarse en GPU con precisión bf16 y para integrarse en flujos de trabajo de segmentación de volúmenes completos.
+El modelo es relevante porque ofrece una via reproducible y abierta para la segmentacion de neuronas en volumenes de microscopia con resolucion de 8 nm, con pesos en fp32, configuracion explicita de los desplazamientos de afinidad y un pipeline de inferencia documentado para ventanas de 256³. Su licencia DINOv3 y su dependencia del repositorio mia-train condicionan su uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv3 ViT-L 3D (codificador) + UNETR (decodificador) |
-| Parámetros totales | 304.815.008 (303 M codificador + 1,85 M decodificador) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de volumen 3D, ventanas de 256³ vóxeles) |
-| Tipos de cuantización | no disponible (pesos publicados en fp32; inferencia con autocast bf16) |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Arquitectura | Vision Transformer 3D (DINOv3 ViT-L) con decoder UNETR |
+| Parametros totales | 304.815.008 (303 M encoder + 1,85 M decoder) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de inferencia documentada de 256³ voxeles) |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
 | Licencia | dinov3-license (other) |
 | Formato de pesos | safetensors (fp32, 1,22 GB) |
 
 ## Arquitectura y entrenamiento
 
-El codificador es un ViT-L de DINOv3 adaptado a volúmenes 3D con parches de 8³ vóxeles, denominado `DinoVisionTransformer3D`. Produce mapas de características intermedios que el decodificador UNETR consume: concretamente lee los bloques 8, 16 y 24 (`skip_layers = [7, 15, 23]`, indexados desde 0) junto con la imagen cruda. El UNETR aplica tres etapas de upsampling por factor 2, con 64, 32 y 16 canales a strides 4, 2 y 1 respectivamente, y genera 6 canales de logits de afinidad, uno por cada offset definido en la configuración.
+El encoder es un DINOv3 ViT-L adaptado a datos 3D, con parches de 8³ voxeles y 303 M de parametros. Se inicializa de forma aleatoria y se preentrena con SimMIM sobre el dataset LMD durante 100.000 pasos. Sobre esa base, el modelo completo anade un decoder UNETR de 1,85 M de parametros que lee los bloques 8, 16 y 24 del encoder (skip_layers [7, 15, 23], indexados desde cero) junto con la imagen cruda, y realiza tres upsamplings por factor 2 con 64, 32 y 16 canales a strides 4, 2 y 1 respectivamente. La salida son seis canales de logits de afinidad, uno por cada desplazamiento definido en config["offsets"].
 
-El entrenamiento parte de una inicialización aleatoria del codificador, seguida de preentrenamiento SimMIM sobre el dataset LMD (100.000 pasos), y después un afinamiento de extremo a extremo con el decodificador UNETR sobre 41 volúmenes etiquetados a 8 nm. El checkpoint publicado es el paso 75.000 de una ejecución de 100.000 pasos. Los offsets de predicción son (1,0,0), (0,1,0), (0,0,1), (10,0,0), (0,10,0) y (0,0,10) en vóxeles; cada canal predice si un vóxel y su vecino desplazado pertenecen al mismo objeto.
+El afinamiento se realizo de extremo a extremo sobre 41 volumenes etiquetados. El checkpoint publicado es el paso 75.000 de una ejecucion de 100.000 pasos y fue el que mejor puntuo en el split de ajuste del benchmark. La innovacion principal reside en la combinacion de un encoder ViT 3D preentrenado con SimMIM y un decoder UNETR ligero que explota caracteristicas intermedias multi-escala, manteniendo el coste del decoder muy bajo respecto al del encoder.
 
 ## Capacidades
 
-- Predicción de afinidades de vóxeles para segmentación de neuronas en volúmenes 3D de microscopía electrónica y de expansión.
-- Procesamiento de volúmenes con vóxeles isotrópicos de 8 nm y ventanas de entrada de 256³ vóxeles (aunque el modelo admite otros tamaños, no fueron probados).
-- Salida de 6 canales de logits de afinidad correspondientes a tres offsets cortos (distancia 1) y tres largos (distancia 10).
-- Inferencia con autocast bf16 en GPU para reducir requisitos de memoria.
-- Integración con el pipeline de `mia-train` (entrenador y `predict.py`) y con `mia-evals` para evaluación.
-- Segmentación de volúmenes completos mediante predicción por ventanas con solapamiento, agregación ponderada y watershed mutex.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo puramente de visión 3D.
+- Prediccion de afinidades por voxel para segmentacion de neuronas en volumenes 3D de microscopia electronica y de expansion.
+- Salida de seis canales de afinidad correspondientes a los desplazamientos (1,0,0), (0,1,0), (0,0,1), (10,0,0), (0,10,0) y (0,0,10) en voxeles.
+- Procesamiento de imagenes de un solo canal con ejes ordenados (x, y, z) e intensidades normalizadas en [0, 1].
+- Inferencia sobre ventanas de 256³ voxeles con solapamiento y promedio ponderado para cubrir volumenes completos.
+- Extraccion de caracteristicas intermedias del encoder para reutilizarlas con otras cabezas de segmentacion.
+- No dispone de tool calling, capacidades de agente, generacion de texto ni procesamiento de lenguaje.
 
 ## Casos de uso
 
-- Reconstrucción de conectomas neuronales: el modelo genera mapas de afinidad que, tras aplicar watershed mutex y eliminar segmentos menores de 20.000 vóxeles, permiten reconstruir neuronas individuales en volúmenes de microscopía electrónica. Es adecuado porque está entrenado específicamente sobre 41 volúmenes etiquetados a 8 nm.
-- Segmentación de datos de microscopía de expansión: el modelo cubre explícitamente ambos dominios (electron-microscopy y expansion-microscopy) en sus etiquetas, lo que permite usarlo en flujos de expansión con la misma convención de entrada.
-- Análisis de volúmenes completos en pipelines científicos: mediante `mia-train/predict.py`, se predicen ventanas de 256³ con stride de 128, se mapean los logits con `sigmoid(0.2 * logit)`, se promedian con pesos lineales desde las caras al centro y se aplica watershed mutex.
-- Preentrenamiento y transferencia: los pesos del codificador se guardan bajo el prefijo `encoder.`, por lo que pueden iniciar una cabeza distinta para otras tareas de segmentación 3D.
-- Evaluación reproducible de algoritmos de segmentación: al publicarse el checkpoint exacto (paso 75.000) y las convenciones de normalización, sirve como referencia para comparar métodos de segmentación de conectómica.
-- Procesamiento por lotes en infraestructura GPU: con 304,8 M de parámetros y fp32/bf16, se puede desplegar en GPUs de centro de datos para procesar series de volúmenes de forma automatizada.
+- Reconstruccion de connectomas: el modelo genera afinidades que, tras un watershed mutex y el filtrado de segmentos menores de 20.000 voxeles, permiten reconstruir el cableado neuronal de un volumen de microscopia electronica.
+- Segmentacion de neuronas en microscopia de expansion: al operar a 8 nm isotropicos y aceptar intensidades normalizadas, se aplica directamente a volumenes de expansion microscopy previamente remuestreados.
+- Analisis de organulos y estructuras celulares: el encoder puede reutilizarse con otras cabezas, como demuestra el modelo hermano lmd-vitl-p8-cellmap-lvd entrenado para clases de organulos CellMap.
+- Pipelines de neurociencia a gran escala: la prediccion por ventanas de 256³ con stride de 128 y promedio ponderado permite procesar volumenes completos de forma paralelizable en GPU.
+- Investigacion en segmentacion 3D: sirve como baseline reproducible para comparar estrategias de preentrenamiento (SimMIM desde cero frente a inicializacion DINOv3) y de decodificacion.
+- Prototipado de nuevos dominios de microscopia: la separacion entre encoder y decoder facilita sustituir la cabeza UNETR por otra tarea de segmentacion manteniendo el encoder preentrenado.
+- Curacion de datos de entrenamiento: las afinidades predichas pueden usarse para preetiquetar volumenes y acelerar la anotacion manual por expertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que el checkpoint del paso 75.000 obtuvo el mejor resultado en el split de ajuste del benchmark del autor, sin cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica unicamente que el checkpoint del paso 75.000 fue el que mejor puntuo en el split de ajuste del benchmark interno, sin detallar metricas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 304,8 M de parámetros en fp32, los pesos ocupan aproximadamente 1,22 GB; en bf16 se reduce a unos 0,61 GB, a lo que hay que sumar activaciones para ventanas de 256³.
-- GPU recomendadas: no disponible. El autor usa autocast bf16 en CUDA, lo que sugiere GPUs con soporte bf16 (Ampere o posteriores).
-- ¿Cabe en GPU consumer? No confirmado; por tamaño de pesos es plausible en GPUs con suficiente VRAM para ventanas de 256³, pero no hay datos publicados.
-- Opciones de despliegue: PyTorch 2.13, NumPy, safetensors, huggingface_hub y el código de `mia-train` en el commit `0fe3872` (no se instala; se añade `mia-train/src` al path). Para la ruta completa con `predict.py` se requieren además `miao-io` y `connected-components-3d`.
+- VRAM estimada para inferencia: los pesos en fp32 ocupan 1,22 GB; con autocast bf16 y ventanas de 256³ el consumo es mayor por las activaciones, aunque no se especifica una cifra concreta.
+- GPU recomendadas: no disponible en la informacion proporcionada; el codigo soporta CUDA y CPU, con autocast bf16 solo en CUDA.
+- Cabe en GPU de consumo: previsiblemente si para ventanas moderadas, aunque no se confirma en la documentacion.
+- Opciones de despliegue: PyTorch 2.13 con el codigo de mia-train en el commit 0fe3872; tambien es posible usar el trainer propio de mia-train y predict.py, que requieren miao-io y connected-components-3d.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Inicialización | Entrenamiento | Parámetros | Contexto/entrada | Licencia |
-|---|---|---|---|---|---|
-| `lmd-vitl-p8-affinity-scratch` (este) | SimMIM scratch | afinidades, 75k pasos | 304,8 M | ventanas 256³, 8 nm | dinov3-license |
-| `lmd-vitl-p8-affinity-lvd` | SimMIM desde DINOv3 ViT-L/16 LVD-1689M | afinidades, 100k pasos | no disponible | ventanas 256³, 8 nm | dinov3-license |
-| `lmd-vitl-p8-simmim-scratch` | aleatoria | SimMIM en LMD, 100k pasos | 303 M (codificador) | no disponible | dinov3-license |
-| `lmd-vitl-p8-simmim-lvd` | DINOv3 ViT-L/16, LVD-1689M | SimMIM en LMD, 100k pasos | no disponible | no disponible | dinov3-license |
+| Modelo | Inicializacion | Entrenamiento | Parametros encoder | Licencia |
+|---|---|---|---|---|
+| lmd-vitl-p8-affinity-scratch (este) | aleatoria + SimMIM en LMD | afinidades, 75k pasos | 303 M | dinov3-license |
+| lmd-vitl-p8-affinity-lvd | DINOv3 ViT-L/16, LVD-1689M + SimMIM en LMD | afinidades, 100k pasos | 303 M | dinov3-license |
+| lmd-vitl-p8-simmim-scratch | aleatoria + SimMIM en LMD | solo preentrenamiento | 303 M | dinov3-license |
+| lmd-vitl-p8-cellmap-lvd | DINOv3 ViT-L/16, LVD-1689M + SimMIM en LMD | clases de organulos CellMap, 15k pasos | 303 M | dinov3-license |
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: solo predice afinidades de vóxeles para segmentación de neuronas; no es un modelo de propósito general.
-- Requiere vóxeles isotrópicos de 8 nm; otros datos deben remuestrearse antes de la inferencia.
-- Las intensidades deben estar en [0, 1] con la normalización exacta del entrenamiento: datos de 8 bits divididos por 255; datos de 16 bits y float recortados a los percentiles 0,1 y 99,9 y reescalados a [0, 1].
-- Cada lado de la entrada debe ser múltiplo de 8 vóxeles; el entrenamiento y la evaluación usaron ventanas de 256³, y otros tamaños no fueron probados.
-- El orden de ejes es (x, y, z); los arrays almacenados como (z, y, x) (OME-Zarr, N5) requieren `array.transpose(2, 1, 0)`.
-- Licencia `dinov3-license` (other): es necesario revisar los términos en el enlace oficial antes de cualquier uso comercial.
-- El código de `mia-train` tiene paquetes de nivel superior con nombres genéricos (`models`, `layers`, `utils`, `distributed`, `data`) que pueden ensombrecer paquetes homónimos como `distributed` de Dask.
-- No hay datos publicados de benchmarks, latencia ni requisitos de VRAM, lo que dificulta estimar el rendimiento en producción.
-- Riesgo de alucinación y sesgos: no aplica en el sentido lingüístico, pero sí existe riesgo de segmentaciones erróneas en dominios de imagen distintos al de entrenamiento.
+- La licencia dinov3-license impone restricciones especificas; es necesario revisar sus terminos antes de cualquier uso comercial.
+- El modelo esta entrenado exclusivamente para microscopia electronica y de expansion a 8 nm isotropicos; otros datos deben remuestrearse y normalizarse segun las convenciones indicadas.
+- Requiere que cada lado del volumen sea multiplo de 8 voxeles; el entrenamiento y la evaluacion usaron ventanas de 256³ y no se probaron otros tamanos.
+- Depende del codigo de mia-train en un commit concreto; sus paquetes de nivel superior (models, layers, utils, distributed, data) pueden sombrear paquetes homonimos como distributed de Dask.
+- El checkpoint corresponde al paso 75.000 de 100.000 y fue seleccionado por el split de ajuste, lo que puede introducir cierto sesgo de seleccion.
+- No se han publicado metricas de benchmarks ni analisis de sesgos; se desconoce el comportamiento en dominios de imagen distintos al entrenamiento.
+- El modelo no procesa lenguaje ni tiene capacidades generativas fuera de la prediccion de afinidades.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-hhmi/lmd-vitl-p8-affinity-scratch
-- Modelo base (codificador): https://huggingface.co/ai-hhmi/lmd-vitl-p8-simmim-scratch
-- Variante con inicialización LVD: https://huggingface.co/ai-hhmi/lmd-vitl-p8-affinity-lvd
-- Codificador SimMIM desde LVD: https://huggingface.co/ai-hhmi/lmd-vitl-p8-simmim-lvd
-- Repositorio de código: https://github.com/AI-HHMI/mia-train (commit `0fe3872`)
-- Herramientas de evaluación: https://github.com/AI-HHMI/mia-evals
+- Modelo base (encoder preentrenado): https://huggingface.co/ai-hhmi/lmd-vitl-p8-simmim-scratch
+- Variante con inicializacion DINOv3: https://huggingface.co/ai-hhmi/lmd-vitl-p8-simmim-lvd
+- Variante de afinidades con inicializacion DINOv3: https://huggingface.co/ai-hhmi/lmd-vitl-p8-affinity-lvd
+- Variante para clases de organulos CellMap: https://huggingface.co/ai-hhmi/lmd-vitl-p8-cellmap-lvd
+- Codigo de entrenamiento e inferencia: https://github.com/AI-HHMI/mia-train (commit 0fe3872)
+- Herramientas de evaluacion: https://github.com/AI-HHMI/mia-evals
 - Licencia DINOv3: https://ai.meta.com/resources/models-and-libraries/dinov3-license
-- Paper referenciado: arXiv:2508.10104
+- Paper de referencia: https://arxiv.org/abs/2508.10104

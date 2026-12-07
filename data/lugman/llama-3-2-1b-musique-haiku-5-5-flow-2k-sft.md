@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Llama-3.2-1B-MuSiQue-Haiku-5.5-Flow-2K-SFT es un ajuste fino (fine-tuning) del modelo Llama-3.2-1B-Instruct de Meta, publicado por el usuario lugman en Hugging Face. Se trata de un derivado de la familia Llama 3.2 en su variante compacta de 1.235.814.400 parámetros (aproximadamente 1,2 mil millones), entrenado mediante la librería Unsloth y TRL de Hugging Face, que el autor declara que acelera el entrenamiento hasta 2 veces.
+Llama-3.2-1B-MuSiQue-Haiku-5.5-Flow-2K-SFT es un ajuste fino (SFT) del modelo meta-llama/Llama-3.2-1B-Instruct publicado por el usuario lugman en Hugging Face. El modelo parte de la arquitectura Llama 3.2 de 1.235.814.400 parametros y se ha entrenado sobre 2.000 preguntas multi-salto (2 y 3 saltos) del conjunto MuSiQue, con soluciones paso a paso generadas por Claude Haiku 5.5 y utilizadas tal cual (el conjunto denominado "Flow"). La semilla de entrenamiento es 3407.
 
-El modelo conserva la arquitectura transformer decoder-only propia de Llama 3.2 y está orientado a generación de texto conversacional en inglés. Por el nombre del repositorio (MuSiQue, Haiku, Flow, 2K, SFT) cabe inferir que el ajuste se ha realizado con supervisión (SFT) sobre un conjunto de datos de instrucciones que combina tareas de razonamiento multi-salto (MuSiQue), composición poética (Haiku) y flujos de instrucciones de hasta 2.000 tokens, aunque la model card no documenta con detalle la composición exacta del dataset.
+El objetivo es especializar un modelo pequeno en razonamiento multi-salto sobre contextos documentales, una tarea en la que los modelos de 1B suelen fallar por limitaciones de capacidad de agregacion de evidencia. El ajuste busca mejorar la capacidad de encadenar varios pasos de inferencia sobre fragmentos dispersos, manteniendo el formato conversacional del modelo base.
 
-Su relevancia es limitada pero concreta: sirve como ejemplo de pipeline de fine-tuning ligero con Unsloth sobre un modelo base pequeño, lo que permite experimentar con ajustes de dominio en hardware de consumo. No obstante, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la documentación publicada es mínima (la model card apenas repite la plantilla automática de Unsloth), por lo que debe evaluarse con cautela antes de cualquier uso en producción.
+Se trata de un modelo de nicho, con 188 descargas y ninguna interaccion social en el momento de la consulta, orientado a experimentacion e investigacion en razonamiento multi-hop mas que a despliegues de produccion generalistas. Su relevancia radica en explorar hasta que punto un modelo de 1B puede aproximarse a tareas de razonamiento compuesto mediante destilacion de trazas de un modelo mayor.
 
 ## Especificaciones tecnicas
 
@@ -14,79 +14,89 @@ Su relevancia es limitada pero concreta: sirve como ejemplo de pipeline de fine-
 |---|---|
 | Arquitectura | Transformer decoder-only (Llama 3.2) |
 | Parametros totales | 1.235.814.400 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el nombre del repo sugiere entrenamiento con secuencias de 2K, pero no se confirma en la model card) |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama-3.2-1B-Instruct) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | en (ingles) |
+| Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) del checkpoint unsloth/Llama-3.2-1B-Instruct, que a su vez deriva de Llama 3.2 1B de Meta. La arquitectura subyacente es un transformer decoder-only denso con atención causal estándar, sin mezcla de expertos ni mecanismos híbridos SSM. El autor no documenta cambios arquitectónicos respecto al modelo base.
+El modelo es un ajuste fino supervisado (SFT) del checkpoint meta-llama/Llama-3.2-1B-Instruct, un transformer decoder-only denso de aproximadamente 1,24 mil millones de parametros. No se introduce ninguna modificacion arquitectonica: se conservan la atencion multi-cabeza con RoPE, el tokenizador y la configuracion del modelo base. El entrenamiento se realizo sobre el dataset lugman/MuSiQue-Haiku-5.5-Flow-2K, configuracion `flow`, compuesto por 2.000 preguntas de MuSiQue de 2 y 3 saltos con soluciones paso a paso escritas por Claude Haiku 5.5 y empleadas sin filtrado adicional.
 
-El entrenamiento se realizó con Unsloth y la librería TRL de Hugging Face, según indica la model card. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset, la presencia de RLHF o DPO, ni hiperparámetros como la tasa de aprendizaje o el número de épocas. El nombre del repositorio sugiere el uso del dataset MuSiQue (razonamiento multi-salto), tareas de generación de haikus y flujos de instrucciones con ventana de 2K tokens, pero esta información no está confirmada en la documentación oficial. No se declaran innovaciones técnicas adicionales como decodificación especulativa o atención linear.
+El proceso consta de tres epocas; el repositorio publica ramas `epoch-1` y `epoch-2` con los pesos tras la primera y la segunda epoca respectivamente. La semilla de entrenamiento fue 3407. No se documentan en la informacion disponible detalles sobre hiperparametros (learning rate, batch size, regimen de precision), composicion exacta del dataset mas alla del numero de ejemplos, ni el uso de tecnicas adicionales como RLHF, DPO o decodificacion especulativa. Tampoco se especifica si se aplico enmascaramiento de perdida sobre las trazas del profesor o sobre toda la secuencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Llama-3.2-1B-Instruct.
-- Razonamiento multi-salto, presumiblemente reforzado por el ajuste con datos tipo MuSiQue (no confirmado en la model card).
-- Generación creativa breve, posiblemente haikus, según sugiere el nombre del repositorio.
-- Seguimiento de instrucciones en formato conversacional (chat), al partir de un checkpoint Instruct.
-- Soporte de tool calling / function calling: no documentado específicamente para este ajuste; el modelo base Llama 3.2 sí lo soporta, pero no se confirma que se conserve tras el fine-tuning.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repositorio.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles. Llama 3.2 1B es un modelo solo texto.
+- Generacion de texto conversacional en ingles, heredada del modelo base instruct.
+- Razonamiento multi-salto sobre preguntas de 2 y 3 saltos, entrenado especificamente para agregar evidencia dispersa en varios pasos.
+- Generacion de soluciones paso a paso en el formato de las trazas de Claude Haiku 5.5 empleadas en el entrenamiento.
+- Resolucion de problemas matematicos basicos (evaluado en MATH, con rendimiento limitado).
+- Generacion de codigo simple (evaluado en MBPP, con rendimiento limitado).
+- Seguimiento de instrucciones (evaluado en IFEval, con rendimiento limitado).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso autonomo: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentación con fine-tuning ligero: sirve como referencia práctica de cómo ajustar Llama 3.2 1B con Unsloth y TRL en una GPU de consumo, útil para desarrolladores que quieran replicar el pipeline.
-- Generación de haikus y texto creativo breve: el ajuste parece orientado a este dominio, por lo que puede emplearse en demos de generación poética en inglés con respuestas cortas.
-- Razonamiento multi-salto en prototipos: si el ajuste con MuSiQue es efectivo, podría usarse para tareas de question answering que requieran encadenar varias evidencias, siempre con validación humana.
-- Asistente conversacional de bajo coste: al tener 1,2B de parámetros, puede desplegarse en entornos con recursos limitados para chatbots simples en inglés.
-- Evaluación comparativa de ajustes: útil como baseline en estudios sobre el impacto del SFT en modelos pequeños.
-- Filtrado y clasificación de texto corto: puede adaptarse a tareas de etiquetado o resumen breve en inglés, aunque requeriría validación adicional.
+- Investigacion en razonamiento multi-hop: el modelo sirve como referencia de hasta donde llega un 1B ajustado con trazas de un modelo mayor sobre MuSiQue, util para estudiar la transferencia de capacidades de destilacion en modelos pequenos.
+- Preguntas y respuestas sobre documentos dispersos: en dominios donde la respuesta exige combinar dos o tres fragmentos (por ejemplo, informes internos o articulos enciclopedicos), el ajuste sobre MuSiQue entrena el patron de agregacion de evidencia paso a paso.
+- Generacion de cadenas de razonamiento explicativas: el modelo reproduce el estilo de solucion paso a paso del profesor, adecuado para prototipos de asistentes que muestran su razonamiento al usuario.
+- Evaluacion comparativa de tecnicas de SFT: al publicar ramas por epoca (`epoch-1`, `epoch-2`), permite medir el efecto del numero de epocas en tareas de razonamiento con un presupuesto de computo minimo.
+- Prototipado rapido en entornos con recursos limitados: con 1,24 mil millones de parametros cabe en GPU de consumo, lo que facilita iterar sobre pipelines de evaluacion antes de escalar a modelos mayores.
+- Filtrado y preprocesado de datos de razonamiento: el modelo puede usarse para generar candidatos de solucion multi-salto que luego se validan o descartan en un pipeline de curacion de datasets.
+- Educacion y demostraciones: util para ilustrar en clases o talleres como un modelo pequeno aborda preguntas compuestas y donde falla, dado su tamano manejable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (media de tres ejecuciones de evaluacion, en porcentaje):
+
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| MuSiQue | F1 | 43,7 |
+| MuSiQue | Exact match | 35,3 |
+| MATH | Accuracy | 7,6 |
+| IFEval | Accuracy | 33,5 |
+| ARC-Challenge | Accuracy | 31,4 |
+| MBPP | Pass rate | 20,7 |
+
+No se proporcionan en la informacion disponible resultados del modelo base Llama-3.2-1B-Instruct ni de alternativas sobre los mismos benchmarks, por lo que no es posible establecer una comparacion cuantitativa directa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 2,5 GB solo para pesos, más overhead de activaciones y KV cache (estimación orientativa de 3-4 GB en total).
-- VRAM estimada en cuantización de 8 bits: alrededor de 1,3-1,5 GB; en 4 bits, alrededor de 0,8-1 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente para inferencia en fp16; para entrenamiento con Unsloth, se recomienda al menos 8-12 GB.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer con 4 GB o más.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM; llama.cpp y Ollama requerirían conversión a GGUF, no incluida en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB en fp16 (1,24 mil millones de parametros); alrededor de 0,8-1 GB en cuantizacion de 4 bits.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; A100, H100 o L40S para despliegues con mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares con 8 GB o mas en fp16, y en GPUs de 4 GB con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; llama.cpp, Ollama y vLLM son opciones viables aunque no se documentan explicitamente en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Llama-3.2-1B-MuSiQue-Haiku-5.5-Flow-2K-SFT (este) | 1,24B | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| unsloth/Llama-3.2-1B-Instruct (base) | 1,24B | 128K (según Meta) | apache-2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32K | apache-2.0 | Hugging Face, muy usado |
-| SmolLM2-1.7B-Instruct | 1,7B | 8K | apache-2.0 | Hugging Face, muy usado |
+| Llama-3.2-1B-MuSiQue-Haiku-5.5-Flow-2K-SFT | 1,24 B | no disponible | llama3.2 | SFT sobre MuSiQue multi-hop |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | no disponible | llama3.2 | Instruct generalista |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21 B | no disponible | llama3.2 | Instruct generalista de mayor tamano |
 
-Frente al modelo base, este ajuste no documenta mejoras medibles ni benchmarks; frente a Qwen2.5-1.5B-Instruct y SmolLM2-1.7B-Instruct, carece de evaluación pública y de comunidad, por lo que la comparación en rendimiento no es posible con los datos disponibles.
+La comparacion cuantitativa de rendimiento entre estos modelos no esta disponible en la informacion proporcionada. El modelo aqui descrito se distingue del base por el ajuste especifico en razonamiento multi-salto, a costa de un posible deterioro en capacidades generales (ver benchmarks de MATH, IFEval, ARC-Challenge y MBPP).
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card es una plantilla automática de Unsloth sin detalles sobre dataset, hiperparámetros ni evaluación.
-- Sin benchmarks publicados: no hay evidencia de que el ajuste mejore al modelo base en ninguna tarea.
-- Riesgo de alucinación: inherente a los modelos de 1,2B parámetros, especialmente en tareas de razonamiento multi-salto.
-- Sesgos: no documentados; hereda los sesgos del corpus de entrenamiento de Llama 3.2 y del dataset de ajuste, desconocido.
-- Limitación de idioma: solo inglés según la etiqueta del repositorio; no se garantiza un rendimiento aceptable en castellano.
-- Contexto: no se confirma la longitud de contexto efectiva tras el ajuste; el sufijo "2K" del nombre sugiere entrenamiento con secuencias de 2.000 tokens, lo que podría degradar el uso con contextos más largos que el modelo base (128K).
-- Licencia: apache-2.0 permite uso comercial, pero el modelo base Llama 3.2 tiene su propia licencia comunitaria de Meta que debe respetarse adicionalmente.
-- Madurez: 0 descargas y 0 likes indican que no ha sido validado por la comunidad; no se recomienda su uso en producción sin evaluación propia.
-- Repositorio de 7,4 GB para un modelo de 1,2B parámetros sugiere que puede contener checkpoints intermedios o pesos duplicados, lo que conviene revisar antes de descargar.
+- Rendimiento limitado en tareas generales: MATH (7,6 %), IFEval (33,5 %), ARC-Challenge (31,4 %) y MBPP (20,7 %) indican un deterioro o una especializacion estrecha respecto al modelo base instruct.
+- Riesgo de sobreajuste al formato de las trazas de Claude Haiku 5.5: el modelo puede reproducir el estilo del profesor aunque la respuesta sea incorrecta.
+- Solo ingles declarado; no se garantiza comportamiento correcto en castellano ni en otros idiomas.
+- Riesgo de alucinacion en preguntas multi-salto cuando la evidencia no esta en el contexto, dado el tamano reducido del modelo.
+- Sesgos: no documentados en la informacion disponible; se heredan los del modelo base y los del dataset MuSiQue.
+- Licencia llama3.2: el uso comercial esta sujeto a los terminos de la licencia de Meta para Llama 3.2, que incluyen restricciones y obligaciones de atribucion; conviene revisarlos antes de un despliegue en produccion.
+- Contexto maximo no documentado en la model card; debe consultarse la configuracion del modelo base.
+- Modelo de nicho con 188 descargas y sin validacion externa conocida; no se recomienda para produccion sin evaluacion propia.
+- Las ramas `epoch-1` y `epoch-2` contienen checkpoints intermedios; verificar cual se esta cargando por defecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-MuSiQue-Haiku-5.5-Flow-2K-SFT
-- Modelo base: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
-- Dataset MuSiQue (referencia inferida del nombre): https://github.com/StonyBrookNLP/musique
+- Modelo en Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-MuSiQue-Haiku-5.5-Flow-2K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/MuSiQue-Haiku-5.5-Flow-2K
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct

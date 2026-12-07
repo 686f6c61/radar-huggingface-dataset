@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es el primer modelo de la familia Qwen 4 con pesos abiertos, publicado por Alibaba. Se trata de un transformer con arquitectura de mezcla de expertos (MoE) que cuenta con 35 mil millones de parámetros nominales, de los cuales solo unos 3 mil millones se activan por token, lo que permite ejecutarlo en hardware de consumo distribuyendo los expertos entre VRAM y RAM del sistema. El modelo acepta entradas de imagen y vídeo (pipeline image-text-to-text), dispone de una ventana de contexto de hasta 1 millón de tokens y permite configurar el esfuerzo de razonamiento mediante un parámetro de petición.
+Qwen4-35B-A3B es el primer modelo de la familia Qwen 4 con pesos abiertos, desarrollado por Alibaba. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 56.376 millones de parámetros totales, de los cuales solo unos 3.000 millones se activan por token, lo que permite ejecutarlo en hardware de consumo distribuyendo los expertos entre VRAM y RAM del sistema. El modelo acepta entradas de texto, imagen y vídeo, y admite una ventana de contexto de hasta 1 millón de tokens.
 
-El repositorio que nos ocupa, `stealth-model/Qwen4-35B-A3B-GGUF`, es una cuantización GGUF del modelo base `Qwen/Qwen4-35B-A3B` preparada por Stealth Models para su uso con llama.cpp. Incluye cinco niveles de cuantización (Q8_K_XL, Q5_K_XL, Q4_K_XL, IQ4_XS e IQ3_XXS), un proyector multimodal `mmproj-F16` para entrada de imagen y vídeo, y una cabeza de predicción multi-token (MTP) integrada en todos los ficheros para decodificación especulativa.
+Esta ficha cubre la cuantización GGUF publicada por Stealth Models, que ofrece cinco archivos optimizados para llama.cpp con distintos compromisos entre calidad y requisitos de memoria, desde IQ3_XXS (28,7 GB) hasta Q8_K_XL (62,3 GB). Cada archivo incluye la cabeza de predicción multi-token (MTP) de Qwen y una tabla n-grama que llama.cpp lee bajo demanda desde el SSD, de modo que no consume VRAM.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo MoE de 35B con capacidades multimodales y contexto muy largo en equipos que van desde una GPU de 8 GB con 32 GB de RAM hasta un Mac de 64 GB o un DGX Spark, algo poco habitual en modelos de esta categoría.
+La relevancia de esta publicación radica en que hace accesible un modelo MoE multimodal de 56B en GPUs consumer de 8 a 48 GB de VRAM, con configuraciones documentadas de `--n-cpu-moe` para cada combinación de GPU y RAM, y con soporte de razonamiento configurable (`reasoning_effort`) y decodificación especulativa mediante MTP.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) |
-| Parámetros totales | 56.376.690.560 (dato real de safetensors); nominalmente 35B según el autor |
-| Parámetros activos | ~3B por token |
-| Longitud de contexto | Hasta 1.000.000 de tokens (1M); configuraciones probadas a 128k y 256k |
-| Tipos de cuantización | Q8_K_XL, Q5_K_XL, Q4_K_XL, IQ4_XS, IQ3_XXS (GGUF); proyector mmproj-F16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal (texto, imagen, vídeo) |
+| Parametros totales | 56.376.690.560 (~56,4B) |
+| Parametros activos | ~3B por token (40 capas de expertos) |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | IQ3_XXS, IQ4_XS, Q4_K_XL, Q5_K_XL, Q8_K_XL (GGUF); mmproj-F16 para visión |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), dividido en dos partes por fichero; incluye tabla n-gram separada |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Tamaño del repo | 180,4 GB |
+| Formato de pesos | GGUF (llama.cpp), dividido en dos partes por archivo; proyector multimodal mmproj-F16.gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 35B parámetros nominales y aproximadamente 3B activos por token. La ficha del autor menciona 40 capas de expertos, lo que permite distribuir parte de ellos en RAM del sistema mediante el parámetro `--n-cpu-moe` de llama.cpp. El modelo procesa entradas multimodales (imagen y vídeo) a través de un proyector `mmproj-F16`, y soporta una ventana de contexto de hasta 1 millón de tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con 40 capas de expertos. Del total de 56,4B parámetros, solo aproximadamente 3B se activan por token, lo que reduce el coste computacional de inferencia de forma drástica frente a un modelo denso del mismo tamaño. Incorpora una cabeza de predicción multi-token (MTP) que habilita decodificación especulativa (`--spec-type draft-mtp`). El modelo es multimodal nativo: procesa texto, imágenes y vídeo mediante un proyector de visión separado (mmproj-F16, 0,90 GB). Dispone de un modo de razonamiento configurable con niveles `low`, `high` (por defecto), `xhigh` y `off`.
 
-La innovación técnica más destacable de esta cuantización es la inclusión de una cabeza de predicción multi-token (MTP) en todos los ficheros GGUF, que habilita decodificación especulativa mediante `--spec-type draft-mtp`. Además, cada fichero se divide en dos partes: la primera contiene los pesos del modelo y la segunda una tabla n-gram de 11,5 GB (21,8 GB en Q8_K_XL) que llama.cpp lee bajo demanda desde el SSD, de modo que no consume VRAM ni RAM de forma significativa. El autor reporta divergencias KL medias frente a BF16 sobre 11 conjuntos de texto: IQ3_XXS 0,076, IQ4_XS 0,053, Q4_K_XL 0,038, Q5_K_XL 0,028 y Q8_K_XL 0,017, con un aumento acusado por debajo de IQ3_XXS (Q2_K_XL 0,096, IQ1_S 0,301).
+Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y las etapas de alineación (RLHF/DPO) del modelo base no están disponibles en la información proporcionada. La cuantización GGUF de Stealth Models incluye una tabla n-grama (11,5 GB, o 21,8 GB en Q8_K_XL) que llama.cpp lee por filas bajo demanda desde el SSD, sin coste de VRAM. Las divergencias KL medias respecto a BF16 sobre 11 conjuntos de texto son: IQ3_XXS 0,076; IQ4_XS 0,053; Q4_K_XL 0,038; Q5_K_XL 0,028; Q8_K_XL 0,017.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con esfuerzo configurable mediante `reasoning_effort` (valores `low`, `high` por defecto, `xhigh` y `off`).
-- Comprensión de imágenes y vídeo a través del proyector multimodal `mmproj-F16`.
-- Ventana de contexto de hasta 1 millón de tokens, adecuada para documentos extensos y conversaciones multi-turno largas.
-- Decodificación especulativa mediante cabeza MTP integrada (`--spec-type draft-mtp`).
-- Modo de razonamiento desactivable con `--reasoning off` para respuestas directas.
-- Compatibilidad con el ecosistema llama.cpp y endpoints compatibles (tag `endpoints_compatible`).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto y razonamiento con esfuerzo configurable (`reasoning_effort`: low, high, xhigh, off).
+- Comprensión de imágenes y vídeo mediante el proyector multimodal mmproj-F16.
+- Procesamiento de contexto largo de hasta 1M tokens.
+- Decodificación especulativa mediante la cabeza MTP integrada en todos los archivos.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
+- Compatible con endpoints (`endpoints_compatible`) según los tags del repositorio.
+- Integración con llama.cpp mediante plantilla Jinja (`--jinja`).
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con hasta 1M tokens de contexto, el modelo puede procesar contratos, informes o bases de código completas en una sola pasada sin necesidad de fragmentación.
-- Asistencia sobre capturas y vídeo: gracias al proyector multimodal, puede describir interfaces, extraer texto de imágenes o resumir contenido de vídeo en flujos de accesibilidad o documentación.
-- Despliegue en estaciones de trabajo modestas: con la cuantización IQ3_XXS (17,2 GB en memoria) cabe en un Mac de 24 GB, lo que permite ofrecer inferencia local de un MoE de 35B sin GPU dedicada de gama alta.
-- Razonamiento con coste controlado: el parámetro `reasoning_effort` permite ajustar la profundidad de razonamiento por petición, útil en pipelines donde unas consultas requieren análisis profundo y otras respuestas rápidas.
-- Generación aumentada por recuperación (RAG) de gran escala: la ventana de 1M tokens y la lectura bajo demanda de la tabla n-gram desde SSD facilitan indexar y consultar corpus amplios sin cargar todo en memoria.
-- Prototipado e investigación en local: al ser GGUF con licencia Apache 2.0, sirve para experimentar con decodificación especulativa MTP y arquitecturas MoE en llama.cpp sin coste de API.
-- Servicio de chat multi-turno en servidor: la configuración con `--n-cpu-moe` permite repartir expertos entre GPU y RAM, habilitando despliegues en un solo nodo con GPU de 16-24 GB.
+- **Inferencia local en GPU consumer**: un usuario con una RTX 4090 (24 GB) puede ejecutar IQ4_XS con todos los expertos en GPU (`--n-cpu-moe 0`), obteniendo un MoE de 56B con solo 20,5 GB en memoria y sin necesidad de RAM adicional para expertos.
+- **Análisis de documentos largos**: con 1M tokens de contexto, el modelo puede procesar libros completos, bases de código extensas o expedientes legales en una sola pasada, manteniendo coherencia a lo largo de toda la ventana.
+- **Descripción y análisis de vídeo**: gracias al proyector mmproj-F16, se puede usar para generar descripciones, resúmenes o responder preguntas sobre contenido audiovisual en pipelines de moderación o accesibilidad.
+- **Razonamiento con coste controlado**: el parámetro `reasoning_effort` permite usar `low` u `off` para tareas de clasificación o extracción rápida, y `high` o `xhigh` para problemas matemáticos o de planificación, ajustando latencia y calidad por petición.
+- **Despliegue en Mac Apple Silicon**: en un Mac de 36 GB, IQ4_XS corre íntegramente en GPU con `sudo sysctl iogpu.wired_limit_mb=20480` si es necesario, lo que permite desarrollo local sin GPU dedicada.
+- **Servicio en DGX Spark o AMD Strix Halo**: con Q8_K_XL (40,5 GB en memoria) se obtiene la calidad más cercana a BF16 en hardware compacto de 64 GB o más, adecuado para prototipos en producción con llama-server.
+- **Ajuste fino de prompts y evaluación**: la tabla de divergencia KL documentada por tamaño permite elegir conscientemente el compromiso calidad/memoria para experimentación reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta divergencias KL frente a BF16 para cada cuantización (ver sección de arquitectura), que miden la pérdida de calidad relativa, no el rendimiento en tareas.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato cuantitativo de rendimiento son las divergencias KL medias respecto a BF16 sobre 11 conjuntos de texto:
+
+| Cuantizacion | Divergencia KL media (menor es mejor) |
+|---|---|
+| IQ3_XXS | 0,076 |
+| IQ4_XS | 0,053 |
+| Q4_K_XL | 0,038 |
+| Q5_K_XL | 0,028 |
+| Q8_K_XL | 0,017 |
+| Q2_K_XL (referencia, no incluida) | 0,096 |
+| IQ1_S (referencia, no incluida) | 0,301 |
 
 ## Requisitos de hardware
 
-- VRAM estimada (en memoria, según el autor):
-  - IQ3_XXS: 17,2 GB (descarga 28,7 GB).
-  - IQ4_XS: 20,5 GB (descarga 32,0 GB).
-  - Q4_K_XL: 24,7 GB (descarga 36,2 GB).
-  - Q5_K_XL: 27,8 GB (descarga 43,2 GB).
-  - Q8_K_XL: 40,5 GB (descarga 62,3 GB).
-  - Proyector multimodal mmproj-F16: 0,90 GB adicionales.
-- GPU recomendadas por el autor:
-  - 8-16 GB de VRAM con 32 GB de RAM: Q4_K_XL.
-  - 24 GB (RTX 3090, RTX 4090, RX 7900 XTX): IQ4_XS.
-  - 32 GB (RTX 5090): Q5_K_XL.
-  - 48 GB o más: Q8_K_XL.
-- Cabe en GPU de consumo: sí, desde una GPU de 8 GB combinada con 32 GB de RAM del sistema, o en una GPU de 24 GB con IQ4_XS.
-- Mac: 24 GB con IQ3_XXS, 32-36 GB con IQ4_XS, 48 GB con Q5_K_XL, 64 GB o más con Q8_K_XL. En Mac puede ajustarse el límite de memoria cableada con `sudo sysctl iogpu.wired_limit_mb`.
-- Plataformas integradas: AMD Strix Halo y NVIDIA DGX Spark con Q8_K_XL.
-- Opciones de despliegue: llama.cpp (versión del 3 de diciembre de 2026 o posterior, PR #33626), con `llama-server` y `--jinja`. No se mencionan otras herramientas (vLLM, Ollama, TGI) en la información disponible.
-- Parámetros de ajuste: `--n-cpu-moe` controla cuántas de las 40 capas de expertos quedan en RAM (valores recomendados por configuración en la model card); caché KV en 8 bits con `-ctk q8_0 -ctv q8_0`; `--load-mode mmap --lazy-mode on`; `-ot per_layer_token_embd=CPU`.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada (solo pesos del modelo en memoria)**: IQ3_XXS 17,2 GB; IQ4_XS 20,5 GB; Q4_K_XL 24,7 GB; Q5_K_XL 27,8 GB; Q8_K_XL 40,5 GB. Añadir 0,90 GB para el proyector de visión.
+- **GPU recomendadas por archivo**: 8-16 GB GPU + 32 GB RAM → Q4_K_XL; 24 GB GPU (RTX 3090, 4090, RX 7900 XTX) → IQ4_XS; 32 GB GPU (RTX 5090) → Q5_K_XL; 48 GB o más → Q8_K_XL.
+- **Cabe en GPU consumer**: sí, desde una GPU de 8 GB con 32 GB de RAM del sistema (Q4_K_XL con `--n-cpu-moe 38` a 128k de contexto) hasta 48 GB de VRAM con Q8_K_XL íntegro.
+- **Mac Apple Silicon**: 24 GB → IQ3_XXS; 32-36 GB → IQ4_XS; 48 GB → Q5_K_XL; 64 GB o más → Q8_K_XL.
+- **Opciones de despliegue**: llama.cpp (llama-server), versión del 3 de diciembre de 2026 o posterior (PR #33626). Requiere `--jinja`, `-fa on`, caché KV de 8 bits (`-ctk q8_0 -ctv q8_0`).
+- **Configuración de memoria**: `--n-cpu-moe` indica cuántas de las 40 capas de expertos permanecen en RAM del sistema. Tabla de referencia a 128k/256k de contexto: 8 GB GPU → 38/40; 12 GB → 31/33; 16 GB → 23/26; 24 GB → 0/1 (IQ4_XS); 32 GB → 0/0 (Q5_K_XL).
+- **Latencia y throughput**: no disponibles en la información proporcionada. La RAM rápida es determinante cuando los expertos residen en RAM del sistema.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni comparativas con otros modelos de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La comparación cuantitativa con alternativas de la misma categoría (otros MoE multimodales de ~50B o cuantizaciones GGUF del mismo modelo base) no está disponible. Como referencia interna, el propio repositorio compara sus cinco cuantizaciones entre sí mediante divergencia KL, pero no con modelos externos.
 
 ## Limitaciones y advertencias
 
-- Los datos de benchmarks y de rendimiento en tareas no están publicados; no es posible validar la calidad frente a alternativas.
-- La cuantización introduce pérdida de calidad medible (divergencia KL de 0,017 a 0,076 según el nivel); por debajo de IQ3_XXS la degradación aumenta de forma acusada.
-- El modelo base se distribuye bajo Apache 2.0, pero conviene verificar los términos del modelo base original antes de un uso comercial.
-- La ventana de 1M tokens requiere configuraciones específicas de caché KV y memoria; a 256k en GPUs pequeñas puede ser necesario prescindir del proyector de visión.
-- El funcionamiento óptimo depende de una versión reciente de llama.cpp (3 de diciembre de 2026 o posterior); versiones anteriores no soportan Qwen 4.
-- El parámetro `reasoning_effort` debe enviarse como campo de nivel superior en la petición; si se incluye solo dentro de `chat_template_kwargs`, `llama-server` devuelve un error.
-- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponible, lo que impide garantizar cobertura multilingüe.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validación por parte de la comunidad.
+- **Sesgos**: no documentados en la información disponible; el modelo base Qwen puede heredar sesgos de sus datos de entrenamiento, no especificados.
+- **Alucinación**: riesgo no cuantificado en la información disponible; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente con `reasoning_effort` en `off` o `low`.
+- **Idiomas**: la lista de idiomas soportados no está disponible; no se puede garantizar cobertura multilingüe más allá de lo que indique la model card del modelo base.
+- **Licencia**: Apache 2.0, lo que permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B por si difiere.
+- **Dependencia de versión**: requiere llama.cpp del 3 de diciembre de 2026 o posterior; versiones anteriores no soportan Qwen 4.
+- **Configuración delicada**: `reasoning_effort` debe enviarse como campo de nivel superior en la petición, no solo dentro de `chat_template_kwargs`, o llama-server devuelve error. Los valores de `--n-cpu-moe` se derivaron de las cabeceras GGUF, no de pruebas empíricas, y asumen ~3 GB de VRAM libres para buffers y proyector.
+- **Tabla n-grama**: el segundo archivo de cada cuantización (11,5 GB, o 21,8 GB en Q8_K_XL) debe residir en SSD; sin él, el modelo no funciona según lo documentado.
+- **Calidad en cuantizaciones bajas**: por debajo de IQ3_XXS la divergencia KL crece rápidamente (Q2_K_XL 0,096; IQ1_S 0,301), por lo que no se recomienda bajar de IQ3_XXS.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stealth-model/Qwen4-35B-A3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/stealth-model/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Sitio del autor: https://stealthmodels.com
+- Sitio de Stealth Models: https://stealthmodels.com
 - PR de soporte Qwen 4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
-- Imagen social del repo: https://huggingface.co/stealth-model/Qwen4-35B-A3B-GGUF/resolve/main/panels/social-card.png

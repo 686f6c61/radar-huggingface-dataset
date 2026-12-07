@@ -2,92 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MACaQ-R-3bit-GGUF es una cuantizacion oficial de 3 bits del modelo Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) desarrollado por Alibaba Qwen. La cuantizacion corre a cargo de HUAWEI Computing Systems Lab (huawei-csl) mediante su tecnica MACaQ-R, que refina los pesos de expertos seleccionados manteniendo los formatos nativos GGUF. El resultado es un unico fichero GGUF de 24,98 GB con una precision media de decodificador inferior o igual a 3,00 bits por peso.
+Qwen4-35B-A3B-MACaQ-R-3bit-GGUF es una cuantizacion oficial del modelo Qwen4-35B-A3B publicada por el HUAWEI Computing Systems Lab (Huawei-CSL). Se trata de una version comprimida a 3 bits por peso mediante la tecnica MACaQ-R (Model Agnostic Calibrated Quantization with Refinement), que refina selectivamente los pesos de los expertos de la arquitectura Mixture-of-Experts del modelo base. El resultado es un unico fichero GGUF de 24,98 GB compatible con llama.cpp estandar.
 
-El modelo resuelve el problema de desplegar un MoE de gran tamano en hardware con memoria limitada sin recurrir a reentrenamiento: al ser compatible con llama.cpp estandar, puede ejecutarse en GPU de consumo y en CPU con aceleracion parcial. La nomenclatura "35B-A3B" indica 35 mil millones de parametros totales con aproximadamente 3 mil millones activos por token, aunque el repositorio declara 56.376.690.560 parametros reales en safetensors, dato que conviene contrastar con la model card del modelo base.
+El modelo base Qwen4-35B-A3B es un transformer de tipo MoE con 56.376.690.560 parametros totales segun los safetensors del repositorio base, del cual solo una fraccion (3B segun la nomenclatura A3B) se activa por token. Esta cuantizacion resuelve el problema practico de desplegar un MoE de gran tamano en hardware con VRAM limitada manteniendo una precision media de decodificacion inferior o igual a 3,00 bits por peso.
 
-Es relevante porque combina una licencia permisiva Apache 2.0, un formato ampliamente soportado (GGUF) y una compresion agresiva a 3 bits, lo que facilita la inferencia local de un modelo conversacional de gran escala. No obstante, la informacion publicada es escasa: no hay datos de benchmarks, idiomas ni detalles del dataset de entrenamiento en la model card de esta cuantizacion.
+La relevancia actual radica en que MACaQ-R preserva los formatos nativos GGUF existentes y aplica un refinamiento calibrado que, segun el autor, ofrece una aceleracion de 3,99x en prefill y 1,48x en decode respecto a BF16. El modelo se distribuye bajo licencia Apache 2.0 y esta orientado a generacion de texto conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), segun tags del repositorio |
-| Parametros totales | 56.376.690.560 (dato real en safetensors); la nomenclatura indica 35B |
-| Parametros activos | Aproximadamente 3B por token (segun el sufijo A3B) |
-| Longitud de contexto | No disponible (el ejemplo de uso emplea -c 8192) |
-| Tipos de cuantizacion | 3 bits (precision media del decodificador inferior o igual a 3,00 bits/peso), formatos GGUF nativos mixtos |
-| Idiomas soportados | No disponible |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, modelo base Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (56,4 B) segun safetensors del modelo base |
+| Parametros activos | 3 B (indicado por la nomenclatura A3B) |
+| Longitud de contexto | no disponible (el ejemplo de uso emplea -c 8192, no el maximo del modelo) |
+| Tipos de cuantizacion | 3,00 bits por peso (precision media de decodificacion), formatos nativos GGUF mixtos |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un unico fichero de 24,98 GB) |
+| Formato de pesos | GGUF (un unico fichero, 24,98 GB) |
+| Tamano del repo | 25,0 GB |
+| Libreria | gguf / llama-cpp |
+| Descargas | 5.399 |
+| Likes | 12 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura mixture-of-experts, en el que solo una fraccion de los expertos se activa por token (aproximadamente 3B de los 35B nominales). Sobre ese modelo, HUAWEI-CSL aplica MACaQ-R, un metodo de cuantizacion calibrada, agnostica al modelo y orientada a pesos de baja precision, descrito en el paper arXiv:2611.10649. La tecnica refina los pesos de expertos seleccionados conservando los formatos GGUF nativos, de modo que el fichero resultante es directamente consumible por llama.cpp sin conversiones adicionales.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 56,4 mil millones de parametros totales y aproximadamente 3 mil millones activos por token. Esta cuantizacion no modifica la arquitectura: MACaQ-R actua sobre los pesos ya cuantizados en GGUF, refinando de forma calibrada un subconjunto de pesos de los expertos para reducir el error de cuantizacion a baja precision. La tecnica se describe en el paper "MACaQ: Fast, Model Agnostic Calibrated Quantization for Low-Precision Weights and Activations" (arXiv:2611.10649, 2026).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO; esos datos corresponderian a la model card de Qwen/Qwen4-35B-A3B, que no se incluye en la informacion proporcionada. La innovacion tecnica destacable de esta publicacion es precisamente el pipeline MACaQ-R, que permite refinar un GGUF existente para un workload concreto manteniendo su formato.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion destacable de esta ficha es el propio metodo MACaQ-R: cuantizacion calibrada agnostica al modelo que mantiene los formatos nativos GGUF y permite refinar un modelo para una carga de trabajo concreta. Segun el autor, el proceso de refinamiento es reutilizable mediante la guia MACaQ-R del repositorio.
 
 ## Capacidades
 
 - Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento y respuesta multi-turno, heredados del modelo base Qwen4.
-- Soporte de inferencia local mediante llama.cpp (llama-cli y llama-server).
-- Exposicion como API HTTP a traves de llama-server en el puerto indicado.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades de codigo, matematicas o vision: no disponibles en la informacion proporcionada.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades especificas en la informacion disponible).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (el campo de idiomas aparece vacio).
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (los idiomas no se listan).
+- Capacidades especiales (vision, audio, modo thinking): no disponible en la informacion proporcionada.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con llama.cpp estandar para CLI y servidor HTTP.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno en una maquina con GPU de consumo gracias al fichero GGUF de 3 bits, sin depender de servicios en la nube.
-- Despliegue en estaciones de trabajo sin GPU dedicada de gran memoria: al ser compatible con llama.cpp, permite repartir capas entre GPU y CPU (-ngl) para ajustar el uso de memoria.
-- Prototipado rapido de aplicaciones de texto: llama-server expone una API HTTP que se integra facilmente en backends y frontends existentes.
-- Evaluacion de cuantizaciones: util como referencia para comparar la calidad de un MoE a 3 bits frente a versiones de mayor precision del mismo modelo base.
-- Investigacion sobre cuantizacion: sirve como ejemplo practico del pipeline MACaQ-R y permite reproducir el refinamiento con la guia del repositorio.
-- Entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su incorporacion en productos comerciales sin las restricciones de licencias copyleft.
-- Pruebas de integracion en pipelines de CI: el formato GGUF unico y el tamano contenido (24,98 GB) simplifican el almacenamiento y la distribucion en entornos de test.
+- Despliegue en servidor con llama.cpp: usar `llama-server` con `-ngl 99` para exponer una API HTTP en el puerto 8080, aprovechando el unico fichero GGUF de 24,98 GB y la aceleracion de prefill de 3,99x frente a BF16.
+- Prototipado local en estaciones de trabajo: cargar el modelo con `llama-cli` y contexto de 8192 tokens para pruebas de generacion de texto sin necesidad de infraestructura de GPU de datacenter.
+- Asistentes conversacionales: el tag conversational y la naturaleza MoE con 3B activos permiten servir conversaciones multi-turno con un coste computacional por token reducido.
+- Evaluacion de tecnicas de cuantizacion: comparar el rendimiento de MACaQ-R 3-bit frente al modelo base en BF16 usando las metricas de speedup publicadas (3,99x prefill, 1,48x decode).
+- Refinamiento para cargas concretas: emplear la guia MACaQ-R para reajustar los pesos a un dominio especifico manteniendo los formatos GGUF nativos.
+- Integracion en pipelines de inferencia existentes: al ser GGUF compatible con llama.cpp, puede incorporarse a entornos que ya usan esta libreria sin cambios de infraestructura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta metricas de velocidad relativas a BF16:
+
+| Modelo | Aceleracion prefill | Aceleracion decode |
+|---|---:|---:|
+| BF16 | 1,00x | 1,00x |
+| MACaQ-R 3-bit | 3,99x | 1,48x |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero pesa 24,98 GB, por lo que se necesita al menos esa cantidad de memoria (GPU o combinacion GPU+RAM) para cargar todos los tensores; con contexto adicional se requiere margen extra.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, encaja en GPU profesionales de 24-48 GB (por ejemplo, A100 40/80 GB, L40S) o en configuraciones multi-GPU.
-- GPU de consumo: no cabe integramente en tarjetas de 8-16 GB; en tarjetas de 24 GB (RTX 3090/4090) puede requerir descarga parcial de capas a CPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) con soporte reciente de Qwen4; no se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 25 GB solo para los pesos (24,98 GB de fichero); anadir memoria para KV cache y contexto segun la longitud configurada.
+- GPU recomendadas: no especificadas por el autor. Por tamano, encaja en GPU con 32 GB o mas (A100 40 GB, H100, RTX 5090/A6000 de 48 GB) o en configuraciones multi-GPU.
+- Cabe en GPU de consumo: no en tarjetas de 24 GB o menos con todos los pesos en VRAM; es posible el offload parcial a CPU con llama.cpp, a costa de latencia.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), con soporte requerido de Qwen4 en una release reciente. Otras herramientas (vLLM, TGI, Ollama) no se mencionan en la informacion disponible.
+- Latencia y throughput: no se publican valores absolutos; solo los speedups relativos a BF16 indicados arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MACaQ-R-3bit (este) | 35B nominales / ~3B activos (56,4B reales en safetensors) | No disponible | 3 bits | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (base) | 35B nominales / ~3B activos | No disponible | Original (BF16/FP16 presumiblemente) | Apache 2.0 (segun este repo) | Safetensors |
-| Otras cuantizaciones GGUF del mismo base | 35B nominales / ~3B activos | No disponible | 4-8 bits tipicamente | Segun autor | GGUF |
+| Qwen4-35B-A3B-MACaQ-R-3bit (este) | 56,4 B totales / 3 B activos | no disponible | Apache 2.0 | GGUF 3-bit, 24,98 GB | Cuantizacion MACaQ-R, 3,99x prefill / 1,48x decode vs BF16 |
+| Qwen4-35B-A3B (base, BF16) | 56,4 B totales / 3 B activos | no disponible | Apache 2.0 | safetensors | Referencia de precision completa; mayor uso de memoria |
+| Otras cuantizaciones GGUF del mismo base | 56,4 B totales / 3 B activos | no disponible | Apache 2.0 | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas; la comparacion se limita a parametros, licencia y formato.
+No se dispone de informacion sobre modelos alternativos de otros autores para una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3 bits puede degradar la calidad respecto al modelo base; no se publican metricas que cuantifiquen esa perdida.
-- No hay informacion sobre sesgos del modelo base ni sobre el impacto de la cuantizacion en ellos.
-- Riesgo de alucinacion inherente a los modelos generativos; la cuantizacion agresiva puede incrementarlo.
-- El campo de idiomas esta vacio: no se puede confirmar el soporte multilingue.
-- La longitud de contexto no esta documentada; el ejemplo de uso fija 8192 tokens, que no debe interpretarse como el maximo del modelo.
-- Discrepancia entre el nombre (35B) y los parametros reales declarados en safetensors (56,4B): conviene verificar la model card del modelo base antes de dimensionar hardware.
-- Requiere una version reciente de llama.cpp con soporte de Qwen4; versiones antiguas pueden no cargar el fichero.
-- Aunque la licencia es Apache 2.0, deben respetarse las condiciones del modelo base Qwen/Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: es una publicacion reciente y poco validada por la comunidad.
+- La cuantizacion a 3 bits introduce perdida de precision respecto a BF16; no se publican evaluaciones de calidad que cuantifiquen esa degradacion.
+- Riesgo de alucinacion inherente al modelo base; no se documentan mitigaciones especificas.
+- Idiomas soportados no declarados: no se puede garantizar un rendimiento multilingue concreto.
+- Longitud de contexto maxima no especificada; el ejemplo de uso fija 8192 tokens, que no debe interpretarse como el limite del modelo.
+- Requiere una release reciente de llama.cpp con soporte para Qwen4; versiones antiguas pueden no cargar el fichero.
+- El metodo MACaQ-R esta calibrado; su calidad depende de la calibracion empleada y puede variar segun la carga de trabajo.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen4-35B-A3B.
+- El repositorio incluye una peticion de star al proyecto MACaQ en GitHub; es contenido promocional del autor, no un requisito tecnico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/huawei-csl/Qwen4-35B-A3B-MACaQ-R-3bit-GGUF
+- Modelo en Hugging Face: https://huggingface.co/huawei-csl/Qwen4-35B-A3B-MACaQ-R-3bit-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio MACaQ en GitHub: https://github.com/huawei-csl/MACaQ
 - Guia MACaQ-R para llama.cpp: https://github.com/huawei-csl/MACaQ/blob/main/llamacpp/README.md
 - Paper MACaQ (arXiv): https://arxiv.org/abs/2611.10649
-- Coleccion de modelos MACaQ: https://huggingface.co/collections/huawei-csl/macaq
-- Web de HUAWEI Computing Systems Lab: https://huawei-csl.com
+- Coleccion de modelos MACaQ en Hugging Face: https://huggingface.co/collections/huawei-csl/macaq
+- Web del HUAWEI Computing Systems Lab: https://huawei-csl.com

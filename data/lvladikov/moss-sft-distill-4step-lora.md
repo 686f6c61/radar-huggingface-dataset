@@ -2,96 +2,105 @@
 
 ## Resumen
 
-MOSS-SFT-Distill-4step-LoRA es un adaptador LoRA para el modelo de difusion texto-a-imagen MOSS-Image SFT, desarrollado por el usuario lvladikov. Su funcion es destilar el comportamiento del modelo profesor (que requiere 50 pasos de muestreo con CFG 3, es decir, 100 llamadas al modelo por imagen) en un adaptador que genera imagenes en solo 4 pasos con CFG 1, lo que equivale a 4 llamadas al modelo. El resultado es una reduccion de aproximadamente 14 veces en tiempo de GPU por imagen: 26,6 segundos frente a 387,3 segundos para el mismo lote de 22 imagenes a 1024x1024 en Comfy Cloud.
+MOSS-SFT-Distill-4step-LoRA es un adaptador LoRA de destilación por pasos (step distillation) para el modelo de generación de imágenes MOSS-Image SFT, desarrollado por el usuario lvladikov y publicado bajo licencia Apache 2.0. Su función es reducir el coste de inferencia del modelo base: donde el profesor (MOSS-Image SFT) necesita 50 pasos de muestreo con CFG 3, este LoRA genera imágenes en 4 pasos con CFG 1, lo que equivale a 4 llamadas al modelo frente a las 100 del profesor.
 
-El adaptador se entrena mediante distribution matching contra el profesor de 50 pasos, con un critico que compara las imagenes generadas tanto con las del profesor como con fotografias reales. El checkpoint publicado (chk00060000) acumula 60.000 muestras de entrenamiento con rango 64 y 252 modulos, y fue entrenado primero en una NVIDIA B300 (51.000 muestras, unas 102 horas) y despues en una NVIDIA H200 (9.000 muestras, unas 11 horas). El repositorio ocupa 5,6 GB e incluye dos ficheros de pesos: uno para diffusers/Python y otro optimizado para ComfyUI.
+El adaptador se entrena mediante distribution matching contra el profesor de 50 pasos, con un crítico que compara las imágenes generadas con las del profesor y con fotografías reales. El resultado son 60.000 muestras de entrenamiento, rango 64 y 252 módulos afectados, con 12 resoluciones entrenadas que van desde 768×512 y 512×768 hasta 1824×1024 y 1024×1824.
 
-La relevancia de este adaptador radica en que hace viable la generacion de imagenes de alta resolucion (hasta 1824x1024 y 1024x1824) en entornos con recursos limitados, manteniendo el detalle fino del profesor (1,07 veces su textura fina) y una capacidad notable de renderizar texto legible en las imagenes. Esta ultima caracteristica lo distingue de alternativas como el LoRA de 4 pasos de akhaliq, que acierta el texto solicitado en 12 de 15 pruebas frente a las 14 de este adaptador.
+La relevancia práctica está en el ahorro computacional: según el autor, unas 14 veces menos tiempo de GPU por imagen (26,6 s frente a 387,3 s para 22 imágenes a 1024×1024 en Comfy Cloud). El adaptador mantiene buena parte del detalle fino del profesor (textura fina 1,07×) y conserva la capacidad de escribir texto legible en las imágenes, un punto débil habitual en modelos destilados agresivamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusion texto-a-imagen (MOSS-Image SFT) |
-| Parametros totales | no disponible (rango 64, 252 modulos) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion MOSS-Image SFT |
+| Parametros totales | no disponible (el LoRA tiene rango 64 y afecta a 252 modulos; el modelo base no se detalla) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo texto-a-imagen) |
-| Tipos de cuantizacion | no disponible (pesos bf16 en el modelo base) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no aplica (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible (se distribuye en precision original; el modelo base admite las cuantizaciones habituales de diffusers) |
+| Idiomas soportados | no disponible (prompts en ingles en los ejemplos; se observan prompts con texto chino renderizado en imagen) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diffusers y ComfyUI) |
+| Formato de pesos | safetensors, compatible con diffusers y con un fichero especifico para ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 que modifica 252 modulos del modelo base MOSS-Image SFT. Se entrena mediante step distillation con distribution matching: el objetivo es que el estudiante de 4 pasos reproduzca la distribucion de salida del profesor de 50 pasos con CFG 3. Para ello se emplea un critico que compara las imagenes del estudiante con las del profesor y con fotografias reales, lo que ayuda a preservar tanto la fidelidad al profesor como el realismo fotografico.
+El adaptador es un LoRA de rango 64 que modifica 252 módulos del modelo base MOSS-Image SFT. Se entrena con destilación por pasos mediante distribution matching: el estudiante aprende a reproducir la distribución de salida del profesor de 50 pasos con CFG 3 usando solo 4 pasos y CFG 1, sobre el propio sampler y schedule de MOSS. El proceso incorpora un crítico que compara las imágenes del estudiante con las del profesor y con fotografías reales, lo que ayuda a preservar realismo y detalle.
 
-El conjunto de entrenamiento combina 34.000 prompts del dataset de 3 millones de prompts de Lakonik, 2.877 prompts que deletrean palabras explicitas (letreros, menus, posters, etiquetas), y aproximadamente 8.000 recortes fotograficos con caption junto con imagenes del propio profesor. Se entrenaron 12 resoluciones, desde 768x512 y 512x768 hasta 1824x1024 y 1024x1824. El muestreo utiliza el sampler y el schedule propios de MOSS con 4 pasos, y el adaptador se distribuye en dos ficheros: uno exacto para diffusers/Python y otro para ComfyUI que debe usarse a strength 1.0, ya que ComfyUI suma el LoRA a los pesos bf16 y redondea, lo que puede perder alrededor del 7% del adaptador.
+El conjunto de entrenamiento consta de 60.000 muestras. Los prompts provienen de 34.000 prompts del dataset de Lakonik (t2i-prompts-3m) y 2.877 prompts que deletrean palabras (carteles, menús, pósteres, etiquetas). El conjunto real del crítico incluye unos 8.000 recortes de fotografías con caption y las propias imágenes del profesor; a partir de las 30.000 muestras se añaden recortes sobremuestreados (renderizados más grandes y reducidos) a 768×512 y 512×768, y desde las 39.000 se cubren las 12 resoluciones. El entrenamiento se realizó en una NVIDIA B300 hasta las 51.000 muestras (unas 102 horas) y en una NVIDIA H200 para las últimas 9.000 (unas 11 horas). El checkpoint publicado es `chk00060000`.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen en 4 pasos con CFG 1, frente a los 50 pasos con CFG 3 del profesor.
-- Renderizado de texto legible en imagenes: acierta la cadena solicitada en 14 de 15 prompts de prueba a 1024x1024.
-- Soporte de 12 resoluciones de entrenamiento, incluyendo formatos anchos, altos y cuadrados.
-- Generacion fotorrealista, ilustracion, estilo anime, acuarela, claymation y arte promocional de videojuegos.
-- Compatibilidad con flujos de trabajo de ComfyUI: texto a imagen, layout, edicion de imagen y PiD 4x.
-- Modo experimental con CFG 2 y prompt negativo para mayor control.
-- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo de difusion, no un LLM).
-- Capacidades multilingues: no disponible (los prompts de prueba incluyen texto en chino, como "深夜食堂" y "OPEN 24H").
+- Generación de imágenes text-to-image en 4 pasos con CFG 1, usando el sampler y schedule nativos de MOSS.
+- Soporte de 12 resoluciones entrenadas: cuadradas, panorámicas y verticales, desde 768×512 y 512×768 hasta 1824×1024 y 1024×1824.
+- Renderizado de texto legible en imagen: el autor reporta acierto exacto en 14 de 15 prompts de texto a 1024×1024 (el profesor 15, el LoRA de 4 pasos de akhaliq 12).
+- Fidelidad de detalle fino cercana al profesor: textura fina 1,07×, neblina 0,94×, color 0,98× en la comparación del autor sobre 22 prompts y ruido fijos a 1024×1024.
+- Estilos variados según los ejemplos: fotografía realista, acuarela, anime, claymation, splash art de videojuego, ilustración 3D.
+- Compatibilidad con flujos de layout, edición de imagen y PiD 4× a través de los workflows de ComfyUI incluidos.
+- Modo experimental con CFG 2 y prompt negativo para mayor control (documentado en el README detallado).
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Generacion rapida de imagenes en produccion: el adaptador reduce de 100 a 4 llamadas al modelo por imagen, lo que permite servir peticiones de texto-a-imagen en entornos con GPUs limitadas manteniendo la calidad del profesor de 50 pasos.
-- Prototipado de conceptos visuales: con 26,6 segundos por lote de 22 imagenes en Comfy Cloud, un disenador puede iterar sobre variaciones de un prompt sin esperar minutos por cada render.
-- Creacion de material grafico con texto integrado: menus, letreros, posters y etiquetas se renderizan con texto legible en 14 de 15 casos, lo que sirve para mockups publicitarios y pruebas de packaging.
-- Ilustracion editorial y de videojuegos: los prompts de ejemplo cubren estilos como anime, splash art de videojuego y acuarela, adecuados para arte conceptual y assets de produccion.
-- Generacion de imagenes fotorrealistas para fotografia de producto o wildlife: los ejemplos incluyen retratos con luz de ventana, leopardos de las nieves y martines pescadores, utiles para bancos de imagenes o presentaciones.
-- Edicion y layout en ComfyUI: los diez flujos de trabajo publicados permiten integrar el adaptador en pipelines de edicion de imagen y composicion con PiD 4x.
-- Despliegue en la nube con coste reducido: al requerir 14 veces menos tiempo de GPU, el coste por imagen en servicios como Comfy Cloud disminuye de forma proporcional.
+- Previsualización rápida en pipelines de diseño: con 4 pasos y CFG 1, un estudio puede generar borradores de una batería de prompts en una fracción del tiempo del profesor y seleccionar candidatos antes de un render final de mayor calidad.
+- Generación de imágenes para catálogos y e-commerce: las 12 resoluciones entrenadas, incluidas 1024×1824 y 1824×1024, permiten producir fichas de producto en formato vertical y horizontal sin reescalado posterior.
+- Cartelería y señalética con texto: la capacidad de escribir cadenas concretas (menús, carteles de neón, etiquetas) lo hace adecuado para prototipos de pósteres y mockups donde el texto debe ser legible.
+- Iteración en local con ComfyUI: el fichero específico para ComfyUI funciona a fuerza 1.0 en el cargador estándar, lo que facilita integrarlo en flujos de trabajo existentes sin ajustes manuales.
+- Edición de imagen y layout: los workflows incluidos de layout, image edit y PiD 4× permiten usarlo en tareas de composición y ampliación controlada.
+- Producción con restricciones de GPU: el ahorro de aproximadamente 14× en tiempo de GPU frente al profesor reduce el coste por imagen en servicios cloud y hace viable el despliegue en hardware más modesto.
+- Investigación en destilación: sirve como referencia reproducible de destilación por pasos con crítico sobre un modelo de difusión reciente, con checkpoints y detalles de entrenamiento publicados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este LoRA (4 pasos, CFG 1) | Profesor MOSS-Image SFT (50 pasos, CFG 3) | LoRA de akhaliq (4 pasos) |
+Los datos disponibles son mediciones del propio autor, no benchmarks estándar de la comunidad.
+
+| Metrica | Este LoRA (4 pasos, CFG 1) | Profesor MOSS-Image SFT (50 pasos, CFG 3) | LoRA 4 pasos de akhaliq |
 |---|---|---|---|
 | Llamadas al modelo por imagen | 4 | 100 | no disponible |
-| Tiempo de GPU (22 imagenes, 1024x1024, Comfy Cloud) | 26,6 s | 387,3 s | no disponible |
-| Textura fina (relativa al profesor) | 1,07x | 1,00x | no disponible |
-| Haze (relativo al profesor) | 0,94x | 1,00x | no disponible |
-| Color (relativo al profesor) | 0,98x | 1,00x | no disponible |
-| Luminosidad L* (escala 0-100) | 3,4 puntos mas claro | referencia | no disponible |
-| Texto correcto en 15 prompts | 14/15 | 15/15 | 12/15 |
+| Tiempo de GPU (22 imagenes a 1024×1024, Comfy Cloud) | 26,6 s | 387,3 s | no disponible |
+| Textura fina (relativa al profesor) | 1,07× | 1,00× | no disponible |
+| Neblina (relativa al profesor) | 0,94× | 1,00× | no disponible |
+| Color (relativa al profesor) | 0,98× | 1,00× | no disponible |
+| Prompts de texto con acierto exacto (sobre 15) | 14 | 15 | 12 |
+| Luminosidad media (escala L* 0–100) | 3,4 puntos mas clara que el profesor | referencia | no disponible |
+
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, GenEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base MOSS-Image SFT y el adaptador (5,6 GB de repo) requieren una GPU con memoria suficiente para el modelo de difusion completo en bf16.
-- GPU utilizadas en entrenamiento: NVIDIA B300 (51.000 muestras, unas 102 horas) y NVIDIA H200 (9.000 muestras, unas 11 horas).
-- GPU consumer: no disponible; no se especifica si cabe en RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: diffusers (Python) y ComfyUI (fichero `_comfyui` a strength 1.0); tambien Comfy Cloud.
-- Latencia: 26,6 segundos de GPU para 22 imagenes a 1024x1024 en Comfy Cloud (aproximadamente 1,2 segundos por imagen).
-- Throughput: no disponible mas alla del dato anterior.
+- VRAM estimada: no disponible de forma explícita; depende del modelo base MOSS-Image SFT y de la precisión de carga. El repositorio del LoRA ocupa 5,7 GB, pero el modelo base requiere VRAM adicional.
+- GPU recomendadas: el autor entrenó en NVIDIA B300 y H200; para inferencia a 4 pasos, una GPU con suficiente VRAM para el modelo base debería bastar, aunque no se especifican mínimos.
+- GPU de consumo: no disponible; no se confirma que quepa en RTX 4090 u otras GPU consumer, ya que el requisito dominante es el modelo base.
+- Opciones de despliegue: diffusers (Python) y ComfyUI (local y Comfy Cloud), con diez workflows incluidos.
+- Latencia y throughput: 26,6 s de GPU para 22 imágenes a 1024×1024 en Comfy Cloud (aproximadamente 1,2 s por imagen en ese entorno), frente a 387,3 s del profesor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MOSS-SFT-Distill-4step-LoRA (este) | LoRA rango 64, 252 modulos | no aplica | 4 pasos, 26,6 s por 22 imagenes, texto 14/15 | Apache 2.0 | Hugging Face, diffusers, ComfyUI |
-| MOSS-Image SFT (profesor) | no disponible | no aplica | 50 pasos, 387,3 s por 22 imagenes, texto 15/15 | no disponible | Hugging Face (OpenMOSS-Team) |
-| akhaliq/MOSS-Image-SFT-4-steps | no disponible | no aplica | 4 pasos, texto 12/15 | no disponible | Hugging Face |
+| Modelo | Tipo | Pasos | CFG | Texto en imagen | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MOSS-SFT-Distill-4step-LoRA (este) | LoRA sobre MOSS-Image SFT | 4 | 1 | 14/15 prompts exactos | Apache 2.0 | Hugging Face |
+| MOSS-SFT-Distill-2step-LoRA | LoRA sobre MOSS-Image SFT | 2 | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| MOSS-Image-SFT-4-steps (akhaliq) | LoRA sobre MOSS-Image SFT | 4 | no disponible | 12/15 prompts exactos | no disponible | Hugging Face |
+| MOSS-Image SFT (profesor) | Modelo base | 50 | 3 | 15/15 prompts exactos | no disponible | Hugging Face |
+
+La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de otros modelos de difusión comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador genera imagenes en promedio 3,4 puntos L* mas claras que el profesor en la escala 0-100, lo que puede requerir ajuste de exposicion en produccion.
-- En ComfyUI es imprescindible usar el fichero `_comfyui` a strength 1.0; usar el fichero de diffusers o un strength distinto puede perder alrededor del 7% del adaptador por el redondeo de la suma con los pesos bf16.
-- El texto se acierta en 14 de 15 prompts, no en todos; el profesor acierta 15 de 15.
-- El modo con CFG 2 y prompt negativo es experimental y no esta validado al mismo nivel que el modo de 4 pasos con CFG 1.
-- No se especifican sesgos conocidos, riesgos de alucinacion visual ni limitaciones de idioma en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base MOSS-Image SFT tiene su propia licencia que debe verificarse por separado.
-- No hay datos publicados sobre cuantizacion ni sobre requisitos de VRAM para GPU de consumo.
+- Las métricas de calidad (textura fina, neblina, color, acierto de texto) son mediciones del propio autor sobre 22 prompts y ruido fijos, no evaluaciones independientes.
+- Las imágenes generadas son en promedio 3,4 puntos L* más claras que las del profesor, lo que puede requerir ajuste de exposición en flujos con corrección de color estricta.
+- El modo con CFG 2 y prompt negativo es experimental y no está validado al mismo nivel que el modo de 4 pasos con CFG 1.
+- No se documentan sesgos demográficos ni de representación; como modelo text-to-image, hereda los sesgos del dataset de entrenamiento del modelo base, no detallado.
+- Riesgo de alucinación visual: el texto renderizado puede fallar en cadenas largas o poco frecuentes; el autor reporta 14/15 aciertos, no el 100 %.
+- Idiomas soportados no documentados; los prompts de ejemplo están en inglés y el texto renderizado incluye chino, pero no hay evaluación multilingüe formal.
+- Licencia Apache 2.0 para el adaptador, pero el uso comercial depende también de la licencia del modelo base MOSS-Image SFT, que no se detalla en la información disponible.
+- El adaptador está acoplado a MOSS-Image SFT; no es trasladable a otros modelos de difusión sin reentrenamiento.
+- No es un modelo de lenguaje: no admite instrucciones conversacionales, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- LoRA alternativo de akhaliq: https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps
+- Hugging Face del LoRA: https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA
+- LoRA de 2 pasos del mismo autor: https://huggingface.co/lvladikov/MOSS-SFT-Distill-2step-LoRA
+- Modelo base MOSS-Image SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- LoRA de 4 pasos de akhaliq: https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps
 - Dataset de prompts de Lakonik: https://huggingface.co/datasets/Lakonik/t2i-prompts-3m
-- README detallado (referenciado en la model card): DETAILED-README.md (ruta relativa en el repositorio)
-- Paper referenciado en los tags: arxiv:2611.17194
+- README detallado (referenciado en la model card): DETAILED-README.md dentro del repositorio del LoRA
+- Paper referenciado en los tags: arxiv:2611.17194 (no verificado en la informacion disponible)

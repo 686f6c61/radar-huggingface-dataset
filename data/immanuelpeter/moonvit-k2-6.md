@@ -2,85 +2,89 @@
 
 ## Resumen
 
-MoonViT-K2.6 es un extractor de características visuales (vision tower) derivado del modelo multimodal Kimi K2.6 de Moonshot AI, empaquetado por el usuario immanuelpeter como un modelo independiente de Transformers. Este repositorio aísla el codificador de visión MoonViT y su proyector, de modo que los desarrolladores pueden utilizar la parte visual del modelo sin descargar el checkpoint completo de 1 billón de parámetros ni depender de código externo en tiempo de ejecución.
+MoonViT-K2.6 es un paquete autocontenido del torreón de visión (vision tower) MoonViT y del proyector multimodal del modelo Kimi K2.6, publicado por el desarrollador independiente immanuelpeter bajo el identificador `immanuelpeter/MoonViT-K2.6`. No se trata de un modelo de lenguaje completo, sino de la extracción aislada del codificador visual de un modelo mayor: permite obtener características de imagen y proyectarlas al espacio latente de 7168 dimensiones que utiliza el modelo de lenguaje de Kimi K2.6, sin necesidad de descargar el checkpoint completo de 64 shards ni de importar código de arquitectura desde otro repositorio en tiempo de ejecución.
 
-El modelo consta de 416.866.032 parámetros en total, distribuidos en un tower de 27 capas con 1152 unidades ocultas, 16 cabezas de atención y tamaño de parche 14, más un proyector que mapea las características visuales a la dimensión del modelo de lenguaje (7168). Está pensado para tareas de extracción de características de imagen y su integración en pipelines de visión-lenguaje, ofreciendo una alternativa ligera y autocontenida frente a la carga del modelo completo.
+El componente resuelve un problema práctico de ingeniería: reutilizar la torre visual de un modelo multimodal grande en pipelines de extracción de características, investigación de alineamiento visión-lenguaje o experimentos de sustitución de cabezas de lenguaje, con un peso de tan solo 0,9 GB y 416.866.032 parámetros totales. La arquitectura es un Vision Transformer de 27 capas con dimensión oculta de 1152, 16 cabezas de atención, tamaño de parche 14 y dimensión intermedia de 4304, seguido de un mecanismo de compresión de tokens sin parámetros aprendidos (reagrupamiento espacial 2x2 más pooling temporal) y de un proyector con LayerNorm, aplanado de cuatro parches, `Linear(4608, 4608)`, activación GELU y `Linear(4608, 7168)`.
 
-Su relevancia radica en que permite experimentar con el encoder visual de Kimi K2.6, un modelo open-source con capacidades avanzadas de razonamiento y agentes, sin necesidad de gestionar los 64 shards del checkpoint original. La validación incluida confirma que los tensores coinciden bit-for-bit con los del checkpoint oficial en CPU y en BF16 sobre A100, lo que garantiza fidelidad en la reproducción.
+Su relevancia actual es acotada pero específica: es una pieza reutilizable y verificada bit a bit contra la implementación original de Moonshot AI, lo que lo convierte en una referencia útil para quien necesite el front-end visual de Kimi K2.6 de forma aislada. No obstante, conviene subrayar que no genera texto ni razona: su tarea es exclusivamente la extracción de características de imagen.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (MoonViT) con 27 capas, 1152 hidden, 16 cabezas, 4304 intermediate, patch size 14 |
+| Arquitectura | Vision Transformer (MoonViT) de 27 capas con compresion de tokens y proyector multimodal |
 | Parametros totales | 416.866.032 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no procesa texto) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | kimi-k2.6 (licencia propia de Moonshot AI) |
-| Formato de pesos | safetensors (model.safetensors y projector.safetensors) |
+| Longitud de contexto | no disponible (modelo de vision; no aplica ventana de texto) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (modelo de extraccion de caracteristicas visuales; no procesa texto) |
+| Licencia | kimi-k2.6 (licencia "other", heredada del modelo base; incluye avisos de terceros) |
+| Formato de pesos | safetensors (`model.safetensors` con 329 tensores, `projector.safetensors` con 6 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos partes diferenciadas. El tower MoonViT es un Vision Transformer estándar con 27 capas, 1152 dimensiones ocultas, 16 cabezas de atención y un tamaño de parche de 14 píxeles. Incluye un mecanismo de compresión de tokens que combina reagrupamiento espacial 2x2 con pooling temporal, sin parámetros aprendidos, lo que reduce la cantidad de tokens generados por imagen. El proyector, por su parte, aplica una normalización de capa (LayerNorm) sobre 1152 dimensiones, aplana cuatro parches, y pasa por dos capas lineales: una de 4608 a 4608 con activación GELU y otra de 4608 a 7168, que es la anchura del modelo de lenguaje Kimi K2.6.
+La torre visual sigue el diseno MoonViT: un transformer de vision con 27 capas, ancho oculto de 1152, 16 cabezas de atencion y dimension intermedia de 4304, que opera sobre parches de 14x14 pixeles. Tras la codificacion, aplica una etapa de compresion de tokens puramente estructural —reagrupamiento espacial 2x2 y pooling temporal— que no introduce parametros aprendidos y reduce la secuencia de parches antes de la proyeccion. El proyector consta de `LayerNorm(1152)`, aplanado de cuatro parches (4608 dimensiones), una capa `Linear(4608, 4608)`, activacion GELU y una capa final `Linear(4608, 7168)` que alinea la salida visual con el ancho del modelo de lenguaje Kimi K2.6.
 
-No se han publicado detalles específicos sobre el entrenamiento de este tower de forma aislada. Se sabe que forma parte del modelo Kimi K2.6, que fue entrenado por Moonshot AI con una arquitectura MoE de 1 billón de parámetros totales y 32 mil millones activos, con una ventana de contexto de 256K tokens. El checkpoint de visión fue publicado originalmente por exolabs en el repositorio `exolabs/Kimi-K2.6-vision`, y el script de exportación de este paquete divide esos pesos en los archivos de tower y proyector. No se menciona el uso de RLHF, DPO u otras técnicas de alineación específicas para el encoder visual.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens de imagen, ni sobre si la torre recibio etapas de alineamiento especificas (RLHF, DPO u otras) dentro del pipeline original de Kimi K2.6. El repositorio no entrena nada: es un proceso de exportacion que separa los pesos BF16 publicados por `exolabs/Kimi-K2.6-vision` en dos ficheros (torre y proyector) y deriva un cargador y un procesador de solo vision a partir de la implementacion fijada de Moonshot. La validacion de paridad compara los 335 tensores empaquetados con los shards 63 y 64 del checkpoint original mediante `torch.equal`, y verifica que las salidas fusionadas y proyectadas coinciden bit a bit con la implementacion padre tanto en CPU como en BF16 sobre una NVIDIA A100.
 
 ## Capacidades
 
-- Extracción de características de imagen: genera representaciones vectoriales de alta dimensión (7168) a partir de imágenes de entrada.
-- Proyección a espacio del modelo de lenguaje: el proyector mapea las características visuales al espacio de embeddings de Kimi K2.6, permitiendo su uso directo en modelos multimodales.
-- Compresión de tokens: reduce la cantidad de tokens visuales mediante reagrupamiento espacial y pooling temporal, lo que mejora la eficiencia en contextos largos.
-- Compatibilidad con el procesador de imágenes de Kimi K2.6: incluye el preprocesador y utilidades de medios necesarios para preparar las imágenes.
-- Integración con Transformers: se carga mediante `AutoModel.from_pretrained(..., trust_remote_code=True)`, lo que facilita su uso en pipelines existentes.
-- Reproducibilidad: los tensores coinciden bit-for-bit con el checkpoint oficial en CPU y en BF16 sobre A100, garantizando resultados idénticos.
+- Extraccion de caracteristicas de imagen: genera embeddings visuales a partir de imagenes de entrada mediante `AutoModel.from_pretrained(..., trust_remote_code=True)`.
+- Proyeccion al espacio latente del modelo de lenguaje: el proyector mapea los tokens visuales fusionados a 7168 dimensiones, listas para inyectarse en Kimi K2.6.
+- Preprocesado de imagen integrado: el procesador acepta la interfaz estandar `images=...` y se apoya en `preprocessor_config.json`, `kimi_k25_vision_processing.py` y `media_utils.py`.
+- Compresion de tokens configurable por diseno: el reagrupamiento 2x2 y el pooling temporal reducen la longitud de secuencia visual sin coste de parametros.
+- Carga autocontenida: no requiere descargar el checkpoint completo de 64 shards ni resolver codigo de arquitectura externo en tiempo de ejecucion.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso, agentes, audio ni modo de pensamiento; carece de cabezal de lenguaje.
 
 ## Casos de uso
 
-- Extracción de características para búsqueda visual: se puede utilizar el tower para generar embeddings de imágenes y construir índices de similitud para motores de búsqueda de contenido visual, aprovechando la alta dimensionalidad del espacio de salida.
-- Fine-tuning de adaptadores multimodales: dado que el proyector ya mapea a la dimensión del LLM, es posible congelar el tower y entrenar solo capas adicionales para tareas específicas como respuesta a preguntas visuales o captioning.
-- Evaluación de representaciones visuales: investigadores pueden comparar la calidad de las características extraídas con otros encoders como CLIP o SigLIP en tareas de clasificación o recuperación, usando el modelo como un extractor fijo.
-- Integración en pipelines de agentes visuales: al ser parte de Kimi K2.6, el tower puede alimentar modelos agénticos que necesitan interpretar capturas de pantalla o imágenes de interfaces, sin cargar el modelo completo.
-- Prototipado rápido de modelos visión-lenguaje: al ser un paquete autocontenido de solo 0.9 GB, permite a desarrolladores experimentar con la parte visual de Kimi K2.6 en entornos con recursos limitados.
-- Investigación en compresión de tokens visuales: el mecanismo de reagrupamiento espacial y pooling temporal puede estudiarse de forma aislada para optimizar la eficiencia en modelos multimodales de contexto largo.
+- Investigacion de alineamiento vision-lenguaje: usar la torre y el proyector aislados para estudiar como se mapean las representaciones visuales al espacio de 7168 dimensiones de Kimi K2.6, sin cargar el modelo completo.
+- Extraccion de embeddings visuales para busqueda y recuperacion: generar vectores de imagen para indexacion semantica o sistemas de similitud visual, aprovechando la salida del proyector como representacion densa.
+- Sustitucion de cabezal de lenguaje en experimentos: conectar la salida proyectada a un modelo de lenguaje propio de 7168 dimensiones para probar variantes de alineamiento multimodal.
+- Validacion y auditoria de checkpoints: emplear el script de paridad para comprobar que los pesos exportados coinciden con el checkpoint original de Moonshot AI antes de integrarlos en produccion.
+- Pipelines de vision en entornos con memoria limitada: al ocupar 0,9 GB en BF16, el modelo cabe en GPUs de consumo y permite prototipado rapido de tareas de imagen sin infraestructura de gran escala.
+- Docencia y reproduccion de arquitecturas multimodales: el repositorio separa torre, proyector y preprocesado en ficheros legibles, lo que facilita explicar y modificar cada etapa de un pipeline vision-lenguaje real.
+- Benchmarking de torres visuales: integrar el modelo en el proyecto `vision-tower-bench` para comparar su comportamiento frente a otros codificadores visuales bajo las mismas condiciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo incluye validación de igualdad de tensores con el checkpoint original, pero no métricas de rendimiento en tareas como clasificación de imágenes, recuperación o razonamiento visual.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion documentada es de paridad numerica: los 335 tensores empaquetados coinciden con los shards 63 y 64 del checkpoint de Moonshot AI mediante `torch.equal`, y las salidas fusionadas y proyectadas para una imagen fija coinciden bit a bit con la implementacion padre en CPU y en BF16 sobre NVIDIA A100. No se aportan metricas de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 416 millones de parámetros en BF16, el modelo ocupa aproximadamente 0.83 GB en memoria. La inferencia de una sola imagen requiere menos de 2 GB de VRAM, por lo que cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, etc.).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente. Para procesamiento por lotes o imágenes de alta resolución, se recomienda una GPU con 8 GB o más (RTX 3070, RTX 4070, A100, etc.).
-- CPU: el modelo puede ejecutarse en CPU, aunque la latencia será mayor. Para uso interactivo se recomienda GPU.
-- Opciones de despliegue: al ser un modelo de Transformers estándar, se puede cargar con `AutoModel.from_pretrained` en cualquier entorno que soporte la librería. No es aplicable vLLM, llama.cpp u Ollama, ya que no es un modelo generativo de texto.
-- Latencia y throughput: no se han publicado mediciones oficiales. Dado el tamaño del modelo, se espera una latencia de decenas de milisegundos por imagen en una GPU moderna, pero no hay datos concretos.
+- VRAM estimada para inferencia: aproximadamente 0,9 GB en BF16 para los pesos; el consumo real depende del tamano de lote y de la resolucion de imagen, que no se documenta.
+- GPU recomendadas: NVIDIA A100 (validada explicitamente en BF16); cualquier GPU con soporte BF16 y al menos 2-4 GB de VRAM libre deberia ser suficiente para lotes pequenos.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, dado el reducido tamano del checkpoint.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo de extraccion de caracteristicas es poco probable que esos motores lo soporten sin adaptacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Arquitectura | Salida | Licencia |
-|---|---|---|---|---|
-| MoonViT-K2.6 | 416M | ViT 27 capas, patch 14 | 7168 dims | kimi-k2.6 |
-| CLIP ViT-L/14 | 428M | ViT 24 capas, patch 14 | 768 dims | MIT |
-| SigLIP ViT-L/16 | 428M | ViT 24 capas, patch 16 | 1024 dims | Apache 2.0 |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MoonViT-K2.6 (este) | 416.866.032 | no aplica | Extraccion de caracteristicas de imagen y proyeccion a 7168 dimensiones | kimi-k2.6 | Hugging Face, 63 descargas |
+| exolabs/Kimi-K2.6-vision | no disponible | no aplica | Pesos combinados de solo vision del mismo modelo base | no disponible | Hugging Face |
+| moonshotai/Kimi-K2.6 | no disponible | no disponible | Modelo multimodal completo (vision + lenguaje) | kimi-k2.6 | Hugging Face |
 
-La comparativa se limita a parámetros y arquitectura, ya que no hay datos de rendimiento publicados para MoonViT-K2.6. CLIP y SigLIP son encoders visuales ampliamente utilizados, pero sus dimensiones de salida son menores y no están diseñados para proyectar directamente al espacio de un LLM específico. MoonViT-K2.6 ofrece una salida de 7168 dimensiones, alineada con Kimi K2.6, lo que lo hace especialmente adecuado para integrarse con ese modelo.
+No se dispone de datos de rendimiento comparativo entre estas variantes, por lo que la comparacion se limita a alcance funcional, licencia y empaquetado.
 
 ## Limitaciones y advertencias
 
-- Es únicamente un extractor de características, no un modelo generativo. No puede producir texto ni responder preguntas por sí mismo.
-- Requiere `trust_remote_code=True` al cargar, lo que implica ejecutar código arbitrario del repositorio. Se recomienda revisar el código antes de usarlo en entornos de producción.
-- La licencia kimi-k2.6 puede imponer restricciones de uso comercial. Es necesario revisar el texto completo de la licencia antes de desplegar el modelo en aplicaciones comerciales.
-- No se dispone de información sobre sesgos o alucinaciones, ya que no es un modelo de lenguaje. Sin embargo, las representaciones visuales pueden heredar sesgos del entrenamiento del modelo original.
-- El modelo está pensado para imágenes de tamaño fijo (parche 14). Imágenes con resoluciones muy diferentes pueden requerir preprocesamiento adicional.
-- No hay soporte oficial de Moonshot AI para este paquete independiente; es un trabajo de la comunidad y puede no recibir actualizaciones o correcciones.
+- No es un modelo generativo: no produce texto, codigo ni respuestas; solo caracteristicas visuales y su proyeccion.
+- Ausencia de datos de entrenamiento: no se documenta el dataset, el volumen de imagenes ni las etapas de alineamiento, lo que dificulta evaluar sesgos visuales.
+- Riesgo de sesgo heredado: al derivar de Kimi K2.6, puede reproducir los sesgos del corpus visual original, no cuantificados en la informacion disponible.
+- Dependencia de `trust_remote_code=True`: la carga ejecuta codigo Python incluido en el repositorio (`configuration_moonvit.py`, `modeling_moonvit.py`, `projector.py`), lo que exige revision de seguridad antes de usarlo en produccion.
+- Licencia restrictiva y heredada: se aplica la licencia kimi-k2.6 con terminos "other"; es imprescindible revisar `LICENSE` y `THIRD_PARTY_NOTICES.md` antes de cualquier uso comercial.
+- Sin soporte multilingue ni de texto: la ficha de idiomas no aplica y no hay procesamiento linguistico.
+- Proyecto de autor individual con 0 descargas recientes destacadas (63 descargas totales, 0 likes): soporte y mantenimiento no garantizados.
+- Sin cuantizaciones publicadas: no hay GGUF, AWQ ni GPTQ, lo que limita el despliegue en entornos sin soporte BF16.
+- Sin metricas de latencia ni de calidad downstream: no se puede estimar el impacto de usar esta torre en lugar de la original sin pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/immanuelpeter/MoonViT-K2.6
-- Modelo base Kimi K2.6: https://huggingface.co/moonshotai/Kimi-K2.6
-- Checkpoint de visión de Exolabs: https://huggingface.co/exolabs/Kimi-K2.6-vision
-- Script de exportación: https://github.com/immanuel-peter/vision-tower-bench/blob/main/scripts/export_moonvit_k26.py
-- Página oficial de Kimi K2.6: https://www.kimi.ai/ai-models/kimi-k2-6
-- Guía de Kimi K2.6: https://www.aimadetools.com/blog/kimi-k2-6-complete-guide/
+- Modelo base: https://huggingface.co/moonshotai/Kimi-K2.6
+- Pesos de vision de origen: https://huggingface.co/exolabs/Kimi-K2.6-vision
+- Script de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/kimi_k26.py
+- Script de exportacion: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/kimi_k26.py
+- Ejemplo de inferencia: https://huggingface.co/immanuelpeter/MoonViT-K2.6/blob/main/examples/inference.py

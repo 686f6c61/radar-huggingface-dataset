@@ -2,88 +2,84 @@
 
 ## Resumen
 
-`zk0bot/study001-fl-round30` es un artefacto de investigacion, no un modelo listo para produccion. Se trata del checkpoint final (ronda 30) del brazo federado del "Study 001" del proyecto zk0, un experimento de aprendizaje federado construido sobre el modelo base `lerobot/smolvla_base`, que es un modelo de vision-lenguaje-accion (VLA) orientado a control robótico dentro del ecosistema LeRobot. El autor lo publica explicitamente como copia de seguridad de checkpoint ("checkpoint backup") y advierte que no es el modelo zk0 distribuido, que reside en `ivelin/zk0-smolvla-fl` y no se ve afectado por este repositorio.
+`zk0bot/study001-fl-round30` es un checkpoint de investigación (backup de artefacto de estudio) publicado en Hugging Face por el usuario zk0bot. No es un modelo destinado a producción ni el modelo "oficial" del proyecto zk0: la propia model card indica explícitamente que el modelo distribuido vive en `ivelin/zk0-smolvla-fl` y que este repositorio no lo modifica. Se trata, por tanto, de un artefacto intermedio de un experimento de aprendizaje federado.
 
-El checkpoint tiene 450.046.176 parametros (~450 M) en formato safetensors, con un fichero `model.safetensors` de 1.197.789.224 bytes (~1,2 GB) y un repositorio total de 1,3 GB. El entrenamiento consistio en 30 rondas de aprendizaje federado con 5 clientes y 100 pasos por cliente y ronda, usando FedProx con mu=0.1 fijo y sustrato Flower serializado, con el preprocesador D-9 empaquetado (hash de estadisticas `a0455b5b...`). Las perdidas finales de cliente quedaron entre 0.176 y 0.422, con mediana 0.222.
+El modelo se construye sobre `lerobot/smolvla_base`, un modelo de visión-lenguaje-acción (VLA) de la familia SmolVLA orientado a control robótico. El checkpoint corresponde al brazo federado del "Study 001" del proyecto BENCH-003, entrenado durante 30 rondas con 5 clientes y 100 pasos por ronda usando FedProx con mu=0.1 fijo sobre un sustrato Flower serializado. El resultado es un modelo de aproximadamente 450 millones de parámetros (1,2 GB en safetensors) que hereda la arquitectura de SmolVLA y no aporta ninguna arquitectura nueva.
 
-Su relevancia es acotada y de caracter metodologico: sirve como evidencia reproducible de un pipeline de entrenamiento federado sobre un VLA pequeno, no como modelo para desplegar. La evaluacion esta pendiente y el autor no reclama ninguna capacidad concreta para este artefacto, por lo que cualquier uso en produccion debe considerarse no validado.
+Su relevancia es fundamentalmente metodológica: documenta un pipeline de entrenamiento federado reproducible para políticas VLA robóticas, con hashes de checkpoint, pérdidas por cliente y trazabilidad de preprocesado. No debe evaluarse como un modelo de propósito general ni como un competidor de LLMs o VLMs conversacionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) derivada de `lerobot/smolvla_base`; detalles internos no disponibles |
+| Arquitectura | SmolVLA (vision-language-action), heredada de `lerobot/smolvla_base` |
 | Parametros totales | 450.046.176 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fichero `model.safetensors`, 1.197.789.224 bytes) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`model.safetensors`, 1.197.789.224 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `lerobot/smolvla_base`, un VLA pequeno del ecosistema LeRobot (libreria declarada: `lerobot`). No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimension oculta, mecanismo de atencion ni el encoder visual empleado. El checkpoint resultante conserva la estructura del modelo base y anade los pesos ajustados durante el estudio federado.
+El modelo parte de `lerobot/smolvla_base`, un VLA de la familia SmolVLA integrado en la librería LeRobot. SmolVLA combina un codificador visual, un modelo de lenguaje compacto y un cabezal de acciones para producir comandos motores a partir de observaciones visuales e instrucciones en lenguaje natural. El checkpoint publicado pesa 1,2 GB y contiene 450 millones de parámetros, coherente con la variante "smol" de la familia.
 
-El entrenamiento se realizo en el marco del "Study 001" (BENCH-003, brazo federado, D-11): 30 rondas, 5 clientes por ronda y 100 pasos por cliente y ronda, con agregacion FedProx y coeficiente de proximidad mu=0.1 fijo, sobre un sustrato Flower serializado. Se empaqueto el preprocesador D-9 agrupado (hash de estadisticas `a0455b5b...`). Las perdidas finales por cliente se situaron entre 0.176 y 0.422, con mediana 0.222. No consta en la informacion disponible el volumen total de tokens o muestras, la composicion del dataset, ni si hubo etapas de RLHF o DPO. El checkpoint se genero en una DGX Spark en la ruta local `/home/openclaw/muse-work/zk0-study001-fl-20261121/outputs/2026-11-21_14-56-47/models/checkpoint_round_30` y se respaldo el 2026-11-22 con el hash SHA-256 `5b1cbf290b8b4beeeb9a77473f0d03c0e3ffce8c038b7aab56bc6795fc7a84b4` (calculado en local antes de la subida).
+El entrenamiento se realizó en modo federado: 30 rondas, 5 clientes por ronda, 100 pasos por cliente, con el optimizador FedProx y mu=0.1 fijo, sobre un sustrato Flower serializado. Se empaquetó un preprocesador D-9 con hash de estadísticas `a0455b5b...`. Las pérdidas finales por cliente oscilaron entre 0,176 y 0,422, con mediana 0,222. No se documenta el volumen total de tokens, la composición del dataset, ni si hubo RLHF/DPO; la model card indica que la evaluación está pendiente y que el artefacto no reclama ninguna capacidad concreta. El checkpoint fue generado en una DGX Spark el 21 de noviembre de 2026 y respaldado el 22 de noviembre de 2026 con el hash sha256 `5b1cbf290b8b4beeeb9a77473f0d03c0e3ffce8c038b7aab56bc6795fc7a84b4`.
 
 ## Capacidades
 
-- Al ser un artefacto derivado de un VLA, la capacidad esperada es la de un modelo vision-lenguaje-accion para control robótico, pero el autor no reclama ninguna capacidad para este checkpoint concreto.
-- Generacion de texto, razonamiento, codigo o matematicas: no disponible; no se documenta ninguna de estas capacidades.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles. La unica indicacion es la herencia de la familia SmolVLA, orientada a percepcion visual y accion.
+- Control robótico por imitación: genera acciones motoras a partir de observaciones visuales e instrucciones en lenguaje natural, siguiendo el paradigma VLA de SmolVLA.
+- Integración con LeRobot: los pesos están en el formato esperado por la librería `lerobot`, lo que permite cargarlos con las utilidades estándar del ecosistema.
+- Reproducibilidad de experimentos federados: incluye el preprocesador empaquetado y los hashes de checkpoint, lo que facilita repetir el pipeline.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, multilingüismo, visión general, audio ni modo "thinking".
+- No se reclama ninguna capacidad de propósito general: la model card es explícita en que la evaluación está pendiente.
 
 ## Casos de uso
 
-- Reproducibilidad de investigacion federada: el checkpoint permite inspeccionar el estado final de la ronda 30 de un experimento FedProx sobre un VLA, util para comparar curvas de perdida y validar el pipeline Flower frente a ejecuciones futuras.
-- Auditoria de agregacion FedProx: con las perdidas por cliente documentadas (0.176-0.422), se puede analizar la dispersion entre clientes y evaluar el efecto de mu=0.1 fijo en la convergencia.
-- Punto de partida para evaluacion pendiente: el autor indica que la evaluacion esta pendiente, de modo que este checkpoint sirve como base para ejecutar los benchmarks que se definan en el estudio.
-- Reanudacion de entrenamiento: al conservar el preprocesador D-9 empaquetado y el estado del modelo base, permite continuar rondas adicionales o cambiar la estrategia de agregacion.
-- Verificacion de integridad de artefactos: el hash SHA-256 y el tamano exacto del fichero permiten comprobar la integridad de la copia de seguridad en pipelines de MLOps.
-- Docencia y formacion en aprendizaje federado: como ejemplo real de checkpoint intermedio de un estudio federado con sustrato Flower sobre un modelo VLA pequeno (~450 M), adecuado para material didactico sobre particionado de datos y agregacion de pesos.
-- No se recomienda su uso como modelo de produccion: el propio autor lo desmarca del modelo distribuido (`ivelin/zk0-smolvla-fl`).
+- Reproducción de experimentos de aprendizaje federado: cargar el checkpoint y el preprocesador D-9 para repetir las 30 rondas con FedProx mu=0.1 y comparar pérdidas por cliente con las reportadas (0,176-0,422).
+- Auditoría de trazabilidad de checkpoints: usar el hash sha256 y el tamaño del archivo para verificar la integridad del artefacto en pipelines de MLOps.
+- Investigación en políticas VLA: servir como punto de partida para estudiar cómo el entrenamiento federado afecta a la calidad de las políticas SmolVLA en tareas de manipulación.
+- Docencia y divulgación: ejemplo real de artefacto intermedio con metadatos completos para explicar buenas prácticas de backup de checkpoints.
+- Benchmarking interno de infraestructura: medir tiempos de carga y throughput de un modelo de 450 M de parámetros en LeRobot sobre DGX Spark u otras GPUs.
+- Comparación de estrategias de agregación: contrastar este checkpoint federado con el modelo "oficial" `ivelin/zk0-smolvla-fl` para evaluar el impacto del entrenamiento distribuido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que la evaluacion esta pendiente y que este artefacto no formula ninguna afirmacion de capacidad. Los unicos datos numericos publicados son las perdidas finales de cliente del entrenamiento federado (rango 0.176-0.422, mediana 0.222), que no constituyen una evaluacion de rendimiento del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la evaluación está pendiente y que el artefacto no reclama ninguna capacidad. Los únicos datos numéricos son las pérdidas de entrenamiento por cliente en la ronda final (rango 0,176-0,422, mediana 0,222), que no constituyen un benchmark de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision original (fp32): aproximadamente 1,8 GB solo para pesos (450 M parametros x 4 bytes), mas activaciones y estado del runtime; en la practica, el fichero safetensors ocupa 1,2 GB.
-- En fp16/bf16: alrededor de 0,9 GB para pesos, mas overhead de activaciones.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cualquier GPU consumer con 6-8 GB de VRAM o mas deberia poder alojar los pesos, pero no hay datos de compatibilidad ni de rendimiento verificados.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano (~450 M), aunque no se documenta ninguna GPU concreta probada.
-- Opciones de despliegue: la libreria declarada es `lerobot`; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este artefacto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en fp32, los 450 M de parámetros ocupan aproximadamente 1,8 GB; en fp16/bf16, unos 0,9 GB; en int8, unos 0,45 GB. A esto hay que sumar el codificador visual y los buffers de inferencia, por lo que conviene reservar al menos 4-6 GB en fp16.
+- GPU recomendadas: cualquier GPU con 8 GB o más es suficiente para inferencia en fp16 (RTX 3060 Ti, RTX 4060, RTX 4090). Para entrenamiento federado con varios clientes simultáneos se recomienda A100, H100 o DGX Spark, que es la plataforma donde se generó el checkpoint.
+- Cabe en GPU de consumo: sí, en RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090 y equivalentes con al menos 8 GB de VRAM.
+- Opciones de despliegue: la librería `lerobot` es la vía natural de carga. No se han publicado variantes GGUF, por lo que llama.cpp y Ollama no son aplicables directamente sin conversión. vLLM y TGI no están orientados a modelos VLA de este tipo.
+- Latencia y throughput: no disponible. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| `zk0bot/study001-fl-round30` | 450.046.176 | no disponible | Apache 2.0 | Checkpoint de investigacion, sin evaluacion |
-| `lerobot/smolvla_base` | no disponible | no disponible | no disponible | Modelo base de partida del estudio |
-| `ivelin/zk0-smolvla-fl` | no disponible | no disponible | no disponible | Modelo zk0 distribuido, segun el autor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `zk0bot/study001-fl-round30` | 450 M | no disponible | apache-2.0 | Hugging Face | Checkpoint federado de investigación, evaluación pendiente |
+| `lerobot/smolvla_base` | ~450 M (variante smol) | no disponible | no disponible en esta ficha | Hugging Face | Modelo base sobre el que se construye este checkpoint |
+| `ivelin/zk0-smolvla-fl` | no disponible | no disponible | no disponible en esta ficha | Hugging Face | Modelo "oficial" del proyecto zk0 según la model card |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a la relacion de linaje y al estado de publicacion.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es el modelo distribuido: el autor advierte que se trata de una copia de seguridad de checkpoint y que el modelo zk0 publicado es `ivelin/zk0-smolvla-fl`, que este repositorio no modifica.
-- Sin evaluacion: la evaluacion esta pendiente y no se formula ninguna afirmacion de capacidad; no hay benchmarks que respalden su uso.
-- Sesgos conocidos: no disponibles; no se documenta analisis de sesgo.
-- Riesgo de alucinacion: no evaluado; al ser un artefacto sin validacion, no puede descartarse.
-- Limitaciones de contexto o idioma: no disponibles; no se documentan idiomas soportados ni longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con las obligaciones habituales de atribucion y aviso; no obstante, la falta de evaluacion desaconseja su uso en produccion.
-- Caveat para produccion: el checkpoint incluye el preprocesador D-9 empaquetado con un hash de estadisticas concreto (`a0455b5b...`); cualquier despliegue debe respetar ese preprocesamiento para mantener la coherencia de las entradas.
-- Integridad: conviene verificar el SHA-256 del fichero (`5b1cbf290b8b4beeeb9a77473f0d03c0e3ffce8c038b7aab56bc6795fc7a84b4`) antes de reutilizarlo.
+- No es un modelo para producción: la model card lo describe como "study artifact — checkpoint backup" y aclara que no es el modelo distribuido del proyecto zk0.
+- Evaluación pendiente: no hay benchmarks ni reclamación de capacidad, por lo que no debe usarse para tareas reales sin una evaluación previa.
+- Sesgos: no documentados. Al derivar de un dataset de robótica no especificado, puede heredar sesgos de las demostraciones de entrenamiento.
+- Riesgo de alucinación: aplicable en la medida en que SmolVLA incluye un componente de lenguaje; no hay datos específicos.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia apache-2.0: permite uso comercial, pero al ser un artefacto de investigación sin evaluación, el uso comercial no está justificado técnicamente.
+- Dependencia de la librería `lerobot`: la carga requiere esta librería y el preprocesador D-9 empaquetado; sin él, los resultados pueden diferir.
+- Trazabilidad: el hash sha256 y el tamaño del archivo están documentados, pero conviene verificarlos antes de usar el checkpoint en cualquier pipeline.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zk0bot/study001-fl-round30
+- Modelo en Hugging Face: https://huggingface.co/zk0bot/study001-fl-round30
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Modelo zk0 distribuido (referenciado por el autor): https://huggingface.co/ivelin/zk0-smolvla-fl
-- Libreria LeRobot: no disponible en la informacion proporcionada
-- Paper, blog o demo del estudio: no disponible en la informacion proporcionada
+- Modelo "oficial" del proyecto zk0: https://huggingface.co/ivelin/zk0-smolvla-fl
+- Librería LeRobot: https://github.com/huggingface/lerobot

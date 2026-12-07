@@ -2,80 +2,89 @@
 
 ## Resumen
 
-Gemma-4-27B-AgentCoder es un modelo publicado en Hugging Face por el usuario br1-pist bajo licencia Apache 2.0. Por el nombre se deduce que se trata de un modelo de la familia Gemma en su hipotetica cuarta generacion, con 27.000 millones de parametros, y afinado especificamente para tareas de generacion de codigo orientada a agentes ("AgentCoder"). El repositorio se creo el 24 de noviembre de 2026 y no cuenta con descargas ni likes en el momento de redactar esta ficha.
+Gemma-4-27B-AgentCoder es un ajuste fino del modelo instructivo multimodal google/gemma-4-26B-A4B-it de Google, desarrollado por Bruno Pistone (br1-pist). El modelo parte de la arquitectura Gemma 4 con mezcla de expertos (MoE) y se ha especializado mediante Group Relative Policy Optimization (GRPO) combinado con Reinforcement Learning from AI Feedback (RLAIF) en tareas de codificacion agentica, conversaciones multiturno y uso de herramientas (tool calling).
 
-La informacion disponible es extremadamente limitada: la model card publicada unicamente contiene la declaracion de licencia (`license: apache-2.0`), sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni resultados de evaluacion. Los metadatos de Hugging Face solo aportan la region (`us`) y la licencia; no se declaran idiomas soportados ni pipeline de inferencia.
+El objetivo del entrenamiento es premiar la recopilacion de evidencia, la seleccion adecuada de herramientas, el razonamiento sobre causas raiz y la verificacion de afirmaciones. Cada ejemplo de entrenamiento representa un punto de decision en una conversacion de agente registrada: la politica genera turnos candidatos del asistente y un juez LLM los puntua contra una rubrica y una respuesta de referencia.
 
-Por tanto, esta ficha se limita a documentar lo que se puede verificar objetivamente (identificador, autor, licencia, fecha y el nombre del modelo) y marca explicitamente como "no disponible" cualquier dato tecnico que el autor no ha publicado. Cualquier uso en produccion deberia ir precedido de una evaluacion directa del modelo por parte del equipo interesado.
+El checkpoint resultante es un export fusionado en BF16 que conserva el codificador de vision y el procesador del modelo base, aunque el entrenamiento GRPO solo utilizo datos de texto y uso de herramientas, sin ejemplos de imagen o video. El modelo tiene 25.805.933.872 parametros reales segun safetensors y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27B (inferido del nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE (Gemma 4) con codificador de vision |
+| Parametros totales | 25.805.933.872 (25,8 B) |
+| Parametros activos | 4 B (variante A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (export en BF16; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (transformers, BF16 fusionado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card del repositorio. El nombre sugiere una base de la familia Gemma (modelo denso de tipo transformer decoder-only en generaciones anteriores), con un ajuste fino posterior orientado a tareas de agente y codigo, pero no hay confirmacion oficial en los datos disponibles.
+El modelo base es Gemma 4 26B A4B, un transformer con mezcla de expertos en el que se activan aproximadamente 4.000 millones de parametros por token. Incluye un codificador de vision y procesador de imagen/video, aunque el `audio_config` es `null`, por lo que no es un modelo de audio. El ajuste fino emplea LoRA sobre las proyecciones de atencion y MLP compartidas del modelo de lenguaje, mientras que los modulos de vision y los parametros de los expertos enrutados permanecen congelados.
 
-Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion debe considerarse como no disponible hasta que el autor publique la informacion correspondiente.
+El entrenamiento utiliza GRPO con RLAIF: cada ejemplo es un punto de decision en una conversacion de agente grabada, la politica genera turnos candidatos y un juez LLM los evalua contra una rubrica y una respuesta de referencia. Se usan respuestas de herramientas registradas, sin ejecutar herramientas reales ni desplegar tareas interactivas completas. El objetivo premia la recopilacion de evidencia, la seleccion de herramientas, el razonamiento causal y la verificacion de afirmaciones. El export fusionado se guardo con Transformers 5.23.0 y usa `Gemma4ForConditionalGeneration` con `Gemma4Processor`.
+
+Una innovacion tecnica relevante es el soporte nativo de modo pensamiento con delimitadores de canal de razonamiento (etiquetas think) y un protocolo propio de tool calling: las llamadas se renderizan como `<|tool_call>call:function_name{...}<tool_call|>` y las respuestas como `<|tool_response>...<tool_response|>`. Se recomienda `attn_implementation="sdpa"` porque las capas de atencion global tienen dimension de cabeza 512, lo que excede el limite de los kernels estandar de FlashAttention 2 en CUDA.
 
 ## Capacidades
 
-- Generacion de codigo: el sufijo "AgentCoder" del nombre sugiere un ajuste orientado a la escritura y edicion de codigo, aunque no se detalla el alcance ni los lenguajes cubiertos.
-- Uso en agentes: el termino "Agent" apunta a un entrenamiento para flujos multi-paso y uso de herramientas, sin documentacion que lo confirme.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto y razonamiento en ingles con modo pensamiento opcional (`enable_thinking`).
+- Generacion y asistencia de codigo, incluyendo investigacion de repositorios.
+- Tool calling / function calling con esquemas JSON y protocolo nativo de Gemma 4.
+- Razonamiento multi-paso y flujos de agente con turnos encadenados.
+- Conversaciones multiturno con historial de llamadas a herramientas.
+- Capacidad multimodal heredada del modelo base (vision imagen/video) presente en los pesos, aunque no entrenada en este ajuste.
+- No soporta audio (`audio_config` es `null`).
 
 ## Casos de uso
 
-Los siguientes casos son hipotesis razonables derivadas del nombre del modelo; no estan respaldados por documentacion del autor y deben validarse con pruebas propias antes de cualquier despliegue.
-
-- Asistente de codigo en IDE: integracion como backend de autocompletado y generacion de parches en editores, previa verificacion de latencia y calidad con el propio modelo.
-- Agente de refactorizacion en CI/CD: uso para proponer cambios de codigo en pipelines automatizados, con revision humana obligatoria dado que no hay benchmarks publicados.
-- Generacion de tests unitarios: produccion de suites de prueba a partir de fragmentos de codigo, condicionada a una evaluacion previa de cobertura y tasa de falsos positivos.
-- Automatizacion de tareas de mantenimiento: migraciones de API, actualizacion de dependencias y limpieza de codigo legacy, siempre con validacion en un entorno aislado.
-- Chat de soporte tecnico para desarrolladores: asistencia en preguntas sobre APIs y errores de compilacion, sujeto a verificacion de calidad en dominio.
-- Prototipado rapido de scripts: generacion de utilidades y scripts de automatizacion para equipos de datos e infraestructura.
-- Evaluacion comparativa interna: uso como candidato en pruebas A/B frente a otros modelos de codigo de tamano similar antes de adoptarlo en produccion.
+- Asistente de codigo en produccion: el modelo puede generar funciones y parches en Python y otros lenguajes, integrarse en pipelines de CI/CD como revisor o generador de codigo, y verificar sus propias afirmaciones gracias al entrenamiento en verificacion.
+- Investigacion de repositorios: dado un arbol de ficheros, el modelo puede razonar sobre la estructura, proponer comandos de exploracion y encadenar llamadas a herramientas como `list_files` para localizar la causa de un fallo.
+- Agente de soporte tecnico multiturno: gestiona conversaciones con historial de tool calls, manteniendo el contexto de las respuestas de herramientas previas y decidiendo el siguiente paso.
+- Automatizacion de tareas de desarrollo: orquesta llamadas a funciones (busqueda, lectura de ficheros, ejecucion de tests) en flujos de varios pasos con razonamiento explicito.
+- Generacion de codigo asistida por herramientas: combina generacion de texto con function calling para consultar documentacion o APIs antes de escribir el codigo.
+- Evaluacion y depuracion de agentes: al estar entrenado sobre puntos de decision de conversaciones de agente, sirve como modelo de referencia para analizar trayectorias y seleccion de herramientas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las metricas de entrenamiento registradas no establecen una mejora sobre el modelo base en una evaluacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia orientativa para un modelo denso de 27B, en FP16 se requeririan aproximadamente 54 GB de VRAM solo para pesos, y en cuantizacion de 4 bits alrededor de 14-16 GB, pero estos calculos son estimaciones genericas y no estan confirmados para este modelo.
-- GPU recomendadas: no disponible. Por tamano, un modelo de 27B en precision completa requeriria GPUs de clase A100 80 GB o H100; en cuantizacion podria caber en una RTX 4090 de 24 GB, pero sin confirmacion del autor.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende de los formatos de pesos publicados, que no se detallan.
-- Latencia y throughput: no disponible.
+- VRAM estimada en BF16: aproximadamente 52 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 80 GB para inferencia comoda.
+- En cuantizacion de 8 bits: alrededor de 26 GB de pesos, viable en una RTX 4090 de 24 GB solo con cuantizacion de 4 bits o con offload.
+- En cuantizacion de 4 bits: aproximadamente 13-15 GB de pesos, cabe en GPUs consumer de 16-24 GB (RTX 4080, 4090, A5000).
+- GPU recomendadas: A100 80 GB o H100 para BF16 sin cuantizar; RTX 4090 o A6000 para cuantizaciones de 8/4 bits.
+- Despliegue: transformers 5.23.0 con `AutoModelForImageTextToText`, `device_map="auto"` y `attn_implementation="sdpa"`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han publicado especificaciones ni resultados que permitan una comparacion rigurosa con alternativas de la misma categoria. Como referencia de categoria, un modelo denso de 27B para codigo se situaria en la franja de modelos como Qwen2.5-Coder-32B o CodeLlama-34B, pero no hay datos de este modelo que permitan contrastar parametros, contexto, rendimiento o disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Gemma-4-27B-AgentCoder | 25,8 B (4 B activos) | no disponible | Apache 2.0 | Hugging Face (br1-pist) |
+| google/gemma-4-26B-A4B-it | 26 B (4 B activos) | no disponible | Apache 2.0 | Hugging Face (Google) |
+| Modelos de codigo agentico de tamano similar | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. El unico punto de referencia directo es el modelo base, del que este checkpoint es un ajuste fino con LoRA fusionado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia, sin especificaciones, datos de entrenamiento ni evaluaciones.
-- Riesgo de alucinacion: desconocido y no evaluado; en generacion de codigo esto puede traducirse en APIs inventadas o dependencias inexistentes.
-- Sesgos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que haya sido validado por la comunidad.
-- Fecha de creacion futura respecto a la mayoria de modelos conocidos (noviembre de 2026): conviene verificar la autenticidad y procedencia del repositorio antes de confiar en el.
-- Para produccion: imprescindible evaluacion propia de calidad, seguridad y latencia; no se recomienda su adopcion sin pruebas controladas.
+- El entrenamiento GRPO no ejecuto herramientas reales ni desplego tareas interactivas completas; uso respuestas de herramientas registradas, lo que puede limitar la generalizacion a entornos reales.
+- No se han publicado evaluaciones independientes que demuestren mejora sobre el modelo base; las metricas de entrenamiento no son evidencia de rendimiento superior.
+- El modelo esta entrenado principalmente en ingles; el soporte multilingue no esta documentado.
+- Aunque conserva los pesos de vision, no recibio entrenamiento con imagenes o video, por lo que su rendimiento multimodal puede degradarse respecto al base.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en afirmaciones sobre codigo o APIs no verificadas.
+- Sesgos no documentados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero la model card enlaza a la licencia de Gemma 4 de Google; conviene revisar ambas antes de desplegar en produccion.
+- Requiere Transformers 5.23.0 y `sdpa`; el uso de FlashAttention 2 falla por la dimension de cabeza de 512 en las capas de atencion global.
+- El template por defecto tiene `enable_thinking=False`; para reproducir el comportamiento de entrenamiento hay que pasar `enable_thinking=True` y `preserve_thinking=True`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/br1-pist/Gemma-4-27B-AgentCoder
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/br1-pist/Gemma-4-27B-AgentCoder
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

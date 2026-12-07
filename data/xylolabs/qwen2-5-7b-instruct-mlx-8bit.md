@@ -2,91 +2,97 @@
 
 ## Resumen
 
-Xylolabs/Qwen2.5-7B-Instruct-MLX-8bit es una cuantizacion de 8 bits para Apple Silicon (framework MLX) del modelo Qwen2.5-7B-Instruct de Alibaba Qwen. Lo publica el usuario Xylolabs y su proposito es ofrecer una version del modelo base que quepa y funcione de forma eficiente en hardware de Apple con memoria unificada, manteniendo una fidelidad muy alta respecto a la referencia en BF16. El modelo base es un transformer denso de 7.615.616.512 parametros (unos 7.600 millones) con ventana de contexto de 32.768 tokens segun la documentacion del modelo original.
+Qwen2.5-7B-Instruct-MLX-8bit es una cuantización de 8 bits del modelo Qwen2.5-7B-Instruct de Alibaba Qwen, publicada por Xylolabs y empaquetada para el framework MLX de Apple. El modelo base es un transformer decoder-only de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) afinado para instrucciones, y esta versión concreta aplica cuantización afín de 8 bits con grupos de 64 elementos, manteniendo normas, escalas y sesgos en BF16.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo instructivo de 7B en un MacBook Air o Mac mini de 16 GB de memoria unificada con 8K de contexto, o en equipos de 24 GB o mas con los 32K completos. La cuantizacion emplea aritmetica afin de 8 bits con grupo de 64 (g=64) y normas, escalas y sesgos en BF16, y se acompana de una variante de 4 bits con calibracion OBS (Hessian) para quienes necesiten menor huella de memoria.
+El objetivo de esta publicación es ofrecer una variante de alta fidelidad numérica respecto al modelo original en BF16, pensada para ejecutarse en Apple Silicon (MacBook, Mac mini, Mac Studio) mediante MLX. Según la model card, la divergencia KL media frente a la referencia BF16 en WikiText-2 es de 0,001391 con un 97,76 % de acuerdo en el token top-1, lo que la sitúa como una opción de cuantización conservadora frente a la variante de 4 bits del mismo autor.
 
-El repo ocupa 8,1 GB y la licencia es Apache 2.0, heredada del modelo base. No se han publicado resultados de benchmarks de tareas en la informacion disponible; la model card solo reporta metricas de fidelidad de cuantizacion (divergencia KL y acuerdo top-1 frente a BF16).
+Es relevante para desarrolladores que quieran desplegar un modelo de 7B con calidad cercana al original en hardware de Apple sin depender de CUDA ni de GPUs dedicadas. La licencia Apache 2.0 del modelo base se mantiene, y el repositorio ocupa 8,1 GB en formato safetensors compatible con MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2, decoder-only) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (segun modelo base); 8K en equipos de 16 GB |
-| Tipos de cuantizacion | 8 bits afin (g=64, normas/escalas/sesgos en BF16); variante 4 bits OBS mixta 4/6/8 bits |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 32K según hardware (8K en equipos de 16 GB) |
+| Tipos de cuantizacion | 8 bits afín, grupos de 64, normas/escalas/sesgos en BF16 |
 | Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-7B-Instruct, un transformer decoder-only denso de aproximadamente 7.600 millones de parametros. Esta publicacion no reentrena el modelo: aplica cuantizacion post-entrenamiento sobre los pesos del checkpoint base (commit a09a3545) para el runtime MLX de Apple. La cuantizacion de 8 bits usa cuantizacion afin por grupos de 64 elementos, manteniendo normas, escalas y sesgos en BF16 para preservar precision en las capas sensibles.
+El modelo base Qwen2.5-7B-Instruct es un transformer decoder-only con atención por causalidad estándar, entrenado por Alibaba Qwen sobre un corpus multilingüe y posteriormente afinado para seguir instrucciones. Esta publicación no reentrena el modelo: aplica cuantización de 8 bits con esquema afín y tamaño de grupo 64, conservando las normas, escalas y sesgos en BF16 para reducir la degradación numérica. El autor menciona además una calibración Hessian OBS para la variante de 4 bits, pero la versión de 8 bits se describe como cuantización afín directa.
 
-La model card reporta una fidelidad muy alta frente a la referencia BF16: divergencia KL media de 0,001391 y acuerdo top-1 del 97,76% en WikiText-2, y KL de 0,001103 con acuerdo top-1 del 98,23% en prosa reservada. La variante de 4 bits, calibrada con OBS (Optimal Brain Surgeon basado en Hessiano) y esquema mixto 4/6/8 bits, presenta mayor degradacion (KL 0,036836 y top-1 91,01% en WikiText-2). No se detallan en la informacion disponible los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, RLHF/DPO).
+No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. Tampoco se documentan innovaciones de decodificación especulativa ni mecanismos de atención lineal en esta variante. La contribución técnica principal de esta publicación es la evaluación de fidelidad (KL y top-1) frente a la referencia BF16 en WikiText-2 y en prosa reservada, lo que permite comparar el coste de la cuantización con datos concretos.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instructiva, heredada de Qwen2.5-7B-Instruct.
-- Razonamiento y respuesta a instrucciones en formato chat.
-- Generacion de codigo y matematicas (capacidades del modelo base Qwen2.5; no verificadas con benchmarks en esta publicacion).
-- Soporte de tool calling y function calling (propio del modelo base Qwen2.5-Instruct).
-- Capacidades multilingues segun el modelo base; el listado concreto de idiomas no esta disponible en la informacion proporcionada.
-- Ejecucion local en Apple Silicon mediante MLX, sin necesidad de GPU dedicada.
+- Generación de texto conversacional y de instrucciones, heredadas del modelo base Qwen2.5-7B-Instruct.
+- Razonamiento y resolución de problemas de complejidad media, adecuado para un modelo de 7B.
+- Generación de código y asistencia en tareas de programación, según las capacidades del modelo base.
+- Matemáticas y cálculo simbólico a nivel de modelo de 7B, sin garantías de precisión en problemas largos.
+- Soporte de conversaciones multi-turno con contexto largo (hasta 32K tokens en hardware con memoria suficiente).
+- Capacidades multilingües: no detalladas en la información proporcionada para esta variante.
+- Tool calling y function calling: no documentado explícitamente en esta publicación; depende del modelo base.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
+- Visión y audio: no disponibles; es un modelo puramente de texto.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: ejecutar el modelo con `mlx_lm.generate` o `mlx_lm.server` para un chatbot privado que no sale del equipo, aprovechando la fidelidad del 8 bits frente a BF16.
-- Desarrollo y pruebas en portatil: usar el modelo como banco de pruebas de prompts y pipelines de agentes en un MacBook Air de 16 GB con contexto de 8K, sin depender de la nube.
-- Generacion de codigo en local: integrar el modelo en editores o scripts de automatizacion para autocompletado y explicacion de codigo, con la ventaja de privacidad del despliegue on-device.
-- Procesamiento de documentos de longitud media: resumen y extraccion de informacion sobre textos de hasta 32K tokens en equipos de 24 GB o mas.
-- Prototipado de aplicaciones con tool calling: validar flujos de function calling y agentes multi-paso antes de migrar a infraestructura de produccion.
-- Educacion e investigacion: experimentar con cuantizacion y evaluar el impacto de 8 bits frente a BF16 usando las metricas KL y top-1 publicadas como referencia.
-- Clasificacion y etiquetado de texto por lotes en local: tareas de extraccion de entidades o categorizacion ejecutadas por scripts sobre MLX.
+- Asistente local en Mac: ejecutar el modelo con `mlx_lm.generate` en un MacBook Air o Mac mini de 16 GB con contexto de 8K para tareas de redacción, resumen y preguntas frecuentes sin conexión a la nube.
+- Desarrollo de prototipos de agentes conversacionales: usar la ventana de 32K en equipos de 24 GB o más para mantener historiales largos de conversación y contexto de documentos en aplicaciones de soporte.
+- Generación de código en local: integrar el modelo en editores o scripts de automatización en Apple Silicon para autocompletado y explicación de fragmentos, aprovechando la fidelidad de la cuantización de 8 bits.
+- Evaluación de cuantizaciones: servir como referencia práctica para comparar la calidad de 8 bits frente a 4 bits en flujos de trabajo de MLX, usando las métricas KL y top-1 publicadas.
+- Procesamiento de documentos largos: resumir informes o extraer información de textos de hasta 32K tokens en un Mac Studio con 64 GB o más, sin depender de GPUs dedicadas.
+- Educación e investigación: desplegar un modelo de 7B con licencia Apache 2.0 en laboratorios con hardware Apple para experimentos de prompting, evaluación y ajuste ligero.
+- Automatización de atención al cliente en entornos controlados: gestionar conversaciones multi-turno con contexto amplio en un servidor Mac mini, con la ventaja de no requerir infraestructura CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo incluye metricas de fidelidad de cuantizacion:
+La model card publica métricas de fidelidad de cuantización frente a la referencia BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación los datos disponibles.
 
 | Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| MLX 8 bits (afin g=64, BF16) | 8,09 GB | 0,001391 | 97,76% | 0,001103 | 98,23% |
-| MLX 4 bits OBS (mixta 4/6/8, g=64) | 4,39 GB | 0,036836 | 91,01% | 0,023599 | 92,93% |
+| Xylolabs MLX 8-bit | 8,09 GB | 0,001391 | 97,76 % | 0,001103 | 98,23 % |
+| Xylolabs MLX 4-bit (OBS) | 4,39 GB | 0,036836 | 91,01 % | 0,023599 | 92,93 % |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada estimada: 8,09 GB de pesos en 8 bits; con overhead de runtime, encaja en equipos de 16 GB con contexto de 8K.
-- Equipos de 16 GB (MacBook Air, Mac mini): contexto de 8K.
-- Equipos de 24 GB o mas (MacBook Pro, Mac mini, Mac Studio): contexto completo de 32K.
-- GPU dedicadas: no aplica; el formato MLX esta pensado para Apple Silicon (M-series). No es compatible directamente con CUDA.
-- Despliegue: `mlx_lm.generate` y `mlx_lm.server` del paquete MLX-LM; tambien puede cargarse desde codigo con la API de MLX.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/unified memory estimada: el repositorio ocupa 8,1 GB; se recomienda al menos 16 GB de memoria unificada para contexto de 8K y 24 GB o más para contexto de 32K.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max, Ultra). No está pensado para GPUs NVIDIA ni AMD.
+- Cabe en GPU de consumo: sí, en equipos Apple con memoria unificada de 16 GB o superior (MacBook Air, Mac mini, MacBook Pro, Mac Studio).
+- Opciones de despliegue: MLX (`mlx_lm.generate`), con integración en scripts Python mediante la librería `mlx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta publicación.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Xylolabs/Qwen2.5-7B-Instruct-MLX-8bit | 7,6B | 32K | MLX safetensors 8 bits | Apache 2.0 | Cuantizacion MLX, fidelidad KL 0,0014 |
-| Xylolabs/Qwen2.5-7B-Instruct-MLX-4bit | 7,6B | 32K | MLX safetensors 4 bits mixta | Apache 2.0 | Menor huella (4,39 GB), KL 0,0368 |
-| Qwen/Qwen2.5-7B-Instruct (BF16) | 7,6B | 32K | safetensors BF16 | Apache 2.0 | Referencia sin cuantizar, mayor memoria |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen2.5-7B-Instruct-MLX-8bit | 7,6B | 32K (segun hardware) | 8 bits afín | Apache 2.0 | Hugging Face, MLX |
+| Xylolabs/Qwen2.5-7B-Instruct-MLX-4bit | 7,6B | 32K (segun hardware) | 4 bits OBS | Apache 2.0 | Hugging Face, MLX |
+| Qwen/Qwen2.5-7B-Instruct (BF16) | 7,6B | 32K | sin cuantizar | Apache 2.0 | Hugging Face, transformers |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento funcional con otras alternativas en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base porque la información proporcionada no incluye datos de otros modelos comparables. La diferencia principal entre las tres opciones es el equilibrio entre tamaño (8,09 GB frente a 4,39 GB y aproximadamente 15 GB en BF16) y fidelidad (KL de 0,0014 frente a 0,037 y referencia).
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion: introduce una pequena degradacion respecto a BF16 (KL 0,0014, top-1 97,76% en WikiText-2), aceptable para la mayoria de usos pero no identica al original.
-- Solo funciona en Apple Silicon con MLX; no es utilizable en GPU NVIDIA ni en entornos CUDA sin conversion previa.
-- Riesgo de alucinacion inherente al modelo base; no se ha evaluado especificamente en esta version cuantizada.
-- El listado de idiomas soportados no esta disponible en la informacion proporcionada; conviene validar el comportamiento en castellano antes de usarlo en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Qwen2.5-7B-Instruct.
-- Repositorio con muy pocas descargas (3) y sin likes; no hay evidencia de uso comunitario ni validacion externa de la cuantizacion.
-- No se han publicado benchmarks de tareas, por lo que el rendimiento funcional debe medirse por cuenta propia.
+- La cuantización de 8 bits introduce una degradación numérica medible (KL de 0,001391 en WikiText-2), aunque pequeña; para tareas de altísima precisión puede ser preferible el modelo en BF16.
+- No se detallan sesgos conocidos del modelo base en esta publicación; se heredan los del Qwen2.5-7B-Instruct original.
+- Riesgo de alucinación inherente a los modelos de 7B, especialmente en dominios especializados y en contextos largos.
+- Los idiomas soportados no están documentados en esta variante; conviene validar el comportamiento multilingüe antes de usarla en producción.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen2.5-7B-Instruct por si hubiera condiciones adicionales.
+- El modelo está empaquetado exclusivamente para MLX y Apple Silicon; no es directamente portable a CUDA sin reconversión.
+- El contexto máximo práctico depende de la memoria unificada del equipo: 8K en 16 GB y 32K en 24 GB o más.
+- No se documenta soporte de tool calling ni de modo de razonamiento extendido en esta publicación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Variante 4 bits: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-MLX-4bit
-- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante de 4 bits del mismo autor: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-MLX-4bit
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-MLX-8bit/blob/main/BENCHMARKS.md

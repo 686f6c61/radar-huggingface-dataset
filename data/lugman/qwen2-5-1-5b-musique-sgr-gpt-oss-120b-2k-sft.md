@@ -2,90 +2,101 @@
 
 ## Resumen
 
-El modelo `lugman/Qwen2.5-1.5B-MuSiQue-SGR-GPT-OSS-120B-2K-SFT` es un ajuste fino (fine-tuning) supervisado del modelo base `unsloth/Qwen2.5-1.5B-Instruct`, publicado por el usuario lugman en Hugging Face. Se trata de un modelo de generación de texto de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) basado en la arquitectura Qwen2 de Alibaba, distribuido bajo licencia Apache 2.0. El nombre del modelo sugiere que fue entrenado con datos derivados de MuSiQue (un conjunto de datos de razonamiento multi-salto) y posiblemente con destilación o generación sintética a partir de GPT-OSS-120B, con una ventana de contexto de entrenamiento de 2K tokens.
+Qwen2.5-1.5B-MuSiQue-SGR-GPT-OSS-120B-2K-SFT es un ajuste fino supervisado (SFT) del modelo Qwen2.5-1.5B-Instruct de Alibaba, publicado por el usuario lugman en Hugging Face. El modelo está especializado en razonamiento multi-salto (multi-hop reasoning): se entrenó sobre 2.000 preguntas del conjunto MuSiQue con 2 y 3 saltos, cuyas soluciones del profesor (generadas por gpt-oss-120b) fueron reescritas mediante Surprisal-Guided Rewriting (SGR), una técnica que acerca las reescrituras a lo que el propio modelo base escribiría, reduciendo la divergencia entre el estilo del profesor y el del alumno.
 
-El modelo parte de la familia Qwen2.5, conocida por su buen rendimiento en tareas de razonamiento e instrucciones para su tamaño, y ha sido reentrenado mediante SFT (supervised fine-tuning) usando la librería Unsloth, que acelera el entrenamiento aproximadamente 2 veces respecto a implementaciones estándar. El objetivo declarado es mejorar las capacidades de razonamiento multi-salto y seguimiento de instrucciones del modelo base, aunque no se han publicado detalles sobre la composición exacta del dataset ni métricas de evaluación.
+Con 1.543.714.304 parámetros (1,5B), es un modelo compacto pensado para ejecutarse en hardware modesto, con licencia Apache 2.0 y pesos en safetensors. Su relevancia radica en demostrar que un modelo pequeño puede mejorar en tareas de razonamiento multi-salto mediante destilación cuidadosamente alineada, a costa de un rendimiento limitado en otras áreas como instrucciones o matemáticas.
 
-Es relevante por su tamaño compacto (1,5B), que permite su despliegue en hardware de consumo, y por su licencia permisiva Apache 2.0, que facilita su uso comercial. Sin embargo, la información pública es escasa: no hay benchmarks publicados, cero descargas y cero likes en el momento de la ficha, lo que indica que es un modelo experimental de un autor individual más que un artefacto consolidado para producción.
+La información pública es escasa: la model card es breve, no incluye detalles sobre la composición completa del dataset, hiperparámetros de entrenamiento más allá de la semilla (3407) y tres épocas, ni datos sobre cuantizaciones publicadas. El repo ocupa 9,3 GB, lo que sugiere la presencia de múltiples ramas (epoch-1, epoch-2 y pesos principales).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 1.543.714.304 (~1,5B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 2K tokens (según nombre del modelo; el base Qwen2.5 soporta hasta 32K) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantización estándar GGUF/AWQ/GPTQ vía herramientas externas) |
+| Parametros totales | 1.543.714.304 (1,5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen2.5-1.5B-Instruct; la model card no la especifica) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors en precisión original) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2, con 1,5 mil millones de parámetros, heredado del base `unsloth/Qwen2.5-1.5B-Instruct`. La arquitectura Qwen2 incorpora atención con query/key/value bias, activación SwiGLU, RoPE (rotary positional embeddings) y normalización RMSNorm. El modelo base original fue preentrenado por Alibaba con un corpus multilingüe de varios billones de tokens y posteriormente ajustado con instrucciones y preferencias (RLHF/DPO), aunque esos detalles corresponden al modelo base y no al fine-tuning aquí descrito.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atención causal estándar, y se ajusta mediante SFT sobre 2.000 preguntas de MuSiQue (2 y 3 saltos). Las soluciones del profesor fueron generadas por gpt-oss-120b bajo una instrucción afinada por Claude Opus 5.5 y posteriormente reescritas con Surprisal-Guided Rewriting (SGR), una técnica que selecciona o modifica las reescrituras para minimizar la sorpresa (surprisal) del modelo alumno, es decir, para que el texto del profesor se parezca más a lo que el alumno produciría de forma natural. Esto reduce el desajuste de distribución entre profesor y alumno, un problema habitual en destilación.
 
-El ajuste fino se realizó mediante SFT (supervised fine-tuning) usando Unsloth y la librería TRL de Hugging Face. El nombre del modelo indica entrenamiento con datos de MuSiQue (razonamiento multi-salto) y posiblemente generación sintética a partir de GPT-OSS-120B con ventana de 2K tokens. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas como DPO o RLHF en esta etapa. Tampoco se documentan innovaciones técnicas adicionales más allá del uso de Unsloth para acelerar el entrenamiento.
+El entrenamiento se realizó con semilla 3407 y tres épocas; el repo incluye las ramas `epoch-1` y `epoch-2` con los pesos intermedios. No se especifican en la model card el número de tokens de entrenamiento, la composición exacta del dataset más allá de MuSiQue, ni si hubo etapas de RLHF o DPO posteriores. No se documentan innovaciones arquitectónicas propias; la novedad está en el pipeline de generación de datos (SGR), no en el modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional e instruccional, heredada del base Qwen2.5-1.5B-Instruct.
-- Razonamiento multi-salto, presumiblemente reforzado por el entrenamiento con datos tipo MuSiQue.
-- Seguimiento de instrucciones y formato conversacional (chat template de Qwen2).
-- Capacidad de generación de código y matemáticas básicas, propia de la familia Qwen2.5.
-- Soporte de tool calling / function calling: no confirmado en esta ficha; el base Qwen2.5-Instruct lo soporta, pero no hay evidencia de que el fine-tuning lo preserve.
-- Capacidades multilingües limitadas: la model card declara únicamente inglés.
-- Modo thinking: no disponible.
-- Visión y audio: no disponibles.
+- Generación de texto conversacional en inglés, heredada de Qwen2.5-1.5B-Instruct.
+- Razonamiento multi-salto: entrenado específicamente para responder preguntas que requieren encadenar 2 o 3 hechos.
+- Comprensión lectora y respuesta a preguntas sobre contexto (question answering).
+- Razonamiento matemático básico (MATH, 34,7 % de precisión).
+- Generación de código elemental (MBPP, 40,1 % de pass rate).
+- Seguimiento de instrucciones (IFEval, 33,9 % de precisión).
+- Razonamiento científico y de sentido común (ARC-Challenge, 68,0 %).
+- No se documenta soporte explícito de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode) más allá de lo que herede del modelo base.
 
 ## Casos de uso
 
-- Razonamiento multi-salto en dominios acotados: el modelo puede emplearse en tareas de question answering que requieren encadenar varias inferencias sobre documentos cortos, aprovechando el entrenamiento con datos tipo MuSiQue.
-- Prototipado rápido de asistentes conversacionales: su tamaño de 1,5B permite iterar en local sobre plantillas de chat sin necesidad de GPU de datacenter.
-- Generación de texto en entornos con recursos limitados: adecuado para desplegar en GPUs de consumo o incluso CPU con cuantización, gracias a su reducido número de parámetros.
-- Filtrado y clasificación de texto: puede usarse como modelo generativo para tareas de etiquetado o resumen de documentos cortos (hasta 2K tokens).
-- Educación e investigación: útil como caso de estudio de fine-tuning con Unsloth y para experimentos de destilación desde modelos mayores.
-- Generación de código en scripts pequeños: hereda capacidades básicas de Qwen2.5 para autocompletar o explicar fragmentos de código en inglés.
-- Base para nuevos fine-tunings: al estar bajo Apache 2.0, sirve como punto de partida para ajustes específicos de dominio.
+- Responder preguntas multi-salto sobre documentación técnica: el modelo puede encadenar información de varias secciones de un manual o base de conocimiento para responder consultas que requieren combinar 2 o 3 hechos, su tarea principal de entrenamiento.
+- Extracción de respuestas en pipelines de RAG: dado un contexto recuperado con varios fragmentos, el modelo sintetiza la respuesta combinando evidencias dispersas, aprovechando su ajuste en MuSiQue.
+- Evaluación de sistemas de recuperación: sirve como componente de respuesta en experimentos académicos de question answering multi-salto, con métricas F1 y exact match ya reportadas.
+- Prototipado rápido en hardware de consumo: con 1,5B de parámetros cabe en GPUs de gama media y permite iterar sobre pipelines de razonamiento sin infraestructura dedicada.
+- Generación de explicaciones educativas: puede descomponer una pregunta compleja en pasos intermedios, útil en asistentes de estudio para materias factuales.
+- Filtrado y clasificación de preguntas: como modelo pequeño y rápido, puede preclasificar consultas por complejidad (1 salto frente a multi-salto) antes de derivarlas a un modelo mayor.
+- Base para experimentos de destilación: sirve como referencia para investigar técnicas de reescritura de datos (SGR) y su efecto en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Media de tres ejecuciones de evaluación, en porcentaje, según la model card:
+
+| Benchmark | Métrica | Puntuación |
+|---|---|---|
+| MuSiQue | F1 | 47,4 |
+| MuSiQue | Exact match | 38,3 |
+| MATH | Accuracy | 34,7 |
+| IFEval | Accuracy | 33,9 |
+| ARC-Challenge | Accuracy | 68,0 |
+| MBPP | Pass rate | 40,1 |
+
+No se proporcionan resultados del modelo base Qwen2.5-1.5B-Instruct en la información disponible para comparar la mejora atribuible al ajuste fino.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB (1,5B parámetros × 2 bytes).
-- VRAM estimada en cuantización INT8: ~1,6 GB; en INT4: ~0,9 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (GTX 1650, RTX 3050, RTX 4060, etc.); A100/H100 no son necesarias pero válidas para despliegues por lotes.
-- Cabe en GPU de consumo: sí, en todas las RTX modernas e incluso en iGPU con cuantización.
-- Opciones de despliegue: transformers, vLLM, llama.cpp (previa conversión a GGUF), Ollama (previa conversión), TGI.
-- Latencia y throughput estimados: no disponibles; para 1,5B en RTX 4090 se espera un throughput de cientos de tokens por segundo, pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y caché KV (estimación típica de 4-6 GB en total).
+- En cuantización de 8 bits: en torno a 1,6 GB de pesos; en 4 bits, en torno a 0,8 GB (estimaciones, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM o más (RTX 3060, RTX 4060, RTX 4090) para fp16; A100/H100 no son necesarias para este tamaño.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas modernas con al menos 6 GB de VRAM.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), y previsiblemente llama.cpp/Ollama tras conversión a GGUF, aunque no se publican cuantizaciones oficiales.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| lugman/Qwen2.5-1.5B-MuSiQue-SGR-GPT-OSS-120B-2K-SFT | 1,5B | 2K (entrenamiento) | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct (base) | 1,5B | 32K | Apache 2.0 | Hugging Face |
-| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community License | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7B | 8K | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Especialización | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-1.5B-MuSiQue-SGR (este) | 1,5B | No disponible | Apache 2.0 | Razonamiento multi-salto (MuSiQue) | Hugging Face, 208 descargas |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (según Qwen) | Apache 2.0 | Instrucciones generales | Hugging Face, ampliamente usado |
+| SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens (según Hugging Face) | Apache 2.0 | Instrucciones generales | Hugging Face |
+| Llama-3.2-1B-Instruct | 1,2B | 128.000 tokens (según Meta) | Llama 3.2 Community License | Instrucciones generales | Hugging Face |
 
-El modelo aquí descrito no publica benchmarks que permitan comparar rendimiento con las alternativas; la comparación se limita a parámetros, contexto y licencia.
+No se dispone de comparaciones directas de benchmarks entre este modelo y las alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos del corpus de preentrenamiento de Qwen2.5, no documentados en esta ficha.
-- Riesgo de alucinación: alto en modelos de 1,5B, especialmente en tareas de razonamiento complejo o con contexto limitado a 2K tokens.
-- Limitación de contexto: la ventana de entrenamiento parece ser de 2K tokens, muy inferior a los 32K del base Qwen2.5; usar contextos mayores puede degradar la calidad.
-- Limitación de idioma: solo se declara inglés; el rendimiento en castellano no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Caveat para producción: cero descargas y cero likes, sin benchmarks ni evaluación independiente; no se recomienda su uso en producción sin validación previa.
-- El nombre del modelo sugiere destilación desde GPT-OSS-120B, pero no se documenta el proceso ni la calidad de los datos sintéticos.
+- Entrenado únicamente en inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- El ajuste fino sobre solo 2.000 ejemplos de MuSiQue puede provocar sobreajuste al formato de esa tarea y degradar capacidades generales del modelo base.
+- Riesgo de alucinación inherente a modelos de 1,5B, especialmente en razonamiento multi-salto cuando el contexto es insuficiente.
+- Los resultados de benchmarks son la media de tres ejecuciones; no se reportan intervalos de confianza ni desviaciones.
+- No se documentan sesgos específicos, pero hereda los del modelo base y del dataset MuSiQue.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- No se publican cuantizaciones oficiales; el uso en producción requeriría conversión y validación propias.
+- La model card menciona una instrucción afinada por "Claude Opus 5.5", dato que no se puede verificar con la información disponible.
+- El repo de 9,3 GB incluye varias ramas de pesos; conviene verificar qué rama se descarga para evitar confusión entre épocas.
 
 ## Enlaces
 
-- [Hugging Face: lugman/Qwen2.5-1.5B-MuSiQue-SGR-GPT-OSS-120B-2K-SFT](https://huggingface.co/lugman/Qwen2.5-1.5B-MuSiQue-SGR-GPT-OSS-120B-2K-SFT)
-- [Modelo base: unsloth/Qwen2.5-1.5B-Instruct](https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct)
-- [Unsloth (GitHub)](https://github.com/unslothai/unsloth)
-- [TRL de Hugging Face](https://github.com/huggingface/trl)
-- [MuSiQue dataset](https://github.com/StonyBrookNLP/musique)
+- Modelo en Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-MuSiQue-SGR-GPT-OSS-120B-2K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/MuSiQue-Qwen2.5-1.5B-GPT-OSS-120B-Rewrites
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

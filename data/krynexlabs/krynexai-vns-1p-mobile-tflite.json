@@ -62,31 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "KrynexLabs (KrynexLabs) - Hugging Face",
-      "url": "https://huggingface.co/KrynexLabs",
-      "snippet": "User profile of KrynexLabs on Hugging Face Recent Activity updated a model14 days ago KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite liked a model14 days ago KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite published a model14 days ago KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite View all activity"
-    },
-    {
-      "title": "KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite · Hugging Face",
-      "url": "https://huggingface.co/KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "krynexlabs · GitHub",
-      "url": "https://github.com/krynexlabs",
-      "snippet": "Prevent this user from interacting with your repositories and sending you notifications. Learn more about blocking users."
-    },
-    {
-      "title": "Custom TensorFlow Lite model implementation in Android",
-      "url": "https://medium.com/walmartglobaltech/custom-tensorflow-lite-model-implementation-in-android-5c1c65bd9f97",
-      "snippet": "By following these steps you can implement any tflite model in your Android app. Following are some of the examples where custom tflite models can help in solving the problem"
-    },
-    {
-      "title": "tflite-models · GitHub Topics · GitHub",
-      "url": "https://github.com/topics/tflite-models",
-      "snippet": "caffe computer-vision model-zoo tensorflow model models keras pytorch pretrained-models coreml onnx tensorflow-lite tflite tensorflowjs tfjs openvino edgetpu mediapipe tflite-models tf-trt Updated 4 days ago Python"
-    }
-  ]
+  "sources": []
 }

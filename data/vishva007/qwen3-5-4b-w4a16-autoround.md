@@ -2,84 +2,84 @@
 
 ## Resumen
 
-Vishva007/Qwen3.5-4B-W4A16-AutoRound es una versión cuantizada del modelo multimodal Qwen/Qwen3.5-4B, desarrollada por Vishva007 (Vishva R) mediante el método AutoRound de Intel, que emplea descenso de gradiente por signo para preservar la precisión en cuantización de 4 bits. El modelo mantiene la arquitectura original del base, incluyendo la torre de visión en BF16 y los módulos de predicción multi-token (MTP) en bfloat16, lo que permite una reducción de memoria de aproximadamente el 50 % respecto al FP16 y habilita la decodificación especulativa en backends compatibles como vLLM.
+Qwen3.5-4B-W4A16-AutoRound es una version cuantizada a 4 bits del modelo Qwen/Qwen3.5-4B, desarrollada por el usuario Vishva007 (la model card menciona OpenTensorLab) mediante la tecnica AutoRound de Intel, basada en descenso de gradiente sobre el signo y disenada para retener la precision del modelo original en entornos de produccion. La cuantizacion es de tipo W4A16: los pesos se almacenan en enteros de 4 bits mientras que las activaciones permanecen en FP16, lo que reduce aproximadamente un 50 % la memoria frente al modelo base en FP16.
 
-La relevancia de este modelo radica en su capacidad para ejecutar tareas de generación de texto e imagen-texto en hardware de consumo, manteniendo un equilibrio entre eficiencia y calidad. Está pensado para desarrolladores que necesitan desplegar asistentes multimodales, sistemas de OCR o agentes conversacionales con requisitos de VRAM moderados. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
+El modelo base Qwen3.5-4B pertenece a la familia Qwen3.5 y esta orientado a tareas multimodales de imagen a texto (pipeline image-text-to-text), con capacidad declarada de prediccion multi-token (MTP) que habilita decodificacion especulativa. La ficha tecnica oficial del modelo base no esta incluida en la informacion disponible, por lo que los detalles de arquitectura, contexto y composicion del entrenamiento se marcan como no disponibles cuando no constan.
 
-El repositorio incluye los pesos en formato safetensors, con un tamaño total de 12,4 GB, y es compatible con transformers, vLLM, SGLang y AutoGPTQ. Aunque el nombre del modelo base sugiere 4 mil millones de parámetros, el archivo safetensors registra 1.667.262.976 parámetros, un dato que conviene verificar con el autor si se requiere precisión exacta.
+La relevancia de esta publicacion radica en que permite desplegar un modelo de 4B con vision en GPUs de gama media o consumer, manteniendo un formato de pesos compatible con vLLM, SGLang y AutoGPTQ, y con soporte de decodificacion especulativa para mejorar el throughput. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basado en Qwen/Qwen3.5-4B |
-| Parametros totales | 1.667.262.976 (según safetensors; el nombre del base sugiere 4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la calibración usó secuencias de 4096 tokens) |
-| Tipos de cuantizacion | W4A16 (pesos 4-bit, activaciones FP16), grupo 16, simétrico |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con GPTQ/AutoRound) |
+| Arquitectura | Transformer multimodal (image-text-to-text) del modelo base Qwen3.5-4B; detalles internos no disponibles |
+| Parametros totales | 1.541.787.136 (segun safetensors del repo cuantizado) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4A16 (pesos INT4, activaciones FP16), AutoRound, grupo de tamano 32, simetrica |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (formato GPTQ compatible con AutoRound) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del Qwen3.5-4B original, que combina un codificador de visión con un modelo de lenguaje para tareas de imagen-texto. La cuantización se realizó con AutoRound, un método de Intel basado en descenso de gradiente por signo, con 1000 iteraciones y 512 muestras de calibración a longitud de secuencia 4096. Se aplicó cuantización simétrica con tamaño de grupo 16, manteniendo la torre de visión en BF16 para preservar la precisión en tareas de razonamiento visual y OCR. Los módulos de predicción multi-token (MTP) también se conservaron en bfloat16, lo que permite decodificación especulativa con un token adicional de predicción.
+El modelo es una cuantizacion del Qwen3.5-4B original. La arquitectura subyacente corresponde a la familia Qwen3.5, que en este caso se presenta como pipeline image-text-to-text, es decir, un transformer multimodal capaz de procesar imagenes y texto. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni composicion del dataset de entrenamiento del modelo base.
 
-El entrenamiento original del modelo base no está documentado en la información proporcionada, pero se sabe que Qwen3.5-4B es un modelo multimodal con capacidades de razonamiento y generación de texto. La cuantización no altera la arquitectura, solo la representación de los pesos, por lo que las capacidades del modelo base se mantienen, aunque con una posible ligera degradación de precisión.
+El proceso de cuantizacion emplea AutoRound con configuracion de alta precision: 1200 iteraciones, 512 muestras de calibracion, longitud de secuencia 4096, batch size 8, cuantizacion simetrica por grupos de 32 y torch compile habilitado. Se indica que el modelo conserva el soporte de MTP (Multi-Token Prediction) del base, lo que permite decodificacion especulativa en backends compatibles como vLLM mediante el parametro `--speculative_config '{"method":"mtp","num_speculative_tokens":3}'`. No consta informacion sobre RLHF, DPO ni otras fases de alineamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del modelo base Qwen3.5-4B, incluyendo razonamiento multi-step y generación de respuestas conversacionales.
-- Procesamiento de imágenes: al ser un modelo image-text-to-text, puede recibir imágenes como entrada y generar descripciones, responder preguntas visuales o realizar OCR.
-- Decodificación especulativa: soporta Multi-Token Prediction (MTP) para acelerar la inferencia en backends compatibles (vLLM, SGLang), con un token especulativo por defecto.
-- Tool calling y agentes: no se especifica explícitamente, pero el modelo base Qwen3.5-4B incluye soporte para function calling y uso de herramientas, por lo que esta versión cuantizada debería mantenerlo.
-- Multilingüismo: no se dispone de la lista de idiomas soportados, pero el modelo base Qwen3.5 suele cubrir múltiples idiomas, incluyendo inglés, chino y otros.
+- Generacion de texto y respuesta a instrucciones, heredadas del modelo base Qwen3.5-4B.
+- Procesamiento de imagenes y texto (pipeline image-text-to-text), lo que habilita tareas de descripcion de imagenes, VQA y comprension de documentos visuales.
+- Decodificacion especulativa mediante MTP, con `num_speculative_tokens` configurable (1 como valor estable por defecto, valores superiores para mayor throughput).
+- Compatibilidad con backends que soportan pesos AutoRound en formato GPTQ: vLLM, SGLang y AutoGPTQ, ademas de transformers.
+- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada (dependen de las capacidades del modelo base, cuya model card no se incluye).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes virtuales multimodales: el modelo puede gestionar conversaciones que incluyen imágenes, por ejemplo, un asistente que analice capturas de pantalla o fotografías y responda preguntas sobre ellas. Su cuantización permite ejecutarlo en GPUs de consumo con 8-12 GB de VRAM.
-- OCR y extracción de información: gracias a la torre de visión en BF16, puede extraer texto de imágenes con precisión, útil para digitalizar documentos o facturas.
-- Generación de descripciones de imágenes para accesibilidad: puede generar texto alternativo automático para imágenes en aplicaciones web o móviles, con baja latencia gracias a MTP.
-- Chatbots de atención al cliente con soporte visual: integrado en un backend como vLLM, puede recibir imágenes de productos o errores y ofrecer soluciones contextuales.
-- Razonamiento visual en educación: puede responder preguntas sobre diagramas, gráficos o ilustraciones en plataformas de e-learning.
-- Prototipado rápido de aplicaciones multimodales: al ser un modelo pequeño y cuantizado, es adecuado para pruebas de concepto en entornos con recursos limitados, usando AutoGPTQ o transformers.
+- Despliegue de un asistente multimodal en GPUs de gama media: gracias a la reduccion de memoria del ~50 % frente a FP16, el modelo puede servir tareas de imagen a texto en tarjetas con 8-16 GB de VRAM, algo inviable con el base en precision completa.
+- Analisis de documentos escaneados y capturas: el pipeline image-text-to-text permite extraer informacion de facturas, formularios o pantallazos en un flujo de back office, con la ventaja de que el modelo cuantizado cabe en un solo nodo de inferencia.
+- Prototipado rapido de aplicaciones de vision-lenguaje: al ser compatible con transformers y vLLM, se puede integrar en notebooks o servicios FastAPI sin necesidad de infraestructura de gran escala.
+- Servicio de inferencia de alto throughput: la decodificacion especulativa MTP con 3 tokens especulativos permite aumentar tokens por segundo en vLLM, adecuado para APIs con muchas peticiones concurrentes de baja latencia.
+- Clasificacion y moderacion de contenido visual: el modelo puede etiquetar imagenes o describir escenas en pipelines de moderacion, con coste de memoria reducido frente al base.
+- Evaluacion comparativa de tecnicas de cuantizacion: util para investigadores que quieran medir la degradacion de AutoRound W4A16 frente al modelo original en tareas multimodales, dado que la model card documenta la configuracion exacta (grupo 32, 1200 iteraciones, 512 muestras).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni otras evaluaciones. Se recomienda consultar la página del modelo base Qwen/Qwen3.5-4B para conocer el rendimiento original, aunque la cuantización puede introducir una degradación mínima según el autor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con una reducción de memoria del ~50 % respecto al FP16, un modelo de 4B en FP16 ocupa aproximadamente 8 GB, por lo que esta versión W4A16 debería requerir entre 4 y 6 GB de VRAM, dependiendo de la longitud de contexto y el batch.
-- GPU recomendadas: tarjetas de consumo como RTX 3060 (12 GB), RTX 4060 (8 GB), RTX 4070 (12 GB) o superiores. También puede ejecutarse en GPUs de datacenter como A10G o L4.
-- Compatibilidad con consumer GPU: sí, cabe en GPUs de 8 GB o más, siempre que se ajuste la longitud de contexto y el tamaño de batch.
-- Opciones de despliegue: vLLM (con soporte MTP), SGLang, AutoGPTQ, transformers con integración de AutoRound, y llama.cpp si se convierte a GGUF (aunque no se proporciona en el repo).
-- Latencia y throughput: no se dispone de datos concretos, pero la decodificación especulativa con MTP puede mejorar el throughput en vLLM. Se recomienda probar con `num_speculative_tokens=1` como valor estable.
+- VRAM estimada para inferencia: el repo ocupa 25,9 GB, pero el peso efectivo de los parametros cuantizados a 4 bits ronda los 0,77 GB; con overhead de activaciones, KV cache y vision encoder, se estima un uso de 2-4 GB en funcion de la longitud de contexto (estimacion propia, no confirmada por el autor).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, L4, A10G, A100 y H100 para despliegues de produccion con mayor concurrencia.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 8 GB o mas de VRAM, aunque la cifra exacta no esta publicada.
+- Opciones de despliegue: vLLM (con soporte de MTP via `--speculative_config`), SGLang, AutoGPTQ y transformers. No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; el autor solo indica que MTP mejora el throughput mediante decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vishva007/Qwen3.5-4B-W4A16-AutoRound | 1.667M (según safetensors) | W4A16 AutoRound | No disponible | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507-W4A16-AutoRound-AWQ (FriendliAI) | 4B (aprox.) | W4A16 AutoRound + AWQ | No disponible | Apache 2.0 | FriendliAI |
-| Vishva007/Qwen3.8-9B-Distill-W4A16-AutoRound | 9B (aprox.) | W4A16 AutoRound | No disponible | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B-W4A16-AutoRound (este) | 1.541.787.136 | no disponible | W4A16 AutoRound | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | no disponible | no disponible | FP16/BF16 | Apache 2.0 (segun este repo) | Hugging Face |
+| Otras cuantizaciones del mismo base (GPTQ, AWQ, GGUF) | no disponible | no disponible | 4/8 bits | Apache 2.0 | no disponible en la informacion |
 
-La comparativa se basa en la información pública de los repositorios. No se dispone de benchmarks comparativos, por lo que la elección entre estos modelos dependerá del tamaño, la VRAM disponible y las capacidades específicas del modelo base.
+No se dispone de datos de rendimiento comparado con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización W4A16 puede introducir una degradación de precisión en tareas complejas de razonamiento o generación de código, aunque el autor afirma que la configuración de alta precisión (1000 iteraciones) minimiza este efecto.
-- El número de parámetros reportado en safetensors (1.667.262.976) difiere del nombre del modelo base (4B), lo que podría indicar un error en el etiquetado o una arquitectura diferente. Se recomienda verificar con el autor antes de usarlo en producción.
-- No se dispone de la lista de idiomas soportados, por lo que el rendimiento en idiomas distintos del inglés o chino no está garantizado.
-- El modelo base Qwen3.5-4B puede tener sesgos inherentes a sus datos de entrenamiento, que no se corrigen en la cuantización.
-- La compatibilidad con MTP requiere backends específicos (vLLM, SGLang) y una configuración adecuada; en otros entornos, la decodificación especulativa no estará disponible.
-- El repositorio tiene pocas descargas (32) y no cuenta con valoraciones, lo que sugiere que aún no ha sido ampliamente probado por la comunidad.
+- La cuantizacion a 4 bits introduce degradacion respecto al modelo base; el autor afirma que es minima, pero no publica mediciones que lo respalden.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
+- No se documentan los sesgos del modelo base ni del proceso de cuantizacion.
+- Idiomas soportados no declarados; no se puede garantizar un comportamiento correcto fuera de los idiomas del modelo base.
+- La model card menciona el nombre "OpenTensorLab" mientras que el autor del repo es Vishva007; conviene verificar la procedencia antes de usarlo en produccion.
+- El repo incluye enlaces de afiliado a RunPod y plantillas de despliegue ajenas al modelo; no deben interpretarse como requisitos tecnicos.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificar tambien las condiciones del modelo base Qwen3.5-4B.
+- El soporte de MTP depende del backend; en transformers no se aprovecha la decodificacion especulativa.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Vishva007/Qwen3.5-4B-W4A16-AutoRound)
-- [Perfil del autor en Hugging Face](https://huggingface.co/Vishva007)
-- [Modelo base Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
-- [Repositorio de AutoRound (Intel)](https://github.com/intel/auto-round)
-- [Ejemplo de despliegue con vLLM y MTP (modelo similar)](https://github.com/tonyd2wild/Qwen3.8-27B-AutoRound-W4A16-2x3090/tree/main/)
-- [Publicación en LinkedIn sobre la colección de modelos cuantizados](https://www.linkedin.com/posts/vishva-r_ai-llm-multimodalai-activity-7435386115567775744-a3Ge)
+- Repositorio Hugging Face: https://huggingface.co/Vishva007/Qwen3.5-4B-W4A16-AutoRound
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- AutoRound (Intel): https://github.com/intel/auto-round

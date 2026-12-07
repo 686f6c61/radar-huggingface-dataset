@@ -2,92 +2,95 @@
 
 ## Resumen
 
-GPT-SW3 126M en formato ONNX es una conversión del modelo base GPT-SW3 126M desarrollado originalmente por AI Sweden en colaboración con RISE y WASP WARA for Media and Language. Se trata de un modelo de lenguaje autorregresivo de tipo GPT-2, con 126 millones de parámetros, entrenado principalmente sobre texto en sueco y otras lenguas nórdicas (danés, noruego, inglés e islandés). Esta versión concreta, publicada por el usuario HuggingVidar, no modifica los pesos del original: únicamente los exporta a ONNX con soporte de caché de claves y valores (`past_key_values`) y los cuantiza a 16 bits para reducir el tamaño del repositorio de 740 MB a 259 MB.
+GPT-SW3 126M es un modelo de lenguaje de tipo transformer decoder-only desarrollado originalmente por AI Sweden en colaboración con RISE y WASP WARA for Media and Language. Se trata de un modelo base (no instruido) orientado a la generacion de texto en sueco y otras lenguas nordicas, con 126 millones de parametros y una arquitectura GPT-2 adaptada al vocabulario y corpus escandinavos. Esta ficha describe la version ONNX publicada por el usuario HuggingVidar, pensada para ejecutarse integramente en el navegador mediante transformers.js y onnxruntime-web.
 
-La relevancia de esta ficha radica en su orientación a la inferencia en el navegador mediante `transformers.js` y `onnxruntime-web`. El modelo se emplea en el sitio divulgativo *Inuti språkmodellen* (AI-Folkbildaren), donde el modelo ejecuta la generación de texto directamente en el navegador del visitante. Es, por tanto, un ejemplo práctico de despliegue de un modelo de lenguaje pequeño en el cliente, sin servidor, con las limitaciones que ello implica.
+La relevancia de esta variante concreta reside en su formato: los pesos originales en PyTorch se han exportado a ONNX con soporte de `past_key_values`, se han almacenado en 16 bits (259 MB en lugar de 740 MB) y se ha convertido el tokenizador SentencePiece a `tokenizer.json`. Esto permite desplegar el modelo en entornos sin GPU y sin backend Python, algo poco habitual en modelos nordicos. El autor declara una verificacion de equivalencia funcional: el tokenizador produce identicos tokens en todas las frases de prueba y el modelo coincide con el original en la prediccion del siguiente token mas probable en 299 de 299 posiciones evaluadas.
 
-Conviene subrayar que se trata de un modelo base, no ajustado por instrucciones: continúa texto, no responde a preguntas. Su utilidad es educativa y experimental, no de producción conversacional. AI Sweden, RISE y WASP no han participado, revisado ni aprobado esta conversión.
+No obstante, conviene subrayar que se trata de un modelo base de muy reducido tamano: no responde a instrucciones, no sigue formato de chat y su utilidad practica se limita a continuacion de texto, experimentacion educativa y demostraciones. La version ONNX no ha sido revisada ni aprobada por AI Sweden, RISE ni WASP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT-2 (12 capas, 12 cabezas de atención, dimensión oculta 768, según el modelo base GPT-SW3 126M) |
+| Arquitectura | Transformer decoder-only (familia GPT-2) |
 | Parametros totales | 126 millones |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base GPT-SW3 emplea contexto de 2048 tokens; la model card de esta conversión no lo especifica) |
-| Tipos de cuantizacion | Pesos almacenados en 16 bits (FP16) y convertidos a 32 bits al cargar; tabla de embeddings compartida almacenada una sola vez |
-| Idiomas soportados | sueco (sv), danés (da), noruego (no), inglés (en), islandés (is) |
-| Licencia | AI Sweden's LLM AI Model License Agreement (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | ONNX (`onnx/model.onnx`), tokenizador en `tokenizer.json` |
+| Longitud de contexto | no disponible en la informacion proporcionada (el original GPT-SW3 126M usa 2048 tokens, segun la familia, pero no se confirma aqui) |
+| Tipos de cuantizacion | Pesos almacenados en FP16 y convertidos a FP32 en carga; no se documentan otras cuantizaciones |
+| Idiomas soportados | sueco (sv), danes (da), noruego (no), ingles (en), islandes (is) |
+| Licencia | AI Sweden's LLM AI Model License Agreement (license: other) |
+| Formato de pesos | ONNX (`onnx/model.onnx`, `onnx/model_split.onnx` + `onnx/model_split.onnx_data`), tokenizador en `tokenizer.json` |
+| Libreria | transformers.js |
+| Tamano del repositorio | 0,5 GB |
+| Capas del transformer | 12 (inferido de la forma de `past_key_values`: `[1, 12, 0, 64]`) |
+| Dimension de cabeza de atencion | 64 (inferido de la forma de `past_key_values`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del GPT-SW3 126M original: un transformer decoder-only con 12 capas, 12 cabezas de atención y una dimensión oculta de 768, preentrenado de forma autorregresiva sobre corpus en sueco y otras lenguas nórdicas. Esta conversión no altera los pesos ni el entrenamiento; solo cambia el formato de exportación. La exportación a ONNX se realizó con Optimum e incluye soporte de `past_key_values`, lo que permite reutilizar la caché de atención entre pasos de decodificación y evita recalcular el prefijo en cada token generado.
+La arquitectura es un transformer decoder-only de tipo GPT-2 con atencion causal estandar y 12 capas, segun se deduce de la forma de los tensores de cache `past_key_values.{0..11}.{key,value}` con dimension de cabeza 64. El modelo original GPT-SW3 126M fue entrenado por AI Sweden sobre un corpus nordico que cubre sueco, danes, noruego, islandes e ingles; no se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Al tratarse de un modelo base, es esperable que no haya alineamiento por preferencias, pero este dato no se confirma en la documentacion disponible.
 
-Los cambios técnicos respecto al original son tres: exportación de PyTorch a ONNX, almacenamiento de pesos en 16 bits con conversión a 32 bits en carga (y almacenamiento único de la tabla de embeddings, compartida entre entrada y salida), y conversión del tokenizador SentencePiece (`spiece.model`) a `tokenizer.json`, el formato que leen `transformers.js` y `@huggingface/tokenizers`. El autor documenta una validación: el tokenizador produce bits idénticos a los del original en todas las frases de prueba, y el modelo coincide con el original en PyTorch en el siguiente token más probable en 299 de 299 posiciones evaluadas. Los scripts de conversión y validación están disponibles en el repositorio `VidarRu/insidan-av-ai`, bajo `scripts/`.
-
-No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en esta conversión; esos datos corresponden al modelo original y no se detallan en la información proporcionada.
+La innovacion tecnica de esta version concreta no esta en el entrenamiento sino en la conversion y el empaquetado para inferencia en navegador. La exportacion a ONNX se realizo con Optimum preservando el soporte de cache entre pasos, lo que evita recalcular el prefijo en cada token generado. Los pesos se almacenan en 16 bits y se promocionan a 32 bits en carga; la matriz de embeddings, compartida entre entrada y salida, se almacena una sola vez. Ademas, se ofrece una variante `model_split.onnx` con los pesos en un fichero externo y el ultimo paso implementado con una operacion `Gemm` en lugar de una copia invertida de la matriz de embeddings, lo que reduce el consumo de memoria en el navegador y produce los mismos logits. Los scripts de conversion estan publicados en el repositorio `VidarRu/insidan-av-ai`.
 
 ## Capacidades
 
-- Generación de texto autorregresiva: continuación de texto a partir de un prefijo, sin instrucciones ni formato de diálogo.
-- Soporte multilingüe limitado a sueco, danés, noruego, inglés e islandés, con claro predominio del sueco en el entrenamiento original.
-- Inferencia en navegador mediante `onnxruntime-web` y `transformers.js`, con gestión de caché de atención (`past_key_values`) entre pasos.
-- Gestión de estado conversacional a nivel de API: las entradas `input_ids`, `attention_mask`, `position_ids` y `past_key_values.{0..11}.{key,value}` (forma `[1, 12, 0, 64]` en el primer paso) permiten decodificación incremental.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso estructurado.
-- No dispone de modo de pensamiento (thinking), visión ni audio.
-- No es un modelo ajustado por instrucciones: no responde a preguntas de forma fiable.
+- Generacion de texto autoregresiva: continuacion de un prefijo dado, sin formato de instrucciones ni de chat.
+- Soporte multilingue limitado a sueco, danes, noruego, islandes e ingles, con sesgo esperable hacia el sueco.
+- Cache de atencion (`past_key_values`) para generacion incremental eficiente paso a paso.
+- Ejecucion en navegador mediante onnxruntime-web y transformers.js, sin backend Python.
+- No dispone de tool calling ni de function calling.
+- No dispone de modo de razonamiento multi-paso ni de agentes.
+- No dispone de vision, audio ni otras modalidades.
+- No dispone de etiquetas think ni de modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Demostración educativa en navegador: el caso documentado por el autor. El modelo se carga con `transformers.js` y `onnxruntime-web` y genera texto en el cliente, sin backend, para explicar cómo funciona un modelo de lenguaje a visitantes de una web divulgativa.
-- Prototipado de interfaces de generación de texto sin servidor: útil para validar UX de autocompletado o continuación de texto en aplicaciones web estáticas, con un repositorio de 0,3 GB que se puede servir desde un CDN.
-- Generación de texto en sueco para experimentos lingüísticos: continuación de fragmentos en sueco o danés para estudiar distribución léxica, perplejidad o coherencia local en un modelo pequeño.
-- Evaluación comparativa de formatos de exportación: sirve como referencia para medir la fidelidad de la conversión PyTorch a ONNX (el autor reporta coincidencia en 299 de 299 posiciones) y el impacto de FP16 frente a FP32.
-- Enseñanza de tokenización y decodificación: el par `tokenizer.json` + `spiece.model` y la API de `past_key_values` permiten ilustrar paso a paso cómo se construye una secuencia token a token.
-- Pruebas de integración en pipelines de CI: por su tamaño reducido (259 MB) y su licencia específica, puede usarse como modelo de prueba en tests automatizados de herramientas de inferencia ONNX en entornos con recursos limitados.
+- Demostracion educativa en navegador: el modelo puede cargarse en una pagina web y generar continuaciones de texto sin enviar datos a un servidor, lo que lo hace adecuado para explicar el funcionamiento interno de un modelo de lenguaje a un publico no tecnico.
+- Prototipado rapido de interfaces de generacion de texto: al ejecutarse con onnxruntime-web, permite validar una UI de autocompletado o continuacion de texto sin montar infraestructura de inferencia.
+- Generacion de texto en sueco para pruebas de integracion: sirve como modelo de referencia en pipelines de evaluacion de calidad linguistica nordica, dado su soporte nativo de sv, da, no e is.
+- Experimentacion con cuantizacion y exportacion ONNX: el repositorio incluye scripts de conversion y una variante con pesos externos, lo que lo convierte en un caso de estudio para quien quiera replicar el flujo PyTorch a ONNX con cache.
+- Aplicaciones offline o con requisitos de privacidad: al ejecutarse en el cliente, los textos del usuario no abandonan el navegador, lo que encaja en escenarios de demostracion con datos sensibles.
+- Benchmarking de latencia en WebAssembly: util para medir el rendimiento de onnxruntime-web en distintos navegadores y dispositivos con un modelo de 126M parametros como carga controlada.
+- Generacion de texto creativo de baja exigencia: continuacion de relatos o frases en sueco para experimentos de escritura asistida, asumiendo la necesidad de revision humana por la tasa de error del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de validacion documentada es la equivalencia funcional con el modelo original: coincidencia del token mas probable en 299 de 299 posiciones de prueba y tokens identicos del tokenizador en todas las frases evaluadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 0,3 GB; con pesos FP16 convertidos a FP32 en carga, el uso de memoria ronda 0,5 GB, aunque no se especifica una cifra oficial.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 1 GB de memoria libre es suficiente; el modelo está pensado para ejecutarse en CPU dentro del navegador.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (por ejemplo, GTX 1050 o superior), aunque el caso de uso principal es la ejecución en CPU vía WebAssembly/WebGPU en el navegador.
-- Opciones de despliegue: `onnxruntime-web` y `transformers.js` (caso documentado); también es posible cargarlo con `onnxruntime` en Python o con `optimum` para inferencia ONNX en servidor, aunque no se documenta explícitamente.
-- Latencia y throughput estimados: no disponible. El autor no publica métricas de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: al ejecutarse en navegador, el consumo es de memoria RAM del cliente; el fichero ONNX principal ocupa aproximadamente 259 MB y la variante dividida reduce el pico de memoria al separar grafo y pesos.
+- GPU dedicadas: no son necesarias; el modelo esta pensado para CPU via WebAssembly en onnxruntime-web.
+- GPU de consumo: irrelevante para el caso de uso previsto, aunque podria ejecutarse con aceleracion WebGPU si el runtime lo soporta.
+- Cabe en cualquier dispositivo con navegador moderno y al menos unos 500 MB de memoria libre, incluyendo moviles de gama media.
+- Opciones de despliegue: onnxruntime-web con transformers.js, y alternativamente onnxruntime en Python o C++ si se reutilizan los mismos ficheros ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del navegador, del hardware del cliente y de si se usa la variante dividida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| GPT-SW3 126M ONNX (esta ficha) | 126 M | no disponible | sv, da, no, en, is | AI Sweden LLM AI Model License | ONNX (FP16) |
-| GPT-SW3 126M original | 126 M | 2048 tokens (según modelo base) | sv, da, no, en, is | AI Sweden LLM AI Model License | PyTorch (safetensors/bin) |
-| GPT-2 124M | 124 M | 1024 tokens | en | MIT | PyTorch, ONNX, GGUF |
-| DistilGPT-2 | 82 M | 1024 tokens | en | Apache 2.0 | PyTorch, ONNX |
+| GPT-SW3 126M (ONNX, esta ficha) | 126 M | no disponible | sv, da, no, en, is | AI Sweden LLM AI Model License | ONNX |
+| GPT-SW3 126M original (AI-Sweden-Models) | 126 M | no disponible | sv, da, no, en, is | AI Sweden LLM AI Model License | PyTorch (safetensors/bin) |
+| GPT-2 small | 124 M | 1024 tokens | en | MIT | PyTorch, ONNX, GGUF |
+| TinyLlama 1.1B | 1,1 B | 2048 tokens | en (principalmente) | Apache 2.0 | PyTorch, GGUF |
 
-La comparación con GPT-2 y DistilGPT-2 es pertinente por tamaño y arquitectura, pero no por cobertura lingüística: GPT-SW3 está entrenado específicamente para lenguas nórdicas, mientras que los modelos de OpenAI se centran en inglés. La licencia de GPT-SW3 es más restrictiva que MIT o Apache 2.0 y exige el cumplimiento de las directrices del modelo y la atribución a AI Sweden, RISE y WASP.
+La comparativa con GPT-2 small es la mas directa por tamano, aunque GPT-2 no cubre lenguas nordicas y su licencia es mas permisiva. TinyLlama ofrece mayor capacidad pero un orden de magnitud mas de parametros y no esta optimizado para navegador. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: continúa texto, no responde a preguntas ni sigue instrucciones. No debe usarse como asistente conversacional sin ajuste adicional.
-- Riesgo elevado de alucinación y de generar contenido factualmente incorrecto, tal como advierte el propio autor.
-- Puede producir contenido ofensivo o inapropiado; no se documentan filtros de seguridad en esta conversión.
-- Sesgos conocidos: no se detallan en la información proporcionada, pero al ser un modelo entrenado sobre corpus web nórdico es probable que herede sesgos de dichos datos; no hay documentación específica al respecto.
-- Limitaciones de contexto e idioma: aunque cubre cinco idiomas, el sueco domina el entrenamiento; el rendimiento en islandés e inglés puede ser inferior. La longitud de contexto efectiva no se especifica en esta conversión.
-- Restricciones de licencia: el uso y la redistribución están sujetos a la AI Sweden's LLM AI Model License Agreement y a las `GPT-SW3_MODEL_GUIDELINES`; es obligatorio atribuir a AI Sweden, RISE y WASP. No es una licencia permisiva tipo MIT o Apache.
-- La conversión no ha sido revisada ni aprobada por AI Sweden, RISE ni WASP; el autor lo declara explícitamente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación por parte de la comunidad.
-- El modelo se distribuye en un único archivo ONNX sin variantes cuantizadas a 8 o 4 bits; no se ofrecen versiones GGUF para `llama.cpp` u Ollama.
+- Es un modelo base: no responde a preguntas ni sigue instrucciones, solo continua texto.
+- Genera con frecuencia contenido facticamente incorrecto y puede producir texto ofensivo o inapropiado.
+- No ha sido revisado ni aprobado por AI Sweden, RISE ni WASP; el autor de la conversion es un tercero.
+- La licencia AI Sweden's LLM AI Model License Agreement impone condiciones adicionales: quien use o redistribuya el modelo debe cumplir tambien las GPT-SW3_MODEL_GUIDELINES y atribuir a AI Sweden, RISE y WASP. Es necesario revisar el texto completo antes de cualquier uso comercial.
+- El soporte multilingue esta sesgado hacia el sueco; el rendimiento en danes, noruego, islandes e ingles es previsiblemente inferior.
+- La longitud de contexto no se documenta en esta ficha; debe consultarse el model card del original antes de disenar prompts largos.
+- Al ejecutarse en navegador, el rendimiento depende del cliente y no es adecuado para cargas de produccion con alta concurrencia.
+- No dispone de tool calling, agentes ni alineamiento por preferencias, lo que limita su integracion en pipelines automatizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HuggingVidar/gpt-sw3-126m-onnx
 - Modelo base original: https://huggingface.co/AI-Sweden-Models/gpt-sw3-126m
-- Repositorio de scripts de conversión y validación: https://github.com/VidarRu/insidan-av-ai
-- Licencia del modelo (archivo `LICENSE` en el repositorio de Hugging Face): https://huggingface.co/HuggingVidar/gpt-sw3-126m-onnx/blob/main/LICENSE
-- Directrices del modelo (archivo `GPT-SW3_MODEL_GUIDELINES`): https://huggingface.co/HuggingVidar/gpt-sw3-126m-onnx/blob/main/GPT-SW3_MODEL_GUIDELINES
+- Repositorio con scripts de conversion: https://github.com/VidarRu/insidan-av-ai
+- Licencia del modelo: fichero `LICENSE` en el repositorio de Hugging Face
+- Directrices del modelo: fichero `GPT-SW3_MODEL_GUIDELINES` en el repositorio de Hugging Face

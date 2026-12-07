@@ -48,31 +48,5 @@
   "renamed_to": "SLM-Archive/LowOnMind-1M",
   "renamed_at": "2026-11-11T02:37:15.843Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=lowonmind",
-      "snippet": "Explore machine learning models. 1 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: lowonmind Clear all"
-    },
-    {
-      "title": "DedeProGames (DedeProGames) - Hugging Face",
-      "url": "https://huggingface.co/DedeProGames",
-      "snippet": "AI & ML interests ... Recent Activity published a model about 1 month ago ... updated a Space about 1 month ago"
-    },
-    {
-      "title": "Rebuilding Among AIs from Six Log Files - AI Storm",
-      "url": "https://aistorm.cc/rebuilding-among-ais-from-six-log-files/",
-      "snippet": "Developer DedeProGames reverse-engineered a social-deduction game&#x27;s engine and 59×34 map from six log files to build a benchmark for evaluating language models&#x27; reasoning and deception abilities. The project ran 90 games across six models in the 27-31 billion parameter range, separating each model&#x27;s private reasoning from its public output."
-    },
-    {
-      "title": "DedeProGames - ollama.com",
-      "url": "https://ollama.com/DedeProGames",
-      "snippet": "Astral-2.7 Astral-2.7 is a 20B-parameter AI model based on gpt-oss:20b, designed for high performance on general reasoning tasks."
-    },
-    {
-      "title": "1minAI | Free All-in-one AI App for Text, Image, Audio, Video",
-      "url": "https://1min.ai/",
-      "snippet": "Unlock the power of AI for all your creative needs. Our free all-in-one platform empowers you with AI tools for text, writing, image, audio, and video."
-    }
-  ]
+  "sources": []
 }

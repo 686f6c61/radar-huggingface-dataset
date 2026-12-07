@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje multimodal de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. Esta ficha concreta corresponde a la conversion a GGUF publicada por ggml-org, pensada para su ejecucion en llama.cpp y en el ecosistema de herramientas locales. El modelo combina comprension de imagen y texto (pipeline image-text-to-text) con generacion conversacional, lo que lo situa en la categoria de modelos multimodales de gran tamano para despliegue en hardware propio.
+Qwen4-35B-A3B es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen de Alibaba. La versión aquí descrita es una conversión a GGUF realizada por ggml-org, pensada para su ejecución en llama.cpp y en el ecosistema de herramientas locales (Llama app, Ollama y derivados). El modelo combina procesamiento de texto e imagen bajo un pipeline image-text-to-text, lo que lo sitúa en la categoría de modelos vision-language con activación dispersa.
 
-La arquitectura es un transformer MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, con 256 expertos enrutados mas 1 compartido por capa y una capa MTP (multi-token prediction) adicional. El repositorio declara 55.518.065.792 parametros en los pesos safetensors del modelo base, cifra que incluye el codificador de vision y las tablas auxiliares, por encima de los 35B nominales del nombre comercial.
+La arquitectura emplea 35.000 millones de parámetros en total con aproximadamente 3.000 millones activos por token, distribuidos en 256 expertos enrutados más un experto compartido por capa, e incorpora una capa MTP (multi-token prediction) orientada a decodificación especulativa. El repositorio incluye cuantizaciones Q8_0, Q4_K_M y Q2_K, junto con un proyector multimodal (mmproj) en Q8_0 y sidecars MTP para acelerar la generación.
 
-La publicacion es relevante porque permite ejecutar un modelo multimodal MoE de esta escala en local mediante cuantizaciones Q8_0 y Q4_K, con decodificacion especulativa mediante sidecars MTP y carga diferida de la tabla PLE n-gram de 20B. La licencia Apache 2.0 facilita el uso comercial. El sufijo "wip" (work in progress) del repositorio indica que se trata de una conversion preliminar, no de una version estable.
+Su relevancia actual radica en que permite desplegar un modelo MoE multimodal de 35B con licencia Apache 2.0 en hardware de consumo, gracias a la combinación de cuantización agresiva, lazy-loading de la tabla PLE n-gram y decodificación especulativa nativa. El repositorio acumula más de 1,1 millones de descargas, lo que refleja una adopción amplia en la comunidad de inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 256 expertos enrutados + 1 compartido por capa, capa MTP adicional, vision encoder y tabla PLE n-gram |
-| Parametros totales | 35B nominales (55.518.065.792 en safetensors del modelo base, incluyendo vision y tablas auxiliares) |
+| Arquitectura | Transformer Mixture of Experts (MoE) multimodal con 256 expertos enrutados + 1 compartido por capa, capa MTP y hyper-connections |
+| Parametros totales | 55.518.065.792 (según safetensors del modelo base); 35B nominales en la denominación |
 | Parametros activos | ~3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q4_K (sin imatrix); tabla PLE n-gram en IQ4_NL; tensores no experto en Q8_0; hyper-connections en BF16; mmproj en Q8_0; sidecars MTP en BF16, Q8_0 y Q4_0 |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, Q2_K (expertos gate/up en Q2_K, down en Q4_K), IQ4_NL para tabla PLE, BF16 para hyper-connections y sidecars MTP |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 89,4 GB) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 256 expertos enrutados y un experto compartido por capa, mas una capa de prediccion multi-token (MTP) que habilita decodificacion especulativa. Incorpora ademas un codificador de vision (empaquetado en el mmproj) para la entrada image-text-to-text, y una tabla PLE (probablemente positional/lookup embedding) n-gram de 20B parametros que se carga de forma diferida desde disco con `--lazy-mode auto`, de modo que no reside en RAM por defecto.
+El modelo sigue una arquitectura transformer con mezcla de expertos: cada capa contiene 256 expertos enrutados más un experto compartido, de modo que solo una fracción reducida de parámetros se activa por token (~3B de 35B nominales). Incorpora además una capa de multi-token prediction (MTP) que actúa como cabecera auxiliar para decodificación especulativa, y utiliza hyper-connections en lugar de conexiones residuales convencionales, mantenidas en BF16 en esta conversión. El componente multimodal se materializa en un proyector (mmproj) cuantizado a Q8_0 que conecta el codificador visual con el tronco del lenguaje.
 
-La conversion a GGUF la realiza la herramienta ggml-org/convert. Las cuantizaciones Q8_0 y Q4_K se generaron sin imatrix; los tensores pequenos no pertenecientes a expertos (embeddings, atencion, expertos compartidos, PLE) se mantienen en Q8_0 y las hyper-connections en BF16 para preservar precision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+La conversión a GGUF ha sido realizada automáticamente con la herramienta ggml-org/convert. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. Una innovación destacable de esta conversión es la tabla PLE n-gram de 20B, cuantizada a IQ4_NL y cargada de forma perezosa desde disco bajo `--lazy-mode auto`, lo que evita que resida en RAM y reduce sustancialmente el consumo de memoria. Los tensores no-expertos (embeddings, atención, expertos compartidos y PLE) se conservan en Q8_0 para preservar calidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagenes y texto combinados (image-text-to-text) mediante el vision encoder incluido en el mmproj.
-- Razonamiento y generacion de codigo, por la naturaleza del modelo base Qwen4.
-- Decodificacion especulativa mediante sidecars MTP (BF16, Q8_0, Q4_0), que acelera la generacion.
-- Carga diferida de la tabla PLE n-gram para reducir el uso de RAM.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Idiomas soportados: no disponible.
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imagen y texto combinados (image-text-to-text), incluyendo descripción, razonamiento visual y respuesta a preguntas sobre imágenes.
+- Razonamiento multi-paso y decodificación especulativa mediante la capa MTP y los sidecars incluidos (BF16, Q8_0, Q4_0).
+- Ejecución local en llama.cpp con soporte `qwen4_moe` (requiere build con el PR correspondiente).
+- Integración con la app Llama y con `llama serve` mediante descarga directa desde Hugging Face.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede mantener dialogos multi-turno en hardware propio gracias a su naturaleza MoE de solo ~3B parametros activos, que reduce el coste computacional por token frente a un denso de 35B.
-- Analisis de documentos con imagenes: al aceptar entrada image-text-to-text, permite extraer y razonar sobre contenido de capturas, diagramas o formularios combinados con texto.
-- Generacion de codigo en entornos sin conexion: la cuantizacion Q4_K permite desplegarlo en estaciones de trabajo con GPU consumer para autocompletado y asistencia de programacion.
-- Prototipado de agentes multimodales: los sidecars MTP habilitan decodificacion especulativa, util en bucles de agente donde la latencia por token es critica.
-- Investigacion en eficiencia de MoE: la separacion entre expertos cuantizados y tensores no experto en Q8_0 permite estudiar el impacto de la cuantizacion selectiva en calidad.
-- Despliegue en servidores con poca RAM: la carga diferida de la tabla PLE n-gram de 20B evita mantenerla residente, lo que facilita servir el modelo en maquinas con memoria limitada.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece Q8_0 y Q4_K para medir la degradacion de calidad en tareas de vision y texto.
+- Asistente conversacional local con contexto multimodal: desplegado vía `llama serve`, permite mantener diálogos multi-turno en los que el usuario adjunta imágenes (capturas, diagramas, fotos) y el modelo responde combinando información visual y textual.
+- Análisis de documentos escaneados en estación de trabajo: con la cuantización Q4_K_M y el mmproj Q8_0, se puede procesar facturas, formularios o capturas y extraer información estructurada sin depender de la nube.
+- Prototipado rápido de aplicaciones vision-language: la disponibilidad de GGUF y la integración con la app Llama facilitan validar ideas de producto en local antes de escalar a infraestructura.
+- Generación asistida en entornos con GPU de consumo: la combinación de MoE con 3B activos y cuantización Q4_K_M permite ejecutar el modelo en GPUs de gama alta para consumidores, útil para demos y desarrollo.
+- Investigación en decodificación especulativa: los sidecars MTP incluidos permiten experimentar con técnicas de aceleración de inferencia y medir su impacto en latencia y throughput.
+- Despliegue en pipelines de CI/CD para evaluación de modelos: el formato GGUF y la compatibilidad con llama.cpp permiten automatizar pruebas de calidad y regresión sobre el modelo en entornos controlados.
+- Servicio de atención al cliente autoalojado con requisitos de privacidad: al ejecutarse en hardware propio y con licencia Apache 2.0, encaja en escenarios donde los datos no pueden salir de la infraestructura del cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repo completo ocupa 89,4 GB; la cuantizacion Q4_K ronda los 20-25 GB y Q8_0 cerca de 40 GB (estimacion por tamano de pesos, no confirmada en la model card).
-- La tabla PLE n-gram de 20B en IQ4_NL no reside en RAM por defecto gracias a `--lazy-mode auto`, pero requiere espacio en disco y acceso rapido.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por escala, un modelo MoE de 35B con ~3B activos encaja en GPUs de 24 GB (RTX 4090) en Q4_K y en A100/H100 para Q8_0.
-- Cabe en GPU consumer: probablemente en RTX 4090 con Q4_K, sujeto a validacion.
-- Opciones de despliegue: llama.cpp (requiere build con soporte `qwen4_moe`, PR 33626), Llama app (`llama serve -hf ggml-org/Qwen4-35B-A3B-GGUF-wip`). vLLM, TGI u Ollama: no confirmado.
-- Latencia y throughput: no disponible.
+- VRAM estimada: depende de la cuantización. Q8_0 requiere del orden de 35-40 GB; Q4_K_M en torno a 20-24 GB; Q2_K aproximadamente 12-15 GB. Estas cifras son estimaciones a partir del tamaño nominal y deben validarse con la build concreta de llama.cpp.
+- La tabla PLE n-gram de 20B se carga de forma perezosa desde disco (`--lazy-mode auto`), por lo que no ocupa RAM residente de forma permanente, pero sí requiere espacio en disco y ancho de banda de E/S.
+- GPU recomendadas: A100 40/80 GB o H100 para Q8_0 sin compromisos; RTX 4090 (24 GB) para Q4_K_M; GPUs con 12-16 GB para Q2_K.
+- Cabe en GPU de consumo: sí, en RTX 4090 con Q4_K_M y en GPUs de 12-16 GB con Q2_K, asumiendo que el resto del sistema tenga RAM suficiente para el offloading.
+- Opciones de despliegue: llama.cpp (requiere build con soporte `qwen4_moe`, PR #33626), app Llama, `llama serve`. Compatibilidad con vLLM, TGI u Ollama no está confirmada en la información proporcionada.
+- Latencia y throughput: no disponibles. La presencia de MTP y sidecars de decodificación especulativa sugiere mejoras frente a generación autoregresiva pura, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (esta ficha) | 35B (55,5B en safetensors) | ~3B | no disponible | Apache 2.0 | GGUF |
-| Modelo base Qwen/Qwen4-35B-A3B | 35B | ~3B | no disponible | Apache 2.0 | safetensors |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento para comparar con alternativas concretas en la informacion proporcionada.
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (este) | 55,5B (35B nominales) | ~3B | no disponible | Apache 2.0 | GGUF | MoE multimodal con MTP y PLE n-gram |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre alternativas en la documentación proporcionada |
 
 ## Limitaciones y advertencias
 
-- Repositorio marcado como "wip" (work in progress): la conversion es preliminar y puede contener errores o cambiar sin aviso.
-- Requiere una build especifica de llama.cpp con soporte `qwen4_moe` (PR 33626); no funciona en versiones estandar sin ese parche.
-- Las cuantizaciones Q8_0 y Q4_K se generaron sin imatrix, lo que puede degradar la calidad frente a cuantizaciones con calibracion.
-- La tabla PLE n-gram de 20B, aunque se carga de forma diferida, anade complejidad operativa y dependencia de acceso a disco.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingue.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B por si anaden restricciones adicionales.
-- Los datos de parametros del nombre comercial (35B) no coinciden con los safetensors (55,5B), lo que puede afectar a las estimaciones de memoria.
+- Repositorio marcado como WIP (work in progress): la conversión puede sufrir cambios y no debe asumirse estabilidad de artefactos.
+- Requiere una build específica de llama.cpp con soporte `qwen4_moe`; las builds estándar no cargarán el modelo.
+- La cuantización Q2_K degrada la calidad de forma notable en los expertos gate/up; para producción se recomienda Q4_K_M o superior.
+- El lazy-loading de la tabla PLE implica dependencia de disco: en sistemas con almacenamiento lento puede aumentar la latencia del primer token.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente en tareas de razonamiento visual o matemático complejo; no se han publicado evaluaciones que lo cuantifiquen.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingüe sin datos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los artefactos derivados deben cumplir las condiciones del autor original (Qwen); conviene revisar la model card del modelo base.
+- La información de benchmarks, contexto y capacidades de tool calling no está disponible, lo que limita la evaluación previa a producción.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-wip
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Llama app: https://llama.app
-- Herramienta de conversion: https://github.com/ggml-org/convert
-- PR de llama.cpp con soporte qwen4_moe: https://github.com/ggml-org/llama.cpp/pull/33626
+- Matriz de calibración para Q2_K: https://huggingface.co/pcuenq/qwen4-imatrix
+- PR de llama.cpp con soporte `qwen4_moe`: https://github.com/ggml-org/llama.cpp/pull/33626
+- Herramienta de conversión: https://github.com/ggml-org/convert
+- App Llama: https://llama.app

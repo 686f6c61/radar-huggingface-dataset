@@ -2,86 +2,100 @@
 
 ## Resumen
 
-Lulu es un modelo de lenguaje compacto de aproximadamente 0,5 mil millones de parámetros, desarrollado por EDEUS / SmartEpi, especializado en la extracción de información clínica estructurada a partir de texto libre en español. Su función principal es transformar notas clínicas en JSON validado con codificación ICD-10, actuando como la etapa de extracción estructurada del sistema agéntico Athenea, desplegado en un hospital y un centro de investigación en Colombia.
+Lulu 0.5B on-device (edeus-lulu-onnx) es un modelo de extraccion de informacion clinica desarrollado por David Esteban Rebellon Sanchez dentro del sistema SmartEpi EDEUS. Parte de `nuriyev/Qwen2.5-0.5B-Instruct-medical-dpo`, un modelo instructivo de aproximadamente 0,5 mil millones de parametros con un ajuste DPO de dominio medico, sobre el que se aplico un fine-tuning LoRA y una exportacion posterior a ONNX para inferencia en CPU. Su proposito es leer texto clinico desidentificado y convertirlo en JSON estructurado conforme a OMOP, FHIR, ICD-10 y CTCAE, ademas de resolver la atribucion del hallazgo (paciente frente a familiar, presente frente a negado).
 
-Este repositorio contiene exclusivamente la build ONNX del modelo, en variantes fp16 y cuantizada, orientada a inferencia on-device. El objetivo es mantener los datos de pacientes en local (on-premises), evitando el envío de información clínica sensible a servicios en la nube. El modelo está ajustado por instrucciones para una tarea concreta y acotada, no como un LLM de propósito general.
+El modelo es la variante de borde de una familia de dos niveles: esta version de 0,5B se ejecuta en local, sin llamada de red, mientras que la variante de servidor de 0,6B (`edeus-lulu-qwen3`) ofrece mayor precision con el mismo prompt. La relevancia actual reside en el despliegue on-device: el texto del paciente no abandona la maquina, lo que simplifica el cumplimiento normativo en entornos sanitarios.
 
-La relevancia actual del modelo reside en su enfoque: un tamaño reducido (~0,5B) que permite ejecución en hardware modesto, junto con una tasa declarada del 98,3% de salida JSON válida y un F1 de ICD-10 de aproximadamente 0,68 en un conjunto clínico reservado. No es un dispositivo médico y sus salidas están sujetas a revisión por personal clínico.
+La arquitectura subyacente es un transformer decoder-only de Qwen2.5, con contexto de entrenamiento de 1024 tokens y licencia propietaria. El repositorio ocupa 2,4 GB e incluye los pesos en formato ONNX, pensados para ONNX Runtime en CPU y navegador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, según tags del repositorio); exportado a ONNX |
-| Parámetros totales | ~0,5 mil millones |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | fp16 y cuantizada (variantes `model_fp16.onnx` y `model_quantized.onnx`) |
-| Idiomas soportados | Español (es) |
-| Licencia | Propietaria: `edeus-smartepi-proprietary` |
+| Arquitectura | Transformer decoder-only (Qwen2.5), fine-tuning LoRA y exportacion ONNX |
+| Parametros totales | Aproximadamente 0,5 mil millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (max_seq_length de entrenamiento) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Espanol e ingles (segun etiquetas de la model card) |
+| Licencia | Propietaria, todos los derechos reservados (no open source) |
 | Formato de pesos | ONNX |
+| Modelo base | nuriyev/Qwen2.5-0.5B-Instruct-medical-dpo |
+| Metodo de ajuste | LoRA (r=16, alpha=32, dropout=0.05) |
+| Dataset de entrenamiento | derebellon/clinical-extraction-sft (100.956 filas de entrenamiento) |
+| Tamano del repositorio | 2,4 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura transformer de la familia Qwen3, según los tags del repositorio, con aproximadamente 0,5B de parámetros y ajuste por instrucciones para la tarea de extracción estructurada. Se distribuye exclusivamente como build ONNX en dos variantes (fp16 y cuantizada), lo que indica un proceso de exportación orientado a inferencia en dispositivos sin aceleradores de gran capacidad.
+El modelo se construye sobre un transformer decoder-only de la familia Qwen2.5, en su variante instructiva de 0,5B con un calentamiento DPO de dominio medico. Sobre esa base se aplico un ajuste LoRA con r=16, alpha=32 y dropout de 0,05, dirigido a los modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El entrenamiento uso tasa de aprendizaje 2e-4, batch efectivo de 16 (4 por dispositivo con acumulacion de gradiente de 4), dos epocas, scheduler coseno con warmup de 0,03, precision bf16 y gradient checkpointing activado. El adaptador resultante se fusiono y se exporto a ONNX para inferencia en CPU. La receta es identica a la de la variante de servidor de 0,6B, de modo que la unica variable entre ambos niveles es el modelo base.
 
-La model card no proporciona detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La información disponible se limita a la tarea objetivo (texto clínico libre en español → JSON validado con hallazgos, diagnósticos y códigos ICD-10) y a su integración como etapa de extracción dentro del sistema Athenea. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+Los datos de entrenamiento provienen de `derebellon/clinical-extraction-sft` e incluyen 100.956 filas unicas repartidas en tres familias de tareas: extraccion completa a OMOP/FHIR/ICD-10/CTCAE, reconocimiento de entidades con assertion y correccion, y razonamiento sobre valores seriados. La validacion consta de 600 filas reservadas con un solapamiento residual del 0,5 por ciento verificado, y existe un conjunto adversarial de 499 filas completamente reservado con errores tipograficos, terminos raros y negaciones entrelazadas con historia familiar. El script de entrenamiento es `extraction/train_extraction.py` del repositorio SmartEpi HMS, con cada ejecucion en un subproceso aislado para liberar memoria de GPU entre corridas.
 
 ## Capacidades
 
-- Extracción de información clínica estructurada: convierte texto libre en español en JSON validado con hallazgos, diagnósticos y códigos ICD-10.
-- Generación de salida estructurada (structured output) con formato JSON validado.
-- Codificación clínica mediante ICD-10.
-- Procesamiento de texto clínico en español.
-- Ejecución on-device mediante ONNX, con variantes fp16 y cuantizada.
-- Integración como etapa de un pipeline agéntico (sistema Athenea).
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso autónomo, visión, audio ni modo thinking.
+- Extraccion de informacion clinica a JSON estructurado en los estandares OMOP, FHIR, ICD-10 y CTCAE.
+- Clasificacion y atribucion de hallazgos: determina si un diagnostico corresponde al paciente o a un familiar, y si esta presente o negado.
+- Reconocimiento de entidades nombradas con assertion y correccion.
+- Razonamiento sobre valores seriados de laboratorio o constantes vitales.
+- Generacion de texto conversacional e instructiva heredada del modelo base.
+- Inferencia on-device en CPU y en navegador mediante ONNX Runtime, sin llamada de red.
+- Soporte bilingue en espanol e ingles segun las etiquetas de la model card.
+- No dispone de soporte documentado de tool calling, function calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Estructuración de notas clínicas: el modelo transforma texto libre de historiales en JSON validado con hallazgos y diagnósticos, adecuado para su integración en sistemas de registro hospitalario.
-- Codificación ICD-10 automatizada: genera códigos ICD-10 a partir de diagnósticos descritos en texto libre, con un F1 declarado de ~0,68, útil como asistencia a la codificación manual revisada por personal clínico.
-- Alimentación de registros de resistencia antimicrobiana: la model card indica explícitamente este uso downstream, estructurando notas para su incorporación a registros epidemiológicos.
-- Mapeo a OMOP: la salida estructurada puede alimentar un paso de mapeo a modelos de datos comunes (OMOP), según indica el autor.
-- Despliegue on-premises en entornos hospitalarios: al ejecutarse on-device vía ONNX, mantiene los datos de pacientes en la infraestructura del centro, lo que encaja con requisitos de privacidad clínica.
-- Procesamiento por lotes de documentación clínica en español: su tamaño (~0,5B) y las variantes cuantizadas permiten ejecutar la extracción sobre volúmenes de notas en hardware modesto sin depender de servicios externos.
+- Estructuracion de notas clinicas en el punto de atencion: el modelo convierte texto desidentificado en JSON valido (tasa de validez entre 0,97 y 1,00 en la evaluacion) que alimenta un mapeador determinista a OMOP, sin que el texto salga del dispositivo.
+- Atribucion de diagnosticos en historia clinica electronica: distingue entre patologia del paciente y antecedentes familiares, lo que evita que la enfermedad de un progenitor acabe registrada en el expediente del paciente.
+- Deteccion de negaciones en informes: identifica hallazgos negados frente a confirmados, adecuado para pipelines de codificacion que no deben facturar diagnosticos descartados.
+- Triaje de valores analiticos: procesa series de resultados de laboratorio y razona sobre su evolucion para generar estructuras CTCAE de eventos adversos.
+- Preprocesamiento en entornos con restricciones de privacidad: al ejecutarse en CPU con ONNX Runtime, encaja en portatiles y equipos de consulta donde no se permite enviar datos a la nube.
+- Etiquetado asistido para investigacion clinica: genera estructuras FHIR preliminares sobre cohortes que un revisor humano valida despues, aprovechando la sensibilidad de 1,00 del modelo para no perder hallazgos reales.
+- Escalado por niveles en produccion: el mismo prompt se usa en esta variante de borde y en la de servidor de 0,6B, de modo que se puede enrutar segun la precision requerida y la sensibilidad del dato.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado | Conjunto |
-|---|---|---|
-| Tasa de salida JSON válida | 98,3% | Conjunto clínico reservado (held-out) |
-| F1 de ICD-10 | ≈ 0,68 | Conjunto clínico reservado (held-out) |
+Resultados en datos reservados, comparados con la variante de servidor de 0,6B usando el mismo prompt (n=200):
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) ni comparaciones numéricas con modelos similares.
+| Modelo | Exactitud | Balanceada | Sensibilidad | Especificidad | Subject-grounding |
+|---|---|---|---|---|---|
+| 0.5B on-device (este modelo) | 0,805 | 0,867 | 1,00 | 0,735 | 0,678 |
+| 0.6B server (edeus-lulu-qwen3) | 0,895 | 0,929 | 1,00 | 0,857 | 0,978 |
+
+En estructuracion texto a JSON sobre `sft_eval` (n=60): tasa de JSON valido entre 0,97 y 1,00, con F1 de ICD-10 de 0,688.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con ~0,5B de parámetros, la variante fp16 requiere del orden de 1 GB de pesos y la cuantizada menos, aunque el autor no publica cifras.
-- GPU recomendadas: no especificadas por el autor; por tamaño, el modelo es apto para GPU de consumo, pero no se confirma en la documentación.
-- Ejecución en GPU de consumo: plausible por el tamaño (~0,5B) y la existencia de build ONNX cuantizada, aunque no está confirmado explícitamente.
-- Opciones de despliegue: inferencia ONNX (variantes fp16 y cuantizada); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; al ser un modelo de 0,5B exportado a ONNX, el peso de los pesos ronda 1 GB en precision de 16 bits y aproximadamente 2,4 GB de repositorio total.
+- GPU recomendadas: no requiere GPU; esta disenado para CPU mediante ONNX Runtime. Puede ejecutarse en cualquier GPU consumer si se dispone de ella.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en equipos sin GPU dedicada.
+- Opciones de despliegue: ONNX Runtime en CPU, navegador o dispositivo; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (extracción clínica estructurada en español, ~0,5B, ONNX) ni datos de rendimiento de alternativas.
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Rendimiento |
+|---|---|---|---|---|---|
+| Lulu 0.5B on-device | ~0,5B | 1024 | Propietaria | ONNX, CPU/on-device | Exactitud 0,805; subject-grounding 0,678 |
+| edeus-lulu-qwen3 (0.6B server) | ~0,6B | No disponible | Propietaria | Servidor | Exactitud 0,895; subject-grounding 0,978 |
+| Qwen2.5-0.5B-Instruct | ~0,5B | No disponible en esta ficha | No disponible | Multiples | No disponible |
+
+La comparativa con modelos generalistas de proposito similar en extraccion clinica estructurada no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: la model card lo declara explícitamente y las salidas deben ser revisadas por personal clínico.
-- Licencia propietaria (`edeus-smartepi-proprietary`): compartido para evaluación e ilustración; el uso comercial está restringido y requiere consulta con el titular (EDEUS / SmartEpi).
-- Idioma limitado al español: no se documenta soporte multilingüe.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento con notas clínicas muy extensas.
-- Rendimiento de codificación ICD-10 moderado (F1 ≈ 0,68): implica errores de codificación que requieren supervisión.
-- Riesgo de alucinación no cuantificado: la model card no reporta métricas de fidelidad factual más allá de la validez del JSON.
-- Sesgos: no documentados en la información disponible.
-- Repositorio con muy baja adopción (10 descargas, 0 likes): ecosistema y soporte comunitario limitados.
-- Solo se distribuye la build ONNX: no hay pesos en safetensors ni GGUF, lo que restringe las opciones de despliegue.
+- La especificidad es de 0,735, inferior a la de la variante de servidor (0,857), lo que implica mas falsos positivos en la atribucion de hallazgos.
+- El subject-grounding de 0,678 es notablemente inferior al 0,978 de la variante de 0,6B: la atribucion de a quien pertenece un hallazgo es el punto debil de este nivel.
+- No es adecuado para reescritura o resumen de notas clinicas; el autor lo declara explicitamente fuera de tarea para este tamano.
+- Contexto limitado a 1024 tokens, insuficiente para documentos clinicos largos sin troceado previo.
+- Licencia propietaria con todos los derechos reservados: no es open source y el uso comercial requiere atencion a los terminos del archivo LICENSE.
+- La orquestacion completa de Athenea y el postprocesado de produccion son propietarios y no se documentan, por lo que el comportamiento descrito corresponde al modelo aislado.
+- Riesgo de alucinacion inherente a un modelo de 0,5B; la validacion del JSON y la revision humana siguen siendo necesarias en produccion.
+- No se documentan sesgos especificos ni evaluaciones de robustez fuera de los conjuntos de validacion y adversarial descritos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/derebellon/edeus-lulu-onnx
-- Demo interactiva: https://huggingface.co/spaces/derebellon/athenea-demo
-- Registro de evaluación y metodología: https://huggingface.co/datasets/derebellon/athenea-eval
-- Metodología de evaluación (métricas y rúbricas): https://huggingface.co/datasets/derebellon/athenea-eval/blob/main/METHODOLOGY.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/derebellon/clinical-extraction-sft
+- Modelo base: https://huggingface.co/nuriyev/Qwen2.5-0.5B-Instruct-medical-dpo
+- Variante de servidor: https://huggingface.co/derebellon/edeus-lulu-qwen3

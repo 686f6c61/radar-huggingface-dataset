@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Books: Find, Preview, and Read Books Online.",
-      "url": "https://books.google.fr/",
-      "snippet": "Effectuez des recherches dans l'index de livres complets le plus fourni au monde. Votre bibliothèque"
-    }
-  ]
+  "sources": []
 }

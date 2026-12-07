@@ -5,7 +5,7 @@
   "author": "Solstice-AI",
   "url": "https://huggingface.co/Solstice-AI/Qwen3.8-27B-Jumbo-Fusion-IQ-747-900-Turbo-Brilliance-50X-Reasoning-Instruct-GGUF-UltraOptimised",
   "created_at": "2026-10-20T13:15:25.000Z",
-  "updated_at": "2026-12-06T06:59:00.000Z",
+  "updated_at": "2026-10-28T03:56:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -79,7 +79,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 5054,
+  "downloads_30d": 5059,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

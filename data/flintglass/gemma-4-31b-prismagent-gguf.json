@@ -29,6 +29,8 @@
     "text-generation",
     "en",
     "multilingual",
+    "base_model:flintglass/Gemma-4-31B-PrismAgent",
+    "base_model:quantized:flintglass/Gemma-4-31B-PrismAgent",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

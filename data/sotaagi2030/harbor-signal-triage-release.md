@@ -2,101 +2,91 @@
 
 ## Resumen
 
-Harbor Signal Triage es un artefacto publicado en Hugging Face bajo el identificador `SOTAagi2030/Harbor-Signal-Triage-Release`. Según la única documentación disponible (su model card), se trata de un modelo de triaje que enruta clips de radio hacia las colas definidas en un fichero `label_map.json`. La publicaci��n se etiqueta como release candidate con el nombre interno «beacon-cobalt». No se documenta arquitectura, número de parámetros, longitud de contexto, idiomas ni licencia.
+Harbor-Signal-Triage-Release es un modelo publicado en Hugging Face por el usuario SOTAagi2030 bajo el identificador `SOTAagi2030/Harbor-Signal-Triage-Release`. Segun la model card, su funcion declarada es enrutar clips de radio hacia las colas definidas en un fichero `label_map.json`, es decir, se presenta como un clasificador o enrutador de audio orientado a tareas de triaje de senales. La informacion disponible es muy limitada: el repositorio pesa 0,0 GB, no declara pipeline, licencia ni idiomas, y no incluye arquitectura, numero de parametros ni longitud de contexto.
 
-La información cuantitativa que aporta el autor es mínima y de carácter operativo, no de benchmarks estándar: cobertura de 0,933, tasa de falsos positivos de 0,041, tres candidatos cualificados y una fecha de revisión del 22 de febrero de 2026. El criterio de selección declarado es lexicográfico: menor tasa de falsos positivos, después mayor cobertura, después fecha de revisión más temprana y, por último, identificador de candidato.
+La model card aporta unicamente metadatos de una release candidate denominada "beacon-cobalt", con fecha de revision 2026-02-22, tres candidatos cualificados, una cobertura de 0,933 y una tasa de falsos positivos de 0,041. Tambien describe el criterio de seleccion entre candidatos: menor tasa de falsos positivos, despues mayor cobertura, despues fecha de revision mas temprana y finalmente ID de candidato. No se documenta ningun benchmark estandar ni comparacion con modelos de referencia.
 
-Su relevancia actual es limitada y de naturaleza evaluativa: el repositorio ocupa 0,0 GB, no tiene descargas ni interacciones y no incluye pesos verificables, por lo que no puede desplegarse tal cual. Resulta útil únicamente como referencia de proceso (selección entre candidatos con métricas de triaje) o como punto de partida si el autor publica el artefacto completo y la documentación asociada.
+Por tanto, esta ficha debe leerse como una evaluacion de la informacion publicada, no del rendimiento real del modelo. Cualquier uso en produccion exigiria verificar los pesos, la licencia y el pipeline antes de integrarlo, dado que la documentacion disponible es insuficiente para caracterizar tecnicamente el sistema.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (no se publican pesos ni variantes cuantizadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (declarado en los tags del repositorio; el repositorio ocupa 0,0 GB, por lo que no hay pesos verificables) |
-| Tarea declarada | enrutamiento de clips de radio a colas definidas en `label_map.json` (triaje/clasificación) |
-| Pipeline de Hugging Face | no disponible |
-| Métricas declaradas | cobertura 0,933; tasa de falsos positivos 0,041 |
-| Candidatos evaluados | 3 |
-| Fecha de revisión declarada | 2026-02-22 |
-| Creado / actualizado | 2026-10-18 / 2026-10-18 |
+| Formato de pesos | safetensors (unico formato declarado en los tags) |
+
+Otros datos declarados: tamano del repositorio 0,0 GB, 56 descargas, 0 likes, creado el 2026-11-08 y actualizado el mismo dia. Etiqueta de region: `us`. Etiqueta de tarea: `harbor_signal`.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La model card no indica si se trata de un transformer, un modelo de audio (por ejemplo, un clasificador sobre embeddings de audio), un modelo de lenguaje aplicado a transcripciones o un sistema híbrido. Tampoco se documentan el número de tokens o de horas de audio empleados en el entrenamiento, la composición del dataset, ni si hubo etapas de ajuste con RLHF, DPO o aprendizaje supervisado convencional.
+No se ha publicado informacion sobre la arquitectura del modelo. Los tags solo indican `safetensors` y `harbor_signal`, sin especificar si se trata de un transformer, un modelo convolucional para audio, un clasificador ligero o un sistema basado en reglas empaquetado como artefacto. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-La única información procedimental disponible describe el proceso de selección del release candidate: se evaluaron tres candidatos y se eligió uno aplicando un orden lexicográfico de criterios (menor tasa de falsos positivos, mayor cobertura, fecha de revisión más temprana, identificador de candidato). No se especifica el conjunto de evaluación, el protocolo de medida de la cobertura ni la definición exacta de «falso positivo» en este contexto, lo que impide reproducir o auditar las cifras.
+La unica informacion relacionada con el proceso es la de seleccion de la release candidate "beacon-cobalt" entre tres candidatos, con criterios de menor tasa de falsos positivos, mayor cobertura, fecha de revision mas temprana e ID de candidato. Esto sugiere un proceso de evaluacion sobre un conjunto de validacion con etiquetas de cola, pero no se detalla el tamano de ese conjunto ni la metodologia de medida de cobertura y falsos positivos.
 
 ## Capacidades
 
-- Enrutamiento de clips de radio a colas predefinidas: la función declarada es asignar cada clip a una categoría de destino definida externamente en `label_map.json`.
-- Triaje con umbral operativo: las métricas reportadas (cobertura 0,933 y tasa de falsos positivos 0,041) sugieren un sistema orientado a derivar la mayoría de los clips a la cola correcta, tolerando un pequeño porcentaje de derivaciones erróneas.
-- Configuración de etiquetas externa: el mapa de etiquetas vive fuera del modelo, lo que en principio permite adaptar las colas sin reentrenar, aunque esto no está confirmado por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio nativo, etc.): no disponible; la única referencia a audio es la naturaleza de la entrada («radio clips»), sin detallar el formato aceptado (wav, mp3, transcripción, etc.).
+- Enrutamiento de clips de radio a colas definidas en `label_map.json`, segun la descripcion de la model card.
+- Clasificacion de senales de audio en categorias o colas predefinidas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue ni de generacion de texto.
+- No se documenta vision, audio generativo ni modo de razonamiento explicito.
+- No se documenta ninguna capacidad especial adicional (thinking mode, vision, audio, etc.).
 
 ## Casos de uso
 
-- Triaje de llamadas entrantes en emisoras y líneas de atención: el modelo derivaría cada clip grabado a la cola correspondiente (consultas musicales, incidencias técnicas, publicidad, peticiones de información) para que cada equipo la atienda; encaja porque su salida es una etiqueta de cola y su cobertura declarada es alta.
-- Gestión de grabaciones de radio de emergencia: enrutar comunicaciones hacia operadores especializados por tipo de incidencia, usando la baja tasa de falsos positivos (0,041) como margen para reducir derivaciones erróneas en contextos críticos, siempre con revisión humana.
-- Pre-etiquetado de archivo sonoro: clasificar grandes volúmenes de clips históricos antes de un pipeline de transcripción y análisis, de modo que solo el subconjunto relevante pase a etapas costosas.
-- Monitorización de emisiones y cumplimiento: separar bloques publicitarios, cuñas y contenido editorial en grabaciones de emisión para alimentar informes de cumplimiento o de presencia de marca.
-- Filtrado previo a moderación humana: usar la cola asignada como primera capa de priorización, enviando a revisión manual únicamente los clips con etiquetas sensibles o de baja confianza (requiere que el modelo exponga puntuaciones, algo no documentado).
-- Investigación sobre triaje de audio: servir como referencia de proceso para comparar estrategias de selección de candidatos con métricas de cobertura y falsos positivos frente a una línea base propia.
-- Enrutamiento en centros de contacto con contenido grabado: derivar grabaciones post-llamada a equipos de calidad, reclamaciones o seguimiento comercial en función de la etiqueta asignada.
+- Triaje de emisiones de radio de emergencia: el modelo enrutaria clips entrantes hacia colas operativas definidas en `label_map.json`, de modo que cada equipo recibiera solo el material relevante para su funcion.
+- Monitorizacion de bandas de radioaficionados: clasificacion de fragmentos de audio capturados por estaciones receptoras para separar trafico relevante de ruido o conversaciones no prioritarias.
+- Enrutamiento de grabaciones en centros de escucha: distribucion automatica de clips hacia analistas especializados, reduciendo el tiempo de preprocesado manual.
+- Filtrado previo en pipelines de transcripcion: descartar o priorizar clips antes de enviarlos a un sistema de reconocimiento de voz, usando la cobertura declarada de 0,933 como referencia de sensibilidad.
+- Deteccion de falsas alarmas en sistemas de alerta temprana: con una tasa declarada de 0,041, el modelo podria actuar como segunda etapa para reducir notificaciones erroneas antes de escalar a un operador humano.
+- Clasificacion por lotes de archivos historicos de radio: procesamiento offline de un archivo de grabaciones para etiquetar y organizar el material por cola tematica.
+- Integracion como componente de triaje en un sistema mayor de monitorizacion: el modelo recibe el clip, devuelve la cola asignada y el resto del pipeline gestiona la respuesta; requiere validar previamente el formato de entrada y salida, no documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las únicas cifras aportadas por el autor son métricas internas del release candidate, sin conjunto de evaluación ni protocolo descrito:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas de la release candidate "beacon-cobalt":
 
-| Métrica | Valor | Contexto |
-|---|---|---|
-| Cobertura | 0,933 | Release candidate «beacon-cobalt», según model card |
-| Tasa de falsos positivos | 0,041 | Release candidate «beacon-cobalt», según model card |
-| Candidatos cualificados | 3 | Proceso de selección del autor |
-| Fecha de revisión | 2026-02-22 | Registro interno del autor |
+| Metrica | Valor |
+|---|---|
+| Cobertura | 0,933 |
+| Tasa de falsos positivos | 0,041 |
+| Candidatos cualificados | 3 |
+| Fecha de revision | 2026-02-22 |
 
-No se dispone de comparación con otros modelos en estas mismas métricas.
+No se especifica el conjunto de evaluacion, el tamano de la muestra ni la definicion exacta de cobertura y falsos positivos, por lo que estas cifras no son comparables con benchmarks publicos como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el tamaño ni la modalidad del modelo no es posible estimar requisitos de memoria.
+- VRAM estimada para inferencia: no disponible, al no conocerse el tamano ni la arquitectura del modelo.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no verificable; el repositorio ocupa 0,0 GB y no contiene pesos, por lo que no hay artefacto que ejecutar.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible. El tag `safetensors` sugiere una carga vía `transformers`, pero al no haber pesos publicados no se puede confirmar ningún motor de inferencia.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con los datos publicados; el repositorio ocupa 0,0 GB, lo que sugiere artefactos muy ligeros, pero no permite confirmar requisitos.
+- Opciones de despliegue: no documentadas. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica la arquitectura ni la modalidad del modelo, y no se han hallado en la búsqueda web modelos comparables de triaje de clips de radio con métricas equivalentes de cobertura y falsos positivos.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Harbor Signal Triage | no disponible | no disponible | cobertura 0,933 / FAR 0,041 (internas) | no disponible | repositorio de 0,0 GB, sin pesos |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de triaje de audio o enrutamiento de clips de radio, ni el autor ofrece referencias a alternativas. La busqueda web realizada no aporta resultados relacionados con este modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia de pesos: el repositorio ocupa 0,0 GB y registra 0 descargas, por lo que no se puede verificar que el modelo exista como artefacto ejecutable.
-- Licencia no especificada: sin licencia explícita no hay autorización clara para uso comercial, modificación ni redistribución; en la práctica equivale a «todos los derechos reservados» hasta que el autor la declare.
-- Documentación insuficiente: faltan arquitectura, parámetros, contexto, idiomas, formato de entrada y esquema de `label_map.json`, lo que impide reproducir el sistema.
-- Métricas no auditables: cobertura y tasa de falsos positivos se publican sin definir el conjunto de evaluación, el tamaño de muestra ni el criterio de etiquetado; no son comparables con benchmarks estándar.
-- Tasa de error inherente: un 4,1 % de falsos positivos implica aproximadamente una derivación errónea por cada 24 clips, porcentaje relevante en triaje de emergencias o atención al cliente si no hay revisión humana.
-- Inconsistencia temporal: la fecha de revisión declarada (2026-02-22) es anterior a la fecha de creación del repositorio (2026-10-18), lo que sugiere metadatos desalineados o un proceso de release incompleto.
-- Sesgos: no disponible. No se documenta la composición del corpus de radio empleado, por lo que no pueden evaluarse sesgos de idioma, acento, género o temática.
-- Riesgo de alucinación: no aplicable en sentido estricto si el modelo es un clasificador, pero sí existe riesgo de etiquetas espurias o deriva de etiquetas si el `label_map.json` cambia sin revalidación.
-- Idiomas y dominio: sin datos sobre cobertura lingüística; el rendimiento en emisiones en castellano o en variantes dialectales no está verificado.
-- Madurez: se trata de un release candidate de un autor con un único repositorio sin tracción (0 likes, 0 descargas); no hay evidencia de mantenimiento ni de soporte.
+- La model card no documenta sesgos conocidos; al tratarse de un modelo de audio, son plausibles sesgos por idioma, acento, calidad de grabacion y tipo de senal, pero no hay evidencia publicada.
+- Riesgo de alucinacion no evaluable: no se confirma que el modelo genere texto; su tarea declarada es de clasificacion o enrutamiento.
+- Limitaciones de contexto e idioma: no disponibles. No se declaran idiomas soportados, lo que impide garantizar su funcionamiento en emisiones en castellano.
+- Licencia no disponible: no puede confirmarse el uso comercial ni la redistribucion de los pesos. Es un bloqueo critico para produccion.
+- Pipeline no declarado: no se especifica la tarea de Hugging Face ni el formato de entrada esperado, lo que complica la integracion.
+- El repositorio pesa 0,0 GB y tiene muy pocas descargas (56) y ningun like, lo que sugiere un artefacto pequeno o incompleto y sin validacion comunitaria.
+- Las metricas de cobertura y falsos positivos no incluyen metodologia ni conjunto de evaluacion, por lo que no deben tomarse como garantia de rendimiento.
+- La fecha de creacion (2026-11-08) es posterior a la fecha de revision indicada en la model card (2026-02-22); conviene verificar la coherencia de los metadatos antes de confiar en ellos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SOTAagi2030/Harbor-Signal-Triage-Release
-- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo (los resultados obtenidos corresponden a servicios de descarga de vídeo y a discusiones ajenas al proyecto).
+- Resultado de busqueda web no relacionado con el modelo (descartado): https://www.salesforce.com/news/press-releases/2021/07/21/salesforce-slack-deal-close/?bc=OTH
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

@@ -5,7 +5,7 @@
   "author": "bamnlp",
   "url": "https://huggingface.co/bamnlp/emotionhub-xlmr-base-ssec-not-specified",
   "created_at": "2026-11-23T21:49:47.000Z",
-  "updated_at": "2026-11-23T21:50:02.000Z",
+  "updated_at": "2026-12-06T08:30:56.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

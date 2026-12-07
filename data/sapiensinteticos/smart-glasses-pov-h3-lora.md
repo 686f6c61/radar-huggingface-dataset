@@ -2,61 +2,63 @@
 
 ## Resumen
 
-Smart Glasses POV H3 LoRA es un adaptador de bajo rango (LoRA) disenado para el modelo de generacion de video texto-a-video MiniMax-H3, desarrollado por el usuario Sapiensinteticos (Sint.fyi). Su funcion es imponer un estilo visual muy concreto: la perspectiva en primera persona de alguien que lleva gafas inteligentes, con gran angular sin distorsion aparente, ligero balanceo de cabeza y las manos del propio usuario entrando por el borde inferior del encuadre. Resuelve el problema de reproducir de forma consistente ese lenguaje visual "wearable" sin tener que describirlo en cada prompt.
+Smart Glasses POV H3 LoRA es un adaptador de estilo (LoRA) para el modelo de generación de vídeo MiniMax-H3, desarrollado por Sapiensinteticos (Sint.fyi) bajo la dirección creativa de AriaMaiven. No es un modelo autónomo, sino un peso adicional de 591 MB que se carga sobre el modelo base MiniMaxAI/MiniMax-H3 para forzar un lenguaje visual muy concreto: vídeo en primera persona, como si se grabara a través de unas gafas inteligentes.
 
-El adaptador pesa 591 MB en formato safetensors y se aplica sobre MiniMax-H3 en pipelines de ComfyUI. Se activa mediante la palabra disparadora `povsint` y esta pensado para escenas cotidianas en primera persona (cocinar, leer, abrir una puerta). No es un modelo autonomo: requiere el modelo base MiniMax-H3 y hereda su licencia de comunidad.
+El adaptador resuelve un problema de control estilístico en text-to-video: conseguir un punto de vista subjetivo coherente (cámara a la altura de los ojos, ligero balanceo de cabeza, manos del usuario entrando por el borde inferior del encuadre) sin que el prompt tenga que describir la captura en cada generación. La palabra de activación `povsint` transporta ese look, y el autor recomienda no describir explícitamente gafas, POV ni ojo de pez, porque el trigger ya lo impone.
 
-Es relevante para creadores que necesitan generar contenido de video con estetica de camara subjetiva de forma reproducible y con control fino del peso del LoRA, algo dificil de lograr solo con prompting en el modelo base.
+Es relevante ahora porque los modelos de vídeo generativo están pasando de demostraciones aisladas a flujos de producción, y los LoRA de estilo permiten fijar una identidad visual reutilizable sin reentrenar el modelo base. Este adaptador está pensado para escenas cotidianas en primera persona (cocinar, abrir una puerta, coger un libro) y se distribuye con la licencia comunitaria de MiniMax-H3, con permiso explícito del autor para uso comercial citando el estilo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre MiniMax-H3 (texto-a-video) |
-| Parametros totales | no disponible (peso del adaptador: 591 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para el LoRA; el modelo base se probo en int8 ConvRot pruned |
-| Idiomas soportados | no disponible |
-| Licencia | MiniMax H3 Community License Agreement |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de vídeo MiniMax-H3 |
+| Parámetros totales | no disponible (peso del adaptador: 591 MB en safetensors) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende del modelo base MiniMax-H3) |
+| Tipos de cuantización | el adaptador se distribuye en safetensors; el modelo base se probó en versión pruned int8 ConvRot |
+| Idiomas soportados | no disponible (los prompts del ejemplo están en inglés) |
+| Licencia | MiniMax H3 Community License Agreement (license: other) |
 | Formato de pesos | safetensors (`smart-glasses-pov-h3_h3-v1.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base MiniMax-H3 para modificar su comportamiento generativo sin reentrenar los pesos completos. El adaptador se entreno sobre la variante FL2VA pruned del modelo base, segun indica la model card. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; estos datos no estan disponibles.
+El artefacto es un LoRA de concepto/estilo entrenado sobre la variante FL2VA pruned de MiniMax-H3, según declara el autor en la model card. El repositorio ocupa 0,6 GB y contiene un único archivo safetensors de 591 MB, lo que sitúa el adaptador en un rango de bajo rango típico para ajuste de estilo sobre un modelo de difusión de vídeo de gran tamaño. No se especifican el rango del LoRA, el número de pasos de entrenamiento, el tamaño del dataset ni la composición de los datos de entrenamiento.
 
-La innovacion principal es la captura de un estilo de camara concreto (primera persona tipo gafas inteligentes) mediante una unica palabra disparadora, `povsint`, que el autor recomienda colocar en la primera frase del prompt de H3. El autor advierte que el LoRA rellena automaticamente los detalles de las manos que no se describan, por lo que recomienda detallar tono de piel, anillos, reloj, unas y mangas en cada prompt.
+La innovación principal no es arquitectónica sino de control: el adaptador aprende a imponer una gramática de cámara subjetiva (objetivo gran angular que no deforma el mundo, cabeza que se balancea y mira hacia las manos, manos del portador entrando por abajo) y la condensa en el token `povsint`. El autor documenta una receta de inferencia concreta: peso 0,6 (a 0,8 el look se impone y las manos dejan de seguir la descripción; a 1,0 se sobrepasa), 20 pasos, sampler `res_multistep`, scheduler `simple`, resolución 768x1024 y clips de 5 segundos, probado en ComfyUI sobre MiniMax H3 FL2VA pruned int8 ConvRot en modo text-to-video. No se documenta RLHF, DPO ni otras fases de alineamiento, algo esperable en un adaptador de estilo.
 
 ## Capacidades
 
-- Generacion de video texto-a-video en estilo primera persona (POV de gafas inteligentes).
-- Imposicion de un lenguaje de camara concreto: gran angular sin curvatura aparente, balanceo de cabeza y manos del usuario en el encuadre.
-- Control del estilo mediante peso del LoRA (recomendado 0.6; a 0.8 el efecto se intensifica y las manos dejan de seguir la descripcion; a 1.0 se sobrepasa).
-- Compatible con prompts multimodales de H3 que incluyen descripcion de plano, paisaje sonoro (`overall_soundscape`) y musica no diegetica (`non_diegetic_music`).
-- Uso en escenas cotidianas en primera persona: cocinar, montar en bici, coger un libro, abrir la puerta a un perro.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues; no disponibles.
+- Generación de vídeo text-to-video en primera persona con estética de gafas inteligentes (cámara subjetiva, gran angular contenido).
+- Imposición de un estilo visual reutilizable mediante el trigger `povsint`, sin necesidad de describir la captura en el prompt.
+- Representación de manos del usuario en el encuadre con control parcial: el autor advierte que hay que describir tono de piel, anillos, reloj, uñas y mangas, porque el LoRA rellena lo que se omite.
+- Generación de audio integrada en el flujo de MiniMax-H3: el widget de ejemplo incluye `overall_soundscape` y `non_diegetic_music` junto a la descripción visual.
+- Soporte de prompts multimodales estructurados por planos (`[Shot 1]`, `[Shot 2]`) y de tomas continuas sin cortes.
+- Compatibilidad con ComfyUI (carpeta `models/loras`) y generación en línea vía Civitai.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo propias del adaptador.
 
 ## Casos de uso
 
-- Contenido de creador en primera persona: generar clips con estetica de gafas inteligentes para redes o blogs, usando `povsint` en el prompt para mantener coherencia visual entre tomas.
-- Demostraciones de producto wearable: simular el punto de vista de un usuario que lleva gafas inteligentes realizando tareas cotidianas, util para material de marketing o prototipado conceptual.
-- Storytelling subjetivo: narrar escenas desde los ojos del protagonista (coger un disco de vinilo, abrir una puerta) con las manos visibles en el encuadre.
-- Prototipado rapido de anuncios: generar borradores de video con look "amateur realista" antes de una produccion real, ajustando el peso del LoRA para calibrar el estilo.
-- Contenido educativo o tutorial en primera persona: mostrar procedimientos manuales (cocina, bricolaje) desde el punto de vista del ejecutante.
-- Experimentacion artistica e investigacion de estilos: estudiar como un LoRA de concepto condiciona el lenguaje de camara de un modelo texto-a-video, con control reproducible mediante palabra disparadora y peso.
-- Generacion en ComfyUI dentro de pipelines automatizados: integrar el adaptador en flujos de trabajo de generacion por lotes sobre MiniMax-H3.
+- Contenido de creador en primera persona: grabar recetas de cocina, rutinas de ejercicio o manualidades con el look de gafas inteligentes sin rodar con hardware real; el trigger `povsint` fija la cámara subjetiva y las manos del cocinero entran por el borde inferior.
+- Publicidad de producto en formato POV: mostrar cómo un usuario abre un paquete, pulsa un botón o coloca un objeto en una estantería, con un encuadre que simula la experiencia del comprador.
+- Vídeo demostrativo para wearables y dispositivos de realidad aumentada: material de concepto para presentaciones de gafas inteligentes, sin depender de capturas reales del dispositivo.
+- Contenido educativo y tutoriales: escenas de "cómo se hace" desde el punto de vista del que ejecuta la tarea (montar un mueble, cambiar una rueda), donde la cámara subjetiva refuerza la identificación del espectador.
+- Storytelling y narrativa inmersiva: cortometrajes o piezas de ficción con plano subjetivo continuo, aprovechando la recomendación del autor de usar tomas únicas sin cortes.
+- Prototipado rápido de storyboards para cine o publicidad: generar planos POV de referencia antes de rodar, con control de vestuario y atrezzo mediante la descripción detallada de manos y mangas.
+- Contenido para redes sociales de estilo "amateur realista": el adaptador está entrenado para un look cotidiano y no cinematográfico, adecuado para piezas que buscan autenticidad y no producción pulida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (FVD, CLIP score, evaluación humana) ni comparaciones numéricas con otros LoRA de estilo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base MiniMax-H3, no solo del LoRA (591 MB).
-- GPU recomendadas: no disponible; el autor probo el flujo en ComfyUI con MiniMax H3 FL2VA pruned int8 ConvRot.
-- Ajuste en GPU de consumo: no confirmado; requiere ejecutar el modelo base MiniMax-H3, por lo que la viabilidad en GPU consumer depende de este.
-- Opciones de despliegue: ComfyUI (colocar el archivo en `models/loras` y cargarlo sobre MiniMax H3); generacion online en Civitai.
-- Configuracion de inferencia probada: 20 pasos, sampler `res_multistep`, scheduler `simple`, resolucion 768x1024, 5 segundos de video.
+- El adaptador pesa 591 MB, pero requiere cargar el modelo base MiniMax-H3 completo; la VRAM necesaria la determina el modelo base, no el LoRA.
+- El autor probó la inferencia sobre MiniMax H3 FL2VA pruned int8 ConvRot, una variante cuantizada a int8 que reduce los requisitos frente al modelo en precisión completa; no se indica la VRAM concreta empleada.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090 u otras) en la documentación disponible.
+- No se confirma que el modelo base quepa en GPU de consumo; el uso de la variante pruned int8 sugiere que el autor buscaba reducir huella, pero no hay cifras publicadas.
+- Despliegue: ComfyUI (colocando el archivo en `models/loras` y cargándolo sobre MiniMax H3) o generación en línea en Civitai sin instalación local.
+- Parámetros de inferencia documentados: 20 pasos, sampler `res_multistep`, scheduler `simple`, 768x1024, clips de 5 segundos, peso del LoRA 0,6.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
@@ -64,28 +66,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 | Modelo | Tipo | Base | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | Smart Glasses POV H3 LoRA | LoRA de estilo POV | MiniMax-H3 | no disponible | MiniMax H3 Community License | Hugging Face, Civitai |
-| MiniMax-H3 (base) | Modelo texto-a-video | — | no disponible | MiniMax H3 Community License | Hugging Face |
-| Otros LoRA de concepto para H3 | LoRA de concepto | MiniMax-H3 | no disponible | segun autor | no disponible |
+| MiniMaxAI/MiniMax-H3 | Modelo base text-to-video | — | no disponible | MiniMax H3 Community License | Hugging Face |
+| Otros LoRA de concepto sobre MiniMax-H3 | Adaptadores de estilo | MiniMax-H3 | no disponible | depende del autor | no disponible en la información proporcionada |
 
-No se dispone de datos de benchmarks ni de otros LoRA comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
+No se dispone de datos de rendimiento comparativo entre este adaptador y alternativas de la misma categoría, por lo que la comparación se limita a tipo de artefacto, modelo base y licencia.
 
 ## Limitaciones y advertencias
 
-- El LoRA rellena detalles de las manos que no se describan; el autor advierte que pueden salir un tono mas claras y que ocasionalmente aparece un pequeno tatuaje en la muneca.
-- A pesos altos (0.8-1.0) el estilo se impone y las manos dejan de seguir la descripcion del prompt.
-- No se recomienda combinarlo con otros LoRA de anatomia o accion; el autor sugiere usarlo solo.
-- No debe describirse la captura (gafas, POV, primera persona, ojo de pez) en el prompt: la palabra disparadora ya lo aporta.
-- Depende del modelo base MiniMax-H3; no funciona de forma autonoma.
-- Licencia MiniMax H3 Community License: incluye terminos de territorio y uso aceptable; conviene revisar `LICENSE` y `NOTICE` antes de uso comercial. El autor permite uso comercial de lo generado con atribucion del estilo, pero la licencia del modelo base prevalece.
-- Riesgo de alucinacion visual y de inconsistencias anatomicas en las manos, segun advierte el propio autor.
-- No se documentan sesgos, cobertura idiomatica ni limitaciones de contexto.
+- El LoRA rellena con valores por defecto lo que el prompt omite: el autor advierte que las manos pueden salir un tono más claras y que ocasionalmente aparece un pequeño tatuaje en la muñeca si no se especifica "no tattoos".
+- A peso 0,8 el estilo se impone y las manos dejan de seguir la descripción; a 1,0 el resultado se sobrepasa. El rango útil es estrecho (0,6 recomendado).
+- No debe combinarse con otros LoRA de anatomía o acción; el autor recomienda ejecutarlo solo.
+- Está optimizado para escenas cotidianas en primera persona; no está pensado para planos cinematográficos, multitud de personajes ni acciones complejas.
+- La licencia MiniMax H3 Community License incluye términos de territorio y uso aceptable; es necesario revisar el archivo LICENSE y el NOTICE antes de un despliegue comercial.
+- El autor permite uso comercial de las creaciones citando el estilo, pero esa autorización convive con la licencia del modelo base, que puede imponer condiciones adicionales.
+- No hay información sobre sesgos demográficos, idiomas soportados ni tasas de alucinación visual; la evaluación cualitativa queda en manos del usuario.
+- El adaptador depende por completo de MiniMax-H3: cualquier limitación del modelo base (coherencia temporal, física, resolución) se hereda.
+- El repositorio tiene un volumen de descargas bajo (231) y un solo like, lo que limita la validación comunitaria del resultado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sapiensinteticos/Smart-Glasses-POV-H3-LoRA
-- Civitai: https://civitai.com/models/3040975
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Página en Civitai: https://civitai.com/models/3040975
 - Sitio del autor (Sint.fyi): https://www.sapiensinteticos.com/
+- Contacto del autor: https://www.sapiensinteticos.com/en/contact
+- Perfil de AriaMaiven en Civitai: https://civitai.com/user/AriaMaiven
 - Telegram del autor: https://t.me/ariamaiven
-- Perfil del autor en Civitai: https://civitai.com/user/AriaMaiven
-- Comisiones (Fiverr): https://www.fiverr.com/s/qb5k0X5
+- AItag: https://www.aitag.app
+- Helen Ailith: https://helenai.wtf
+- Instagram: https://www.instagram.com/sapiensinteticos/

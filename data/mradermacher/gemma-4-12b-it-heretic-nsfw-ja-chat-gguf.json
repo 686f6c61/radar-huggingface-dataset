@@ -23,8 +23,6 @@
     "conversational",
     "japanese",
     "en",
-    "base_model:yukiworks/gemma-4-12B-it-heretic-NSFW-ja-chat",
-    "base_model:quantized:yukiworks/gemma-4-12B-it-heretic-NSFW-ja-chat",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

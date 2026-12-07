@@ -2,81 +2,83 @@
 
 ## Resumen
 
-Niudundouququ/test_model es un repositorio alojado en Hugging Face por el usuario Niudundouququ bajo licencia Apache 2.0. La model card publicada no contiene descripcion tecnica, arquitectura, datos de entrenamiento ni proposito declarado: unicamente incluye la clausula de licencia en el frontmatter YAML. El repositorio no tiene descargas registradas y cuenta con un unico "like", lo que sugiere que se trata de un artefacto de prueba o de un modelo en fase muy temprana de publicacion.
+`Niudundouququ/test_model` es un modelo de lenguaje publicado en Hugging Face por el usuario Niudundouququ bajo licencia Apache 2.0. El nombre del repositorio ("test_model") y la ausencia de una model card sustantiva sugieren que se trata de un modelo de prueba o de un experimento personal, no de un lanzamiento con documentación técnica formal. El repositorio apenas suma 56 descargas y 1 like, lo que confirma su carácter marginal dentro del ecosistema.
 
-No es posible determinar a partir de la informacion disponible que problema resuelve, que arquitectura emplea ni cual es su tamano o ventana de contexto. La fecha de creacion y actualizacion (2026-11-11) coincide, sin mas actividad posterior registrada. El pipeline no esta declarado, los idiomas no estan especificados y no se ha publicado ningun resultado de evaluacion.
+Los pesos en formato safetensors suman 262.718.644 parámetros (aproximadamente 263 millones), un tamaño que lo sitúa en la categoría de modelos pequeños, comparable a variantes tipo GPT-2 large o a modelos de 250-350M habituales para tareas de clasificación, generación ligera y fine-tuning. El repositorio ocupa 1,1 GB, coherente con pesos en precisión completa o media para ese número de parámetros.
 
-Dado que el identificador incluye el prefijo "test_model" y que la model card esta practicamente vacia, la ficha se limita a documentar los metadatos verificables y a marcar explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier uso en produccion requeriria contactar con el autor o inspeccionar directamente los archivos del repositorio.
+No se dispone de información sobre arquitectura, datos de entrenamiento, longitud de contexto ni idiomas soportados: la model card solo contiene la declaración de licencia. Por tanto, esta ficha describe lo que puede deducirse de los metadatos verificables (parámetros, formato, licencia) y marca explícitamente como "no disponible" todo lo demás. Es relevante ahora únicamente como caso de estudio de repositorios sin documentación y como posible base para experimentación local en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros totales | 262.718.644 |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantización a GGUF/AWQ no documentada) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 1,1 GB |
+| Pipeline declarado | no disponible |
+| Region declarada | us |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida) en la model card ni en los metadatos del repositorio. Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO o ajuste supervisado, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal.
+No hay información publicada sobre la arquitectura del modelo. El recuento de 262.718.644 parámetros y el tamaño del repositorio (1,1 GB) son compatibles con un transformer denso de escala pequeña, pero no puede confirmarse ni la familia arquitectónica (decoder-only, encoder-decoder, MoE, híbrida) ni la presencia de innovaciones como atención lineal o decodificación especulativa.
 
-La unica informacion verificable es la licencia Apache 2.0 declarada en el frontmatter. Cualquier afirmacion adicional sobre el proceso de entrenamiento seria especulativa y no se incluye en esta ficha.
+Tampoco se documentan los datos de entrenamiento: no consta el número de tokens, la composición del corpus, ni si hubo fases de ajuste supervisado, RLHF o DPO. La model card únicamente declara la licencia Apache 2.0, sin sección de entrenamiento, evaluación ni uso previsto. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y, por tanto, se omite.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de tool calling ni function calling.
+- No se documenta ninguna capacidad específica en la información disponible.
+- No consta soporte de tool calling ni de function calling.
 - No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo de razonamiento (thinking mode), vision ni audio.
-- El pipeline no esta declarado, por lo que no se puede confirmar si el modelo es de generacion de texto, embeddings, clasificacion u otra tarea.
+- No consta capacidad multilingüe declarada.
+- No consta modo de razonamiento (thinking), visión, audio ni otras modalidades.
+- Por el tamaño (263M parámetros) y el nombre del repositorio, es razonable esperar capacidades de generación de texto básicas si el modelo fue entrenado para ello, pero esto no está verificado.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre arquitectura, tamano, contexto y capacidades. Los siguientes escenarios son genericos y quedan condicionados a que el autor publique documentacion tecnica:
-
-- Evaluacion interna como banco de pruebas: el repositorio podria emplearse para validar pipelines de integracion con Hugging Face antes de desplegar modelos reales, dado su caracter aparentemente de prueba.
-- Verificacion de licencia en flujos corporativos: al declarar Apache 2.0, podria pasar revisiones de compliance, aunque la ausencia de documentacion complica la aprobacion.
-- Analisis de artefactos de Hugging Face: util para estudiar como se estructuran repositorios minimos y que metadatos expone la plataforma.
-- Pruebas de carga de pesos: si el repositorio contiene archivos de pesos, podria servir para testear scripts de descarga y carga, aunque el formato no esta declarado.
-- Docencia sobre publicacion de modelos: ejemplo de model card incompleta para discutir buenas practicas de documentacion.
-- Integracion en pipelines de CI que verifiquen metadatos: comprobar que herramientas internas detectan correctamente licencias y tags.
-
-En ningun caso se recomienda su uso en produccion sin una revision previa de los archivos del repositorio y del contenido real del modelo.
+- Evaluación de infraestructura de despliegue: al ser un checkpoint pequeño en safetensors, puede servir para probar pipelines de carga, tokenización y servido (por ejemplo, con vLLM o TGI) antes de pasar a modelos mayores.
+- Fine-tuning experimental en hardware de consumo: con 263M parámetros, el ajuste completo o con LoRA cabe en GPUs de gama media, lo que permite validar recetas de entrenamiento sin grandes costes.
+- Pruebas de cuantización: útil como banco de pruebas para comparar precisión y perplejidad entre FP16, INT8 e INT4 en un modelo de escala reducida.
+- Docencia y formación: sirve para ilustrar el ciclo completo de publicación de un modelo en Hugging Face (pesos, licencia, metadatos) en cursos de machine learning.
+- Generación de texto ligera en local: si el modelo fue entrenado para lenguaje, podría emplearse en tareas de completado o resumen de baja exigencia en CPU o GPU modesta, aunque sin garantías documentadas de calidad.
+- Base para prototipos internos: punto de partida para adaptar un modelo pequeño a dominios concretos mediante fine-tuning, asumiendo que su rendimiento base no está evaluado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al no conocerse arquitectura ni formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 0,5 GB solo para pesos (263M × 2 bytes), más overhead de activaciones y caché KV.
+- VRAM estimada en INT8: en torno a 0,26 GB para pesos; en INT4, alrededor de 0,13 GB.
+- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, e incluso iGPU con suficiente memoria compartida), así como en CPU.
+- Opciones de despliegue: llama.cpp/Ollama requerirían conversión a GGUF, no documentada; vLLM y TGI podrían cargar los safetensors si la arquitectura es compatible, algo no verificado.
+- Latencia y throughput: no disponibles; en un modelo de este tamaño se esperan tiempos de respuesta de milisegundos por token en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoria, el tamano ni la tarea del modelo, no es posible establecer una comparacion fundamentada con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Niudundouququ/test_model | 262,7M | no disponible | Apache 2.0 | Hugging Face, sin documentación |
+| Alternativas de ~250-350M | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento del modelo analizado ni de alternativas verificadas en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo contiene la clausula de licencia, sin descripcion, arquitectura ni instrucciones de uso.
-- Cero descargas registradas y un unico "like", lo que indica ausencia de validacion por parte de la comunidad.
-- Nombre del repositorio ("test_model") sugiere que podria tratarse de un artefacto de prueba y no de un modelo destinado a uso real.
-- Idiomas no declarados: riesgo de comportamiento impredecible en castellano u otros idiomas.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de calidad, sesgos o tasas de alucinacion.
-- Sin informacion sobre el formato de pesos ni sobre si el repositorio contiene realmente pesos utilizables.
-- Aunque la licencia Apache 2.0 permite uso comercial, la falta de documentacion impide verificar procedencia de datos y posibles restricciones adicionales.
-- No apto para produccion sin auditoria tecnica previa por parte del equipo que lo adopte.
+- Ausencia total de model card técnica: no hay información sobre arquitectura, datos, evaluación ni uso previsto, lo que impide validar el modelo para producción.
+- Riesgo elevado de alucinación y comportamiento impredecible al no conocerse el entrenamiento ni el ajuste.
+- No se declaran idiomas soportados; el rendimiento multilingüe es desconocido.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni documentación sobre el origen de los datos de entrenamiento, lo que puede implicar riesgos legales no evaluados.
+- El nombre "test_model" sugiere un artefacto de prueba; no debe asumirse que sea un modelo finalizado o mantenido.
+- Sin información sobre sesgos, filtros de seguridad o mitigaciones de contenido dañino.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Niudundouququ/test_model
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/Niudundouququ/test_model
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.

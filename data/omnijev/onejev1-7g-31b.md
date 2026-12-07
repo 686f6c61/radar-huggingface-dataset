@@ -2,94 +2,89 @@
 
 ## Resumen
 
-OneJev1.7g-31B es un modelo de decisión de "Sistema Uno" desarrollado por OmniJev, construido como un ajuste fino de google/gemma-4-31B-it. A diferencia de un modelo generativo al uso, recibe un texto de entrada junto con un conjunto de preguntas tipadas (binarias, de elección múltiple o de puntuación) y devuelve, en un único forward pass, una probabilidad calibrada para cada opción. El objetivo es sustituir la generación autoregresiva por una clasificación estructurada y calibrada cuando la tarea consiste en tomar decisiones discretas sobre un texto.
+OneJev1.7g-31B es un modelo de decisión de "Sistema Uno" desarrollado por OmniJev, construido mediante ajuste fino sobre `google/gemma-4-31B-it`. A diferencia de un modelo generativo convencional, recibe un texto de estado junto con un conjunto de preguntas tipadas (sí/no, elección múltiple, puntuación) y devuelve, en un único forward pass, una probabilidad calibrada para cada opción. El resultado no es texto libre, sino una distribución de probabilidad estructurada que puede consumirse directamente en lógica de negocio.
 
-Con 31.273.086.512 parámetros (31B) y un repositorio de 62,6 GB en safetensors, hereda la arquitectura de Gemma 4 en su variante instruct y multimodal (etiqueta image-text-to-text), aunque el pipeline declarado es text-classification. La propuesta encaja en flujos de enrutamiento, triaje y puntuación donde se necesita una distribución de probabilidad fiable en lugar de una respuesta en lenguaje natural.
+El modelo resuelve el problema de convertir un LLM en un clasificador y decisor fiable sin necesidad de prompts de formato ni de parsear salidas. Al fijar las opciones y calibrar las probabilidades, facilita la integración en pipelines deterministas (enrutado de tickets, triaje, moderación) donde se necesita una confianza numérica en lugar de una respuesta abierta. Sus 31.273.086.512 parámetros (31B) provienen del modelo base de Google, aunque el nombre comercial "1.7g" no se corresponde con el tamaño real de los pesos publicados.
 
-Es relevante por su enfoque de "decisión calibrada" frente a la generación: permite integrar el modelo en pipelines deterministas, con salidas numéricas interpretables (probabilidad de sí, vector de probabilidades por opción, nivel esperado) y una API tipada servida mediante la herramienta Flide del propio autor.
+Es relevante ahora porque propone una interfaz distinta para el uso de LLM en producción: en lugar de generar y luego interpretar, el modelo expone directamente una API de decisión tipada servida mediante la librería `flide` (System One API). El repositorio ocupa 62,6 GB y se distribuye con licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4, multimodal image-text-to-text) |
-| Parámetros totales | 31.273.086.512 (31B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de google/gemma-4-31B-it); no se detalla la variante exacta |
+| Parametros totales | 31.273.086.512 (31B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo ocupa 62,6 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | google/gemma-4-31B-it |
-| Pipeline declarado | text-classification |
-| Tamaño del repositorio | 62,6 GB |
-| Librería | transformers |
-| Descargas / likes | 44 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-31B-it, un transformer multimodal de 31B parámetros, y se presenta como un ajuste fino orientado a la toma de decisiones estructurada ("System One decision model"). La innovación declarada no está en la arquitectura de red, sino en la interfaz y el objetivo de entrenamiento: en lugar de generar texto, el modelo produce probabilidades calibradas para preguntas tipadas en un solo forward pass. La model card menciona explícitamente la calibración como propiedad buscada, aunque no detalla el procedimiento (temperatura, ajuste post-hoc, función de pérdida o datos de calibración).
+El modelo parte de `google/gemma-4-31B-it`, un transformer de 31B parámetros ajustado para instrucciones, y se presenta como un ajuste fino orientado a decisión ("System One"). La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco detalla modificaciones estructurales sobre el modelo base: la innovación declarada es la interfaz de salida (probabilidades calibradas por pregunta tipada) más que un cambio arquitectónico.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO u otras técnicas de alineación adicionales sobre el modelo base. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. La integración práctica se realiza a través de Flide, que expone la API "TypeSafe's System One" y devuelve estructuras tipadas (`answers.refund.noul`, `answers.team.probabilities`, `answers.urgency.score`).
+La técnica destacada es la calibración: el modelo asigna probabilidades a opciones predefinidas y devuelve, según el tipo de pregunta, `noul` (probabilidad de sí), `probabilities` (una por opción en preguntas de elección) o `score` (nivel esperado en preguntas de puntuación). El servicio se expone mediante `flide serve`, que implementa el endpoint `/v1/systemone`. No se documentan detalles sobre decodificación especulativa, atención lineal ni otras optimizaciones.
 
 ## Capacidades
 
-- Clasificación binaria calibrada (tipo `noul`): devuelve la probabilidad de "sí" para una condición descrita en lenguaje natural.
-- Elección múltiple con criterios: devuelve una probabilidad por cada opción definida por el usuario.
-- Puntuación ordinal (tipo `score`): devuelve el nivel esperado sobre una escala de criterios (por ejemplo, low/medium/high/critical).
-- Procesamiento de texto de entrada con múltiples preguntas simultáneas en una sola pasada.
-- Herencia multimodal del modelo base (etiqueta image-text-to-text), aunque la model card solo documenta uso sobre texto.
-- Salida estructurada y determinista, adecuada para integración en pipelines.
-- Servicio mediante API compatible con endpoints (`endpoints_compatible`) y servidor Flide.
-- No se documentan capacidades de tool calling, agentes multi-paso, generación de código ni matemáticas en la información disponible.
+- Clasificación y decisión tipada: responde preguntas de tipo sí/no (`noul`), elección múltiple (`choice`) y puntuación ordinal (`score`) con probabilidades calibradas.
+- Procesamiento de estado textual: acepta un bloque de estado (por ejemplo, el cuerpo de un ticket) y múltiples preguntas en una sola llamada.
+- Salida estructurada por pregunta: devuelve una distribución de probabilidad por opción, apta para umbrales y lógica de enrutado.
+- Pipeline declarado como `text-classification`, con tags de `image-text-to-text` heredados del modelo base (no se detalla soporte multimodal efectivo en la model card).
+- Servicio vía API HTTP (`/v1/systemone`) mediante la librería `flide`.
+- Capacidades multilingües: no disponibles.
+- Tool calling, agentes y razonamiento multi-paso: no documentados.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: clasificar cada ticket por equipo (billing, tech, shipping, sales) y urgencia, como muestra el ejemplo de la model card, devolviendo probabilidades por opción en lugar de una etiqueta rígida.
-- Enrutamiento de solicitudes de reembolso: usar la pregunta binaria (`noul`) para estimar la probabilidad de que el cliente quiera dinero de vuelta y priorizar la cola correspondiente.
-- Moderación de contenido con umbral calibrado: definir preguntas binarias sobre categorías de riesgo y aplicar umbrales sobre la probabilidad devuelta para decidir revisión humana.
-- Puntuación de leads o intenciones comerciales: usar preguntas de tipo `score` para asignar un nivel esperado de intención de compra sobre una escala ordinal.
-- Clasificación multietiqueta en pipelines de datos: lanzar varias preguntas tipadas sobre el mismo texto en una sola pasada para etiquetar documentos con coste de inferencia reducido frente a múltiples llamadas generativas.
-- Automatización de decisiones con auditoría: al devolver probabilidades numéricas, permite registrar la confianza de cada decisión y establecer políticas de escalado a revisión humana cuando la calibración es baja.
+- Enrutado de tickets de soporte: el ejemplo de la model card envía el texto del ticket y pregunta a qué equipo asignarlo (`billing`, `tech`, `shipping`, `sales`), obteniendo una probabilidad por equipo que permite enrutar con umbral de confianza.
+- Triaje de urgencia: con una pregunta de tipo `score` sobre niveles (`low`, `medium`, `high`, `critical`), el modelo devuelve el nivel esperado y permite priorizar colas de atención según la puntuación.
+- Detección de intención de reembolso: una pregunta `noul` ("el cliente quiere el dinero de vuelta") devuelve la probabilidad de sí, útil para disparar flujos de devolución automáticos.
+- Moderación de contenido: preguntas tipadas sobre categorías de riesgo permiten obtener probabilidades por clase y aplicar políticas con umbral configurable.
+- Clasificación documental por lotes: al resolver varias preguntas en un solo forward pass, sirve para etiquetar documentos con múltiples atributos (tipo, departamento, prioridad) de forma consistente.
+- Señal de confianza para sistemas híbridos: las probabilidades calibradas pueden alimentar un segundo modelo o una regla de escalado a revisión humana cuando la confianza cae por debajo de un umbral.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (BF16/FP16): en torno a 62 GB solo para pesos, más overhead de activaciones y KV cache; requiere GPUs de 80 GB (A100 80GB, H100 80GB) o multi-GPU.
-- Cuantización: no se documentan tipos de cuantización; el despliegue en GPUs de consumo (RTX 4090 de 24 GB) no es viable sin cuantización, que no está publicada en el repositorio.
-- Opciones de despliegue: transformers como librería base y Flide (`flide serve --model OmniJev/OneJev1.7g-31B`) como servidor de la API System One. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: con 31B parámetros en safetensors, los pesos en precisión completa ocupan aproximadamente 62 GB; en FP16 rondarían los 62 GB y en cuantización de 8 bits unos 31 GB (estimación por tamaño, no confirmada por el autor).
+- GPU recomendadas: para FP16 se requiere al menos una A100 80 GB o H100 80 GB; con cuantización podría caber en una RTX 4090 de 24 GB solo en formatos de 4 bits, no confirmados.
+- Cabe en GPU de consumo: no disponible de forma confirmada; el repo de 62,6 GB no es viable sin cuantización en GPUs de 24 GB.
+- Opciones de despliegue: `flide serve` (según la model card); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OneJev1.7g-31B | 31B | no disponible | Clasificación calibrada / decisión | Apache 2.0 | Hugging Face |
-| google/gemma-4-31B-it | 31B | no disponible | Generación multimodal instruct | Términos de Gemma | Hugging Face |
-| Clasificadores BERT de decisión | 0,1B-1B | 512-8k típicamente | Clasificación supervisada | variable | Hugging Face |
+| OneJev1.7g-31B | 31B | no disponible | Decisión tipada con probabilidades calibradas | apache-2.0 | Hugging Face (62 descargas) |
+| google/gemma-4-31B-it | 31B | no disponible | LLM generativo instruido | licencia Gemma (no apache-2.0) | Hugging Face |
+| Clasificadores BERT de decisión | típicamente <1B | limitado | Clasificación supervisada | variable | Hugging Face |
 
-La comparación principal es con su modelo base: OneJev1.7g-31B reemplaza la generación por salidas probabilísticas tipadas, a costa de perder la generación libre. Frente a clasificadores BERT pequeños, ofrece mucha mayor capacidad semántica y contexto presumiblemente mayor, pero con un coste de hardware muy superior (31B frente a cientos de millones de parámetros). No se dispone de datos de rendimiento comparativo.
+La comparativa directa con alternativas de la misma categoría (modelos de decisión sobre LLM) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos; al derivar de Gemma 4, puede heredar sesgos del modelo base.
-- Riesgo de calibración deficiente fuera de las distribuciones de entrenamiento: las probabilidades pueden no ser fiables en dominios no vistos.
-- No se especifican idiomas soportados; la model card está en inglés y los ejemplos también, por lo que el rendimiento en castellano no está garantizado.
-- No se documenta la longitud de contexto, lo que impide planificar entradas largas con seguridad.
-- Licencia Apache 2.0 declarada en el repositorio, pero al derivar de Gemma 4 conviene verificar la compatibilidad con los términos de uso del modelo base para uso comercial.
-- Modelo con muy poca adopción (44 descargas, 0 likes) y sin benchmarks publicados: no recomendable para producción sin evaluación propia.
-- Dependencia de la herramienta Flide y de la API System One para el uso previsto; no es un modelo generativo al uso.
-- El pipeline declarado (text-classification) y la etiqueta multimodal del modelo base no están reconciliados en la documentación.
+- El nombre "1.7g" no coincide con el tamaño real del modelo (31B parámetros); puede inducir a error al estimar requisitos de hardware.
+- No se documentan idiomas soportados; el comportamiento multilingüe es desconocido.
+- No se publican benchmarks ni métricas de calibración (ECE, Brier, etc.), por lo que la calidad de las probabilidades no está verificada de forma independiente.
+- El modelo hereda los sesgos y el riesgo de alucinación del modelo base `gemma-4-31B-it`; la calibración no elimina errores de juicio.
+- La licencia declarada es Apache 2.0, pero el modelo base de Google tiene su propia licencia Gemma; conviene verificar la compatibilidad para uso comercial antes de desplegar.
+- El ecosistema es muy reciente y con pocas descargas (62) y cero likes: no hay evidencia de uso en producción ni de mantenimiento a largo plazo.
+- La dependencia de la librería `flide` y de la API `/v1/systemone` limita la portabilidad frente a stacks estándar (vLLM, TGI).
+- No se detalla el contexto máximo, lo que impide planificar entradas largas con garantías.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OmniJev/OneJev1.7g-31B
-- Perfil del autor: https://huggingface.co/OmniJev
-- Repositorio GitHub: https://github.com/OmniJev/OneJev
-- Herramienta Flide: https://github.com/OmniJev/Flide
-- Sitio web: https://omnijev.github.io/OneJev/
-- Licencia: https://github.com/OmniJev/OneJev/blob/main/LICENSE
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- [Hugging Face: OmniJev/OneJev1.7g-31B](https://huggingface.co/OmniJev/OneJev1.7g-31B)
+- [Perfil de OmniJev en Hugging Face](https://huggingface.co/OmniJev)
+- [Repositorio GitHub OmniJev/OneJev](https://github.com/OmniJev/OneJev)
+- [Sitio web del proyecto](https://omnijev.github.io/OneJev/)
+- [Librería Flide](https://github.com/OmniJev/Flide)
+- [Licencia Apache 2.0 del proyecto](https://github.com/OmniJev/OneJev/blob/main/LICENSE)
+- [Modelo base: google/gemma-4-31B-it](https://huggingface.co/google/gemma-4-31B-it)

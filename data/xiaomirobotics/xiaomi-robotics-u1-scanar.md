@@ -2,71 +2,80 @@
 
 ## Resumen
 
-Xiaomi-Robotics-U1-ScanAR es un modelo de 34.103.460.864 parámetros (aproximadamente 34B) desarrollado por Xiaomi Robotics, publicado bajo licencia Apache 2.0. Se trata de un modelo puramente autorregresivo orientado a la generación y edición de observaciones multivista de un robot: cámara de cabeza y dos cámaras de muñeca. A diferencia de los enfoques basados en difusión, produce imágenes mediante predicción del siguiente token sobre tokens visuales, sin denoising específico de tarea.
+Xiaomi-Robotics-U1 es un modelo generativo de 34.103.460.864 parámetros (34B) desarrollado por Xiaomi Robotics, presentado como el sucesor de Xiaomi-Robotics-U0. A diferencia de los modelos de difusión habituales en el ámbito de la generación de imágenes, U1 es un transformer puramente autorregresivo que predice tokens visuales mediante next-token prediction, sin denoising específico de tarea. Su propósito es generar y editar las observaciones multi-vista de un robot: la cámara de cabeza y las dos cámaras de muñeca.
 
-El modelo es el sucesor de Xiaomi-Robotics-U0 y se presenta como una pieza de infraestructura para inteligencia encarnada: genera escenas condicionadas por el estado del efector final del robot y una descripción de escena en cuatro campos (espacio de trabajo, objetos, iluminación y fondo), y edita observaciones multivista con instrucciones en lenguaje natural. La variante ScanAR introduce una decodificación paralela por filas que reduce la profundidad de decodificación de H×W a H+W, con una aceleración declarada de 13,1× por imagen de 512×512.
+El modelo aborda un problema concreto de la inteligencia encarnada: la escasez y falta de diversidad de demostraciones reales para entrenar políticas robóticas. U1 puede generar escenas condicionadas por el estado del efector final del robot y editar demostraciones existentes (cambiar el mantel, la iluminación o el desorden) preservando el robot y los objetos de la tarea, de modo que las etiquetas de acción originales siguen siendo válidas.
 
-Su relevancia actual radica en que unifica generación encarnada y edición con datos generales de texto-a-imagen y X-a-imagen bajo un único objetivo autorregresivo, y en que las demostraciones editadas sirven para post-entrenar políticas robóticas, mejorando la generalización fuera de distribución. El repositorio ocupa 68,2 GB y los pesos están en safetensors.
+La innovación técnica central es ScanAR, un esquema de decodificación que genera en paralelo los tokens visuales de una fila y avanza fila a fila de forma autorregresiva, reduciendo la profundidad de decodificación de H×W a H+W y logrando una aceleración de 13,1× por imagen de 512×512. El modelo se distribuye bajo licencia Apache-2.0 con pesos en safetensors y es compatible con la librería transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo puro (pure autoregressive), con decodificación ScanAR por filas en paralelo |
-| Parametros totales | 34.103.460.864 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer autorregresivo puro (predicción de siguiente token sobre tokens visuales), decodificación ScanAR |
+| Parametros totales | 34.103.460.864 (34B) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
+| Pipeline | image-text-to-image |
+| Tamano del repositorio | 68,2 GB |
+| Libreria | transformers |
+| Descargas | 377 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-Xiaomi-Robotics-U1 es un transformer autorregresivo unificado que genera tokens visuales mediante predicción del siguiente token, sin módulo de difusión. La innovación principal, ScanAR, organiza la decodificación de forma que los tokens visuales de una fila se generan en paralelo y las filas avanzan de forma autorregresiva; esto reduce la profundidad de decodificación de H×W a H+W y acelera la inferencia 13,1× por imagen de 512×512 según la model card.
+U1 es un transformer autorregresivo unificado que trata la generación y la edición de imágenes como predicción de tokens visuales. No emplea un proceso de difusión con denoising específico de tarea: las imágenes objetivo se producen mediante next-token prediction sobre tokens visuales. La arquitectura incorpora dos modos de decodificación: autorregresivo estándar y ScanAR. En ScanAR, los tokens visuales de una misma fila se generan en paralelo y las filas avanzan de forma autorregresiva, lo que reduce la profundidad de decodificación de H×W a H+W y acelera la inferencia 13,1× por imagen de 512×512.
 
-El entrenamiento co-entrena generación encarnada y edición con datos generales de T2I y X2I bajo un mismo objetivo autorregresivo. La generación está condicionada por el estado del efector final y una descripción de escena en cuatro campos, y el editor cubre cinco tipos de edición (transfer, replace, add, remove, move) aplicados de forma coherente en todas las vistas que ven el cambio. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
+El entrenamiento combina co-entrenamiento puro autorregresivo de generación y edición encarnadas con datos generales de texto-a-imagen (T2I) y de X-a-imagen (X2I) bajo un único objetivo autorregresivo. La generación de escenas está condicionada por el estado del efector final del robot y una descripción de escena en cuatro campos (espacio de trabajo, objetos, iluminación y fondo), produciendo las vistas de cabeza y de ambas muñecas de forma coherente: los brazos siguen el estado de entrada y cada vista de muñeca concuerda con la pose del brazo en la vista de cabeza. El editor guiado por instrucciones cubre cinco tipos de edición (transferir, reemplazar, añadir, eliminar y mover) y aplica el cambio en todas las vistas que lo ven, manteniendo inalterado el contenido no editado, incluido el robot. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset, ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Generación de escenas multivista condicionada por estado: produce las vistas de cabeza, muñeca izquierda y muñeca derecha de una misma escena a partir del estado del efector final y una descripción de escena en cuatro campos.
-- Coherencia entre vistas: las articulaciones siguen el estado de entrada y cada vista de muñeca coincide con la pose del brazo observada en la vista de cabeza.
-- Edición multivista guiada por instrucciones: cubre transferencia, reemplazo, adición, eliminación y movimiento, aplicando el cambio en todas las vistas que lo ven y preservando el contenido no editado, incluido el robot.
-- Generación de texto e imágenes generales: co-entrenado con datos T2I y X2I, por lo que mantiene capacidades de generación texto-a-imagen y X-a-imagen.
-- Generación autorregresiva de tokens visuales sin difusión, con decodificación ScanAR acelerada.
+- Generación de escenas multi-vista condicionada por estado: a partir del estado del efector final y una descripción de escena en cuatro campos, produce las vistas de cabeza, muñeca izquierda y muñeca derecha de una misma escena.
+- Coherencia multi-vista: los brazos siguen el estado de entrada y cada vista de muñeca concuerda con la pose del brazo en la vista de cabeza.
+- Edición guiada por instrucciones con cinco tipos: transferir, reemplazar, añadir, eliminar y mover.
+- Preservación del contenido no editado: mantiene sin cambios el robot y el resto de la escena.
+- Generación de texto e imagen condicionada por texto (pipeline image-text-to-image).
+- Co-entrenamiento con datos generales de T2I y X2I, lo que amplía su aplicabilidad más allá de la robótica.
+- Decodificación ScanAR para acelerar la inferencia (13,1× por imagen de 512×512).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, visión o audio adicionales: no disponible en la información proporcionada.
+- Capacidades especiales: generación y edición multi-vista para inteligencia encarnada; no se documentan modos de visión, audio ni thinking.
 
 ## Casos de uso
 
-- Aumento de datos para políticas robóticas: editar el mantel, la iluminación y el desorden de demostraciones reales manteniendo intactos el robot y los objetos de la tarea, de modo que las etiquetas de acción originales siguen siendo válidas; según la model card, el post-entrenamiento de la política XR-1 con estas demostraciones eleva la tasa de éxito OOD media en cinco tareas bimanuales del 11,1% al 82,2%.
-- Simulación de escenas para planificación: generar las tres vistas de una escena a partir del estado del efector final y una descripción de cuatro campos, útil para previsualizar configuraciones antes de ejecutar movimientos.
-- Edición de entornos de entrenamiento: reemplazar fondos, añadir o eliminar objetos y mover elementos en todas las vistas de forma consistente para ampliar la variabilidad de los datos sin re-grabar.
-- Validación de coherencia multivista: comprobar que las vistas de muñeca coinciden con la pose del brazo en la vista de cabeza, como verificación de calibración o de consistencia geométrica.
-- Generación de imágenes generales texto-a-imagen: al estar co-entrenado con datos T2I, puede emplearse para producir imágenes descriptivas fuera del dominio robótico.
-- Investigación en decodificación autorregresiva visual: ScanAR permite estudiar el compromiso entre paralelismo por filas y calidad, con una aceleración declarada de 13,1× por imagen de 512×512.
-- Prototipado de pipelines de edición instruccional: integrar el editor de cinco tipos en herramientas de anotación o aumento de datos para robótica.
+- Aumento de datos para entrenamiento de políticas robóticas: U1 edita el mantel, la iluminación y el desorden de demostraciones reales manteniendo el robot y los objetos de la tarea intactos, de modo que las etiquetas de acción originales siguen siendo válidas. En las pruebas del autor, el post-entrenamiento de la política XR-1 con estas demostraciones editadas elevó la tasa de éxito OOD media en cinco tareas bimanuales del 11,1% al 82,2%.
+- Simulación de escenas condicionada por estado: dado el estado del efector final y una descripción de espacio de trabajo, objetos, iluminación y fondo, el modelo genera las tres vistas de la escena para previsualizar configuraciones antes de ejecutar una tarea.
+- Edición de demostraciones para robustez ante cambios de dominio: transferir texturas, reemplazar fondos o añadir y eliminar objetos permite generar variantes de una misma demostración para cubrir condiciones de iluminación y clutter no vistas en el dataset original.
+- Generación de datos sintéticos para visión robótica: las vistas de cabeza y muñeca generadas de forma coherente sirven para entrenar modelos de percepción que requieran correspondencia multi-cámara.
+- Previsualización y depuración de configuraciones de cámara: generar las vistas de muñeca a partir de la vista de cabeza y el estado permite comprobar la coherencia geométrica de un montaje antes de desplegarlo en hardware real.
+- Generación de imágenes condicionada por texto en pipelines generales: al estar co-entrenado con datos T2I y X2I, puede emplearse en tareas de generación imagen-texto a imagen fuera del ámbito estrictamente robótico.
+- Edición de escenas para documentación técnica: modificar objetos o iluminación en capturas multi-vista preservando el robot para material de divulgación o auditoría.
 
 ## Benchmarks y rendimiento
 
-Resultados de edición multivista sobre un benchmark de 336 casos con tres vistas, evaluados por Gemini 4 Argon en escala 1–10 (IF: seguimiento de instrucciones; OP: preservación del original; MVC: consistencia multivista; Avg.: media de las tres):
+### Edición multi-vista (benchmark de 336 casos a tres vistas; juez Gemini 4 Argon, escala 1-10)
 
-| Modelo | Acceso | IF | OP | MVC | Avg. |
+| Modelo | Acceso | IF | OP | MVC | Media |
 |---|---|:-:|:-:|:-:|:-:|
-| Xiaomi-Robotics-U1 | open | 6,75 | 6,38 | 6,54 | 6,56 |
-| Nano Banana 2.1 | closed | 6,68 | 6,74 | 6,15 | 6,52 |
-| GPT-Image-2.5-Sunburst | closed | 6,61 | 6,49 | 5,95 | 6,35 |
-| Qwen-Image-3.0-Pro | closed | 6,26 | 5,90 | 5,60 | 5,92 |
-| Seedream 5.0 Pro | closed | 6,39 | 5,79 | 5,52 | 5,90 |
-| MiniMax-H3-Image | open | 6,44 | 6,15 | 5,77 | 6,12 |
-| FLUX 3 Image Klein | open | 5,93 | 5,66 | 5,11 | 5,57 |
-| Qwen-Image-2.1 | open | 5,39 | 5,98 | 5,00 | 5,46 |
-| FIBO 2.0 Dev | open | 5,84 | 5,41 | 4,89 | 5,38 |
-| HunyuanImage-3.0-Instruct | open | 5,70 | 5,28 | 4,83 | 5,27 |
+| Xiaomi-Robotics-U1 | abierto | 6,75 | 6,38 | 6,54 | 6,56 |
+| Nano Banana 2.1 | cerrado | 6,68 | 6,74 | 6,15 | 6,52 |
+| GPT-Image-2.5-Sunburst | cerrado | 6,61 | 6,49 | 5,95 | 6,35 |
+| Qwen-Image-3.0-Pro | cerrado | 6,26 | 5,90 | 5,60 | 5,92 |
+| Seedream 5.0 Pro | cerrado | 6,39 | 5,79 | 5,52 | 5,90 |
+| MiniMax-H3-Image | abierto | 6,44 | 6,15 | 5,77 | 6,12 |
+| FLUX 3 Image Klein | abierto | 5,93 | 5,66 | 5,11 | 5,57 |
+| Qwen-Image-2.1 | abierto | 5,39 | 5,98 | 5,00 | 5,46 |
+| FIBO 2.0 Dev | abierto | 5,84 | 5,41 | 4,89 | 5,38 |
+| HunyuanImage-3.0-Instruct | abierto | 5,70 | 5,28 | 4,83 | 5,27 |
 
-Puntuación media por tipo de edición:
+IF: instruction following; OP: original preservation; MVC: multi-view consistency; Media: media de las tres.
+
+### Puntuación media por tipo de edición
 
 | Modelo | Transfer | Replace FG | Replace BG | Add | Remove | Move |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -81,9 +90,9 @@ Puntuación media por tipo de edición:
 | FIBO 2.0 Dev | 5,98 | 5,34 | 5,67 | 5,12 | 5,67 | 4,52 |
 | HunyuanImage-3.0-Instruct | 5,91 | 4,77 | 5,56 | 5,12 | 5,72 | 4,54 |
 
-Casos por tipo: transfer 84 (incluye iluminación), replace foreground 42, replace background 84 (incluye superficies del espacio de trabajo), add 42, remove 42, move 42 (incluye rotaciones).
+Casos por tipo: transfer 84 (incluida iluminación), replace foreground 42, replace background 84 (incluidas superficies del espacio de trabajo), add 42, remove 42, move 42 (incluidas rotaciones).
 
-Generalización en robot real con demostraciones editadas (tasa de éxito ID y OOD en cinco tareas bimanuales):
+### Generalización en robot real con demostraciones editadas
 
 | Tarea | ID, XR-1 | ID, XR-1 + U1 | OOD, XR-1 | OOD, XR-1 + U1 |
 |---|:-:|:-:|:-:|:-:|
@@ -91,51 +100,48 @@ Generalización en robot real con demostraciones editadas (tasa de éxito ID y O
 | Pack Fruit | 66,7% | 100% | 0,0% | 88,9% |
 | Pack Phone | 33,3% | 66,7% | 11,1% | 77,8% |
 | Charge Earbuds | 33,3% | 66,7% | 22,2% | 66,7% |
-| Shelve Book | 100% | 100% | 22,2% | 88,9% |
-| Media | 66,7% | 86,7% | 11,1% | 82,2% |
+| Shelve Book | 100% | 100% | 22,2% | no disponible (dato truncado en la información) |
 
-No se han publicado en la información disponible resultados de benchmarks estándar de texto (MMLU, HumanEval, GSM8K) ni de imagen (FID, CLIP score).
+La tasa de éxito OOD media en cinco tareas bimanuales pasa del 11,1% al 82,2% al post-entrenar XR-1 con demostraciones editadas por U1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 34,1B parámetros, en FP16 los pesos ocupan aproximadamente 68,2 GB, por lo que se requiere al menos esa cifra más memoria para activaciones y KV cache.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, un despliegue en FP16 encajaría en configuraciones multi-GPU de clase A100/H100 de 80 GB o en GPUs con suficiente memoria agregada.
-- Cabe en GPU de consumo: no disponible; en FP16 no cabría en una RTX 4090 de 24 GB, y no se documentan cuantizaciones alternativas.
-- Opciones de despliegue: la model card menciona el código de inferencia, entrenamiento y serving liberado en el repositorio GitHub; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible salvo la aceleración relativa de ScanAR (13,1× por imagen de 512×512 frente a la decodificación autorregresiva estándar).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa de orden de magnitud, un modelo de 34B en precisión de 16 bits requiere del orden de 68 GB solo para pesos, más memoria para activaciones y KV cache; en cuantización de 8 bits, del orden de 34 GB, y en 4 bits, del orden de 17-20 GB. Estas cifras son estimaciones genéricas y no proceden de la model card.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, el modelo no cabe en GPUs de consumo de gama alta individuales en FP16; requeriría GPUs de datacenter (A100 de 80 GB, H100) o configuraciones multi-GPU.
+- ¿Cabe en consumer GPU? No en FP16 con una sola GPU de consumo. Posible en cuantizaciones de 4-8 bits en GPUs con 24 GB o más (por ejemplo, RTX 4090), sujeto a verificación empírica no documentada por el autor.
+- Opciones de despliegue: la model card menciona código de inferencia, entrenamiento y serving, y compatibilidad con text-generation-inference (tag de Hugging Face). No se detalla soporte explícito de vLLM, llama.cpp u Ollama.
+- Latencia y throughput: el autor reporta una aceleración de 13,1× por imagen de 512×512 con decodificación ScanAR frente a la decodificación autorregresiva estándar. No se publican cifras absolutas de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-Comparación con editores de imagen de la misma categoría según los datos del benchmark de edición multivista:
-
-| Modelo | Parámetros | Contexto | Avg. edición (1–10) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Rendimiento en edición multi-vista (media) |
 |---|---|---|---|---|---|
-| Xiaomi-Robotics-U1 | 34,1B | no disponible | 6,56 | Apache 2.0 | Abierto (HF, ModelScope) |
-| Nano Banana 2.1 | no disponible | no disponible | 6,52 | no disponible (cerrado) | Cerrado |
-| GPT-Image-2.5-Sunburst | no disponible | no disponible | 6,35 | no disponible (cerrado) | Cerrado |
-| MiniMax-H3-Image | no disponible | no disponible | 6,12 | no disponible | Abierto |
-| FLUX 3 Image Klein | no disponible | no disponible | 5,57 | no disponible | Abierto |
+| Xiaomi-Robotics-U1 | 34B | no disponible | Apache-2.0 | abierto | 6,56 |
+| Nano Banana 2.1 | no disponible | no disponible | no disponible | cerrado | 6,52 |
+| MiniMax-H3-Image | no disponible | no disponible | no disponible | abierto | 6,12 |
+| FLUX 3 Image Klein | no disponible | no disponible | no disponible | abierto | 5,57 |
 
-No se dispone de datos de parámetros, contexto ni licencia de los modelos comparados en la información proporcionada.
+U1 es el único de los comparados con arquitectura autorregresiva pura y decodificación ScanAR documentada, y el que obtiene la mayor consistencia multi-vista (6,54) y el mayor instruction following (6,75) del conjunto evaluado. Nano Banana 2.1 supera a U1 en preservación del original (6,74 frente a 6,38). Los datos de parámetros, contexto y licencia de los modelos competidores no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados del benchmark de edición provienen de un único juez (Gemini 4 Argon), por lo que las diferencias pequeñas deben interpretarse con cautela, tal como advierte la propia model card.
-- U1 no lidera en preservación del original (OP 6,38 frente a 6,74 de Nano Banana 2.1); su ventaja se concentra en seguimiento de instrucciones y consistencia multivista.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación visual: no cuantificado en la información disponible; al ser un modelo generativo autorregresivo, puede producir contenido no fiel a la escena de entrada.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los términos del repositorio y de los datos de entrenamiento, no detallados.
-- Caveats para producción: no se documentan cuantizaciones ni despliegues probados; el tamaño de 68,2 GB en safetensors exige infraestructura de memoria considerable, y no hay datos publicados de latencia absoluta ni throughput.
+- Las puntuaciones de los benchmarks proceden de un único juez (Gemini 4 Argon) sobre 336 casos; el propio autor advierte que las diferencias pequeñas deben interpretarse con cautela.
+- El modelo está especializado en observaciones multi-vista de robot; su rendimiento fuera de ese dominio (generación general T2I/X2I) no se cuantifica en la información disponible.
+- No se documentan sesgos conocidos, riesgos de alucinación visual ni limitaciones idiomáticas; los idiomas soportados figuran como no disponibles.
+- El tamaño de 34B y los 68,2 GB de pesos implican requisitos de hardware elevados para inferencia en producción.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias de los datos de entrenamiento, no detalladas en la model card.
+- No se especifican los datos de entrenamiento (número de tokens, composición, posible RLHF/DPO), lo que dificulta auditar el modelo.
+- El dato de la tarea Shelve Book en OOD con XR-1 + U1 aparece truncado en la información disponible.
+- La fecha de creación del repositorio (2026-12-01) y los identificadores de modelos comparados en los benchmarks deben contrastarse con las fuentes originales antes de citarlos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-U1-ScanAR
 - Colección en Hugging Face: https://huggingface.co/collections/XiaomiRobotics/xiaomi-robotics-u1
-- GitHub: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1
+- Repositorio GitHub: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1
 - Paper (arXiv 2612.01730): https://arxiv.org/pdf/2612.01730
 - Página del proyecto: https://robotics.xiaomi.com/xiaomi-robotics-u1.html
 - ModelScope: https://modelscope.cn/collections/XiaomiRobotics/Xiaomi-Robotics-U1
-- Licencia: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1/blob/main/LICENSE
+- Licencia en GitHub: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1/blob/main/LICENSE
 - Predecesor Xiaomi-Robotics-U0: https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0
 - Política XR-1: https://github.com/XiaomiRobotics/Xiaomi-Robotics-1

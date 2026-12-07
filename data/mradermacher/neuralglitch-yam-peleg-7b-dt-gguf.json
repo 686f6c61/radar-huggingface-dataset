@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/NeuralGlitch-Yam-Peleg-7B-DT-GGUF",
+  "slug": "mradermacher-neuralglitch-yam-peleg-7b-dt-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/NeuralGlitch-Yam-Peleg-7B-DT-GGUF",
+  "created_at": "2024-12-17T12:49:20.000Z",
+  "updated_at": "2026-12-07T07:41:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "lazymergekit",
+    "yam-peleg/Experiment24-7B",
+    "en",
+    "base_model:Kukedlc/NeuralGlitch-Yam-Peleg-7B-DT",
+    "base_model:quantized:Kukedlc/NeuralGlitch-Yam-Peleg-7B-DT",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 40,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929813504,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "Kukedlc/NeuralGlitch-Yam-Peleg-7B-DT",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

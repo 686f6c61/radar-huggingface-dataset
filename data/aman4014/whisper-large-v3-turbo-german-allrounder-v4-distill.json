@@ -5,7 +5,7 @@
   "author": "aman4014",
   "url": "https://huggingface.co/aman4014/whisper-large-v3-turbo-german-allrounder-v4-distill",
   "created_at": "2026-12-06T18:32:51.000Z",
-  "updated_at": "2026-12-06T18:33:48.000Z",
+  "updated_at": "2026-12-06T22:05:22.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -24,8 +24,8 @@
     "de",
     "en",
     "dataset:aman4014/translated-german-english-asr-distill",
-    "base_model:primeline/whisper-large-v3-turbo-german",
-    "base_model:finetune:primeline/whisper-large-v3-turbo-german",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
     "license:mit",
     "region:us"
   ],
@@ -37,7 +37,7 @@
   "storage_bytes": 3235592561,
   "storage_human": "3.2 GB",
   "context_length": null,
-  "base_model": "primeline/whisper-large-v3-turbo-german",
+  "base_model": "openai/whisper-large-v3-turbo",
   "formats": [
     "safetensors"
   ],

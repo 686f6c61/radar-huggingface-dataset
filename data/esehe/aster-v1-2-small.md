@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Aster-v1.2-small es un modelo de lenguaje en formato ONNX publicado por el usuario esehe en Hugging Face, especializado en japones y distribuido bajo licencia Apache-2.0. El repositorio contiene unicamente pesos en formato ONNX (int8 y fp32) junto con un fichero de vocabulario en TSV codificado en hexadecimal, lo que indica que esta pensado para inferencia en entornos ONNX Runtime mas que para pipelines de transformers convencionales. El tamano del repositorio es de aproximadamente 0,1 GB.
+Aster-v1.2-small es un modelo de lenguaje compacto en formato ONNX, publicado por el usuario esehe en Hugging Face, especializado en japones y distribuido bajo licencia CC-BY-SA-4.0. El repositorio contiene unicamente dos variantes de pesos (int8 de unos 29 MB y fp32 de unos 107 MB) junto con el vocabulario en formato hexadecimal TSV, lo que situa el modelo en la categoria de los modelos muy pequenos, aptos para inferencia en CPU y entornos con recursos limitados.
 
-El modelo se presenta como un derivado por destilacion de zenz-v3.2-small (Apache-2.0), cuyas salidas de conversion se usaron como parte del objetivo de entrenamiento. El punto de partida fue un modelo propio preentrenado llamado shion-v4.2-small, que no es publico. Esto lo situa como un modelo pequeno de proposito general para japones, con enfasis en correccion de texto (el origen zenz esta orientado a conversion kana-kanji), aunque la model card no explicita la tarea exacta.
+El modelo se presenta como un derivado de destilacion: parte de un preentrenamiento propio sobre shion-v4.2-small (no publicado) y utiliza como profesor parcial a zenz-v3.2-small, un modelo japones de la familia zenz de Miwa-Keita, cuyas salidas de conversion se emplean como parte del objetivo de aprendizaje. El corpus de entrenamiento combina FineWeb-2 en japones, Wikipedia y proyectos hermanos, Aozora Bunko, Tatoeba, libros blancos del gobierno japones y una pequena proporcion (alrededor del 1%) de texto sintetico generado con LLM bajo licencia Apache-2.0.
 
-La relevancia practica es limitada pero concreta: se trata de un modelo de muy bajo peso (29 MB en int8) que puede ejecutarse en CPU y en dispositivos con recursos restringidos, lo que lo hace util para tareas de procesamiento de texto japones en local. No se han publicado especificaciones de arquitectura, numero de parametros ni benchmarks en la informacion disponible.
+La relevancia de este modelo reside en su enfoque de despliegue: al entregarse exclusivamente en ONNX con manifiesto y vocabulario separados, esta pensado para integrarse en pipelines de inferencia ligeros, sin dependencia de frameworks de pesos propietarios. No obstante, la informacion publica es muy escasa: no se declaran parametros, contexto, benchmarks ni pipeline de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (solo se indica que deriva de shion-v4.2-small, no publico) |
-| Parametros totales | no disponible (el fichero fp32 ocupa aproximadamente 107 MB) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo transformer de lenguaje, segun el formato de pesos; no confirmado por el autor) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (aproximadamente 29 MB) y fp32 (aproximadamente 107 MB) |
+| Tipos de cuantizacion | int8 y fp32 (variantes publicadas) |
 | Idiomas soportados | japones (ja) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (con fichero manifest JSON y vocabulario en TSV hexadecimal) |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | ONNX (con manifiesto JSON y vocabulario en TSV hexadecimal) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Se sabe que el modelo parte de un preentrenamiento propio denominado shion-v4.2-small, que no es publico, y que se entreno con destilacion usando como profesor zenz-v3.2-small (Apache-2.0) a traves de sus salidas de conversion, empleadas como parte del objetivo de entrenamiento. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se detalla la arquitectura interna en la model card. Por el formato de entrega (ONNX con manifiesto y vocabulario separado) y el tamano de los artefactos (29 MB en int8, 107 MB en fp32), se trata de un modelo de lenguaje de escala muy reducida, probablemente en el rango de decenas de millones de parametros, aunque el autor no confirma la cifra. El pipeline de Hugging Face no esta declarado, lo que impide clasificarlo automaticamente como causal LM o masked LM.
 
-El corpus de entrenamiento declarado incluye FineWeb-2 en japones (ODC-BY 1.0), Wikipedia en japones (CC BY-SA 4.0), Wikibooks y Wiktionary en japones (CC BY-SA 4.0), Wikinews en japones (CC BY 2.5), Aozora Bunko, Tatoeba (CC BY 2.0 FR), libros blancos del gobierno japones (Government Standard Terms of Use 2.0) y aproximadamente un 1 % de texto sintetico generado con LLMs bajo licencia Apache-2.0 via DeepInfra. No se documentan innovaciones tecnicas adicionales como atencion lineal o decodificacion especulativa.
+El entrenamiento combina dos fuentes de senal: por un lado, un preentrenamiento propio sobre shion-v4.2-small (modelo no publicado) como inicializacion; por otro, destilacion parcial desde zenz-v3.2-small, cuyas salidas de conversion se usan como parte del objetivo. El corpus incluye FineWeb-2 japones (ODC-BY 1.0), Wikipedia, Wikibooks, Wiktionary y Wikinews en japones, Aozora Bunko, Tatoeba, libros blancos gubernamentales y aproximadamente un 1% de texto sintetico generado con LLM Apache-2.0 via DeepInfra. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion y procesamiento de texto en japones, segun el unico idioma declarado en la model card.
-- Conversión de texto de entrada/salida, dado que el profesor de destilacion (zenz-v3.2-small) esta orientado a conversion kana-kanji; la model card no confirma explicitamente esta capacidad.
-- Inferencia via ONNX Runtime en CPU, gracias a los formatos int8 y fp32 publicados.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue mas alla del japones.
-- No se documenta modo thinking, vision ni audio.
+- Generacion de texto en japones: el unico idioma declarado es ja, por lo que el uso fuera de ese idioma no esta soportado ni validado.
+- Correccion y conversion de texto japones: la referencia a zenz-v3.2-small como profesor de destilacion sugiere que el modelo puede haberse orientado a tareas de conversion de kana a kanji o normalizacion ortografica, aunque el autor no lo confirma explicitamente.
+- Inferencia ligera en CPU: el formato ONNX y el tamano reducido permiten ejecucion sin GPU.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; solo japones.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Correccion y normalizacion de texto japones en local: el modelo, con 29 MB en int8, puede integrarse en aplicaciones de escritorio o moviles que necesiten procesar texto japones sin conexion a servicios en la nube.
-- Preprocesamiento de corpus japoneses: util para tareas de limpieza o conversion de texto en pipelines de NLP que requieran un modelo ligero ejecutable en CPU.
-- Prototipado rapido en entornos ONNX: al publicarse pesos ONNX con manifest, se puede desplegar con ONNX Runtime sin necesidad de convertir desde safetensors ni instalar transformers.
-- Aplicaciones embebidas con restricciones de memoria: el fichero int8 de aproximadamente 29 MB cabe en dispositivos con RAM muy limitada, lo que permite inferencia en Raspberry Pi o similares.
-- Experimentacion academica con destilacion: al documentarse el profesor (zenz-v3.2-small) y el corpus, sirve como referencia para estudiar destilacion en japones con modelos pequenos.
-- Filtrado o clasificacion ligera de texto japones: para tareas de baja complejidad donde no se justifica un modelo grande, el coste computacional es minimo.
+- Normalizacion ortografica de texto japones en pipelines de preprocesamiento: el modelo, por su herencia de destilacion desde zenz-v3.2-small, puede emplearse para convertir o corregir texto kana-kanji antes de alimentar un modelo mayor, reduciendo coste frente a usar un LLM grande para esa tarea.
+- Correccion de subtitulos o transcripciones en japones: dado su tamano, puede ejecutarse en el mismo servidor que el sistema de ASR para limpiar la salida sin anadir latencia significativa.
+- Preprocesamiento en buscadores y sistemas de recuperacion en japones: normalizar consultas y documentos antes de la indexacion, aprovechando la inferencia en CPU y el bajo consumo de memoria.
+- Filtrado y etiquetado de corpus japoneses: clasificar o limpiar grandes volumenes de texto (por ejemplo, FineWeb-2 japones) en entornos sin GPU, donde un modelo de 29 MB int8 permite procesar millones de documentos.
+- Prototipado y educacion: servir como modelo de referencia para experimentar con inferencia ONNX en japones sin necesidad de infraestructura dedicada.
+- Componente en aplicaciones embebidas o de borde: integracion en dispositivos con recursos limitados donde no cabe un modelo de varios GB, siempre que la tarea sea de alcance acotado y en japones.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El fichero int8 ocupa aproximadamente 29 MB y el fp32 aproximadamente 107 MB, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no disponible. El formato ONNX permite ejecucion en CPU y en GPU mediante ONNX Runtime, pero no se especifican GPUs probadas.
-- Cabe en GPU consumer: si, con cualquier GPU consumer moderna, dado el tamano del fichero; tambien cabe en CPU.
-- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: inferior a 1 GB en la variante int8 (29 MB de pesos) y alrededor de 0,2 GB en fp32 (107 MB), sin contar overhead del runtime.
+- GPU recomendadas: no se requiere GPU; cualquier GPU consumer (incluso integradas) puede ejecutarlo, pero el modelo esta disenado para CPU.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos unos cientos de MB libres, y en CPU sin problemas.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), con soporte para carga del manifiesto y vocabulario incluidos; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; al tratarse de un modelo de decenas de MB, se espera latencia muy baja en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Aster-v1.2-small | no disponible (aprox. 107 MB en fp32) | no disponible | Apache-2.0 | ONNX | Destilado de zenz-v3.2-small, solo japones |
-| zenz-v3.2-small | no disponible | no disponible | Apache-2.0 | GGUF | Profesor de destilacion, orientado a conversion kana-kanji |
-| shion-v4.2-small | no disponible | no disponible | no disponible (no publico) | no disponible | Modelo base de preentrenamiento, no publicado |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Aster-v1.2-small | no disponible | no disponible | ja | CC-BY-SA-4.0 | ONNX (int8/fp32) | Hugging Face, 60 descargas |
+| zenz-v3.2-small (profesor de destilacion) | no disponible en esta ficha | no disponible | ja | CC-BY-SA-4.0 | GGUF | Hugging Face (Miwa-Keita) |
+| shion-v4.2-small (inicializacion) | no disponible | no disponible | ja | no disponible (privado) | no disponible | No publicado |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparados en la informacion proporcionada.
+La comparacion cuantitativa no es posible con los datos disponibles; la unica referencia solida es que Aster-v1.2-small se destila parcialmente de zenz-v3.2-small y se inicializa desde shion-v4.2-small.
 
 ## Limitaciones y advertencias
 
-- Solo soporta japones; no se declara ningun otro idioma.
-- No se publican especificaciones de arquitectura, parametros ni contexto, lo que dificulta evaluar su idoneidad para tareas concretas.
-- No hay benchmarks publicados, por lo que no se puede comparar su calidad con alternativas.
-- El modelo base de preentrenamiento (shion-v4.2-small) no es publico, lo que limita la reproducibilidad.
-- El uso de texto sintetico (aproximadamente un 1 % del corpus) y de salidas de otro modelo como objetivo de destilacion puede introducir sesgos heredados del profesor.
-- Riesgo de alucinacion no cuantificado; al ser un modelo pequeno, es esperable una fiabilidad limitada en tareas complejas.
-- Aunque la licencia es Apache-2.0, los corpus de entrenamiento tienen licencias variadas (CC BY-SA, ODC-BY, etc.) que pueden imponer obligaciones de atribucion o compartir-igual en obras derivadas; conviene revisar la compatibilidad antes de uso comercial.
-- El repositorio tiene muy pocas descargas (13) y ningun like, lo que sugiere escasa validacion por parte de la comunidad.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines agenticos.
+- Sesgos conocidos: no documentados por el autor; al entrenarse sobre corpus web y wikis japonesas, es probable que herede sesgos presentes en esas fuentes.
+- Riesgo de alucinacion: no evaluado; en un modelo de este tamano el riesgo de generar contenido incorrecto con apariencia de veracidad es alto, especialmente fuera de tareas de normalizacion.
+- Limitaciones de contexto e idioma: solo japones declarado; la longitud de contexto no se especifica, lo que impide garantizar el manejo de entradas largas.
+- Restricciones de licencia: CC-BY-SA-4.0 exige atribucion y compartir bajo la misma licencia las obras derivadas; es necesario revisar las implicaciones para uso comercial y para la combinacion con otros componentes.
+- Caveats para produccion: no hay pipeline declarado, ni benchmarks, ni documentacion de arquitectura; el modelo tiene 0 likes y 60 descargas, lo que indica escasa validacion por la comunidad. Ademas, parte del entrenamiento usa salidas de otro modelo (zenz-v3.2-small) y texto sintetico, lo que puede introducir artefactos de destilacion. La fecha de creacion del repositorio (2026) y la falta de versionado de la model card limitan la trazabilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/esehe/Aster-v1.2-small
-- Modelo profesor (zenz-v3.2-small): https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf
+- Modelo en Hugging Face: https://huggingface.co/esehe/Aster-v1.2-small
+- Profesor de destilacion (zenz-v3.2-small, GGUF): https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Aozora Bunko: https://www.aozora.gr.jp/
 - Tatoeba: https://tatoeba.org/

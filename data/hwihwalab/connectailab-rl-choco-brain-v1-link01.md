@@ -2,106 +2,95 @@
 
 ## Resumen
 
-connectailab-rl-CHOCO-BRAIN-v1-link01 es un adaptador LoRA (PEFT) entrenado mediante aprendizaje por refuerzo (PPO) sobre el modelo base Qwen/Qwen3.5-0.8B. Lo desarrolla Hwihwa Lab en colaboración con CONNECT AI LAB y está orientado a robótica encarnada (physical AI), concretamente a la evitación dinámica de obstáculos y la navegación autónoma del robot humanoide bípedo LINK-01. El modelo se presenta como una "corteza de razonamiento espacial" que consume telemetría sensorimotora de 21 dimensiones y emite comandos discretos de locomoción.
+connectailab-rl-CHOCO-BRAIN-v1-link01 es un adaptador LoRA (PEFT) publicado por Hwihwa Lab sobre el modelo base Qwen/Qwen3.5-0.8B. Se presenta como una "corteza de razonamiento espacial encarnado" para el robot humanoide bípedo LINK-01, orientada a la evitación dinámica de obstáculos y a la navegación sensorimotora mediante telemetría Lidar de 21 dimensiones. El modelo no es un LLM conversacional al uso, sino un adaptador de política de decisión que transforma observaciones espaciales en comandos discretos de locomoción.
 
-El problema que aborda es la latencia y la fiabilidad en la toma de decisiones de navegación en tiempo real: según la model card, convierte ventanas sensoriales de 0,5 segundos en 5 comandos de marcha discretos en 50 ms, con "cero alucinación" declarada por el autor. Se apoya en el protocolo espacial JEV (Judgment-Evaluation-Verification) y en el simulador CONNECT AI WORLD, con etiquetas que apuntan a sim-to-real y MuJoCo.
+La propuesta técnica se articula en torno al protocolo JEV (Judgment-Evaluation-Verification) y a un ajuste fino con aprendizaje por refuerzo (PPO) sobre un conjunto destilado de 2.530 preguntas (1.770 de entrenamiento) derivadas de decisiones de marcha reales. El autor declara una latencia de inferencia de 50 ms para convertir ventanas sensoriales de 0,5 s en cinco comandos discretos de marcha, con una trayectoria media de recorrido de 25 s en un circuito de slalom con cinco obstáculos y 3,4 m de longitud.
 
-Es relevante por su enfoque poco habitual: aplicar un modelo de lenguaje pequeño (0,8B) como política de decisión encarnada en lugar de una red neuronal específica de control, empaquetado como adaptador LoRA de ~0,1 GB y con vocación de despliegue en dispositivo (edge-ai). La información pública disponible es escasa y procede casi exclusivamente de la model card del autor.
+Su relevancia actual reside en la creciente línea de trabajo que reutiliza modelos de lenguaje pequeños como cabezas de política para robótica encarnada en el borde (edge AI), combinando un backbone de 0,8 mil millones de parámetros con un adaptador de bajo rango. La licencia Apache-2.0 y el tamaño del repositorio (0,1 GB) facilitan su experimentación local, aunque la documentación disponible es fundamentalmente descriptiva y no incluye resultados cuantitativos de benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-0.8B) con adaptador LoRA/PEFT entrenado por RL (PPO) |
-| Parametros totales | 0,8B en el modelo base; el adaptador LoRA no declara recuento propio (no disponible) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) con adaptador LoRA/PEFT |
+| Parametros totales | 0,8 mil millones (modelo base); adaptador LoRA de rango bajo, número exacto no disponible |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio distribuye safetensors del adaptador; no se documentan GGUF ni cuantizaciones) |
-| Idiomas soportados | Ingles (en) y coreano (ko) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en), coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros. El adaptador se entrena con aprendizaje por refuerzo profundo, específicamente PPO, sobre un conjunto de 2.530 preguntas (1.770 de entrenamiento) destiladas de decisiones de marcha continuas en el simulador CONNECT AI WORLD. La observación de entrada es un vector de 21 dimensiones que combina el vector objetivo, 11 rayos de proximidad LiDAR, velocidad 2D y 5 elecciones de marcha históricas; la salida son comandos discretos de locomoción.
+El adaptador se monta sobre Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros. La contribución propia es un módulo LoRA entrenado con PEFT que especializa el backbone para una tarea de política sensorimotora: la entrada es una observación de 21 dimensiones que combina un vector objetivo, once rayos de proximidad Lidar, velocidad bidimensional y cinco elecciones históricas de marcha. La salida son comandos discretos de locomoción (el autor menciona cinco comandos de gait en una ventana de 0,5 s).
 
-La innovación declarada es el protocolo espacial JEV (Judgment-Evaluation-Verification), que estructura la decisión en fases de juicio, evaluación y verificación, y la conversión de una ventana sensorial de 0,5 s en 5 comandos de marcha en 50 ms. El escenario de evaluación descrito es un laberinto de slalom con 5 obstáculos (`#8a790033`) en un recorrido de 3,4 m, con una travesía media de 25,0 s y 1.770 decisiones continuas. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base, la composición completa del dataset ni si hubo fases adicionales de RLHF o DPO.
+El entrenamiento combina ajuste supervisado (SFT) sobre un conjunto destilado de 1.770 decisiones de marcha reales y aprendizaje por refuerzo con PPO, enmarcado en el protocolo JEV (Judgment-Evaluation-Verification) y en un pipeline de sim-a-real apoyado en el simulador CONNECT AI WORLD y, según las etiquetas, MuJoCo. El autor declara que el modelo opera con "cero alucinación" en la tarea de evitación de obstáculos, afirmación que debe interpretarse como una propiedad del espacio de salida discreto y acotado, no como una garantía formal. No se especifican el número de tokens de entrenamiento del backbone, la composición del dataset lingüístico ni detalles del proceso de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Toma de decisiones de locomoción discreta para robot humanoide bípedo a partir de telemetría sensorial.
-- Evitación dinámica de obstáculos en entornos con múltiples barreras agrupadas (5 obstáculos en el escenario de referencia).
-- Navegación autónoma y planificación de trayectoria hacia un objetivo ("target plant").
-- Razonamiento espacial sobre vectores objetivo, proximidad LiDAR y velocidad.
-- Procesamiento de telemetría multimodal de 21 dimensiones (objetivo, 11 rayos LiDAR, velocidad 2D, historial de marcha).
-- Salida de comandos de marcha en formato discreto (5 comandos por ventana sensorial).
-- Operación de baja latencia declarada: 50 ms por ciclo de decisión.
-- Soporte de idiomas inglés y coreano en el modelo base.
-- Orientación a despliegue en dispositivo (edge-ai) y transferencia sim-to-real.
+- Generación de comandos discretos de locomoción (gating de marcha) a partir de telemetría sensorimotora de 21 dimensiones.
+- Evitación dinámica de obstáculos en circuitos con múltiples barreras agrupadas (evaluado en un slalom de cinco obstáculos).
+- Navegación autónoma y planificación de trayectoria a nivel de política reactiva de baja latencia.
+- Razonamiento espacial sobre proximidad Lidar (once rayos) y vector objetivo.
+- Integración de memoria corta de decisiones previas (cinco elecciones históricas de marcha) para mantener coherencia de gait.
+- Soporte de despliegue en el borde (on-device, edge AI) por su tamaño reducido.
+- Capacidades multilingües limitadas a inglés y coreano, heredadas del modelo base y sin función aparente en la tarea robótica.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en el sentido de agentes LLM.
 
 ## Casos de uso
 
-- Navegación de humanoides en almacenes: el modelo recibe la posición del objetivo y los 11 rayos LiDAR para emitir comandos de marcha que esquivan estanterías y operarios en movimiento, con ciclos de 50 ms compatibles con el bucle de control del robot.
-- Evitación de obstáculos en robots de reparto: usar el adaptador como política de decisión sobre Qwen3.5-0.8B para transitar aceras con peatones y mobiliario urbano, aprovechando el entrenamiento específico en slalom con obstáculos agrupados.
-- Investigación en sim-to-real: entrenar y validar la política en el simulador CONNECT AI WORLD (con soporte MuJoCo) y transferir el adaptador a un robot físico LINK-01 para estudiar la brecha de simulación a realidad.
-- Prototipado de agentes encarnados en laboratorio: integrar el adaptador en un pipeline PEFT para experimentar con políticas basadas en LLM frente a redes de control clásicas en tareas de navegación.
-- Robótica educativa y demos: desplegar el adaptador en el espacio 3D Neuro-Robo-Studio para visualizar decisiones de navegación y explicar el protocolo JEV en docencia o divulgación.
-- Despliegue en edge: ejecutar el modelo base de 0,8B más el adaptador LoRA en hardware embebido del robot, dado el tamaño reducido del adaptador (~0,1 GB) y la orientación declarada a on-device.
-- Evaluación comparativa de políticas de RL: usar el adaptador como referencia de política PPO entrenada sobre un LLM pequeño en experimentos de navegación con LiDAR y comandos discretos.
+- Evitación de obstáculos en humanoides bípedos: el adaptador convierte once rayos Lidar y la velocidad actual en un comando de marcha cada 50 ms, adecuado para bucles de control reactivo en pasillos con obstáculos móviles.
+- Gating de locomoción de baja latencia: al sustituir un planificador clásico por una política neuronal de 0,8B parámetros, se puede ejecutar en la computadora de a bordo del robot y reducir la dependencia de un enlace de red.
+- Navegación en almacenes y entornos industriales: la ventana de observación de 0,5 s y el historial de cinco decisiones permiten gestionar pasillos estrechos con barreras agrupadas, como el slalom de 3,4 m descrito.
+- Investigación en sim-a-real: el adaptador sirve como punto de partida para experimentos de transferencia desde CONNECT AI WORLD o MuJoCo a un robot físico, gracias a la licencia Apache-2.0 y al reducido tamaño del repositorio.
+- Robots cuadrúpedos y plataformas legged: aunque el modelo se presenta para LINK-01, la interfaz de 21 dimensiones es reutilizable en otras plataformas con Lidar y odometría similares, previo reentrenamiento del adaptador.
+- Docencia y prototipado de políticas encarnadas: un equipo puede cargar el adaptador PEFT sobre Qwen3.5-0.8B en una GPU de consumo y reproducir el pipeline de decisión sin infraestructura de entrenamiento a gran escala.
+- Teleoperación asistida: el modelo puede generar comandos candidatos de marcha que un operador supervise, actuando como capa de seguridad reactiva ante obstáculos no previstos.
 
 ## Benchmarks y rendimiento
 
-La model card no presenta resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Los únicos datos de rendimiento declarados son métricas del escenario de simulación:
-
-| Metrica | Valor declarado |
-|---|---|
-| Escenario de evaluacion | Laberinto slalom con 5 obstaculos (`#8a790033`), recorrido de 3,4 m |
-| Preguntas totales / entrenamiento | 2.530 / 1.770 |
-| Latencia de inferencia | 0,05 s (50 ms) por ciclo |
-| Ventana sensorial | 0,5 s convertida en 5 comandos de marcha |
-| Travesia media del recorrido | 25,0 s |
-| Dimension de observacion | 21 (objetivo, 11 rayos LiDAR, velocidad 2D, 5 elecciones historicas) |
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas descriptivas de la tarea propia: latencia de inferencia de 0,05 s (50 ms), ventana sensorial de 0,5 s, cinco comandos discretos por ventana, 2.530 preguntas totales (1.770 de entrenamiento), recorrido medio de 25,0 s y un circuito de slalom de 3,4 m con cinco obstáculos. No se proporcionan valores de MMLU, HumanEval, GSM8K ni de éxito en la tarea comparables con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo base (0,8B) y un adaptador LoRA de ~0,1 GB, la inferencia en FP16 requeriría del orden de 2 GB, y en cuantización de 4 bits podría situarse por debajo de 1 GB, aunque el autor no publica cifras.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cualquier GPU consumer moderna podría alojar el modelo base, pero no hay recomendaciones del autor.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño de 0,8B, aunque no se confirma en la documentación.
-- Opciones de despliegue: la librería declarada es PEFT; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: latencia declarada de 50 ms por ciclo de decisión en el escenario de simulación; no se publica throughput.
+- VRAM estimada para inferencia: el backbone de 0,8B parámetros ocupa aproximadamente 1,6 GB en FP16 y alrededor de 0,5-0,9 GB en cuantizaciones de 4-8 bits, a lo que se suma el adaptador LoRA (repositorio de 0,1 GB). Cifras orientativas, no publicadas por el autor.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas. Para despliegue en el borde se puede considerar Jetson Orin.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer recientes, dado el tamaño del backbone.
+- Opciones de despliegue: PEFT sobre transformers; llama.cpp u Ollama si se convierte el modelo fusionado a GGUF; vLLM o TGI para servir el backbone con el adaptador. El adaptador requiere cargar primero Qwen3.5-0.8B.
+- Latencia y throughput: el autor declara 50 ms por inferencia en el escenario de control descrito. No se especifican throughput agregado ni latencia en hardware concreto.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un adaptador LoRA de RL para robótica encarnada sobre un modelo base concreto, una categoría con pocos equivalentes públicos documentados.
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| connectailab-rl-CHOCO-BRAIN-v1-link01 | 0,8B (base) + LoRA | No disponible | RL (PPO) para navegacion de humanoide | Apache-2.0 | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| connectailab-rl-CHOCO-BRAIN-v1-link01 | 0,8B (base) + LoRA | No disponible | Política de navegación y evitación de obstáculos | Apache-2.0 | Hugging Face (63 descargas) |
+| Qwen/Qwen3.5-0.8B | 0,8B | No disponible | LLM generalista | No disponible en la información | Hugging Face |
+| connectailab-rl-CHOCO-BRAIN_GUARD-v1 | No disponible | No disponible | Corteza ejecutiva del mismo ecosistema | No disponible en la información | Hugging Face |
+| neuro-robo-connectome | No disponible | No disponible | Modelo fundacional del ecosistema Hwihwa Lab | No disponible en la información | Hugging Face |
+
+No se dispone de datos de rendimiento comparables entre estas alternativas; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La información pública es muy escasa: no se documentan contexto, cuantizaciones, dataset completo ni metodología de evaluación detallada.
-- Las afirmaciones de "cero alucinación" y de latencia de 50 ms proceden del autor y no están respaldadas por una evaluación independiente publicada.
-- El modelo está entrenado para un escenario concreto (laberinto slalom de 5 obstáculos en un simulador propio); su generalización a entornos reales no está demostrada en la información disponible.
-- Riesgo de sobreajuste al simulador y a la configuración sensorial de 21 dimensiones del robot LINK-01; el uso con otra disposición de sensores requeriría reentrenamiento.
-- Solo se declaran inglés y coreano como idiomas; no hay evidencia de capacidades multilingües amplias.
-- Al ser un adaptador PEFT, requiere el modelo base Qwen3.5-0.8B para funcionar; no es un modelo autónomo.
-- No se documentan sesgos, pero al ser una política de control entrenada en un entorno sintético, puede heredar sesgos del simulador y del dataset de decisiones.
-- La licencia Apache-2.0 permite uso comercial, pero la idoneidad para producción en robótica física no está avalada por datos de seguridad o certificación.
-- El repositorio tiene muy poca tracción (16 descargas, 0 likes) y fue creado en octubre de 2026, por lo que la madurez y el soporte de la comunidad son limitados.
+- La model card es fundamentalmente promocional y no incluye resultados de evaluación independientes; las afirmaciones de "cero alucinación" y latencia de 50 ms no están respaldadas por datos públicos verificables.
+- El adaptador está especializado en una tarea muy concreta (evitación de obstáculos con telemetría de 21 dimensiones) y no debe esperarse un comportamiento de LLM generalista tras cargarlo.
+- La interfaz de observación de 21 dimensiones está calibrada para LINK-01 y el simulador CONNECT AI WORLD; su transferencia a otras plataformas requiere reentrenamiento y validación.
+- Riesgo de sobreajuste al circuito de evaluación (slalom de cinco obstáculos, 3,4 m); no se documenta validación en entornos diversos.
+- El rendimiento en el mundo real (sim-a-real) no está cuantificado; pueden aparecer fallos por diferencias de dinámica, ruido de sensores o latencias de actuadores.
+- Idiomas limitados a inglés y coreano; la documentación principal está en inglés y la versión coreana en un README separado.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, la ausencia de garantías y de evaluación externa desaconseja su despliegue en producción sin una validación propia exhaustiva.
+- El número de descargas (63) y de likes (0) sugiere una adopción muy limitada y escasa revisión por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN-v1-link01
-- Manual en coreano: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN-v1-link01/blob/main/README_KR.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Demo 3D en Spaces: https://huggingface.co/spaces/hwihwalab/neuro-robo-studio
-- Modelo fundacional Connectome: https://huggingface.co/hwihwalab/neuro-robo-connectome
-- Corteza prefrontal CHOCO-BRAIN GUARD: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1
-- Repositorio GitHub: https://github.com/Hwihwa-Lab/connectailab-rl-CHOCO-BRAIN-v1-link01
-- Simulador CONNECT AI WORLD: https://www.ezerai.xyz/robot-lab/world/
-- Organización en Hugging Face: https://huggingface.co/hwihwalab
+- README en coreano: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN-v1-link01/blob/main/README_KR.md
 - Licencia: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN-v1-link01/blob/main/LICENSE
+- Repositorio GitHub: https://github.com/Hwihwa-Lab/connectailab-rl-CHOCO-BRAIN-v1-link01
+- Laboratorio: https://huggingface.co/hwihwalab
+- Demo 3D en Spaces: https://huggingface.co/spaces/hwihwalab/neuro-robo-studio
+- Modelo fundacional del ecosistema: https://huggingface.co/hwihwalab/neuro-robo-connectome
+- Corteza ejecutiva CHOCO-BRAIN GUARD: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1
+- Simulador CONNECT AI WORLD: https://www.ezerai.xyz/robot-lab/world/

@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ngqtrung/video-hopchain-8b · Hugging Face",
-      "url": "https://huggingface.co/ngqtrung/video-hopchain-8b",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Video HopChain - a ngqtrung Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/ngqtrung/video-hopchain",
-      "snippet": "Multi-hop video questions for RLVR, and the 8B model trained on them with Second-Wave Exploration."
-    },
-    {
-      "title": "GitHub - ngquangtrung57/video-hopchain: Video-HopChain: Multi-Hop ...",
-      "url": "https://github.com/ngquangtrung57/video-hopchain",
-      "snippet": "Get the data and the model ... That gives videohopchain_ {train,val}.parquet (22,550 and 1,000 rows) and videos/<source>/<id>.mp4, which is the path the parquet rows already point at. The trained checkpoint is ngqtrung/video-hopchain-8b. You only need pipeline/ if you want to build a corpus of your own."
-    },
-    {
-      "title": "Video-HopChain: Multi-Hop Questions and Confidence-Gated Explorationfor ...",
-      "url": "https://arxiv.org/html/2609.25773v1",
-      "snippet": "We therefore design the training data so that the model must look at the video, and look at it several times, before it answers. HopChain addresses this weakness on images with multi-hop data synthesis."
-    },
-    {
-      "title": "Video-HopChain: Multi-Hop Questions and Confidence-Gated Exploration ...",
-      "url": "https://www.aimodels.fyi/papers/arxiv/video-hopchain-multi-hop-questions-confidence-gated",
-      "snippet": "The dataset adapts the multi-hop idea from HopChain to video, where evidence is distributed across time. Every question includes at least one hop involving two moments, and selector questions use an earlier answer to choose which later moment to inspect. This structure makes a single-frame shortcut insufficient for many examples. The dataset adapts the idea from HopChain multi-hop synthesis to ..."
-    }
-  ]
+  "sources": []
 }

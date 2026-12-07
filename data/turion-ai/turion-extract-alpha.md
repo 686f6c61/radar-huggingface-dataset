@@ -2,115 +2,113 @@
 
 ## Resumen
 
-Turion Extract alpha es un modelo de extraccion de datos en una sola pasada desarrollado por Turion AI, entrenado sobre su propia plataforma de entrenamiento de modelos. A diferencia de un LLM generativo convencional, no genera texto libre: recibe un documento y un mapa de campos tipados, y devuelve un unico valor tipado (o `null`) por campo en una sola pasada hacia adelante. Resuelve el problema de la extraccion estructurada fiable y rapida de documentos, evitando los problemas tipicos de la generacion libre como salidas malformadas o alucinaciones.
+Turion Extract alpha es un adaptador LoRA con cabezas de extracción ligera sobre el modelo base google/gemma-4-12B-it, desarrollado por Turion AI. Su propósito no es generar texto, sino resolver una tarea muy concreta: dada una lista de campos tipados y un documento, devolver un valor tipado (o `null`) por campo en un único pase directo (forward pass). Esto lo aleja del paradigma de los LLM generativos y lo acerca a un motor de extracción estructurada de baja latencia.
 
-Tecnicamente, es un adaptador LoRA (r32, alpha 64) mas cabeceras de extraccion ligeras sobre el modelo base google/gemma-4-12B-it, publicado en formato safetensors con la libreria PEFT. En el benchmark SystemOne Extract Index 0.1 obtiene una puntuacion de 75,30, con tiempos de respuesta medianos de 67 ms por peticion sobre una GPU NVIDIA RTX PRO 6000 en BF16. Es una version alpha temprana, con 26 descargas en el momento de redactar esta ficha, orientada a desarrolladores que necesitan extraccion tipada de alta precision sobre documentos de texto.
+El modelo sigue el formato de petición del SystemOne Extract Index, con especificaciones de campo compatibles con Clairic de Cloudflare. Se distribuye como adaptador PEFT (no como pesos completos), con un tamaño de repositorio de 0,7 GB y licencia Apache 2.0. La versión alpha obtuvo 75,30 puntos en el índice de referencia, con una latencia mediana de 67 ms por petición en una única GPU RTX PRO 6000 Blackwell en BF16.
+
+Su relevancia actual reside en que ofrece una alternativa determinista y de coste controlado a los pipelines de extracción basados en LLM generativos: cero tokens de salida, valores construidos por código a partir de punteros y cabezas especializadas, y una API alojada a 0,05 USD por millón de tokens de entrada. Es una versión temprana, con solapamiento conocido entre datos de entrenamiento y de evaluación que el autor documenta explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA + cabeceras de extraccion (punteros, modos, seleccion) sobre google/gemma-4-12B-it |
-| Parametros totales | no disponible (base de 12B segun el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens por peticion |
-| Tipos de cuantizacion | BF16 (hardware de evaluacion); no disponible otras |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT, tamano del repo 0,7 GB) |
+| Arquitectura | LoRA (r32, alpha 64) sobre google/gemma-4-12B-it, con cabezas de extracción (modo, punteros start/end, signo numérico, conteo, selección de fechas, diferencia de fechas, etiquetas de lista) |
+| Parametros totales | no disponible (adaptador LoRA sobre base de 12B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (condicionada por el contexto del modelo base) |
+| Tipos de cuantizacion | no disponible (entrenado y evaluado en BF16) |
+| Idiomas soportados | no disponible (datos de entrenamiento en inglés: SQuAD, DROP, TAT-QA, CUAD, CORD, Few-NERD; 27 locales en documentos sintéticos) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un adaptador LoRA (rango 32, alpha 64) aplicado a todas las capas lineales del modelo de lenguaje base google/gemma-4-12B-it, junto con cabeceras de extraccion propias entrenadas con tasa de aprendizaje mayor (1e-3 frente a 1e-4 del LoRA). El diseno del prompt situa la lista de campos antes del documento, de modo que cada token del documento se procesa conociendo los campos solicitados, y anade una linea de consulta por campo despues del documento.
+La arquitectura es un adaptador LoRA de rango 32 y alpha 64 aplicado a todas las capas lineales del modelo lingüístico Gemma 4 de 12B, más un conjunto de cabezas ligeras que operan sobre los estados ocultos finales. La disposición de la entrada es deliberada: primero la lista de campos, después el documento y finalmente una línea de consulta por campo, de modo que cada token del documento se procesa conociendo los campos solicitados. Las cabezas predicen un modo por campo (null, span, suma, conteo, selección, diferencia o lista), punteros de inicio y fin para texto, un signo por cada número detectado por un parser (para sumas y diferencias exactas), un conteo, una selección entre fechas y horas detectadas (incluyendo ambas lecturas de formatos ambiguos y fechas relativas contra `reference_date`), una diferencia entre dos fechas para duraciones y etiquetas begin/inside para listas. Los valores finales se construyen con código plano a partir de lo que señalan las cabezas, lo que garantiza respuestas bien formadas.
 
-Las cabeceras operan sobre los ultimos estados ocultos e incluyen: un modo por campo (null, span, sum, count, pick, difference, list) que produce `p_null`; punteros de inicio/fin sobre el documento para texto; un cabezal de signo sobre los numeros detectados por un parser, lo que permite sumas y restas exactas; un cabezal de seleccion sobre fechas y horas parseadas (incluyendo ambas lecturas de fechas ambiguas y fechas relativas respecto a `reference_date`); diferencias entre dos fechas para duraciones; y etiquetas begin/inside para listas. Los valores se construyen mediante codigo determinista a partir de lo que apuntan las cabeceras, garantizando respuestas bien formadas. La funcion de perdida es el logaritmo negativo de la probabilidad total de todas las derivaciones que producen el valor gold.
-
-El entrenamiento consto de 299 pasos de unos 65.000 tokens cada uno (una pasada sobre 39.104 documentos, 19,5M de tokens) y tomo 3 horas y 22 minutos en una sola RTX PRO 6000 como trabajo de la plataforma Turion AI. Los datos de entrenamiento usan solo splits de entrenamiento de SQuAD 2.0, DROP, TAT-QA, CUAD, CORD v2 y Few-NERD, mas 15.000 documentos de negocio sinteticos generados internamente (32 tipos, 27 localizaciones, etiquetas exactas). No se menciona RLHF ni DPO.
+El entrenamiento consistió en 299 pasos de aproximadamente 65.000 tokens, una pasada sobre 39.104 documentos (19,5 millones de tokens), con tasas de aprendizaje de 1e-4 para LoRA y 1e-3 para las cabezas, durante 3 horas y 22 minutos en una RTX PRO 6000. La función de pérdida es el negativo del logaritmo de la probabilidad total de todas las derivaciones que producen el valor de referencia. Los datos provienen de los splits de entrenamiento de SQuAD 2.0, DROP, TAT-QA, CUAD, CORD v2 y Few-NERD, más 15.000 documentos de negocio sintéticos de 32 tipos y 27 locales generados por Turion AI. No se menciona RLHF ni DPO; el entrenamiento es supervisado sobre objetivos de extracción.
 
 ## Capacidades
 
-- Extraccion tipada de un solo valor por campo a partir de documentos de texto, en una unica pasada hacia adelante
-- Tipos de campo soportados: texto (span), numero (con decimales), sumas y diferencias de hasta 3 numeros del texto, conteos, fechas y horas (incluyendo fechas relativas y ambiguedades de formato), duraciones entre dos fechas, y listas de valores
-- Deteccion de ausencia de valor con probabilidad `p_null` (precision 91,4%, recall 94,1%)
-- Respuestas siempre bien formadas: los valores se construyen por codigo a partir de punteros, no por generacion libre
-- Devolucion de spans (posiciones de inicio y fin) para cada valor extraido, lo que permite trazabilidad
-- No genera texto libre, no soporta tool calling ni razonamiento multi-paso: es un modelo especializado en extraccion
-- Entrada solo de texto; sin soporte de imagenes en esta version
+- Extracción estructurada de campos tipados (texto, número, fecha, lista) desde un documento en un único pase directo.
+- Detección de valores ausentes con probabilidad de nulo (`p_null`), con precisión del 91,4% y recall del 94,1% en el índice.
+- Aritmética exacta sobre números del documento: sumas y diferencias de hasta tres números mediante cabezas de signo y conteo.
+- Resolución de fechas y horas, incluyendo formatos ambiguos (ambas lecturas de `03/10/2026`) y fechas relativas contra una fecha de referencia.
+- Cálculo de duraciones como diferencia entre dos fechas u horas.
+- Extracción de listas de entidades (por ejemplo, contactos) mediante etiquetado begin/inside.
+- Soporte de instrucciones por campo para desambiguar la semántica de la extracción.
+- No genera texto libre: los tokens de salida son siempre cero.
+- No se documenta soporte de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Procesamiento automatizado de facturas: extraccion de numero de factura, total con decimales, numeros de orden de compra y contactos, con calculo exacto de sumas de importes (por ejemplo, subtotal mas envio) gracias al cabezal de signo sobre numeros parseados
-- Analisis de contratos legales: el entrenamiento con CUAD permite extraer clausulas y valores tipados de contratos, con spans que permiten verificar la fuente de cada dato extraido
-- Digitalizacion de recibos: entrenado con CORD v2, puede extraer campos estructurados de recibos y tickets con alta precision (88,63 en el indice)
-- Reconocimiento de entidades en documentos: el entrenamiento con Few-NERD dota al modelo de capacidad de extraccion de entidades tipadas (77,98 en el indice)
-- Extraccion de datos de documentos de negocio sinteticos y reales: formularios, notas internas y documentos empresariales de 27 localizaciones distintas
-- Respuesta a preguntas extractivas con posibilidad de respuesta nula: gracias al entrenamiento con SQuAD 2.0, gestiona correctamente preguntas sin respuesta en el documento
-- Razonamiento numerico sobre tablas y texto financiero: el entrenamiento con TAT-QA y DROP permite sumas, restas y conteos exactos sobre datos financieros, evitando errores aritmeticos de los LLM generativos
-- Pipelines de ETL documental: la salida tipada y determinista (JSON con valores, tipos, spans y probabilidades) es directamente consumible por sistemas downstream sin postprocesado de texto libre
+- Procesamiento de facturas y recibos: extracción de número de factura, fecha de emisión, importe total con impuestos y líneas de detalle usando los tipos `text`, `date` y `number` con decimales; el modelo resuelve totales sumando importes del documento mediante sus cabezas aritméticas.
+- Gestión de contratos: extracción de partes, fechas de vigencia, cláusulas de renovación y duraciones a partir de documentos CUAD, aprovechando la cabeza de diferencia de fechas para calcular plazos.
+- Enriquecimiento de tickets de soporte: dado un texto libre, extraer identificadores de pedido, nombres de contacto y fechas de incidencia con `p_null` para distinguir campos ausentes de campos presentes.
+- Automatización de cuentas a pagar: lectura de recibos CORD para obtener comercio, fecha, total y artículos, con latencia de decenas de milisegundos que permite procesar lotes grandes en paralelo.
+- Extracción de entidades en textos no estructurados: uso del modo lista para recuperar conjuntos de personas, organizaciones o ubicaciones en pasajes tipo Few-NERD.
+- Preguntas sobre tablas y documentos financieros: extracción de métricas concretas de informes TAT-QA (ingresos, márgenes, variaciones) con operaciones de suma y diferencia exactas.
+- Integración como paso previo en pipelines RAG: normalizar metadatos de documentos antes de indexarlos, llamando a la API alojada sin necesidad de GPU propia a 0,05 USD por millón de tokens de entrada.
 
 ## Benchmarks y rendimiento
 
-Resultados en el SystemOne Extract Index 0.1 (1.997 peticiones, todas `ok`, 0 errores), sobre una RTX PRO 6000 Blackwell Workstation Edition en BF16:
-
-| Metrica | Valor |
-|---|---:|
-| SystemOne Extract Index 0.1 (global) | 75,30 |
+| Benchmark | Turion Extract alpha |
+|---|---|
+| SystemOne Extract Index 0.1 | 75,30 |
 | SQuAD 2.0 | 93,32 |
 | CUAD | 66,34 |
 | CORD | 88,63 |
-| docs (sinteticos de negocio) | 82,90 |
+| docs (documentos sintéticos) | 82,90 |
 | DROP | 63,67 |
 | TAT-QA | 54,25 |
 | Few-NERD | 77,98 |
-| Precision de null | 91,4% |
-| Recall de null | 94,1% |
+| Precisión de nulo | 91,4% |
+| Recall de nulo | 94,1% |
 
-Advertencia importante del propio autor: el modelo fue entrenado con los splits de entrenamiento de seis de las siete fuentes del indice, y 110 de las 1.997 peticiones del suite aparecian (total o parcialmente) en los datos de entrenamiento. Puntuado sin esas 110 peticiones, el indice se mantiene en 75,30 y CORD queda en 88,2. La unica fuente sin datos de entrenamiento es `docs` (82,90), lo que la convierte en la metrica mas representativa de generalizacion. No hay comparacion directa publicada con otros modelos en el material disponible.
-
-Latencia por peticion (una peticion cada vez): mediana 67 ms, media 80 ms, p80 82 ms.
+Datos de ejecución: 1.997 peticiones correctas, 0 no soportadas, 0 errores; tiempo mediano de 67 ms, medio de 80 ms y p80 de 82 ms por petición en una NVIDIA RTX PRO 6000 Blackwell Workstation Edition en BF16. El autor advierte que el modelo se entrenó con los splits de entrenamiento de seis de las siete fuentes del índice y que 110 de las 1.997 peticiones aparecían en los datos de entrenamiento (82 pasajes de Few-NERD, 21 recibos CORD y 7 pasajes DROP); excluyéndolas, la puntuación del índice se mantiene en 75,30 y CORD baja a 88,2. No se han publicado comparaciones con modelos alternativos en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio solo contiene el adaptador (0,7 GB); el modelo base google/gemma-4-12B-it se descarga en el primer uso y requiere su propia memoria
-- VRAM estimada: el autor reporta ejecucion en BF16 sobre una NVIDIA RTX PRO 6000 Blackwell Workstation Edition (96 GB); para un modelo base de 12B en BF16 se requieren del orden de 24 GB o mas de VRAM, aunque no hay cifras oficiales para otras configuraciones
-- GPU recomendada (segun la evaluacion publicada): NVIDIA RTX PRO 6000 Blackwell Workstation Edition; no disponible informacion sobre compatibilidad con GPUs de consumo como la RTX 4090
-- Despliegue: el autor proporciona el paquete `turion_extract.predict` con la clase `Extractor` (instalable con `pip install "./code"` desde el repositorio); no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI
-- Uso tipico: `Extractor.from_dir()` sobre una copia local del repositorio descargada con `hf download turion-ai/turion-extract-alpha --local-dir turion-extract-alpha`
-- Latencia publicada: mediana de 67 ms por peticion en el hardware de evaluacion
+- VRAM estimada para inferencia: no disponible de forma explícita; al ser un adaptador sobre un modelo base de 12B, requiere cargar los pesos del base. En BF16, un modelo de 12B ocupa aproximadamente 24 GB solo en pesos, más el adaptador y las cabezas.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (configuración usada por el autor), A100 40/80 GB, H100; en consumer, una RTX 4090 de 24 GB queda al límite en BF16 y probablemente requiera cuantización del base.
+- Cabe en consumer GPU: no confirmado; con cuantización del modelo base a 8 bits o 4 bits podría caber en GPUs de 24 GB, aunque no se documentan resultados en esos formatos.
+- Opciones de despliegue: el repositorio incluye el paquete `turion_extract` con la clase `Extractor.from_dir`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el modelo no es generativo y requiere las cabezas personalizadas.
+- Alternativa sin GPU: API alojada en `POST https://api.turion.ai/v1/extract` a 0,05 USD por millón de tokens de entrada.
+- Latencia y throughput: mediana de 67 ms por petición en una sola GPU, una petición a la vez; no se publica throughput agregado en paralelo.
 
 ## Comparativa con modelos similares
 
-| | Turion Extract alpha | LLM generativo tipico (12B) | Modelo extractivo clasico (BERT-like) |
-|---|---|---|---|
-| Parametros | Adaptador 0,7 GB sobre base 12B | ~12B | ~0,1-0,3B |
-| Salida | Valor tipado o null por campo, span incluido | Texto libre, requiere parsing y validacion | Spans o etiquetas, esquemas rigidos |
-| Aritmetica exacta | Si (sumas, restas, conteos via parser) | No garantizada | No |
-| Latencia | Mediana 67 ms | Tipicamente segundos | Milisegundos |
-| Contexto | 16.384 tokens | Variable | Tipicamente 512 tokens |
-| Licencia | Apache-2.0 | Variable | Variable |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Turion Extract alpha | Adaptador sobre 12B | no disponible | Extracción de un pase, sin generación | Apache 2.0 | Hugging Face + API |
+| LLM generativo con salida JSON (p. ej. Gemma 4 12B-it) | 12B | el del base | Generación de texto estructurado | según base | Hugging Face |
+| Clairic (Cloudflare) | no disponible | no disponible | Extracción con especificaciones de campo compatibles | no disponible | no disponible |
 
-No se han publicado comparaciones numericas directas contra modelos concretos en la informacion disponible.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada. La comparación cualitativa se limita al enfoque: frente a un LLM generativo que produce JSON, Turion Extract evita la generación libre y construye valores mediante cabezas y código, lo que reduce latencia y elimina errores de formato, a costa de limitarse a los tipos de campo soportados.
 
 ## Limitaciones y advertencias
 
-- Computo limitado: solo sumas y diferencias de hasta 3 numeros del texto, conteos y duraciones entre dos fechas; no soporta ratios, productos, porcentajes, medias ni fechas calculadas por offsets (por ejemplo, "emision mas neto 30"). La mayoria de fallos en TAT-QA y DROP se deben a esto
-- Tipos debiles: fechas-horas y duraciones en formatos no vistos durante el entrenamiento, como los del test `docs` del indice
-- Entrada solo de texto: sin soporte de imagenes ni documentos escaneados en esta version
-- Limite de 24 campos por pasada; con mas campos hay que dividir en varias pasadas
-- `p_null` y `confidence` no estan calibrados fuera de la mezcla de entrenamiento
-- Contaminacion de datos: 110 de las 1.997 peticiones del benchmark aparecian en el entrenamiento (82 pasajes de Few-NERD comparten frase, 21 recibos de CORD son identicos, 7 pasajes de DROP son identicos); la proxima version excluira esos documentos
-- Sesgos: no documentados explicitamente; hereda los del modelo base google/gemma-4-12B-it y de los datasets de entrenamiento (SQuAD, CUAD, CORD, DROP, TAT-QA, Few-NERD), mayoritariamente en ingles
-- Idiomas: no disponible informacion oficial; los datasets de entrenamiento son predominantemente en ingles
-- Riesgo de alucinacion bajo por diseno (los valores provienen de spans del documento), pero el modelo no ha sido evaluado fuera del dominio de extraccion
-- Licencia Apache-2.0 permite uso comercial; los datasets de entrenamiento conservan sus propias licencias (CC BY-SA 4.0 y CC BY 4.0), lo que puede ser relevante si se reentrena con ellos
-- Es una version alpha temprana; la API y los resultados pueden cambiar en versiones posteriores
+- Sesgos conocidos: no documentados; los datos de entrenamiento son mayoritariamente en inglés y de dominios específicos (SQuAD, DROP, TAT-QA, CUAD, CORD, Few-NERD), lo que puede limitar el rendimiento en otros idiomas y dominios.
+- Riesgo de alucinación: bajo por diseño, ya que los valores se construyen a partir de punteros y cabezas; sin embargo, puede seleccionar el span o número equivocado, como refleja la precisión de nulo del 91,4%.
+- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; los idiomas soportados no están declarados, aunque el entrenamiento es predominantemente en inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base google/gemma-4-12B-it tiene su propia licencia que debe verificarse por separado.
+- Caveat de evaluación: el modelo se entrenó con splits que solapan con documentos de test del índice (110 de 1.997 peticiones); el autor indica que la próxima versión excluirá esos documentos.
+- Cómputo limitado: sumas y diferencias de hasta tres números; operaciones más complejas quedan fuera del alcance.
+- Es una versión alpha temprana; la API y el formato pueden cambiar.
+- No genera texto libre ni soporta tool calling ni agentes, por lo que no sustituye a un LLM generalista.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/turion-ai/turion-extract-alpha
+- Resultados del índice: https://huggingface.co/datasets/turion-ai/turion-extract-alpha-index-results
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Dataset de resultados del indice: https://huggingface.co/datasets/turion-ai/turion-extract-alpha-index-results
-- SystemOne Extract Index (espacio de referencia): https://huggingface.co/spaces/balys/extract-index
-- Plataforma de entrenamiento Turion AI: https://turion.ai/training/
-- Web de Turion AI: https://turion.ai
-- Datasets de entrenamiento: SQuAD 2.0 (https://huggingface.co/datasets/rajpurkar/squad_v2), DROP (https://huggingface.co/datasets/ucinlp/drop), TAT-QA (https://huggingface.co/datasets/next-tat/TAT-QA), CUAD (https://huggingface.co/datasets/theatticusproject/cuad-qa), CORD v2 (https://huggingface.co/datasets/naver-clova-ix/cord-v2), Few-NERD (https://huggingface.co/datasets/DFKI-SLT/few-nerd)
+- SystemOne Extract Index (Space): https://huggingface.co/spaces/balys/extract-index
+- Turion AI: https://turion.ai
+- Plataforma de entrenamiento: https://turion.ai/training/
+- Precios: https://turion.ai/models/
+- Guía de modelos de extracción: https://turion.ai/docs/guides/extract-models/
+- Dataset SQuAD 2.0: https://huggingface.co/datasets/rajpurkar/squad_v2
+- Dataset DROP: https://huggingface.co/datasets/ucinlp/drop
+- Dataset TAT-QA: https://huggingface.co/datasets/next-tat/TAT-QA
+- Dataset CUAD: https://huggingface.co/datasets/theatticusproject/cuad-qa
+- Dataset CORD v2: https://huggingface.co/datasets/naver-clova-ix/cord-v2
+- Dataset Few-NERD: https://huggingface.co/datasets/DFKI-SLT/few-nerd

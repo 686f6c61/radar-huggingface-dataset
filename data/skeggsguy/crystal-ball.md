@@ -1,97 +1,94 @@
 # skeggsguy/crystal-ball
 
 ## Resumen
-crystal-ball no es un modelo de lenguaje generativo, sino un fichero auxiliar de predicción de expertos (guesser) para un fork de llama.cpp. Su función es anticipar qué expertos va a necesitar el modelo MoE Qwen3.8-Flash-Next (base unsloth/Qwen3.8-Flash-Next-UD-Q4_K_XL) en la capa siguiente, para que el motor empiece a leerlos desde el SSD una capa antes y solape la E/S con el cómputo. Lo publica el usuario skeggsguy, ocupa 0,1 GB y declara 60.316.672 parámetros reales.
 
-Técnicamente son 46 capas lineales independientes (una por "floor", de la 2 a la 47) de 2560 entradas y 512 salidas con sesgo: leen la entrada del router de la capa n-2 y puntúan los 512 expertos de la capa n. Con un umbral de confianza de 0,2 alcanza un recall top-10 a dos capas del 67,2% en papers genéricos y del 71-72% en papers de chat y código.
+crystal-ball no es un modelo de lenguaje propiamente dicho, sino un conjunto de archivos auxiliares ("guessers") para Flash-Next SSD, un fork de llama.cpp que transmite desde SSD los expertos de Qwen3.8-Flash-Next. Cada archivo contiene una capa lineal por capa del transformer que puntúa por anticipado los 512 expertos de una capa, de modo que el motor puede empezar a precargar los expertos con mayor probabilidad antes de que el router real los seleccione. El resultado es una reducción de fetches desperdiciados y un aumento del throughput de decodificación, sin alterar la salida del modelo.
 
-Es relevante porque el streaming de expertos desde disco es el cuello de botella habitual al ejecutar MoE grandes con poca VRAM, y este tipo de previsor aporta entre un 4,2% y un 8,2% de velocidad extra en los escenarios medidos sin modificar la salida del modelo.
+El repositorio, publicado por el usuario skeggsguy, incluye dos ficheros GGUF: `c1-guesser.gguf` (predicción con dos capas de antelación, desde la capa n-2 hacia las capas 2-47) y `c1-guesser-gap1.gguf` (predicción con una capa de antelación, desde la capa n-1 hacia las capas 1-47). Ambos son capas lineales de 2560 a 512 con sesgo, en f16 para los pesos y f32 para el sesgo, inicializadas a partir del router del propio modelo para la capa que predicen.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+Es relevante para quienes ejecutan Qwen3.8-Flash-Next en hardware con memoria limitada y descargan expertos desde SSD: los guessers mejoran la latencia efectiva sin requerir más VRAM ni cambiar el resultado generado. El tamaño total del repo es de 0,2 GB y el número de parámetros reportado en safetensors (61.627.904) corresponde a la suma de ambos ficheros de predicción, no a un modelo generativo.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | 46 capas lineales independientes (una por floor, de la 2 a la 47), 2560 -> 512 más sesgo; red de predicción de expertos, no es un transformer generativo |
-| Parámetros totales | 60.316.672 |
-| Parámetros activos | no aplica (no es un MoE; predice los expertos de un MoE ajeno) |
-| Longitud de contexto | no aplica (consume la entrada del router token a token) |
-| Tipos de cuantización | pesos en f16 y sesgos en f32; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (no procesa texto de forma directa) |
+| Arquitectura | Capas lineales de predicción de expertos (2560 → 512 + bias) sobre un transformer MoE base (Qwen3.8-Flash-Next) |
+| Parametros totales | 61.627.904 (suma de los dos ficheros de guessers; no es un modelo generativo) |
+| Parametros activos | no disponible (el modelo base es MoE; los guessers no son MoE) |
+| Longitud de contexto | no disponible (depende del modelo base Qwen3.8-Flash-Next) |
+| Tipos de cuantizacion | Pesos f16, sesgo f32; formato GGUF |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors según los metadatos de Hugging Face (60.316.672 parámetros); la model card está etiquetada como gguf y describe el fichero como 92 tensores y 120.686.368 bytes |
-| Modelo objetivo | Qwen3.8-Flash-Next (n_embd 2560, 512 expertos) |
-| Modelo base declarado | unsloth/Qwen3.8-Flash-Next-UD-Q4_K_XL |
-| Función de confianza | min(1, 10 * softmax(z)), con umbral de corte 0,2 |
-| sha256 | c22af709d65b99bb2bc64aaa5b8b2d47c04c86367b0f9ba0fe452ab47ec053c7 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El artefacto es un conjunto de 92 tensores (46 pesos y 46 sesgos, uno por floor desde el 2 hasta el 47). Cada capa proyecta el vector de entrada del router de 2560 dimensiones a 512 logits, uno por experto del modelo objetivo, y los convierte en una probabilidad mediante min(1, 10 * softmax(z)). El fork de llama.cpp usa ese valor para decidir si merece la pena precargar el experto en el paso anterior; el autor indica expresamente que la predicción "cambia qué expertos se descargan antes, nunca cuáles se usan: la salida no varía".
 
-Sobre el entrenamiento, la model card solo indica que se entrenó con las entradas del router registradas mientras el modelo escribía respuestas a prompts de benchmark y de código/chat. No se especifica número de tokens, composición del dataset, ni si hubo RLHF, DPO u otro ajuste posterior: esa información no está disponible. Tampoco se documenta una innovación arquitectónica más allá del enfoque de predicción a dos floors (leer la capa n-2 para predecir la n), que es precisamente lo que da nombre a la técnica de expert-prefetch.
+Cada guesser es una única capa lineal por capa del modelo base: transformación de 2560 dimensiones de entrada a 512 dimensiones de salida (una por experto) más un sesgo. Los pesos se almacenan en f16 y el sesgo en f32. La inicialización parte del router del propio modelo para la capa que se predice, de modo que antes del entrenamiento el guesser reproduce exactamente la predicción ingenua que ya hace el motor. El entrenamiento ajusta esa capa para clasificar directamente los expertos de la capa siguiente a partir de la entrada de la capa actual.
+
+Los datos de entrenamiento son las entradas del router registradas mientras el modelo base escribía respuestas a prompts de benchmark y de código/chat. El guesser de dos capas (`c1-guesser.gguf`) predice los expertos de la capa n+2 a partir de la capa n, con una confianza definida como `min(1, 10 * softmax(z))` y un umbral de corte de 0,2 configurable mediante `LLAMA_MOE_STREAM_LOOKAHEAD_CONF`. El guesser de una capa (`c1-guesser-gap1.gguf`) sustituye la heurística del motor que tomaba prestado el router de la capa siguiente y lo leía con la entrada de la capa actual. La innovación técnica es el prefetch especulativo de expertos MoE desde SSD: se anticipa qué expertos se van a necesitar para solapar la E/S con el cómputo, sin modificar qué expertos se usan finalmente.
 
 ## Capacidades
-- Predicción de expertos por capa: puntúa los 512 expertos de cada floor (2 a 47) a partir de la entrada del router de dos floors antes.
-- Estimación de confianza calibrada como min(1, 10 * softmax(z)), con corte configurable (0,2 en la configuración de referencia).
-- Prefetch anticipado a un floor de distancia, gestionado por el fork de llama.cpp mediante las variables LLAMA_MOE_STREAM_LOOKAHEAD_ALL, _DEPTH2, _GUESSER, _CONF y _KEEP.
-- Invariabilidad de la salida: no altera la selección final de expertos ni la calidad del texto generado.
-- Validación de forma en el motor: rechaza la carga si el modelo no tiene n_embd 2560 y 512 expertos.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; esas capacidades pertenecen al modelo objetivo, no a este fichero.
-- No hay capacidades multilingües declaradas, porque el fichero no consume ni produce lenguaje natural.
+
+- Predicción anticipada de expertos MoE: puntúa los 512 expertos de una capa para que el motor Flash-Next SSD inicie la carga desde SSD antes de la selección real.
+- Prefetch de dos capas de antelación (`c1-guesser.gguf`) y de una capa de antelación (`c1-guesser-gap1.gguf`).
+- Compatibilidad exclusiva con Qwen3.8-Flash-Next (n_embd 2560, 512 expertos); el motor rechaza cualquier discrepancia de forma.
+- No altera la salida del modelo: solo cambia qué expertos se precargan, nunca cuáles se usan.
+- Integración con llama.cpp mediante el fork Flash-Next SSD y variables de entorno específicas (`LLAMA_MOE_STREAM_LOOKAHEAD_GUESSER`, `LLAMA_MOE_STREAM_GUESSER1`, `LLAMA_MOE_STREAM_LOOKAHEAD_CONF`, `LLAMA_MOE_STREAM_LOOKAHEAD_ALL`, `_DEPTH2`, `_KEEP`).
+- No soporta tool calling, agentes, visión, audio ni generación de texto por sí mismo: es un componente de infraestructura de inferencia.
 
 ## Casos de uso
-- Ejecución de Qwen3.8-Flash-Next con VRAM limitada: al hacer streaming de expertos desde SSD, el guesser permite lanzar la lectura de los expertos de la capa siguiente mientras se calcula la actual, reduciendo el tiempo de espera de E/S.
-- Servidores de inferencia sobre hardware Apple unificada: en un Mac mini M5 Pro de 64 GB con caché de 28 GiB y borrador MTP, el autor mide +8,2% en chat con effort medio, un escenario realista de despliegue local.
-- Generación de código en producción: con effort alto el incremento reportado es del +4,2%, útil en pipelines de CI/CD donde cada segundo de generación se multiplica por muchos ficheros.
-- Procesamiento de documentos largos: la ganancia se sitúa entre el 6% y el 11% en papers "hasta long", por lo que encaja en resumen y análisis de documentación extensa.
-- Investigación en sistemas: sirve como caso de estudio reproducible de expert-prefetch guiado por un predictor entrenado, con recall y aceleración medidos, para comparar contra políticas de prefetch heurísticas.
-- Entrenamiento de guessers para otros MoE: la receta (registrar entradas del router, entrenar una lineal por capa, evaluar recall top-k) es replicable en otros modelos con arquitectura similar.
-- Optimización de despliegues en edge con NVMe: al reducir las lecturas no anticipadas, disminuye la presión de I/O y el desgaste del almacenamiento en nodos con disco local.
-- Evaluación de forks de llama.cpp: permite medir de forma aislada el impacto del lookahead entrenado frente a la misma build sin él, usando la salida idéntica como control.
+
+- Acelerar la decodificación de Qwen3.8-Flash-Next en equipos con VRAM limitada que descargan expertos desde SSD: los guessers reducen los fetches desperdiciados (unas 38 menos por token escrito con el fichero de una capa) y aumentan el throughput medido en un 4-8 %.
+- Despliegue en estaciones de trabajo Apple Silicon: en un Mac mini M5 Pro de 64 GB con caché de 28 GiB y borrador MTP, el guesser de dos capas aporta +4,2 % en código (esfuerzo alto) y +8,2 % en chat (esfuerzo medio).
+- Servicio de chat interactivo con contexto medio: el guesser de una capa añade +7,3 % en conversaciones de chat (esfuerzo medio) sobre la base ya con el fichero de dos capas activo.
+- Generación de código en producción con esfuerzo alto: el guesser de una capa aporta +7,5 % en tareas de código, útil en pipelines que ya usan el fork Flash-Next SSD.
+- Investigación sobre prefetch especulativo en MoE: los ficheros y las métricas de recall (67,2 % top-10 a dos capas; 72,6 % a una capa) sirven como referencia reproducible para estudiar el solapamiento de E/S y cómputo.
+- Evaluación de políticas de caché y umbrales de confianza: permite experimentar con `LLAMA_MOE_STREAM_LOOKAHEAD_CONF` y la regla de retención (`_KEEP`) para ajustar el equilibrio entre ancho de banda de SSD y tasa de acierto.
+- Despliegue en clústeres con almacenamiento NVMe compartido: al reducir el número de lecturas especulativas fallidas, disminuye la presión sobre el almacenamiento en entornos multiusuario.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible, porque el artefacto no es un modelo generativo. Los únicos datos publicados son métricas de recall del predictor y de aceleración del motor:
 
-| Métrica | Valor |
-|---|---|
-| Recall top-10 a dos floors (media de floors 2-47), papers genéricos held-out | 67,2% |
-| Recall top-10 a dos floors, papers de chat/código held-out | 71-72% |
-| Aceleración en escritura (código, high effort), Mac mini M5 Pro 64 GB, caché 28 GiB, borrador MTP | +4,2% |
-| Aceleración en chat (medium effort), misma configuración | +8,2% |
-| Aceleración en papers hasta "long" | +6% a +11% |
-| Aceleración por encima de 100K tokens de contexto | ~+1% |
+| Metrica | c1-guesser.gguf (2 capas) | c1-guesser-gap1.gguf (1 capa) |
+|---|---|---|
+| Recall top-10 (capas 2-47 / 1-47) | 67,2 % en papers genéricos; 71-72 % en chat/código | 72,6 % en papers away frente a 65,0 % de la heurística prestada; 76,7 % frente a 60,8 % en chat/código/home |
+| Mejora en código (esfuerzo alto) | +4,2 % | +7,5 % |
+| Mejora en chat (esfuerzo medio) | +8,2 % | +7,3 % |
+| Contexto | +6-11 % en papers hasta long; ~+1 % más allá de 100K tokens | no disponible |
+| Capas con mejora | no disponible | 43 y 47 de 47 capas |
+
+Medido en un Mac mini M5 Pro de 64 GB con caché de 28 GiB y borrador MTP, frente al mismo motor sin el fichero correspondiente. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que los guessers no son un modelo generativo.
 
 ## Requisitos de hardware
-- Tamaño del artefacto: 0,1 GB (120.686.368 bytes según la model card), por lo que cabe en cualquier GPU consumer e incluso en memoria de CPU.
-- VRAM estimada para el guesser: aproximadamente 0,13 GB con pesos f16 y sesgos f32; el coste es despreciable frente al modelo objetivo.
-- GPU recomendadas: no se especifica ninguna; el requisito real lo marca Qwen3.8-Flash-Next. Las cifras publicadas se obtuvieron en un Mac mini M5 Pro con 64 GB de memoria unificada.
-- Cabe en GPU consumer: sí, cualquier GPU con más de 1 GB libre, aunque la viabilidad del sistema completo depende del modelo objetivo y del streaming desde SSD.
-- Configuración de referencia del sistema medido: caché de expertos de 28 GiB y borrador MTP activo.
-- Opciones de despliegue: exclusivamente el fork de llama.cpp, rama party/trained-lookahead, con motor b4745dbc3 o posterior; no hay soporte documentado en vLLM, TGI, Ollama ni llama.cpp mainline.
-- Latencia y throughput: los únicos datos son los incrementos relativos del apartado anterior (+4,2% en código, +8,2% en chat, +6-11% en papers hasta long, ~+1% por encima de 100K tokens). No se publican valores absolutos de tokens por segundo.
+
+- VRAM estimada para inferencia: los guessers ocupan unos 120-123 MB por fichero (0,2 GB el repo completo); el consumo principal lo determina el modelo base Qwen3.8-Flash-Next.
+- GPU recomendadas: no disponible para los guessers; el modelo base requiere hardware capaz de ejecutar llama.cpp con descarga de expertos desde SSD.
+- Cabe en GPU consumer: sí, los ficheros de guessers caben en cualquier GPU; el modelo base depende de su cuantización y del esquema de streaming.
+- Opciones de despliegue: exclusivamente el fork Flash-Next SSD de llama.cpp (versiones de motor b4745dbc3 o posterior para el guesser de dos capas, a5290c843 o posterior para el de una capa). No es compatible con vLLM, TGI, Ollama estándar ni llama.cpp upstream.
+- Latencia y throughput: en Mac mini M5 Pro 64 GB, +4,2 % a +8,2 % de velocidad de escritura según escenario; el resto de cifras de latencia absoluta no está disponible.
 
 ## Comparativa con modelos similares
-No disponible. En la información proporcionada no se describe ningún otro previsor de expertos público con el que comparar parámetros, recall o licencia. La única comparación posible es contra el mismo motor sin el guesser, que es la línea base usada por el autor:
 
-| Configuración | Escritura (código, high effort) | Chat (medium effort) |
-|---|---|---|
-| Fork de llama.cpp sin crystal-ball | línea base | línea base |
-| Fork de llama.cpp con crystal-ball | +4,2% | +8,2% |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| crystal-ball (c1-guesser) | Guessers de prefetch para Qwen3.8-Flash-Next | 61,6 M (dos ficheros) | no disponible | no disponible | Hugging Face, 129 descargas |
+| Heurística integrada del motor (router prestado) | Predicción de una capa sin entrenamiento | no aplica | no disponible | la del fork Flash-Next SSD | Incluida en el motor |
+| Guessers genéricos de MoE (p. ej. en sistemas de prefetch) | Componentes de predicción de expertos | no disponible | no disponible | no disponible | no disponible |
 
-Alternativas genéricas como las políticas de prefetch heurísticas del propio fork, u otros guessers no publicados, no aparecen cuantificadas en la información disponible.
+No se conocen alternativas públicas directamente comparables en la información disponible; la comparación más cercana es la heurística propia del motor, que el guesser de una capa supera en recall (72,6 % frente a 65,0 % en papers away) y en 43 de 47 capas.
 
 ## Limitaciones y advertencias
-- Solo es válido para Qwen3.8-Flash-Next con n_embd 2560 y 512 expertos; el motor rechaza explícitamente cualquier modelo con forma distinta.
-- No mejora la calidad de las respuestas: la salida es idéntica, solo cambia el orden de carga de expertos.
-- El recall es imperfecto: entre un 28% y un 33% de los expertos relevantes no se prefetchan, lo que genera fallos de caché inevitables.
-- La ganancia se desploma a aproximadamente un +1% cuando el contexto supera los 100K tokens.
-- Depende de una build concreta del fork (b4745dbc3 o posterior) y de un conjunto específico de variables de entorno; no es un drop-in en llama.cpp estándar.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido.
-- Sin validación comunitaria: 0 descargas y 0 likes, con el repositorio creado y actualizado el mismo día (2026-10-08).
-- Posible sesgo de dominio: el predictor se entrenó con entradas de router procedentes de benchmarks y de prompts de código y chat, por lo que su recall podría degradarse en otros tipos de contenido.
-- No se documentan sesgos, riesgo de alucinación, limitaciones idiomáticas ni caveats de seguridad del texto generado, porque el artefacto no genera texto; esas advertencias corresponderían al modelo objetivo.
-- Las cifras de aceleración proceden de una única configuración de hardware (Mac mini M5 Pro 64 GB, caché de 28 GiB, borrador MTP) y no está garantizado que se trasladen a otras plataformas.
+
+- No es un modelo de lenguaje: no genera texto, no razona y no responde a prompts por sí mismo.
+- Solo válido para Qwen3.8-Flash-Next con n_embd 2560 y 512 expertos; el motor rechaza cualquier otra forma.
+- Requiere el fork Flash-Next SSD de llama.cpp en versiones concretas; no funciona con llama.cpp upstream ni con otros motores.
+- La licencia no está declarada en la información disponible, lo que impide confirmar condiciones de uso comercial.
+- El rendimiento depende del hardware y del patrón de prompts: la mejora cae a ~+1 % más allá de 100K tokens de contexto en el guesser de dos capas.
+- El recall no es perfecto (67,2 % a dos capas, 72,6 % a una capa), por lo que siguen produciéndose fetches especulativos fallidos.
+- Los datos de rendimiento proceden de un único entorno (Mac mini M5 Pro 64 GB) y de un número limitado de conversaciones (12 por escenario en el guesser de una capa); no hay validación independiente.
+- No se han publicado sesgos ni evaluaciones de alucinación, ya que el componente no genera contenido; cualquier sesgo proviene del modelo base.
 
 ## Enlaces
-- Ficha en Hugging Face: https://huggingface.co/skeggsguy/crystal-ball
-- Modelo base declarado: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-UD-Q4_K_XL
-- sha256 del fichero: c22af709d65b99bb2bc64aaa5b8b2d47c04c86367b0f9ba0fe452ab47ec053c7
-- Los resultados de búsqueda web disponibles no contienen ningún enlace relevante: todos apuntan a generadores de modelos 3D (MeshGPT, SkyeBrowse, Canva, Hi3D, Meshy) y no guardan relación con este artefacto. No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+
+- Hugging Face: https://huggingface.co/skeggsguy/crystal-ball
+- Repositorio del fork Flash-Next SSD: https://github.com/skeggsguy/Flash-next-ssd
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-UD-Q4_K_XL

@@ -2,78 +2,88 @@
 
 ## Resumen
 
-S1I-TEST es un modelo de lenguaje publicado en Hugging Face por el usuario HDTenEightyP bajo licencia MIT. Segun los metadatos del repositorio, el checkpoint contiene 13.688.963 parametros reales almacenados en formato safetensors, lo que lo situa en la franja de los modelos pequenos (del orden de 13-14 millones de parametros), muy por debajo de los modelos de referencia actuales. El repositorio ocupa aproximadamente 0,1 GB y fue creado y actualizado el 24 de noviembre de 2026.
+S1I-TEST es un modelo de clasificación de texto publicado en Hugging Face por el usuario HDTenEightyP bajo licencia MIT. Se presenta como una implementación de "System One Intelligence", una denominación propia del autor que no se corresponde con ninguna familia de modelos conocida ni con un paper asociado. El modelo cuenta con 30.528.016 parámetros totales (unos 30,5 millones) y un tamaño de repositorio de 0,2 GB, lo que lo sitúa en la gama de modelos pequeños, aptos para despliegue en CPU o GPUs de consumo.
 
-La model card asociada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion del modelo, arquitectura, datos de entrenamiento, idiomas ni casos de uso previstos. Tampoco se ha publicado informacion sobre el pipeline de la tarea, benchmarks, tokenizador o proceso de entrenamiento. Esto impide verificar que el checkpoint sea funcional como modelo de lenguaje generativo, mas alla de que los pesos existan y sean legibles en formato safetensors.
+La arquitectura declarada es un transformer de 6 capas, 4 cabezas de atención, dimensión de embedding de 256 y una ventana de contexto de 512 tokens. El tokenizador es cl100k_base, el empleado por la familia GPT-4/OpenAI, lo que resulta llamativo en un modelo de este tamaño y sugiere un vocabulario heredado de herramientas de tokenización de terceros más que un vocabulario entrenado específicamente.
 
-Por su tamano y por la ausencia total de documentacion tecnica, S1I-TEST debe tratarse como un experimento o artefacto de prueba mas que como un modelo listo para produccion. Esta ficha recoge la informacion disponible y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado, sin inferir datos que no consten en el repositorio.
+La relevancia de esta ficha es limitada: se trata de un modelo de pruebas (el sufijo "TEST" en el ID lo indica) con 59 descargas y 0 likes en el momento de la consulta. No hay información publicada sobre datos de entrenamiento, benchmarks ni detalles de fine-tuning. Se documenta aquí como referencia técnica, advirtiendo que no debe considerarse un modelo listo para producción sin una evaluación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 13.688.963 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (6 capas, 4 cabezas de atención, embedding de 256) |
+| Parametros totales | 30.528.016 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización a FP16/INT8/INT4 posible con herramientas estándar, no documentada por el autor) |
+| Idiomas soportados | inglés (declarado en la model card) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer decoder-only, un modelo MoE, una arquitectura hibrida o cualquier otra variante, ni incluye configuracion de capas, dimensiones ocultas, cabezas de atencion o vocabulario. El unico dato estructural verificable es el recuento de parametros (13.688.963) y el formato de serializacion (safetensors).
+La model card describe un transformer de 6 capas con 4 cabezas de atención y dimensión de embedding de 256, lo que da un modelo de aproximadamente 30,5 millones de parámetros. Con 4 cabezas sobre 256 dimensiones, la dimensión por cabeza es de 64, un reparto convencional. La ventana de contexto de 512 tokens es reducida y limita el tipo de tareas de clasificación que puede abordar (clasificación de fragmentos cortos, no de documentos largos).
 
-Tampoco hay datos sobre el corpus de entrenamiento: numero de tokens, composicion del dataset, idiomas, uso de RLHF, DPO u otras tecnicas de alineamiento, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda, por tanto, sin contenido verificable.
+No se dispone de información sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si hubo fases de RLHF, DPO o instrucción. Tampoco se documenta el proceso de fine-tuning para la tarea de clasificación (número de clases, etiquetas, métricas de validación). El tokenizador cl100k_base es el de OpenAI; su uso en un modelo de 30M de parámetros implica un vocabulario de aproximadamente 100.000 tokens, lo que resulta desproporcionado para el tamaño del modelo y sugiere que el embedding de 256 dimensiones se comparte con un vocabulario mucho mayor del habitual en modelos de esta escala.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta modo thinking, vision, audio ni ninguna capacidad especial.
-- El unico hecho verificable es la existencia de pesos en formato safetensors con 13.688.963 parametros.
+- Clasificación de texto: es la tarea declarada en el pipeline de Hugging Face (text-classification). El modelo está diseñado para asignar etiquetas a fragmentos de texto de hasta 512 tokens.
+- Generación de texto: no declarada. El pipeline es de clasificación, no de generación, aunque la arquitectura transformer subyacente podría adaptarse.
+- Razonamiento y matemáticas: no documentado.
+- Generación de código: no documentado.
+- Tool calling / function calling: no soportado de forma nativa según la información disponible.
+- Agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: solo inglés declarado; el resto de idiomas no está evaluado.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de pipelines de carga de safetensors: el checkpoint puede servir para probar utilidades de inspeccion, conversion o validacion de pesos en entornos de desarrollo, dado su reducido tamano (0,1 GB).
-- Pruebas de integracion en CI: por su tamano minimo, puede emplearse como artefacto de prueba en flujos que verifiquen la descarga, el almacenamiento en cache y la carga de modelos desde Hugging Face Hub.
-- Experimentacion educativa: util para demostrar el ciclo de vida de un repositorio de modelo (metadatos, licencia, pesos) en talleres o cursos introductorios.
-- Prototipado de herramientas de analisis de model cards: sirve como ejemplo de repositorio con documentacion minima para probar validadores o linters de fichas tecnicas.
-- Pruebas de empaquetado y distribucion: su baja huella permite validar procesos de empaquetado (por ejemplo, conversion a otros formatos) sin coste de almacenamiento.
-- Banco de pruebas de licencias: al declarar MIT de forma explicita, puede usarse para verificar flujos de cumplimiento de licencias en catalogo de modelos.
-- No se recomienda su uso en aplicaciones de generacion de texto, atencion al cliente, codigo en produccion ni ninguna tarea que requiera un modelo de lenguaje funcional y documentado, al no existir evidencia de que el checkpoint este entrenado o configurado para ello.
+- Clasificación de reseñas o comentarios cortos: el modelo puede etiquetar fragmentos de hasta 512 tokens, adecuado para análisis de sentimiento o categorización de feedback en inglés con textos breves.
+- Filtrado de spam o contenido en formularios: con 30M de parámetros y contexto de 512 tokens, puede integrarse en un pipeline de preprocesado para clasificar entradas de usuario antes de pasarlas a un modelo mayor.
+- Moderación de comentarios en foros: clasificación binaria o multiclase de mensajes cortos en inglés, con latencia baja al caber en CPU.
+- Enrutamiento de tickets de soporte: asignación de categoría a la primera línea o asunto de un ticket (texto corto) para dirigirlo al equipo correspondiente.
+- Prototipado y experimentación académica: como modelo de pruebas para validar pipelines de clasificación con Hugging Face Transformers antes de escalar a modelos mayores.
+- Evaluación de tokenizadores: dado que usa cl100k_base, puede servir para estudiar el impacto de un vocabulario grande en un modelo pequeño en tareas de clasificación.
+- Clasificación de logs o mensajes de error: etiquetado de líneas de log cortas en inglés para triaje automático en sistemas de observabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, F1, exactitud ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 13,7 millones de parametros, en fp32 los pesos ocuparian aproximadamente 55 MB, y en fp16 unos 27 MB, pero no se ha confirmado que el checkpoint sea cargable como modelo de lenguaje.
-- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna podria alojar los pesos, pero se desconoce si el modelo es ejecutable.
-- Compatibilidad con GPU consumer: probable por tamano, no verificada.
-- Opciones de despliegue: no disponible (no consta compatibilidad con vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,06 GB en FP32 (30,5M parámetros × 4 bytes), 0,03 GB en FP16 y 0,015 GB en INT8. Cabe holgadamente en cualquier GPU.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; también funciona en CPU sin problemas. Una RTX 4090 o A100 está sobredimensionada para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en Raspberry Pi o entornos sin GPU.
+- Opciones de despliegue: Hugging Face Transformers (pipeline de text-classification), ONNX Runtime, y potencialmente llama.cpp/Ollama si se convierte a GGUF (no documentado por el autor). vLLM y TGI no están pensados para modelos de clasificación de este tamaño, aunque podrían servir para servir la capa base.
+- Latencia y throughput estimados: no disponibles. Por el tamaño, se espera latencia de milisegundos en CPU para lotes pequeños, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables con documentacion suficiente en la informacion proporcionada, y la ausencia de arquitectura, contexto y benchmarks impide establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| S1I-TEST (HDTenEightyP) | 30,5M | 512 | Clasificación de texto | MIT | Hugging Face, 59 descargas |
+| DistilBERT base | 66M | 512 | Clasificación / NLU | Apache 2.0 | Ampliamente disponible, muy usado |
+| MiniLM-L6 | 22,7M | 512 | Clasificación / embeddings | MIT | Hugging Face, amplia adopción |
+| BERT-tiny | 4,4M | 512 | Clasificación | Apache 2.0 | Hugging Face |
+
+No hay datos de rendimiento de S1I-TEST que permitan una comparación cuantitativa con estos modelos. DistilBERT y MiniLM-L6 cuentan con evaluaciones publicadas en GLUE y otros conjuntos, mientras que S1I-TEST carece de ellas. La ventaja de S1I-TEST frente a alternativas es únicamente su licencia MIT y su tamaño reducido; sus alternativas tienen ecosistemas, documentación y métricas mucho más maduros.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay descripcion, arquitectura, datos de entrenamiento ni casos de uso previstos.
-- No hay evidencia de que el checkpoint sea funcional como modelo de lenguaje generativo.
-- No se han documentado sesgos conocidos, pero al desconocerse los datos de entrenamiento no puede descartarse ninguno.
-- Riesgo de alucinacion: no evaluable, al no existir informacion sobre el entrenamiento ni pruebas de comportamiento.
-- Idiomas y contexto: no disponibles; no puede garantizarse soporte de castellano ni de ningun otro idioma.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el contenido ni sobre el rendimiento del modelo.
-- Para produccion: no recomendado sin una evaluacion previa del checkpoint y sin documentacion tecnica adicional.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso o validacion por parte de la comunidad.
+- Modelo de pruebas: el sufijo "TEST" en el ID y la ausencia de métricas sugieren que no está validado para producción.
+- Sin datos de entrenamiento publicados: no se puede evaluar el sesgo del corpus ni la representatividad de las etiquetas.
+- Contexto muy limitado (512 tokens): no apto para documentos largos ni conversaciones multi-turno.
+- Solo inglés declarado: el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea deficiente.
+- Tokenizador cl100k_base desproporcionado: con 256 dimensiones de embedding y un vocabulario de ~100k tokens, la capacidad representacional por token es muy baja, lo que puede limitar la calidad de la clasificación.
+- Riesgo de alucinación: aunque es un modelo de clasificación, si se usa fuera de su tarea declarada (generación) producirá salidas no fiables.
+- Sin garantías de soporte: autor individual, 0 likes, 59 descargas; no hay comunidad ni mantenimiento documentado.
+- Licencia MIT: permite uso comercial, pero al no haber evaluación de sesgos, el usuario asume todo el riesgo legal y ético derivado de su uso en producción.
+- Fecha de creación futura (2026-11-24): la metadata indica una fecha posterior a la actual, lo que puede deberse a un error de reloj o a una publicación programada; conviene verificar la integridad del repositorio antes de usarlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/HDTenEightyP/S1I-TEST
+- Hugging Face: https://huggingface.co/HDTenEightyP/S1I-TEST
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

@@ -2,86 +2,101 @@
 
 ## Resumen
 
-Qwen3-Codexine es un ajuste fino (fine-tuning) del modelo Qwen3-8B, publicado por el usuario voperl en Hugging Face. Se trata de un modelo derivado de `unsloth/Qwen3-8B-unsloth-bnb-4bit`, es decir, una versión del Qwen3-8B de Alibaba ya cuantizada a 4 bits por Unsloth y empleada como base para un entrenamiento adicional mediante la librería TRL. El repositorio tiene un tamano de 0,2 GB, coherente con pesos en formato safetensors de un modelo de 8 mil millones de parametros cuantizado.
+Qwen3-Codexine es un adaptador LoRA publicado por el usuario voperl sobre el modelo base Qwen/Qwen3-8B, orientado especificamente a la generacion de codigo Python. El autor lo entrena en dos fases: primero un ajuste supervisado (SFT) sobre 15.000 trazas sinteticas de codigo (correccion de bugs, modificacion, generacion y peticiones vagas, con cadenas de razonamiento y tool calling), y despues un refuerzo con GRPO y recompensa verificable (RLVR) sobre 997 problemas de programacion con tests de entrada/salida ocultos ejecutados en sandbox.
 
-El modelo se distribuye bajo licencia Apache 2.0 y declara unicamente el idioma ingles. No se ha publicado informacion sobre el dataset de ajuste fino, el numero de tokens de entrenamiento, la composicion de los datos ni los hiperparametros utilizados. La model card se limita a indicar que el entrenamiento se realizo con Unsloth, lo que sugiere un proceso de fine-tuning eficiente en memoria, pero no aporta detalles tecnicos adicionales.
+El modelo no introduce arquitectura nueva: hereda el transformer denso de Qwen3-8B (8.000 millones de parametros, contexto largo, modo thinking nativo) y anade un adaptador PEFT de rango 16 sobre las siete proyecciones de atencion y MLP. El objetivo declarado es que el modelo responda de forma breve, en formato no-think, y devuelva un unico bloque de codigo Python que pase tests ocultos, en lugar de largas cadenas de razonamiento.
 
-Por su nombre y su base, el modelo parece orientado a tareas de generacion de codigo, si bien no hay evidencia publicada que lo confirme. Con cero descargas y cero likes en el momento de la consulta, se trata de un artefacto reciente y sin validacion comunitaria, por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
+Es relevante como ejemplo de pipeline RLVR reproducible con herramientas abiertas (Unsloth, TRL GRPOTrainer, vLLM) y como caso practico de especializacion de un modelo generalista de 8B hacia tareas de codigo verificable. El repositorio es pequeno (0,2 GB) porque solo contiene los pesos del adaptador, no el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-8B) |
-| Parametros totales | 8 mil millones (heredados de Qwen3-8B; no confirmado en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Base en bnb-4bit (4 bits); no se detallan otras variantes |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (heredada de Qwen3-8B) + adaptador LoRA r=16 sobre las 7 proyecciones |
+| Parametros totales | 8.000 millones (modelo base Qwen3-8B); el adaptador LoRA es de rango 16, numero exacto de parametros del adaptador no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | en (segun metadatos de Hugging Face; la model card esta redactada en ruso) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base Qwen/Qwen3-8B |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer denso de 8 mil millones de parametros desarrollado por Alibaba. La version base empleada (`unsloth/Qwen3-8B-unsloth-bnb-4bit`) incorpora cuantizacion de 4 bits mediante bitsandbytes, lo que reduce el uso de memoria durante el entrenamiento y la inferencia. Sobre esa base, voperl realizo un ajuste fino supervisado con TRL, segun las etiquetas del repositorio.
+El modelo parte de Qwen3-8B, un transformer denso con modo thinking nativo y soporte de tool calling. Sobre el se aplica un adaptador LoRA de rango 16 en las siete proyecciones (atencion y MLP), entrenado en dos etapas. La primera es un SFT sobre 15.000 trazas sinteticas que cubren cuatro tipos de tarea (bugfix, modify, codegen y peticiones vagas), con plantilla de chat de Qwen3 y cadenas think de aproximadamente 450 tokens. La segunda es un RLVR con GRPO sobre 997 problemas del dataset open-r1/verifiable-coding-problems-python, filtrados con un criterio estricto: la solucion canonica debe pasar el 100% de los tests ocultos (supervivencia de aproximadamente el 50% tras descartar soluciones Python 2, tests rotos y problemas sin casos ocultos).
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la mezcla del dataset, la presencia de etapas de RLHF o DPO, ni sobre innovaciones tecnicas adicionales. La unica referencia tecnica de la model card es el uso de Unsloth, que optimiza el entrenamiento de modelos grandes mediante kernels personalizados y reduccion del consumo de VRAM, pero no se documentan los detalles del procedimiento.
+La recompensa combina comparacion de salida en tres niveles (exacta, por tokens y numerica con tolerancia 1e-6), tasa de exito parcial sobre casos ocultos, bonus por solucion completa y una pequena recompensa de formato. Los ejemplos publicos del enunciado se excluyen de la recompensa para evitar atajos de hardcoding. El entrenamiento RL se realizo en formato no-think, con generaciones de 70 a 600 tokens, LoRA r=16, learning rate 5e-6, beta 0.0, temperatura 0.7 y 4-8 generaciones por prompt. La infraestructura fue Unsloth + TRL GRPOTrainer con vLLM para los rollouts, y el entrenamiento completo se ejecuto en una RTX PRO 6000 (Blackwell) tras un piloto de 30 pasos en una RTX L4.
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada de la base Qwen3-8B.
-- Razonamiento y generacion de codigo: presumiblemente reforzados por el ajuste fino, aunque no hay documentacion que lo confirme.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: la model card declara unicamente ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generacion de codigo Python en un unico bloque, en formato no-think y con respuestas breves.
+- Correccion de bugs y modificacion de codigo existente (capacidades adquiridas en la fase SFT).
+- Resolucion de problemas de programacion competitiva con entrada/salida estandar (stdin/stdout).
+- Razonamiento matematico basico implicito en los problemas de codigo (comparacion numerica con tolerancia 1e-6).
+- Soporte de tool calling y cadenas de razonamiento, adquirido en SFT aunque el autor advierte que el RL posterior puede haber desplazado este comportamiento.
+- Uso del sufijo `/no_think` para forzar respuestas cortas sin cadena de razonamiento larga.
+- Capacidades multilingues limitadas: los metadatos solo declaran ingles, aunque el modelo base Qwen3-8B es multilingue.
 
 ## Casos de uso
 
-- Prototipado de asistentes de codigo en ingles: el modelo puede emplearse para autocompletar funciones y generar fragmentos de codigo en un entorno de desarrollo, aunque su validacion requeriria pruebas propias dado que no hay benchmarks publicados.
-- Experimentacion academica con fine-tuning: sirve como ejemplo de pipeline Unsloth + TRL sobre una base cuantizada a 4 bits, util para investigadores que quieran reproducir el flujo de trabajo.
-- Generacion de documentacion tecnica en ingles: puede redactar comentarios y descripciones de API a partir de fragmentos de codigo, aprovechando la base Qwen3-8B.
-- Chat de soporte tecnico en ingles: con contexto limitado por la ausencia de datos sobre la ventana, adecuado para conversaciones de alcance moderado.
-- Base para nuevos ajustes finos: al estar en safetensors y bajo Apache 2.0, puede reutilizarse como punto de partida para especializaciones adicionales.
-- Evaluacion comparativa de fine-tunes comunitarios: util para medir el impacto de un ajuste fino ligero frente al Qwen3-8B original en tareas de codigo.
+- Generacion de funciones Python para pipelines de datos: el modelo devuelve un bloque de codigo unico y corto, adecuado para insertar directamente en un script o notebook sin postprocesado extenso.
+- Correccion automatica de bugs en repositorios: dado un fragmento defectuoso y una descripcion, el adaptador fue entrenado especificamente en tareas de bugfix y puede proponer parches acotados.
+- Resolucion de ejercicios de programacion en plataformas de evaluacion automatica: el entrenamiento RLVR con tests ocultos lo hace adecuado para entornos tipo juez online con entrada/salida estandar.
+- Asistente de coding en IDE con respuestas rapidas: al operar en modo no-think con generaciones de 70-600 tokens, la latencia es baja y encaja en autocompletado o chat ligero.
+- Generacion de tests unitarios a partir de enunciados: puede producir codigo que consuma stdin y escriba stdout, reutilizable como esqueleto de pruebas.
+- Prototipado de agentes de codigo con tool calling: la fase SFT incluyo tool calling, por lo que puede integrarse en flujos que invoquen un interprete o un ejecutor de codigo, aunque el autor advierte de posible regresion tras el RL.
+- Fine-tuning posterior como base de investigacion: al ser un adaptador LoRA pequeno y con licencia Apache 2.0, sirve como punto de partida para experimentos RLVR en otros dominios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la evolucion de la recompensa durante el piloto de GRPO:
+
+| Metrica | Valor |
+|---|---|
+| Recompensa media movil (MA5) al inicio del piloto | +0.09 |
+| Recompensa media movil (MA5) tras 30 pasos GRPO | +0.52 |
+| Pasos del piloto | 30 (RTX L4) |
+| Entrenamiento completo | RTX PRO 6000 (Blackwell) |
+
+No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 4 bits: en torno a 5-6 GB para los pesos, mas overhead de activaciones y cache KV; no confirmado por el autor.
-- VRAM estimada en precision completa (FP16): aproximadamente 16 GB para los pesos.
-- GPU recomendadas: RTX 4090, A100 o H100 para despliegues comodos; una RTX 3090 o 4080 podria bastar en 4 bits.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM en cuantizacion de 4 bits, sujeto a verificacion.
-- Opciones de despliegue: transformers, text-generation-inference (segun las etiquetas), vLLM y llama.cpp si se generan pesos GGUF (no incluidos en el repositorio).
-- Latencia y throughput: no disponible.
+- El adaptador LoRA ocupa 0,2 GB, pero la inferencia requiere cargar el modelo base Qwen3-8B completo.
+- VRAM estimada para el modelo base en FP16: aproximadamente 16 GB; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB (estimaciones estandar para un modelo denso de 8B, no publicadas por el autor).
+- GPU recomendadas: A100, H100 o RTX PRO 6000 para entrenamiento o inferencia en precision completa; RTX 4090, RTX 3090 o L4 para inferencia cuantizada.
+- Cabe en GPU de consumo (RTX 4090, 3090, 4080) si se cuantiza el modelo base a 8 o 4 bits.
+- Opciones de despliegue: transformers con PEFT, vLLM (usado por el autor para los rollouts), llama.cpp u Ollama si se fusiona el adaptador con el base y se convierte a GGUF; TGI no esta documentado para este adaptador.
+- Latencia y throughput: no disponibles. El autor indica generaciones de 70-600 tokens en modo no-think, lo que sugiere respuestas rapidas, pero no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3-Codexine | 8B (base Qwen3-8B) | no disponible | Apache 2.0 | Hugging Face (voperl) |
-| Qwen3-8B (Alibaba) | 8B | no disponible en la informacion | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen3-Coder-480B-A35B | 480B (35B activos, MoE) | no disponible en la informacion | no disponible | Hugging Face (Qwen) |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-Codexine (este) | 8B + LoRA r=16 | no disponible | Codigo Python con RLVR | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| Qwen/Qwen3-8B (base) | 8B | no disponible | Modelo generalista con thinking | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-7B | 7B | no disponible | Codigo, entrenamiento supervisado | Apache 2.0 | Hugging Face |
+| DeepSeek-Coder-V2-Lite | 16B (2,4B activos, MoE) | no disponible | Codigo, MoE | Licencia propia | Hugging Face |
 
-La comparacion con Qwen3-Coder-480B-A35B no es directa por la diferencia de escala (8B denso frente a 480B MoE), pero se incluye por la orientacion a codigo que sugiere el nombre del modelo. No se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
+La comparacion con Qwen2.5-Coder-7B y DeepSeek-Coder-V2-Lite es orientativa por categoria (modelos de codigo de tamano similar); no hay benchmarks publicados de Qwen3-Codexine que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks y de documentacion sobre el dataset de entrenamiento, lo que impide evaluar su calidad real.
-- Riesgo de alucinacion inherente a los modelos de 8B, agravado por la falta de validacion del ajuste fino.
-- Idioma limitado al ingles segun la model card; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada; no debe asumirse la ventana nativa de Qwen3-8B.
-- Cero descargas y cero likes: sin evidencia de uso comunitario ni de pruebas independientes.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el origen de los datos de ajuste fino.
-- La cuantizacion bnb-4bit de la base puede degradar la calidad respecto al Qwen3-8B original; conviene comparar ambos.
+- El RLVR se entreno solo con tareas stdin/stdout; en otros dominios (tool calling, revisiones de codigo extensas) el comportamiento puede degradarse respecto a la fase SFT.
+- La recompensa se basa en tests, no en la correccion del razonamiento: el modelo puede acertar con cadenas de pensamiento imprecisas.
+- El entrenamiento RL se hizo en formato no-think; forzar cadenas de razonamiento largas puede dar resultados fuera de distribucion.
+- Los metadatos solo declaran ingles; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion en APIs, librerias y funciones inexistentes, comun en modelos de codigo de este tamano.
+- Sesgos heredados del modelo base Qwen3-8B y del dataset sintetico de SFT, no documentados por el autor.
+- La model card esta en ruso y el ejemplo de codigo referencia un ID de modelo distinto ("voperl/Qwen3-8B-Code"), lo que puede causar errores de carga; debe usarse el ID correcto del repositorio.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo tiene solo 60 descargas y 1 like, por lo que la validacion comunitaria es practicamente nula.
+- El repositorio contiene unicamente el adaptador; es obligatorio cargar Qwen/Qwen3-8B y aplicar el PEFT, o fusionar los pesos antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/voperl/Qwen3-Codexine
-- Modelo base: https://huggingface.co/unsloth/Qwen3-8B-unsloth-bnb-4bit
-- Unsloth: https://github.com/unslothai/unsloth
-- Qwen3-Coder (referencia de la familia): https://openlm.ai/qwen3-coder/
-- Coleccion Qwen3-Coder en Hugging Face: https://huggingface.co/collections/Qwen/qwen3-coder
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset de RLVR: https://huggingface.co/datasets/open-r1/verifiable-coding-problems-python
+- Unsloth (framework de entrenamiento): https://github.com/unslothai/unsloth
+- TRL (GRPOTrainer): https://github.com/huggingface/trl
+- vLLM (motor de rollouts): https://github.com/vllm-project/vllm

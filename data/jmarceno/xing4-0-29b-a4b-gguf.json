@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 6,
-  "downloads_30d": 32,
+  "downloads_30d": 383,
   "trending_score": 0,
   "parameters": 31215031088,
   "parameters_human": "31.22B",
@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Discord - Group Chat That’s All Fun & Games",
-      "url": "https://discord.com/",
-      "snippet": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to …"
-    },
-    {
-      "title": "Download Discord to Talk, Play, and Hang Out",
-      "url": "https://discord.com/download",
-      "snippet": "Download Discord to talk, play, and hang out with friends over voice, video, or text. Available for Windows, macOS, Linux, iOS, …"
-    },
-    {
-      "title": "Discord",
-      "url": "https://support.discord.com/hc/fr",
-      "snippet": "Des paramètres du compte aux permissions, trouvez de l'aide pour tout ce qui concerne Discord Si vous êtes nouveau ou nouvelle …"
-    },
-    {
-      "title": "Discord",
-      "url": "https://discord.com/store",
-      "snippet": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to …"
-    },
-    {
-      "title": "Discord",
-      "url": "https://discord.com/discovery/applications/1",
-      "snippet": "The App Directory lets you search, browse, and explore thousands of apps to customize your server!"
-    }
-  ]
+  "sources": []
 }

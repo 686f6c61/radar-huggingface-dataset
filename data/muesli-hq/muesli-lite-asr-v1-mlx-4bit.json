@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "Muesli-HQ/muesli-lite-asr-v1-mlx-4bit",
+  "slug": "muesli-hq-muesli-lite-asr-v1-mlx-4bit",
+  "author": "Muesli-HQ",
+  "url": "https://huggingface.co/Muesli-HQ/muesli-lite-asr-v1-mlx-4bit",
+  "created_at": "2026-12-06T20:12:26.000Z",
+  "updated_at": "2026-12-06T20:32:25.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "lfm3",
+    "muesli",
+    "4-bit",
+    "dictation",
+    "asr",
+    "automatic-speech-recognition",
+    "custom_code",
+    "en",
+    "base_model:LiquidAI/LFM3-Audio-2B",
+    "base_model:quantized:LiquidAI/LFM3-Audio-2B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1728801536,
+  "parameters_human": "1.73B",
+  "storage_bytes": 990983258,
+  "storage_human": "991 MB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM3-Audio-2B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Muesli — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Muesli",
+      "snippet": "Le muesli ou musli (de l' alémanique : Müesli ou Birchermüesli) est un mélange de flocons de céréales, généralement de flocons …"
+    },
+    {
+      "title": "Votre propre muesli comme vous l'aimez | mymuesli ®",
+      "url": "https://fr.mymuesli.com/",
+      "snippet": "Notre muesli / mélangé spécialement pour vous à partir d'ingrédients issus de l'agriculture biologique et de beaucoup d'amour - …"
+    },
+    {
+      "title": "Muesli - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Muesli",
+      "snippet": "A dry muesli mix served with milk and sliced fresh banana Originally known in Swiss German as Birchermüesli after its creator …"
+    },
+    {
+      "title": "Comment faire son muesli maison - Marmiton",
+      "url": "https://www.marmiton.org/cuisine-fait-maison/muesli-s3011854.html",
+      "snippet": "Feb 12, 2021 · Faire son muesli maison, c'est possible ! Découvrez comment réaliser ce petit-déjeuner bon pour la santé"
+    },
+    {
+      "title": "Connaissez-vous les bienfaits du muesli ? Un médecin partage les 4 ...",
+      "url": "https://www.topsante.com/nutrition-et-recettes/manger-equilibre/connaissez-vous-les-bienfaits-du-muesli-un-medecin-partage-les-4-meilleures-references-au-supermarche-657877",
+      "snippet": "Oct 5, 2023 · Mélange de flocons de céréales, de fruits séchés et d'amandes, le muesli est un parfait encas pour commencer la …"
+    }
+  ]
+}

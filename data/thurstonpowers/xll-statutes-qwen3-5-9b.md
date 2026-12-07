@@ -2,95 +2,100 @@
 
 ## Resumen
 
-XLL Statutes Qwen3.5-9B v2 es un adaptador LoRA desarrollado por el usuario thurstonpowers que convierte texto de estatutos federales estadounidenses en un arbol USLM (United States Legislative Markup) con estructura nativa de origen. No es un modelo independiente: se carga sobre Qwen/Qwen3.5-9B, un modelo base de 9.000 millones de parametros, y su funcion es exclusivamente la conversion de texto legal plano a una representacion jerarquica en JSON con spans de offsets de caracteres Unicode.
+XLL Statutes Qwen3.5-9B v2 es un adaptador LoRA desarrollado por thurstonpowers que convierte texto de estatutos federales estadounidenses en una estructura XLL nativa de la fuente, expresada como árbol USLM (United States Legislative Markup). No es un modelo independiente: requiere cargarse sobre Qwen/Qwen3.5-9B en la revisión concreta `c202236235762e1c871ad0ccb60c8ee5ba337b9a`. El adaptador resuelve un problema de extracción de estructura jurídica: dado un fragmento de estatuto, devuelve un árbol JSON con etiquetas, offsets de caracteres, atributos y jerarquía de provisiones.
 
-El adaptador define un contrato de tarea muy estricto. La entrada no es texto plano de estatutos, sino un indice lexico disperso y sin perdida del texto fuente: una linea de cabecera seguida de fragmentos con formato `start:end|JSON-string` que cubren cada caracter no espacio ASCII. La salida es un unico objeto JSON `{"tree":[tag,start,end,attributes,children]}` donde cada nodo tiene cinco campos y los spans apuntan al texto original, no al mensaje codificado. Esta disenado para pipelines de estructuración legal que necesitan preservar la fidelidad textual exacta y la jerarquia de provisiones.
+La tarea es deliberadamente estrecha y no conversacional en la práctica. El modelo base aporta 9.000 millones de parámetros y capacidad de generación de texto, mientras que el adaptador aporta el contrato de tarea específico: entrada indexada léxicamente de forma dispersa y salida de árbol con spans que indexan el texto original. Es relevante para pipelines de digitalización normativa, publicación legislativa y anotación estructural de corpus jurídicos, donde la fidelidad al texto fuente y la trazabilidad de offsets son requisitos duros.
 
-Es relevante ahora porque aborda un problema concreto del procesamiento de documentacion legislativa: la conversion determinista de estatutos a XML estructurado sin regenerar texto, lo que reduce el riesgo de alteracion del contenido legal. El autor advierte explicitamente de que la version v2 introduce un contrato de tarea nuevo respecto a la linea v1 y que sus puntuaciones no son comparables entre si. El repositorio ocupa 0,5 GB y acumula 32 descargas, sin likes ni licencia declarada.
+La versión v2 introduce un contrato de tarea nuevo respecto a la línea v1 del mismo repositorio, que particionaba líneas; el autor advierte explícitamente de que no deben compararse sus puntuaciones como una única métrica. El adaptador se distribuye en formato PEFT/safetensors con un tamaño de repositorio de 0,5 GB y acumula 61 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-9B |
-| Parametros totales | 9.000 millones en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens en el runtime evaluado |
-| Tipos de cuantizacion | no disponible; el autor especifica BF16 para inferencia |
-| Idiomas soportados | no disponible; la tarea es en ingles legal estadounidense |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-9B; no disponible el detalle interno del modelo base |
+| Parametros totales | 9.000 millones en el modelo base; no disponible el número de parámetros entrenables del adaptador |
+| Parametros activos | no disponible (no es MoE según la información proporcionada) |
+| Longitud de contexto | 16.384 tokens en el runtime evaluado; rechazar entradas que no quepan, sin truncar |
+| Tipos de cuantizacion | no disponible; el autor especifica BF16 para la evaluación |
+| Idiomas soportados | no disponible; la tarea está orientada a texto legal federal en inglés |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3.5-9B |
+| Decodificación | greedy (`do_sample=False`), sin gramática ni reparación de salida |
+| Tokens nuevos máximos | 4.096 |
+| Modo thinking | desactivado (`enable_thinking=False`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-9B, fijado a la revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`. Se distribuye como adaptador LoRA con `library_name: peft` y pesos en safetensors. La tarea entrenada es la conversion de texto de estatutos federales a un arbol USLM con estructura nativa de origen, bajo el protocolo de prompt `raw-text-uslm-source-native-nested-0.1`. El entrenamiento emplea el dataset `thurstonpowers/xll-statutes-dataset`.
+El adaptador es un LoRA entrenado mediante PEFT sobre Qwen/Qwen3.5-9B, un transformer de 9.000 millones de parámetros. La innovación no reside en la arquitectura del modelo base, sino en el contrato de tarea: la entrada es una codificación léxica dispersa y sin pérdida del texto fuente, donde cada fragmento se representa como `start:end|JSON-string` con offsets Unicode de base cero y extremo exclusivo. Las posiciones no listadas se interpretan como espacios ASCII, y los espacios no ASCII (incluidos U+00A0 y U+202F) se listan explícitamente. La salida es un único objeto JSON `{"tree":[tag,start,end,attributes,children]}` cuyos spans indexan el texto original, no el mensaje codificado.
 
-La innovacion tecnica principal es el contrato de representacion: la entrada se codifica como un indice lexico disperso que enumera cada caracter no espacio ASCII con su offset, de modo que el modelo no recibe el texto completo sino una proyeccion sin perdida del mismo. La salida son spans de offsets que indexan el texto original, con la instruccion explicita de copiar el texto de los spans en lugar de regenerarlo. El autor no publica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La decodificacion evaluada es greedy (`do_sample=False`), sin gramatica ni reparacion de salida, con `enable_thinking=False` y un maximo de 4.096 tokens nuevos.
+El prompt de sistema es fijo y debe usarse byte a byte, junto con el codificador Python distribuido en la model card. El autor indica que el prompt "clarificado" con dos ejemplos ficticios, empleado como condición de benchmark, degradó el éxito exacto de 187/256 a 64/256 en la misma cohorte, por lo que no forma parte de la interfaz entrenada. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset `thurstonpowers/xll-statutes-dataset`, ni si hubo RLHF o DPO. El conjunto de datos de entrenamiento es el citado dataset de estatutos XLL.
 
 ## Capacidades
 
-- Conversion de texto de estatutos federales a arbol USLM en JSON con estructura jerarquica de nodos `[tag,start,end,attributes,children]`.
-- Preservacion de tipos de provision jerarquicos: `num`, `heading`, `chapeau`, `content`, `continuation`, `notes`, `references`, tablas y marcado en linea.
-- Generacion de spans de offsets Unicode de base cero, con fin exclusivo, ordenados, no solapados y contenidos en el nodo padre.
-- Uso de alias de namespace USLM: `g` (schemas.gpo.gov/xml/uslm), `h` (XHTML), `u` (xml.house.gov/schemas/uslm/1.0) y `xml`.
-- Codificacion de entrada mediante indice lexico disperso que distingue espacios ASCII de otros espacios (no-break space, narrow no-break space).
-- Salida restringida a JSON puro, sin explicaciones ni fences de Markdown.
-- No soporta tool calling, function calling, agentes, vision, audio ni modos de razonamiento extendido dentro del contrato entrenado.
-- No se declaran capacidades multilingues; el dominio es el ingles legal estadounidense.
+- Conversión de texto de estatutos federales a árbol USLM con etiquetas, atributos y jerarquía de provisiones.
+- Producción de spans de offsets Unicode de base cero y extremo exclusivo que indexan el texto original, lo que permite reconstruir el texto exacto a partir del árbol.
+- Preservación de `num`, `heading`, `chapeau`, `content`, `continuation`, `notes`, `references`, markup inline, tablas y tipos de provisión jerárquicos.
+- Manejo de alias de namespace USLM (`g`, `h`, `u`, `xml`) según la especificación indicada en el prompt.
+- Generación de JSON estricto sin explicaciones, sin fences de Markdown y sin envoltorio de rol.
+- No soporta tool calling ni function calling según la información disponible.
+- No se documentan capacidades de agente, razonamiento multi-paso, visión, audio ni modo thinking; de hecho, el thinking se desactiva explícitamente.
+- Capacidades multilingües no disponibles; el dominio es el estatuto federal estadounidense.
 
 ## Casos de uso
 
-- Estructuracion de estatutos federales para publicacion XML: el adaptador convierte secciones de texto plano en arboles USLM listos para validacion, manteniendo la jerarquia de provisiones y los offsets exactos al texto fuente.
-- Ingesta en pipelines de documentacion legal: integrado tras un codificador que genere el indice lexico disperso, permite transformar lotes de secciones en JSON estructurado para bases de datos documentales.
-- Auditoria de fidelidad textual: al copiar el texto desde spans en lugar de regenerarlo, facilita la verificacion de que el contenido legal no se ha alterado durante la conversion.
-- Extraccion de referencias y notas: el modelo preserva `references`, `notes` y `continuation` como nodos del arbol, lo que permite a sistemas posteriores enlazar citas normativas.
-- Procesamiento de tablas y marcado en linea: al conservar tablas e inline markup dentro de la jerarquia, sirve para digitalizar disposiciones con formato complejo.
-- Control de calidad con revision humana: la validacion del arbol (raiz `[0, len(raw)]`, hijos ordenados y contenidos) permite usar el adaptador como primer paso de un flujo con revision humana obligatoria.
-- Comparacion de contratos de tarea en investigacion: util para estudiar como distintos protocolos de prompt (v1 frente a v2, o prompt entrenado frente a prompt aclarado) afectan a la exactitud en tareas de estructuración.
+- Digitalización de códigos legales: el adaptador convierte secciones de estatutos en árboles USLM con spans verificables, lo que permite generar XML legislativo a partir de texto plano manteniendo la trazabilidad exacta al original.
+- Publicación legislativa estructurada: integrado en un pipeline que alimenta un repositorio USLM, el modelo produce la jerarquía de provisiones necesaria para renderizar y validar documentos normativos.
+- Anotación de corpus jurídicos para investigación: permite etiquetar estructuralmente grandes volúmenes de estatutos federales con un contrato determinista, facilitando estudios de evolución normativa y recuperación de referencias.
+- Validación de conversiones existentes: al devolver spans que deben cubrir `[0, len(raw)]` y ser ordenados, no solapados y contenidos en el padre, sirve como generador de candidatos para comparar contra conversiones USLM previas.
+- Extracción de referencias y notas: el contrato exige preservar `references` y `notes`, útil para construir grafos de citas normativas a partir de texto bruto.
+- Preprocesamiento para búsqueda legal: los árboles generados permiten indexar por unidad estructural (sección, párrafo, inciso) en lugar de por documento completo, mejorando la precisión de recuperación.
+- Control de calidad con revisión humana: dado que el autor exige validación del árbol y revisión humana, encaja en flujos de asistencia a editores jurídicos donde el modelo propone y el revisor confirma.
 
 ## Benchmarks y rendimiento
 
-El autor reporta un unico dato en la model card: con el prompt entrenado se obtuvieron 187/256 exitos exactos, frente a 64/256 con el prompt "aclarado" de benchmark que incluye dos ejemplos ficticios en el apendice, sobre la misma cohorte. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+La información disponible incluye un único dato de evaluación: el éxito exacto de 187/256 en la cohorte evaluada con el prompt entrenado, frente a 64/256 con el prompt "clarificado" de benchmark. No se detallan la métrica exacta, el conjunto de evaluación ni comparaciones con otros modelos.
 
-| Condicion | Exito exacto | Cohorte |
-|---|---|---|
-| Prompt entrenado (`PROMPT_TRAINED.txt`) | 187/256 | misma cohorte |
-| Prompt aclarado de benchmark (dos ejemplos ficticios) | 64/256 | misma cohorte |
+| Condición | Éxito exacto |
+|---|---|
+| Prompt entrenado (interfaz real) | 187/256 |
+| Prompt "clarificado" con dos ejemplos ficticios (solo benchmark) | 64/256 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 9.000 millones de parametros en BF16 requiere del orden de 18 GB solo para pesos, mas memoria para contexto y cache KV.
-- El autor especifica BF16 como precision de inferencia y una ventana de 16.384 tokens con hasta 4.096 tokens nuevos; los inputs que no caben deben rechazarse, no truncarse.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del modelo base, encajan GPU con 24 GB o mas de VRAM, si bien el autor no confirma modelos concretos.
-- Opciones de despliegue: carga mediante PEFT y `transformers` con `apply_chat_template`; el autor no menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador pesa 0,5 GB y se suma al modelo base de 9.000 millones de parámetros. En BF16, el modelo base requiere aproximadamente 18 GB solo para pesos, más caché KV para 16.384 tokens de contexto y hasta 4.096 tokens nuevos; en la práctica se recomienda al menos 24-32 GB de VRAM.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto reducido; para el contexto completo de 16.384 tokens conviene A100 40 GB o superior.
+- Cabe en GPU de consumo: sí, en RTX 4090 de 24 GB con cuantización del modelo base, aunque el autor especifica BF16 para reproducir los resultados; en ese caso el margen es ajustado.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador; vLLM y TGI para servir el modelo base con el adaptador si la versión lo soporta; llama.cpp u Ollama requerirían conversión del adaptador a GGUF, no documentada.
+- Latencia y throughput: no disponibles. La decodificación es greedy y determinista, lo que facilita la reproducibilidad pero no se acompaña de cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| XLL Statutes Qwen3.5-9B v2 | 9.000 M (base) + LoRA | 16.384 tokens (runtime evaluado) | Estructuracion USLM de estatutos | no disponible | Hugging Face, 32 descargas |
-| XLL Statutes v1 (linea anterior del mismo autor) | 9.000 M (base) + LoRA | no disponible | Particion por lineas (contrato distinto) | no disponible | Hugging Face, preservado por tag y commits |
-| Alternativas de estructuración legal | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La tarea es muy específica (texto de estatutos a árbol USLM) y el adaptador está acoplado a una revisión concreta del modelo base.
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| XLL Statutes Qwen3.5-9B v2 | 9.000 M (base) + LoRA | 16.384 tokens | Estatutos a árbol USLM | no disponible | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El adaptador no acepta texto plano de estatutos: solo funciona con el indice lexico disperso generado por el codificador incluido, y pasar texto sin esa codificacion queda fuera del contrato entrenado.
-- No debe compararse con la linea v1: el autor advierte que v2 introduce un contrato de tarea nuevo y que las puntuaciones no son una unica metrica comparable.
-- El prompt de sistema debe usarse byte a byte; anadir envoltorios de rol, descripciones de esquema o fences de Markdown degrada el resultado.
-- El prompt "aclarado" de benchmark con ejemplos ficticios no es la interfaz entrenada y redujo el exito exacto de 187/256 a 64/256.
-- Un JSON sintacticamente valido no implica un arbol correcto: es obligatorio validar la estructura (raiz `[0, len(raw)]`, hijos ordenados, no solapados y contenidos) y mantener revision humana.
-- Los spans apuntan al texto original `raw`, no al mensaje codificado; aplicar offsets al mensaje de usuario produce resultados incorrectos.
-- Riesgo de alucinacion estructural: aunque el diseno exige copiar texto desde spans, el modelo podria generar atributos o jerarquias incorrectas; no se han publicado evaluaciones de sesgo.
-- Licencia no declarada: no hay confirmacion de permisos para uso comercial, por lo que debe verificarse antes de produccion.
-- Idiomas no declarados y dominio limitado a estatutos federales de EE. UU.; no se garantiza comportamiento fuera de ese dominio.
-- El modelo base esta fijado a una revision concreta; usar otra revision puede alterar el comportamiento del adaptador.
+- El adaptador no acepta texto plano de estatutos: solo funciona con la codificación indexada dispersa descrita en la model card. Pasar texto bruto queda fuera del contrato entrenado y no reproducirá la precisión reportada.
+- El prompt de sistema debe usarse byte a byte; añadir envoltorio de rol, descripción de esquema o fences de Markdown altera el comportamiento.
+- No aplicar offsets de salida sobre el mensaje codificado: los spans indexan el texto original `raw`.
+- El autor exige validación del árbol y revisión humana; un JSON sintácticamente válido no implica un árbol USLM válido.
+- Riesgo de alucinación estructural: aunque el contrato exige copiar texto desde spans y no regenerarlo, el modelo puede producir jerarquías o atributos incorrectos que requieren verificación.
+- Sesgos conocidos: no disponibles en la información proporcionada; al operar sobre estatutos federales de EE. UU., hereda las características y posibles sesgos del corpus legal de origen.
+- Limitaciones de contexto: entradas que no caben en 16.384 tokens deben rechazarse, no truncarse; el truncado rompe la correspondencia de offsets.
+- Licencia no disponible: no puede confirmarse el uso comercial del adaptador ni del modelo base sin consultar sus términos respectivos.
+- Idiomas no disponibles: la tarea está diseñada para estatutos federales en inglés; no se documenta soporte para otras lenguas o jurisdicciones.
+- La comparación con la línea v1 no es válida como métrica única, según advierte el propio autor.
+- No se documentan capacidades de tool calling, agentes ni thinking; el modo thinking debe permanecer desactivado.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/thurstonpowers/xll-statutes-qwen3.5-9b
+- Hugging Face: https://huggingface.co/thurstonpowers/xll-statutes-qwen3.5-9b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Dataset de entrenamiento: https://huggingface.co/datasets/thurstonpowers/xll-statutes-dataset
-- Paper, blog, repositorio o demo: no disponible en la informacion proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

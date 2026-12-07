@@ -2,107 +2,107 @@
 
 ## Resumen
 
-NebulaTele (ZTE-AIM/NebulaTele) es un modelo de lenguaje publicado en Hugging Face por la organización ZTE-AIM, el brazo de inteligencia artificial de ZTE Corporation. El repositorio contiene pesos en formato safetensors con un total de 27.781.427.952 parámetros (unos 27,78 mil millones) y un tamaño de 55,6 GB, lo que es coherente con pesos almacenados en precisión BF16/FP16. La fecha de creación del repositorio es el 15 de octubre de 2026 y, en el momento de redactar esta ficha, acumula 6 descargas y 0 "likes".
+NebulaTele es un modelo de lenguaje especializado en el dominio de las telecomunicaciones, desarrollado por ZTE Corporation y publicado bajo el identificador ZTE-AIM/NebulaTele. Se trata de un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.8-27B, orientado a tareas de ingeniería de redes: comprensión de estándares, análisis de logs de red, razonamiento sobre configuración y matemáticas cuantitativas de telecomunicaciones. Su evaluación se realiza sobre la suite de referencia GSMA Open Telco.
 
-El nombre del modelo lo vincula a la familia Nebula Telecom Large Model de ZTE, presentada públicamente en julio de 2024 como una serie de productos orientada a redes autónomas de alta autonomía, con capacidades de conmutación de motores, integración dinámica de conocimiento y razonamiento profundo. Sin embargo, el repositorio de Hugging Face no incluye model card alguna, por lo que no se puede confirmar oficialmente que se trate de la misma línea de producto ni qué variante concreta es.
+El modelo emplea la arquitectura Qwen3.5 (`qwen3_5`), un transformer híbrido que alterna capas de atención lineal y atención completa (3 capas lineales por cada capa completa), con 64 capas en total, un tamaño oculto de 5.120 y 27.781.427.952 parámetros reales según los pesos en safetensors. Soporta una longitud de contexto de hasta 262.144 tokens, aunque la evaluación publicada se realizó a 32.768 tokens.
 
-La relevancia de este lanzamiento radica en su orientación sectorial: un modelo de casi 28.000 millones de parámetros especializado (presumiblemente) en dominio de telecomunicaciones, un nicho donde los modelos generalistas rinden peor en terminología, procedimientos operativos y diagnóstico de red. El tag `qwen3_5` del repositorio sugiere que la arquitectura base pertenece a la familia Qwen 3.5, aunque no hay confirmación documental al respecto.
+Su relevancia radica en que cubre un nicho vertical (telecomunicaciones) con resultados medidos de forma reproducible sobre un arnés oficial, con una media del 80,11 % en el split completo de 16.866 muestras. Es un modelo de razonamiento que genera contenido de pensamiento antes de la respuesta final, lo que exige gestionar adecuadamente el parser de razonamiento en despliegues compatibles con OpenAI.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag del repositorio, `qwen3_5`, apunta a la familia Qwen 3.5) |
-| Parámetros totales | 27.781.427.952 (~27,78 mil millones) |
-| Parámetros activos | no disponible (no se confirma si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repositorio solo publica safetensors; no se ofrecen versiones GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamaño del repositorio | 55,6 GB |
-| Fecha de publicación | 15 de octubre de 2026 |
-| Descargas / likes | 6 / 0 |
+| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer híbrido: 3 capas de atención lineal + 1 de atención completa, repetido) |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens máximos; evaluado a 32.768 |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | chino (zh) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (13 shards, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del modelo. El único indicio disponible es el tag `qwen3_5` asociado al repositorio, que apunta a que los pesos derivan de la familia Qwen 3.5, de arquitectura transformer decoder-only. No se puede confirmar si se trata de un modelo denso o de un modelo de mezcla de expertos (MoE): con 27,78 mil millones de parámetros totales y sin dato de parámetros activos, ambas posibilidades siguen abiertas. Tampoco se especifica si incorpora atención lineal, decodificación especulativa u otras optimizaciones de inferencia.
+La arquitectura es un transformer híbrido de la familia Qwen3.5 con 64 capas, de las cuales 16 son de atención completa y 48 de atención lineal, distribuidas en un patrón repetido de 3 capas lineales por cada capa completa. El tamaño oculto es de 5.120, con 24 cabezas de atención y 4 cabezas KV de dimensión 256, tamaño intermedio de 17.408 y un vocabulario de 248.320 tokens. El codificado posicional es RoPE con theta 1e7 y secciones mRoPE [11, 11, 10], con posición máxima de 262.144. El checkpoint conserva además una torre de visión heredada de la arquitectura base, aunque esta release se evalúa únicamente en tareas de texto.
 
-Respecto al entrenamiento, no se dispone de ningún dato: ni el número de tokens, ni la composición del dataset, ni si hubo fases de ajuste fino supervisado, RLHF o DPO. Dado el nombre del modelo y el contexto corporativo de ZTE, es razonable suponer un ajuste orientado al dominio de telecomunicaciones, pero se trata de una inferencia no verificada. La documentación pública de ZTE sobre la serie Nebula Telecom menciona capacidades de conmutación de motores, integración dinámica de conocimiento y razonamiento profundo, sin aportar detalles técnicos sobre el entrenamiento del modelo concreto alojado en Hugging Face.
+No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset de ajuste fino ni si se aplicaron técnicas de RLHF o DPO. El modelo base es Qwen/Qwen3.8-27B y el ajuste se orienta a tareas de telecomunicaciones. Una innovación operativa destacable es su modo de razonamiento previo a la respuesta, que requiere un plugin de parser de razonamiento (`nebula_reasoning_parser.py`) para separar el contenido de pensamiento (`reasoning_content`) de la respuesta final (`content`) en endpoints compatibles con OpenAI.
 
 ## Capacidades
 
-No se ha publicado ninguna model card ni documentación de capacidades para este repositorio concreto. Las siguientes afirmaciones son deducciones a partir del nombre, el tamaño y el contexto corporativo, y deben tratarse como no confirmadas:
-
-- Generación de texto en dominio general y, presumiblemente, terminología de telecomunicaciones (no confirmado).
-- Razonamiento multi-paso: la documentación de ZTE sobre la serie Nebula Telecom menciona "razonamiento profundo", sin especificar mecanismos ni resultados.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes: ZTE comercializa una "agents factory" dentro de la serie Nebula Telecom, pero no se confirma que este checkpoint concreto exponga una interfaz de agente.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades de visión o audio: no disponible (los tags no indican modalidad adicional).
-- Modo de razonamiento explícito ("thinking mode"): no disponible.
+- Generación de texto y razonamiento especializado en el dominio de telecomunicaciones.
+- Comprensión de estándares y especificaciones (evaluado en la tarea `three_gpp`).
+- Análisis y triaje de logs de red (evaluado en `telelogs`).
+- Razonamiento cuantitativo y matemáticas de telecomunicaciones (evaluado en `telemath`).
+- Interpretación de tablas técnicas (evaluado en `teletables`).
+- Razonamiento sobre configuración de red y entornos O-RAN y srsRAN (evaluado en `oranbench` y `srsranbench`).
+- Modo de razonamiento previo a la respuesta (etiquetas think), con salida separada en contenido de razonamiento y respuesta final.
+- Capacidades multilingües limitadas a chino e inglés según los metadatos del modelo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; el modo de razonamiento interno sugiere capacidad de cadena de pensamiento, pero no se documenta uso agéntico.
+- Capacidades de visión: la arquitectura base incluye torre de visión, pero esta release se evalúa solo en texto.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipótesis de aplicación razonables dado el tamaño y el dominio aparente del modelo. No están respaldados por documentación oficial del checkpoint:
-
-- Automatización de operaciones de red (AIOps): un modelo de ~28.000 millones de parámetros con ajuste de dominio puede procesar informes de alarmas, correlacionar eventos y proponer acciones de remediación sobre la base de datos de configuración de red.
-- Diagnóstico asistido de incidencias: análisis de trazas, logs de elementos de red y contadores de rendimiento para localizar la causa raíz de degradaciones de servicio.
-- Generación y validación de configuraciones: producción de plantillas de configuración para equipos de red a partir de lenguaje natural, con validación sintáctica posterior mediante herramientas externas.
-- Asistencia a ingenieros mediante RAG: construcción de un sistema de recuperación sobre documentación técnica, especificaciones 3GPP y procedimientos internos, usando el modelo como generador final.
-- Atención al cliente de operadoras: gestión de conversaciones multi-turno sobre tarifas, cobertura y resolución de incidencias, siempre que la ventana de contexto y el soporte multilingüe resulten suficientes (dato no disponible).
-- Investigación y docencia en redes: generación de explicaciones técnicas, resúmenes de estándares y material formativo para equipos de ingeniería.
-- Extracción estructurada de documentación: conversión de especificaciones y contratos técnicos en esquemas JSON mediante salidas estructuradas, si el modelo soporta gramáticas restringidas (no confirmado).
+- Asistente de ingeniería de redes: responder consultas técnicas sobre configuración, protocolos y procedimientos apoyándose en su conocimiento del dominio y en una ventana de contexto amplia (hasta 262.144 tokens) para incorporar documentación extensa.
+- Consulta de estándares 3GPP: localizar y resumir cláusulas de especificaciones, con la cautela de que la tarea `three_gpp` obtiene un 72,10 % y conviene verificar la respuesta contra el texto original.
+- Triaje de logs de red: clasificar y explicar incidencias a partir de trazas, un escenario donde el modelo rinde muy alto (`telelogs` al 99,07 %), aunque esta tarea está saturada y no discrimina bien entre modelos.
+- Soporte a operaciones O-RAN y srsRAN: ayudar a interpretar configuraciones y diagnosticar despliegues en entornos de acceso radio, con resultados superiores al 91 % en ambos benchmarks.
+- Cálculos cuantitativos de telecomunicaciones: apoyar estimaciones de capacidad, cobertura o presupuesto de enlace, dado su rendimiento del 83,40 % en `telemath`.
+- Extracción de datos de tablas técnicas: interpretar tablas de parámetros y especificaciones, si bien el rendimiento en `teletables` es bajo (34,20 %) y requiere revisión humana.
+- Generación de documentación técnica interna: redactar resúmenes y guías de configuración a partir de material aportado en el contexto, siempre con validación por parte de un ingeniero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Evaluación sobre la suite GSMA Open Telco, split completo (16.866 muestras), arnés oficial `gsma-labs/evals` en el commit `6f87bde`, Inspect AI 0.3.290, sin modificaciones en tareas, datasets, solvers ni prompts.
 
-El repositorio no incluye model card, no se han encontrado evaluaciones en la búsqueda web realizada y no existen cifras de MMLU, HumanEval, GSM8K, MT-Bench ni de evaluaciones específicas de dominio de telecomunicaciones. Cualquier cifra que se atribuya a este modelo sin citar una fuente verificable debe considerarse no fiable.
+| Benchmark | Puntuacion (%) | stderr (%) | n |
+|---|---:|---:|---:|
+| teleqna | 88,00 | 0,32 | 10.000 |
+| teletables | 34,20 | 2,12 | 500 |
+| oranbench | 91,93 | 0,70 | 1.500 |
+| srsranbench | 92,08 | 0,70 | 1.502 |
+| telemath | 83,40 | 1,67 | 500 |
+| telelogs | 99,07 | 0,33 | 864 |
+| three_gpp | 72,10 | 1,00 | 2.000 |
+| **Media** | **80,11** | | **16.866** |
+
+En el split reducido `ot-lite` (1.700 muestras) la media es del 78,16 %. La model card advierte que la diferencia se debe al ruido de muestreo en los benchmarks de 100 a 150 muestras, no a un modelo distinto. No se proporcionan comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-Estimaciones derivadas del recuento de parámetros (27,78 mil millones). No son datos oficiales del autor:
-
-- VRAM en BF16/FP16: aproximadamente 55,6 GB solo para pesos, más caché KV y activaciones. En la práctica requiere del orden de 65-75 GB de VRAM para inferencia con contexto moderado.
-- VRAM en INT8: aproximadamente 28 GB de pesos, con un total práctico de 35-45 GB según contexto y tamaño de lote.
-- VRAM en INT4: aproximadamente 14-16 GB de pesos, con un total práctico de 20-26 GB. Es la única configuración que puede caber con holgura en GPU de consumo.
-- GPU recomendadas: A100 80 GB o H100 80 GB para BF16; dos A100 40 GB o una L40S 48 GB para INT8; RTX 4090, RTX 3090 o RTX 5090 (24-32 GB) para INT4.
-- GPU de consumo: sí es viable en RTX 4090/3090 con cuantización de 4 bits; en BF16 no cabe en ninguna GPU de consumo actual.
-- Opciones de despliegue: al publicarse únicamente safetensors, los servidores compatibles son vLLM, SGLang o TGI, siempre que la arquitectura esté soportada por la librería (no confirmado para `qwen3_5`). Para llama.cpp u Ollama sería necesaria una conversión propia a GGUF, ya que no se distribuye ninguna.
-- Latencia y throughput: no disponible.
-- Nota práctica: la descarga completa del repositorio son 55,6 GB, lo que conviene tener en cuenta para el aprovisionamiento de almacenamiento y el tiempo de puesta en marcha.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 55,6 GB solo para pesos, más memoria para caché KV y overhead; en la práctica se recomienda un nodo multi-GPU.
+- Configuración de referencia del autor: 8× A800-80GB con vLLM 0.33.0 y `--tensor-parallel-size 8`, con `--max-model-len 32768`.
+- GPU recomendadas: A800-80GB, A100-80GB, H100-80GB en configuraciones multi-GPU. No se documenta despliegue en una sola GPU de 80 GB.
+- ¿Cabe en GPU de consumo? No con los pesos en bfloat16; se requeriría cuantización, cuyos formatos no están documentados en la información disponible.
+- Opciones de despliegue: vLLM (probado por el autor) con plugin de parser de razonamiento; otros motores como llama.cpp, Ollama o TGI no están documentados para este modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos de referencia provienen de sus fichas públicas y deben verificarse antes de usarse en una decisión técnica. Del modelo objeto de esta ficha se desconoce la mayoría de especificaciones.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base es Qwen/Qwen3.8-27B, del que NebulaTele es un ajuste fino especializado; no se aportan métricas del base ni de otros modelos de telecomunicaciones para comparar parámetros, contexto, rendimiento o licencia.
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NebulaTele (ZTE-AIM) | 27,78 mil millones | no disponible | no disponible | no disponible | safetensors en Hugging Face |
-| Qwen3-32B | 32,8 mil millones | denso | 32.768 nativo / 131.072 con YaRN | Apache 2.0 | safetensors, GGUF, AWQ, GPTQ |
-| Qwen3-30B-A3B | 30,5 mil millones | 3,3 mil millones (MoE) | 32.768 nativo / 131.072 con YaRN | Apache 2.0 | safetensors, GGUF, AWQ, GPTQ |
-| Qwen2.5-32B | 32,5 mil millones | denso | 131.072 | licencia Qwen | safetensors, GGUF, AWQ, GPTQ |
-
-Diferencias clave: los tres modelos de referencia publican licencia explícita, tienen cuantizaciones oficiales y disponen de evaluaciones públicas. NebulaTele no ofrece ninguno de esos tres elementos, lo que complica su comparación objetiva. Su hipotético valor diferencial estaría en el ajuste al dominio de telecomunicaciones, extremo que no puede confirmarse con la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| NebulaTele | 27,78 B | 262.144 | Apache-2.0 | Ajuste fino de dominio telecom |
+| Qwen/Qwen3.8-27B | no disponible | no disponible | no disponible | Modelo base del que deriva NebulaTele |
+| Otros modelos de telecomunicaciones | no disponible | no disponible | no disponible | Sin datos en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, datos, evaluación ni uso previsto. Esto impide auditar sesgos, calidad o idoneidad para producción.
-- Licencia no disponible: sin licencia declarada no se puede determinar si el uso comercial está permitido. En la práctica, esto equivale a un riesgo legal relevante para cualquier despliegue empresarial.
-- Riesgo de alucinación: no evaluado. En dominios técnicos regulados como las telecomunicaciones, una alucinación sobre configuración de red o parámetros de protocolo puede tener consecuencias operativas graves.
-- Sesgos: no evaluados ni documentados. Se desconoce la composición del dataset de entrenamiento.
-- Cobertura de idiomas desconocida: no se declara ningún idioma, por lo que el rendimiento en castellano no está garantizado.
-- Longitud de contexto desconocida: no se puede planificar el uso en tareas de contexto largo (documentación técnica extensa, trazas de red) sin este dato.
-- Cuantizaciones no oficiales: al no publicarse GGUF, AWQ ni GPTQ, cualquier cuantización tendrá que generarla el usuario, con el consiguiente riesgo de degradación no medida.
-- Madurez del repositorio: 6 descargas, 0 likes y sin fichero de documentación. Es un artefacto prácticamente sin validación por parte de la comunidad.
-- Fecha de publicación atípica: el repositorio figura creado en octubre de 2026, dato que conviene verificar en la propia página de Hugging Face.
-- Recomendación: antes de cualquier uso en producción, contactar con ZTE-AIM para obtener licencia, model card y resultados de evaluación, y ejecutar una batería propia de pruebas en el dominio objetivo.
+- Modelo especializado en telecomunicaciones; su capacidad en dominio general no está evaluada y no se recomienda como chat de propósito general.
+- El benchmark `telelogs` está saturado (~99 %) y no discrimina bien entre modelos; no debe usarse como señal comparativa fiable.
+- Los benchmarks del split `ot-lite` de 100 muestras tienen un error estándar de ±4 a 8 puntos porcentuales; deben preferirse los números del split completo.
+- El rendimiento en `teletables` (34,20 %) es bajo y desaconseja su uso autónomo para extracción de datos tabulares sin revisión humana.
+- El modo de razonamiento genera salidas largas; es necesario presupuestar contexto suficiente (la evaluación usó 32k) y configurar correctamente el parser para separar razonamiento y respuesta final.
+- Riesgo de alucinación en consultas de estándares: el 72,10 % en `three_gpp` implica que una parte relevante de respuestas puede ser incorrecta o incompleta.
+- No debe emplearse para cambios autónomos de configuración en redes en producción ni para decisiones críticas de seguridad, según la propia model card.
+- Sesgos conocidos: no documentados en la información disponible.
+- Idiomas limitados a chino e inglés según los metadatos; no se documenta soporte de castellano.
+- Licencia Apache-2.0, que permite uso comercial con las obligaciones habituales de atribución y aviso; conviene revisar los términos del modelo base Qwen subyacente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZTE-AIM/NebulaTele
-- Perfil de la organización ZTE-AIM en Hugging Face: https://huggingface.co/ZTE-AIM
-- ZTE Technologies, "ZTE's Nebula Telecom Large Model: Driving Networks Toward High-Level Autonomy": https://www.zte.com.cn/global/about/magazine/zte-technologies/2025/special-topic---nebula-telecom-large-model-/special-topic---nebula-telecom-large-model/zte-s-nebula-telecom-large-model--driving-networks-toward-high-l.html
-- Nota de prensa de ZTE, lanzamiento del Nebula Telecom Large Model (julio de 2024): https://www.zte.com.cn/global/about/news/zte-launches-the-nebula-telecom-large-model-opening-a-new-paradigm-for-highly-autonomous-networks.html
-- Cobertura en Converge Digest: https://convergedigest.com/zte-launches-nebula-telecom-large-model-for-autonomous-networks/
+- Hugging Face: https://huggingface.co/ZTE-AIM/NebulaTele
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Arnés de evaluación GSMA: `gsma-labs/evals` (commit `6f87bde`), referenciado en la model card; no se proporciona URL directa en la información disponible.
+- Paper, blog o demo: no disponibles en la información proporcionada.

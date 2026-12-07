@@ -2,96 +2,94 @@
 
 ## Resumen
 
-clairic-flash-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon del modelo Cloudflare/clairic-flash, publicada por Xylolabs. El modelo base pertenece a la familia Qwen3.5 (segun el tag `qwen3_5`) y cuenta con 8.953.803.264 parametros totales, es decir, aproximadamente 9 mil millones. Esta version esta empaquetada en formato MLX con safetensors y pensada para ejecutarse de forma nativa en el framework MLX de Apple, lo que permite inferencia local en equipos con chip de la serie M.
+clairic-flash-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Cloudflare/clairic-flash, publicada por Xylolabs para su ejecucion en Apple Silicon. El modelo base pertenece a la familia qwen3_5 segun las etiquetas del repositorio, cuenta con 8.953.803.264 parametros totales y esta orientado a generacion de texto y conversacion. La cuantizacion reduce el peso del repositorio a 5,2 GB, lo que permite ejecutar el modelo en equipos con memoria unificada desde 16 GB.
 
-La relevancia de esta ficha radica en que ofrece una alternativa de despliegue local en hardware de consumo Apple: el repositorio ocupa 5,2 GB y, segun la model card, el modelo cabe en equipos con 16 GB de memoria unificada manteniendo una ventana de contexto de 32K. La cuantizacion utiliza una mezcla de precisiones (4, 6 y 8 bits con affine g=64 y normas/escalas en BF16) calibrada con el metodo Hessian OBS, lo que busca preservar la fidelidad respecto al modelo BF16 de referencia.
+La relevancia de esta ficha radica en que ofrece una via practica para desplegar un modelo de casi 9.000 millones de parametros en hardware de consumo de Apple, con una ventana de contexto declarada de 32K tokens en todas las configuraciones de memoria listadas por el autor. El proceso de cuantizacion emplea calibracion Hessian OBS con precision mixta (4, 6 y 8 bits en capas afines, grupo de 64, normas, escalas y sesgos en BF16), y el autor publica metricas de divergencia KL y acuerdo top-1 frente a la referencia BF16.
 
-La licencia es Apache 2.0, heredada del modelo base, lo que facilita su uso comercial. No obstante, la informacion disponible sobre el modelo original (idiomas, datos de entrenamiento, benchmarks de tareas) es limitada, por lo que varios apartados de esta ficha se marcan como no disponibles.
+La licencia es Apache 2.0, lo que facilita su uso comercial. No obstante, la informacion disponible sobre el modelo base es limitada: no se detallan idiomas soportados, composicion del dataset de entrenamiento ni resultados de benchmarks estandar, por lo que muchas de las filas de esta ficha quedan marcadas como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, segun tag `qwen3_5`); detalles no disponibles |
-| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Arquitectura | Transformer (familia qwen3_5, segun etiquetas del repo); detalles no disponibles |
+| Parametros totales | 8.953.803.264 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | MLX 4-bit OBS con mezcla 4-bit/6-bit/8-bit, affine g=64, normas/escalas/biases en BF16 |
+| Longitud de contexto | 32K tokens (segun tabla de hardware del autor) |
+| Tipos de cuantizacion | 4 bits con mezcla 4/6/8 bits (afinidad por capa), grupo 64, normas/escalas/sesgos en BF16; existe variante 8 bits del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), cuantizado 4-bit |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Cloudflare/clairic-flash, del que la informacion proporcionada no detalla la arquitectura interna mas alla del tag `qwen3_5`, que sugiere una arquitectura transformer de la familia Qwen 3.5. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base Cloudflare/clairic-flash se etiqueta como perteneciente a la familia qwen3_5, lo que sugiere una arquitectura transformer derivada de la linea Qwen 3.5, aunque la informacion proporcionada no detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. Tampoco se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La contribucion de esta version es puramente de cuantizacion: Xylolabs aplica un esquema MLX de 4 bits con calibracion Hessian OBS y precision mixta (4/6/8 bits) sobre las capas lineales, manteniendo normas, escalas y sesgos en BF16. Segun la model card, esta configuracion alcanza una divergencia KL media de 0,028139 frente a la referencia BF16 en WikiText-2, con una tasa de coincidencia top-1 del 92,67%; en texto held-out, la KL es de 0,029051 y la coincidencia top-1 del 92,46%. El repositorio incluye ademas una version de 8 bits emparejada (Xylolabs/clairic-flash-MLX-8bit) para quienes necesiten mayor fidelidad.
+La contribucion tecnica de esta publicacion es la cuantizacion: Xylolabs aplica calibracion Hessian OBS con precision mixta (4 bits en la mayoria de pesos, 6 y 8 bits en capas seleccionadas), grupo de cuantizacion de tamano 64 y mantenimiento de normas, escalas y sesgos en BF16. El autor reporta una divergencia KL media de 0,028139 frente a la referencia BF16 en WikiText-2 (acuerdo top-1 del 92,67%) y de 0,029051 en prosa reservada (acuerdo top-1 del 92,46%), lo que indica una degradacion moderada respecto al modelo original.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo: capacidades propias de la familia Qwen3.5, aunque no se detallan en la informacion disponible.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation) y la etiqueta conversational.
+- Razonamiento y generacion de codigo: capacidades esperables por la familia qwen3_5, aunque no verificadas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Ejecucion local en Apple Silicon mediante MLX, con contexto de 32K tokens.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede gestionar dialogos multi-turno con una ventana de 32K tokens, ejecutandose integramente en un MacBook Air o Mac mini de 16 GB sin conexion a la nube.
-- Prototipado de aplicaciones de texto en Apple Silicon: desarrolladores que quieran iterar rapidamente con `mlx_lm.generate` pueden desplegar el modelo en local con un solo comando, sin necesidad de GPU dedicada.
-- Generacion de codigo en entornos de desarrollo locales: con ~9 B de parametros y contexto de 32K, es adecuado para autocompletado y asistencia de codigo en IDE sobre hardware Apple, siempre que se valide su calidad en la tarea concreta.
-- Procesamiento de documentos largos en local: la ventana de 32K permite resumir o extraer informacion de documentos de decenas de paginas en equipos de 16-24 GB de memoria unificada.
-- Chatbot de atencion al cliente en despliegues edge: al caber en hardware de consumo y tener licencia Apache 2.0, puede integrarse en aplicaciones de escritorio o servidores ligeros con requisitos de privacidad estrictos.
-- Educacion e investigacion: util como banco de pruebas para estudiar el impacto de la cuantizacion 4-bit MLX en la calidad de generacion, dado que la model card publica metricas de KL y top-1 frente a BF16.
-- Evaluacion comparativa de cuantizaciones: la disponibilidad de versiones 4-bit y 8-bit del mismo modelo permite medir el compromiso entre tamano y fidelidad en pipelines de investigacion.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con hasta 32K tokens de contexto en equipos con 16 GB de memoria unificada, lo que lo hace adecuado para prototipos y uso personal sin depender de la nube.
+- Generacion de texto en aplicaciones de escritorio para macOS: al ejecutarse con MLX sobre Apple Silicon, se integra en apps nativas que requieran inferencia local con baja dependencia de red.
+- Procesamiento de documentos largos: la ventana de 32K tokens permite resumir o extraer informacion de contratos, articulos o transcripciones de varias decenas de paginas en una sola pasada.
+- Prototipado rapido de pipelines de NLP: la licencia Apache 2.0 y el formato MLX facilitan experimentar con generacion de texto en entornos de investigacion sin coste de licencia.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia practica para medir el impacto de la cuantizacion 4 bits frente a la variante 8 bits del mismo autor en tareas reales.
+- Despliegue en entornos con restricciones de privacidad: al ejecutarse localmente, los datos no salen del dispositivo, lo que encaja en escenarios con requisitos de confidencialidad.
+- Educacion y demos interactivas: un modelo de 9.000 millones de parametros ejecutable en un MacBook Air permite demostraciones en vivo sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de cuantizacion frente a la referencia BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+El autor no publica benchmarks estandar (MMLU, HumanEval, GSM8K u otros). Solo se reportan metricas de fidelidad de la cuantizacion frente a la referencia BF16:
 
-| Metrica | Valor |
-|---|---|
-| Tamano del checkpoint | 5,14 GB |
-| WikiText-2 KL (media) | 0,028139 |
-| WikiText-2 top-1 | 92,67% |
-| Held-out KL (media) | 0,029051 |
-| Held-out top-1 | 92,46% |
+| Metrica | WikiText-2 | Prosa reservada |
+|---|---:|---:|
+| Divergencia KL media | 0,028139 | 0,029051 |
+| Acuerdo top-1 | 92,67% | 92,46% |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada minima: 16 GB (MacBook Air / Mac mini) para contexto de 32K.
-- Equipos compatibles segun la model card: MacBook Air, MacBook Pro, Mac mini, Mac Studio y Mac Studio Ultra con 16, 24, 36, 48, 64, 128 o 256 GB de memoria unificada.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el formato MLX esta disenado para Apple Silicon.
-- Cabe en GPU de consumo: si, en el sentido de que cabe en equipos Apple con memoria unificada de 16 GB o superior; no esta pensado para GPUs NVIDIA.
-- Opciones de despliegue: `mlx_lm` (comando `mlx_lm.generate`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- VRAM / memoria unificada estimada: 5,14 GB de pesos en 4 bits; con contexto de 32K se recomienda al menos 16 GB de memoria unificada.
+- Equipos compatibles segun el autor: MacBook Air, Mac mini, MacBook Pro, Mac Studio y Mac Studio Ultra con 16, 24, 36, 48, 64, 128 o 256 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en Apple Silicon desde 16 GB; no se documenta soporte para GPU NVIDIA en esta publicacion (formato MLX).
+- Opciones de despliegue: mlx_lm (comando `mlx_lm.generate`), ecosistema MLX para Apple Silicon. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/clairic-flash-MLX-4bit | ~8,95 B | 32K | MLX safetensors 4-bit | Apache 2.0 | Version cuantizada para Apple Silicon |
-| Xylolabs/clairic-flash-MLX-8bit | ~8,95 B | 32K | MLX safetensors 8-bit | Apache 2.0 | Mayor fidelidad, mayor tamano |
-| Cloudflare/clairic-flash | ~8,95 B | no disponible | safetensors BF16 | Apache 2.0 | Modelo base sin cuantizar |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+|---|---:|---|---|---|---|
+| Xylolabs/clairic-flash-MLX-4bit | 8.953.803.264 | 32K | 4 bits mixta (4/6/8) | apache-2.0 | Apple Silicon (MLX) |
+| Xylolabs/clairic-flash-MLX-8bit | no disponible | 32K (segun autor) | 8 bits | apache-2.0 | Apple Silicon (MLX) |
+| Cloudflare/clairic-flash (base) | no disponible en la informacion | no disponible | BF16 | apache-2.0 (segun repo derivado) | Generico |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 4-bit introduce degradacion respecto a BF16: la coincidencia top-1 es del ~92,5 %, lo que implica que aproximadamente 1 de cada 13 tokens predichos difiere del modelo de referencia.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad del modelo base.
-- Los idiomas soportados no estan documentados; no se puede garantizar un rendimiento uniforme fuera del ingles sin validacion previa.
-- La ventana de contexto de 32K es menor que la de algunos modelos contemporaneos; verificar si el modelo base soporta contextos mayores no es posible con la informacion disponible.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a GPUs NVIDIA ni a servidores x86 convencionales sin reconversion.
-- Aunque la licencia es Apache 2.0, conviene revisar la licencia y condiciones del modelo base Cloudflare/clairic-flash antes de un uso comercial a gran escala.
-- El modelo tiene un numero de descargas muy bajo (10) y ninguna valoracion, por lo que su validacion en produccion por parte de la comunidad es practicamente inexistente.
+- La cuantizacion introduce degradacion: el acuerdo top-1 del 92,46-92,67% frente a BF16 implica que aproximadamente 7-8 de cada 100 predicciones de token difieren del modelo original.
+- No se declaran idiomas soportados, por lo que el rendimiento multilingue es incierto y debe validarse antes de usarlo en produccion.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas.
+- No hay informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento del modelo base.
+- El formato MLX limita el despliegue a Apple Silicon; no es portable directamente a GPU NVIDIA o entornos de servidor tradicionales sin conversion.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Cloudflare/clairic-flash antes de un uso comercial a gran escala.
+- El repositorio tiene muy pocas descargas (78) y ningun like, lo que sugiere poca validacion comunitaria.
+- La fecha de creacion (2026-12-03) y la referencia al commit `36ad68b9` del modelo base no se pueden contrastar con la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/clairic-flash-MLX-4bit
+- Variante 8 bits del mismo autor: https://huggingface.co/Xylolabs/clairic-flash-MLX-8bit
 - Modelo base: https://huggingface.co/Cloudflare/clairic-flash
-- Version 8-bit emparejada: https://huggingface.co/Xylolabs/clairic-flash-MLX-8bit
-- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

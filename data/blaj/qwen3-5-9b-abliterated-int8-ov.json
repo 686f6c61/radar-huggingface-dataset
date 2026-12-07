@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 61,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Pomysł na kolację - AniaGotuje.pl",
-      "url": "https://aniagotuje.pl/pomysl-na/kolacja",
-      "snippet": "Znajdź idealne pomysly na kolacje: naleśniki, placki, doskonałe dania na ciepło oraz pyszne i zdrowe sałatki. Sprawdź przepisy na …"
-    },
-    {
-      "title": "Pomysł na kolację – domowe przepisy: szybkie | Przepisy.pl",
-      "url": "https://www.przepisy.pl/przepisy/posilek/kolacja",
-      "snippet": "Zastanówcie się, jaki posiłek pasuje do Was najlepiej: zazwyczaj przygotowujecie kolację na szybko czy macie trochę więcej czasu? …"
-    },
-    {
-      "title": "Kolacje - Kwestia Smaku",
-      "url": "https://www.kwestiasmaku.com/przepisy/kolacje",
-      "snippet": "Krewetki po toskańsku Ser camembert zapiekany z figami Poke bowl z krewetkami sweet chili Sałatka na ciepło z makaronem orzo, …"
-    },
-    {
-      "title": "Fajna szybka kolacja - 112 przepisów - Fajne Gotowanie",
-      "url": "https://fajnegotowanie.pl/przepisy/tagi/fajna-szybka-kolacja/",
-      "snippet": "Szukasz pomysłu na fajną szybka kolację? Oto kilka propozycji potraw, które doskonale sprawdzą się na kolację dla rodziny. Zobacz, …"
-    },
-    {
-      "title": "Pomysł na kolację – 174 niebanalnych przepisów, co zrobić na kolację",
-      "url": "https://smakota.pl/pomysl-na-kolacje/",
-      "snippet": "Co na kolację? Odkryj 174 genialnych pomysłów na kolację, które odmienią Twoje wieczory! Od egzotycznych smaków po szybkie …"
-    }
-  ]
+  "sources": []
 }

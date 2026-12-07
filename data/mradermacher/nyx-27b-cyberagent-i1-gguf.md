@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Nyx-27B-CyberAgent-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo Nyx-27B-CyberAgent, publicado originalmente por el usuario j4n4 en Hugging Face. Se trata, por tanto, de una distribucion derivada orientada a inferencia local eficiente: el autor no entrena el modelo, sino que aplica cuantizacion con imatrix (matriz de importancia) sobre los pesos originales para producir versiones comprimidas en formato GGUF, compatibles con llama.cpp y sus derivados.
+Nyx-27B-CyberAgent-i1-GGUF es la distribucion en formato GGUF del modelo Nyx-27B-CyberAgent, un modelo de lenguaje de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) especializado en ciberseguridad. El modelo original fue desarrollado por el usuario j4n4 y esta construido sobre una base de la familia Qwen (las etiquetas de la model card mencionan qwen3_5 y qwen3.8), afinada mediante QLoRA con Unsloth. Esta version concreta la publica mradermacher, un conocido cuantizador de la comunidad de Hugging Face, que genera cuantizaciones con imatrix (importance matrix) para reducir el tamano manteniendo la mayor calidad posible.
 
-El modelo base cuenta con 27.320.697.856 parametros (aproximadamente 27,3 mil millones), lo que lo situa en la categoria de modelos densos de gran tamano, adecuados para tareas conversacionales y de razonamiento general. El tag "conversational" y la referencia a CyberAgent en el nombre sugieren un ajuste orientado a dialogo, aunque la model card no detalla el proceso de entrenamiento ni la composicion del dataset.
+El modelo cubre tareas de red-team, blue-team, pentesting y auditoria de seguridad, e incluye capacidad de tool calling y comportamiento orientado a agentes. La model card lo etiqueta como "abliterated" y "uncensored", lo que indica que se han eliminado o reducido los mecanismos de rechazo del modelo base, un detalle critico para evaluar su uso en produccion.
 
-La relevancia de esta ficha radica en que ofrece un abanico amplio de niveles de cuantizacion (desde IQ1_S hasta Q6_K, pasando por Q4_K_M y Q5_K_M), lo que permite desplegar un modelo de 27B en hardware consumer con distintos compromisos entre calidad y VRAM. No obstante, la informacion publicada es muy limitada: no hay licencia declarada, no se especifican idiomas ni benchmarks, y el autor original del modelo base no aporta una model card detallada en la informacion disponible.
+La relevancia de esta ficha radica en que ofrece un abanico amplio de cuantizaciones (desde i1-Q2_K de 11,3 GB hasta i1-Q6_K de 22,5 GB) que permiten ejecutar un modelo de 27B en hardware de consumo, algo imposible con los pesos completos en precision nativa. La licencia es Apache 2.0 y el modelo esta pensado principalmente para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base de 27,3B parametros; presumiblemente transformer denso, sin confirmar) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Arquitectura | Transformer denso (base familia Qwen, segun etiquetas qwen3_5 / qwen3.8); detalles exactos no disponibles |
+| Parametros totales | 27.320.697.856 (aprox. 27,3 mil millones) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (con imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (el modelo base en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Nyx-27B-CyberAgent. El recuento de parametros (27,3 mil millones) y el nombre sugieren un transformer denso de gran escala, pero la model card del repositorio GGUF no confirma si se trata de un transformer clasico, un modelo con atencion lineal o una arquitectura hibrida. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+La informacion disponible indica que el modelo base es un transformer denso de aproximadamente 27,3 mil millones de parametros, derivado de la familia Qwen (las etiquetas citan qwen3_5 y qwen3.8). El afinamiento se realizo con QLoRA usando la libreria Unsloth, una tecnica de ajuste eficiente en memoria que permite adaptar modelos grandes con recursos limitados. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO.
 
-Lo que si se documenta en la model card es el proceso de cuantizacion: las versiones GGUF se han generado con cuantizacion ponderada mediante imatrix (matriz de importancia), una tecnica que asigna distintos niveles de precision a los tensores en funcion de su relevancia para la calidad de salida. El autor indica "quantize_version: 2" y "output_tensor_quantised: 1", lo que confirma el uso del pipeline de cuantizacion de llama.cpp con matrices de importancia. Esta tecnica permite que las cuantizaciones de baja precision (IQ2, IQ3) conserven mejor la calidad que las cuantizaciones uniformes equivalentes.
+Los datasets declarados en la model card son Vyber07/cyber-security, cx-cmu/agent_trajectories y NousResearch/hermes-function-calling-v1. El primero aporta contenido de dominio de ciberseguridad; el segundo, trayectorias de agentes; el tercero, ejemplos de function calling, lo que explica las capacidades de tool calling y de comportamiento agentico del modelo. La model card tambien lo etiqueta como "abliterated" y "uncensored", lo que implica una modificacion de los pesos orientada a eliminar los rechazos del modelo base. Esta version GGUF aplica cuantizacion con imatrix, una matriz de importancia que guia la asignacion de bits por tensor para preservar mejor la calidad en cada nivel de compresion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" sugiere un ajuste orientado a dialogo multi-turno, aunque no se detallan capacidades especificas.
-- Razonamiento general: por el tamano del modelo (27,3B), es esperable un rendimiento solido en tareas de razonamiento, pero no hay benchmarks que lo confirmen.
-- Generacion de codigo y matematicas: no confirmado en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que el formato GGUF es compatible con los endpoints de Hugging Face.
+- Generacion de texto y razonamiento en el dominio de ciberseguridad (red-team, blue-team, pentesting, auditoria).
+- Tool calling y function calling, gracias al dataset hermes-function-calling-v1.
+- Comportamiento agentico y razonamiento multi-paso, apoyado en el dataset cx-cmu/agent_trajectories.
+- Capacidad de vision segun la model card del cuantizador, que indica que es un modelo de vision; los ficheros mmproj, si existen, estarian en el repositorio estatico, no disponible en la informacion proporcionada.
+- Multilingue limitado: la model card declara unicamente ingles (en).
+- Comportamiento "uncensored"/"abliterated": no aplica los rechazos tipicos del modelo base.
+- No se dispone de informacion sobre un modo de razonamiento explicito ni sobre etiquetas think en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de 27B en hardware consumer: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en GPUs con 16-24 GB de VRAM (por ejemplo, RTX 4090 o RTX 3090) mediante llama.cpp u Ollama, permitiendo conversaciones locales sin depender de la nube.
-- Prototipado de asistentes conversacionales: el tag "conversational" y el tamano del modelo lo hacen adecuado para construir chatbots de proposito general en entornos de desarrollo, con la ventaja de que las cuantizaciones IQ permiten iterar rapidamente en maquinas modestas.
-- Evaluacion comparativa de cuantizaciones: al ofrecer mas de 20 niveles de cuantizacion, el repositorio sirve para estudiar el impacto de la compresion en la calidad de salida de un modelo de 27B, un caso de uso habitual en investigacion sobre inferencia eficiente.
-- Inferencia en servidores con CPU: las cuantizaciones Q2_K y Q3_K permiten ejecutar el modelo en CPU con RAM suficiente (del orden de 10-16 GB para Q2/Q3), util para entornos sin GPU dedicada.
-- Fine-tuning ligero sobre el modelo base: las versiones de mayor precision (Q6_K) pueden servir como referencia para comparar el efecto de tecnicas de adaptacion (LoRA, QLoRA) sobre el modelo original en safetensors.
-- Despliegue en edge devices con restricciones de memoria: las cuantizaciones IQ1_S e IQ2_XXS, aunque con perdida de calidad notable, permiten probar el modelo en dispositivos con menos de 10 GB de memoria, algo impensable con los pesos originales.
+- Auditoria de seguridad defensiva: el modelo puede analizar configuraciones, politicas y hallazgos de escaneo para redactar informes de remediacion, aprovechando su ajuste sobre Vyber07/cyber-security.
+- Asistente de pentesting en laboratorio: puede generar hipotesis de ataque, comandos y checklists de pruebas en entornos controlados, con la salvedad de su naturaleza sin censura.
+- Automatizacion de triaje de alertas SOC: su soporte de tool calling permite integrarlo con APIs de SIEM o ticketing para clasificar alertas y proponer acciones.
+- Agente multi-paso para respuesta a incidentes: con trayectorias de agentes en su entrenamiento, puede encadenar pasos de investigacion, correlacion de logs y documentacion.
+- Generacion de scripts de seguridad: puede producir scripts de automatizacion (Python, Bash) para tareas de hardening o recoleccion de evidencias, integrable en pipelines.
+- Formacion y concienciacion: puede redactar escenarios de phishing simulado y material didactico de seguridad en ingles.
+- Despliegue local en estaciones de trabajo: las cuantizaciones i1-Q4_K_M (17,1 GB) o i1-IQ4_XS (15,6 GB) permiten ejecutarlo en GPUs de consumo con suficiente VRAM.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 27,3B parametros):
-  - Q2_K / IQ2_XXS: aproximadamente 9-11 GB.
-  - Q3_K_M / IQ3_M: aproximadamente 12-14 GB.
-  - Q4_K_M / IQ4_XS: aproximadamente 15-17 GB.
-  - Q5_K_M: aproximadamente 18-20 GB.
-  - Q6_K: aproximadamente 21-23 GB.
-  - Pesos originales en safetensors (fp16): aproximadamente 55 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para las mismas cuantizaciones; A100 40 GB o H100 para Q6_K y despliegues de mayor precision.
-- Cabe en GPU consumer: si, en RTX 4090/3090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) con Q3_K_M o IQ3_M; en GPUs de 12 GB con Q2_K o IQ2.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan los pesos originales.
-- Latencia y throughput estimados: no disponibles (dependen del hardware y de la cuantizacion; no se han publicado mediciones).
+- VRAM estimada para inferencia: aproximadamente 11-13 GB con i1-Q2_K o i1-IQ3_S; 15-17 GB con i1-Q4_K_S o i1-Q4_K_M; 19-23 GB con i1-Q5_K_M o i1-Q6_K. Hay que anadir margen para el contexto KV cache.
+- GPU recomendadas: para cuantizaciones Q4 en adelante, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es adecuada; para Q6_K conviene una GPU de 24 GB o superior. Para despliegues de mayor concurrencia, A100 (40/80 GB) o H100.
+- Cabe en GPU de consumo: si, en modelos con 16-24 GB de VRAM usando cuantizaciones Q4 o inferiores; las cuantizaciones Q2/Q3 pueden caber en GPUs de 12-16 GB con contexto reducido.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, llama-cpp-python); tambien vLLM y TGI si se dispone de los pesos en formato compatible, aunque el repositorio es GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nyx-27B-CyberAgent-i1-GGUF | 27,3B | No disponible | No disponible | GGUF | Cuantizaciones imatrix de un modelo base de j4n4 |
-| Modelos densos de ~27B (categoria generica) | ~27B | Variable | Variable | safetensors/GGUF | No se dispone de comparaciones directas publicadas |
-| Alternativas de 24-34B en GGUF | 24-34B | Variable | Variable | GGUF | No disponible |
+| Nyx-27B-CyberAgent-i1-GGUF | 27,3B | no disponible | Apache 2.0 | GGUF | Especializado en ciberseguridad, sin censura, tool calling |
+| Modelo base Qwen de referencia (segun etiquetas qwen3_5/qwen3.8) | no disponible | no disponible | no disponible | safetensors/GGUF | Base generalista; el afinamiento aporta el dominio de seguridad |
+| Nyx-27B-CyberAgent (original, j4n4) | 27,3B | no disponible | Apache 2.0 | safetensors | Pesos completos; el GGUF es su version cuantizada |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos concretos de la misma categoria, ya que no se han publicado benchmarks ni detalles del modelo base.
+No se dispone de datos suficientes para comparar rendimiento con alternativas especializadas en ciberseguridad; la comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica la licencia del modelo base ni de las cuantizaciones, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible contactar con el autor original (j4n4) antes de usarlo en produccion.
-- Idiomas no declarados: se desconoce que idiomas soporta el modelo y con que calidad.
-- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni similares, por lo que no se puede evaluar su calidad objetivamente.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; sin datos de entrenamiento ni evaluaciones, el riesgo es dificil de acotar.
-- Perdida de calidad en cuantizaciones bajas: las versiones IQ1_S, IQ2_XXS y Q2_K pueden degradar notablemente la coherencia y el razonamiento; se recomienda Q4_K_M o superior para uso serio.
-- Modelo derivado sin model card detallada: el repositorio original (j4n4/Nyx-27B-CyberAgent) no aporta informacion sobre sesgos, dataset ni proceso de alineamiento en la informacion disponible.
-- Fecha de creacion futura (2026-12-04): el repositorio muestra una fecha de creacion posterior a la actual, lo que puede indicar un error de metadatos o una publicacion programada; conviene verificar la integridad del repositorio antes de descargarlo.
-- Sin garantias de soporte: al ser un repositorio con 0 descargas y 0 likes, no hay comunidad que haya validado su funcionamiento.
+- Modelo "abliterated"/"uncensored": no aplica rechazos de seguridad, lo que supone un riesgo elevado de generar contenido ofensivo o peligroso; debe usarse en entornos controlados y con supervision.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede inventar comandos, vulnerabilidades o referencias; requiere verificacion humana en contextos de seguridad.
+- Idioma: la model card declara unicamente ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin verificar el limite real.
+- Licencia Apache 2.0: permite uso comercial, pero el caracter sin censura traslada al desplegador la responsabilidad legal y etica del contenido generado.
+- El repositorio GGUF no incluye necesariamente los ficheros mmproj de vision; habria que consultar el repositorio estatico.
+- Las cuantizaciones de baja calidad (Q2_K, Q4_0) degradan notablemente el rendimiento; se recomienda i1-Q4_K_M o superior para uso serio.
+- No hay benchmarks publicados en la informacion disponible, por lo que no se puede avalar su calidad frente a alternativas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Nyx-27B-CyberAgent-i1-GGUF
-- Modelo base: https://huggingface.co/j4n4/Nyx-27B-CyberAgent
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Nyx-27B-CyberAgent-i1-GGUF
+- Modelo base original: https://huggingface.co/j4n4/Nyx-27B-CyberAgent
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Nyx-27B-CyberAgent-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Nyx-27B-CyberAgent-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset Vyber07/cyber-security: https://huggingface.co/datasets/Vyber07/cyber-security
+- Dataset cx-cmu/agent_trajectories: https://huggingface.co/datasets/cx-cmu/agent_trajectories
+- Dataset NousResearch/hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1

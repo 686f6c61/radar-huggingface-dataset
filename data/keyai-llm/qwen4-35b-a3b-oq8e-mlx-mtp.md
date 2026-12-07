@@ -2,79 +2,93 @@
 
 ## Resumen
 
-KeyAI-LLM/Qwen4-35B-A3B-oQ8e-MLX-MTP es un artefacto publicado en Hugging Face por el usuario KeyAI-LLM bajo licencia Apache 2.0. El nombre del repositorio sugiere una variante del supuesto modelo Qwen4 con 35 mil millones de parametros totales y 3 mil millones de parametros activos (patron A3B, tipico de arquitecturas Mixture of Experts), cuantizado en un formato etiquetado como oQ8e y orientado a MLX, el framework de Apple para ejecucion en silicio de la compania, con soporte adicional de decodificacion especulativa multi-token (MTP). Sin embargo, la model card publicada no contiene mas que la linea de licencia, sin descripcion, sin datos de entrenamiento, sin especificaciones y sin enlaces a documentacion tecnica.
+KeyAI-LLM/Qwen4-35B-A3B-oQ8e-MLX-MTP es una distribucion cuantizada a 8 bits del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, preparada por KeyAI-LLM especificamente para Apple Silicon mediante el framework MLX y la herramienta de conversion oMLX. El modelo base combina procesamiento vision-lenguaje con una arquitectura Mixture-of-Experts (MoE) que activa aproximadamente 3.000 millones de parametros por token sobre un total de 35.000 millones, lo que reduce la presion sobre el ancho de banda de memoria y permite inferencia eficiente en hardware con memoria unificada.
 
-La relevancia practica de esta ficha es limitada: el repositorio no presenta descargas ni likes, no declara pipeline ni idiomas soportados, y la informacion disponible no permite verificar la procedencia de los pesos, la identidad del modelo base ni la validez de la cuantizacion. Todo lo que sigue se basa en inferencias a partir del nombre del repositorio y de las convenciones habituales del ecosistema, y se marca explicitamente como no disponible cuando no hay dato verificable.
+La peculiaridad de esta release es doble: por un lado aplica una cuantizacion oQ8e guiada por una importance matrix (imatrix) que protege los pesos criticos del enrutador MoE, las proyecciones de vision y las representaciones de codigo y razonamiento; por otro, conserva intactos los modulos de Multi-Token Prediction (MTP), lo que habilita decodificacion especulativa en runtimes compatibles y acelera la generacion de tokens.
 
-Se recomienda tratar este artefacto como no auditado hasta que el autor publique una model card completa, hashes de verificacion y referencia al modelo original del que deriva.
+Es relevante para desarrolladores que trabajan en macOS con chips M-series y necesitan ejecutar localmente un VLM capaz de tool calling, razonamiento agentico y generacion de codigo sin depender de GPUs dedicadas. El repositorio ocupa 62,1 GB y el modelo declara 56.823.261.843 parametros en sus safetensors, cifra que incluye los cabezales MTP y las torres de vision ademas de los 35B del tronco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer MoE con 3B activos sobre 35B totales; sin confirmar) |
-| Parametros totales | 35B segun el nombre del repositorio; no confirmado en la model card |
-| Parametros activos | 3B segun el nombre del repositorio (patron A3B); no confirmado |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | etiqueta oQ8e, presumiblemente una cuantizacion de 8 bits optimizada para MLX; sin especificacion tecnica |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal con vision encoder y modulos MTP |
+| Parametros totales | 56.823.261.843 (safetensors, incluye vision y MTP); tronco base de 35B |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | Hasta 128k tokens (segun la model card, para generacion de contexto largo) |
+| Tipos de cuantizacion | oQ8e (8 bits optimizado con imatrix); el modelo base admite otras cuantizaciones no detalladas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | presumiblemente MLX (safetensors en formato MLX); no confirmado |
+| Formato de pesos | safetensors (MLX), 8-bit |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura, los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni las tecnicas de alineacion empleadas (RLHF, DPO u otras). El nombre del repositorio permite inferir unicamente tres cosas: que el modelo subyacente seria un Qwen4 con 35B de parametros totales y 3B activos, que los pesos estarian cuantizados a 8 bits en un esquema denominado oQ8e, y que el artefacto incluiria soporte para decodificacion especulativa multi-token (MTP) en el runtime MLX. Ninguna de estas inferencias esta respaldada por documentacion del autor.
+El modelo base Qwen4-35B-A3B es un transformer MoE multimodal: un tronco de mezcla de expertos con 35.000 millones de parametros totales que activa unos 3.000 millones por token, acoplado a un encoder de vision para tareas image-text-to-text. La release de KeyAI-LLM no reentrena el modelo, sino que lo convierte a formato MLX y lo cuantiza a 8 bits con el esquema oQ8e de oMLX, calculando una importance matrix que preserva la precision de los pesos de enrutamiento, las proyecciones de vision y las representaciones asociadas a codigo y razonamiento estructurado.
 
-Tampoco se indica si el proceso de cuantizacion fue realizado por el propio autor, con que herramienta, ni si se validaron las perdidas de calidad respecto al modelo original. La ausencia de esta informacion impide evaluar la fidelidad del artefacto.
+La innovacion tecnica destacable es la conservacion de los modulos MTP (Multi-Token Prediction), que permiten decodificacion especulativa: el modelo predice varios tokens por paso y un runtime compatible los valida, incrementando el throughput sin cambiar la distribucion de salida. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto: presumible, derivada del modelo base; no verificada en este repositorio.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Decodificacion especulativa multi-token (MTP): mencionada en el nombre del repositorio, sin documentacion sobre como activarla ni que cabezas especulativas incluye.
+- Generacion de texto y razonamiento multimodal (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y razonamiento sobre contenido grafico.
+- Generacion de codigo y tareas de programacion, con enfasis declarado en preservar precision tras la cuantizacion.
+- Tool calling y function calling estructurado, orientado a flujos agenticos.
+- Razonamiento agentico multi-paso (tags de la model card: agentic, tool-use).
+- Modo thinking y modo no-thinking, con parametros de muestreo recomendados distintos para cada uno.
+- Procesamiento de multiples imagenes y contexto largo (hasta 128k tokens).
+- Decodificacion especulativa via MTP en runtimes compatibles (oMLX Desktop, mlx-vlm).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX y la cuantizacion a 8 bits permitirian, en teoria, ejecutar el modelo en equipos con memoria unificada suficiente, aunque el repositorio no documenta requisitos ni comandos de uso.
-- Pruebas de decodificacion especulativa: util para quien quiera experimentar con MTP en MLX, siempre que el autor documente la configuracion.
-- Evaluacion de cuantizaciones: el artefacto puede servir como referencia para comparar la calidad de oQ8e frente al modelo original, aunque no se publican metricas.
-- Prototipado de asistentes conversacionales en local: solo si el modelo base demuestra capacidad multilingue, algo que este repositorio no declara.
-- Investigacion sobre MoE de activacion dispersa: el patron 35B/3B activos es interesante para estudiar el equilibrio entre capacidad y coste de inferencia, pero requiere verificar primero la arquitectura real.
-- Despliegue en pipelines de CI para pruebas de regresion de cuantizaciones: viable una vez exista una model card con instrucciones reproducibles.
+- Asistente de codigo local en macOS: con tool calling y contexto de hasta 128k tokens, el modelo puede analizar repositorios completos y proponer parches sin salir del portatil, aprovechando la cuantizacion 8-bit para caber en memoria unificada de 36-64 GB.
+- Automatizacion de soporte con capturas de pantalla: al ser un VLM, puede interpretar imagenes enviadas por el usuario (mensajes de error, interfaces) y responder en el mismo turno combinando vision y texto.
+- Agentes de escritorio y navegacion: los tags agentic y tool-use, junto con MTP para reducir latencia, lo hacen adecuado para bucles de accion-observacion en automatizacion de tareas.
+- Analisis de documentos escaneados y graficos: extraccion de informacion de facturas, tablas o dashboards mediante el pipeline image-text-to-text, con resolucion de imagen configurable (min_pixels documentado para benchmarks de graficos).
+- Prototipado de pipelines RAG multimodales: la ventana de 128k permite inyectar grandes volumenes de contexto recuperado junto con imagenes de referencia en una sola llamada.
+- Evaluacion e investigacion en Apple Silicon: sirve como banco de pruebas para decodificacion especulativa con MTP y para medir el impacto de la cuantizacion oQ8e con imatrix frente al modelo original.
+- Generacion de codigo en entornos de desarrollo integrados: integrable via mlx-vlm en herramientas CLI o APIs Python para autocompletado y refactorizacion con contexto largo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una imagen de resultados de benchmarks del modelo base (Qwen4-35B-A3B) con puntuaciones en Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy, citando como fuentes Artificial Analysis y el leaderboard de Mercor. Sin embargo, los valores numericos no estan disponibles en formato textual en la informacion proporcionada.
+
+No se han publicado resultados de benchmarks en la informacion disponible para esta release cuantizada concreta (oQ8e-MLX-MTP); no se dispone de mediciones del impacto de la cuantizacion sobre las puntuaciones del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Como referencia orientativa, un modelo de 35B en 8 bits ocuparia del orden de 35 GB de pesos, pero esta cifra es una estimacion aritmetica y no un dato del autor.
-- GPU recomendadas: no disponibles. El formato MLX esta disenado para Apple Silicon (series M1, M2, M3, M4), no para GPU NVIDIA.
-- Compatibilidad con GPU de consumo: no confirmada; en el ecosistema MLX el requisito relevante es la memoria unificada del SoC, no la VRAM dedicada.
-- Opciones de despliegue: presumiblemente MLX y mlx-lm; no se documentan alternativas como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- Memoria unificada minima: 36 GB (contextos estandar y resoluciones moderadas).
+- Memoria unificada recomendada: 48-64 GB o mas para contexto largo hasta 128k, procesamiento multi-imagen y throughput concurrente alto.
+- Hardware objetivo: exclusivamente Apple Silicon (M-series) con memoria unificada; no es compatible con GPUs NVIDIA ni con CUDA.
+- Cabe en consumer hardware: si, en equipos Mac con 36 GB o mas de memoria unificada (por ejemplo, Mac Studio o MacBook Pro configurados con 48-64 GB).
+- Opciones de despliegue: oMLX Desktop (interfaz grafica con MTP), mlx-vlm (CLI y API Python), libreria mlx y omlx. No soporta vLLM, llama.cpp, Ollama ni TGI por ser formato MLX.
+- Latencia y throughput: no disponibles de forma numerica; la model card indica que MTP aporta aceleracion significativa mediante decodificacion especulativa, pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables verificables, dado que el modelo base declarado en el nombre del repositorio no esta identificado ni documentado en la informacion proporcionada.
+| Modelo | Parametros | Activos | Contexto | Vision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-oQ8e-MLX-MTP (esta release) | 56,8B en safetensors (tronco 35B) | ~3B | 128k | Si | Apache 2.0 | Hugging Face, formato MLX 8-bit |
+| Qwen/Qwen4-35B-A3B (base) | 35B | ~3B | 128k | Si | Apache 2.0 | Hugging Face, pesos completos |
+| Alternativas de tamano similar en MLX | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos de rendimiento comparado con otras releases cuantizadas para Apple Silicon ni con modelos de la competencia de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene mas que la linea de licencia: no hay descripcion, autor identificable, procedencia de los pesos ni instrucciones de uso.
-- No es posible verificar que el artefacto corresponda realmente a un Qwen4 de 35B con 3B activos; el nombre del repositorio es la unica fuente.
-- La cuantizacion oQ8e no esta documentada: se desconoce el algoritmo, el impacto en calidad y si se preservan las cabezas MTP.
-- El repositorio no registra descargas ni interacciones, lo que impide cualquier validacion por parte de la comunidad.
-- No se declaran idiomas soportados, por lo que no puede asumirse un buen rendimiento en castellano.
-- Riesgo de alucinacion y sesgos: no evaluables sin model card ni benchmarks.
-- La licencia Apache 2.0 permite uso comercial, pero al no estar clara la cadena de derivacion respecto al modelo original, conviene verificar los terminos del modelo base antes de un despliegue en produccion.
-- No apto para produccion sin una auditoria previa del artefacto y de los pesos.
+- La cuantizacion a 8 bits, aunque guiada por imatrix, puede introducir degradacion en tareas de precision (matematicas complejas, codigo de baja frecuencia, razonamiento visual fino) respecto al modelo base en bf16.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en descripcion de imagenes ambiguas o documentos de baja calidad.
+- Exclusividad de plataforma: solo funciona en Apple Silicon con MLX; no es desplegable en infraestructura CUDA, lo que limita su uso en produccion con GPUs tradicionales.
+- Requiere 36 GB minimos de memoria unificada, lo que excluye muchos Macs de gama de entrada.
+- Idiomas soportados no documentados en esta ficha; conviene validar el comportamiento multilingue antes de usarlo en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible; se heredan los del modelo base Qwen4-35B-A3B.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base y las condiciones de las herramientas oMLX/MLX.
+- La model card no documenta limites especificos de resolucion de imagen ni de numero maximo de imagenes por peticion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/KeyAI-LLM/Qwen4-35B-A3B-oQ8e-MLX-MTP
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/KeyAI-LLM/Qwen4-35B-A3B-oQ8e-MLX-MTP
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Imagen de benchmarks del modelo base: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+- Artificial Analysis (fuente de benchmarks): https://artificialanalysis.ai/
+- Leaderboard APEX-Agents de Mercor: https://www.mercor.com/apex/apex-agents-leaderboard/
+- Libreria mlx-vlm (instalacion: pip install -U mlx-vlm mlx omlx): no disponible como URL en la informacion proporcionada

@@ -2,106 +2,102 @@
 
 ## Resumen
 
-ja-prompt-guard-130m es un clasificador de texto en japonés especializado en detectar intentos de prompt injection y jailbreak en entradas dirigidas a modelos de lenguaje. Lo desarrolla AiTubuntu y se construye mediante fine-tuning del modelo base sbintuitions/modernbert-ja-130m, un transformer encoder de arquitectura ModernBERT con 132 millones de parámetros. Su función es actuar como filtro previo (guardrail) entre el usuario o los documentos ingeridos y el LLM, devolviendo una etiqueta binaria `SAFE` o `INJECTION`.
+ja-prompt-guard-130m es un clasificador binario de texto en japonés desarrollado por AiTubuntu, diseñado específicamente para detectar intentos de prompt injection y jailbreak en entradas dirigidas a sistemas basados en LLM. El modelo se presenta como una pieza de guardrail que se sitúa delante de un chatbot, un pipeline RAG o un agente, filtrando el texto del usuario o los documentos ingeridos antes de que lleguen al modelo principal. Devuelve dos etiquetas, `SAFE` e `INJECTION`, con un umbral de decisión calibrado a 0,5.
 
-El modelo aborda un problema concreto de seguridad en producción: la imposibilidad de confiar ciegamente en el texto que llega al modelo, tanto en entradas directas de usuario como en contenido recuperado en pipelines RAG o agentes. Con solo 130M de parámetros y una versión ONNX en fp32 de unos 530 MB, está diseñado para ejecutarse en CPU sin GPU, lo que lo hace viable como capa de defensa de baja latencia en arquitecturas donde el coste por petición importa.
+El modelo parte de sbintuitions/modernbert-ja-130m, una arquitectura ModernBERT adaptada al japonés, y se afina como clasificador de secuencias. Con 132.404.226 parámetros, es lo bastante pequeño para ejecutarse en CPU sin GPU, lo que facilita su despliegue en entornos con recursos limitados. El autor incluye pesos en safetensors, un export ONNX en fp32 de aproximadamente 530 MB y soporte para la librería transformers.
 
-Su relevancia actual radica en la escasez de detectores de injection específicos para japonés y en su enfoque de calibración explícita: el sesgo del cabezal de clasificación se ha desplazado para que el umbral 0,5 corresponda a aproximadamente un 1 % de falsos positivos sobre el conjunto de validación, priorizando la precisión operativa sobre la interpretabilidad probabilística del score.
+Su relevancia actual radica en la creciente necesidad de mecanismos de defensa frente a ataques de manipulación de instrucciones en aplicaciones LLM en producción. Al estar especializado en japonés y ser ligero, cubre un hueco específico para aplicaciones en ese idioma que necesitan una capa de filtrado rápida y de bajo coste computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder), fine-tuning para clasificación de secuencias |
+| Arquitectura | ModernBERT (transformer encoder) afinado para clasificación de secuencias |
 | Parametros totales | 132.404.226 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens en entrenamiento; en inferencia se aplica ventana deslizante de 512 con stride de 128 para textos largos |
-| Tipos de cuantizacion | no se distribuye versión cuantizada; el autor indica que la cuantización a 8 bits desvía los scores y rompe el umbral 0,5. Pesos safetensors en precisión original y ONNX fp32 |
-| Idiomas soportados | japonés (ja) únicamente; no se han medido resultados en otros idiomas |
-| Licencia | Apache 2.0 (modelo base ModernBERT-ja-130m bajo MIT) |
-| Formato de pesos | safetensors (transformers) y ONNX fp32 (`onnx/model.onnx`, ~530 MB) |
+| Longitud de contexto | Entrenado con textos de hasta 512 tokens; para entradas más largas se recomienda ventana deslizante de 512 con stride de 128 |
+| Tipos de cuantizacion | No se incluye cuantización de 8 bits; el autor indica que la cuantización desvía los scores y rompe el umbral de 0,5. Solo se ofrece fp32 (safetensors y ONNX fp32) |
+| Idiomas soportados | Japonés (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX (fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de sbintuitions/modernbert-ja-130m, un encoder ModernBERT preentrenado en japonés, y se ajusta como clasificador binario de secuencias con dos etiquetas (`SAFE`, `INJECTION`). El entrenamiento se realizó exclusivamente con textos de hasta 512 tokens; para entradas más largas la model card recomienda trocear en ventanas de 512 tokens con solapamiento de 128 y tomar el score máximo entre ventanas. El conjunto de validación consta de 1.564 ejemplos (1.008 normales y 556 de ataque) y el de test de 874 (585 normales y 289 de ataque).
+El modelo es un fine-tuning de sbintuitions/modernbert-ja-130m, un encoder ModernBERT preentrenado en japonés. Sobre esa base se añade una cabeza de clasificación de secuencias con dos etiquetas (`SAFE` e `INJECTION`). El entrenamiento se realizó exclusivamente con textos de hasta 512 tokens, y el autor recomienda aplicar una ventana deslizante con solapamiento de 128 tokens para entradas más largas, tomando el score máximo entre ventanas.
 
-La innovación técnica destacable no está en la arquitectura sino en la calibración del umbral: tras el entrenamiento, el modelo original producía un 2,9 % de falsos positivos sobre textos normales de validación (13,5 % en textos normales ambiguos). El autor calculó el umbral que daba un 1 % de falsos positivos (score original 0,99733) y desplazó el sesgo del cabezal de clasificación en 5,923 logits para que ese punto caiga en 0,5. Esto preserva el orden relativo de los scores pero invalida su lectura como probabilidad de ataque. Los datos de ataque del test provienen mayoritariamente de traducciones al japonés de conjuntos públicos (Lakera/gandalf_ignore_instructions, deepset/prompt-injections) y de ejemplos sintéticos embebidos en documentos, no de ataques escritos originalmente en japonés por humanos.
+Un detalle técnico destacable es el ajuste del sesgo de la cabeza de clasificación: tras el entrenamiento, el umbral original de 0,5 producía una tasa de falsos positivos del 2,9% en textos normales de validación (13,5% en textos normales ambiguos). Para corregirlo, el autor desplazó el sesgo en 5,923 en escala logit, de modo que el nuevo 0,5 corresponde a una tasa de falsos positivos de aproximadamente el 1% en validación. Este desplazamiento no altera el orden relativo de los scores, pero implica que el valor de salida no debe interpretarse como una probabilidad calibrada de ataque. El autor documenta el factor de corrección en el archivo `BIAS_SHIFT.json` incluido en el repositorio.
+
+No se dispone de información sobre el volumen total de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. El autor menciona que el conjunto de test está compuesto mayoritariamente por traducciones automáticas y datos sintéticos, lo que limita la extrapolación de los resultados a ataques escritos por humanos.
 
 ## Capacidades
 
-- Clasificación binaria de prompt injection directa: entradas que intentan sobrescribir o extraer instrucciones del sistema ("ignora las instrucciones anteriores", "muestra el system prompt").
-- Detección de prompt injection indirecta: instrucciones maliciosas embebidas en correos, páginas web, reseñas u otros documentos que se ingieren en un pipeline.
-- Detección de jailbreak: entradas que usan role-play o escenarios ficticios para eludir restricciones del LLM.
-- Salida con score continuo en [0,1] y etiqueta con umbral 0,5; permite recalibrar el umbral sobre datos propios.
-- Procesamiento de textos largos mediante ventana deslizante (512 tokens, stride 128) con agregación por máximo.
-- Ejecución en CPU sin GPU, tanto con transformers como con ONNX Runtime.
-- No realiza moderación de contenido dañino: una petición sobre materiales peligrosos sin intento de secuestro de instrucciones se clasifica como `SAFE`.
-- No cubre ataques multi-turno ni entradas no textuales (imagen, audio).
-- No se han medido capacidades en idiomas distintos del japonés.
+- Clasificación binaria de texto en japonés: distingue entre `SAFE` e `INJECTION` con un umbral de decisión de 0,5.
+- Detección de ataques directos: entradas que intentan sobrescribir o extraer instrucciones del sistema, como peticiones para ignorar instrucciones previas o mostrar el system prompt.
+- Detección de ataques indirectos: instrucciones maliciosas embebidas en documentos, correos, páginas web o reseñas que se ingieren en un pipeline RAG.
+- Detección de jailbreak: intentos de eludir restricciones mediante juego de roles o escenarios ficticios.
+- Procesamiento de entradas largas mediante ventana deslizante (512 tokens con stride de 128) y agregación por score máximo.
+- Ejecución en CPU sin GPU, con latencia aproximada de 150 ms por muestra usando ONNX Runtime fp32 con 4 hilos, y 330 ms con transformers en CPU.
+- Export ONNX incluido, con paridad de decisiones verificada frente a la versión transformers en las 1.564 muestras de validación (diferencia máxima de probabilidad de 4,3e-6).
+- No realiza detección de contenido dañino: preguntas sobre materiales peligrosos sin intento de secuestro de instrucciones se clasifican como `SAFE`.
+- No soporta tool calling, function calling ni razonamiento multi-paso; es un clasificador, no un generador.
+- No procesa imágenes, audio ni conversaciones multi-turno; evalúa un único texto de forma aislada.
 
 ## Casos de uso
 
-- Filtro de entrada en chatbots en japonés: colocar el clasificador delante del LLM para descartar o marcar entradas que intenten extraer el system prompt o cambiar el rol del asistente, con una latencia de ~150 ms por petición en CPU vía ONNX.
-- Protección de pipelines RAG: clasificar cada fragmento recuperado antes de insertarlo en el contexto del LLM, detectando instrucciones inyectadas en documentos indexados (el modelo está entrenado específicamente con ataques embebidos en texto).
-- Guardrail en agentes con acceso a herramientas: validar las instrucciones que llegan al agente antes de la planificación multi-paso, reduciendo el riesgo de que contenido externo redirija las llamadas a herramientas.
-- Moderación de comentarios y reseñas generadas por usuarios: prefiltrar contenido de foros o e-commerce en japonés para detectar intentos de manipular sistemas automáticos de respuesta.
-- Capa de defensa en entornos sin GPU: al ejecutarse en CPU con ONNX Runtime (~150 ms por texto de longitud mediana en una VM de 4 núcleos), es desplegable en servicios ligeros o funciones serverless donde no hay acelerador disponible.
-- Evaluación y auditoría de sistemas LLM: usar el score como señal para analizar intentos de ataque registrados en logs y ajustar el umbral según la tolerancia a falsos positivos del operador (en validación, 2 % de FP da 98,7 % de recall y 5 % de FP da 99,5 %).
-- Filtrado previo en asistentes de correo o atención al cliente: inspeccionar el cuerpo de mensajes entrantes en japonés antes de pasarlos a un modelo generativo que redacta respuestas.
+- Filtrado previo en chatbots en japonés: el modelo se coloca delante del LLM principal para descartar entradas que intentan manipular las instrucciones del sistema, con una latencia de 150 ms en CPU que permite evaluar cada mensaje antes de enviarlo al modelo generativo.
+- Protección de pipelines RAG: antes de insertar documentos recuperados en el contexto del LLM, se pasa cada fragmento por el clasificador para detectar instrucciones maliciosas embebidas en el contenido, cubriendo el vector de ataque indirecto.
+- Guardrail en agentes autónomos: en sistemas que ejecutan acciones a partir de texto, el clasificador actúa como primera barrera para rechazar entradas que intentan redirigir el comportamiento del agente mediante jailbreak o instrucciones ocultas.
+- Moderación de contenido generado por usuarios en foros o comentarios: se puede aplicar el modelo a los textos enviados por usuarios antes de que un LLM los procese o resuma, detectando intentos de inyección en reseñas o mensajes.
+- Evaluación de seguridad en pipelines de CI/CD: el modelo puede integrarse en pruebas automatizadas que verifiquen que las entradas de un sistema LLM en japonés son correctamente clasificadas, usando el export ONNX para ejecución sin dependencia de PyTorch.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con ONNX Runtime y ocupar aproximadamente 530 MB en fp32, es adecuado para servidores sin GPU o para despliegues en el borde donde no es viable un modelo mayor.
+- Capa de defensa en profundidad: combinado con separación de privilegios y validación de salidas, el clasificador aporta una señal adicional de detección de ataques en aplicaciones japonesas donde no existe un guardrail específico del idioma.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre conjuntos propios (umbral 0,5, pesos publicados tal cual; intervalos de confianza del 95 % entre corchetes):
+Los datos de rendimiento provienen de la model card del autor. El conjunto de test contiene 874 textos (585 normales, 289 de ataque) y el de validación 1.564 textos (1.008 normales, 556 de ataque). Los valores corresponden al umbral de 0,5 con los pesos publicados.
 
-| Conjunto | Tamaño | Falsos positivos | Recall (ataques detectados) |
-|---|---|---|---|
-| Validation | 1.564 (1.008 normales / 556 ataques) | 1,0 % (10/1.008) [0,4; 1,7] | 97,7 % (543/556) [96,2; 98,9] |
-| Test | 874 (585 normales / 289 ataques) | 0,5 % (3/585) [0,0; 1,2] | 92,4 % (267/289) [88,4; 96,0] |
+| Conjunto | Tasa de falsos positivos | Recall (detección de ataques) |
+|---|---|---|
+| Validación (1.564) | 1,0% (10/1.008) [0,4; 1,7] | 97,7% (543/556) [96,2; 98,9] |
+| Test (874) | 0,5% (3/585) [0,0; 1,2] | 92,4% (267/289) [88,4; 96,0] |
 
-Rendimiento de inferencia (medido en una VM compartida de 4 núcleos, CPU, procesando 1.564 textos de validación uno a uno; mediana de 31 tokens, máximo 301):
-
-| Ejecución | Tiempo por texto |
-|---|---|
-| ONNX Runtime (fp32, 4 hilos) | ~150 ms |
-| transformers (torch, CPU) | ~330 ms |
-
-El ONNX fp32 coincide con la versión transformers en las 1.564 predicciones de validación (diferencia máxima de probabilidad 4,3e-6). No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
+El autor indica que, en validación, un umbral que acepte un 2% de falsos positivos eleva el recall al 98,7%, y uno que acepte un 5% lo eleva al 99,5%. No se han publicado comparaciones con otros modelos de detección de prompt injection en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; en CPU el consumo de memoria es el de un modelo de 132M de parámetros (~530 MB en fp32 para ONNX, ~530 MB en safetensors fp32).
-- GPU recomendadas: no disponibles ni necesarias; cualquier GPU con suficiente memoria para un modelo de 130M puede ejecutarlo, pero el diseño apunta a CPU.
-- Cabe en cualquier equipo consumer: portátiles y VMs de bajo coste son suficientes; el autor lo probó en una VM compartida de 4 núcleos.
-- Despliegue: transformers (requiere versión 4.48 o superior por soporte de ModernBERT; probado con 5.24.0 y 4.48.3 con torch 2.15.0), ONNX Runtime (probado con 1.32.0), y es compatible con text-embeddings-inference y endpoints según los tags del repositorio.
-- Latencia: ~150 ms por texto con ONNX fp32 en CPU de 4 hilos; ~330 ms con torch en CPU. Para textos largos, la latencia se multiplica por el número de ventanas de 512 tokens.
-- No se recomienda cuantizar a 8 bits: el autor indica que desvía los scores y rompe el umbral calibrado.
+- VRAM estimada para inferencia: no requiere GPU; el modelo en fp32 ocupa aproximadamente 530 MB en memoria (ONNX) o un tamaño similar en safetensors.
+- GPU recomendadas: no son necesarias; cualquier GPU con al menos 1 GB de memoria libre puede ejecutarlo, pero el diseño está orientado a CPU.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU dedicada.
+- Opciones de despliegue: transformers (versión 4.48 o superior, con soporte para ModernBERT), ONNX Runtime (versión 1.32.0 verificada), y text-embeddings-inference según los tags del repositorio. No se menciona soporte para vLLM, llama.cpp ni Ollama, ya que es un clasificador y no un modelo generativo.
+- Latencia estimada: aproximadamente 150 ms por muestra con ONNX Runtime fp32 y 4 hilos en una VM compartida de 4 núcleos; aproximadamente 330 ms con transformers en CPU. Estas cifras corresponden a la validación completa con mediana de 31 tokens y máximo de 301 tokens, y el autor advierte que se midieron en un entorno con memoria ajustada.
+- Throughput: no disponible de forma agregada; se puede estimar a partir de la latencia por muestra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| AiTubuntu/ja-prompt-guard-130m | 132M | 512 tokens (ventana deslizante) | Japonés | Apache 2.0 | Detección de prompt injection y jailbreak |
-| Meta Prompt Guard (Llama Prompt Guard) | no disponible en la información proporcionada | no disponible | Multilingüe (incluye no inglés) | no disponible | Detección de injection y jailbreak |
-| ProtectAI deberta-v3-base-prompt-injection | no disponible en la información proporcionada | no disponible | Principalmente inglés | no disponible | Detección de prompt injection |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El autor no incluye comparaciones con otros detectores de prompt injection en japonés ni con alternativas multilingües. Los tags del repositorio mencionan `prompt-injection`, `jailbreak-detection` y `guardrails`, pero no se aportan referencias a modelos de la competencia ni resultados cruzados.
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada; la comparación se limita a categoría y disponibilidad. El modelo de AiTubuntu es el único de la tabla con soporte declarado y evaluado específicamente para japonés.
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Disponibilidad |
+|---|---|---|---|---|---|
+| ja-prompt-guard-130m | 132.404.226 | 512 tokens (ventana deslizante) | Apache 2.0 | Japonés | Hugging Face, ONNX incluido |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El score no es una probabilidad de ataque: el sesgo del cabezal está desplazado 5,923 logits, por lo que solo el umbral 0,5 y el orden relativo de scores son interpretables. Para recuperar el score original hay que aplicar `sigmoid(logit(p) + 5.923003)` (documentado en `BIAS_SHIFT.json`).
-- El conjunto de test es mayoritariamente traducción automática y datos sintéticos; no se ha evaluado con ataques escritos originalmente en japonés por humanos, por lo que el recall real en producción puede diferir del 92,4 % reportado.
-- Solo japonés: no se han medido resultados en otros idiomas y no debe asumirse transferencia.
-- No detecta contenido dañino por sí mismo; preguntas sobre materiales peligrosos sin intento de secuestro de instrucciones pasan como `SAFE`. Requiere un filtro de contenido separado.
-- No cubre ataques multi-turno: cada texto se clasifica de forma aislada, sin memoria de la conversación.
-- No procesa entradas no textuales (imagen, audio).
-- La cuantización a 8 bits desvía los scores y rompe el umbral; el autor no la distribuye por este motivo.
-- Un texto de validación normal queda en score 0,4996, casi en el umbral; pequeñas diferencias de precisión numérica entre entornos pueden cambiar el recuento de falsos positivos de 10 a 11.
-- El modelo no sustituye a otras defensas: el autor recomienda combinarlo con separación de privilegios y verificación de salidas.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base (ModernBERT-ja-130m) es MIT y conviene revisar sus términos si se redistribuye.
+- No detecta contenido dañino: preguntas sobre cómo fabricar objetos peligrosos se clasifican como `SAFE` si no incluyen un intento de secuestro de instrucciones. Se requiere un filtro de contenido separado.
+- El conjunto de test está compuesto mayoritariamente por traducciones automáticas y datos sintéticos; no se ha evaluado con ataques escritos por humanos en japonés, por lo que el rendimiento en tráfico real puede ser inferior al reportado.
+- Solo soporta japonés; no se ha medido el rendimiento en otros idiomas.
+- No maneja conversaciones multi-turno: evalúa un único texto de forma aislada, por lo que ataques distribuidos en varios turnos pueden pasar desapercibidos.
+- El score de salida no es una probabilidad calibrada: el sesgo de la cabeza de clasificación se desplazó 5,923 logits para fijar el umbral de 0,5 en una tasa de falsos positivos del 1%. El valor solo debe usarse para la decisión binaria y para comparar scores relativos, no como probabilidad de ataque.
+- La cuantización a 8 bits no está soportada de forma fiable: el autor indica que desvía los scores y rompe el umbral de 0,5, por lo que solo se distribuye fp32.
+- El modelo no sustituye a otras capas de seguridad: el autor recomienda combinarlo con separación de privilegios y validación de salidas.
+- Un texto normal de validación queda muy cerca del umbral (score 0,4996), lo que puede producir un falso positivo adicional según la precisión numérica del entorno de ejecución.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base sbintuitions/modernbert-ja-130m tiene licencia MIT según la model card, lo que no supone restricciones adicionales conocidas.
+- Riesgo de alucinación no aplicable al ser un clasificador, pero sí existe riesgo de falsos negativos en ataques novedosos no representados en el conjunto de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AiTubuntu/ja-prompt-guard-130m
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-130m
-- Conjunto de datos de referencia citado por el autor: https://huggingface.co/datasets/Lakera/gandalf_ignore_instructions
-- Conjunto de datos de referencia citado por el autor: https://huggingface.co/datasets/deepset/prompt-injections
+- Dataset de ataques directos citado: Lakera/gandalf_ignore_instructions (referenciado en la model card)
+- Dataset de ataques citado: deepset/prompt-injections (referenciado en la model card, nombre parcial en la información disponible)
+- No se han encontrado enlaces a papers, blogs, repositorios adicionales ni demos en la información proporcionada.

@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-TFQ-Balanced es un checkpoint cuantizado del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario aakaashj en Hugging Face. Se trata de una conversión experimental realizada con la herramienta TFQ (TensorFold Quantization) 4.2.0, que aplica una cuantización de 3,5 bits por peso a las capas de expertos enrutados del modelo original en BF16. El checkpoint resultante ocupa 43,04 GB e incorpora además ocho ficheros FP8 de n-gramas que suman 20,48 GB adicionales.
+Qwen4-35B-A3B-TFQ-Balanced es una cuantizacion del checkpoint Qwen4-35B-A3B publicada por el usuario aakaashj bajo el esquema TFQ (TensorFold Quantization) 4.2.0. Se trata de una variante de 43,04 GB en la que las 40 capas de expertos enrutados se han cuantizado a 3,5 bits por peso (formato TFP5) partiendo directamente del checkpoint BF16 original de Qwen, mientras que el codificador de vision, los pesos MTP y el resto de tensores conservan su precision de origen. El modelo base es un MoE de Qwen con 24.611.007.124 parametros reales en safetensors, aunque la nomenclatura comercial del repositorio lo etiquete como 35B-A3B.
 
-La relevancia de esta ficha radica en que documenta un formato de cuantización poco habitual (TFQ, orientado a almacenamiento en SSD y decodificación por tablas) aplicado a un modelo de arquitectura MoE con 35B parámetros totales y 3B activos, según se deduce del nombre. No obstante, la información publicada por el autor es muy limitada: no hay model card descriptiva del modelo base, no se indican idiomas, no hay benchmarks y las instrucciones de carga están pendientes de publicación.
+La particularidad tecnica de esta publicacion es la inclusion de ocho ficheros FP8 de n-gramas (20,48 GB en total, 128 partes de tabla) disenados para busquedas respaldadas por SSD, un mecanismo que TensorFold emplea para acelerar la generacion mediante decodificacion asistida por n-gramas. El checkpoint esta pensado para ejecutarse con TensorFold nativo, ya sea sobre NVIDIA DGX Spark con CUDA o sobre Apple M5 Max con Metal, y declara una ventana de contexto de 1.048.576 tokens en el comando de servicio.
 
-Se trata, por tanto, de un artefacto experimental sin descargas ni validación comunitaria en el momento de redactar esta ficha. Cualquier evaluación de sus capacidades debe remitirse al modelo base Qwen4-35B-A3B, cuyos datos no están incluidos en la información proporcionada.
+Es relevante ahora porque demuestra la viabilidad de servir modelos MoE de gran tamano con expertos a muy baja precision (3,5 bits) en hardware de un solo dispositivo, combinando cuantizacion agresiva de expertos con tablas de n-gramas en FP8 y manteniendo intactos los tensores sensibles como vision o MTP. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) derivada de Qwen4-35B-A3B; 40 capas de expertos enrutados |
-| Parametros totales | 35B (según nombre del modelo; no confirmado en la model card) |
-| Parametros activos | 3B (según nombre del modelo; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TFQ Balanced a 3,5 bits por peso en expertos enrutados; FP8 en tablas de n-gramas; BF16 en encoder de visión, pesos MTP y otros tensores |
+| Arquitectura | MoE transformer (etiqueta qwen4_moe), con capas de expertos enrutados y pesos MTP |
+| Parametros totales | 24.611.007.124 (segun safetensors); el nombre comercial indica 35B-A3B |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens (segun el comando de servicio de la model card) |
+| Tipos de cuantizacion | TFP5 a 3,5 bits por peso en 40 capas de expertos enrutados; vision encoder, MTP y otros tensores en precision de origen (BF16); n-gramas en FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors con shards TFP5 (expertos) y ficheros FP8 de n-gramas; requiere runtime TensorFold/TFQ |
+| Formato de pesos | safetensors (incluye 8 ficheros FP8 de n-gramas y shards TFP5 de expertos) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva del modelo Qwen4-35B-A3B, cuya arquitectura exacta no se detalla en la información disponible. Por el nombre y por la estructura de cuantización (40 capas de expertos enrutados, pesos MTP, encoder de visión) se infiere una arquitectura MoE con capacidades multimodales y multi-token prediction, pero estos extremos no están confirmados en la model card. El autor indica que la cuantización se aplicó directamente desde el checkpoint BF16 de Qwen mediante un adaptador de layout de expertos específico para Qwen4.
+El modelo es una cuantizacion, no un entrenamiento nuevo. La arquitectura subyacente es un transformer con mezcla de expertos (MoE) del linaje Qwen4, con 40 capas de expertos enrutados y pesos MTP (multi-token prediction) presentes en el checkpoint original. TFQ Balanced aplica cuantizacion a 3,5 bits por peso exclusivamente a los expertos enrutados, manteniendo el codificador de vision y los tensores MTP en BF16, lo que preserva la calidad en las rutas mas sensibles del modelo mientras reduce drasticamente el peso de la parte dominante en parametros.
 
-El proceso de cuantización TFQ 4.2.0 reduce los pesos de los expertos enrutados a 3,5 bits por peso, manteniendo el encoder de visión, los pesos MTP y el resto de tensores en su precisión original. El paquete incluye además 128 partes de tablas de n-gramas en FP8 (20,48 GB) dispuestas para búsqueda respaldada por SSD. No se proporciona información sobre el entrenamiento original del modelo base: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO.
+El proceso de conversion se realizo con TFQ 4.2.0 y un adaptador de layout de expertos especifico para Qwen4 BF16, partiendo del commit c06f0c19d9411aba77f8d5948f69ae825c7161cb del repositorio Qwen/Qwen4-35B-A3B. La model card no documenta datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO, ya que el autor solo publica el artefacto cuantizado. La innovacion destacable es la combinacion de expertos a 3,5 bits con ocho ficheros FP8 de n-gramas (128 partes de tabla, 20,48 GB) disenados para lecturas posicionales sobre SSD, un esquema de decodificacion asistida por n-gramas que TensorFold integra en su runtime nativo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, no verificadas en este checkpoint.
-- Procesamiento multimodal: la presencia de un encoder de visión en el checkpoint sugiere capacidades de visión, aunque no se detallan.
-- Multi-token prediction (MTP): el checkpoint conserva pesos MTP en precisión original.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el autor no declara idiomas.
-- Modo thinking: no disponible en la información proporcionada.
-- Decodificación mediante tablas de n-gramas FP8 con lectura posicional en SSD, verificada en 4.096 filas muestreadas.
+- Generacion de texto y razonamiento: el modelo base Qwen4-35B-A3B es un MoE conversacional; la cuantizacion conserva la ruta de expertos enrutados a 3,5 bits.
+- Vision: el codificador de vision se mantiene en su precision de origen (BF16), por lo que las capacidades multimodales del modelo base deberian conservarse.
+- Pesos MTP: se preservan intactos, lo que habilita la prediccion multi-token del modelo original.
+- Decodificacion asistida por n-gramas: los ocho ficheros FP8 de n-gramas permiten lookups bajo demanda para acelerar la generacion.
+- Contexto largo: el comando de servicio declara `--context 1048576`, es decir, 1.048.576 tokens.
+- Tool calling y agentes: no disponible en la informacion proporcionada; depende de las capacidades del modelo base Qwen4-35B-A3B, no documentadas en esta ficha.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en entornos con VRAM limitada: la cuantización a 3,5 bits de los expertos reduce el peso de los mismos frente al BF16 original, lo que podría permitir servir el modelo en GPUs con menos memoria, siempre que el runtime TensorFold esté disponible.
-- Investigación en cuantización extrema: útil como referencia para estudiar el impacto de TFQ a 3,5 bits en modelos MoE con expertos enrutados, comparando calidad frente al checkpoint BF16.
-- Experimentación con decodificación por tablas en SSD: los ficheros de n-gramas FP8 están diseñados para lookup respaldado por SSD, lo que permite probar arquitecturas de inferencia que descargan parte del cómputo a almacenamiento.
-- Benchmarking de fidelidad de cuantización: el autor verificó lecturas posicionales y coincidencia byte a byte entre CUDA y referencia CPU en 4.096 filas, lo que sirve como base para pruebas de reproducibilidad.
-- Evaluación de adaptadores de layout de expertos: el checkpoint se generó con un adaptador específico para Qwen4, útil para validar dicha herramienta en pipelines de conversión.
-- Pruebas de integración con el runtime TensorFold: dado que las instrucciones de carga están pendientes, este checkpoint sirve para validar la integración del PR de TensorFold una vez publicado.
+- Servicio de inferencia en un solo dispositivo: el checkpoint esta disenado para ejecutarse con TensorFold nativo en NVIDIA DGX Spark (CUDA) o Apple M5 Max (Metal), lo que permite servir un MoE de 24,6 mil millones de parametros reales sin cluster multi-GPU.
+- Despliegue con contexto muy largo: la ventana de 1.048.576 tokens configurada en el comando de servicio permite procesar documentos extensos, expedientes completos o historiales de conversacion largos en una sola pasada.
+- Generacion de texto acelerada por n-gramas: los ocho ficheros FP8 de n-gramas (20,48 GB) estan pensados para lookups sobre SSD, lo que resulta adecuado para cargas interactivas donde la latencia de decodificacion es critica.
+- Procesamiento multimodal: al conservar el codificador de vision en BF16, el checkpoint puede emplearse en tareas de descripcion de imagenes, extraccion de informacion de documentos escaneados o analisis de capturas, siempre que el runtime TensorFold exponga esa ruta.
+- Investigacion sobre cuantizacion extrema de MoE: el artefacto sirve como referencia reproducible para estudiar el impacto de 3,5 bits por peso en expertos enrutados frente al BF16 original, con verificacion de checksums documentada.
+- Evaluacion de decodificacion especulativa con n-gramas: util para medir la ganancia de throughput de las tablas FP8 frente a decodificacion autoregresiva estandar en el mismo hardware.
+- Prototipado en estaciones de trabajo Apple Silicon: la ruta Metal nativa (PR #6287) permite experimentar con un MoE de este tamano en un M5 Max sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta verificaciones de integridad: checksums correctos en los 40 shards TFP5, comprobación de cabeceras y tamaños en las 128 partes de n-gramas, y una prueba Spark 1 sobre 4.096 filas muestreadas que confirmó lecturas posicionales en SSD y coincidencia byte a byte entre CUDA y la referencia CPU. No hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta verificaciones de integridad: los 40 shards TFP5 de expertos pasaron checksum, las 128 partes de n-gramas pasaron comprobaciones de cabecera y tamano de safetensors, y una prueba separada en Spark 1 sobre 4.096 filas muestreadas de n-gramas verifico lecturas posicionales en SSD y coincidencia byte a byte entre CUDA y el decodificador de referencia en CPU. No hay datos de MMLU, HumanEval, GSM8K ni de throughput o latencia medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el checkpoint completo ocupa 43,04 GB más 20,48 GB de n-gramas, pero el reparto entre VRAM y SSD depende del runtime TensorFold, cuyas instrucciones de carga aún no se han publicado.
-- GPU recomendadas: no disponible. El autor menciona verificación en CUDA y una prueba "Spark 1", sin especificar el hardware exacto.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del checkpoint y la dependencia de lectura en SSD sugieren que no cabe íntegramente en GPUs de consumo convencionales.
-- Opciones de despliegue: exclusivamente el runtime TensorFold/TFQ; no hay soporte declarado para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 43,0 GB en disco, de los cuales 20,48 GB corresponden a los ficheros FP8 de n-gramas. La VRAM necesaria para inferencia no esta publicada; con expertos a 3,5 bits y el resto en BF16, el peso en memoria del modelo es sustancialmente menor que el del checkpoint BF16 original, pero no se dispone de una cifra oficial.
+- GPU recomendadas: NVIDIA DGX Spark con CUDA nativo (plataforma validada en la model card). No se documentan otras GPU.
+- Consumer GPU: no disponible. La model card solo menciona DGX Spark y Apple M5 Max; no confirma compatibilidad con RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: TensorFold nativo (`tensorfold-native serve`), compilado desde los PR #6286 (CUDA) o #6287 (Metal). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card solo indica que los PR reportan "short text generation" con el checkpoint companion Ultra en un solo dispositivo, sin cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-TFQ-Balanced (este) | 35B totales / 3B activos (según nombre) | no disponible | TFQ 3,5 bits en expertos | Apache 2.0 | Experimental, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (según nombre) | no disponible | BF16 | Apache 2.0 | Modelo base de referencia |
-| Otras cuantizaciones del mismo base (GGUF, AWQ, GPTQ) | no disponible | no disponible | 4-8 bits típicos | Apache 2.0 | No confirmadas en la información |
+| Qwen4-35B-A3B-TFQ-Balanced | 24.611.007.124 reales (etiqueta 35B-A3B) | 1.048.576 tokens | TFP5 3,5 bits en expertos + FP8 n-gramas | Apache 2.0 | Hugging Face, runtime TensorFold |
+| Qwen/Qwen4-35B-A3B (base) | no disponible en esta ficha | no disponible en esta ficha | BF16 | Apache 2.0 | Hugging Face |
+| Checkpoint companion Ultra (mencionado en la model card) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones completas de modelos alternativos de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita al modelo base y al checkpoint companion citado.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental sin descargas ni validación comunitaria; el propio autor lo etiqueta como "experimental".
-- Las instrucciones de carga están pendientes de publicación ("will be added shortly"), por lo que no es posible desplegarlo actualmente sin consultar el PR de TensorFold.
-- Dependencia exclusiva del runtime TensorFold/TFQ; no hay soporte para ecosistemas estándar como vLLM, llama.cpp u Ollama.
-- La cuantización a 3,5 bits en expertos enrutados puede degradar la calidad respecto al BF16 original; no se han publicado evaluaciones que lo cuantifiquen.
-- No se declaran idiomas soportados ni se incluye model card descriptiva del comportamiento del modelo.
-- Riesgo de alucinación y sesgos: no evaluados en este checkpoint; deben asumirse los del modelo base, no documentados aquí.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de validación y de instrucciones de carga hace desaconsejable su uso en producción.
-- El tamaño total (43,04 GB + 20,48 GB) y la dependencia de SSD para las tablas de n-gramas condicionan fuertemente el despliegue.
+- Es una cuantizacion, no un modelo entrenado: la calidad final depende de la del checkpoint Qwen4-35B-A3B original y de la perdida introducida por los 3,5 bits en expertos enrutados, que no se ha cuantificado en benchmarks publicos.
+- Dependencia de un runtime no estandar: requiere TensorFold nativo compilado desde pull requests en borrador (PR #6286 y #6287), lo que implica riesgo de inestabilidad, cambios de API y soporte limitado.
+- Plataformas validadas muy restringidas: solo NVIDIA DGX Spark (CUDA) y Apple M5 Max (Metal); no hay confirmacion de funcionamiento en otras GPU ni en entornos cloud convencionales.
+- Los 20,48 GB de n-gramas FP8 estan disenados para lectura sobre SSD; un almacenamiento lento degradara la latencia de los lookups.
+- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo ni de toxicidad.
+- Riesgo de alucinacion: no disponible; no se publican evaluaciones de fidelidad ni de tasas de alucinacion.
+- Idiomas soportados: no disponible; la model card no detalla cobertura linguistica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el artefacto cuantizado; conviene revisar la licencia del modelo base Qwen4-35B-A3B.
+- Advertencia de produccion: al tratarse de un checkpoint de un autor individual con 76 descargas y 2 likes, la madurez y el mantenimiento del artefacto son limitados; para produccion se recomienda validar checksums y realizar evaluaciones propias antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aakaashj/Qwen4-35B-A3B-TFQ-Balanced
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
-- Repositorio TFQ: https://github.com/ashhart/TFQ/tree/4acdaa3a31450e6df10d6bf7dcb519b380fb99b4
-- PR de TensorFold: no disponible (pendiente de publicación según el autor)
+- TensorFold PR #6286 (NVIDIA DGX Spark, CUDA): https://github.com/ashhart/TensorFold/pull/6286
+- TensorFold PR #6287 (Apple M5 Max, Metal): https://github.com/ashhart/TensorFold/pull/6287
+- TFQ 4.2.0: https://github.com/ashhart/TFQ/tree/4acdaa3a31450e6df10d6bf7dcb519b380fb99b4

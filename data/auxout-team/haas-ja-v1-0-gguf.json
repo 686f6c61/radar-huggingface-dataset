@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "AUXOUT-TEAM/haas-ja-v1.0-gguf",
+  "slug": "auxout-team-haas-ja-v1-0-gguf",
+  "author": "AUXOUT-TEAM",
+  "url": "https://huggingface.co/AUXOUT-TEAM/haas-ja-v1.0-gguf",
+  "created_at": "2026-12-07T07:03:41.000Z",
+  "updated_at": "2026-12-07T07:03:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "tdt",
+    "japanese",
+    "crispasr",
+    "automatic-speech-recognition",
+    "ja",
+    "base_model:third-intelligence/Haas-ja-v1.0",
+    "base_model:quantized:third-intelligence/Haas-ja-v1.0",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 615896096,
+  "parameters_human": "615.9M",
+  "storage_bytes": 656182656,
+  "storage_human": "656 MB",
+  "context_length": null,
+  "base_model": "third-intelligence/Haas-ja-v1.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

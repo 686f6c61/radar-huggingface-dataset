@@ -2,112 +2,113 @@
 
 ## Resumen
 
-MoSV v4 (Mixture of Steering Vectors) es una variante experimental del modelo Qwen3-4B-Instruct-2507 desarrollada por mhndayesh. La propuesta consiste en incorporar dentro del propio modelo una mezcla de "steering vectors" entrenados por refuerzo (RL) para tareas concretas, almacenados como capas de mezcla de expertos (MoE) que una compuerta lineal selecciona token a token. El objetivo es conseguir que un modelo base de 4.000 millones de parametros responda con un estilo y una estructura adaptados a tareas como depuracion, redaccion de correos profesionales o explicaciones didacticas, sin necesidad de prompts de sistema elaborados ni de modelos auxiliares.
+MoSV v4 (Mixture of Steering Vectors) es un modelo de investigación construido sobre Qwen3-4B-Instruct-2507 que incorpora "vectores de dirección de tarea" (steering vectors) dentro de la propia red como capas de mezcla de expertos. Lo desarrolla el usuario independiente mhndayesh y resuelve un problema concreto: adaptar el estilo y el comportamiento de un modelo pequeño a tareas específicas (depuración, redacción de correos, narración, docencia, explicación, guías prácticas) sin necesidad de un prompt de sistema ni de código auxiliar externo. La idea es que el propio modelo elija, token a token, qué "experto" de estilo aplicar.
 
-El modelo conserva intacta la practica totalidad del Qwen original: solo se anaden, en las capas 9, 18 y 27, un experto compartido (el MLP original de Qwen, siempre activo), un experto cero (todo ceros, equivalente a "sin steering") y ocho pequenos expertos SwiGLU tematicos. La compuerta elige un unico experto por token. Se distribuye como un unico archivo GGUF de 8,1 GB en F16 con arquitectura `hy_v3`, cargable en compilaciones de llama.cpp que incluyan dicha arquitectura y en LM Studio.
+Arquitectura derivada de Qwen3 (transformer denso de 4.049.079.296 parámetros) con tres capas MoE añadidas en las posiciones 9, 18 y 27, cada una con 8 expertos SwiGLU pequeños más el MLP original como experto compartido siempre activo. El contexto heredado de Qwen3-4B-Instruct-2507 es de 262.144 tokens (dato del modelo base, no reespecificado en la model card). Se distribuye como un único GGUF de 8,1 GB en F16 con arquitectura `hy_v3`, cargable en builds de llama.cpp que incluyan esa arquitectura y en LM Studio.
 
-Es un proyecto de investigacion, no un modelo listo para produccion: el propio autor advierte que solo se ha probado en hardware AMD (RX 9070 XT con Vulkan y ROCm), que NVIDIA no esta verificado y que la evaluacion se limita a 86 prompts en ingles juzgados por un unico modelo (Claude Haiku). Su relevancia actual radica en demostrar una via alternativa para especializar modelos pequenos mediante vectores de control empaquetados en la propia arquitectura, en lugar de mediante fine-tuning completo o adaptadores externos.
+Es relevante ahora porque demuestra una vía alternativa al ajuste fino clásico: destilar comportamiento mediante vectores de dirección entrenados con RL (juez Claude Haiku) y luego integrarlos como expertos enrutados por una compuerta lineal. Es un proyecto de investigación, no un modelo para producción, y solo soporta inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3) con capas MoE de steering vectors en capas 9, 18 y 27; arquitectura GGUF `hy_v3` |
-| Parametros totales | 4.049.079.296 |
-| Parametros activos | No es MoE clasico; el MLP original actua como experto compartido y se activa un experto de steering por token |
-| Longitud de contexto | No disponible (heredada de Qwen3-4B-Instruct-2507; el autor menciona un limite de 8.192 tokens en la generacion de prueba) |
-| Tipos de cuantizacion | Solo se distribuye F16; el autor recomienda KV cache Q8_0 o Q4_0 (Q4_1 no tiene kernel de Flash Attention) |
-| Idiomas soportados | Ingles |
+| Arquitectura | Transformer denso Qwen3 con capas MoE de steering vectors (`hy_v3`) en capas 9, 18 y 27 |
+| Parámetros totales | 4.049.079.296 |
+| Parámetros activos | No aplica en el sentido clásico: el MLP original es experto compartido siempre activo y la compuerta activa 1 de 8 expertos pequeños por token |
+| Longitud de contexto | No especificada en la model card (heredada de Qwen3-4B-Instruct-2507: 262.144 tokens) |
+| Tipos de cuantización | El repo publica F16 (8,1 GB); la model card recomienda KV cache Q8_0 o Q4_0 (Q4_1 no tiene kernel de Flash Attention) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`MoSV-Qwen3-4B-F16.gguf`, 8.104.645.440 bytes); vectores v3 como control vectors GGUF y router en `.pt` |
+| Formato de pesos | GGUF (archivo `MoSV-Qwen3-4B-F16.gguf`, 8.104.645.440 bytes); vectores v3 en GGUF de control vector y router en `.pt` |
 
 ## Arquitectura y entrenamiento
 
-MoSV v4 parte de Qwen3-4B-Instruct-2507, un transformer denso de 4.000 millones de parametros. La modificacion se concentra en tres capas (9, 18 y 27): junto al MLP original, que permanece como experto compartido siempre activo, se anaden un experto cero (salida nula) y ocho expertos SwiGLU tematicos de pequeno tamano (engineering, story, teaching, debugging, math solving, explanation, professional email, how-to guide). Una compuerta lineal con activacion sigmoide y seleccion top-1 con peso 1 escoge un experto por token. El resto de la red es Qwen sin cambios.
+El modelo parte de Qwen3-4B-Instruct-2507 sin modificar el resto de la red. En las capas 9, 18 y 27 se añade, junto al MLP original (que queda como experto compartido siempre activo), un experto 0 de todos ceros ("sin steering") y 8 expertos SwiGLU pequeños, uno por temática: ingeniería, relato, docencia, depuración, resolución matemática, explicación, correo profesional y guía práctica. Una compuerta lineal con sigmoide, top-1 y peso 1 selecciona un experto por token. Los expertos y las compuertas se destilaron de la versión v3, que añade un vector entrenado por RL por temática tras esas mismas capas, con un router que elige el vector una vez por prompt.
 
-El entrenamiento de los expertos y compuertas se hizo por destilacion desde la version v3. En v3, tras las mismas capas se anaden vectores de steering entrenados por refuerzo, usando Claude Haiku como juez, con un router que selecciona el vector una vez por prompt. Los archivos v3 (vectores como control vectors de llama.cpp y la cabeza del router en PyTorch) se incluyen en el repositorio. Las versiones posteriores del proyecto (MoSV-Qwen3-4B, MoSV-Gemma-4-12B) abandonan el RL y usan entrenamiento supervisado directo sobre respuestas finales.
+El entrenamiento de los vectores v3 se hizo con RL usando Claude Haiku como juez. Las versiones posteriores del proyecto (MoSV-Qwen3-4B, MoSV-Gemma-4-12B, MoSV-Qwen3-4B-Writing) abandonan el RL y usan entrenamiento supervisado directo sobre respuestas finales. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición del dataset. El proyecto se construyó y probó únicamente en AMD (RX 9070 XT, Vulkan y ROCm); NVIDIA no está probado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre la base de Qwen3-4B-Instruct-2507.
-- Steering tematico integrado para ocho dominios: ingenieria, narrativa, docencia, depuracion, resolucion de matematicas, explicacion, correo profesional y guias practicas.
-- Enrutamiento por token mediante compuerta lineal; el autor reporta que entre turnos de una conversacion el 91-100% de los tokens de cada respuesta reciben el experto correcto.
-- Capacidades heredadas del modelo base: razonamiento, codigo y matematicas basicas propias de Qwen3-4B-Instruct-2507.
-- No incluye soporte explicito de tool calling ni de agentes multi-paso documentado en la informacion disponible.
-- No dispone de vision, audio ni modo de razonamiento extendido (thinking mode) documentado.
-- No existe override por peticion: para obtener respuestas sin steering hay que usar el Qwen original.
+- Generación de texto conversacional en inglés, heredada de Qwen3-4B-Instruct-2507.
+- Steering de estilo por temática integrado: depuración, correo profesional, relato, docencia, explicación, guía práctica, ingeniería y matemáticas.
+- Enrutamiento por token entre turnos de conversación: la model card reporta que el 91-100 % de los tokens de cada respuesta reciben el experto correcto.
+- Razonamiento y matemáticas: el modelo base los soporta, pero el steering no mejora el rendimiento en matemáticas (4,43 frente a 4,53 del Qwen normal).
+- No dispone de anulación por petición: para respuestas sin steering hay que usar el Qwen3-4B-Instruct-2507 original.
+- No se documentan tool calling, function calling, capacidades de agente, visión ni audio en la información disponible.
+- Multilingüe: no, solo inglés.
 
 ## Casos de uso
 
-- Depuracion asistida: el experto de debugging eleva la puntuacion media de 1,70 (Qwen normal) a 4,09 sobre 5 en el conjunto de prueba del autor; util para revisar trazas de error y proponer correcciones en entornos de desarrollo.
-- Redaccion de correos profesionales: el experto de professional email mantiene una puntuacion de 4,03 frente a 3,22 del base, adecuado para borradores de comunicaciones formales en ingles.
-- Material didactico: el experto de teaching (3,55 frente a 2,72) sirve para generar explicaciones escalonadas de conceptos tecnicos para audiencias no expertas.
-- Generacion de documentacion tipo how-to: el experto de how-to guide (3,21 frente a 3,00) es util para guias paso a paso de instalacion o configuracion.
-- Narracion y contenido creativo: el experto de story (3,66 frente a 2,55) permite generar relatos breves con estructura narrativa mas consistente que el modelo base.
-- Explicaciones tecnicas de conceptos: el experto de explanation (3,49 frente a 2,90) resulta apropiado para glosarios y articulos divulgativos.
-- Experimentacion en investigacion: al ser un proyecto abierto con pipeline de entrenamiento publicado, sirve como banco de pruebas para estudiar steering vectors y enrutamiento por token en modelos pequenos.
+- Depuración asistida en entornos de desarrollo: el experto de debugging eleva la puntuación media de 1,70 (Qwen normal) a 4,09 sobre 5 en el test ciego del autor, lo que lo hace útil para explicar errores y proponer correcciones en inglés dentro de un IDE o un chatbot interno.
+- Redacción de correo profesional: el experto de correo profesional obtiene 4,03 frente a 3,22 del base, adecuado para generar borradores de comunicación formal en inglés con tono consistente.
+- Generación de material docente: el experto de teaching sube de 2,72 a 3,55, útil para producir explicaciones estructuradas y ejercicios en pipelines de creación de contenido educativo.
+- Narración y escritura creativa breve: el experto de story alcanza 3,66 frente a 2,55, apropiado para prototipos de generación de relatos en inglés.
+- Guías prácticas paso a paso: el experto de how-to guide mejora de 3,00 a 3,21, aplicable a documentación técnica y tutoriales.
+- Experimentación en investigación sobre steering vectors: el repo incluye los vectores v3 como control vectors de llama.cpp y el router en PyTorch, lo que permite reproducir y comparar el enfoque con el modelo base.
+- Evaluación de técnicas de destilación de comportamiento: sirve como caso de estudio de integración de MoE ligero sobre un transformer denso sin reentrenar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre 86 prompts reservados (80 de tema mas 6 adicionales), respuestas completas, decodificacion greedy, juicio ciego de Claude Haiku con rubrica de 5 criterios por tema en escala 1-5, cada par evaluado dos veces con orden invertido.
+Resultados del autor sobre 86 prompts reservados (80 de temática más 6 adicionales), respuestas completas, evaluadas a ciegas por Claude Haiku con rúbrica de 5 criterios (1-5) y cada par juzgado dos veces con orden invertido. Decodificación greedy en todos los casos (temperatura 0).
 
-| Tema | Qwen normal | v3 | MoSV (v4) |
+| Temática | Qwen normal | v3 | MoSV (v4) |
 |---|---|---|---|
-| Debugging | 1,70 | 4,12 | 4,09 |
-| Professional email | 3,22 | 4,01 | 4,03 |
-| Story | 2,55 | 3,82 | 3,66 |
-| Teaching | 2,72 | 3,43 | 3,55 |
-| Explanation | 2,90 | 3,45 | 3,49 |
-| How-to guide | 3,00 | 2,86 | 3,21 |
-| Engineering | 2,48 | 2,18 | 2,41 |
-| Math solving | 4,53 | 4,47 | 4,43 |
-| Media de los 80 prompts de tema | 2,89 | 3,54 | 3,61 |
+| Depuración | 1,70 | 4,12 | 4,09 |
+| Correo profesional | 3,22 | 4,01 | 4,03 |
+| Relato | 2,55 | 3,82 | 3,66 |
+| Docencia | 2,72 | 3,43 | 3,55 |
+| Explicación | 2,90 | 3,45 | 3,49 |
+| Guía práctica | 3,00 | 2,86 | 3,21 |
+| Ingeniería | 2,48 | 2,18 | 2,41 |
+| Matemáticas | 4,53 | 4,47 | 4,43 |
+| Media 80 prompts de temática | 2,89 | 3,54 | 3,61 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo F16 ocupa 8,1 GB y el autor indica que cabe en una GPU de 16 GB. Con KV cache Q8_0 o Q4_0 el consumo adicional es moderado; Q4_1 no dispone de kernel de Flash Attention.
-- GPU probadas: AMD RX 9070 XT con Vulkan y ROCm (runtime llama.cpp ROCm 2.80.1 de LM Studio). NVIDIA no ha sido probado y el codigo de entrenamiento podria requerir cambios.
-- GPU consumer: si, en tarjetas de 16 GB o mas; no se documenta comportamiento en GPUs de 8-12 GB.
-- Despliegue: llama.cpp (`llama-server`) con compilacion que incluya la arquitectura `hy_v3`, y LM Studio. No se menciona soporte en vLLM, TGI ni Ollama.
-- Parametros de muestreo recomendados: temperatura 0,7, top_k 20, top_p 0,8, con el resto de samplers desactivados explicitamente (min_p 0, top-nsigma -1, xtc-probability 0, dry-multiplier 0).
+- VRAM estimada: 8,1 GB para el GGUF F16, más la KV cache. La model card indica que cabe en una GPU de 16 GB.
+- GPU recomendadas: la model card solo documenta pruebas en AMD RX 9070 XT con Vulkan y ROCm (runtime ROCm 2.80.1 de LM Studio). NVIDIA no está probado.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más con el runtime adecuado.
+- Opciones de despliegue: `llama-server` de un build de llama.cpp que incluya la arquitectura `hy_v3`, y LM Studio con el runtime llama.cpp ROCm 2.80.1. No es compatible con vLLM ni con Ollama en la información disponible.
+- KV cache: usar Q8_0 o Q4_0; Q4_1 no tiene kernel de Flash Attention.
+- Muestreo recomendado: temperatura 0.7, top_k 20, top_p 0.8, con el resto de samplers desactivados explícitamente (`--min-p 0`, `--xtc-probability 0`, `--dry-multiplier 0`, etc.).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MoSV v4 (este) | 4.049 M | No disponible | Qwen3-4B + steering vectors MoE | Apache 2.0 | GGUF en HF, llama.cpp y LM Studio |
-| Qwen3-4B-Instruct-2507 | 4.000 M aprox. | No disponible en la informacion | Modelo denso generalista | Apache 2.0 | Multiples formatos en HF |
-| MoSV-Qwen3-4B (version nueva del mismo autor) | 4.000 M aprox. | No disponible | Siete expertos con entrenamiento supervisado | Apache 2.0 | GGUF en HF |
-| MoSV-Gemma-4-12B | 12.000 M aprox. | No disponible | Gemma 4 12B con expertos de depuracion, docencia y narrativa | No disponible | GGUF en HF |
+| MoSV v4 (este) | 4,05 B | No especificado (base Qwen3: 262.144) | Qwen3-4B + MoE de steering vectors | Apache 2.0 | GGUF en HF, llama.cpp `hy_v3`, LM Studio |
+| Qwen3-4B-Instruct-2507 | 4,05 B | 262.144 | Transformer denso instruct | Apache 2.0 | Múltiples formatos (safetensors, GGUF, etc.) |
+| MoSV-Qwen3-4B (versión nueva) | 4,05 B | No especificado | Siete expertos, entrenamiento supervisado sin RL | Apache 2.0 | GGUF en HF |
+| MoSV-Qwen3-4B-Coder | 4,05 B | No especificado | Expertos de depuración, rendimiento y seguridad | Apache 2.0 | GGUF en HF |
 
-La comparacion con modelos de proposito general de otros autores no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos ajenos al proyecto en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto de investigacion: el autor indica explicitamente que no es apto para produccion.
-- Solo ingles; no se documenta soporte multilingue.
-- Los temas de engineering y math solving no mejoran respecto al modelo base (2,41 frente a 2,48 y 4,43 frente a 4,53).
-- Cada tema dispone de solo 10 prompts de prueba, por lo que la significacion estadistica es limitada.
-- En un mismo prompt que mezcla dos tareas, el experto de la segunda parpadea token a token.
-- No hay override por peticion para desactivar el steering; hay que recurrir al Qwen original.
-- No se ha evaluado la precision factual con los vectores activados, lo que aumenta el riesgo de alucinacion en datos verificables.
-- Evaluacion con un unico juez (Claude Haiku), lo que introduce sesgo del evaluador.
-- Hardware verificado solo en AMD; NVIDIA sin probar.
-- Licencia Apache 2.0 permite uso comercial, pero las limitaciones tecnicas y la falta de validacion desaconsejan ese uso.
-- Requiere compilaciones especificas de llama.cpp con la arquitectura `hy_v3`; no funciona en versiones estandar sin ese soporte.
+- Proyecto de investigación: la model card indica explícitamente "not for production use".
+- Solo inglés; no hay soporte multilingüe.
+- Ingeniería y matemáticas no mejoran con el steering (incluso empeoran ligeramente frente al base en matemáticas).
+- Cada temática tiene solo 10 prompts de test, por lo que la significación estadística es baja.
+- En un mismo prompt que mezcla dos tareas, el experto de la segunda tarea parpadea token a token.
+- No hay anulación de steering por petición; para respuestas sin dirección hay que usar Qwen3-4B-Instruct-2507.
+- No se evaluó la precisión factual con los vectores activados: riesgo de alucinación no cuantificado.
+- Evaluación con un único juez (Claude Haiku) y decodificación greedy, distinta del muestreo recomendado.
+- Construido y probado solo en AMD; el código de entrenamiento puede requerir cambios en NVIDIA.
+- Requiere un build de llama.cpp con la arquitectura `hy_v3`; no funciona en runtimes estándar sin ese soporte.
+- Licencia Apache 2.0 permite uso comercial, pero las limitaciones técnicas y la falta de evaluación factual desaconsejan ese uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mhndayesh/mosv
-- Repositorio GitHub del proyecto: https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors
+- Hugging Face: https://huggingface.co/mhndayesh/mosv
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- GitHub del proyecto: https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors
 - Paper v6.0.1 (archivado): https://github.com/mhndayesh/MoSV-Mixture-of-Steering-Vectors/blob/main/paper/archive/paper_v6_0_1.md
-- Version mas reciente MoSV-Qwen3-4B: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B
+- Versión nueva MoSV-Qwen3-4B: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B
 - MoSV-Gemma-4-12B: https://huggingface.co/mhndayesh/MoSV-Gemma-4-12B
+- MoSV-Qwen3-4B-Writing: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B-Writing
 - MoSV-Qwen3-4B-Coder: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B-Coder
 - MoSV-Qwen3-4B-v6.0.1: https://huggingface.co/mhndayesh/MoSV-Qwen3-4B-v6.0.1
 - MoSV-Gemma-4-12B v6.0.1: https://huggingface.co/mhndayesh/MoSV-Gemma-4-12B-v6.0.1
-- Modelo base Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Referencia arXiv citada en los tags: arxiv:2611.26627 (no verificada en la informacion disponible)

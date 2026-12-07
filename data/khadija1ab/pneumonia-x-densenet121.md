@@ -2,100 +2,93 @@
 
 ## Resumen
 
-Pneumonia-X es un clasificador binario de imagen para radiografías de tórax que distingue entre pulmón normal y neumonía. Lo desarrolla la usuaria de Hugging Face `khadija1ab` y se distribuye como un modelo `timm` basado en DenseNet121 preentrenado en ImageNet-1k (`densenet121.tv_in1k`) y afinado para una única salida logit. Con 7.038.529 parámetros, es un modelo compacto pensado para inferencia ligera y experimentación educativa.
+Pneumonia-X es un clasificador binario de imagenes de radiografia de torax que distingue entre pulmones normales y pulmones con signos de neumonia. Lo desarrolla la usuaria de Hugging Face khadija1ab y se apoya en una DenseNet121 preentrenada en ImageNet (variante `densenet121.tv_in1k` de la libreria timm), afinada para producir una unica logit de salida. El modelo es deliberadamente pequeno: 7.038.529 parametros y un repositorio de unos 0,1 GB, lo que permite inferencia en CPU y despliegues ligeros.
 
-El modelo se entrenó sobre el dataset pediátrico de Kermany (niños de 1 a 5 años, un único hospital) con una partición train/val/test a nivel de paciente, lo que evita fugas de información entre radiografías del mismo sujeto. El autor declara un umbral operativo de 0,6094 calibrado para sensibilidad ≥ 98 % en validación pediátrica, y publica métricas tanto en test interno (AUROC 0,9964) como en un conjunto externo de adultos RSNA (AUROC 0,9565).
+El problema que aborda es el triaje automatico de radiografias de torax, un caso clasico de vision artificial aplicada a imagen medica. Su relevancia practica esta en que incluye un umbral de operacion calibrado (0,6094) para alcanzar una sensibilidad superior al 98 % en poblacion pediatrica, ademas de exportaciones en safetensors y ONNX, y mapas de activacion de clase que coinciden con Grad-CAM para esta arquitectura.
 
-Su relevancia es doble: por un lado, sirve como ejemplo reproducible de buenas prácticas (split por paciente, umbral explícito, evaluación externa, Grad-CAM); por otro, ilustra con datos medidos el problema de la generalización entre dominios, ya que la especificidad cae al 77,96 % en adultos y el modelo tiende a detectar "anomalía" más que neumonía específicamente. La model card lo etiqueta explícitamente como modelo educativo y no como dispositivo médico.
+Es importante subrayar que el propio autor lo etiqueta como modelo educativo y no como dispositivo medico. Entrenado sobre el dataset pediatrico de Kermany (un solo hospital, ninos de 1 a 5 anos), su generalizacion a adultos degrada la especificidad, y el modelo tiende a marcar como anormales radiografias con otras patologias, por lo que detecta "anormalidad" mas que neumonia especifica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN DenseNet121 (`timm` `densenet121.tv_in1k`) con una única salida logit |
-| Parámetros totales | 7.038.529 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, clasificación de imagen) |
-| Tipos de cuantización | no disponible (pesos en safetensors; admite las cuantizaciones estándar de PyTorch/timm, no documentadas por el autor) |
+| Arquitectura | DenseNet121 (timm `densenet121.tv_in1k`), CNN con conexiones densas, 1 logit de salida |
+| Parametros totales | 7.038.529 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors y ONNX en precision original) |
 | Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | `model.safetensors` (más `config.json` con preprocesado, umbral y métricas) |
+| Formato de pesos | safetensors (`model.safetensors`) y ONNX (`model.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una DenseNet121 convolucional estándar, tomada del zoo de `timm` con pesos iniciales de ImageNet-1k, y adaptada a clasificación binaria mediante una cabeza de una sola salida logit. No hay componentes transformer, MoE ni mecanismos de atención; el interés técnico está en el bloque denso característico de DenseNet (conexiones entre todas las capas de un mismo bloque) y en el bajo coste computacional del modelo.
+La arquitectura es una red convolucional DenseNet121, en la que cada bloque concatena las salidas de todas las capas anteriores en lugar de sumarlas, lo que favorece la reutilizacion de caracteristicas y reduce el numero de parametros para una capacidad dada. El modelo parte de pesos preentrenados en ImageNet-1k (`densenet121.tv_in1k`) y se afina con una cabeza de una sola unidad para clasificacion binaria. La exportacion ONNX devuelve simultaneamente la probabilidad y el mapa de activacion de clase de 7x7, que en esta arquitectura equivale al Grad-CAM sin necesidad de calcular gradientes en tiempo de inferencia.
 
-El entrenamiento se realizó sobre el dataset pediátrico de Kermany (radiografías de tórax de niños de 1 a 5 años, un solo hospital) con partición train/val/test a nivel de paciente. El autor fija un umbral operativo de 0,6094 elegido para alcanzar sensibilidad ≥ 98 % en validación pediátrica, y documenta auditoría de datos y evaluación completa en el repositorio de GitHub. No se especifican en la información disponible el número de épocas, la función de pérdida, el optimizador, el tamaño de lote ni si hubo aumentos de datos concretos. Tampoco se documenta RLHF, DPO ni ajuste por preferencias, algo esperable en un clasificador de imagen.
+El entrenamiento se realizo sobre el dataset pediatrico de radiografias de torax de Kermany (ninos de 1 a 5 anos, un unico hospital), con una particion train/val/test a nivel de paciente para evitar fuga de informacion entre conjuntos. El umbral de decision se fijo en 0,6094, seleccionado en validacion para garantizar una sensibilidad igual o superior al 98 % en poblacion pediatrica. La model card no detalla el numero de epochs, la composicion exacta del dataset ni si hubo aumentacion de datos o tecnicas de regularizacion adicionales; esa informacion figura en el repositorio de GitHub del autor, no en la ficha del modelo.
 
 ## Capacidades
 
-- Clasificación binaria de radiografías de tórax en las categorías normal / neumonía, con salida de un logit y umbral operativo documentado (0,6094).
-- Generación de mapas de calor Grad-CAM para interpretabilidad, según las etiquetas del modelo.
-- Evaluación con métricas clínicas: AUROC, sensibilidad y especificidad a umbral fijo.
-- Capacidad de generalización cross-domain medida: AUROC 0,9565 sobre el conjunto de adultos RSNA.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de texto: es un modelo exclusivamente de visión.
-- No dispone de modo "thinking", visión general, audio ni otras modalidades fuera de la radiografía de tórax.
+- Clasificacion binaria de radiografias de torax en las clases normal y neumonia, con una probabilidad de salida.
+- Generacion de mapas de activacion de clase (7x7) equivalentes a Grad-CAM a partir de la salida ONNX, utiles para interpretabilidad visual.
+- Inferencia en CPU gracias al tamano reducido del modelo y a la exportacion ONNX.
+- Integracion con la libreria timm para carga directa de los pesos safetensors.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador de imagen puro.
+- No tiene capacidades multilingues ni de generacion de texto.
+- No dispone de modo thinking, vision general, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Docencia y formación en IA médica: el modelo sirve como ejemplo reproducible de pipeline completo (split por paciente, umbral calibrado, evaluación externa) para cursos y talleres de imagen médica.
-- Prototipado de sistemas de triaje en investigación: con 7 millones de parámetros puede desplegarse en una GPU de consumo para experimentar con flujos de prelectura, siempre con supervisión humana y sin uso clínico.
-- Evaluación de robustez entre dominios: el par de métricas pediátrico/RSNA permite estudiar cómo se degrada la especificidad al cambiar de población y de equipo de rayos X.
-- Generación de explicaciones visuales: los mapas Grad-CAM permiten analizar qué regiones activan la predicción y compararlas con anotaciones radiológicas en estudios de interpretabilidad.
-- Benchmark de referencia para clasificadores de tórax: al ser pequeño y de licencia MIT, resulta útil como línea base frente a modelos más grandes en experimentos académicos.
-- Integración en demos educativas tipo Gradio o Streamlit: el tamaño reducido del checkpoint permite servirlo en CPU o en una GPU modesta para demostraciones interactivas.
-- Auditoría de sesgos y calibración: permite medir empíricamente el efecto de trasladar un umbral pediátrico a una población adulta, un caso de estudio útil en publicaciones sobre equidad en IA médica.
+- Triaje de radiografias pediatricas en entornos de investigacion: el modelo aplica el umbral 0,6094 calibrado para sensibilidad superior al 98 % en ninos de 1 a 5 anos, de modo que sirve como filtro preliminar que deriva casos sospechosos a revision radiologica.
+- Docencia y formacion en imagen medica: al incluir mapas de activacion equivalentes a Grad-CAM, permite mostrar a estudiantes que regiones de la radiografia activan la prediccion y discutir falsos positivos.
+- Prototipado de pipelines de vision medica: la exportacion ONNX con salida de probabilidad y mapa de activacion facilita integrar el modelo en servicios de inferencia ligeros sin dependencias de PyTorch.
+- Auditoria de sesgo y generalizacion: sus metricas separadas en test pediatrico (AUROC 0,9964) y en adultos RSNA (AUROC 0,9565) lo convierten en un caso de estudio para medir la caida de especificidad al cambiar de poblacion.
+- Filtrado previo en estudios retrospectivos: sobre grandes volumenes de radiografias ya etiquetadas, el modelo puede priorizar imagenes candidatas para revision manual antes de un analisis estadistico.
+- Demostracion de tecnicas de explicabilidad en CNN: el mapa 7x7 permite comparar Grad-CAM calculado por gradientes con la activacion directa de la arquitectura, como ejercicio de validacion metodologica.
+- Benchmark de referencia para modelos mas grandes: por su tamano (7 millones de parametros) y su licencia MIT, sirve como linea base reproducible frente a arquitecturas mayores en tareas de clasificacion de torax.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| AUROC en test interno (pediátrico) | 0,9964 |
-| AUROC en RSNA (adultos) | 0,9565 |
-| Sensibilidad en RSNA al umbral 0,6094 | 0,9481 |
-| Especificidad en RSNA al umbral 0,6094 | 0,7796 |
-| Umbral operativo | 0,6094 |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| AUROC test interno | 0,9964 | Test pediatrico (Kermany, particion por paciente) |
+| AUROC adultos | 0,9565 | RSNA |
+| Sensibilidad en umbral 0,6094 | 0,9481 | RSNA (adultos) |
+| Especificidad en umbral 0,6094 | 0,7796 | RSNA (adultos) |
+| Sensibilidad en validacion | >= 98 % | Validacion pediatrica |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un clasificador de imagen. Tampoco se ofrecen comparaciones numéricas con otros modelos en la model card.
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un clasificador de imagen. Tampoco se proporcionan comparaciones con otras arquitecturas en los mismos conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: en torno a 30-50 MB para los pesos (7 M de parámetros), más el espacio de activaciones, que depende del tamaño de lote y de la resolución de entrada.
-- VRAM estimada en FP16: aproximadamente la mitad del peso de los parámetros, es decir, unos 15 MB, más activaciones.
-- GPU recomendadas: cualquier GPU moderna sirve; para producción a gran escala, A100 o H100 son sobredimensionadas para este modelo. Una RTX 4090, RTX 3090, T4 o incluso una GPU integrada pueden ejecutarlo.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, GTX 1660 o superiores; también es viable en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `timm` + PyTorch como vía natural; exportación a ONNX Runtime o TorchScript para servir; `torch.compile` para acelerar; no se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos por imagen en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision FP32, dado que el modelo tiene 7 millones de parametros; en la practica cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria, incluidas GTX 1050, RTX 3050, RTX 4090, A100 o H100; el modelo no aprovecha la capacidad de GPU de gama alta.
+- Cabe en GPU consumer: si, en todas las generaciones recientes; tambien funciona en CPU.
+- Opciones de despliegue: timm con PyTorch para los pesos safetensors, ONNX Runtime para el archivo `model.onnx` (con soporte de CPU), y servidores de inferencia compatibles con ONNX. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: la model card indica que el `config.json` incluye la latencia en CPU del modelo ONNX, pero el valor concreto no se reproduce en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Métricas publicadas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pneumonia-X (DenseNet121) | 7.038.529 | Radiografía de tórax | AUROC interno 0,9964; AUROC RSNA 0,9565 | MIT | Hugging Face |
-| DenseNet121 (`timm` `tv_in1k`) | ~7 M | Imagen genérica | ImageNet-1k (no comparable clínicamente) | Apache 2.0 (según `timm`) | Hugging Face / `timm` |
-| ResNet-50 (`timm`) | ~25 M | Imagen genérica | ImageNet-1k (no comparable clínicamente) | Apache 2.0 (según `timm`) | Hugging Face / `timm` |
-| CheXNet (referencia académica) | ~7 M (DenseNet121) | Radiografía de tórax | Métricas publicadas en el paper original, no verificadas aquí | No disponible en la información | Paper / repo académico |
+| Pneumonia-X DenseNet121 | 7,0 M | Imagen de torax | AUROC 0,9964 (pediatrico), 0,9565 (adultos) | MIT | Hugging Face, safetensors y ONNX |
+| DenseNet121 ImageNet (base) | 7,0 M | Imagen general | No entrenado para neumonia | BSD-3 (torchvision/timm) | Ampliamente disponible |
+| Alternativas de clasificacion de torax | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con CheXNet es la más pertinente por arquitectura y tarea, pero no se dispone de una evaluación lado a lado en la información proporcionada. Los modelos genéricos de `timm` se incluyen solo como referencia de tamaño y licencia, no como alternativas clínicas.
+No se dispone en la informacion proporcionada de comparaciones con otros modelos especificos de neumonia en radiografia de torax, por lo que la comparativa se limita a la arquitectura base y a la ausencia de datos de terceros.
 
 ## Limitaciones y advertencias
 
-- Modelo educativo, no dispositivo médico: no debe usarse para diagnóstico ni para decisiones clínicas.
-- Entrenado con un único dataset pediátrico de un solo hospital (niños de 1 a 5 años); la generalización a otras poblaciones, equipos y protocolos no está garantizada.
-- En adultos (RSNA) la especificidad cae al 77,96 % al mantener el umbral pediátrico, lo que implica una tasa alta de falsos positivos.
-- El autor documenta que el modelo tiende a detectar "anomalía" más que neumonía específicamente: marca muchas radiografías con otras patologías.
-- Riesgo de sesgo demográfico y de adquisición por la composición del dataset de entrenamiento.
-- Riesgo de sobreajuste al dominio pediátrico y de calibración deficiente fuera de él.
-- Licencia MIT: permite uso comercial, pero eso no exime de las responsabilidades regulatorias y clínicas en el ámbito sanitario.
-- Sin datos publicados sobre cuantización, latencia o throughput, lo que limita la planificación de despliegues en producción.
-- No procesa texto ni otras modalidades; no es un modelo multimodal.
+- Modelo educativo, no dispositivo medico: no debe usarse para diagnostico clinico ni para decisiones de tratamiento sin validacion regulatoria y supervision profesional.
+- Sesgo de poblacion: entrenado con ninos de 1 a 5 anos de un unico hospital; la especificidad cae en adultos (0,7796 en RSNA con el umbral pediatrico).
+- Deteccion inespecifica: el modelo marca como anormales la mayoria de radiografias con otras patologias, por lo que detecta "anormalidad" mas que neumonia concreta.
+- Riesgo de falsos positivos elevado en poblaciones fuera de la distribucion de entrenamiento, derivado del umbral calibrado para alta sensibilidad.
+- No se documentan sesgos por sexo, etnia ni equipo radiologico; la ausencia de esa informacion es en si una limitacion para uso en produccion.
+- Licencia MIT: permite uso comercial, pero la licencia no sustituye las obligaciones regulatorias de un producto sanitario.
+- No procesa texto ni otras modalidades; no es adecuado para tareas de generacion, razonamiento o agentes.
+- La fecha de creacion y actualizacion del repositorio (2026) y el bajo numero de descargas (60) sugieren escasa validacion externa por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/khadija1ab/pneumonia-x-densenet121
-- Repositorio del autor (código, auditoría de datos y evaluación): https://github.com/khadijafair/pneumonia
-- Documentación de `timm`: https://github.com/huggingface/pytorch-image-models
-- Dataset pediátrico de Kermany: no disponible en la información proporcionada
-- Conjunto RSNA de radiografías de tórax: no disponible en la información proporcionada
-- Paper de CheXNet: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/khadija1ab/pneumonia-x-densenet121
+- Codigo, auditoria de datos y evaluacion: https://github.com/khadijafair/pneumonia

@@ -51,29 +51,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "meta-llama/Llama-3.2-1B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Positron",
+      "url": "https://positron.posit.co/",
+      "snippet": "Nov 1, 2026 · Positron is a free IDE purpose-built for data science, with transparent AI assistance, interactive data exploration, and …Read more"
     },
     {
-      "title": "meta-llama_Llama-3.1-8B-Instruct-tron-best-gptq-permuted",
-      "url": "https://huggingface.co/positron-ai/meta-llama_Llama-3.1-8B-Instruct-tron-best-gptq-permuted",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Positon — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Positon",
+      "snippet": "Selon la Commission électrotechnique internationale, « positon » est le terme français par défaut ; cependant « positron » (qui est …Read more"
     },
     {
-      "title": "Open-source AI Models for Any Application | Llama 3",
-      "url": "https://developer.meta.com/ai/models/llama-3/",
-      "snippet": "Discover Llama 3&#x27;s open-source AI models you can fine-tune, distill and deploy anywhere. Build smarter applications with flexible AI solutions."
+      "title": "Positron - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Positron",
+      "snippet": "The positron or antielectron is the particle with an electric charge of +1 e, a spin of 1/2 ħ (the same as the electron), and the same …Read more"
     },
     {
-      "title": "llama3.2:1b - ollama.com",
-      "url": "https://ollama.com/library/llama3.2:1b",
-      "snippet": "The Meta Llama 3.2 collection of multilingual large language models (LLMs) is a collection of pretrained and instruction-tuned generative models in 1B and 3B sizes (text in/text out)."
+      "title": "Positron | The data science IDE for Python and R",
+      "url": "https://posit.co/products/ide/positron",
+      "snippet": "Data science, engineered. What are you waiting for? Get a purpose-built data science IDE. Download Positron to run R or Python …Read more"
     },
     {
-      "title": "Llama 3.2 | Model Cards and Prompt formats - developer.meta.com",
-      "url": "https://developer.meta.com/ai/docs/model-cards-and-prompt-formats/llama3_2/",
-      "snippet": "Llama 3.2 Quantized Models (1B/3B) Introduction Llama 3.2 included lightweight models in 1B and 3B sizes at bfloat16 (BF16) precision. Subsequent to the release, we updated Llama 3.2 to include quantized versions of these models. This section describes these updated lightweight models, how to obtain them, and what use cases they support."
+      "title": "Définition | Positron : qu'est-ce que c'est ? | sciences",
+      "url": "https://www.futura-sciences.com/sciences/definitions/physique-positron-4992/",
+      "snippet": "Oct 24, 2018 · Le positron est l'antiparticule de l'électron prédite en 1928 par Paul Dirac. Elle fut découverte en 1932 dans les …Read more"
     }
   ]
 }

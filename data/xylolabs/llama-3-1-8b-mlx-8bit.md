@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Llama-3.1-8B-MLX-8bit es una conversión cuantizada a 8 bits del modelo base meta-llama/Llama-3.1-8B, publicada por Xylolabs y empaquetada específicamente para la librería mlx-lm de Apple. No se trata de un modelo nuevo ni de un fine-tune: es el mismo checkpoint denso de 8.030.261.248 parámetros de Meta, con los pesos transformados a cuantización afín de 8 bits (group size 64) y escalas, sesgos y normas en bfloat16, para ejecutarse de forma nativa sobre el framework MLX en hardware Apple Silicon.
+Llama-3.1-8B-MLX-8bit es una cuantizacion en 8 bits del modelo base Llama 3.1 8B de Meta, publicada por Xylolabs y empaquetada especificamente para el framework MLX de Apple. El modelo conserva la arquitectura original de Llama 3.1 (transformer decoder-only denso de 8.030.261.248 parametros) y aplica una cuantizacion afin de 8 bits con tamano de grupo 64, manteniendo escalas, sesgos y capas de normalizacion en bfloat16. Resuelve el problema de ejecutar un modelo de 8B en hardware Apple Silicon con una perdida de calidad muy reducida respecto al BF16 original.
 
-El problema que resuelve es de despliegue: permite correr un modelo de 8B en Macs con memoria unificada limitada manteniendo una fidelidad muy alta respecto al BF16 original. Según la model card, la versión de 8 bits ocupa 8,53 GB y alcanza una divergencia KL de 0,001399 y un 98,06% de acuerdo top-1 frente al BF16 en WikiText-2, muy por encima de la variante de 4 bits del mismo autor (90,66% top-1). Es relevante para desarrolladores que quieren inferencia local en Mac sin renunciar prácticamente a la calidad del modelo original.
+La relevancia de esta ficha radica en su perfil de precision: segun los datos del autor, la divergencia KL frente al BF16 es de 0,001399 en WikiText-2 y la coincidencia top-1 es del 98,06%, con un tamano de repo de 8,53 GB. Es, por tanto, una opcion practica para inferencia local en Mac con `mlx-lm`, aunque no es un modelo afinado para instrucciones: se trata de los pesos base, no de una variante instruct.
 
-Al derivar del checkpoint base (no instruction-tuned), el modelo es un generador de texto puro: no incorpora ajuste por instrucciones ni plantilla de chat propia. La ventana de contexto heredada de Llama 3.1 es de 128.000 tokens.
+El modelo se distribuye bajo la Llama 3.1 Community License y esta pensado para generacion de texto en el ecosistema MLX. No incluye datos de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible; las unicas metricas publicadas son de fidelidad de cuantizacion.
 
 ## Especificaciones tecnicas
 
@@ -15,91 +15,79 @@ Al derivar del checkpoint base (no instruction-tuned), el modelo es un generador
 | Arquitectura | Transformer decoder-only denso (Llama 3.1) |
 | Parametros totales | 8.030.261.248 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1; no verificada en la model card) |
-| Tipos de cuantizacion | 8-bit afín, group size 64, escalas/sesgos/normas en bfloat16 |
-| Idiomas soportados | no disponible (la model card no detalla idiomas) |
-| Licencia | Llama 3.1 Community License (con Acceptable Use Policy) |
-| Formato de pesos | safetensors en formato MLX (librería mlx-lm) |
-| Tamano del repo | 8,5 GB (pesos cuantizados: 8,53 GB) |
-| Modelo base | meta-llama/Llama-3.1-8B (relación: quantized) |
-| Versión de mlx-lm | 0.32.2 |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 soporta 128K tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | 8 bits afin, group size 64, escalas/sesgos/normas en bfloat16 |
+| Idiomas soportados | no disponible |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Llama 3.1 8B original de Meta: un transformer decoder-only denso con atención por grupos (GQA), normalización RMSNorm y activación SwiGLU, sin mezcla de expertos. Xylolabs no ha reentrenado ni ajustado el modelo; su aportación es la conversión de pesos a MLX y la cuantización afín de 8 bits con group size 64, manteniendo escalas, sesgos y capas de normalización en bfloat16 para preservar precisión. No hay información en la model card sobre datos de entrenamiento, número de tokens, composición del dataset, RLHF ni DPO, porque el entrenamiento corresponde íntegramente a Meta y no se documenta en esta ficha.
+El modelo es una conversion a MLX del checkpoint base `meta-llama/Llama-3.1-8B` (referencia `d04e592b`), sin reentrenamiento ni afinado adicional. La arquitectura es la de Llama 3.1: transformer decoder-only denso con atencion por cabezas agrupadas, normalizacion RMSNorm y activacion SwiGLU. Xylolabs aplica cuantizacion afin de 8 bits con tamano de grupo 64 y mantiene en bfloat16 las escalas, los sesgos y las capas de normalizacion, lo que preserva la estabilidad numerica de la inferencia.
 
-La innovación destacable es la evaluación de fidelidad que publica el autor: compara la salida del modelo cuantizado contra el BF16 del mismo commit (d04e592b) midiendo divergencia KL y acuerdo top-1 sobre 80 chunks de 512 tokens de WikiText-2 y 40 chunks de texto retenido, con token BOS 128000 por chunk. Los resultados sitúan la pérdida de calidad del 8-bit en un orden de magnitud inferior a la de la cuantización de 4 bits.
+No se dispone de informacion sobre el dataset de entrenamiento original mas alla de lo que publica Meta para Llama 3.1, ni sobre procesos de RLHF o DPO en esta variante (es un modelo base, no instruct). La innovacion tecnica de esta publicacion es la propia cuantizacion y su evaluacion de fidelidad: el autor reporta divergencia KL y coincidencia top-1 frente al BF16 en WikiText-2 (80 chunks de 512 tokens) y en texto held-out (40 chunks de 512 tokens), con token BOS 128000 por chunk.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con el modelo base Llama 3.1 8B.
-- Razonamiento general y conocimiento enciclopédico heredados del checkpoint base.
-- Generación de código y matemáticas a nivel del modelo original (sin ajuste específico).
-- Capacidad multilingüe del Llama 3.1 base (la model card no enumera idiomas concretos).
-- No incluye modo de razonamiento explícito ni etiquetas think.
-- No dispone de plantilla de chat ni ajuste por instrucciones: al ser pesos base, requiere prompting de completado o un fine-tune posterior para uso conversacional.
-- No soporta visión ni audio.
-- Tool calling y comportamiento agéntico: no documentados ni garantizados en esta conversión; dependen de la variante instruct, no de estos pesos base.
-- Ejecución nativa en Apple Silicon mediante mlx-lm.
+- Generacion de texto autoregresiva a partir de pesos base (no instruidos): requiere prompting de completado, no de instrucciones.
+- Razonamiento y conocimiento general heredados del modelo base Llama 3.1 8B.
+- Generacion de codigo y matematicas en tanto que capacidades del modelo base (sin datos de benchmark especificos en esta ficha).
+- Soporte de tool calling / function calling: no confirmado para esta variante base; el modelo base Llama 3.1 lo soporta en su version instruct.
+- Soporte de agentes y razonamiento multi-paso: no garantizado en pesos base sin afinado.
+- Capacidades multilingues: no disponibles como dato explicito; el modelo base Llama 3.1 es multilingue, pero no se detalla en esta ficha.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en Mac para prototipado: cargar el modelo con mlx-lm y generar completados en un Mac con memoria unificada suficiente, aprovechando los 8,53 GB de pesos y la aceleración Metal de MLX.
-- Evaluación de cuantizaciones: usar esta variante como referencia de alta fidelidad (98,06% top-1 frente a BF16) al comparar esquemas de cuantización en pipelines propios.
-- Generación de texto por completado en investigación: tareas de continuación, análisis de corpus y generación de datos sintéticos donde no se necesita un modelo ajustado a instrucciones.
-- Base para fine-tuning ligero: al ser pesos base, sirve como punto de partida para LoRA o ajuste completo orientado a una tarea concreta antes de cuantizar de nuevo.
-- Experimentación educativa con MLX: ejemplo práctico de cómo convertir y cuantizar un modelo de 8B para el ecosistema Apple sin salir del framework.
-- Pruebas de regresión de calidad: medir KL y acuerdo top-1 de otras conversiones contra esta referencia de 8 bits documentada por el autor.
-- Despliegue en estaciones de trabajo Apple para tareas batch de generación de texto donde prima la privacidad y no hay GPU NVIDIA disponible.
+- Inferencia local en Apple Silicon: ejecutar generacion de texto en Mac con `mlx-lm` aprovechando la cuantizacion de 8 bits para reducir memoria sin perder practicamente calidad (98,06% de coincidencia top-1 frente a BF16).
+- Prototipado de completado de texto: usar los pesos base para tareas de continuacion, resumen extractivo o generacion de borradores donde no se requiere seguir instrucciones estrictas.
+- Evaluacion de cuantizaciones: servir como referencia de alta fidelidad para comparar con la variante de 4 bits del mismo autor (4,64 GB) en experimentos de calidad frente a tamano.
+- Generacion de codigo asistida en local: integrar el modelo en editores o scripts de macOS para autocompletado y generacion de fragmentos, con la salvedad de que al ser base conviene guiar el prompt con ejemplos.
+- Pipelines de investigacion reproducibles: usar el checkpoint MLX para experimentos que necesiten un Llama 3.1 8B ligero y determinista en hardware Apple, con metricas de fidelidad documentadas.
+- Despliegue en entornos con memoria limitada: aprovechar los 8,53 GB del repo para correr el modelo en equipos con menos VRAM unificada que la necesaria para BF16.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica métricas de fidelidad de cuantización frente al BF16 del mismo modelo, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+| Metrica | MLX 8-bit (8,53 GB) | MLX 4-bit (4,64 GB) |
+|---|---:|---:|
+| WikiText-2 KL | 0,001399 | 0,037686 |
+| WikiText-2 top-1 | 98,06% | 90,657% |
+| Held-out KL | 0,001207 | 0,025261 |
+| Held-out top-1 | 98,20% | 91,382% |
 
-| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Texto retenido KL | Texto retenido top-1 |
-|---|---:|---:|---:|---:|---:|
-| MLX 8-bit | 8,53 GB | 0,001399 | 98,06% | 0,001207 | 98,20% |
-| MLX 4-bit | 4,64 GB | 0,037686 | 90,66% | 0,025261 | 91,38% |
-| GGUF Q4_K_M (referencia) | 4,92 GB | 0,029846 | 92,16% | 0,026917 | 91,72% |
-
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: los pesos ocupan 8,53 GB; se recomienda al menos 16 GB de memoria unificada para dejar margen a la caché KV y al contexto, y 24-32 GB para contextos largos.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; el repo está empaquetado para mlx-lm, no para CUDA.
-- GPU NVIDIA: no es el destino de esta conversión; para A100, H100 o RTX 4090 conviene usar los pesos originales en safetensors o la variante GGUF del mismo autor.
-- Cabe en Mac consumer con memoria unificada de 16 GB o superior; en equipos de 8 GB no es viable.
-- Despliegue: `mlx_lm.generate --model Xylolabs/Llama-3.1-8B-MLX-8bit` con mlx-lm 0.32.2. No está pensado para vLLM, TGI ni llama.cpp; para llama.cpp existe la variante GGUF de Xylolabs.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: aproximadamente 8,5 GB para los pesos en 8 bits, mas overhead de activaciones y cache KV.
+- GPU recomendadas: hardware Apple Silicon (M1/M2/M3/M4 en sus variantes con suficiente memoria unificada); el framework MLX esta optimizado para estos chips.
+- Cabe en consumer GPU: si, en equipos Apple con al menos 16 GB de memoria unificada; en GPUs NVIDIA no es el formato nativo (MLX no esta pensado para CUDA).
+- Opciones de despliegue: `mlx-lm` (version 0.32.2 segun la model card); para otras plataformas existe la variante GGUF del mismo autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Xylolabs/Llama-3.1-8B-MLX-8bit | 8,03B | 128.000 (heredado) | 8-bit MLX | Llama 3.1 Community | Hugging Face, 39 descargas |
-| Xylolabs/Llama-3.1-8B-MLX-4bit | 8,03B | 128.000 (heredado) | 4-bit MLX | Llama 3.1 Community | Hugging Face |
-| Xylolabs/Llama-3.1-8B-GGUF | 8,03B | 128.000 (heredado) | GGUF (Q4_K_M y otras) | Llama 3.1 Community | Hugging Face |
-| meta-llama/Llama-3.1-8B (BF16) | 8,03B | 128.000 | BF16 | Llama 3.1 Community | Hugging Face |
-
-La diferencia clave frente a las alternativas es el equilibrio tamaño/fidelidad: el 8-bit MLX ofrece un 98,06% de acuerdo top-1 con 8,53 GB, mientras que el 4-bit MLX baja al 90,66% con 4,64 GB y el GGUF Q4_K_M se queda en 92,16% con 4,92 GB. Frente al BF16 original, la pérdida es marginal a cambio de aproximadamente la mitad del espacio.
+|---|---|---|---|---|---|
+| Xylolabs/Llama-3.1-8B-MLX-8bit | 8,03B | no disponible | 8-bit MLX | Llama 3.1 | Hugging Face |
+| Xylolabs/Llama-3.1-8B-MLX-4bit | 8,03B | no disponible | 4-bit MLX | Llama 3.1 | Hugging Face |
+| Xylolabs/Llama-3.1-8B-GGUF | 8,03B | no disponible | GGUF | Llama 3.1 | Hugging Face |
+| meta-llama/Llama-3.1-8B (BF16) | 8,03B | 128K (segun Meta) | BF16 | Llama 3.1 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene conversaciones multi-turno sin un fine-tune o prompting adecuado.
-- Riesgo de alucinación inherente al Llama 3.1 8B original; no se documentan mitigaciones adicionales en esta conversión.
-- La cuantización introduce una pérdida pequeña pero medible (KL 0,001399 en WikiText-2); en tareas sensibles a la precisión conviene validar contra el BF16.
-- La model card no documenta sesgos, idiomas soportados ni evaluación de seguridad; se heredan las características del checkpoint de Meta.
-- Licencia Llama 3.1 Community: uso comercial permitido con condiciones (atribución, política de uso aceptable y restricciones para empresas con más de 700 millones de usuarios mensuales); revisar LICENSE y USE_POLICY.md antes de producción.
-- Dependencia de mlx-lm 0.32.2 y de hardware Apple Silicon; no es portable a CUDA sin reconvertir los pesos.
-- El repo tiene muy poca tracción (39 descargas, 0 likes) y una única release del 2 de diciembre de 2026; no hay historial de mantenimiento.
-- No hay datos publicados de latencia, throughput ni rendimiento en tareas, lo que dificulta planificar capacidad en producción.
+- Es un modelo base, no instruct: no sigue instrucciones de forma fiable sin ejemplos o formatos de prompt adecuados.
+- Riesgo de alucinacion inherente al modelo base Llama 3.1 8B; no hay datos de mitigacion especificos en esta variante.
+- Sesgos conocidos: no documentados en la informacion proporcionada; hereda los del modelo base.
+- Limitaciones de idioma: no se detallan idiomas soportados en la ficha.
+- Restricciones de licencia: Llama 3.1 Community License y Acceptable Use Policy; revisar condiciones para uso comercial y requisitos de atribucion.
+- Dependencia del ecosistema MLX: no es directamente portable a CUDA sin conversion; para otras plataformas usar la variante GGUF.
+- No hay benchmarks de tareas publicados, por lo que la evaluacion de calidad funcional queda pendiente de pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Llama-3.1-8B-MLX-8bit
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Llama-3.1-8B-MLX-4bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/Llama-3.1-8B-MLX-4bit
 - Variante GGUF: https://huggingface.co/Xylolabs/Llama-3.1-8B-GGUF
-- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Librería mlx-lm: https://github.com/ml-explore/mlx-lm
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

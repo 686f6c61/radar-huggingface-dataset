@@ -2,52 +2,49 @@
 
 ## Resumen
 
-Plumb Memory Loss Ai Model es un modelo de extraccion de caracteristicas (feature-extraction) desarrollado por n0social como componente opcional dentro de Minnows, una aplicacion de codigo abierto orientada a personas con perdida de memoria. El modelo lee una linea de diario escrita por el usuario y sugiere dos "deltas de brujula" (`law_chaos` y `good_evil`) que sirven como indicaciones para la reflexion personal, no como juicios ni puntuaciones. La brujula que se muestra en la aplicacion sigue siendo la lectura basada en reglas; este modelo no la sustituye.
+Plumb es un modelo de extraccion de caracteristicas publicado por n0social como componente opcional dentro de Minnows, una aplicacion de codigo abierto orientada al registro diario y la recuperacion de memoria en personas con perdida de memoria. El modelo recibe una linea de diario y devuelve dos valores continuos, `law_chaos` y `good_evil`, que la aplicacion presenta como "pistas de brujula" sugerentes, nunca como veredictos ni puntuaciones clinicas.
 
-Tecnicamente se trata de un modelo derivado de `sentence-transformers/all-MiniLM-L6-v2`, reentrenado para producir dos salidas escalares a partir de una unica linea de texto. Se distribuye en formato ONNX (`model.onnx` y `model.onnx.data`) junto con el tokenizer, con un tamano de repositorio de 0,3 GB. La entrada son `input_ids` y `attention_mask`, y las salidas son los dos valores mencionados. El modelo solo soporta ingles y su licencia es "other", sin detalle adicional en la informacion disponible.
+Tecnicamente no es un modelo generativo: se trata de un encoder derivado de `sentence-transformers/all-MiniLM-L6-v2` (un transformer MiniLM de 6 capas y aproximadamente 22,7 millones de parametros) con una cabeza de regresion de dos salidas, exportado a ONNX para inferencia ligera. El repositorio ocupa 0,3 GB e incluye `model.onnx`, `model.onnx.data`, `tokenizer.json` y `tokenizer_config.json`.
 
-Su relevancia es acotada y muy especifica: no es un modelo de proposito general ni compite en benchmarks de razonamiento o codigo, sino un clasificador de dos dimensiones integrado en un producto concreto de asistencia a la memoria. Para desarrolladores e investigadores resulta interesante como ejemplo de modelo pequeno, desplegable en ONNX, orientado a una tarea de senalizacion etica y no diagnostica dentro de una aplicacion de salud y bienestar.
+Su relevancia es acotada y muy especifica: ilustra el uso de encoders pequenos destilados como clasificadores de senal subjetiva en productos de bienestar, con un pipeline declarado de `feature-extraction` y soporte exclusivo de ingles. No dispone de benchmarks publicos ni de documentacion sobre regimen de entrenamiento mas alla del conjunto de datos declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder derivado de `sentence-transformers/all-MiniLM-L6-v2` con cabecera de dos salidas (`law_chaos`, `good_evil`) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer encoder MiniLM (base `sentence-transformers/all-MiniLM-L6-v2`) con cabeza de regresion de dos salidas; exportado a ONNX |
+| Parametros totales | no disponible (el encoder base MiniLM-L6 tiene aproximadamente 22,7 M; el total con la cabeza no se declara) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del encoder base, no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; no se detallan variantes cuantizadas) |
-| Idiomas soportados | en (ingles) |
-| Licencia | other |
-| Formato de pesos | ONNX (`model.onnx`, `model.onnx.data`) + `tokenizer.json` y `tokenizer_config.json` |
+| Longitud de contexto | no disponible (el encoder base MiniLM-L6 admite 256 tokens; el modelo no lo declara) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos ONNX en el repositorio) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | other (licencia no estandar; consultar terminos del repositorio antes de uso comercial) |
+| Formato de pesos | ONNX (`model.onnx` y `model.onnx.data`), mas `tokenizer.json` y `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder `sentence-transformers/all-MiniLM-L6-v2`, un transformer encoder compacto orientado a embeddings de frases, y anade una cabeza de regresion con dos salidas escalares: `law_chaos` y `good_evil`. La entrada son `input_ids` y `attention_mask`, y la salida son los dos deltas de brujula. La exportacion se realiza a ONNX, lo que facilita su integracion en entornos de inferencia ligeros sin depender del stack completo de PyTorch.
+El modelo parte de `sentence-transformers/all-MiniLM-L6-v2`, un encoder transformer de 6 capas y 384 dimensiones ocultas entrenado originalmente con destilacion de conocimiento para similitud semantica. Sobre esa representacion se anade una cabeza que produce dos salidas escalares, `law_chaos` y `good_evil`, correspondientes a los dos ejes de la "brujula" de la aplicacion. La entrada son `input_ids` y `attention_mask`; la salida son exclusivamente esos dos valores.
 
-El conjunto de entrenamiento de esta release, denominado `grey-matter-input-v1`, contiene 24.477 filas: la particion legacy de combinaciones de etiquetas mas el conjunto "grey matter" v1, compuesto por 4.580 dias de diario sinteticos etiquetados por `judgement-v2`. El autor declara explicitamente que no se incluyen diarios de usuarios reales en el conjunto de entrenamiento. La version del modelo es `kjss-encoder-v0.0.4-all-available-v1`. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El conjunto de entrenamiento declarado es `grey-matter-input-v1`, con 24.477 filas: el split de entrenamiento legacy de combinaciones de etiquetas mas el conjunto "grey matter" v1, compuesto por 4.580 dias de diario sinteticos etiquetados con `judgement-v2`. La model card afirma explicitamente que no se incluyen diarios de usuarios reales. No se documentan el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si hubo RLHF, DPO o ajuste fino supervisado mas alla del etiquetado descrito. La version del modelo es `kjss-encoder-v0.0.4-all-available-v1`.
 
 ## Capacidades
 
-- Extraccion de caracteristicas sobre una unica linea de diario en ingles.
-- Prediccion de dos valores continuos: `law_chaos` y `good_evil`, interpretados como sugerencias de brujula.
-- Generacion de indicaciones ("compass hints") para la reflexion del usuario, no veredictos ni puntuaciones.
-- Integracion como componente opcional dentro de la aplicacion Minnows.
-- Inferencia via ONNX con entradas `input_ids` y `attention_mask`.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision ni audio.
-- Capacidad multilingue limitada al ingles.
+- Extraccion de caracteristicas sobre una linea de texto en ingles y regresion de dos valores continuos (`law_chaos`, `good_evil`).
+- Generacion de "pistas de brujula" sugerentes para el registro diario dentro de la aplicacion Minnows.
+- Inferencia via ONNX Runtime, con un grafo y tokenizador incluidos en el repositorio.
+- No es un modelo generativo: no produce texto libre, codigo, matematicas ni razonamiento multi-paso.
+- Sin soporte declarado de tool calling, function calling ni comportamiento agentico.
+- Sin capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think ausentes).
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Senalizacion reflexiva en la aplicacion Minnows: el modelo lee una linea de diario y devuelve dos deltas que la app muestra como invitacion a notar patrones, sin sustituir la brujula basada en reglas.
-- Registro de habitos y rutinas: al anotar un momento real (una rutina, una conversacion, una decision), el modelo aporta una lectura adicional que ayuda al usuario a comparar lo que dijo que le importaba con lo que hizo.
-- Seguimiento personal no clinico: personas que quieren revisar su coherencia entre intenciones y acciones pueden usar las sugerencias como punto de partida para su propia reflexion.
-- Prototipado de asistentes de escritura diaria: desarrolladores que construyen aplicaciones de journaling pueden reutilizar el modelo como ejemplo de clasificador ligero de dos dimensiones sobre texto corto.
-- Despliegue en entornos con recursos limitados: al distribuirse en ONNX y derivar de un encoder compacto, puede ejecutarse en infraestructura modesta o en el navegador mediante ONNX Runtime Web.
-- Investigacion sobre senalizacion etica en salud digital: sirve como caso de estudio de un modelo que se presenta explicitamente como no diagnostico y no sustituto de atencion clinica.
-- Uso clinico asistido por profesionales: el autor menciona que un clinico podria usar el mismo registro con un cliente, aunque los flujos clinicos detallados no forman parte de la model card.
+- Registro diario asistido en Minnows: el modelo lee una linea de diario y devuelve dos deltas que la interfaz muestra como invitacion a la reflexion, manteniendo la lectura principal basada en reglas.
+- Prototipado de clasificadores de senal subjetiva: sirve como ejemplo de encoder pequeno con cabeza de regresion para etiquetas continuas derivadas de juicio humano.
+- Inferencia en dispositivos modestos: al ser un MiniLM exportado a ONNX, puede ejecutarse en CPU o en GPUs de gama baja dentro de una aplicacion movil o web.
+- Investigacion sobre etiquetado sintetico: el uso de 4.580 dias de diario sinteticos etiquetados con `judgement-v2` es un caso practico de aumento de datos para tareas con escasez de anotaciones reales.
+- Integracion en pipelines de `sentence-transformers`/transformers para experimentos de similitud semantica con salidas adicionales.
+- Evaluacion de riesgos en productos de bienestar: permite estudiar como un modelo pequeno puede introducir sesgos al puntuar narrativas personales y disenar salvaguardas.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,3 GB y el encoder base es compacto, por lo que la huella deberia ser reducida, pero no se aportan cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del encoder base, aunque no se confirma en la informacion.
-- Opciones de despliegue: ONNX Runtime (formato nativo del modelo); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible con precision; por el tamano del encoder base (aproximadamente 22,7 M de parametros) la inferencia cabe holgadamente en menos de 1 GB en FP32 y en el orden de cientos de MB en FP16.
+- GPU recomendadas: no se especifican; cualquier GPU consumer moderna (GTX 1060 o superior, RTX 3060, RTX 4090) es sobredimensionada para este modelo.
+- Cabe en GPU consumer: si, y tambien en CPU; el formato ONNX favorece despliegue sin GPU.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio), transformers con `sentence-transformers`, y conversion a otros runtimes si se necesita.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Plumb Memory Loss Ai Model | no disponible | no disponible | Feature-extraction con dos salidas (`law_chaos`, `good_evil`) | other | ONNX en Hugging Face |
-| sentence-transformers/all-MiniLM-L6-v2 | no disponible en la informacion | no disponible en la informacion | Embeddings de frases | no disponible en la informacion | Hugging Face |
-| Otros clasificadores de texto corto | no disponible | no disponible | Clasificacion / regresion | no disponible | no disponible |
+| Plumb (n0social) | no disponible (base MiniLM-L6, aprox. 22,7 M) | no disponible | Regresion de 2 salidas sobre texto | other | Hugging Face, ONNX |
+| all-MiniLM-L6-v2 | aprox. 22,7 M | 256 tokens | Embeddings de frases | Apache 2.0 | Hugging Face, ampliamente extendido |
+| all-Mpnet-base-v2 | aprox. 109 M | 384 tokens | Embeddings de frases | Apache 2.0 | Hugging Face |
+| DistilBERT base | aprox. 66 M | 512 tokens | Clasificacion/embeddings | Apache 2.0 | Hugging Face |
 
-La comparativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es el encoder base del que deriva.
+La comparacion es estructural: Plumb no compite en tareas generativas ni en benchmarks estandar, sino que reutiliza un encoder de similitud semantica como cabecera de regresion especifica de producto. Frente a MiniLM-L6, anade dos salidas supervisadas pero pierde la salida de embedding estandar y la licencia permisiva.
 
 ## Limitaciones y advertencias
 
-- El modelo no diagnostica, trata, cura ni previene ninguna enfermedad y no sustituye la atencion clinica, segun declara el propio autor.
-- Las salidas son sugerencias para notar, no veredictos, puntuaciones ni perfiles de terceros.
-- Solo soporta ingles.
-- Entrenado exclusivamente con datos sinteticos y combinaciones de etiquetas; no se han usado diarios de usuarios reales, lo que puede limitar la generalizacion a texto real.
-- Riesgo de alucinacion o de sugerencias poco ajustadas no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia "other": no se detallan las restricciones para uso comercial; es necesario consultar los terminos del repositorio antes de integrarlo en produccion.
-- El modelo no reemplaza la brujula basada en reglas de la aplicacion; su uso esta pensado como componente opcional.
-- No dispone de soporte para tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para tareas de ese tipo.
+- El modelo no diagnostica, trata, cura ni previene ninguna enfermedad; la model card lo declara explicitamente y no sustituye atencion clinica.
+- Las salidas `law_chaos` y `good_evil` son sugerencias, no veredictos ni puntuaciones; la lectura principal de la aplicacion sigue siendo la basada en reglas.
+- Entrenado solo con datos sinteticos y combinaciones de etiquetas legacy; no se ha validado con diarios de usuarios reales, lo que limita su generalizacion.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion en el sentido de asignar valores sin fundamento a entradas fuera de distribucion; no hay evaluacion publicada de calibracion.
+- Sesgos potenciales no documentados: al puntuar narrativas personales con ejes normativos (`good_evil`) puede amplificar juicios culturales o morales del etiquetado `judgement-v2`.
+- Licencia `other`: es imprescindible revisar los terminos del repositorio antes de cualquier uso comercial o redistribucion.
+- Repositorio con 73 descargas y 0 likes: ecosistema minimo, sin comunidad ni mantenimiento garantizado; la fecha de actualizacion es 2026-12-07.
+- No hay informacion sobre cuantizaciones, latencia ni throughput, lo que complica planificar un despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/n0social/plumb-memory-loss-ai-assistant
-- Sitio web del producto: https://minnows.cloud
+- Sitio del producto: https://minnows.cloud
 - Encoder base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

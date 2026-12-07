@@ -2,105 +2,98 @@
 
 ## Resumen
 
-Aiken-Coder 7B v1-clean es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-7B-Instruct orientado a la generacion de contratos inteligentes en Aiken, el lenguaje de programacion de la plataforma Cardano. Lo desarrolla StickmanCharles (Charles Tao) bajo el paraguas de EchoForge y se publica como un experimento de ablacion: utiliza la misma base, la misma receta y los mismos hiperparametros que su predecesor Aiken-Coder 7B v1, pero entrena exclusivamente con respuestas cuyo codigo compila bajo Aiken v1.1.24 y stdlib v2.2.1.
+Aiken-Coder 7B v1-clean es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-7B-Instruct orientado a la generacion de contratos inteligentes en Aiken, el lenguaje de smart contracts de la blockchain Cardano. Lo desarrolla Charles Tao (StickmanCharles) bajo el paraguas de EchoForge y se publica como una ablacion cientifica: usa la misma receta que el modelo Aiken-Coder 7B v1, pero entrena exclusivamente con respuestas cuyo codigo compila bajo Aiken v1.1.24 y stdlib v2.2.1. El objetivo declarado es responder a una pregunta concreta: si filtrar el dataset para quedarse solo con codigo valido mejora el resultado frente a entrenar con mas datos aunque parte de ellos sea codigo roto.
 
-El objetivo del experimento es responder a una pregunta concreta: si filtrar los datos para quedarse solo con codigo compilable mejora el rendimiento frente a mantener un volumen mayor de datos con ruido. El resultado es negativo: v1-clean aprueba 4 de 30 tareas del examen de Aiken frente a las 9 de v1, y su loss de test (0.733) es peor que el de v1 (0.584). El autor lo publica para que la comparacion sea verificable y repetible, y recomienda explicitamente usar v1 para escribir Aiken en produccion.
+El resultado es negativo y el propio autor lo reconoce: v1-clean supera 4 de las 30 tareas del examen privado de Aiken, frente a las 9 que supera v1. El filtrado elimino el 68% de las respuestas con codigo del dataset, reduciendo la proporcion de ejemplos con codigo del 54% al 27%, de modo que el modelo vio menos de un tercio del Aiken que vio v1. El modelo se publica para que la comparacion sea verificable y repetible, no como una herramienta recomendada para escribir Aiken en produccion.
 
-El modelo tiene 7.615.616.512 parametros, una ventana de contexto heredada de Qwen2.5-Coder y se distribuye en safetensors, GGUF (Q4_K_M) y un adaptador LoRA en formato PEFT. Su relevancia es doble: como herramienta especializada para el ecosistema Cardano y como caso de estudio metodologico sobre la seleccion de datos en fine-tuning de codigo.
+Tecnicamente es un adaptador LoRA (QLoRA en NF4, rango 16, alpha 32) sobre un transformer decoder-only de 7.615.616.512 parametros, con licencia Apache-2.0 y pesos en safetensors y GGUF (Q4_K_M). El repo ocupa 4,8 GB e incluye el adaptador PEFT, el Modelfile para Ollama y la curva de perdida del entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B-Instruct); ajuste mediante QLoRA |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-7B-Instruct) con adaptador LoRA |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B-Instruct) |
-| Tipos de cuantizacion | GGUF Q4_K_M; adaptador LoRA en precision de entrenamiento (NF4 para el base durante el ajuste) |
+| Tipos de cuantizacion | GGUF Q4_K_M publicado; el adaptador LoRA en precision original (PEFT) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, GGUF, adaptador LoRA (PEFT) |
-| Tamano del repositorio | 4.8 GB |
-| Metodo de ajuste | QLoRA (NF4), rank 16, alpha 32, todas las proyecciones de atencion y MLP, loss solo sobre respuestas, 1 epoch |
-| Dataset de entrenamiento | AmiBening/cardano-aiken-stdlib-v2-1 (MIT), filtrado a respuestas compilables |
-| Modelo base | Qwen/Qwen2.5-Coder-7B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only denso de aproximadamente 7.600 millones de parametros. Sobre esa base se aplica un ajuste QLoRA con cuantizacion NF4, rank 16, alpha 32, adaptadores en todas las proyecciones de atencion y MLP, y calculo de loss unicamente sobre los tokens de respuesta. El entrenamiento se limita a 1 epoch.
+El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7,6 mil millones de parametros, y se ajusta mediante QLoRA en cuantizacion NF4 con rango 16, alpha 32, aplicado a todas las proyecciones de atencion y MLP. El entrenamiento usa perdida solo sobre las respuestas (loss on answers only) y una sola epoca. La innovacion metodologica no esta en la arquitectura sino en la receta de datos: se toma el dataset AmiBening/cardano-aiken-stdlib-v2-1 (licencia MIT) y se elimina toda respuesta cuyo codigo no compile bajo Aiken v1.1.24 con stdlib v2.2.1.
 
-La innovacion del experimento esta en los datos, no en la arquitectura. El dataset original AmiBening/cardano-aiken-stdlib-v2-1 contiene 10.838 ejemplos antes del split, de los cuales 5.824 (54%) incluyen codigo. v1-clean elimina toda respuesta cuyo codigo no compila bajo Aiken v1.1.24 y stdlib v2.2.1: solo el 32% del codigo del dataset compila, de modo que la version filtrada conserva 6.859 ejemplos y reduce las respuestas con codigo a 1.845 (27% del total). El modelo ve, por tanto, menos de un tercio del Aiken que vio v1. No se reporta uso de RLHF ni DPO.
+El filtrado dejo 6.859 ejemplos antes del split, de los cuales 1.845 (27%) contenian codigo, frente a los 10.838 ejemplos y 5.824 respuestas con codigo (54%) de v1. Solo el 32% de las respuestas con codigo del dataset original compila, por lo que se descartaron 3.979 respuestas. El autor senala que la mayoria de las respuestas descartadas tenian sintaxis y estructura correctas pero fallaban en un nombre, un tipo o un import, de modo que aportaban informacion de forma que v1-clean nunca llego a ver. La perdida de test de v1-clean (0,733) no es comparable con la de v1 (0,584) porque se mide sobre preguntas retenidas que aun incluyen respuestas rotas, ausentes del entrenamiento de v1-clean.
 
 ## Capacidades
 
-- Generacion de codigo en Aiken para contratos inteligentes de Cardano, incluyendo funciones, tipos e imports del lenguaje.
-- Generacion de texto conversacional y finalizacion de codigo en el dominio de Aiken.
-- Razonamiento de codigo limitado: el modelo falla en las tareas de mayor nivel del examen de Aiken (0 aprobados en nivel 2 y 3, 4 en nivel 1).
-- Capacidades de codigo general heredadas de Qwen2.5-Coder-7B-Instruct (no evaluadas de forma especifica en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de codigo en Aiken para contratos inteligentes de Cardano, con soporte limitado: 4 de 30 tareas del examen privado.
+- Generacion de texto conversacional y respuesta a instrucciones, heredada del modelo base Qwen2.5-Coder-7B-Instruct.
+- Razonamiento sobre codigo y estructuras de smart contracts (funciones, tipos, imports), aunque con menor precision que v1.
+- Soporte de conversacion multi-turno por su naturaleza instruct (base Instruct).
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documenta soporte de tool calling, function calling, agentes ni modo thinking en la informacion proporcionada.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Investigacion sobre seleccion de datos en fine-tuning de codigo: v1-clean sirve como punto de comparacion controlado frente a v1 para estudiar si filtrar por compilabilidad mejora o degrada el rendimiento. Su valor es metodologico y reproducible.
-- Generacion de esqueletos de contratos Aiken en entornos de prototipado: el modelo produce la forma sintactica de funciones y tipos Aiken, util para arrancar borradores que un desarrollador revisa y corrige manualmente.
-- Educacion sobre sintaxis de Aiken: dado que v1-clean aprendio de codigo compilable, puede usarse para mostrar estructuras correctas de nivel basico (funciones simples), siempre con validacion del compilador por parte del usuario.
-- Reproduccion de experimentos de ablacion: investigadores que quieran replicar el estudio pueden descargar el adaptador LoRA y el dataset filtrado para verificar las cifras publicadas.
-- Evaluacion de pipelines de filtrado de datos: util como caso negativo de referencia al disenar heuristicas de limpieza de datasets de codigo (compilabilidad como criterio unico frente a volumen y diversidad).
-- Integracion local en Ollama para pruebas de concepto: gracias al GGUF Q4_K_M y al Modelfile incluido, se puede desplegar en maquinas de desarrollo para experimentar con generacion de Aiken sin infraestructura dedicada.
-- No recomendado para produccion de contratos que custodien fondos reales, tal como advierte el propio autor.
+- Investigacion sobre calidad de datos en fine-tuning: el modelo sirve como punto de comparacion controlado frente a v1 para estudiar si filtrar por compilacion mejora o degrada el rendimiento en dominios de codigo con pocos datos. Es su uso principal declarado.
+- Reproduccion de experimentos de ablacion: al publicarse adaptador, Modelfile y curva de perdida, un equipo puede repetir la receta y verificar la diferencia de 5 tareas en el examen.
+- Docencia sobre QLoRA: el adaptador LoRA en PEFT permite mostrar como se ajusta un modelo de 7B con cuantizacion NF4 y perdida solo en respuestas.
+- Pruebas de pipeline de evaluacion con compilador: el examen de 30 tareas con tests ocultos y compilador real (Aiken v1.1.24, stdlib v2.2.1) sirve como plantilla para montar evaluaciones automaticas de generacion de codigo.
+- Generacion de esqueletos de contratos Aiken en entornos de prototipado sin fondos reales: util para explorar sintaxis y estructura, siempre con revision manual y compilacion posterior.
+- Despliegue local ligero con Ollama: el GGUF Q4_K_M permite ejecutar el modelo en hardware de consumo para pruebas de generacion de codigo Aiken sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-El unico benchmark publicado es el examen de Aiken del autor: 30 tareas con tests ocultos, evaluadas por el compilador real (Aiken v1.1.24, stdlib v2.2.1). Las tareas se mantienen privadas.
-
-| Modelo | Ejemplos antes del split | Respuestas con codigo | Aprobados (de 30) | Nivel 1 / 2 / 3 | Compila |
+| Modelo | Ejemplos antes del split | Respuestas con codigo | Aprobados en examen (de 30) | Nivel 1 / 2 / 3 | Compila |
 |---|---|---|---|---|---|
 | Aiken-Coder 7B v1 | 10.838 | 5.824 (54%) | 9 | 8 / 1 / 0 | 9 |
 | Aiken-Coder 7B v1-clean | 6.859 | 1.845 (27%) | 4 | 4 / 0 / 0 | 5 |
 
-Loss de test: 0.733 en v1-clean frente a 0.584 en v1, medido sobre preguntas reservadas que aun incluyen respuestas rotas (que v1-clean nunca vio), por lo que el autor advierte que la comparacion no es directa. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor senala que una diferencia de cinco tareas supera el ruido del examen (una o dos tareas), pero que se trata de una sola ejecucion por modelo.
+El examen consta de 30 tareas con tests ocultos, corregidas por el compilador real de Aiken (v1.1.24, stdlib v2.2.1). El ruido del examen se estima en una o dos tareas, por lo que la diferencia de cinco es significativa, aunque se trata de una sola ejecucion de cada modelo. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4-5 GB con cuantizacion Q4_K_M (tamano del repo 4.8 GB); en precision completa (fp16) en torno a 15 GB.
-- GPU recomendadas: para fp16, A100, H100 o RTX 4090 (24 GB); para Q4_K_M, cualquier GPU consumer con 6 GB o mas de VRAM.
-- Cabe en GPU consumer: si, con la cuantizacion Q4_K_M en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores.
-- Opciones de despliegue: Ollama (comando `ollama run hf.co/StickmanCharles/Aiken-Coder-7B-v1-clean:Q4_K_M`), llama.cpp con el GGUF, y vLLM/TGI con los pesos safetensors o el adaptador LoRA sobre el base.
+- VRAM estimada para inferencia: aproximadamente 4-5 GB con la cuantizacion Q4_K_M publicada; en torno a 15-16 GB en FP16 (7,6B parametros).
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas para Q4_K_M (RTX 3060, RTX 4060, RTX 4090); A100 o H100 para despliegue en precision completa o con alto throughput.
+- Cabe en GPU de consumo: si, con la cuantizacion Q4_K_M; tambien en CPU via llama.cpp u Ollama.
+- Opciones de despliegue: Ollama (Modelfile incluido, `ollama run hf.co/StickmanCharles/Aiken-Coder-7B-v1-clean:Q4_K_M`), llama.cpp con el GGUF, vLLM o TGI cargando el adaptador PEFT sobre el modelo base.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Examen Aiken (de 30) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aiken-Coder 7B v1-clean | 7,6 B | no disponible | 4 | Apache-2.0 | Hugging Face (safetensors, GGUF, LoRA) |
-| Aiken-Coder 7B v1 | 7,6 B | no disponible | 9 | Apache-2.0 | Hugging Face |
-| Qwen2.5-Coder-7B-Instruct (base) | 7,6 B | no disponible | no disponible en la informacion | Apache-2.0 | Hugging Face |
+| Aiken-Coder 7B v1-clean | 7,6B | no disponible | 4 | Apache-2.0 | Hugging Face, GGUF y LoRA |
+| Aiken-Coder 7B v1 | 7,6B | no disponible | 9 | Apache-2.0 | Hugging Face |
+| Aiken-Coder 7B v2.2 | 7,6B | no disponible | no supera a v1 segun la model card | Apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct (base) | 7,6B | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-El autor menciona que la model card de v1 incluye un leaderboard completo con ocho modelos externos y una nota sobre como interpretarlo. Esa informacion no se recoge en los datos disponibles para esta ficha.
+La model card de v1 incluye una tabla comparativa con ocho modelos externos, pero los resultados concretos de esos modelos no se recogen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior a su predecesor v1 en el dominio objetivo: 4 de 30 tareas frente a 9. El autor recomienda usar v1 para escribir Aiken.
-- El filtrado por compilabilidad reduce drasticamente el volumen de datos de Aiken: de 5.824 respuestas con codigo a 1.845, lo que limita la exposicion del modelo a estructuras del lenguaje.
-- El modelo aprende peor la forma sintactica de Aiken porque nunca ve codigo roto con estructura correcta; incluso las tareas de nivel 1 caen de 8 a 4 aprobados.
-- El loss de test no es comparable directamente con el de v1 por diferencias en la distribucion de las preguntas reservadas.
-- Resultados basados en una unica ejecucion por modelo; el autor reconoce que la diferencia supera el ruido del examen pero no hay repeticiones.
-- Idioma limitado al ingles.
-- Riesgo de alucinacion y de generar codigo Aiken no compilable: el propio autor advierte que no debe usarse para contratos que custodien fondos reales.
-- Estado de publicacion: release de investigacion (ablacion), no un modelo de produccion.
-- Licencia Apache-2.0 permite uso comercial, pero las limitaciones tecnicas desaconsejan su uso en produccion para el dominio Aiken.
-- Capacidades de tool calling, agentes y contexto largo no documentadas en la informacion disponible.
+- Rendimiento inferior a v1 en el dominio objetivo: 4 frente a 9 tareas aprobadas de 30; el propio autor recomienda usar v1 para escribir Aiken.
+- Entrenado con menos de un tercio del Aiken que vio v1, lo que reduce su cobertura de sintaxis, tipos e imports.
+- Estado de investigacion: no apto para contratos que gestionen fondos reales, segun la model card.
+- La perdida de test no es comparable con la de v1 por diferencias en el conjunto de evaluacion; no debe usarse como metrica de calidad aislada.
+- Resultado basado en una sola ejecucion por modelo; la diferencia de cinco tareas supera el ruido estimado, pero no hay repeticiones.
+- Idiomas: solo ingles documentado.
+- Riesgo de alucinacion en nombres de funciones, tipos e imports de Aiken, precisamente el tipo de error que el filtrado pretendia eliminar pero que el modelo no aprendio a evitar.
+- Licencia Apache-2.0 permite uso comercial, pero la calidad del modelo en su dominio desaconseja produccion; el dataset de entrenamiento es MIT.
+- Sin datos publicados de benchmarks estandar (MMLU, HumanEval) ni de latencia o throughput.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1-clean
-- Modelo predecesor (recomendado por el autor): https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1
-- Leaderboard del examen de Aiken (en la card de v1): https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1#results-on-the-aiken-exam
+- Modelo v1 recomendado: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1
+- Resultados del examen en la model card de v1: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1#results-on-the-aiken-exam
+- Modelo v2.2: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v2.2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/AmiBening/cardano-aiken-stdlib-v2-1
 - Lenguaje Aiken: https://aiken-lang.org
 - Sitio del autor: https://stickmancharles.com
-- EchoForge: https://echoforgeef.com
+- Sitio de EchoForge: https://echoforgeef.com

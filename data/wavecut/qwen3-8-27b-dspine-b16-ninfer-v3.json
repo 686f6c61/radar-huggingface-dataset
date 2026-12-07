@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Qwen3.8-27B-DSpine-b16-NInfer-v3",
   "created_at": "2026-11-12T23:50:27.000Z",
-  "updated_at": "2026-11-13T15:06:35.000Z",
+  "updated_at": "2026-12-06T23:26:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 5034,
+  "downloads_30d": 5037,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

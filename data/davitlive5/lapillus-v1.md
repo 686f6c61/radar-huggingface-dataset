@@ -2,54 +2,57 @@
 
 ## Resumen
 
-Lapillus-v1 es un modelo de reconocimiento automático del habla (ASR) especializado en armenio oriental, desarrollado por David Ghazaryan. Se trata de un fine-tuning del modelo `nvidia/stt_hy_fastconformer_hybrid_large_pc` de NVIDIA, una arquitectura FastConformer con decodificación híbrida RNN-T + CTC y 115 millones de parámetros. El modelo parte de una base ya entrenada en armenio y la especializa sobre un corpus privado de habla armenia oriental, incorporando puntuación y mayúsculas en la salida.
+Lapillus-v1 es un modelo de reconocimiento automatico del habla (ASR) especializado en armenio oriental, desarrollado por Davit Ghazaryan. Se trata de un ajuste fino (fine-tuning) del modelo `nvidia/stt_hy_fastconformer_hybrid_large_pc` de NVIDIA, que emplea una arquitectura FastConformer con decodificacion hibrida RNN-T y CTC y 115 millones de parametros. El modelo resuelve el problema de la transcripcion de audio en armenio con puntuacion y mayusculas automaticas, un idioma con escasa representacion en los sistemas ASR comerciales y de codigo abierto.
 
-La relevancia del modelo reside en su nicho: el armenio es un idioma con recursos limitados en el ecosistema ASR, y las mejoras reportadas sobre la base de NVIDIA son consistentes en todos los subconjuntos de evaluación (entre 0,2 y 3,5 puntos de WER según el dominio). El modelo se distribuye bajo licencia CC-BY-4.0, lo que facilita su uso comercial con atribución, y se integra en el ecosistema NeMo, lo que simplifica su despliegue en pipelines existentes.
+El modelo se entrena sobre un conjunto de datos privado de habla armenia oriental con aumentacion de ruido, codec y velocidad, durante 8 epocas, promediando los 5 mejores checkpoints. Su relevancia radica en que mejora de forma consistente al modelo base de NVIDIA en todos los subconjuntos del benchmark ArmBench-ASR, con una reduccion del WER normalizado del 10,23 % al 9,03 % en el conjunto combinado.
 
-Con un tamaño de repositorio de 0,5 GB y 115M de parámetros, Lapillus-v1 está pensado para transcripción de audio de 16 kHz en mono, con segmentación manual para audios superiores a unos 30 segundos. No es un modelo multimodal ni un LLM: es un sistema ASR puro orientado a producción en un idioma concreto.
+La ficha tecnica se basa en la informacion publicada en Hugging Face: la model card, los metadatos del repositorio y los resultados declarados por el autor (no verificados de forma independiente). El modelo tiene 59 descargas y 0 likes en el momento de la consulta, y su licencia CC-BY-4.0 permite uso comercial con atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer híbrido (RNN-T + CTC) |
-| Parametros totales | 115M |
+| Arquitectura | FastConformer hibrido (RNN-T + CTC) |
+| Parametros totales | 115 millones (heredados del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (audio recomendado: segmentos de hasta ~30 s) |
+| Longitud de contexto | no disponible; se recomienda segmentar audio de mas de 30 segundos |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | armenio (hy), variante oriental |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | NeMo (.nemo); repo de 0,5 GB |
+| Formato de pesos | NeMo (.nemo), libreria `nemo_toolkit[asr]` |
+| Frecuencia de muestreo de entrada | 16 kHz mono |
+| Tamano del repositorio | 0,5 GB |
+| Modelo base | nvidia/stt_hy_fastconformer_hybrid_large_pc |
 
 ## Arquitectura y entrenamiento
 
-Lapillus-v1 emplea la arquitectura FastConformer en configuración híbrida, combinando un decodificador RNN-T y un decodificador CTC sobre el mismo encoder. Esta configuración permite alternar entre decodificación conjunta (mayor precisión) y CTC puro (mayor velocidad) mediante `change_decoding_strategy(decoder_type="ctc")`. El modelo base de NVIDIA ya estaba entrenado para armenio; el fine-tuning se realizó durante 8 épocas sobre un dataset privado de habla armenia oriental con aumentación de ruido, códec y velocidad. El checkpoint final es el promedio de los 5 mejores checkpoints del entrenamiento.
+Lapillus-v1 hereda la arquitectura FastConformer del modelo base de NVIDIA: un encoder Conformer con atencion por bloques (blockwise attention) que reduce el coste computacional frente a un Conformer estandar, combinado con una cabeza de decodificacion hibrida que integra RNN-T (transducer) y CTC. Esta hibridacion permite elegir entre decodificacion por transducer, mas precisa, y decodificacion CTC, mas rapida, mediante `model.change_decoding_strategy(decoder_type="ctc")`.
 
-No se especifican en la información disponible el número de horas de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en ASR). La innovación principal es la especialización sobre la base de NVIDIA con aumentación agresiva y promediado de checkpoints, que se traduce en mejoras medibles en dominios difíciles como diálogo de películas o poemas.
+El ajuste fino se realizo durante 8 epocas sobre un dataset privado de habla armenia oriental con aumentacion de ruido, codec y velocidad. El checkpoint final es el promedio de los 5 mejores checkpoints de validacion. La model card no especifica el numero de horas de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en ASR). Tampoco se detalla si se uso decodificacion especulativa ni otras optimizaciones de inferencia mas alla de la eleccion entre RNN-T y CTC.
 
 ## Capacidades
 
-- Transcripción de voz a texto en armenio oriental con puntuación y mayúsculas.
-- Decodificación híbrida: RNN-T (por defecto) o CTC (más rápida) sobre el mismo modelo.
-- Entrada de audio a 16 kHz en mono.
-- Manejo de audio con ruido, variaciones de códec y cambios de velocidad gracias a la aumentación durante el entrenamiento.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un LLM).
-- No soporta visión, audio multimodal ni otras modalidades distintas de ASR.
-- No soporta otros idiomas distintos del armenio oriental (el armenio occidental presenta más errores).
+- Transcripcion de audio en armenio oriental a texto con puntuacion y mayusculas automaticas.
+- Decodificacion hibrida: RNN-T (mayor precision) o CTC (mayor velocidad) segun la necesidad.
+- Manejo de audio de 16 kHz mono; se recomienda segmentar entradas de mas de 30 segundos.
+- Robustez mejorada frente al modelo base en dominios como poesia, peliculas, conversaciones de MCV26, FLEURS e Infocom.
+- No soporta tool calling, function calling ni razonamiento multi-paso (es un modelo puramente ASR).
+- No soporta vision, audio generativo ni modo de razonamiento (thinking mode).
+- Capacidad multilingue limitada: solo armenio oriental; el armenio occidental presenta mas errores.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en armenio oriental: el modelo genera texto con puntuación y mayúsculas directamente, lo que reduce el post-procesado. Adecuado para audios segmentados en trozos de hasta 30 segundos.
-- Subtitulado de contenido audiovisual armenio: aunque el WER sube en diálogo de películas (33,05 en el subconjunto Movies), sigue siendo mejor que la base de NVIDIA (37,42), por lo que es útil para subtitulado asistido con revisión humana.
-- Archivado y búsqueda de audio histórico: la transcripción permite indexar grabaciones y habilitar búsqueda por texto en archivos de audio en armenio.
-- Atención al cliente y call centers: transcripción de llamadas para análisis de calidad, extracción de intenciones y generación de resúmenes posteriores mediante un LLM separado.
-- Investigación lingüística y corpus: generación de transcripciones para estudios de fonética, morfología o análisis de discurso en armenio oriental.
-- Accesibilidad: subtitulado automático para personas con discapacidad auditiva en contenido en armenio, con revisión posterior dado el WER reportado.
-- Integración en pipelines de ASR existentes sobre NeMo: sustitución directa del modelo base de NVIDIA para obtener mejoras de precisión sin cambiar la infraestructura.
+- Transcripcion de reuniones y entrevistas en armenio oriental: el modelo genera texto con puntuacion y mayusculas, lo que reduce el postprocesado manual; conviene segmentar el audio en fragmentos de menos de 30 segundos.
+- Subtitulado de contenido audiovisual armenio: adecuado para documentales, informativos y contenido de MCV26 o FLEURS, donde el WER se situa entre el 5,02 % y el 6,46 %; para dialogos de peliculas el WER sube al 33,05 %, por lo que requiere revision humana.
+- Archivado y busqueda de audio historico o cultural: la mejora en el subconjunto de poesia (WER 10,09 % frente a 11,68 % del base) lo hace util para digitalizar recitales y grabaciones literarias.
+- Atencion al cliente en armenio: integracion en pipelines de call center para transcribir llamadas y alimentar sistemas de analitica; la decodificacion CTC permite procesar volumen alto con menor latencia.
+- Investigacion linguistica y corpus orales: permite generar transcripciones a escala de grabaciones en armenio oriental para estudios foneticos o de corpus.
+- Integracion en aplicaciones de accesibilidad: dictado por voz y generacion de subtitulos en tiempo real para usuarios armenios, usando el decoder CTC para reducir latencia.
+- Preprocesado para pipelines de NLP en armenio: transcripcion de audio como paso previo a traduccion automatica, resumen o analisis de sentimiento, dado que el modelo entrega texto ya puntuado.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre ArmBench-ASR, evaluados por Metric AI. WER y CER normalizados (%), menor es mejor.
+Resultados declarados por el autor (no verificados de forma independiente) sobre ArmBench-ASR, evaluados por Metric AI. WER y CER normalizados en porcentaje; menor es mejor.
 
 | Dataset | WER base NVIDIA | WER Lapillus-v1 | CER base NVIDIA | CER Lapillus-v1 |
 |---|---|---|---|---|
@@ -60,40 +63,40 @@ Resultados declarados por el autor (no verificados) sobre ArmBench-ASR, evaluado
 | Movies | 37,42 | 33,05 | 18,54 | 17,32 |
 | Infocom May 2026 | 9,22 | 6,92 | 2,50 | 1,88 |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 115M de parámetros, la inferencia cabe holgadamente en GPUs de consumo (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente para inferencia en FP16.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: NeMo Toolkit (`nemo_toolkit[asr]`), con soporte de decodificación RNN-T o CTC. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 115 millones de parametros el modelo es muy ligero y cabe holgadamente en GPUs de consumo (por debajo de 1 GB en FP16 para los pesos, mas overhead de activaciones y decodificacion).
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 2-4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para lotes grandes o alto throughput, A100 o H100 aportan margen.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con soporte CUDA.
+- Opciones de despliegue: NeMo Toolkit (`nemo_toolkit[asr]`) es la via oficial; tambien es posible exportar a ONNX o TensorRT para produccion, aunque la model card no lo documenta.
+- Latencia y throughput estimados: no disponibles. La decodificacion CTC es mas rapida que RNN-T segun la propia model card, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (Combined) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | WER Combined | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lapillus-v1 | 115M | segmentos ~30 s | 9,03 | CC-BY-4.0 | Hugging Face (NeMo) |
-| nvidia/stt_hy_fastconformer_hybrid_large_pc | 115M | segmentos ~30 s | 10,23 | CC-BY-4.0 | Hugging Face (NeMo) |
-| Alternativas ASR armenio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Lapillus-v1 | 115 M | segmentos de ~30 s | 9,03 | CC-BY-4.0 | Hugging Face (NeMo) |
+| nvidia/stt_hy_fastconformer_hybrid_large_pc | 115 M | segmentos de ~30 s | 10,23 | CC-BY-4.0 | Hugging Face (NeMo) |
+| Whisper large-v3 (OpenAI) | 1.550 M | 30 s | no disponible para armenio en esta informacion | MIT | Hugging Face / OpenAI |
+| Otros ASR armenios | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada en la información disponible es con el modelo base de NVIDIA, sobre el que Lapillus-v1 mejora en todos los subconjuntos evaluados. No se dispone de datos de otros modelos ASR para armenio en la información proporcionada.
+La comparacion con Whisper u otros ASR multilingues no puede cuantificarse con los datos disponibles, ya que la model card no incluye resultados cruzados con esos sistemas.
 
 ## Limitaciones y advertencias
 
-- Solo armenio oriental: el rendimiento en armenio occidental es peor según el propio autor.
-- La precisión cae en diálogo de películas, ruido de fondo intenso, nombres poco frecuentes y terminología especializada (WER de 33,05 en Movies).
-- Riesgo de errores en nombres propios y términos técnicos; se recomienda revisión humana en dominios críticos.
-- El audio debe segmentarse en trozos de hasta ~30 segundos; no gestiona audios largos de forma nativa.
-- Los benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); no han sido validados de forma independiente.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; hay que conservar la atribución a David Ghazaryan y a NVIDIA como modelo base.
-- No se especifican sesgos demográficos ni de acento; el dataset de entrenamiento es privado y no se detalla su composición.
-- No apto para tareas de razonamiento, generación libre de texto ni tool calling: es exclusivamente un modelo ASR.
+- Solo armenio oriental; el rendimiento en armenio occidental es peor y no se cuantifica.
+- Precision reducida en dialogos de peliculas (WER 33,05 %), ruido de fondo intenso, nombres raros y terminologia especializada.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- El dataset de entrenamiento es privado; no se conoce su composicion ni posibles sesgos de dominio, acento o genero.
+- Riesgo de alucinacion en ASR: el modelo puede generar texto plausible en segmentos con silencio, ruido extremo o habla solapada.
+- Requiere segmentar audio de mas de 30 segundos; no se documenta el comportamiento con entradas largas.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion al autor y a NVIDIA como modelo base; conviene revisar los terminos de la licencia del modelo base.
+- No se documentan cuantizaciones ni formatos alternativos (GGUF, ONNX) en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davitlive5/Lapillus-v1
-- Modelo base: https://huggingface.co/nvidia/stt_hy_fastconformer_hybrid_large_pc
-- NeMo Toolkit (documentación): https://github.com/NVIDIA/NeMo
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repos o demos.
+- Modelo base NVIDIA: https://huggingface.co/nvidia/stt_hy_fastconformer_hybrid_large_pc
+- NeMo Toolkit (libreria): https://github.com/NVIDIA/NeMo
+- Documentacion de NeMo ASR: https://docs.nvidia.com/nemo-framework/user-guide/latest/nemotoolkit/asr/intro.html
+- Citation del autor (BibTeX en la model card): Ghazaryan, Davit (2026), Lapillus-v1: Armenian Speech Recognition.

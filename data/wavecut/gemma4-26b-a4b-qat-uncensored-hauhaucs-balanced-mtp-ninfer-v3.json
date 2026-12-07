@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP-NInfer-v3",
   "created_at": "2026-10-11T10:55:30.000Z",
-  "updated_at": "2026-11-27T12:27:39.000Z",
+  "updated_at": "2026-12-06T23:26:33.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 2322,
+  "downloads_30d": 2041,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

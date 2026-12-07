@@ -2,80 +2,88 @@
 
 ## Resumen
 
-`vidalbralo` es un reloj epigenético de edad cronológica desarrollado por Vidal-Bralo, López-Golán y González en 2016. Se trata de un modelo de regresión lineal que estima la edad de un individuo a partir de los niveles de metilación de ADN en ocho sitios CpG específicos de sangre completa. Fue seleccionado mediante regresión paso a paso hacia adelante en una muestra de 390 adultos y calibrado con regresión lineal múltiple, con el objetivo de ser compatible con un ensayo multiplex de MS-SNuPE simplificado.
+vidalbralo es un reloj epigenético de edad cronológica para sangre completa humana, publicado originalmente en 2016 por Vidal-Bralo, López-Golan y González (Frontiers in Genetics). No es un modelo de lenguaje ni una red neuronal: se trata de un modelo de regresión lineal múltiple sobre ocho sitios CpG de metilación del ADN, seleccionados mediante regresión por pasos hacia delante (forward stepwise) en una cohorte de 390 adultos. Su propósito es estimar la edad cronológica de un individuo a partir de un perfil de metilación de ADN de sangre periférica.
 
-El modelo está publicado en *Frontiers in Genetics* y se distribuye bajo licencia BSD-3-Clause a través de la librería `pyaging`, que facilita su uso en pipelines de análisis de datos de metilación. Su relevancia radica en que ofrece una alternativa reducida y económicamente viable a los relojes epigenéticos de mayor tamaño, manteniendo una precisión aceptable para aplicaciones de investigación biomédica y estudios poblacionales.
+La relevancia actual del modelo no reside en su precisión frente a relojes epigenéticos modernos, sino en su diseño experimental: los ocho CpG se eligieron específicamente por su compatibilidad con un ensayo multiplex MS-SNuPE (single-nucleotide primer extension), lo que permite implementarlo en un formato de laboratorio sencillo y de bajo coste, sin necesidad de arrays de metilación de alta densidad ni secuenciación masiva. Esto lo convierte en una pieza útil para validación en laboratorios con infraestructura limitada.
+
+El repositorio de Hugging Face (pyaging/vidalbralo) es un artefacto de empaquetado dentro del proyecto pyaging, que distribuye coeficientes de relojes epigenéticos en un formato unificado consumible desde Python. El modelo tiene 58 descargas y ningún "like", lo que refleja su carácter de utilidad de nicho dentro de la comunidad de biología del envejecimiento. No dispone de pipeline de Hugging Face ni de pesos en formato tensorial convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion lineal multiple (8 CpGs + intercepto) |
-| Parametros totales | 9 coeficientes (8 CpGs + termino independiente) |
-| Parametros activos | No aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | No aplica (pesos en punto flotante de precision estandar) |
-| Idiomas soportados | No aplica (modelo biologico, no linguistico) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (integrado en la libreria pyaging, probablemente como coeficientes en Python) |
+| Arquitectura | Regresión lineal múltiple sobre 8 sitios CpG de metilación de ADN |
+| Parametros totales | 8 predictores (coeficientes de regresión) más término independiente; no disponible el número exacto de coeficientes publicados en el repositorio |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (entrada tabular de 8 valores de metilación) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponible (no es un modelo lingüístico) |
+| Licencia | MIT para el software de empaquetado; los pesos retienen los términos de los autores originales |
+| Formato de pesos | No disponible en detalle; artefacto consumible por la librería pyaging (tamaño de repositorio 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresion lineal multiple que predice la edad cronologica como funcion lineal de los niveles de metilacion en ocho sitios CpG especificos. La seleccion de los CpG se realizo mediante regresion paso a paso hacia adelante en un conjunto de entrenamiento de 390 adultos, y los coeficientes finales se calibraron con regresion lineal multiple. No se emplearon tecnicas de aprendizaje profundo ni redes neuronales; la simplicidad del modelo permite su aplicacion en ensayos multiplex de bajo coste (MS-SNuPE). No se dispone de informacion detallada sobre la composicion exacta del dataset de entrenamiento, aunque se infiere que se trata de muestras de sangre completa de adultos humanos. No se aplicaron metodos de RLHF ni DPO.
+El modelo es una regresión lineal múltiple clásica. La selección de variables se realizó mediante regresión por pasos hacia delante sobre un conjunto candidato de CpG, con el criterio añadido de que los sitios elegidos fueran compatibles con un único ensayo multiplex MS-SNuPE. La cohorte de ajuste comprendió 390 adultos, y la variable dependiente fue la edad cronológica. No hay fases de preentrenamiento, ajuste fino supervisado con RLHF/DPO ni componentes de atención; la "arquitectura" es, por tanto, un vector de coeficientes lineales aplicado a valores de beta de metilación.
+
+La innovación técnica es de naturaleza experimental, no computacional: la restricción a ocho CpG compatibles con MS-SNuPE reduce el coste y la complejidad del ensayo frente a relojes basados en arrays (por ejemplo, el reloj de Horvath con 353 CpG o el de Hannum con 71 CpG). El artículo original (Frontiers in Genetics, 2016) describe el procedimiento de selección y calibración; el repositorio de pyaging se limita a redistribuir los coeficientes en un formato estandarizado. No se documenta en la información disponible el número exacto de tokens, muestras de validación ni métricas de error del conjunto de test.
 
 ## Capacidades
 
-- Estimacion de edad cronologica a partir de datos de metilacion de ADN en sangre completa.
-- Compatibilidad con ensayos multiplex MS-SNuPE, lo que reduce costes y tiempo de laboratorio frente a metodos de secuenciacion masiva.
-- Integracion sencilla en pipelines de analisis con la libreria `pyaging`.
-- Funciona exclusivamente con datos de metilacion de ADN; no procesa texto, imagenes ni audio.
-- Modelo especifico para humanos (Homo sapiens) y tejido de sangre completa.
-- No soporta tool calling, agentes ni razonamiento multi-paso; es un modelo puramente predictivo.
+- Estimación de edad cronológica a partir de metilación de ADN en sangre completa de adultos de la especie Homo sapiens.
+- Entrada tabular de ocho valores de metilación correspondientes a los CpG seleccionados.
+- Integración directa con la librería pyaging mediante `pya.pred.predict_age(adata, ["vidalbralo"])`.
+- Compatibilidad declarada con un ensayo multiplex MS-SNuPE, lo que habilita su uso en formato de laboratorio de bajo coste.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
+- No tiene capacidades multilingües, de visión, audio ni modo de razonamiento extendido.
+- No es un modelo generativo: su salida es un escalar (edad estimada en años).
 
 ## Casos de uso
 
-- **Estudios epidemiologicos de envejecimiento**: permite estimar la edad biologica de grandes cohortes a partir de muestras de sangre, facilitando la correlacion con factores de riesgo y enfermedades relacionadas con la edad.
-- **Investigacion biomedica sobre envejecimiento**: se utiliza como reloj epigenetico para comparar la edad epigenetica con la edad cronologica y estudiar aceleracion o deceleracion del envejecimiento.
-- **Validacion de ensayos de bajo coste**: al requerir solo 8 CpGs, es adecuado para laboratorios con presupuesto limitado que deseen implementar mediciones de edad epigenetica sin secuenciacion de alto rendimiento.
-- **Control de calidad en biobancos**: puede usarse para verificar la integridad y procedencia de muestras de sangre almacenadas, comprobando si la edad estimada coincide con la edad registrada del donante.
-- **Estudios longitudinales de envejecimiento**: al ser una regresion simple, se integra facilmente en modelos estadisticos posteriores que relacionan la edad epigenetica con variables clinicas.
-- **Docencia y formacion**: sirve como ejemplo didactico de reloj epigenetico en cursos de bioinformatica y epigenetica, dada su transparencia y bajo coste computacional.
+- Estudios de envejecimiento en cohortes con presupuesto limitado: el modelo permite estimar edad epigenética en muestras de sangre completa usando un ensayo MS-SNuPE de ocho marcadores, evitando el coste de un array de metilación completo en fases exploratorias.
+- Validación cruzada de relojes epigenéticos: al ser un modelo lineal de referencia con pocos predictores, sirve como línea base para comparar relojes más complejos (Horvath, Hannum, PhenoAge) en el mismo conjunto de muestras.
+- Control de calidad de biobancos: aplicar el reloj a muestras de ADN ya caracterizadas para detectar inconsistencias entre la edad declarada y el perfil de metilación, señalando posibles errores de registro o intercambio de muestras.
+- Docencia y formación en bioinformática epigenética: su simplicidad (ocho coeficientes lineales) lo hace adecuado para ilustrar el flujo completo desde datos de metilación hasta una predicción de edad en cursos prácticos.
+- Investigación en laboratorios sin secuenciador: al estar diseñado para MS-SNuPE, puede desplegarse en instalaciones con equipamiento de PCR y electroforesis capilar, ampliando el acceso a estudios de edad epigenética.
+- Reproducibilidad y replicación: el empaquetado en pyaging facilita reejecutar el reloj original de 2016 sobre nuevos datos sin reimplementar los coeficientes desde la publicación, útil en estudios de replicación.
+- Análisis exploratorio en pipelines de pyaging: integrado junto a otros relojes del catálogo para calcular un panel de edades epigenéticas y estudiar su concordancia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper original reporta una correlacion entre edad estimada y edad cronologica, pero esos datos no estan incluidos en la model card de Hugging Face. No se pueden proporcionar cifras de error medio absoluto ni coeficientes de determinacion sin verificar la publicacion original.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de error (MAE, correlación de Pearson, R²) ni comparaciones cuantitativas con otros relojes; el artículo original de 2016 es la fuente que habría que consultar para obtener esos datos, pero no se proporcionan en la información suministrada.
 
 ## Requisitos de hardware
 
-- **VRAM**: no requiere GPU; puede ejecutarse en CPU con menos de 1 MB de RAM.
-- **GPU recomendada**: ninguna; cualquier CPU moderna es suficiente.
-- **Compatibilidad con GPU de consumo**: no aplica, ya que no hay operaciones matriciales pesadas.
-- **Opciones de despliegue**: se integra en Python mediante la libreria `pyaging`; no requiere servidores de inferencia como vLLM u Ollama.
-- **Latencia y throughput**: la prediccion es instantanea (microsegundos) al tratarse de una multiplicacion de vectores de 8 dimensiones.
+- VRAM: no aplica; el modelo no requiere GPU. La inferencia es una multiplicación de un vector de ocho valores por un vector de coeficientes.
+- GPU recomendadas: ninguna. Cualquier CPU moderna ejecuta la predicción en microsegundos.
+- Cabe en cualquier equipo consumer: sí, incluidos portátiles de gama baja y entornos sin aceleración.
+- Opciones de despliegue: librería pyaging sobre Python (con AnnData como estructura de datos de entrada); no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma publicada; por la naturaleza del cálculo (regresión lineal de ocho términos) la latencia por muestra es despreciable frente al coste del preprocesado de datos de metilación.
+- Almacenamiento: el repositorio ocupa 0.0 GB según Hugging Face, por lo que el artefacto es de tamaño mínimo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Numero de CpGs | Tejido | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| vidalbralo | Regresion lineal | 8 | Sangre completa | BSD-3-Clause | pyaging (Hugging Face) |
-| Horvath (2013) | Regresion penalizada (elastic net) | 353 | Multiples tejidos | No comercial (requiere solicitud) | Paquete `methylclock` o scripts del autor |
-| Hannum (2013) | Regresion lineal | 71 | Sangre completa | No especificada | Paquete `methylclock` |
-| PhenoAge (2018) | Regresion de Cox / elastic net | 513 | Sangre completa | No especificada | Paquete `methylclock` |
+| Modelo | Predictores | Tejido | Tipo | Año | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| vidalbralo | 8 CpG | Sangre completa | Regresión lineal | 2016 | MIT (empaquetado); pesos con términos de los autores | Hugging Face (pyaging) |
+| Reloj de Horvath | 353 CpG | Multitejido | Regresión penalizada (elastic net) | 2013 | No disponible en la información | No disponible en la información |
+| Reloj de Hannum | 71 CpG | Sangre completa | Regresión lineal | 2013 | No disponible en la información | No disponible en la información |
+| PhenoAge (Levine) | 513 CpG | Sangre completa | Regresión penalizada | 2018 | No disponible en la información | No disponible en la información |
 
-La comparativa se basa en informacion publica general; no se dispone de una tabla de rendimiento comparativo con metricas exactas en la model card.
+La comparación cuantitativa de rendimiento entre estos relojes no está disponible en la información proporcionada; los datos de MAE y correlación deben consultarse en las publicaciones originales de cada modelo.
 
 ## Limitaciones y advertencias
 
-- **Especificidad de tejido**: el modelo esta calibrado exclusivamente para sangre completa; su uso en otros tejidos produce estimaciones invalidas.
-- **Rango de edad**: fue entrenado en adultos (muestra de 390 adultos); no es fiable para ninos o adolescentes.
-- **Sesgo poblacional**: la muestra de entrenamiento probablemente proviene de una poblacion caucasica europea (dado el origen espanol de los autores); puede presentar sesgos en otras etnias.
-- **Alucinacion**: no aplica, al ser un modelo deterministico de regresion, pero los resultados pueden ser incorrectos si los datos de entrada estan mal normalizados o si los CpGs no se miden con el mismo metodo (MS-SNuPE).
-- **Licencia**: BSD-3-Clause permite uso comercial con atribucion, pero el modelo depende de la libreria `pyaging`, cuya licencia debe verificarse por separado.
-- **Actualizacion**: el modelo no se actualiza; fue publicado en 2016 y no incorpora avances posteriores en relojes epigeneticos.
+- Ámbito restringido: solo válido para Homo sapiens, tejido de sangre completa y adultos; no debe aplicarse a otros tejidos, a población pediátrica ni a otras especies sin validación previa.
+- Precisión limitada por diseño: con solo ocho CpG, la capacidad explicativa es estructuralmente menor que la de relojes de 71 a 513 CpG; no se dispone de métricas de error publicadas en la información suministrada.
+- Dependencia del ensayo: los CpG se seleccionaron por compatibilidad con MS-SNuPE, no por optimalidad predictiva, lo que puede sacrificar precisión a cambio de viabilidad experimental.
+- Licencia matizada: el empaquetado es MIT, pero los pesos conservan los términos de los autores originales; es necesario revisar la publicación de 2016 y las condiciones de Frontiers antes de un uso comercial.
+- Riesgo de mala aplicación: introducir valores de metilación de plataformas distintas a la empleada en el ajuste (por ejemplo, arrays Illumina frente a MS-SNuPE) puede degradar las predicciones sin aviso explícito.
+- Sin validación externa documentada en el repositorio: la model card no reporta cohortes de validación independientes ni análisis de sesgo por sexo, etnia o estado de salud.
+- No es un modelo generativo: no admite prompts, instrucciones en lenguaje natural ni razonamiento; cualquier expectativa de uso como LLM es un error de categoría.
+- Mantenimiento: 58 descargas y 0 "likes" sugieren una comunidad pequeña; la sostenibilidad del artefacto depende del proyecto pyaging.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/pyaging/vidalbralo)
-- [Catalogo de relojes de pyaging](https://pyaging.readthedocs.io)
-- [Articulo original (DOI)](https://doi.org/10.3389/fgene.2016.00126)
-- [Libreria pyaging (repositorio, no incluido en la informacion proporcionada)]
+- Modelo en Hugging Face: https://huggingface.co/pyaging/vidalbralo
+- Catálogo de relojes de pyaging: https://pyaging.readthedocs.io
+- Publicación original (Vidal-Bralo et al., 2016): https://doi.org/10.3389/fgene.2016.00126

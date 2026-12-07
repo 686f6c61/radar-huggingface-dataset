@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Qwen3-4B-Thinking-2507-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo Qwen3-4B-Thinking-2507 de Alibaba Qwen, publicada por Xylolabs. Su objetivo es hacer ejecutable en Apple Silicon (macOS) un modelo denso de 4.022 millones de parámetros con capacidad de razonamiento explícito, reduciendo el peso en disco y en memoria desde los aproximadamente 8 GB del modelo en BF16 hasta 2,32 GB. Es, por tanto, una pieza de infraestructura de despliegue más que un modelo nuevo: no se ha reentrenado ni ajustado, solo recomprimido.
+Qwen3-4B-Thinking-2507-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Qwen/Qwen3-4B-Thinking-2507, publicada por Xylolabs para su ejecucion en Apple Silicon. El modelo base pertenece a la familia Qwen3 de Alibaba, en su variante "Thinking" con fecha 2507, disenada para razonamiento explicito mediante etiquetas think antes de emitir la respuesta final. La cuantizacion reduce el peso de los 4.022 millones de parametros del modelo original a un repositorio de 2,3 GB, lo que permite ejecutarlo en equipos con memoria unificada desde 16 GB.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de cuantización mixta (4/6/8 bits) con calibración OBS (Optimal Brain Surgeon, basada en la matriz de Hessiana) y evaluación de divergencia KL frente a la referencia BF16, algo que muchas cuantizaciones publicadas no reportan. Por otro, permite ejecutar en un portátil con 16 GB de memoria unificada un modelo de razonamiento con ventana de contexto de 32K tokens, algo impensable hace pocos años.
+El interes de esta ficha reside en que combina un modelo de razonamiento compacto con una tecnica de cuantizacion relativamente cuidadosa: calibracion Hessiana OBS con precision mixta (4/6/8 bits en capas segun sensibilidad), normas y escalas en BF16 y grupo de cuantizacion de 64. El autor publica metricas de divergencia KL y acuerdo top-1 frente a la referencia BF16, lo que permite evaluar la perdida de calidad de forma cuantitativa en lugar de asumirla.
 
-El modelo base pertenece a la familia Qwen3, con arquitectura transformer densa y modo "thinking" (etiquetas think) que separa el razonamiento interno de la respuesta final. La licencia Apache 2.0 del modelo base se mantiene en esta cuantización.
+La licencia Apache 2.0 del modelo base se mantiene, lo que facilita su uso comercial. El principal caveat es que el formato MLX solo es utilizable en hardware Apple; para GPUs NVIDIA o AMD habria que recurrir a otras cuantizaciones del mismo modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), con modo de razonamiento explícito |
-| Parámetros totales | 4.022.468.096 (~4,02 B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32K tokens (según la tabla de hardware de la model card) |
-| Tipos de cuantización | MLX 4 bits con mezcla 4/6/8 bits, affine group size 64, normas/escalas/sesgos en BF16 |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Arquitectura | Transformer decoder-only (familia Qwen3, variante Thinking); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 4.022.468.096 (4,02 mil millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32K segun la tabla de hardware del autor; contexto nativo del modelo base no confirmado en la informacion disponible |
+| Tipos de cuantizacion | 4 bits con mezcla 4/6/8 bits (affine, grupo de 64), normas/escalas/sesgos en BF16; existe version 8 bits del mismo autor |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX + safetensors (repo de 2,3 GB) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx); no se ofrece GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-4B-Thinking-2507 es un transformer denso de la familia Qwen3, entrenado por Alibaba Qwen con un pipeline que incluye preentrenamiento a gran escala seguido de ajuste fino supervisado y optimización por preferencias (los detalles exactos de mezcla de datos y número de tokens no están disponibles en la información proporcionada). La variante "Thinking-2507" corresponde a una revisión de julio de 2025 orientada a mejorar el razonamiento paso a paso, con etiquetas think que delimitan la cadena de pensamiento.
+El modelo base Qwen3-4B-Thinking-2507 es un transformer decoder-only de 4,02 mil millones de parametros pertenecientes a la familia Qwen3. La variante "Thinking" incorpora un modo de razonamiento que genera una cadena de pensamiento delimitada por etiquetas think antes de la respuesta final. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo original.
 
-Esta publicación concreta no modifica la arquitectura ni reentrena pesos: aplica cuantización MLX con calibración OBS. La innovación técnica está en el esquema de cuantización mixta: la mayoría de capas usan 4 bits, pero determinadas capas (presumiblemente las más sensibles, como las de atención o las proyecciones de salida) se mantienen en 6 u 8 bits, con normas, escalas y sesgos en BF16. La calibración se realiza con la matriz de Hessiana (OBS) en lugar de la cuantización affine ingenua, y se evalúa con divergencia KL y acuerdo top-1 frente a la referencia BF16 sobre WikiText-2 y prosa reservada. El resultado es una pérdida de fidelidad medible pero moderada: 0,054 de KL y 88,3 % de acuerdo top-1 en WikiText-2, frente a 0,0012 y 98,0 % del variante de 8 bits.
+La aportacion de Xylolabs es la cuantizacion: emplea calibracion Hessiana OBS (Optimal Brain Surgeon) con asignacion de precision mixta, de modo que las capas mas sensibles conservan 6 u 8 bits mientras el grueso del modelo va a 4 bits. Las normas, escalas y sesgos se mantienen en BF16. Segun el autor, esta estrategia logra una divergencia KL media de 0,0545 frente a la referencia BF16 en WikiText-2 (88,30% de acuerdo top-1) y 0,0577 en prosa reservada (89,01% top-1). La version 8 bits del mismo autor alcanza 0,0012 de KL y 98,0% top-1, lo que sirve de referencia del coste real de bajar a 4 bits.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con rol de asistente.
-- Razonamiento explícito en modo "thinking": el modelo genera una cadena de pensamiento delimitada por etiquetas think antes de la respuesta final.
-- Razonamiento matemático y resolución de problemas de varios pasos (capacidad heredada del modelo base Qwen3).
-- Generación y explicación de código, con soporte razonable para lenguajes populares.
-- Comprensión y generación multilingüe (el modelo base Qwen3 cubre decenas de idiomas; la lista exacta no está disponible en esta ficha).
-- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente en esta cuantización).
-- Capacidad de razonamiento multi-paso y uso como componente de agentes, condicionada a la fidelidad de la cuantización de 4 bits.
-- No incluye visión, audio ni otras modalidades.
+- Generacion de texto conversacional y de un solo turno.
+- Razonamiento explicito en modo thinking con etiquetas think, orientado a problemas de varios pasos.
+- Razonamiento matematico y resolucion de problemas tipo GSM8K por la naturaleza del modelo base.
+- Generacion de codigo, herencia de las capacidades del Qwen3 base; no verificado en esta cuantizacion.
+- Soporte multilingue: no confirmado en la informacion disponible para esta variante.
+- Tool calling / function calling: no confirmado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: plausibles por el modo thinking, pero no documentadas para esta cuantizacion.
+- Sin vision ni audio.
 
 ## Casos de uso
 
-- Asistente de razonamiento local en portátil: con 2,32 GB de pesos y 32K de contexto, se puede ejecutar en un MacBook Air de 16 GB y usarlo como asistente privado sin conexión, manteniendo conversaciones largas con historial completo.
-- Prototipado de agentes en Apple Silicon: al soportar tool calling y razonamiento multi-paso, sirve para validar flujos de agente (búsqueda, cálculo, edición de ficheros) en local antes de desplegar en servidores con GPU.
-- Generación de código en el editor: integrado vía MLX en herramientas de macOS, puede autocompletar funciones, explicar errores y proponer refactorizaciones sin enviar código a la nube.
-- Tutoría y explicación paso a paso: el modo thinking permite mostrar el razonamiento intermedio, útil en entornos educativos donde interesa ver el proceso y no solo la respuesta.
-- Procesamiento de documentos largos: con 32K de contexto se pueden resumir informes, extraer datos estructurados o responder preguntas sobre contratos y artículos sin truncar el texto.
-- Evaluación comparativa de cuantizaciones: sirve como referencia práctica para medir el impacto real de 4 bits frente a 8 bits en tareas de razonamiento, usando los datos de KL y top-1 publicados.
-- Desarrollo de demos offline para ferias o entornos aislados: al no requerir red ni GPU dedicada, es adecuado para demostraciones en dispositivos Apple con memoria unificada.
+- Asistente local en Mac con 16 GB de memoria unificada: el modelo ocupa 2,32 GB y deja margen para contexto de hasta 32K, por lo que sirve para un chatbot de escritorio con historial largo sin depender de la nube.
+- Razonamiento offline en entornos sin conectividad: al ejecutarse integramente en el equipo, es adecuado para analisis de documentos sensibles donde no se permite enviar datos a APIs externas.
+- Prototipado rapido de pipelines de razonamiento: permite validar prompts con etiquetas think y cadenas de pensamiento en un portatil antes de migrar a un modelo mayor en servidor.
+- Generacion y revision de codigo en local: para tareas de autocompletado o explicacion de fragmentos en un IDE, siempre que se acepte la perdida de calidad de la cuantizacion 4 bits (88% de acuerdo top-1 frente a BF16).
+- Educacion y demostraciones: el bajo coste de despliegue (mlx_lm.generate en una linea) lo hace util para talleres y clases sobre razonamiento en modelos pequenos.
+- Evaluacion comparativa de cuantizaciones: al publicar el autor metricas KL frente a BF16 y una version 8 bits, sirve como caso de estudio para medir el impacto de la cuantizacion mixta en tareas de razonamiento.
+- Filtrado y clasificacion de texto con razonamiento: tareas de moderacion o extraccion donde se quiere justificacion del modelo antes de la etiqueta final.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K). Sí publica métricas de fidelidad de la cuantización frente a la referencia BF16:
+El autor no publica benchmarks de tareas (MMLU, HumanEval, GSM8K) para esta cuantizacion. Si publica metricas de fidelidad frente a la referencia BF16:
 
-| Variante | Tamaño | KL WikiText-2 | Top-1 WikiText-2 | KL held-out | Top-1 held-out |
-|---|---:|---:|---:|---:|---:|
-| MLX 8 bits (affine g=64, BF16) | 4,27 GB | 0,001233 | 98,00 % | 0,001450 | 98,21 % |
-| MLX 4 bits OBS (mixta 4/6/8, g=64, BF16) | 2,32 GB | 0,054477 | 88,30 % | 0,057687 | 89,01 % |
+| Metrica | MLX 4-bit (este modelo) | MLX 8-bit (referencia del autor) |
+|---|---|---|
+| Tamano | 2,32 GB | 4,27 GB |
+| KL WikiText-2 | 0,054477 | 0,001233 |
+| Top-1 WikiText-2 | 88,30% | 98,00% |
+| KL held-out | 0,057687 | 0,001450 |
+| Top-1 held-out | 89,01% | 98,21% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada mínima: 16 GB en MacBook Air o Mac mini para 4 bits y contexto de 32K.
-- Configuraciones recomendadas: 24 GB o más en MacBook Pro o Mac mini para mayor margen; 36, 48, 64, 128 y 256 GB listados como compatibles en la model card.
-- Cabe en GPU de consumo Apple Silicon; no está pensado para GPU NVIDIA, ya que el formato es MLX.
-- Despliegue: `mlx_lm.generate` (librería MLX-LM). No compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversión previa.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Alternativa de mayor fidelidad: la variante de 8 bits (4,27 GB) requiere al menos 24 GB de memoria unificada para operar con holgura.
+- VRAM/memoria unificada estimada: 2,32 GB de pesos mas overhead de contexto y KV cache; con 16 GB de memoria unificada el autor indica contexto de 32K.
+- Hardware soportado segun el autor: MacBook Air, Mac mini, MacBook Pro, Mac Studio y Mac Studio Ultra con memoria unificada de 16, 24, 36, 48, 64, 128 y 256 GB.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por el formato MLX; requeriria otra cuantizacion del modelo base.
+- Cabe en cualquier Mac con Apple Silicon y 16 GB o mas.
+- Despliegue: libreria mlx y mlx_lm (comando mlx_lm.generate); no hay version GGUF, por lo que no es directamente compatible con llama.cpp u Ollama sin conversion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Xylolabs/Qwen3-4B-Thinking-2507-MLX-4bit | 4,02 B | 32K | MLX 4 bits mixta | Apache 2.0 | Hugging Face, MLX |
-| Xylolabs/Qwen3-4B-Thinking-2507-MLX-8bit | 4,02 B | 32K | MLX 8 bits | Apache 2.0 | Hugging Face, MLX |
-| Qwen/Qwen3-4B-Thinking-2507 (BF16) | 4,02 B | 32K (según base) | BF16 | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones GGUF del mismo base | 4,02 B | 32K | GGUF 4/5/6/8 bits | Apache 2.0 | Hugging Face, llama.cpp |
-
-La comparación con modelos de otros fabricantes (Llama 3.2 3B, Phi-4-mini, Gemma 3 4B) no está disponible en la información proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen3-4B-Thinking-2507-MLX-4bit | 4,02 B | 32K (segun autor) | MLX safetensors 4-bit | Apache 2.0 | Este modelo; 2,32 GB |
+| Xylolabs/Qwen3-4B-Thinking-2507-MLX-8bit | 4,02 B | 32K (segun autor) | MLX safetensors 8-bit | Apache 2.0 | Misma familia; 4,27 GB; 98% top-1 |
+| Qwen/Qwen3-4B-Thinking-2507 | 4,02 B | no disponible | safetensors BF16 | Apache 2.0 | Modelo base sin cuantizar |
+| Otras cuantizaciones GGUF del mismo base (p. ej. Q4_K_M) | 4,02 B | no disponible | GGUF | Apache 2.0 | Compatibles con llama.cpp/Ollama, no con MLX |
 
 ## Limitaciones y advertencias
 
-- La cuantización de 4 bits introduce degradación medible: 88,3 % de acuerdo top-1 frente a BF16 en WikiText-2, con KL de 0,054. En tareas de razonamiento largo o matemáticas el impacto puede ser mayor que en texto general.
-- Riesgo de alucinación inherente al modelo base, agravado por la pérdida de fidelidad de la cuantización.
-- Idiomas soportados no documentados en esta ficha; conviene validar el rendimiento en castellano antes de usarlo en producción.
-- El formato MLX limita el despliegue a Apple Silicon; no es portable a GPU NVIDIA ni a servidores x86 sin conversión.
-- El repo tiene un tamaño de 2,3 GB y muy pocas descargas (1) y likes (0) en el momento de la consulta: no hay evidencia de uso en producción ni de validación comunitaria.
-- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene revisar los términos del modelo base Qwen3-4B-Thinking-2507 por si hubiera condiciones adicionales.
-- El modo thinking consume tokens adicionales y aumenta la latencia; en aplicaciones sensibles al coste conviene desactivarlo o limitar la longitud de la cadena de razonamiento.
-- No se han publicado evaluaciones de seguridad, sesgos ni robustez específicas para esta cuantización.
+- Perdida de calidad medible: 88,30% de acuerdo top-1 frente a BF16 implica que aproximadamente una de cada nueve predicciones de token difiere del modelo original; en tareas de razonamiento largo el error puede acumularse.
+- Solo Apple Silicon: el formato MLX no se ejecuta en GPU NVIDIA, AMD ni en CPU x86 de forma practica.
+- Sesgos: no documentados para esta cuantizacion; hereda los del modelo base Qwen3, no evaluados aqui.
+- Riesgo de alucinacion: presente como en cualquier LLM de 4B; el modo thinking no lo elimina y puede dar falsa sensacion de rigor.
+- Idiomas: la model card no declara idiomas soportados; no se debe asumir cobertura multilingue sin verificacion.
+- Tool calling y agentes: no confirmados; si se necesita en produccion, conviene validar con el modelo base antes de desplegar esta cuantizacion.
+- Contexto: los 32K indicados son el limite practico de memoria en el hardware listado, no necesariamente el contexto nativo del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Qwen3 por si hubiera condiciones adicionales no reflejadas aqui.
+- Repositorio con pocas descargas (69) y sin likes: menor validacion comunitaria que las cuantizaciones oficiales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-MLX-4bit
-- Variante de 8 bits: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-MLX-8bit
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-MLX-4bit
+- Version 8 bits del mismo autor: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Repositorio de herramientas de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Librería MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md del autor: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-MLX-4bit/blob/main/BENCHMARKS.md

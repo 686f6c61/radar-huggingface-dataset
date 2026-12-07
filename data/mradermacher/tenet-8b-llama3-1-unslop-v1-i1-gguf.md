@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Tenet-8B-Llama3.1-Unslop-v1-i1-GGUF es la version cuantizada con imatrix del modelo Tenet-8B-Llama3.1-Unslop-v1, desarrollado por mr-andrey-isachenko y cuantizado por mradermacher. Se trata de un modelo de 8.030.261.312 parametros construido sobre la base de Llama 3.1, afinado mediante tecnicas de RL (GRPO) y orientado a uso agentico, tool calling y generacion de codigo, con el rasgo distintivo de estar "abliterated" y "uncensored", es decir, con las capas de rechazo atenuadas.
+Tenet-8B-Llama3.1-Unslop-v1-i1-GGUF es la cuantizacion en formato GGUF, generada con imatrix, del modelo Tenet-8B-Llama3.1-Unslop-v1 desarrollado por mr-andrey-isachenko. El trabajo de cuantizacion corre a cargo de mradermacher, un autor habitual en la publicacion de versiones GGUF de modelos open source. El modelo base parte de la arquitectura Llama 3.1 con aproximadamente 8.030 millones de parametros, lo que lo situa en la categoria de modelos de 8B manejables en hardware de consumo.
 
-El modelo resuelve el problema de disponer de un asistente local de 8B con capacidades agenticas y de codigo sin las restricciones de rechazo tipicas de los modelos alineados de forma conservadora, manteniendo una licencia permisiva Apache 2.0. Su relevancia actual radica en que combina un tamano que cabe en GPU de consumo con soporte declarado para tool use, razonamiento multi-paso y despliegue en vLLM y OpenRouter, ademas de ofrecer cuantizaciones GGUF en un rango amplio de tamanos (desde 2,1 GB hasta 6,7 GB) que permiten ejecucion en hardware modesto.
+El modelo esta orientado a tareas agenticas, uso de herramientas (tool-use) y generacion de codigo, segun los tags de la model card. Incluye entrenamiento con GRPO (Group Relative Policy Optimization) y dispone de variantes en FP8 pensadas para vLLM y despliegues en OpenRouter. Los datasets de entrenamiento declarados incluyen Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, lo que sugiere un enfasis en razonamiento contrastivo, evaluacion de respuestas y generacion de SQL sobre incidentes.
 
-Esta ficha cubre especificamente el repositorio de cuantizaciones i1 (imatrix) publicadas por mradermacher, que incluyen 27 variantes de cuantizacion estatica e IQ, ademas del fichero imatrix para generar cuantizaciones propias. El modelo base es de tipo transformer denso (no MoE) y esta etiquetado con los idiomas ingles, chino y ruso.
+Esta version concreta del repositorio ofrece un amplio abanico de cuantizaciones i1 (imatrix) que van desde IQ1_S (2,1 GB) hasta Q6_K (6,7 GB), lo que permite desplegar el modelo en escenarios que van desde GPUs con poca VRAM hasta configuraciones de mayor calidad. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Llama 3.1) |
-| Parametros totales | 8.030.261.312 |
+| Arquitectura | Transformer basada en Llama 3.1 |
+| Parametros totales | 8.030.261.312 (~8B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; tambien imatrix |
 | Idiomas soportados | en, zh, ru |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 8.030 millones de parametros derivado de la familia Llama 3.1, segun indica el nombre del checkpoint. El autor declara un proceso de afinado con GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo, y menciona tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, lo que sugiere un entrenamiento orientado a contraste de preferencias, evaluacion tipo arena y refuerzo sobre tareas SQL e incidentes.
+El modelo base es un transformer denso de tipo Llama 3.1 con 8.030 millones de parametros. La model card indica el uso de GRPO como tecnica de optimizacion por refuerzo, lo que sugiere un ajuste orientado a mejorar el razonamiento y la calidad de las respuestas mediante comparacion relativa de grupos de muestras. Tambien se mencionan los tags "fp8", "vllm" y "openrouter", que apuntan a que el autor publica variantes en FP8 optimizadas para inferencia en vLLM y despliegue en OpenRouter.
 
-El rasgo tecnico mas destacable es la aplicacion de "abliteration" (atenuacion de direcciones de rechazo en el espacio de activaciones) combinada con el etiquetado "unslop", que en la practica reduce la verbosidad y los rechazos del modelo. El autor tambien menciona fp8 y compatibilidad con vLLM y OpenRouter en las etiquetas, aunque no se detalla en la model card el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de SFT y DPO adicionales. Esta ficha corresponde a la cuantizacion imatrix realizada por mradermacher, que aplica una matriz de importancia para preservar las capas mas sensibles durante la cuantizacion.
+Los datasets de entrenamiento declarados son Tenet-Contrast-TriAnchor (probablemente un dataset de contraste con triple anclaje para mejorar la discriminacion de respuestas), Tenet-Unslop-Arena-Bench (un banco de evaluacion tipo arena) y Tenet-Incident-SQL-RLVR (datos de generacion SQL sobre incidentes con RLVR, Reinforcement Learning with Verifiable Rewards). El sufijo "Unslop" en el nombre sugiere un esfuerzo por eliminar respuestas genericas o de relleno ("slop") tipicas de modelos ajustados de forma superficial. No se dispone de informacion sobre el numero total de tokens de entrenamiento ni sobre la composicion exacta del dataset.
+
+Esta version concreta es una cuantizacion i1 (imatrix) realizada por mradermacher, que aplica una matriz de importancia para preservar mejor los pesos relevantes durante la cuantizacion, lo que mejora la calidad respecto a cuantizaciones estaticas equivalentes en tamano.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y resolucion de problemas en varios pasos (agentic, multi-step reasoning).
-- Generacion de codigo y tareas de programacion (etiqueta "coding").
-- Tool calling y function calling (etiqueta "tool-use").
-- Capacidades agenticas para pipelines automatizados.
-- Soporte multilingue declarado en ingles, chino y ruso.
-- Modo "uncensored" y "abliterated": respuestas sin las capas de rechazo habituales.
-- Compatibilidad con vLLM y despliegue en OpenRouter segun etiquetas del autor.
-- Capacidad de ejecucion en CPU/GPU mediante llama.cpp y derivados (formato GGUF).
+- Generacion de texto conversacional en ingles, chino y ruso.
+- Razonamiento agentico y multi-step, segun los tags "agentic" y "grpo".
+- Uso de herramientas y function calling (tag "tool-use").
+- Generacion de codigo (tag "coding").
+- Generacion de SQL sobre escenarios de incidentes (dataset Tenet-Incident-SQL-RLVR).
+- Capacidades de razonamiento contrastivo y evaluacion de respuestas (dataset Tenet-Contrast-TriAnchor).
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- No se ha confirmado soporte de vision, audio ni modo thinking explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local: con cuantizaciones Q4_K_M (5,0 GB) o Q5_K_M (5,8 GB) puede ejecutarse en una GPU de consumo de 8-12 GB y asistir en autocompletado, refactorizacion y explicacion de codigo sin depender de la nube.
-- Agente autonomo con tool calling: el modelo declara soporte de function calling y razonamiento multi-paso, por lo que puede orquestar llamadas a APIs, busquedas y ejecucion de comandos en flujos de automatizacion.
-- Generacion de SQL y analisis de incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico en consultas SQL y resolucion de incidentes, util para asistentes de bases de datos y diagnostico operativo.
-- Atencion al cliente automatizada: la ventana de contexto no esta documentada, pero al derivar de Llama 3.1 es previsible un contexto amplio (no confirmado en esta ficha); adecuado para conversaciones multi-turno con historial largo.
-- Procesamiento de texto multilingue (en/zh/ru): traduccion, resumen y generacion en ingles, chino y ruso en entornos donde no se requiere castellano.
-- Despliegue en entornos con recursos limitados: las cuantizaciones IQ2 (2,5-3,0 GB) permiten ejecucion en CPU o GPUs con 4 GB de VRAM, util para prototipos y pruebas offline.
-- Investigacion sobre alineacion y rechazo: al ser "abliterated" y "uncensored", sirve como objeto de estudio para analizar el comportamiento de modelos sin capas de rechazo, siempre con las cautelas eticas correspondientes.
+- Agentes autonomos con tool calling: el modelo esta entrenado con GRPO y tags de agentic y tool-use, por lo que puede integrarse en bucles de razonamiento multi-paso que invocan APIs externas para resolver tareas de automatizacion.
+- Asistente de generacion de SQL para operaciones: el dataset Tenet-Incident-SQL-RLVR indica entrenamiento especifico en consultas SQL sobre incidentes, util para generar queries de diagnostico o reporting en plataformas de observabilidad.
+- Generacion de codigo en pipelines de CI/CD: con el tag "coding", puede emplearse para autocompletar, revisar o generar tests en flujos de integracion continua, ejecutandose en local con llama.cpp u Ollama.
+- Despliegue en local para desarrolladores: al ofrecer cuantizaciones desde 2,1 GB (IQ1_S) hasta 6,7 GB (Q6_K), permite ejecutar el modelo en portatiles y estaciones de trabajo sin GPU dedicada de gama alta.
+- Chat multilingue en ingles, chino y ruso: adecuado para equipos o productos que operan en esos tres idiomas, con la salvedad de que no cubre castellano de forma declarada.
+- Prototipado rapido en OpenRouter o vLLM: la existencia de variantes FP8 y la compatibilidad con endpoints permiten desplegar el modelo como servicio sin infraestructura propia.
+- Evaluacion comparativa de respuestas: el dataset Tenet-Unslop-Arena-Bench sugiere que el modelo puede usarse como juez o generador en pipelines de evaluacion tipo arena.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantizaciones no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos. El autor referencia el dataset Tenet-Unslop-Arena-Bench, pero no se aportan puntuaciones en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: IQ1_S ~2,1 GB; IQ2_M ~3,0 GB; IQ3_M ~3,9 GB; Q4_K_M ~5,0 GB; Q5_K_M ~5,8 GB; Q6_K ~6,7 GB. Anadir margen para KV cache y contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB para cuantizaciones altas con contexto largo; A100/H100 solo si se busca throughput elevado o servicio multi-usuario.
-- Cabe en GPU de consumo: si, desde 4 GB de VRAM con cuantizaciones IQ2 y desde 8 GB con Q4_K_M.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base declara compatibilidad con vLLM y OpenRouter (formato safetensors/fp8 en el modelo original).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - i1-IQ1_S: ~2,1 GB
+  - i1-IQ2_M: ~3,0 GB
+  - i1-IQ3_M: ~3,9 GB
+  - i1-Q4_K_M: ~5,0 GB
+  - i1-Q5_K_M: ~5,8 GB
+  - i1-Q6_K: ~6,7 GB
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100, H100. Cualquier GPU con 8 GB o mas puede ejecutar cuantizaciones Q4 o superiores con contexto moderado.
+- Cabe en GPU de consumo: si, desde GPUs de 6-8 GB con cuantizaciones bajas (IQ2/IQ3) hasta 12-16 GB con Q5/Q6.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (para variantes FP8 del modelo base), TGI. La model card remite a los README de TheBloke para el uso de GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-8B-Llama3.1-Unslop-v1-i1-GGUF | 8,03B | no disponible | Apache 2.0 | GGUF (i1) | Abliterated/uncensored, agentico, tool-use |
-| Llama 3.1 8B Instruct | 8,03B | 128K (segun Meta) | Llama 3.1 Community License | safetensors, GGUF | Alineado, con rechazos; ecosistema amplio |
-| Qwen2.5 7B Instruct | 7,6B | 128K (segun Qwen) | Apache 2.0 | safetensors, GGUF | Multilingue amplio, buen rendimiento en codigo |
-| Mistral 7B Instruct | 7,2B | 32K (segun Mistral) | Apache 2.0 | safetensors, GGUF | Referencia en 7-8B, sin abliteration |
+| Tenet-8B-Llama3.1-Unslop-v1-i1-GGUF | ~8B | no disponible | Apache 2.0 | GGUF | Enfoque agentico, SQL y tool-use; cuantizaciones i1 |
+| Llama 3.1 8B Instruct | ~8B | 128K (segun model card original de Meta) | Llama 3.1 Community License | safetensors, GGUF | Base del modelo; contexto largo y amplio ecosistema |
+| Qwen2.5 7B Instruct | ~7B | 128K (segun model card original) | Apache 2.0 | safetensors, GGUF | Multilingue amplio, buen rendimiento en codigo |
+| Mistral 7B Instruct | ~7B | 32K | Apache 2.0 | safetensors, GGUF | Referencia en 7B con licencia permisiva |
 
-Nota: los datos de contexto y licencia de los modelos comparados provienen de sus respectivas documentaciones publicas y no de la informacion proporcionada en esta ficha; verificar antes de usar en produccion.
+Nota: los datos de contexto y benchmarks de los modelos comparativos no se han verificado en la informacion proporcionada; se indican segun conocimiento general y deben contrastarse con las model cards oficiales.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated" y "uncensored": no aplica las capas de rechazo habituales, por lo que puede generar contenido inapropiado, ofensivo o peligroso; requiere filtros externos en produccion.
-- Riesgo de alucinacion: como todo modelo de 8B, puede inventar hechos, APIs o referencias; validar salidas en contextos criticos.
-- Idiomas: solo se declaran en, zh y ru; el rendimiento en castellano no esta garantizado ni documentado.
-- Contexto: la longitud de contexto no se especifica en la informacion disponible; no asumir 128K sin verificacion.
-- Licencia: Apache 2.0 permite uso comercial, pero el caracter "uncensored" puede implicar obligaciones de moderacion segun jurisdiccion y plataforma.
-- Cuantizaciones muy bajas (IQ1, IQ2, Q2_K_S) degradan notablemente la calidad; el propio autor las marca como "for the desperate" o "very low quality".
-- El repositorio de cuantizaciones no incluye model card detallada del afinado, por lo que la trazabilidad del entrenamiento es limitada.
-- Sin datos de benchmarks publicados: no hay evidencia numerica de rendimiento frente a alternativas.
+- El modelo solo declara soporte para ingles, chino y ruso; no se ha confirmado un rendimiento adecuado en castellano.
+- No se dispone de informacion sobre la longitud de contexto efectiva, lo que impide garantizar conversaciones de contexto largo.
+- Riesgo de alucinacion inherente a modelos de 8B; no se han publicado evaluaciones de fidelidad.
+- Las cuantizaciones muy bajas (IQ1_S, IQ1_M, Q2_K_S) degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "very low quality".
+- El sufijo "Unslop" sugiere un ajuste para evitar respuestas genericas, pero no hay evidencia publica de su eficacia fuera de los datasets del autor.
+- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base original de Llama 3.1 por si hubiera obligaciones adicionales derivadas de la cadena de derivacion.
+- No se han publicado benchmarks independientes; el rendimiento real en produccion debe validarse con evaluaciones propias.
+- El repositorio ocupa 93,8 GB por incluir todas las cuantizaciones; conviene descargar solo el archivo GGUF necesario.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Tenet-8B-Llama3.1-Unslop-v1-i1-GGUF
+- Repositorio Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/Tenet-8B-Llama3.1-Unslop-v1-i1-GGUF
 - Modelo base: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1
 - Cuantizaciones estaticas: https://huggingface.co/mradermacher/Tenet-8B-Llama3.1-Unslop-v1-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Tenet-8B-Llama3.1-Unslop-v1-i1-GGUF
+- Pagina de descarga del autor de cuantizaciones: https://hf.tst.eu/model#Tenet-8B-Llama3.1-Unslop-v1-i1-GGUF
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
 - DOI del modelo: https://doi.org/10.5281/zenodo.24705758
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

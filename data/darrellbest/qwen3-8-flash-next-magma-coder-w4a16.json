@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 179999981459,
   "parameters_human": "180.00B",
@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "如何评价 Gemini 3.6 Flash？ - 知乎",
-      "url": "https://www.zhihu.com/question/2063036425445042100",
-      "snippet": "正在 Antigravity 里面码字呢，看到 Gemini 3.6 Flash 上线了，这是什么水平的模型？大家实测效果怎么样？"
-    },
-    {
-      "title": "如何评价Google DeepMind的Gemini 3.8 Flash模型？",
-      "url": "https://www.zhihu.com/question/2078625121644845032",
-      "snippet": "Sep 2, 2026 · 这里推荐我做的一个小插件 agy-staff 让 codex 和 claude code 可以调度 gemini，以弥补我上文提到的 gemini 目前缺少 …"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "pifreak",
   "url": "https://huggingface.co/pifreak/Qwen2.5-Coder-7B-Sand3D-KHR",
   "created_at": "2026-12-06T03:05:36.000Z",
-  "updated_at": "2026-12-06T03:12:24.000Z",
+  "updated_at": "2026-12-06T05:58:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 266,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

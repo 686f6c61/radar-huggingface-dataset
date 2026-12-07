@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-DFlash2-EXL3-INT8-4bpw es una cuantización EXL3-INT8 a 4.0 bits por peso de un modelo borrador (draft model) para decodificación especulativa, no un modelo de lenguaje independiente. Lo publica el usuario kusuriya-labs y deriva del borrador original incoai/Qwen3.6-35B-A3B-DFlash2, diseñado para acelerar la inferencia del modelo objetivo Qwen/Qwen3.6-35B-A3B (arquitectura MoE con 35B parámetros totales y 3B activos). Su función es proponer bloques de tokens candidatos que el modelo grande verifica después, dentro del runtime de decodificación especulativa shelf.
+Qwen3.6-35B-A3B-DFlash2-EXL3-INT8-4bpw es una cuantización a 4 bits del modelo borrador (draft model) DFlash 2 de incoai, publicada por kusuriya-labs. No se trata de un modelo de lenguaje autónomo: es un componente de decodificación especulativa que genera bloques candidatos de tokens para el modelo objetivo Qwen/Qwen3.6-35B-A3B, acelerando la inferencia dentro del runtime `shelf` desarrollado por el mismo autor. El modelo base DFlash 2 se asocia a la familia Qwen3.6, con arquitectura MoE de 35B parámetros totales y 3B activos según la nomenclatura del identificador.
 
-El interés técnico está en el formato de cuantización: emplea EXL3-INT8 con trellis y escalas `mul24`/`mul1` (`0x00DCD12D`) a 4.01 bpw efectivos, reduciendo el checkpoint de 1.004 MiB en BF16 a 452,3 MiB, es decir, un 55 % menos de peso en disco y memoria. El autor reporta una aceleración media de 1,169× sobre decodificación autorregresiva en una AMD Radeon AI PRO R9700, con coincidencia exacta del 100 % en 12 de 12 pruebas greedy, lo que confirma que la cuantización no degrada la salida del modelo objetivo.
+La relevancia de esta publicación es doble. Por un lado, demuestra un flujo completo de cuantización EXL3-INT8 a 4.0 bits por peso sobre hardware AMD ROCm (Radeon AI PRO R9700, gfx1201), incluyendo la cuantización de los codebooks del selector de candidatos a Int8W32. Por otro, ofrece métricas de aceleración medidas: 170,13 tok/s frente a 145,49 tok/s en modo autorregresivo, un factor de 1,169×, con coincidencia exacta del 100% en decodificación greedy sobre 12 prompts de evaluación. El repositorio ocupa 0,8 GB y los pesos no son cargables por Transformers, vLLM, SGLang ni ExLlamaV3 estándar.
 
-Es relevante para quienes despliegan Qwen3.6-35B-A3B en hardware ROCm y quieren ganar throughput sin sacrificar fidelidad, aunque su utilidad queda restringida al ecosistema shelf y a los pesos EXL3 del modelo objetivo, ya que no es cargable por Transformers, vLLM, SGLang ni ExLlamaV3 estándar.
+El modelo está pensado para desarrolladores que ya operan el runtime `shelf` con el modelo objetivo cuantizado kusuriya-labs/Qwen3.6-35B-A3B-EXL3-INT8-4bpw y buscan reducir la latencia de generación sin sacrificar la fidelidad de la salida. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo borrador para decodificación especulativa DFlash 2 (capas con atención Q/K/V/O, gate/up/down, convoluciones dinámicas y selector de candidatos); no es un transformer generativo estándar |
-| Parámetros totales | 237.121.024 (según safetensors); 385,9M en las 43 lineales cuantizadas y 140,4M en el resto de tensores |
-| Parámetros activos | no disponible (no es un modelo MoE autónomo; el MoE de 35B/3B corresponde al modelo objetivo) |
+| Arquitectura | Modelo borrador de decodificación especulativa DFlash 2 (43 capas lineales cuantizadas, convoluciones dinámicas, selector de candidatos con codebooks) sobre base Qwen3.6 |
+| Parametros totales | 241.094.144 (según safetensors); 385,9M en las 43 lineales cuantizadas + 127,1M en codebooks + 13,2M en BF16 |
+| Parametros activos | no disponible (el identificador del modelo base indica 35B-A3B, pero esta ficha es un draft model, no el MoE completo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3-INT8 4.0 bpw (trellis, `mul24`/`mul1` `0x00DCD12D`, 4.01 bpw efectivos) en 43 lineales; resto en BF16 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | EXL3-INT8 4.0 bpw (`.trellis`, `.suh`, `.svh`, `.mul1` 0x00DCD12D, efectivo 4,01 bpw); Int8W32 (`int8_w32_fp16_g32`, group size 32) para codebooks; BF16 para normas, convoluciones dinámicas y proyección oculta |
+| Idiomas soportados | no disponible (la evaluación incluye inglés, japonés y especificaciones de código) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 474.264.588 bytes); no compatible con Transformers, vLLM, SGLang ni ExLlamaV3 upstream |
+| Formato de pesos | safetensors (no compatible con Transformers, vLLM, SGLang ni ExLlamaV3 upstream; requiere runtime `shelf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificación especulativa de la familia DFlash 2. Su estructura interna incluye una capa `fc`, seis capas con proyecciones Q/K/V/O y gate/up/down, normalizaciones, convoluciones dinámicas y un selector de candidatos. La cuantización EXL3-INT8 se aplicó con la herramienta `tools/quantize/dflash2_quantize.py` del runtime shelf, con parámetros K=4, `out_scales=always`, `mul1=0x00DCD12D`, fallback data-free con H=I y semilla 0. Las 43 lineales cuantizadas suman 385,9M parámetros a 4,01 bpw efectivos; los 140,4M restantes (normas, convoluciones dinámicas y selector) permanecen en BF16.
+DFlash 2 es un modelo borrador para decodificación especulativa. Su estructura interna combina 43 capas lineales (Q/K/V/O y gate/up/down de 6 capas más una capa `fc`) cuantizadas a EXL3-INT8 4.0 bpw, un selector de candidatos con codebooks de predecesor y sucesor cuantizados a Int8W32 con tamaño de grupo 32, y un conjunto de 51 tensores en BF16 que incluyen normas, convoluciones dinámicas y la proyección oculta del selector. Los embeddings y la cabeza LM se toman prestados del modelo objetivo en tiempo de ejecución, lo que explica que el repositorio pese solo 0,8 GB.
 
-No se dispone de información sobre el dataset de entrenamiento del borrador original, el número de tokens utilizados ni si hubo fases de RLHF o DPO. El error de reconstrucción de la cuantización es bajo: L2 relativo medio de 0,0671 y máximo de 0,0688 (en `layers.0.self_attn.q_proj.weight`). Los embeddings y la LM head no se incluyen en el checkpoint: se toman prestados del modelo objetivo en tiempo de ejecución, lo que explica el reducido tamaño del repositorio (0,5 GB).
+La cuantización se realizó con las herramientas de `shelf` (`tools/quantize/dflash2_quantize.py` con K=4, out_scales=always, mul1=0x00DCD12D, fallback data-free H=I y semilla 0) y `tools/quantize/shelf_quantize.py quantize-dflash2-codebooks` (int8_w32_fp16_g32), reduciendo los codebooks de 242,5 MiB a 128,8 MiB. El error de reconstrucción medio relativo L2 en las 43 lineales cuantizadas es de 0,0671, con un máximo de 0,0688 en `layers.0.self_attn.q_proj.weight`. El fichero `model.safetensors` final ocupa 338,6 MiB (355.070.924 bytes), frente a los 474.264.588 bytes previos y los 1.004 MiB del original en BF16. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de bloques de tokens candidatos para decodificación especulativa sobre Qwen3.6-35B-A3B.
-- Verificación greedy con coincidencia exacta del 100 % respecto a la decodificación autorregresiva en las pruebas publicadas.
-- Aceleración dependiente del dominio: hasta 2,39× en matemáticas y JSON, 1,39× en código en inglés.
-- Integración con el runtime shelf sobre ROCm (probado en gfx1201, Radeon AI PRO R9700).
-- No soporta tool calling, function calling ni razonamiento multi-paso por sí mismo: esas capacidades residen en el modelo objetivo.
-- Capacidades multilingües: no disponibles como modelo autónomo; la aceptación del borrador varía por idioma (prosa japonesa a 0,62×).
-- No es un modelo de propósito general: no genera texto final, solo propuestas que el modelo objetivo valida.
+- Generación de bloques candidatos de tokens para decodificación especulativa sobre Qwen/Qwen3.6-35B-A3B.
+- Aceleración de inferencia autorregresiva con verificación exacta: coincidencia greedy del 100% en la evaluación publicada.
+- Soporte de decodificación greedy con factor de aceleración variable por dominio (hasta 2,39× en matemáticas y JSON).
+- Integración con el runtime `shelf` (requiere versión `main` 5c02bb36 o superior para los codebooks).
+- Ejecución en hardware AMD ROCm (probado en Radeon AI PRO R9700, gfx1201).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step de forma nativa: no es un modelo de chat ni de instrucciones.
+- Capacidades multilingües: no disponible como dato declarado; la evaluación cubre inglés, japonés y código.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Aceleración de inferencia de Qwen3.6-35B-A3B en producción: desplegar el par borrador EXL3 + objetivo EXL3 dentro de shelf para elevar el throughput de 145,49 a 170,13 tok/s en Radeon AI PRO R9700, con salida idéntica a la autorregresiva.
-- Generación de JSON estructurado y cargas de trabajo matemáticas: en estos dominios el borrador alcanza 342 tok/s (2,39×), por lo que resulta idóneo para pipelines que producen salidas JSON o resuelven problemas aritméticos de forma masiva.
-- Asistentes de código en inglés: con 204 tok/s (1,39×), es adecuado para autocompletado y generación de código donde el dominio de aceptación es alto.
-- Servicios con presupuesto de VRAM ajustado: el checkpoint de 452,3 MiB frente a 1.004 MiB en BF16 permite alojar el borrador junto al modelo objetivo en una sola GPU de 32 GB sin presión de memoria significativa.
-- Despliegue en clústeres ROCm: al estar probado en gfx1201, encaja en infraestructura AMD donde las alternativas estándar (vLLM, SGLang) no ofrecen este formato.
-- Evaluación de decodificación especulativa: sirve como referencia para medir tasas de aceptación (τ media de 2,58) y comparar configuraciones de cuantización del borrador frente al BF16 original.
-- Evitar su uso en prosa japonesa: el rendimiento cae a 0,62×, por lo que en ese dominio conviene mantener la decodificación autorregresiva o usar otro borrador.
+- Aceleración de servidores de inferencia con Qwen3.6-35B-A3B: desplegar este draft model junto al objetivo cuantizado en `shelf` para reducir la latencia de generación en producción, con una ganancia medida de 1,169× en tok/s agregado.
+- Generación de JSON estructurado de baja latencia: el dominio JSON alcanza 342 tok/s (2,39×), adecuado para APIs que devuelven respuestas estructuradas en flujos de alta concurrencia.
+- Razonamiento matemático interactivo: el dominio Math también logra 342 tok/s (2,39×), útil en asistentes de resolución de problemas donde la latencia percibida importa.
+- Copiloto de código en inglés: 204 tok/s (1,39×) en código en inglés, apropiado para autocompletado en IDE o pipelines de CI/CD que generan parches y tests.
+- Evaluación de hardware AMD ROCm: sirve como caso de referencia para medir el rendimiento de decodificación especulativa en GPUs Radeon AI PRO R9700 con cuantización EXL3-INT8.
+- Investigación en decodificación especulativa: permite reproducir los experimentos de aceptación por dominio (τ medio 2,58) y comparar estrategias de cuantización de codebooks.
+- Despliegue en entornos con memoria limitada: al ocupar 0,8 GB y reutilizar embeddings y LM head del objetivo, encaja en configuraciones donde no cabe un draft model en BF16 (1.004 MiB).
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor con shelf (`6b07d33d`) sobre 1× AMD Radeon AI PRO R9700 `gfx1201`, decodificación greedy (6 dominios × 2 prompts, 256 tokens), frente a kusuriya-labs/Qwen3.6-35B-A3B-EXL3-INT8-4bpw:
+Evaluación con `shelf` (6b07d33d) sobre 1× AMD Radeon AI PRO R9700 (gfx1201), decodificación greedy, 6 dominios × 2 prompts, 256 tokens, frente a kusuriya-labs/Qwen3.6-35B-A3B-EXL3-INT8-4bpw:
 
-| Modo | Coincidencia exacta greedy | τ media | tok/s medios | Respecto a AR |
+| Modo | Coincidencia exacta greedy | τ medio | tok/s medio | vs AR |
 |---|---:|---:|---:|---:|
 | Autorregresivo (AR) | — | — | 145,49 | 1,000× |
-| DFlash2 EXL3-INT8 4.0 bpw | 12/12 (100 %) | 2,58 | 170,13 | 1,169× |
+| DFlash2 EXL3-INT8 4.0 bpw | 12/12 (100%) | 2,58 | 170,13 | 1,169× |
 
 Desglose por dominio:
 
-| Dominio | tok/s | Aceleración |
+| Dominio | tok/s | Aceleración vs AR |
 |---|---:|---:|
-| Matemáticas / JSON | 342 | 2,39× |
+| Math / JSON | 342 | 2,39× |
 | Código en inglés | 204 | 1,39× |
-| Código-especificación en japonés | no disponible | 1,00× |
-| Prosa en japonés | no disponible | 0,62× |
+| Código-especificación en japonés | — | 1,00× |
+| Prosa en japonés | — | 0,62× |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el modelo, además, no es evaluable de forma autónoma en esas pruebas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el borrador: aproximadamente 0,5 GB en el formato EXL3-INT8 4.0 bpw (452,3 MiB de pesos); en BF16 serían unos 1 GB.
-- VRAM total: debe sumarse a la del modelo objetivo Qwen3.6-35B-A3B en EXL3-INT8 4 bpw; una GPU de 24-32 GB es suficiente para el conjunto en el hardware probado.
-- GPU validadas: AMD Radeon AI PRO R9700 (gfx1201) con ROCm; no hay validación publicada en A100, H100 ni RTX 4090.
-- GPU de consumo: el borrador cabe en cualquier GPU con más de 1 GB libre, pero el requisito real lo marca el modelo objetivo.
-- Despliegue: exclusivamente mediante el runtime shelf (https://github.com/kusuriya-labs/shelf); no es cargable por vLLM, llama.cpp, Ollama, TGI, SGLang ni ExLlamaV3 upstream.
-- Rendimiento medido: 170,13 tok/s medios con el borrador frente a 145,49 tok/s en autorregresivo, sobre la configuración indicada.
-- Latencia: no disponible de forma desagregada.
+- VRAM estimada para inferencia: el fichero de pesos ocupa 338,6 MiB; sumando estados de ejecución y overhead del runtime, el consumo adicional sobre el modelo objetivo es modesto, aunque no se publica una cifra exacta de VRAM total.
+- GPU probada: 1× AMD Radeon AI PRO R9700 (gfx1201) con ROCm.
+- No se documenta compatibilidad con GPUs NVIDIA (A100, H100, RTX 4090) en la información disponible.
+- Al ser un draft model de 0,8 GB, en principio cabría en GPUs de consumo, pero no se confirma soporte en CUDA.
+- Opciones de despliegue: exclusivamente el runtime `shelf` (https://github.com/kusuriya-labs/shelf), versión `main` 5c02bb36 o superior. No es cargable por vLLM, llama.cpp, Ollama, TGI, SGLang ni ExLlamaV3 upstream.
+- Latencia y throughput medidos: 170,13 tok/s medios con el draft frente a 145,49 tok/s en AR, con picos de 342 tok/s en Math/JSON.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|---|
-| kusuriya-labs/Qwen3.6-35B-A3B-DFlash2-EXL3-INT8-4bpw | Borrador especulativo EXL3-INT8 4 bpw | 237,1M | no disponible | 1,169× sobre AR; τ 2,58 | Apache 2.0 | Hugging Face, solo shelf |
-| incoai/Qwen3.6-35B-A3B-DFlash2 (original BF16) | Borrador especulativo BF16 | no disponible (checkpoint de 1.004 MiB) | no disponible | Base del cuantizado; aceptación por dominio idéntica según el autor | no disponible | Hugging Face |
-| kusuriya-labs/Qwen3.6-35B-A3B-EXL3-INT8-4bpw | Modelo objetivo EXL3-INT8 4 bpw | 35B totales / 3B activos (MoE) | no disponible | 145,49 tok/s en AR en la misma prueba | Apache 2.0 | Hugging Face, solo shelf |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kusuriya-labs/Qwen3.6-35B-A3B-DFlash2-EXL3-INT8-4bpw | 241,1M (draft) | no disponible | 170,13 tok/s, 1,169× vs AR, τ 2,58 | Apache 2.0 | Hugging Face, runtime `shelf` |
+| incoai/Qwen3.6-35B-A3B-DFlash2 (original BF16) | no disponible (1.004 MiB en pesos) | no disponible | no disponible | no disponible | Hugging Face |
+| kusuriya-labs/Qwen3.6-35B-A3B-EXL3-INT8-4bpw (objetivo) | 35B-A3B (MoE) | no disponible | 145,49 tok/s en AR | no disponible | Hugging Face, runtime `shelf` |
+| Qwen/Qwen3.6-35B-A3B (objetivo original) | 35B totales, 3B activos | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de otros borradores especulativos comparables (por ejemplo, EAGLE o Medusa) en la información proporcionada.
+No se dispone de datos de otros draft models comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autónomo: sin el modelo objetivo Qwen3.6-35B-A3B y el runtime shelf no produce salidas utilizables.
-- Los pesos no son estándar: no cargan en Transformers, vLLM, SGLang ni ExLlamaV3 upstream, lo que limita la portabilidad y obliga a usar shelf.
-- Dependencia de ROCm: la única validación publicada es en gfx1201; el comportamiento en CUDA no está documentado.
-- Rendimiento desigual por dominio: la prosa en japonés cae a 0,62× y el código-especificación en japonés se queda en 1,00×, por lo que en esos casos la decodificación especulativa no aporta.
-- La tasa de aceptación depende de los pesos del borrador original de incoai, no de esta cuantización; el error de reconstrucción (L2 relativo medio de 0,0671) es bajo pero no nulo.
-- Sesgos conocidos: no disponible; al no generar texto final, los sesgos del sistema recaen en el modelo objetivo.
-- Riesgo de alucinación: no aplica directamente al borrador, pero la verificación greedy del objetivo no exime de las alucinaciones del modelo grande.
-- Idiomas soportados: no disponible; la cobertura multilingüe efectiva la determina el modelo objetivo.
-- Licencia Apache 2.0 permite uso comercial, pero la licencia del modelo base incoai no se especifica en la información disponible y conviene verificarla antes de producción.
-- Ecosistema muy joven: 24 descargas y 0 likes en el momento de la consulta, con un único commit; no hay evidencia de uso en producción a escala.
+- No es un modelo de lenguaje autónomo: solo genera bloques candidatos y depende del modelo objetivo Qwen/Qwen3.6-35B-A3B y del runtime `shelf`.
+- Incompatible con Transformers, vLLM, SGLang, llama.cpp, Ollama, TGI y ExLlamaV3 upstream; requiere `shelf` `main` 5c02bb36 o superior.
+- La aceleración es muy dependiente del dominio: en prosa japonesa el rendimiento cae a 0,62× (más lento que AR), por lo que puede degradar la latencia en ese caso.
+- El error de reconstrucción de la cuantización (L2 relativo medio 0,0671, máximo 0,0688) puede afectar a la tasa de aceptación en dominios no evaluados.
+- No se documentan sesgos conocidos ni tasas de alucinación del draft model; la verificación greedy del 100% en la evaluación reduce el riesgo de divergencia, pero solo se midió sobre 12 prompts.
+- Idiomas soportados no declarados oficialmente; la cobertura multilingüe más allá de inglés y japonés no está validada.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el modelo base y el objetivo recae en sus respectivas licencias.
+- Solo se ha validado en hardware AMD ROCm (Radeon AI PRO R9700); el soporte en NVIDIA no está confirmado.
+- El repositorio tiene 57 descargas y 0 likes, con lo que la validación comunitaria es muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kusuriya-labs/Qwen3.6-35B-A3B-DFlash2-EXL3-INT8-4bpw
-- Modelo base (borrador original): https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2
-- Modelo objetivo: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Modelo objetivo cuantizado EXL3-INT8 4 bpw: https://huggingface.co/kusuriya-labs/Qwen3.6-35B-A3B-EXL3-INT8-4bpw
-- Runtime shelf: https://github.com/kusuriya-labs/shelf
-- Model card original (referenciada como `SOURCE_MODEL_CARD.md` en el repositorio): no disponible como enlace directo
+- Modelo base (draft original): https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2
+- Modelo objetivo cuantizado: https://huggingface.co/kusuriya-labs/Qwen3.6-35B-A3B-EXL3-INT8-4bpw
+- Modelo objetivo original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Runtime `shelf`: https://github.com/kusuriya-labs/shelf

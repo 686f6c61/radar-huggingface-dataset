@@ -2,55 +2,53 @@
 
 ## Resumen
 
-Phonon 31M English Core ML es la exportación a Core ML del modelo de síntesis de voz Phonon 31M English de Gradium, empaquetada por MacEpic para su uso en hardware de Apple (macOS 15 o iOS 18 sobre silicio de Apple). No se trata de un modelo nuevo ni de un trabajo propio de MacEpic: es una copia sin modificar del artefacto `phonon-31m-en-coreml.zip` publicado en la release v0.6.0 del runtime xn-ptts, hospedada en Hugging Face con una revisión fija para que la aplicación TextSniper pueda descargarla de forma reproducible.
+Phonon 31M English es un modelo de síntesis de voz (text-to-speech) desarrollado por Gradium, distribuido originalmente en formato PyTorch y exportado en esta ficha a Core ML por el usuario MacEpic para su ejecución nativa en Apple silicon. El modelo resuelve la conversión de texto a audio en inglés con un tamaño reducido de 31 millones de parámetros, lo que lo hace adecuado para inferencia en dispositivo (on-device) con latencia baja y sin dependencia de servicios en la nube.
 
-El modelo subyacente es un sistema de text-to-speech de 31 millones de parámetros, muy compacto, entrenado por Gradium para inglés y distribuido con 37 voces inglesas del repositorio `gradium/phonon-voices`. Su relevancia reside en dos factores: por un lado, el tamaño reducido (31M de parámetros, repo de 0,1 GB) lo hace apto para inferencia local en dispositivos de consumo; por otro, el empaquetado Core ML permite ejecutarlo de forma nativa en Apple silicon sin depender de frameworks Python.
+Esta variante concreta, `MacEpic/phonon-31m-en-coreml`, empaqueta los programas Core ML (`flow-c414-t1.mlpackage`, `flow-c414-t48.mlpackage`, `mimi-c266.mlpackage`), los tensores del lado del host, el tokenizador y un conjunto de 37 voces en inglés procedentes de `gradium/phonon-voices`. El paquete se corresponde con el artefacto `phonon-31m-en-coreml.zip` de la release v0.6.0 de xn-ptts, el runtime en Swift de Gradium que se apoya en Pocket TTS de Kyutai.
 
-La ficha se centra en esta variante Core ML, pero conviene tener presente que las capacidades de síntesis, las voces y la licencia provienen del modelo original de Gradium. La información disponible no incluye detalles sobre la arquitectura interna del modelo base, los datos de entrenamiento ni resultados de benchmarks.
+La relevancia actual del modelo radica en su licencia Apache 2.0, su reducido tamaño (repo de 0,1 GB) y su integración con macOS 15 e iOS 18 sobre Apple silicon mediante el módulo Swift `PhononTTS`, lo que permite incorporar TTS de calidad en aplicaciones de escritorio y móviles sin infraestructura de servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de TTS de Gradium; el paquete Core ML contiene programas `flow-c414-t1`, `flow-c414-t48` y `mimi-c266`) |
-| Parametros totales | 31M (según el nombre del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el paquete se distribuye como artefacto Core ML ya exportado; no se documentan variantes de cuantización) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | No disponible (modelo TTS Phonon de Gradium; exportado a Core ML con programas flow y mimi) |
+| Parametros totales | 31 M (según el nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos exportados a Core ML; el repo indica `base_model:quantized:gradium/phonon-31m-en`) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (`mlpackage`), `host.safetensors`, `tokenizer.json`, `bundle.json` con hashes SHA-256 |
-| Voces | 37 voces inglesas (`gradium/phonon-voices@da6c9ec`) |
-| Modelo base | `gradium/phonon-31m-en@8c64b55` |
-| Runtime | xn-ptts v0.6.0 (paquete Swift `ptts`, módulo `PhononTTS`) |
+| Formato de pesos | Core ML (`.mlpackage`), safetensors (`host.safetensors`), tokenizer JSON |
+| Voces incluidas | 37 voces en inglés |
+| Tamaño del repo | 0,1 GB |
+| Runtime | xn-ptts v0.6.0 (Swift, módulo `PhononTTS`) |
 | Plataformas | macOS 15 o iOS 18 sobre Apple silicon |
-| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base `gradium/phonon-31m-en` ni sobre su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas). La model card de esta variante Core ML no describe la arquitectura del sintetizador; únicamente documenta el empaquetado.
+La información disponible no detalla la arquitectura interna del modelo original de Gradium, más allá de que se trata de un modelo TTS de 31 millones de parámetros y que el export a Core ML se compone de tres programas: dos variantes de flow (`flow-c414-t1` y `flow-c414-t48`) y un programa `mimi-c266`. El nombre `mimi` sugiere el uso de un códec neuronal de audio tipo Mimi (Kyutai) para la generación o decodificación de la forma de onda, coherente con que el runtime xn-ptts se construya sobre Pocket TTS de Kyutai.
 
-Lo que sí se detalla es la composición del artefacto Core ML. El paquete incluye tres programas Core ML (`flow-c414-t1.mlpackage`, `flow-c414-t48.mlpackage` y `mimi-c266.mlpackage`), tensores del lado del host en `host.safetensors`, el tokenizer en `tokenizer.json`, un manifiesto `bundle.json` con el tamaño y el SHA-256 de cada fichero junto con las dimensiones del modelo, y un `source.json` que fija las revisiones exactas del modelo base y de las voces. El runtime xn-ptts, según la model card, se construye sobre el Pocket TTS de Kyutai. Los nombres de los programas sugieren componentes de tipo flow matching y un códec Mimi, pero la información proporcionada no confirma detalles adicionales sobre su función.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El paquete incluye `source.json` con las revisiones exactas de origen (`gradium/phonon-31m-en@8c64b55` y `gradium/phonon-voices@da6c9ec`), lo que permite trazabilidad de los pesos, pero no aporta información sobre el proceso de entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés a partir de texto.
-- 37 voces inglesas predefinidas incluidas en el paquete (`voices/`).
-- Ejecución local en Apple silicon mediante Core ML, sin dependencia de Python.
-- Integración nativa en aplicaciones Swift a través del paquete `ptts` (módulo `PhononTTS`), con API asíncrona de descarga y carga del modelo.
-- Verificación de integridad de la descarga: `download(from:)` lee `bundle.json` y comprueba tamaño y SHA-256 de cada fichero.
-- Reproducibilidad mediante revisión fija y `source.json` con las revisiones exactas de los repositorios de origen.
-- No se documentan capacidades de clonación de voz, control de emociones, multilingüismo, tool calling ni razonamiento; no disponibles.
+- Síntesis de voz (text-to-speech) en inglés a partir de texto de entrada.
+- Selección entre 37 voces en inglés incluidas en el paquete (`voices/`).
+- Ejecución on-device en Apple silicon mediante Core ML, sin necesidad de GPU dedicada ni servicio remoto.
+- Integración nativa en aplicaciones Swift a través del módulo `PhononTTS` (xn-ptts v0.6.0).
+- Verificación de integridad de los archivos descargados mediante `bundle.json` (tamaño y SHA-256 por fichero).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de texto en pantalla en aplicaciones macOS: integración en herramientas como TextSniper para convertir texto capturado de la pantalla en audio, aprovechando el empaquetado Core ML y la descarga con revisión fija.
-- Accesibilidad en apps iOS: incorporación de un sintetizador local de 31M de parámetros en aplicaciones de lectura para personas con discapacidad visual, sin enviar texto a servidores externos.
-- Asistentes de voz embebidos en apps nativas: uso del módulo `PhononTTS` en Swift para generar respuestas habladas en inglés dentro de un asistente, con inferencia en el dispositivo.
-- Aprendizaje de idiomas: reproducción de frases en inglés con distintas voces (37 disponibles) para practicar comprensión auditiva en una app educativa.
-- Prototipado rápido de interfaces de voz: gracias al tamaño reducido (repo de 0,1 GB) y a la API de descarga con verificación de hashes, es viable iterar en demos y pruebas de integración en macOS/iOS.
-- Generación de audio para contenido en pipelines locales: narración de textos en inglés en herramientas de productividad o edición que ya operan en el ecosistema Apple, sin infraestructura de servidor.
-- Distribución reproducible en producción: el uso de `bundle.json` con SHA-256 y de `source.json` con revisiones fijas permite auditar y fijar la versión del modelo en despliegues de aplicaciones.
+- Lectura por voz en aplicaciones iOS y macOS: el modelo se carga con `PhononModels.download` y `Phonon.load`, permitiendo narrar texto de la interfaz o contenido de artículos sin conexión y con baja latencia al ejecutarse en el Neural Engine.
+- Accesibilidad para personas con discapacidad visual: integración de TTS en lectores de pantalla o apps de asistencia, con 37 voces para ajustar el timbre al usuario y funcionamiento totalmente local.
+- Asistentes de voz embebidos: generación de respuestas habladas en asistentes de escritorio o móviles que ya procesan el lenguaje de forma local, evitando enviar texto a servicios externos.
+- Audiolibros y podcasts sintéticos de pequeño formato: conversión de texto a audio en pipelines de publicación, aprovechando el tamaño reducido (0,1 GB) para ejecutarse en un Mac sin infraestructura adicional.
+- Prototipado rápido de interfaces de voz: gracias a la API Swift y a la descarga verificada del bundle, un desarrollador puede incorporar TTS en una app de demostración en pocas líneas de código.
+- Sistemas de navegación o notificaciones habladas: anuncios de voz dinámicos en apps de mapas o domótica donde la inferencia debe ser local, determinista y con consumo de memoria contenido.
+- Pruebas de regresión de audio en CI: al ser un paquete Core ML con hashes documentados, permite comparar salidas de audio entre versiones del modelo o del runtime de forma reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -58,41 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plataforma: Apple silicon exclusivamente (macOS 15 o iOS 18 según la model card); no se contempla ejecución en GPU NVIDIA ni en CPU x86 con este paquete.
-- VRAM/unificada estimada: no disponible. El tamaño del repo es de 0,1 GB, pero no se documenta el consumo en memoria durante la inferencia.
-- GPU recomendadas: no aplica en el sentido habitual; el modelo se ejecuta mediante Core ML en el hardware de Apple silicon (Neural Engine/GPU integrada), sin modelos concretos especificados.
-- ¿Cabe en hardware de consumo? Sí, está diseñado para dispositivos Apple de consumo con macOS 15 o iOS 18, aunque no se publican cifras de latencia ni de memoria.
-- Opciones de despliegue: paquete Swift `ptts` v0.6.0 (módulo `PhononTTS`) con `PhononModels.download(from:)` y `Phonon.load(models:language:)`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este formato.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica en el sentido tradicional; el modelo se ejecuta en Apple silicon mediante Core ML, por lo que utiliza memoria unificada. Con 31 M de parámetros y un repo de 0,1 GB, el consumo de memoria es reducido, aunque no se publican cifras exactas.
+- GPU recomendadas: Apple silicon (series M1, M2, M3, M4 y posteriores); no se documenta soporte para GPU NVIDIA, AMD ni CPU x86.
+- Cabe en hardware de consumo: sí, en cualquier Mac o dispositivo iOS compatible con macOS 15 o iOS 18 sobre Apple silicon.
+- Opciones de despliegue: runtime Swift `PhononTTS` de xn-ptts v0.6.0; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / plataforma |
 |---|---|---|---|---|---|
-| MacEpic/phonon-31m-en-coreml (esta ficha) | 31M | Inglés | Core ML | Apache 2.0 | Exportación Core ML del modelo de Gradium; 37 voces; runtime xn-ptts |
-| palshub/phonon-31m-en-coreml | no disponible | no disponible | Core ML (por el nombre) | no disponible | Otra copia del mismo tipo de exportación; sin datos adicionales en la búsqueda |
-| TheStageAI/phonon-31m-en | no disponible | no disponible | no disponible | no disponible | Variante del modelo base de Gradium; sin datos adicionales en la búsqueda |
-| gradium/phonon-31m-en (modelo base) | 31M | Inglés | no disponible | Apache 2.0 (según esta ficha) | Origen del que deriva esta exportación |
+| Phonon 31M English (Core ML, esta ficha) | 31 M | No disponible | Inglés | Apache 2.0 | Core ML, Apple silicon |
+| Phonon 31M English (original, Gradium) | 31 M | No disponible | Inglés | Apache 2.0 | Pesos PyTorch (formato no detallado) |
+| Pocket TTS (Kyutai) | No disponible | No disponible | No disponible | No disponible | Runtime base sobre el que se construye xn-ptts |
+| Otros TTS ligeros on-device | No disponible | No disponible | No disponible | No disponible | No disponible en la información |
 
-No se dispone de información suficiente sobre modelos alternativos de TTS del mismo tamaño para establecer una comparación de rendimiento.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no hay soporte multilingüe documentado.
-- Exclusivo para Apple silicon con macOS 15 o iOS 18; no es portable a otras plataformas ni a GPU NVIDIA.
-- No es trabajo propio de MacEpic: es una copia sin modificar del artefacto de la release v0.6.0 de xn-ptts; las cuestiones sobre calidad del modelo deben dirigirse al modelo base de Gradium.
-- No se documentan datos sobre sesgos, calidad de síntesis, robustez ante texto ruidoso ni riesgo de alucinación (entendido como pronunciación incorrecta o artefactos de audio).
-- No se especifican límites de longitud de texto de entrada ni de contexto; no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de las voces en sus repositorios originales, ya que esta ficha se basa en la model card de la copia.
-- Dependencia del runtime xn-ptts v0.6.0 y de su API; cambios de versión podrían afectar a la compatibilidad del paquete.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que no aporta señal sobre su validación por la comunidad.
+- Solo soporta inglés; no se documentan otros idiomas.
+- Es un modelo TTS: no realiza comprensión de texto, razonamiento ni generación de lenguaje; su única salida es audio.
+- No se publican métricas de calidad (MOS, WER, similitud de voz) ni benchmarks, lo que dificulta evaluar su fidelidad frente a alternativas.
+- Riesgo de pronunciación incorrecta en nombres propios, siglas, números o texto no estándar, habitual en modelos TTS pequeños.
+- Posibles sesgos acústicos y de prosodia derivados de los datos de entrenamiento y de las 37 voces incluidas, no documentados por el autor.
+- Dependencia de plataforma: requiere macOS 15 o iOS 18 sobre Apple silicon y el runtime xn-ptts v0.6.0; no es portable a otras plataformas sin reexportación.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de las voces en sus repositorios originales de Gradium.
+- El paquete es una exportación de terceros (MacEpic) sobre el modelo de Gradium; la responsabilidad de mantenimiento y actualizaciones recae en el exportador, no en el autor original.
+- No se documentan límites de longitud de texto de entrada ni comportamiento con entradas muy largas.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/MacEpic/phonon-31m-en-coreml
+- Modelo en Hugging Face: https://huggingface.co/MacEpic/phonon-31m-en-coreml
 - Modelo base: https://huggingface.co/gradium/phonon-31m-en
 - Voces: https://huggingface.co/gradium/phonon-voices
-- Release xn-ptts v0.6.0: https://github.com/gradium-ai/xn-ptts/releases/tag/v0.6.0
-- Gradium: https://gradium.ai
-- Copia alternativa en Hugging Face: https://huggingface.co/palshub/phonon-31m-en-coreml
-- Variante en Hugging Face: https://huggingface.co/TheStageAI/phonon-31m-en
+- Release de xn-ptts v0.6.0: https://github.com/gradium-ai/xn-ptts/releases/tag/v0.6.0
+- Repositorio xn-ptts: https://github.com/gradium-ai/xn-ptts
+- Web de Gradium: https://gradium.ai

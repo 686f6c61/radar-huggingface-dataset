@@ -5,7 +5,7 @@
   "author": "gostar77",
   "url": "https://huggingface.co/gostar77/qwen3.8-flash-next-u4-w6-bf16ple",
   "created_at": "2026-11-17T08:42:28.000Z",
-  "updated_at": "2026-11-17T09:56:50.000Z",
+  "updated_at": "2026-12-06T19:48:37.000Z",
   "license": "qwen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "gostar77/qwen3.8-flash-next-u4-w6-bf16ple-radiance",
+  "renamed_at": "2026-12-07T08:33:31.019Z",
   "benchmarks": [],
   "sources": []
 }

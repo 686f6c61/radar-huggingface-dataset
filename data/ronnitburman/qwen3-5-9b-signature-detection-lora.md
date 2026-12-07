@@ -2,102 +2,110 @@
 
 ## Resumen
 
-El repositorio `ronnitburman/qwen3.5-9b-signature-detection-lora` contiene un adaptador LoRA que convierte el modelo multimodal Qwen/Qwen3.5-9B en un clasificador especializado de documentos escaneados: determina si una pagina contiene una firma manuscrita y, en caso afirmativo, devuelve su caja delimitadora. Lo desarrolla TextLayer Labs (bajo la cuenta de Hugging Face de ronnitburman) como continuacion de un experimento previo con un modelo de decision basado en prompting sobre la misma tarea.
+El modelo `ronnitburman/qwen3.5-9b-signature-detection-lora` es un adaptador LoRA desarrollado por TextLayer Labs (publicado bajo el usuario de Hugging Face ronnitburman) que convierte al modelo multimodal Qwen/Qwen3.5-9B en un clasificador de decision especializado para paginas escaneadas: determina si una pagina contiene una firma manuscrita y, en caso afirmativo, devuelve su caja delimitadora. La salida es un JSON fijo con un booleano `signed` y un `bbox_2d` normalizado en el rango 0-1000. El adaptador no modifica el modelo base: se aplica sobre el tower de lenguaje, dejando congelado el tower de vision.
 
-El adaptador no modifica el modelo base: se aplica sobre Qwen3.5-9B con PEFT y devuelve una respuesta JSON de formato fijo (`{"signed": true|false, "bbox_2d": [x1, y1, x2, y2] | null}`), con coordenadas normalizadas de 0 a 1000. Su relevancia practica reside en que sustituye una tarea de grounding visual abierta por una decision binaria acotada, lo que reduce drasticamente los falsos positivos y mejora la localizacion de la firma frente al modelo base sin adaptar.
+El problema que resuelve es concreto y acotado: la deteccion de presencia y localizacion de firmas en documentos escaneados historicos, un paso previo habitual en pipelines de digitalizacion, clasificacion documental y extraccion de metadatos legales. Frente a un modelo base sin adaptador, el LoRA mejora la precision balanceada de presencia de 0,938 a 0,982 y la tasa de cajas correctas de 61,1% a 95,6% sobre el split de test de 419 paginas del dataset tech4humans/signature-detection. Es relevante porque demuestra que un adaptador pequeno (43,3 M parametros entrenables) sobre un VLM de 9B puede resolver una tarea de grounding documental con calidad casi de produccion, ejecutable en un Apple M5 Pro en unos 3 segundos por pagina.
 
-El adaptador es pequeno (43,3 M parametros entrenables, repo de 0,3 GB), se distribuye en formato PEFT/safetensors con una copia adicional en formato mlx-vlm, y mantiene la licencia Apache 2.0 del modelo base. Esta pensado para pipelines de digitalizacion documental, no para verificacion de autenticidad de firmas.
+El adaptador se publica con licencia Apache 2.0, en formato PEFT/safetensors para transformers y en formato mlx-vlm para Mac. No es un modelo de verificacion de firmas: solo indica si la pagina esta firmada y donde, no si la firma es autentica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.5-9B, modelo multimodal image-text-to-text |
-| Parametros totales | 9B (modelo base) + 43,3 M (adaptador LoRA) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B; no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la model card menciona bf16 para MLX) |
-| Idiomas soportados | no disponible (la tarea es de vision sobre documentos, mayoritariamente en ingles) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.5-9B, modelo multimodal image-text-to-text con tower de vision congelado y tower de lenguaje con adaptadores en atencion, linear-attention y proyecciones MLP |
+| Parametros totales | No disponible para el adaptador (43,3 M parametros entrenables); el modelo base Qwen3.5-9B tiene 9B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-9B) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base en bf16 para MLX) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT) y formato mlx-vlm en la carpeta `mlx/` |
+| Formato de pesos | safetensors (PEFT) y mlx-vlm (carpeta `mlx/`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre las proyecciones de atencion, atencion lineal y MLP del modelo de lenguaje de Qwen3.5-9B; la torre de vision permanece congelada. El entrenamiento se realizo con mlx-vlm 0.8.0 sobre un Apple M5 Pro durante aproximadamente 7 horas, con AdamW a 1e-4, schedule coseno, 2 epocas (7.274 pasos con batch 1 y acumulacion de 8) y perdida calculada unicamente sobre los tokens de respuesta. El checkpoint publicado corresponde al paso 3.000, seleccionado sobre el split de validacion antes de usar el de test.
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre las proyecciones de atencion, linear-attention y MLP del tower de lenguaje de Qwen3.5-9B, con el tower de vision congelado. Esto da 43,3 M parametros entrenables sobre un modelo base de 9B. La tarea se formula como grounding visual: la entrada es una pagina redimensionada a 640x640 mas un prompt fijo en ingles, y la salida es un JSON con `{"signed": true|false, "bbox_2d": [x1, y1, x2, y2] | null}` con coordenadas normalizadas 0-1000.
 
-El conjunto de entrenamiento consta de 3.637 paginas: el split de entrenamiento de tech4humans/signature-detection (1.980 paginas, unas 396 fuentes aumentadas cinco veces) mas 1.657 paginas de SignverOD, tras eliminar las copias cercanas a paginas de test o validacion. Solo 438 paginas no contenian firma. Las imagenes se redimensionan a 640x640 y el prompt de inferencia es fijo: el adaptador fue entrenado con una redaccion concreta y no se ha probado con otras formulaciones. Se recomienda decodificacion greedy, hasta 160 tokens nuevos y thinking desactivado en el chat template.
+El entrenamiento uso 3.637 paginas: el split de train de tech4humans/signature-detection (1.980 paginas, unas 396 fuentes aumentadas cinco veces cada una) mas 1.657 paginas de SignverOD, tras eliminar paginas de SignverOD que eran casi copias de test o validacion. Del total, 438 eran paginas sin firma. Se entrenaron 2 epocas (7.274 pasos con batch 1 y acumulacion de 8), optimizador AdamW con learning rate 1e-4, schedule coseno y perdida solo sobre los tokens de respuesta. El checkpoint publicado es el paso 3.000, elegido sobre el split de validacion antes de usar el de test. El entrenamiento se hizo con mlx-vlm 0.8.0 en un Apple M5 Pro en unas 7 horas.
 
 ## Capacidades
 
-- Clasificacion binaria de presencia de firma manuscrita en paginas escaneadas, con salida JSON estricta.
-- Localizacion de la firma mediante una unica caja delimitadora en coordenadas normalizadas 0-1000 sobre la pagina.
-- Distincion entre firmas y otros elementos manuscritos o impresos: notas, nombres de archivo, fechas, nombres impresos, marcas `/s/`, sellos, logotipos y encabezados caligraficos.
-- Tratamiento de iniciales usadas como rúbrica o sign-off como firma valida, segun la regla de etiquetado del dataset.
-- Procesamiento de imagenes de pagina completa a 640x640 mediante el pipeline image-text-to-text del modelo base.
-- Inferencia local en Apple Silicon mediante mlx-vlm, con servidor incluido.
-- No realiza verificacion de autenticidad ni comparacion biométrica de firmas.
+- Deteccion de presencia de firma manuscrita en paginas escaneadas, devolviendo un booleano `signed`.
+- Localizacion de la firma mediante una caja delimitadora `bbox_2d` normalizada 0-1000 sobre la pagina.
+- Salida estructurada en JSON fijo, apta para consumo programatico directo.
+- Grounding visual sobre documentos escaneados (image-text-to-text).
+- Discriminacion entre firmas manuscritas y otros elementos grafematicos: notas manuscritas, nombres de archivo, fechas, nombres impresos, marcas `/s/` mecanografiadas, sellos, logotipos y encabezados caligraficos no cuentan como firma.
+- Tratamiento de iniciales usadas como sign-off como firma valida, segun la regla de etiquetado del dataset.
+- No soporta tool calling, agentes ni multi-step reasoning de forma nativa; su uso previsto es una unica llamada de decision por pagina.
+- Capacidades multilingues: no disponibles.
+- Modo thinking: el adaptador se entreno con thinking desactivado en el chat template y debe usarse con `enable_thinking=False`.
 
 ## Casos de uso
 
-- Digitalizacion masiva de archivos legales y administrativos: el adaptador permite enrutar automaticamente las paginas firmadas frente a las no firmadas en un pipeline de escaneo, con una precision balanceada de 0,982 en el split de test, lo que reduce la revision manual a una fraccion minima.
-- Indexacion y extraccion de metadatos documentales: la caja delimitadora devuelta permite recortar la firma para almacenarla como evidencia junto al registro del documento, sin necesidad de un detector de objetos adicional.
-- Control de calidad en procesos de firma de contratos: verificacion automatica de que un lote de PDF escaneados contiene efectivamente la firma esperada antes de archivarlos, usando la salida booleana como gate del pipeline.
-- Procesamiento de fondos documentales historicos: el entrenamiento sobre escaneos de los anos 80 y 90 (linaje Tobacco800) lo hace adecuado para digitalizar colecciones de documentos empresariales y juridicos de esa epoca.
-- Preprocesado para OCR y sistemas de gestion documental: la deteccion previa de firmas permite excluir esas regiones del OCR o marcarlas para revision, mejorando la calidad del texto extraido.
-- Despliegue en estaciones de trabajo Apple Silicon: con unos 18 GB de memoria en bf16 y unos 3 segundos por pagina en un M5 Pro, es viable para digitalizacion en local sin GPU dedicada ni envio de documentos a la nube.
-- Clasificacion de formularios y expedientes en entornos con requisitos de privacidad: al ejecutarse en local y no almacenar imagenes, el adaptador encaja en flujos donde los documentos no pueden salir de la organizacion.
+- Digitalizacion de archivos historicos: procesar lotes de escaneos de documentos legales y de negocio de los anos 80 y 90 para separar paginas firmadas de no firmadas antes de la indexacion. El adaptador esta entrenado precisamente sobre escaneos de esa epoca (linaje Tobacco800) y devuelve JSON consumible por un pipeline.
+- Clasificacion documental en gestion documental: enrutar paginas firmadas a un flujo de validacion legal y las no firmadas a un flujo de revision, usando la precision balanceada de 0,982 como filtro de primera pasada.
+- Extraccion de metadatos legales: registrar en una base de datos si un contrato o pagina de expediente contiene firma y en que region de la pagina se encuentra, para posteriormente recortar la zona y aplicarle OCR o verificacion adicional.
+- Preprocesado para verificacion de firmas: usar el adaptador como etapa de deteccion y localizacion previa a un modelo de verificacion de autenticidad, recortando la caja devuelta para alimentar el verificador.
+- Auditoria de expedientes: sobre 239 paginas sin firma de DocLayNet el adaptador no marco ninguna como firmada, lo que lo hace util para descartar falsos positivos en revisiones masivas de colecciones heterogeneas.
+- Despliegue en estacion de trabajo Mac: con mlx-vlm y el modelo base en bf16, procesa una pagina cada 3 segundos en un Apple M5 Pro con unos 18 GB de memoria, adecuado para procesamiento local de lotes pequenos o medianos sin GPU dedicada.
+- Integracion en pipelines de transformers + PEFT: el ejemplo de la model card permite cargar el adaptador sobre el base en bf16 con `device_map="auto"` y ejecutar inferencia determinista con `do_sample=False` y `max_new_tokens=160`.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el split de test de 419 paginas de tech4humans/signature-detection (383 firmadas, 36 sin firma), a 640x640. Una caja se considera correcta si cada uno de sus cuatro bordes queda dentro del 5% del ancho o alto de la pagina respecto a la firma etiquetada.
+Resultados publicados en la model card sobre el split de test de 419 paginas de tech4humans/signature-detection (383 firmadas, 36 sin firma), paginas a 640x640. Una caja cuenta como correcta si cada uno de sus cuatro bordes esta dentro del 5% del ancho o alto de la pagina respecto a una firma etiquetada.
 
-| Medida | Este adaptador | Mismo modelo base sin adaptador |
+| Medida | Este adaptador | Mismo base sin adaptador |
 |---|---|---|
 | Precision balanceada de presencia | 0,982 | 0,938 |
-| Paginas sin firma clasificadas como firmadas | 1 / 36 | 4 / 36 |
-| Cajas correctas (una por pagina firmada) | 95,6% | 61,1% |
+| Paginas sin firma marcadas como firmadas | 1 / 36 | 4 / 36 |
+| Cajas correctas (una caja por pagina firmada) | 95,6% | 61,1% |
 
-Resultados adicionales reportados por el autor:
+Resultados adicionales de generalizacion:
 
 | Conjunto | Resultado |
 |---|---|
-| 239 paginas sin firma de DocLayNet | 0 clasificadas como firmadas |
-| 642 paginas firmadas de SignverOD (no vistas en entrenamiento) | 642 detectadas; 90,8% de cajas dentro del 5% |
-| Paginas de test con multiples firmas | 86,7% de cajas correctas (devuelve una sola caja) |
+| 239 paginas sin firma de DocLayNet | Ninguna marcada como firmada |
+| 642 paginas firmadas de SignverOD no vistas en entrenamiento | 642 encontradas; 90,8% de cajas dentro del 5% |
+| Paginas de test con multiples firmas | Cajas correctas en 86,7% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita para GPU; el modelo base es de 9B parametros, por lo que en bf16 requiere del orden de 18 GB, coherente con los 18 GB de memoria indicados para la version MLX.
-- GPU recomendadas: no especificadas en la informacion. Por tamano, cabria en A100, H100 o RTX 4090 en bf16; no confirmado por el autor.
-- Apple Silicon: probado en un Apple M5 Pro con aproximadamente 18 GB de memoria en bf16 y unos 3 segundos por pagina.
-- Despliegue: transformers 5.24 + peft 0.22 (probado), mlx-vlm 0.8.0 con servidor incluido. El soporte de LoRA en vLLM sobre las capas de atencion lineal de Qwen3.5 no esta probado; en caso de rechazo, fusionar el adaptador en el modelo base.
-- Throughput y latencia en GPU: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita para GPU; el adaptador anade solo 43,3 M parametros sobre el base de 9B, por lo que el requisito dominante es el del modelo base en bf16.
+- En Mac: unos 18 GB de memoria en bf16 con mlx-vlm 0.8.0; aproximadamente 3 segundos por pagina en un Apple M5 Pro.
+- GPU recomendadas: no disponibles en la informacion proporcionada; al ser un modelo de 9B en bf16, requiere GPU con memoria suficiente para el base completo, aunque no se especifican modelos concretos.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: transformers + PEFT (probado con transformers 5.24 y peft 0.22) y mlx-vlm 0.8.0 en Mac. vLLM con soporte LoRA sobre las capas de linear-attention de Qwen3.5 no esta probado; si el servidor rechaza el adaptador, hay que fusionarlo en el base.
+- Latencia y throughput: unos 3 segundos por pagina en Apple M5 Pro; no hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparativas con otros adaptadores o modelos especializados en deteccion de firmas. La unica comparacion documentada es contra el mismo modelo base sin adaptador:
+No se dispone de datos de benchmarks de adaptadores comparables en la informacion proporcionada. La unica comparacion disponible es contra el mismo modelo base sin adaptador, recogida en la tabla de benchmarks.
 
-| Modelo | Parametros | Contexto | Precision balanceada (presencia) | Cajas correctas | Licencia |
+| Modelo | Parametros | Contexto | Presencia (bal. acc.) | Cajas correctas | Licencia |
 |---|---|---|---|---|---|
-| Qwen3.5-9B + este LoRA | 9B + 43,3 M | no disponible | 0,982 | 95,6% | Apache 2.0 |
-| Qwen3.5-9B sin adaptador | 9B | no disponible | 0,938 | 61,1% | Apache 2.0 |
+| Este adaptador (LoRA sobre Qwen3.5-9B) | 43,3 M entrenables sobre 9B | No disponible | 0,982 | 95,6% | Apache 2.0 |
+| Qwen3.5-9B sin adaptador | 9B | No disponible | 0,938 | 61,1% | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Conjunto de test sin firma muy pequeno: solo 36 paginas; un error en 36 tiene un intervalo de confianza del 95% que llega hasta aproximadamente el 8%.
-- Los errores restantes corresponden a escritura manual que no es una firma: notas que terminan con un nombre garabateado, anotaciones de enrutamiento o iniciales al margen. La regla de etiquetado considera firma las iniciales usadas como sign-off y no otra escritura manual.
-- Devuelve una sola caja por pagina: en paginas con varias firmas, las cajas fueron correctas en el 86,7% de los casos de test.
-- Datos de entrenamiento estrechos: mayoritariamente escaneos empresariales y juridicos de los anos 80 y 90 (linaje Tobacco800) mas SignverOD. Sin probar en formularios, recibos, cheques, fotografias ni escrituras no latinas.
-- No es verificacion de firmas: indica si la pagina esta firmada, no si la firma es autentica.
-- El prompt de inferencia es fijo; otras formulaciones no han sido probadas y pueden degradar el resultado.
+- Conjunto de test sin firma muy pequeno: solo 36 paginas sin firma; un error en 36 tiene un intervalo de confianza del 95% que llega hasta aproximadamente el 8%.
+- Los errores restantes son escritura manual que no es una firma: notas que terminan con un nombre garabateado, notas de enrutamiento, iniciales al margen. La regla de etiquetado cuenta las iniciales usadas como sign-off como firma y el resto de escritura manual como no firma.
+- Una sola caja por pagina: en paginas con varias firmas devuelve una; las cajas fueron correctas en el 86,7% de las paginas de test con multiples firmas.
+- Datos de entrenamiento estrechos: mayoritariamente escaneos de documentos de negocio y legales de los anos 80 y 90 (linaje Tobacco800) mas SignverOD. Sin probar en formularios, recibos, cheques, fotografias ni escrituras no latinas.
+- No es verificacion de firmas: indica si la pagina esta firmada, no si la firma es genuina.
 - Datos personales: los conjuntos de entrenamiento son publicos pero contienen escaneos de firmas de personas reales; el adaptador no almacena imagenes.
-- El soporte de LoRA en vLLM sobre las capas de atencion lineal de Qwen3.5 no esta probado.
-- Uso comercial permitido por la licencia Apache 2.0, sujeta a las condiciones del modelo base y de los datasets empleados.
+- Prompt fijo: el adaptador se entreno con un prompt concreto en ingles; otras formulaciones no estan probadas.
+- Decodificacion: usar decodificacion greedy, hasta 160 tokens nuevos y thinking desactivado en el chat template.
+- Configuracion de generacion: el repo base no incluye generation config, por lo que hay que pasar `eos_token_id` explicitamente o la generacion continua mas alla de la respuesta hacia un nuevo turno.
+- vLLM: el soporte LoRA sobre las capas de linear-attention de Qwen3.5 no esta probado; fusionar el adaptador en el base si el servidor lo rechaza.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben considerarse las implicaciones de privacidad de procesar firmas de personas reales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ronnitburman/qwen3.5-9b-signature-detection-lora
+- Modelo en Hugging Face: https://huggingface.co/ronnitburman/qwen3.5-9b-signature-detection-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Dataset tech4humans/signature-detection: https://huggingface.co/datasets/tech4humans/signature-detection
 - Dataset SignverOD: https://huggingface.co/datasets/ondrs/signverod
-- Version MLX del modelo base: https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-bf16
+- Modelo base en formato MLX: mlx-community/Qwen3.5-9B-MLX-bf16 (referenciado en la model card)
+- Libreria mlx-vlm: referenciada en la model card (version 0.8.0)
+- Libreria PEFT: referenciada en la model card (version 0.22)
+- Transformers: referenciado en la model card (version 5.24)

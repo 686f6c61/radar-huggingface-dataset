@@ -2,97 +2,115 @@
 
 ## Resumen
 
-El detector de texto IA vs humano basado en ModernBERT es un clasificador binario de la familia ModernBERT, desarrollado por el usuario Turnitout a partir del modelo base `answerdotai/ModernBERT-base` (149,6 millones de parametros). Su funcion es determinar si un fragmento de texto ha sido generado por un modelo de lenguaje (clase `0`) o escrito por una persona (clase `1`). La particularidad frente a detectores previos, habitualmente limitados a 512 tokens, es que procesa hasta 1.536 tokens en una sola pasada, lo que equivale a unos 1.100-1.200 palabras de texto continuo sin truncar.
+El detector AI vs Human de Turnitout es un clasificador binario de texto construido sobre `answerdotai/ModernBERT-base` y afinado por el desarrollador independiente Turnitout. Su función es determinar si un fragmento de texto ha sido escrito por una persona (etiqueta `0`) o generado por un modelo de lenguaje (etiqueta `1`), con una ventana de contexto de 1024 tokens (aproximadamente 750-800 palabras por pasada). Con 149,6 millones de parámetros, se posiciona como una alternativa de contexto largo frente a los detectores clásicos basados en RoBERTa, que suelen limitarse a 512 tokens.
 
-El modelo se publica con licencia MIT y un repositorio de 0,7 GB que incluye pesos en safetensors y una exportacion ONNX, lo que facilita su despliegue tanto en entornos Python con Transformers como en runtimes de inferencia sin dependencia de PyTorch. Esta pensado exclusivamente para ingles y para la tarea de clasificacion, no para generacion.
+La relevancia del modelo reside en su combinación de tres factores: una arquitectura ModernBERT con atención eficiente que permite procesar documentos completos sin truncar, un conjunto de entrenamiento de 34.506 muestras deduplicadas procedentes de RAID y MAGE, y una validación declarada de 0,9945 de exactitud y F1 sobre 3.451 muestras retenidas. Además, el autor publica un artefacto ONNX cuantizado en INT8 de 143,6 MB que permite ejecutar el modelo directamente en el navegador mediante Transformers.js, lo que reduce la barrera de despliegue para aplicaciones web.
 
-Su relevancia actual radica en que la deteccion de contenido sintetico se ha vuelto un requisito operativo en plataformas editoriales, educativas y de moderacion, y los clasificadores de contexto corto fallan cuando el texto supera las pocas centenas de palabras. Aqui el modelo ofrece una ventana tres veces mayor con un coste computacional contenido, aunque con un recall bajo en la clase IA que conviene tener en cuenta.
+El modelo se distribuye con licencia MIT y está etiquetado únicamente para inglés. No obstante, el autor reporta pruebas de cordura sobre escritura de estudiantes ESL (inglés como segunda lengua) con probabilidades de 0,0 % de clasificación como IA, un dato relevante porque los detectores de IA suelen penalizar erróneamente a hablantes no nativos. La ficha siguiente recoge exclusivamente los datos publicados en la model card y en la información de Hugging Face; cualquier aspecto no documentado se marca como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder, atencion con rotary embeddings y activacion GeGLU), fine-tuned para clasificacion binaria |
+| Arquitectura | ModernBERT (transformer encoder con atención eficiente y RoPE), fine-tuned para clasificación binaria |
 | Parametros totales | 149.606.402 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.536 tokens (aprox. 1.100-1.200 palabras) |
-| Tipos de cuantizacion | no disponible en la model card; el repo incluye exportacion ONNX, lo que habilita cuantizacion posterior a int8 mediante herramientas ONNX Runtime |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 1024 tokens (`model_max_length: 1024`) |
+| Tipos de cuantizacion | INT8 (`QUInt8`) en ONNX; pesos safetensors en precisión original; fp16 durante entrenamiento |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX (incluye `onnx/model_quantized.onnx` de 143,6 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer que moderniza la arquitectura BERT clasica incorporando rotary positional embeddings (RoPE), atencion alterna local/global, activacion GeGLU y un preprocesado que permite contextos largos sin el coste cuadratico de la atencion completa. Sobre esa base se anade una cabeza de clasificacion binaria y se realiza un fine-tuning supervisado con pares texto-etiqueta.
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer que sustituye la atención tradicional por mecanismos eficientes con RoPE (rotary positional embeddings) y soporte nativo de contexto largo. Sobre esa base se añade una cabeza de clasificación binaria que produce dos etiquetas: `Human-Written` (0) y `AI-Generated` (1). La convención de etiquetas sigue la de los conjuntos Fakespot y Desklib, según indica el autor. El entrenamiento se realizó durante 2 épocas con `lr=3e-5`, batch efectivo de 32, precisión fp16 y `MAX_LENGTH=1024`.
 
-Los datos de entrenamiento derivan del dataset publicado en `Taab-cyber/AI-vs-Human-Text-Detector-RoBERTa` (licencia MIT), orientado a distinguir produccion humana de produccion de modelos de lenguaje. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del corpus, ni si se aplicaron tecnicas de RLHF o DPO; al tratarse de un clasificador, el ajuste es puramente supervisado con entropia cruzada. La evaluacion reportada se hizo sobre `Test_data.csv` con 7.973 muestras de hasta 1.302 palabras.
-
-No se documentan innovaciones adicionales como decodificacion especulativa (no aplica a un encoder de clasificacion) ni tecnicas de atencion lineal mas alla de las propias de ModernBERT.
+El dataset de entrenamiento contiene 34.506 muestras deduplicadas con un reparto de 47,8 % humanas y 52,2 % generadas por IA (16.506 humanas y 18.000 de IA), divididas en 31.055 para entrenamiento y 3.451 para validación con split estratificado 90/10. Las fuentes son RAID (`liamdugan/raid`), con 12.000 muestras humanas y 12.000 de IA de múltiples dominios y LLM, y MAGE (`yaful/MAGE`), con 6.000 muestras humanas y 6.000 de IA de ensayos académicos y estudiantiles; en ambos casos se filtraron muestras de al menos 35 palabras. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación posteriores al fine-tuning supervisado.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: devuelve la etiqueta `0` (generado por IA) o `1` (escrito por humano) con su puntuacion de confianza.
-- Procesamiento de contexto largo: hasta 1.536 tokens en una unica pasada, lo que permite clasificar articulos, ensayos o hilos completos sin truncar.
-- Inferencia rapida: al ser un encoder de 149,6 millones de parametros, el coste por muestra es muy inferior al de un modelo generativo del mismo tamano.
-- Despliegue en ONNX: la exportacion incluida permite ejecutar el modelo en ONNX Runtime, sin PyTorch, y en entornos de produccion con requisitos de latencia estrictos.
-- Integracion con el pipeline `text-classification` de Hugging Face Transformers mediante una sola linea de codigo.
-- Capacidad multilingue: limitada al ingles; no se declara soporte para otros idiomas.
-- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto: es exclusivamente un clasificador.
+- Clasificación binaria de texto: distingue entre texto escrito por humanos y texto generado por IA, devolviendo etiqueta y puntuación de confianza.
+- Contexto largo: procesa hasta 1024 tokens por pasada, lo que equivale aproximadamente a 750-800 palabras, suficiente para ensayos breves, artículos o secciones de documentación.
+- Multidominio: entrenado con muestras de RAID (múltiples dominios y LLM) y MAGE (ensayos académicos), lo que cubre prosa académica, periodística y conversacional.
+- Inferencia en navegador: el artefacto ONNX cuantizado en INT8 permite ejecución cliente-side con Transformers.js v3 (`dtype: "q8"`).
+- Integración con pipelines de Python mediante `transformers.pipeline("text-classification", ...)`.
+- Robustez declarada ante escritura de hablantes no nativos: el autor reporta 0,0 % de probabilidad de clasificación como IA en dos pasajes de estudiantes ESL.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito; es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas editoriales: clasificar articulos o comentarios enviados por usuarios para marcar posible contenido sintetico antes de la revision humana, aprovechando la ventana de 1.536 tokens para cubrir textos completos de hasta 1.200 palabras.
-- Filtrado en pipelines de datos de entrenamiento: descartar muestras generadas por IA de un corpus destinado a entrenar otros modelos, con un umbral de confianza ajustable segun la clase; el alto recall en la clase humana (1,00) reduce el riesgo de eliminar texto legitimo.
-- Verificacion en entornos academicos: detectar posibles entregas generadas por modelos de lenguaje en trabajos de extension media, siempre como senal de alerta y no como prueba definitiva, dado el recall de 0,64 en la clase IA.
-- Analisis de resenas y opiniones en comercio electronico: etiquetar resenas sospechosas de ser generadas en masa para priorizar la revision manual de las mas dudosas.
-- Monitorizacion de foros y redes: procesar hilos completos (hasta 1.100 palabras) en una sola pasada para detectar campanas de contenido automatizado.
-- Investigacion sobre deteccion de texto sintetico: servir como linea base reproducible (licencia MIT, pesos abiertos, exportacion ONNX) para comparar con detectores futuros o para estudiar el sesgo del clasificador por dominio.
-- Preprocesado en sistemas de moderacion en tiempo real: al ser un encoder pequeno y exportable a ONNX, puede desplegarse en CPU con latencias de decenas de milisegundos por muestra, adecuado para clasificar en el momento de la publicacion.
+- Moderación de contenido generado por IA en plataformas educativas: integrar el clasificador en el backend de un LMS para marcar entregas sospechosas antes de la revisión humana, aprovechando la ventana de 1024 tokens para cubrir ensayos completos sin truncar.
+- Verificación editorial en medios: pasar artículos recibidos de freelancers por el modelo para detectar texto íntegramente generado por LLM, con la puntuación como señal de triaje y no como veredicto definitivo.
+- Filtrado de datasets para entrenamiento: etiquetar corpus web y descartar muestras con alta probabilidad de ser generadas por IA antes de incorporarlas a un pipeline de preentrenamiento o fine-tuning.
+- Detección en el navegador sin servidor: usar el artefacto ONNX INT8 con Transformers.js para ofrecer una comprobación local en una web o extensión, sin enviar el texto del usuario a un backend y con un peso de descarga de 143,6 MB.
+- Análisis de integridad en revisiones académicas: como señal complementaria en flujos de revisión por pares o trabajos de fin de máster, combinada con otras evidencias y siempre con revisión humana dada la tasa de falsos positivos documentada en la literatura sobre detectores.
+- Monitorización de soporte al cliente: clasificar tickets o correos entrantes para separar respuestas humanas de respuestas generadas automáticamente por asistentes, útil en auditorías de calidad de atención.
+- Investigación sobre detección de IA: servir como línea base reproducible (licencia MIT, pesos abiertos, ONNX incluido) para comparar con otros detectores en experimentos académicos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre `Test_data.csv` (7.973 muestras, hasta 1.302 palabras):
+Resultados de validación publicados por el autor sobre 3.451 muestras retenidas:
 
-| Clase | Precision | Recall | F1-Score | Soporte |
+| Metrica | Epoca 1 | Epoca 2 (mejor) |
+|---|---|---|
+| Train loss | 0,146388 | 0,073691 |
+| Validation loss | 0,127949 | 0,034331 |
+| Accuracy | 0,9751 | 0,9945 |
+| F1 | 0,9751 | 0,9945 |
+
+Desglose por clase en la época 2:
+
+| Clase | Precision | Recall | F1 | Soporte |
 |---|---|---|---|---|
-| Generado por IA (`0`) | 0,97 | 0,64 | 0,77 | 1.508 |
-| Escrito por humano (`1`) | 0,92 | 1,00 | 0,96 | 6.465 |
-| Exactitud global | — | — | 0,93 | 7.973 |
+| Human-Written (0) | 0,99 | 0,99 | 0,99 | 1.651 |
+| AI-Generated (1) | 0,99 | 0,99 | 0,99 | 1.800 |
+| Exactitud global | — | — | 0,9945 | 3.451 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con detectores alternativos.
+Prueba de cordura en texto real (probabilidad de etiqueta `AI-Generated`):
+
+| Conjunto | Resultado |
+|---|---|
+| ESL_HUMAN (2 pasajes) | 0,0 % en ambos; media 0,0 % |
+| ACADEMIC_AI_CHECK (2 pasajes) | 0,0 % en el pasaje corto con citas de censo; 99,7 %-100,0 % en prosa académica generada por IA |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el modelo es un clasificador y esas métricas no aplican.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,6 GB solo para pesos (149,6 millones de parametros); en fp16, unos 0,3 GB. Con overhead de activaciones y batch pequeno, cabe holgadamente en 1-2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); en entornos de servidor, T4, L4, A10G o A100 sobran para esta carga.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU.
-- Opciones de despliegue: Transformers con `pipeline("text-classification")`, ONNX Runtime (aprovechando la exportacion incluida), y servidores de inferencia compatibles con modelos de clasificacion como TGI. No aplica llama.cpp u Ollama, orientados a modelos generativos.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada. Por el tamano del modelo y la naturaleza de encoder, se espera un throughput alto en GPU y latencias de decenas de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,6 GB para los 149,6 M de parámetros; en fp16, unos 0,3 GB; el artefacto ONNX INT8 ocupa 143,6 MB en disco.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; A100, H100, L4, T4 y RTX 4090 no suponen ningún reto. El modelo también funciona en CPU con latencias de milisegundos por pasada de 1024 tokens.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3060, RTX 4060 y superiores; incluso en iGPU y CPU moderna la inferencia es viable.
+- Opciones de despliegue: `transformers` (PyTorch), ONNX Runtime, Transformers.js v3 en navegador (`dtype: "q8"`), y servidores de inferencia estándar como TGI o vLLM aunque no se documenta configuración específica para ellos.
+- Latencia y throughput: no se han publicado mediciones concretas en la información disponible; por el tamaño y la cuantización INT8, se espera un throughput alto en lote, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Turnitout/ai-vs-human-text-detector-modernbert | 149,6 M | 1.536 tokens | Deteccion IA vs humano (binaria) | MIT | Hugging Face, ONNX incluido |
-| answerdotai/ModernBERT-base | 149,6 M | 8.192 tokens | Encoder base (no clasificador de IA) | Apache 2.0 | Hugging Face |
-| Detectores basados en RoBERTa (familia del dataset de origen) | ~125 M | 512 tokens | Deteccion IA vs humano | MIT (dataset) | Hugging Face / GitHub |
+| Turnitout/ai-vs-human-text-detector-modernbert | 149,6 M | 1024 tokens | ModernBERT fine-tuned, clasificación binaria | MIT | Hugging Face, ONNX INT8, demo web |
+| Taab-cyber/AI-vs-Human-Text-Detector-RoBERTa | no disponible | no disponible (típicamente 512 en RoBERTa) | RoBERTa fine-tuned | MIT (según atribución del autor) | GitHub |
+| Detectores comerciales (Turnitin, GPTZero) | no disponible | variable | Propietario | Propietaria | SaaS |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto y licencia.
+La comparativa con alternativas abiertas de la misma categoría es limitada porque la información disponible no incluye sus especificaciones completas. Frente a los detectores basados en RoBERTa, la ventaja declarada es la ventana de 1024 tokens y la disponibilidad de un artefacto ONNX cuantizado para navegador. Frente a soluciones comerciales, la ventaja es la auditabilidad y la licencia MIT, aunque no hay comparación directa de rendimiento publicada.
 
 ## Limitaciones y advertencias
 
-- Recall bajo en la clase IA (0,64): el modelo deja pasar como humanos aproximadamente un 36% de los textos generados por IA. No debe usarse como unico criterio para sancionar o rechazar contenido.
-- Desequilibrio del conjunto de evaluacion: 6.465 muestras humanas frente a 1.508 de IA, lo que puede inflar la exactitud global (0,93) y ocultar el comportamiento real sobre texto sintetico.
-- Solo ingles: cualquier texto en otro idioma queda fuera del dominio declarado y los resultados no son fiables.
-- Riesgo de falsos positivos y negativos en generos no representados en el entrenamiento (texto tecnico, juridico, poetico, no nativo); no hay analisis de sesgo por dominio ni por variedad dialectal.
-- Sensible a la evolucion de los generadores: un detector entrenado con un conjunto fijo de modelos puede degradarse frente a modelos de lenguaje mas recientes o con parafraseo adversarial.
-- No es un modelo generativo: no admite tool calling, razonamiento multi-paso ni produccion de texto; su unica salida es la etiqueta y su puntuacion.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias; conviene validar el modelo sobre datos propios antes de integrarlo en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion independiente por parte de la comunidad.
+- Entrenado y etiquetado solo para inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
+- La exactitud del 0,9945 procede de un conjunto de validación construido con las mismas fuentes (RAID y MAGE) que el entrenamiento; el rendimiento en dominios fuera de distribución puede ser inferior.
+- Los detectores de IA en general presentan tasas de falsos positivos no triviales sobre escritura humana, especialmente en hablantes no nativos y textos muy editados; el autor reporta 0,0 % en dos pasajes ESL, pero la muestra es anecdótica.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza; no debe usarse como única evidencia en decisiones académicas o disciplinarias.
+- El texto generado por modelos nuevos o por humanizadores puede evadir la detección; el modelo se entrenó con LLM disponibles en el momento de la recopilación de RAID.
+- La licencia MIT permite uso comercial, pero la atribución a `answerdotai/ModernBERT-base` y a `Taab-cyber/AI-vs-Human-Text-Detector-RoBERTa` debe mantenerse según los términos de sus respectivas licencias.
+- El repositorio tiene 72 descargas y 0 likes en el momento de la consulta; es un modelo reciente y con poca validación externa independiente.
+- El contexto de 1024 tokens implica que documentos más largos deben trocearse, lo que puede diluir la señal y requerir agregación de puntuaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Turnitout/ai-vs-human-text-detector-modernbert
-- Demo web gratuita: https://huggingface.co/spaces/Turnitout/ai-vs-human-text-detector
-- Dataset y atribucion (GitHub): https://github.com/Taab-cyber/AI-vs-Human-Text-Detector-RoBERTa
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
+- Demo web del autor: https://huggingface.co/spaces/Turnitout/ai-vs-human-text-detector
+- Repositorio de referencia del detector RoBERTa: https://github.com/Taab-cyber/AI-vs-Human-Text-Detector-RoBERTa
+- Dataset RAID: https://huggingface.co/datasets/liamdugan/raid
+- Dataset MAGE: https://huggingface.co/datasets/yaful/MAGE
+- Transformers.js: https://github.com/huggingface/transformers.js
+- Sitio del autor (humanizador, no directamente relacionado con el detector): https://www.turnitout.org/

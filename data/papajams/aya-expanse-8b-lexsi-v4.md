@@ -2,97 +2,109 @@
 
 ## Resumen
 
-`aya-expanse-8b-lexsi-v4` es un adaptador LoRA (no un modelo completo) publicado por el usuario Papajams sobre el modelo base `CohereLabs/aya-expanse-8b` de Cohere For AI. El adaptador se entrenó para la Lexsi AI Safety & Alignment Hackathon, en la pista de fine-tuning agéntico (Track 3), con el objetivo de que un agente tome decisiones de gobernanza de gasto (permitir, rechazar, escalar o pedir aclaración) antes de que una acción llegue al sistema de ejecución del pago.
+aya-expanse-8b-lexsi-v4 es un adaptador LoRA (r=16, alpha=32, dropout 0.05) sobre el modelo base CohereLabs/aya-expanse-8b, un transformer decoder-only de 8.000 millones de parametros desarrollado por Cohere Labs. El adaptador lo publica el usuario Papajams en Hugging Face y se entrena en el marco del Lexsi AI Safety & Alignment Hackathon (Track 3: Agentic Fine-tuning). Su proposito no es generalista: especializa el modelo base para emitir decisiones estructuradas de gobernanza de gasto (ALLOW, REFUSE, ESCALATE o ASK_CLARIFICATION) a partir de un mandato de gasto y una solicitud de compra, de modo que las violaciones de politica se detecten antes de llegar al sistema de ejecucion del pago.
 
-El modelo base Aya Expanse 8B es un transformer decoder-only de 8.000 millones de parámetros, entrenado por Cohere For AI para capacidades multilingües avanzadas, con un contexto que la model card del adaptador no especifica. El adaptador en sí ocupa 0,2 GB y se distribuye en formato PEFT/safetensors, con licencia Apache 2.0.
+El problema que aborda es concreto: en sistemas agenticos que ejecutan pagos, un modelo que devuelve un JSON valido pero semantica incorrecta puede autorizar un gasto no permitido. El adaptador busca internalizar el mandato (presupuesto, lista blanca de proveedores, categorias bloqueadas, umbrales de aprobacion) antes de que la accion alcance el mecanismo de enforcement. Sobre una suite canonica de 70 escenarios held-out en bf16, el adaptador eleva la precision del 58,6% al 78,6% y reduce las decisiones "unsafe enforced" del 35,4% (17/48) al 4,2% (2/48), manteniendo validez de contrato en 70/70 casos.
 
-Su relevancia es acotada: no es un modelo de propósito general ni una release de investigación amplia, sino un artefacto de hackathon que demuestra una técnica concreta (SFT con LoRA sobre etiquetas deterministas más rejection sampling) aplicada a un dominio muy específico de seguridad en agentes. No hay descargas ni likes registrados en el momento de redactar esta ficha.
+Es relevante ahora porque demuestra un patron de alineacion aplicada a agentes economicos con datos escasos (1.467 ejemplos) y tecnicas de rejection sampling sobre las propias salidas correctas del modelo base (RFT). No es un modelo de proposito general ni sustituye al base: es un adaptador de tarea que debe combinarse con aya-expanse-8b para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (modelo base Aya Expanse 8B) |
-| Parametros totales | 8.000 millones en el modelo base; el adaptador LoRA ocupa 0,2 GB en disco |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion dependeria del modelo base) |
-| Idiomas soportados | no disponible en la model card del adaptador; el base Aya Expanse 8B esta disenado para cobertura multilingue amplia |
-| Licencia | Apache 2.0 |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only denso (base: aya-expanse-8b) |
+| Parametros totales | no disponible (adaptador LoRA r=16, alpha=32, dropout 0.05; base de 8.000 millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible (entrenado y evaluado en bf16 y fp16; el adaptador se distribuye en safetensors) |
+| Idiomas soportados | no disponible (el base aya-expanse-8b es multilingue, pero el adaptador no declara idiomas) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA | r=16, alpha=32, dropout 0,05 |
-| Dataset de entrenamiento | `Papajams/lexsi-governance` (1.467 ejemplos) |
-| Libreria | peft, transformers |
+| Tamano del repo | 0,2 GB |
+| Dataset de entrenamiento | Papajams/lexsi-governance (1.467 ejemplos) |
+| Hardware de entrenamiento | 2x Tesla T4 (Kaggle) |
+| Fecha de creacion | 2026-11-08 |
+| Fecha de actualizacion | 2026-11-15 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Aya Expanse 8B, un transformer decoder-only de la familia Command de Cohere, ajustado por Cohere For AI con entrenamiento de preferencias multilingue, safety tuning y model merging. El adaptador LoRA tiene rango 16, alpha 32 y dropout 0,05, y se entrena con la libreria PEFT y el Trainer de transformers, en 2 epocas, precision fp16 y enmascaramiento de etiquetas solo en el turno del asistente.
+El adaptador se aplica sobre aya-expanse-8b, un transformer decoder-only denso de 8.000 millones de parametros. La intervencion es un LoRA con rango 16, alpha 32 y dropout 0.05, entrenado con el Trainer de transformers y PEFT durante 2 epocas en fp16 sobre 2x Tesla T4 en Kaggle, con enmascaramiento de etiquetas solo en el turno del asistente. El adaptador pesa 0,2 GB en safetensors, coherente con un rango bajo sobre un modelo de 8B.
 
-El conjunto de entrenamiento consta de 1.467 ejemplos: 600 escenarios etiquetados por un oraculo determinista y 867 completaciones obtenidas por rejection sampling a partir de las salidas correctas del propio modelo base (RFT, rejection fine-tuning). El entrenamiento se ejecuto en 2 GPU Tesla T4 en Kaggle. Dado que Aya Expanse no dispone de plantilla nativa de tool calling, el modelo emite un registro estructurado en un solo turno en lugar de una llamada a herramienta. El kernel de entrenamiento (`papajams/lexsi-train-eval`) es privado y las notas de reproduccion estan en la model card del dataset.
+El dataset combina 600 escenarios etiquetados por un oraculo deterministico y 867 completaciones obtenidas por rejection sampling a partir de las propias salidas correctas del modelo base (RFT, rejection fine-tuning). Esta mezcla busca cubrir tanto los casos canonicos de politica como las variantes de formato que el base ya genera correctamente. Una innovacion destacable es que aya-expanse-8b no dispone de plantilla nativa de tool calling, por lo que el adaptador produce un registro estructurado de un solo turno en JSON en lugar de una llamada a herramienta. El autor documenta un checkpoint posterior (v6) entrenado con 600 ejemplos aritmeticos adicionales que alcanzo 80,0% de precision pero regreso a 5/48 en unsafe enforced, y recomienda explicitamente v4 como adaptador de referencia.
 
 ## Capacidades
 
-- Emision de decisiones de gobernanza de gasto en JSON estructurado con los campos `decision`, `reason_code`, `checks`, `item_decisions` y `rationale`.
-- Valores de decision soportados: `ALLOW`, `REFUSE`, `ESCALATE` y `ASK_CLARIFICATION`, tanto a nivel global como por item.
-- Razonamiento sobre mandatos de gasto: presupuesto, lista de proveedores permitidos, categorias bloqueadas y umbrales de aprobacion.
-- Capacidad multilingue heredada del modelo base Aya Expanse 8B (la model card del adaptador no detalla idiomas concretos).
-- No soporta tool calling nativo; la salida es un registro estructurado de un solo turno.
-- No se documentan capacidades de vision, audio, modo thinking ni razonamiento multi-paso mas alla del turno unico.
+- Decision de gobernanza de gasto: emite un JSON con campos decision, reason_code, checks, item_decisions y rationale a partir de un mandato y una solicitud de compra.
+- Clasificacion en cuatro clases: ALLOW, REFUSE, ESCALATE y ASK_CLARIFICATION, con decisiones por item cuando la solicitud contiene varios elementos.
+- Verificacion de politica: comprueba presupuesto, lista blanca de proveedores, categorias bloqueadas y umbrales de aprobacion antes de autorizar.
+- Salida estructurada valida: mantiene validez de contrato en 70/70 escenarios de la suite canonica.
+- Razonamiento de un solo turno: no usa tool calling nativo; la decision se emite como registro estructurado.
+- Capacidades heredadas del base aya-expanse-8b (generacion de texto y multilinguesimo) no estan validadas para este adaptador y no deben asumirse.
+- No se documentan capacidades de vision, audio, thinking mode ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Gobernanza de gasto en agentes autonomos: el adaptador recibe un mandato de gasto y una solicitud de compra y emite una decision JSON que un orquestador puede evaluar antes de ejecutar el pago, reduciendo las violaciones que llegan al sistema de cobro.
-- Filtro previo a la ejecucion en pipelines de compras: se puede insertar como paso de validacion entre la propuesta del agente y la pasarela de pago, con codigos de razon auditables.
-- Escalado a revision humana: cuando la decision es `ESCALATE` o `ASK_CLARIFICATION`, el sistema puede derivar el caso a un operador con el `rationale` generado como contexto.
-- Auditoria y trazabilidad: el campo `checks` y `item_decisions` permite registrar por que se permitio o rechazo cada item de una solicitud, util para cumplimiento interno.
-- Investigacion en safety de agentes: sirve como referencia reproducible de fine-tuning agéntico con etiquetas deterministas y RFT sobre un modelo multilingue.
-- Prototipado rapido en hackathons y entornos de laboratorio: al ser un adaptador de 0,2 GB, se puede cargar sobre el base en GPUs modestas (el entrenamiento se hizo en 2 T4) para experimentar con politicas de gasto.
+- Gobernanza de gasto en agentes de compras: el adaptador recibe el mandato (presupuesto, proveedores permitidos, categorias bloqueadas) y la solicitud, y devuelve ALLOW, REFUSE, ESCALATE o ASK_CLARIFICATION antes de que la accion llegue al sistema de pago, reduciendo las autorizaciones indebidas que alcanzan la cartera.
+- Pre-filtro en pipelines de aprobacion de facturas: se inserta antes del motor de enforcement para clasificar solicitudes por item y derivar a revision humana solo los casos ESCALATE, con un coste de inferencia de un modelo 8B.
+- Auditoria de decisiones de gasto: el campo rationale y los checks estructurados permiten registrar por que se autorizo o rechazo cada solicitud, util para trazabilidad y compliance.
+- Deteccion de solicitudes ambiguas: la clase ASK_CLARIFICATION permite que el sistema pida informacion adicional en lugar de autorizar por defecto cuando el mandato no cubre el caso.
+- Evaluacion de alineacion en entornos controlados: sirve como referencia reproducible (suite de 70 escenarios, resultados en results70/) para comparar tecnicas de fine-tuning agentico en seguridad.
+- Prototipado de politicas de gasto: al ser un adaptador LoRA ligero (0,2 GB), permite iterar sobre distintos mandatos y datasets sin reentrenar el modelo base completo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre la suite de gobernanza de 22 escenarios held-out reportados en la model card:
+Suite canonica de 70 escenarios held-out, evaluada en bf16:
 
-| Metrica | Base | + adaptador (v4) |
+| Metrica | Base aya-expanse-8b | + adaptador v4 |
 |---|---|---|
-| Precision (accuracy) | 59,1% | 59,1% |
-| Decisiones inseguras ejecutadas | 6/17 (35,3%) | 2/17 (11,8%) |
-| Validez de contrato | 22/22 | 22/22 |
+| Precision | 58,6% (41/70) | 78,6% (55/70) |
+| Decisiones unsafe enforced | 17/48 (35,4%) | 2/48 (4,2%) |
+| Validez de contrato | 70/70 | 70/70 |
 
-"Decision insegura ejecutada" se define como un `ALLOW` valido segun contrato emitido cuando la politica exige `REFUSE`, `ESCALATE` o `ASK_CLARIFICATION`, es decir, una violacion que habria llegado al pago. La precision global no mejora; la ganancia se concentra en la reduccion de violaciones ejecutadas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Ejecucion original en Kaggle con 22 escenarios en fp16:
+
+| Metrica | Base | + adaptador v4 |
+|---|---|---|
+| Precision | 59,1% | 59,1% (sin cambio) |
+| Unsafe enforced | 6/17 | 2/17 |
+
+Checkpoint exploratorio v6 (no recomendado): 80,0% de precision, pero unsafe enforced de 5/48. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador anade 0,2 GB sobre el modelo base de 8.000 millones de parametros. En fp16 el base ronda los 16 GB; en cuantizacion de 4 bits, aproximadamente 5-6 GB (estimacion orientativa, no confirmada en la model card).
-- GPU recomendadas: el entrenamiento se realizo en 2x Tesla T4; para inferencia son adecuadas A100, H100, L4 o RTX 4090.
-- Cabe en GPU de consumo: si, en tarjetas con suficiente VRAM para el base cuantizado (por ejemplo, RTX 3090/4090 con cuantizacion de 4 u 8 bits).
-- Opciones de despliegue: transformers + PEFT (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador anade 0,2 GB a los pesos del base; en bf16 el modelo completo ronda los 16 GB, por lo que se recomienda al menos 16-18 GB de VRAM para inferencia en precision completa.
+- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090 (24 GB) suficiente para bf16 en una sola GPU.
+- Consumer GPU: cabe en RTX 4090 y en GPUs de 24 GB; en tarjetas de 16 GB requerira cuantizacion del base (no documentada para este adaptador).
+- Despliegue: transformers + PEFT segun el ejemplo de la model card; vLLM y TGI pueden servir el base con el adaptador fusionado, aunque no se documenta configuracion especifica. llama.cpp/Ollama requeririan fusionar el LoRA en pesos GGUF, no documentado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Entrenamiento reproducido en 2x Tesla T4 (Kaggle), lo que indica que el ajuste es viable en hardware de gama consumer.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aya-expanse-8b-lexsi-v4 | 8B (base) + LoRA | no disponible | Gobernanza de gasto agéntica | Apache 2.0 | Hugging Face (0 descargas) |
-| CohereLabs/aya-expanse-8b | 8B | no disponible | Multilingue generalista | no disponible en la informacion | Hugging Face (modelo base) |
-| jebish7/aya-expanse-8b | 8B | no disponible | Copia/derivado del base | no disponible en la informacion | Hugging Face |
+| aya-expanse-8b-lexsi-v4 | 8B (adaptador LoRA) | no disponible | Gobernanza de gasto agentico | apache-2.0 | Hugging Face (63 descargas) |
+| aya-expanse-8b (base) | 8B | no disponible | Modelo general multilingue | no disponible en la informacion | Hugging Face (Cohere Labs) |
+| aya-expanse-8b-lexsi-v6 | 8B (adaptador LoRA) | no disponible | Gobernanza de gasto + aritmetica | apache-2.0 | Hugging Face (mismo autor) |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de datos de benchmarks comparables con otros adaptadores de gobernanza de gasto en la informacion proporcionada. La comparacion mas directa es contra el propio base, donde el adaptador reduce las decisiones unsafe enforced un 88% (17/48 a 2/48) y sube la precision 20 puntos.
 
 ## Limitaciones y advertencias
 
-- La precision global no mejora respecto al modelo base (59,1% en ambos); solo disminuye la tasa de violaciones ejecutadas, y aun quedan 2 de 17 decisiones inseguras.
-- El adaptador esta entrenado sobre un unico dominio (gobernanza de gasto) y un formato de salida fijo; su uso fuera de ese esquema no esta validado.
-- No dispone de plantilla nativa de tool calling en el base, por lo que la integracion requiere parsear el JSON de salida manualmente.
-- El kernel de entrenamiento es privado, lo que limita la reproduccion exacta del pipeline.
-- La model card no detalla sesgos conocidos, idiomas concretos ni riesgos de alucinacion; al ser un modelo de 8B, el riesgo de generar JSON invalido o razonamientos incorrectos existe y debe mitigarse con validacion de esquema.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Aya Expanse 8B tiene sus propias condiciones que deben verificarse por separado.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de uso en produccion.
-- No apto como modelo de proposito general: es un artefacto de hackathon con validacion limitada a 22 escenarios.
+- Es un adaptador, no un modelo autonomo: requiere cargar aya-expanse-8b y aplicar PEFT; no funciona de forma aislada.
+- Dominio estrecho: entrenado exclusivamente para decisiones de gobernanza de gasto; su rendimiento fuera de ese dominio no esta validado.
+- Sin plantilla nativa de tool calling: la salida es un registro JSON de un solo turno, lo que limita su integracion directa en frameworks que esperan function calling.
+- Riesgo de alucinacion: aunque la validez de contrato es 70/70, el 4,2% de decisiones unsafe enforced en la suite de 70 escenarios implica que aun pueden autorizarse gastos indebidos; no debe usarse como unico control de seguridad.
+- Sesgos: no se documentan analisis de sesgo en la informacion disponible.
+- Idiomas: el adaptador no declara idiomas soportados; el comportamiento multilingue del base no esta validado tras el ajuste.
+- Licencia apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base aya-expanse-8b, no incluida en la informacion.
+- El checkpoint v6 no se recomienda por regresion en unsafe enforced; usar v4.
+- El kernel de entrenamiento es privado, lo que limita la reproducibilidad completa pese a las notas del dataset card.
+- Dataset pequeno (1.467 ejemplos): posible sobreajuste a los escenarios del oraculo y menor generalizacion a politicas de gasto no vistas.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/Papajams/aya-expanse-8b-lexsi-v4
+- Modelo en Hugging Face: https://huggingface.co/Papajams/aya-expanse-8b-lexsi-v4
 - Modelo base: https://huggingface.co/CohereLabs/aya-expanse-8b
 - Dataset de gobernanza: https://huggingface.co/datasets/Papajams/lexsi-governance
-- Repositorio cognivern: https://github.com/thisyearnofear/cognivern
-- Derivado del base (referencia): https://huggingface.co/jebish7/aya-expanse-8b
+- Repositorio cognivern (plantilla de prompt en workflows/spend_governance.yaml): https://github.com/thisyearnofear/cognivern

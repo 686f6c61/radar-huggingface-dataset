@@ -5,7 +5,7 @@
   "author": "kalia-lm",
   "url": "https://huggingface.co/kalia-lm/kalia-v031",
   "created_at": "2026-11-01T09:30:29.000Z",
-  "updated_at": "2026-11-01T09:38:02.000Z",
+  "updated_at": "2026-12-06T14:05:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -56,12 +56,7 @@
     {
       "title": "Kalia Nature | Produits naturels pour cheveux texturés",
       "url": "https://kalianature.com/",
-      "snippet": "Kalia Nature, c’est 10 ans d’expertise à transmettre l’art de prendre soin de ses cheveux, en mettant à l’honneur le savoir-faire …"
-    },
-    {
-      "title": "Kalia - Salle de bains, cuisine, robinetterie, design unique",
-      "url": "https://www.kaliastyle.com/",
-      "snippet": "Salle de bains, douches et robinets de cuisine, Kalia est une référence dans l'industrie de la plomberie avec ses produits de qualité …"
+      "snippet": "Les produits Kalia Nature sont une valeur sûre. Le gros plus, c'est que Kalia livre dans les DOM et facture la commande hors taxe …"
     },
     {
       "title": "Produits de soin pour cheveux texturés - Kalia Nature",
@@ -72,6 +67,11 @@
       "title": "Kalia Nature : soins cheveux bouclés | La Belle Boucle",
       "url": "https://labelleboucle.fr/collections/kalia-nature",
       "snippet": "Fondée par Sandrine Sophie, Kalia Nature est une marque française. Originaire de Martinique, la fondatrice s’inspire de recettes …"
+    },
+    {
+      "title": "Kalia",
+      "url": "https://www.agence-kalia.fr/",
+      "snippet": "Nov 16, 2026 · Suivre Suivre Agence Kalia© 2025 - Tous droits réservés - Mentions légales - Politique de confidentialité"
     },
     {
       "title": "Kalia Nature, Soins Capillaires Naturels pour Cheveux Texturés ...",

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-LiangZhirou-rvc-v2 es un modelo de conversión de voz (voice conversion) basado en la arquitectura RVC v2 (Retrieval-based Voice Conversion), entrenado con Applio y publicado por el usuario Richopera. Convierte una grabación vocal existente, ya sea habla o canto, en la voz del personaje Liang Zhirou (梁芷柔) del videojuego *Migrant*, interpretado en chino por la actriz de doblaje 酒儿. No es un modelo de texto a voz: requiere un audio de entrada con contenido vocal aislado y modifica su timbre.
+LiangZhirou-rvc-v2 es un modelo de conversión de voz (voice conversion, no text-to-speech) entrenado con la arquitectura RVC v2 a 40 kHz sobre pesos preentrenados oficiales, usando Applio como software de entrenamiento. Lo desarrolla el usuario Richopera y reproduce el timbre de Liang Zhirou (梁芷柔), personaje del videojuego *Migrant*, con la voz en chino de 酒儿. El modelo toma una grabación vocal existente (canto o habla) y transforma su timbre, manteniendo el contenido lingüístico y la interpretación original.
 
-El modelo emplea pesos preentrenados oficiales de RVC v2 a 40 kHz con vocoder HiFi-GAN, extracción de tono mediante RMVPE y características de contenido extraídas con ContentVec. El repositorio ocupa 2,2 GB e incluye 20 checkpoints (uno cada 10 épocas, de 10e a 200e) y dos índices de recuperación de características, uno completo de 1,04 GB y otro comprimido de 31,6 MB. Está pensado para *song covers* y doblaje de personaje en chino.
+El interés técnico reside en su especialización: aproximadamente el 2 % de los segmentos de entrenamiento provienen de la canción temática del juego, lo que según el autor mejora las notas sostenidas y las transiciones con vocal runs. El conjunto de entrenamiento total es de 110,9 minutos (1.820 archivos fuente, 3.493 segmentos tras el corte), con 200 épocas y 87.200 pasos a batch size 8. Emplea RMVPE para extracción de pitch y ContentVec para características de contenido.
 
-Su relevancia es acotada: se trata de un fine-tune de personaje, no de un modelo fundacional. Resulta útil para quien necesite una voz concreta en un pipeline de conversión vocal y trabaje con Applio, pero no aporta capacidades generales de generación ni de razonamiento. La licencia es personalizada (richopera-voice-model-license-v2.0) y conviene revisarla antes de cualquier uso comercial.
+El repositorio pesa 2,2 GB e incluye 20 checkpoints (uno cada 10 épocas) y dos índices de recuperación de características: uno completo de 1,04 GB (328.009 frames) y uno comprimido de 31,6 MB con 10.000 centroides. La licencia es propietaria (`richopera-voice-model-license-v2.0`), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
@@ -15,88 +15,90 @@ Su relevancia es acotada: se trata de un fine-tune de personaje, no de un modelo
 | Arquitectura | RVC v2, 40 kHz, vocoder HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio, no de texto) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (modelo audio-audio, no secuencial) |
+| Tipos de cuantizacion | no disponible (pesos .pth de ~55 MB por checkpoint) |
 | Idiomas soportados | chino (zh) |
-| Licencia | richopera-voice-model-license-v2.0 (etiquetada como "other") |
-| Formato de pesos | checkpoints `.pth` (20 archivos, ~55 MB cada uno) e índices `.index` (completo 1,04 GB, comprimido 31,6 MB) |
+| Licencia | richopera-voice-model-license-v2.0 (propietaria, etiquetada como "other") |
+| Formato de pesos | .pth (checkpoints) + .index (índices FAISS de recuperación de características) |
+| Extraccion de pitch | RMVPE |
+| Caracteristicas de contenido | ContentVec |
+| Frecuencia de muestreo | 40 kHz |
+| Entrenamiento | 200 epocas, 87.200 pasos, batch size 8 |
+| Datos de entrenamiento | 1.820 archivos, 110,9 minutos, 3.493 segmentos |
+| Fecha de entrenamiento | 19 de septiembre de 2026 |
+| Version | v1.0.0 |
+| Tamano del repositorio | 2,2 GB |
 
 ## Arquitectura y entrenamiento
 
-RVC v2 es una arquitectura de conversión de voz que separa el contenido lingüístico del timbre. Las características de contenido se extraen con ContentVec, el tono (F0) se estima con RMVPE y un decoder con vocoder HiFi-GAN a 40 kHz reconstruye la señal con el timbre objetivo. El modelo parte de los pesos preentrenados oficiales de RVC v2 y se ha afinado con la herramienta Applio.
+El modelo sigue la arquitectura RVC v2 (Retrieval-based Voice Conversion), que combina un extractor de características de contenido (ContentVec) con un codificador de pitch basado en RMVPE y un decoder con vocoder HiFi-GAN a 40 kHz. La conversión se apoya en un índice de recuperación de características que empareja los frames de entrada con vecinos del espacio de entrenamiento, lo que preserva el timbre objetivo. Se parte de los pesos preentrenados oficiales de RVC v2 y se hace fine-tuning con Applio.
 
-El entrenamiento se realizó durante 200 épocas (87.200 pasos, batch size 8) sobre 1.820 archivos fuente que suman 110,9 minutos y 3.493 segmentos tras el troceado. La mayor parte del material proviene de diálogos del personaje; aproximadamente el 2 % de los segmentos corresponden a la canción temática del juego, cantada por 酒儿, lo que según el autor mejora el sostenimiento de notas largas y la fluidez en pasajes con melismas. La fecha de entrenamiento indicada es el 19 de septiembre de 2026 y la versión es la v1.0.0. El tono mediano del audio de entrenamiento es de 247 Hz, con percentiles 10 y 90 de 185 Hz y 364 Hz respectivamente.
+El entrenamiento se realizó sobre 110,9 minutos de audio (1.820 archivos fuente) segmentados en 3.493 fragmentos, durante 200 épocas y 87.200 pasos con batch size 8. Cerca del 2 % de los segmentos proceden de la canción temática del juego, cantada por 酒儿, una decisión deliberada para mejorar el rendimiento en canto sostenido. El pitch mediano del audio de entrenamiento es de 247 Hz, con percentiles 10 y 90 de 185 Hz y 364 Hz medidos frame a frame con RMVPE. No se documenta uso de RLHF ni DPO, algo esperable en un modelo de conversión de voz.
 
 ## Capacidades
 
-- Conversión de voz de habla a la voz de Liang Zhirou en chino.
-- Conversión de canto (*singing voice conversion*), incluyendo notas sostenidas y vocal runs.
-- Cambio de timbre preservando el contenido lingüístico y la melodía del audio de entrada.
-- Ajuste de tono en semitonos para adaptar voces de distinta tesitura.
-- Selección entre 20 checkpoints para equilibrar fidelidad y naturalidad según la fuente.
-- Dos modos de índice de características: completo (mayor calidad) o comprimido (carga rápida, más artefactos).
-- No soporta *tool calling*, agentes, razonamiento multi-paso ni generación de texto.
-- No es texto a voz: no acepta texto como entrada.
+- Conversión de voz cantada y hablada: transforma el timbre de una grabación vocal existente al de Liang Zhirou.
+- Conversión sobre pista vocal aislada: recomendado para covers, con extracción previa del stem vocal mediante UVR o MSST.
+- Control de pitch por semitonos: permite ajustar el registro de la fuente para evitar notas apagadas o tensas.
+- Dos modos de índice: índice completo (mayor calidad) e índice comprimido (carga más rápida, más artefactos).
+- 20 checkpoints intermedios: permite elegir el punto de entrenamiento óptimo por canción (el autor sugiere comparar 200e y 150e).
+- Procesamiento de audio largo: opción de división de audio (Split Audio) para grabaciones extensas.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No es un modelo de texto a voz: no genera habla a partir de texto.
 
 ## Casos de uso
 
-- **Song covers de aficionado:** extraer el stem vocal con UVR o MSST, convertir con un checkpoint como 200e o 150e, ajustar el tono en semitonos y mezclar con la instrumentación. El modelo está entrenado parcialmente con canto, lo que ayuda en notas largas.
-- **Doblaje de personaje en proyectos derivados:** sustituir la voz de un actor por la de Liang Zhirou en mods o cortometrajes de fans, siempre que la licencia lo permita y se cuente con permiso del titular de los derechos.
-- **Prototipado de voces para narrativa interactiva:** generar variantes de diálogo de un personaje concreto para maquetas de videojuego antes de contratar doblaje final.
-- **Localización de contenido al chino con voz consistente:** aplicar una única identidad vocal a locuciones traducidas, manteniendo coherencia de personaje a lo largo de una serie de clips.
-- **Investigación en conversión vocal:** servir como caso de estudio de fine-tune RVC v2 con proporción reducida de canto en el dataset y evaluar el efecto en la calidad de notas sostenidas.
-- **Generación de material para comparativas de timbre:** usar los 20 checkpoints y los dos índices para estudiar el compromiso entre épocas, tamaño de índice y artefactos en transiciones.
-- **Creación de contenido para comunidades de fans:** producir clips de audio con la voz del personaje para vídeos o podcasts no comerciales, respetando los términos de la licencia.
+- Producción de song covers: se extrae el stem vocal de una canción con UVR o MSST, se pasa por el modelo con el checkpoint e índice adecuados y se ajusta el pitch en semitonos; el resultado es una versión con el timbre de Liang Zhirou manteniendo la interpretación original.
+- Doblaje amateur de contenido del juego *Migrant*: conversión de líneas de voz de un actor a la voz del personaje para proyectos de fan dub, usando el índice completo para máxima fidelidad.
+- Creación de contenido para redes: generación de versiones con timbre característico de fragmentos hablados o cantados, con el índice comprimido para previsualizaciones rápidas antes de renderizar en calidad final.
+- Prototipado de voces para mods: integración en pipelines de modding del juego para sustituir assets de audio por versiones convertidas, dado el formato .pth compatible con Applio.
+- Investigación en conversión de voz: banco de pruebas para comparar índice completo frente a comprimido y evaluar el efecto de pequeñas proporciones de canto en el dataset (2 % en este caso).
+- Experimentación con ajuste de pitch: el modelo sirve para estudiar cómo el desplazamiento en semitonos afecta a la naturalidad en distintos registros (el autor documenta ajustes de −4 a +9 semitonos según la canción).
+- Previsualización rápida en entornos con poca memoria: el índice comprimido de 31,6 MB permite iterar en máquinas modestas antes de pasar al índice completo de 1,04 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye ejemplos de audio comparativos (vocales aisladas y mezcla con acompañamiento) para cinco canciones, sin métricas objetivas como MOS, F0 RMSE ni similitud de hablante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; RVC v2 a 40 kHz suele operar en el rango de pocos GB, pero no hay cifras publicadas para este modelo concreto.
-- GPU recomendadas: no disponible. Al ser un modelo de conversión de voz de tamaño reducido (checkpoints de ~55 MB), es previsible que funcione en GPU de gama media, aunque no hay datos confirmados.
-- Cabe en GPU de consumo: no disponible con cifras verificadas; el índice completo de 1,04 GB condiciona el uso de memoria y almacenamiento.
-- Opciones de despliegue: Applio (WebUI oficial recomendada por el autor). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible de forma oficial; los checkpoints son pequeños (~55 MB cada uno), pero el índice completo de 1,04 GB debe cargarse en memoria, por lo que se recomienda al menos 4-8 GB de VRAM/RAM para el índice completo.
+- GPU recomendadas: no especificadas por el autor; Applio funciona en GPU NVIDIA con CUDA. Una RTX 3060 o superior es suficiente para inferencia; para entrenamiento se recomienda mayor VRAM.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 6 GB o más, especialmente usando el índice comprimido de 31,6 MB.
+- Opciones de despliegue: Applio (WebUI oficial), con los checkpoints en `logs/ZhirouPro/`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa 2,2 GB; para inferencia basta con los checkpoints deseados y uno de los índices.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano / contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tipo | Arquitectura | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| LiangZhirou-rvc-v2 | RVC v2, conversión de voz y canto | 20 checkpoints de ~55 MB; índice 1,04 GB / 31,6 MB | zh | richopera-voice-model-license-v2.0 | Hugging Face (Richopera) |
-| LiangZhirou-zh-gpt-sovits-v2proplus | GPT-SoVITS, texto a voz | no disponible | zh | no disponible | Hugging Face (Richopera) |
-| Applio (base) | Framework RVC | no disponible | multilingüe según dataset | no disponible | GitHub (IAHispano) |
+| LiangZhirou-rvc-v2 | Conversión de voz (canto y habla) | RVC v2, 40 kHz, HiFi-GAN | zh | Propietaria (richopera-voice-model-license-v2.0) | 20 checkpoints, índice completo y comprimido |
+| LiangZhirou-zh-gpt-sovits-v2proplus (mismo autor) | Texto a voz | GPT-SoVITS | zh | no disponible | Genera habla desde texto; complementario, no sustituto |
+| RVC v2 base (pesos oficiales) | Conversión de voz | RVC v2 | multilingüe | no disponible | Modelo general sin timbre específico; base de este fine-tuning |
 
-La comparación más directa es con el modelo GPT-SoVITS del mismo autor: aquel genera voz a partir de texto, mientras que este exige un audio de entrada. No se dispone de datos de benchmarks que permitan comparar calidad objetiva entre ambos.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo admite chino; no hay soporte multilingüe declarado.
-- Requiere audio vocal aislado y seco: usar una mezcla con acompañamiento degrada el resultado.
-- El índice comprimido puede introducir artefactos en vocal runs y transiciones; el completo exige más almacenamiento y memoria.
-- El checkpoint final (200e) no es necesariamente el mejor para toda canción; hay que comparar por oído.
-- Los desplazamientos extremos de tono degradan la calidad; el autor recomienda moverse en torno a ±1-2 semitonos respecto al valor probado.
-- Riesgo de alucinación no aplica en el sentido textual, pero sí de artefactos y sonidos espurios en la señal convertida.
-- Sesgos: la voz está limitada a un personaje y a una actriz concretos; puede reproducir características del material de entrenamiento (ruido, respiraciones, particularidades de dicción).
-- Licencia personalizada (richopera-voice-model-license-v2.0): es imprescindible leer `LICENSE.md` antes de cualquier uso comercial o redistribución.
-- Riesgo legal y ético por suplantación de voz y derechos del videojuego y de la actriz; se requiere consentimiento y cumplimiento normativo.
-- Creado y actualizado en noviembre de 2026 según los metadatos; sin descargas ni likes en el momento de la consulta, por lo que no hay validación comunitaria.
+- No es un modelo de texto a voz: requiere una grabación vocal de entrada; no genera habla desde texto.
+- Entrada recomendada: pista vocal aislada y seca; usar la mezcla con acompañamiento degrada el resultado.
+- El índice completo y el comprimido no deben cargarse simultáneamente.
+- El índice comprimido puede introducir más artefactos en vocal runs y transiciones.
+- El último checkpoint no es necesariamente el mejor; hay que comparar por canción.
+- Desplazamientos extremos de pitch degradan la calidad; el autor recomienda probar ±1-2 semitonos alrededor del valor inicial.
+- Idioma limitado al chino: no se documenta soporte para otras lenguas.
+- Riesgo de artefactos y alucinaciones vocales en pasajes difíciles, inherente a la conversión de voz.
+- Sesgos: al entrenarse sobre una única voz de personaje, reproduce sus características y no generaliza a otros timbres.
+- Licencia propietaria: el uso comercial está sujeto a los términos de `richopera-voice-model-license-v2.0`; es necesario revisar `LICENSE.md` antes de cualquier explotación comercial.
+- Posibles implicaciones de derechos sobre la voz del personaje y del videojuego *Migrant*; el autor no aclara la titularidad.
+- Modelo con muy baja adopción (59 descargas, 0 likes): poca validación externa y soporte limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Richopera/LiangZhirou-rvc-v2
 - Modelo GPT-SoVITS del mismo autor: https://huggingface.co/Richopera/LiangZhirou-zh-gpt-sovits-v2proplus
-- Applio (software de entrenamiento e inferencia): https://github.com/IAHispano/Applio
-- Página del videojuego *Migrant* en Steam: https://store.steampowered.com/app/1765350
-- Ejemplo de audio, voces aisladas (Тонкий снег, −2): https://img.imgbed.dev/file/1795179207688_thin_snow_zhirou_minus2_vocals.m4a
-- Ejemplo de audio, mezcla (Тонкий снег, −2): https://img.imgbed.dev/file/1795179206106_thin_snow_zhirou_minus2_mix.m4a
-- Ejemplo de audio, voces aisladas (Riding a White Horse, −3): https://img.imgbed.dev/file/1795179193926_riding_a_white_horse_zhirou_minus3_vocals.m4a
-- Ejemplo de audio, mezcla (Riding a White Horse, −3): https://img.imgbed.dev/file/1795179198577_riding_a_white_horse_zhirou_minus3_mix.m4a
-- Ejemplo de audio, voces aisladas (Mom's Cooking, +8): https://img.imgbed.dev/file/1795179199520_moms_cooking_zhirou_plus8_vocals.m4a
-- Ejemplo de audio, voces aisladas (Mom's Cooking, +9): https://img.imgbed.dev/file/1795179200739_moms_cooking_zhirou_plus9_vocals.m4a
-- Ejemplo de audio, mezcla (Mom's Cooking, +8 y +9): https://img.imgbed.dev/file/1795179198692_moms_cooking_zhirou_mix.m4a
-- Ejemplo de audio, voces aisladas (裂心, 0): https://img.imgbed.dev/file/1795179195142_lie_xin_zhirou_0_vocals.m4a
-- Ejemplo de audio, mezcla (裂心, 0): https://img.imgbed.dev/file/1795179062203_lie_xin_zhirou_0_mix.m4a
-- Ejemplo de audio, voces aisladas (她的梦, −2): https://img.imgbed.dev/file/1795179203851_ta_de_meng_zhirou_minus2_vocals.m4a
+- Modelo base Applio: https://huggingface.co/IAHispano/Applio
+- Repositorio Applio: https://github.com/IAHispano/Applio
+- Dataset de voz: https://huggingface.co/datasets/Richopera/LiangZhirou-voice
+- Página del juego *Migrant* en Steam: https://store.steampowered.com/app/1765350
+- DOI: https://doi.org/10.57967/hf/11767

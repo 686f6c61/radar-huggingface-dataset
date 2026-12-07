@@ -52,13 +52,13 @@
       "task": "Label-free swarm fusion under attack",
       "dataset": "RoboRACE-Bench Track A SO-101",
       "metric": "mean accuracy over all attack cells",
-      "value": 81.6
+      "value": 83.4
     },
     {
       "task": "Label-free swarm fusion under attack",
       "dataset": "RoboRACE-Bench Track A-Panda",
       "metric": "mean accuracy over all attack cells",
-      "value": 81.8
+      "value": 84.2
     }
   ],
   "sources": []

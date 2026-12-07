@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "wckwan/WebShop-Qwen3-8B-iStarRef-a01-nostd-s1000-mb256-ch028-t1stage",
+  "slug": "wckwan-webshop-qwen3-8b-istarref-a01-nostd-s1000-mb256-ch028-t1stage",
+  "author": "wckwan",
+  "url": "https://huggingface.co/wckwan/WebShop-Qwen3-8B-iStarRef-a01-nostd-s1000-mb256-ch028-t1stage",
+  "created_at": "2026-12-01T12:43:55.000Z",
+  "updated_at": "2026-12-07T05:36:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 16392939470,
+  "storage_human": "16.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

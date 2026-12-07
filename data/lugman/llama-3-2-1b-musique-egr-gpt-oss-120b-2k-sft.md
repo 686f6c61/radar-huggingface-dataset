@@ -2,92 +2,105 @@
 
 ## Resumen
 
-Llama-3.2-1B-MuSiQue-EGR-GPT-OSS-120B-2K-SFT es un ajuste fino (SFT) del modelo base unsloth/Llama-3.2-1B-Instruct, publicado por el usuario lugman en Hugging Face. Se trata de un modelo de generación de texto de pequeno tamano (1.235.814.400 parametros, aproximadamente 1,2 mil millones) derivado de la familia Llama 3.2 de Meta, distribuido bajo licencia Apache 2.0. El nombre sugiere un entrenamiento sobre un conjunto de datos denominado MuSiQue (multi-hop question answering) con contexto de 2K tokens, y una posible destilacion o generacion de datos a partir de un modelo mayor (GPT-OSS-120B), aunque la model card no documenta estos detalles.
+Llama-3.2-1B-MuSiQue-EGR-GPT-OSS-120B-2K-SFT es un ajuste fino de meta-llama/Llama-3.2-1B-Instruct publicado por el usuario lugman en Hugging Face. El modelo parte de la arquitectura Llama 3.2 de 1B parámetros y se entrena sobre 2.000 preguntas multi-salto (2 y 3 saltos) del conjunto MuSiQue, cuyas soluciones docentes fueron reescritas por gpt-oss-120b mediante una tecnica denominada Exemplar-Guided Rewriting (EGR). Esta tecnica reescribe cada solucion en el estilo de las respuestas propias del modelo estudiante, buscando alinear la distribucion del texto de entrenamiento con la del alumno.
 
-El modelo resuelve el problema de disponer de un modelo compacto y ajustado para tareas conversacionales y de razonamiento multi-salto, con un coste de inferencia muy bajo. Es relevante para entornos con recursos limitados (CPU, GPU de consumo, edge) donde un modelo de 1B parametros permite despliegue rapido sin infraestructura dedicada. Al estar basado en Llama 3.2 1B Instruct, hereda la arquitectura transformer decoder-only de Meta y su ventana de contexto original.
+El objetivo es mejorar el razonamiento multi-salto en un modelo pequeno de 1B parámetros, un escenario donde los modelos grandes suelen tener ventaja. El modelo tiene 1.235.814.400 parámetros reales segun los pesos en safetensors, un repositorio de 7,4 GB y licencia llama3.2. Esta pensado exclusivamente para ingles y para generacion de texto conversacional.
 
-La informacion publica disponible es muy escasa: la model card es practicamente un esqueleto generado por la plantilla de Unsloth, sin detalles sobre el dataset, hiperparametros, numero de tokens de entrenamiento ni evaluaciones. Cualquier dato no confirmado se marca como "no disponible" en esta ficha.
+La relevancia de esta ficha es doble: por un lado, documenta una tecnica de destilacion con reescritura guiada por ejemplos aplicada a un modelo muy pequeno; por otro, permite evaluar con datos concretos hasta donde llega un 1B ajustado para multi-hop frente a modelos mayores. El autor publica puntuaciones medias de tres ejecuciones en MuSiQue, MATH, IFEval, ARC-Challenge y MBPP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2), segun modelo base |
-| Parametros totales | 1.235.814.400 (1,2B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el modelo base Llama 3.2 1B soporta 131.072 tokens, pero el sufijo "2K" sugiere entrenamiento con contexto de 2.048 tokens |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors en bf16/fp16, admite cuantizacion posterior a GGUF, AWQ, GPTQ mediante herramientas externas |
+| Arquitectura | Transformer decoder-only (familia Llama 3.2) |
+| Parametros totales | 1.235.814.400 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.2 1B Instruct soporta 128K, pero no se confirma para este ajuste) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan versiones GGUF ni cuantizadas) |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) del checkpoint unsloth/Llama-3.2-1B-Instruct, que a su vez es una version optimizada del Llama-3.2-1B-Instruct de Meta. La arquitectura subyacente es un transformer decoder-only con atencion causal, normalizacion RMSNorm y activacion SwiGLU, tipica de la familia Llama 3. El entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, segun indica la model card, lo que implica el uso de tecnicas de entrenamiento eficiente en memoria (posiblemente LoRA o QLoRA, aunque no se especifica).
+El modelo es un ajuste fino supervisado (SFT) del checkpoint meta-llama/Llama-3.2-1B-Instruct, un transformer decoder-only de 1,23 mil millones de parámetros. El entrenamiento se realiza sobre 2.000 preguntas de MuSiQue con 2 y 3 saltos, un dataset de razonamiento multi-hop que exige encadenar evidencia de varios pasajes. Las soluciones docentes originales fueron reescritas por gpt-oss-120b con Exemplar-Guided Rewriting (EGR): cada solucion se reformula imitando el estilo de las respuestas que el propio modelo estudiante genera para la misma tarea. El dataset asociado es lugman/MuSiQue-Llama-3.2-1B-GPT-OSS-120B-Rewrites, configuracion `egr`.
 
-No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El nombre del modelo sugiere el uso del dataset MuSiQue (multi-hop question answering) y una posible generacion de datos sinteticos con un modelo GPT-OSS-120B, pero esto no esta confirmado en la informacion proporcionada. Tampoco se detalla si se realizo merge de adaptadores o entrenamiento completo. No hay innovaciones tecnicas documentadas mas alla del uso de Unsloth para acelerar el entrenamiento.
+El entrenamiento consta de tres epocas con semilla 3407. El repositorio incluye las ramas `epoch-1` y `epoch-2` con los pesos tras la primera y la segunda epoca, ademas de los pesos finales. No se documentan en la informacion disponible detalles sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO; la informacion indica unicamente SFT sobre las reescrituras EGR. La innovacion tecnica destacable es precisamente el EGR: alinear el estilo de las soluciones docentes con el del alumno para reducir la discrepancia distribucional entre el texto de entrenamiento y las respuestas que el modelo produce en inferencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Llama 3.2 1B Instruct.
-- Razonamiento multi-salto (multi-hop QA), presumiblemente reforzado por el ajuste sobre MuSiQue, aunque no hay evaluacion que lo confirme.
-- Respuesta a preguntas y seguimiento de instrucciones basicas.
-- Capacidad limitada de generacion de codigo y matematicas, propia de un modelo de 1B parametros.
-- Soporte de tool calling / function calling: no documentado en la model card; el modelo base Llama 3.2 1B Instruct lo soporta de forma limitada, pero no se confirma en este ajuste.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Multilingue: solo ingles declarado.
-- Modo thinking: no disponible.
-- Vision y audio: no soportados.
+- Generacion de texto conversacional en ingles, heredada del modelo base Instruct.
+- Razonamiento multi-hop: entrenado especificamente para responder preguntas que requieren combinar evidencia de 2 o 3 pasajes.
+- Respuesta a preguntas extractivas y de tipo F1/exact match sobre contextos de MuSiQue.
+- Razonamiento matematico basico (evaluado en MATH, con rendimiento bajo).
+- Generacion de codigo a nivel basico (evaluado en MBPP, con rendimiento bajo).
+- Seguimiento de instrucciones (evaluado en IFEval).
+- Conocimiento general y razonamiento cientifico (evaluado en ARC-Challenge).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no documentado como capacidad de agente; el multi-hop se limita al formato de entrenamiento.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Respuesta a preguntas multi-salto en ingles: el modelo puede encadenar informacion de varias fuentes para responder preguntas complejas, aprovechando el ajuste sobre MuSiQue; adecuado para prototipos de asistentes documentales.
-- Clasificacion y extraccion de informacion: con 1,2B parametros puede ejecutarse en CPU o GPU de consumo para tareas de etiquetado, resumen y extraccion de entidades en pipelines de bajo coste.
-- Chatbot de atencion al cliente en ingles: modelo ligero para conversaciones multi-turno con latencia baja en hardware modesto, aunque limitado a contextos cortos si el ajuste fue a 2K tokens.
-- Generacion de texto asistida en entornos edge: despliegue en dispositivos con poca VRAM (por ejemplo, Raspberry Pi o portatiles sin GPU dedicada) mediante llama.cpp u Ollama.
-- Filtrado y moderacion de contenido: modelo pequeno para clasificar o reescribir texto en tiempo real dentro de un pipeline de moderacion.
-- Prototipado rapido de aplicaciones LLM: su tamano permite iterar en local con tiempos de carga de segundos, util para pruebas de concepto antes de escalar a modelos mayores.
-- Generacion de datos sinteticos o aumentacion: puede usarse como modelo generador en pipelines de destilacion o aumentacion de datasets en ingles.
+- Investigacion sobre destilacion y reescritura guiada por ejemplos: el modelo sirve como caso de estudio reproducible (semilla 3407, dataset publico) para medir el efecto de EGR en un modelo de 1B frente a SFT convencional.
+- Responder preguntas multi-hop en ingles sobre un corpus cerrado: dado un conjunto de pasajes, el modelo encadena evidencia de 2 o 3 documentos para producir una respuesta corta, adecuado por su entrenamiento especifico en MuSiQue.
+- Evaluacion comparativa de modelos pequenos: util como linea base de 1B en benchmarks de razonamiento (MuSiQue, ARC-Challenge, IFEval) para contrastar con modelos mayores o con otras tecnicas de destilacion.
+- Prototipado de sistemas de QA con restricciones de hardware: al ser un 1B, se puede desplegar en GPU de consumo para experimentos de recuperacion aumentada (RAG) con contexto corto, aunque con calidad limitada.
+- Generacion de respuestas de estilo controlado: el EGR produce respuestas con un estilo alineado al del alumno, util en estudios de personalidad o formato de respuesta en modelos pequenos.
+- Filtrado y clasificacion de pares pregunta-respuesta: el modelo puede puntuar la plausibilidad de respuestas cortas en pipelines de anotacion, siempre con supervision humana.
+- Docencia y demostraciones: ejemplo didactico de ajuste fino de Llama 3.2 1B con transformers y publicacion de ramas por epoca.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Media de tres ejecuciones de evaluacion, en porcentaje, segun la model card:
+
+| Benchmark | Metrica | Puntuacion |
+|---|---|---|
+| MuSiQue | F1 | 44,7 |
+| MuSiQue | exact match | 36,1 |
+| MATH | accuracy | 5,5 |
+| IFEval | accuracy | 36,0 |
+| ARC-Challenge | accuracy | 35,8 |
+| MBPP | pass rate | 33,3 |
+
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 2,5 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa, no confirmada por el autor).
-- En cuantizacion de 8 bits: alrededor de 1,3 GB; en 4 bits: alrededor de 0,7-0,9 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16 (RTX 3050, RTX 4060, T4); para cuantizacion 4 bits basta con 2 GB.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1650 en adelante) e incluso en CPU.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp, Ollama, LM Studio (previa conversion a GGUF).
-- Latencia y throughput estimados: no disponibles; por tamano, se espera un throughput alto en GPU modernas, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 2,5 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica unos 4-6 GB.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,3-1,5 GB de pesos; en 4 bits, unos 0,7-1 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060, RTX 4060, RTX 4090); A100 y H100 no son necesarias pero funcionan.
+- Cabe en GPU de consumo: si, en RTX 3060/4060/4090 y en GPUs integradas con suficiente memoria compartida mediante llama.cpp.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible); llama.cpp, Ollama y vLLM no se confirman en la informacion, aunque al ser safetensors de Llama son convertibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Llama-3.2-1B-MuSiQue-EGR-GPT-OSS-120B-2K-SFT | 1,2B | no disponible (base: 131.072) | Apache 2.0 | Hugging Face (0 descargas) |
-| Llama-3.2-1B-Instruct (Meta) | 1,2B | 131.072 | Llama 3.2 Community License | Hugging Face, ampliamente usado |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 | Hugging Face, muy popular |
-| SmolLM2-1.7B-Instruct | 1,7B | 8.192 | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Llama-3.2-1B-MuSiQue-EGR-GPT-OSS-120B-2K-SFT | 1,23B | no disponible | llama3.2 | Hugging Face | Ajuste fino especifico en MuSiQue; 175 descargas |
+| meta-llama/Llama-3.2-1B-Instruct | 1,23B | 128K (segun model card del base) | llama3.2 | Hugging Face | Modelo base; sin ajuste multi-hop especifico |
+| Otros ajustes de Llama-3.2-1B en MuSiQue | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
-No hay datos de rendimiento comparativo disponibles para este ajuste concreto. Frente al modelo base Llama-3.2-1B-Instruct, la principal diferencia es el ajuste SFT sobre un dataset especifico (presumiblemente MuSiQue), pero sin evaluaciones publicadas no puede afirmarse una mejora medible.
+No se dispone de datos de rendimiento de los modelos alternativos en los mismos benchmarks dentro de la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Model card extremadamente escasa: no documenta dataset, hiperparametros, numero de tokens ni evaluaciones; dificil de auditar para uso en produccion.
-- Riesgo alto de alucinacion, inherente a modelos de 1B parametros y agravado por la falta de evaluaciones.
-- Sesgos desconocidos: no se ha documentado el dataset de ajuste ni su composicion, por lo que no puede evaluarse el sesgo introducido.
-- Solo ingles: no se declara soporte multilingue, por lo que su uso en castellano no esta garantizado.
-- Contexto efectivo posiblemente limitado a 2K tokens segun el nombre del modelo, aunque no confirmado; esto restringe conversaciones largas y documentos extensos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Llama 3.2 tiene su propia licencia de comunidad; conviene verificar la compatibilidad de ambas.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en comunidad ni validacion externa.
-- No recomendado para tareas que requieran razonamiento complejo, codigo en produccion o matematicas avanzadas sin validacion previa.
+- Entrenado exclusivamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- El ajuste se limita a 2.000 preguntas de MuSiQue con 2 y 3 saltos; puede sobreajustar al formato y estilo de ese dataset y degradar el rendimiento en tareas generales.
+- Riesgo de alucinacion: como todo modelo de 1B, tiende a inventar hechos cuando la evidencia no esta en el contexto; no debe usarse sin verificacion en produccion.
+- Rendimiento bajo en matematicas (5,5 en MATH) y codigo (33,3 en MBPP): no es adecuado para tareas cuantitativas o de programacion exigentes.
+- IFEval de 36,0 y ARC-Challenge de 35,8 indican un seguimiento de instrucciones y razonamiento cientifico limitados.
+- Licencia llama3.2: el uso comercial esta sujeto a los terminos de la licencia comunitaria de Llama 3.2, que incluyen restricciones y obligaciones de atribucion; revisar antes de desplegar.
+- No se documentan sesgos especificos, pero hereda los del modelo base y los del dataset MuSiQue.
+- El repositorio incluye ramas por epoca (`epoch-1`, `epoch-2`) ademas de los pesos finales; conviene fijar la revision concreta en produccion para reproducibilidad.
+- No hay informacion sobre cuantizaciones oficiales ni sobre soporte de tool calling; verificar antes de integrar en pipelines de agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-MuSiQue-EGR-GPT-OSS-120B-2K-SFT
-- Modelo base: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Unsloth: https://github.com/unslothai/unsloth
-- Hugging Face TRL: https://github.com/huggingface/trl
-- Dataset MuSiQue (referencia, no confirmado como dataset de entrenamiento): https://huggingface.co/datasets/dgslibisey/MuSiQue
+- Modelo en Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-MuSiQue-EGR-GPT-OSS-120B-2K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/MuSiQue-Llama-3.2-1B-GPT-OSS-120B-Rewrites
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
+- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
+- Dataset MuSiQue (referencia): https://huggingface.co/datasets/dgslibisey/MuSiQue

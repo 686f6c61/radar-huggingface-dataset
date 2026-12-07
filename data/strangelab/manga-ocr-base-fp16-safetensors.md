@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Manga OCR Base fp16 safetensors es una conversion a formato Safetensors y a almacenamiento en media precision (FP16) del modelo original Manga OCR Base de kha-white, un sistema de reconocimiento optico de caracteres especializado en texto japones presente en viñetas de manga. El modelo resuelve un problema muy concreto: la transcripcion automatica de globos de dialogo, onomatopeyas y texto auxiliar en paginas de manga, un dominio donde los OCR genericos fallan por la mezcla de tipografias, orientaciones verticales y furigana. La conversion la firma el usuario strangelab y mantiene intacta la licencia Apache 2.0 del modelo original.
+manga-ocr-base-fp16-safetensors es una conversión a media precisión (FP16) del modelo kha-white/manga-ocr-base, un sistema de reconocimiento óptico de caracteres (OCR) especializado en texto japonés presente en viñetas y bocadillos de manga. Lo publica el usuario strangelab (Strange Lab), que no entrena un modelo nuevo sino que reempaqueta los pesos originales en formato safetensors con almacenamiento de 16 bits, reduciendo el tamaño de descarga de 444,14 MB a 222,04 MB.
 
-Arquitectura vision-encoder-decoder con 111.005.952 parametros totales, orientada a la tarea image-to-text y entrenada exclusivamente para japones. La aportacion de esta variante no es funcional sino de empaquetado: reduce el peso de descarga de 444,14 MB a 222,04 MB almacenando los pesos en FP16, manteniendo el mismo comportamiento de reconocimiento que el original en las pruebas realizadas por el autor. Es relevante para quienes despliegan pipelines de traduccion o digitalizacion de manga (por ejemplo, con Mokuro) y necesitan reducir el espacio en disco y el ancho de banda de descarga sin cambiar el modelo subyacente.
+El modelo resuelve un problema muy concreto: extraer transcripciones de texto japonés a partir de recortes de imagen de páginas de manga, una tarea con tipografías verticales, furigana, caracteres manuscritos estilizados y ruido de tramado que los OCR genéricos manejan mal. Se integra directamente con las herramientas Manga OCR (librería Python) y Mokuro (visor de manga que detecta y lee páginas completas).
 
-El modelo se publico a finales de noviembre de 2026 y, a fecha de la informacion disponible, acumula 64 descargas y ningun like, lo que lo situa como una variante de nicho dentro del ecosistema de Manga OCR. No incorpora mejoras de precision ni de velocidad por si misma; de hecho, el autor documenta que en CPU Apple silicon el cargador puede promover los pesos a FP16 y ralentizar la inferencia frente a una copia configurada explicitamente en FP32.
+Con 111 millones de parámetros y una arquitectura vision-encoder-decoder, es un modelo ligero pensado para ejecutarse en CPU, incluso en Apple Silicon, sin necesidad de GPU. Su relevancia actual radica en que permite pipelines de digitalización y traducción de manga con un consumo de memoria y disco notablemente menor que el checkpoint original, manteniendo una calidad de transcripción prácticamente idéntica según los benchmarks aportados por el autor.
 
 ## Especificaciones tecnicas
 
@@ -16,85 +16,89 @@ El modelo se publico a finales de noviembre de 2026 y, a fecha de la informacion
 | Parametros totales | 111.005.952 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (almacenamiento de pesos); computo FP32 opcional via configuracion |
+| Tipos de cuantizacion | FP16 (almacenamiento); permite computo FP32 reconfigurando `dtype` en config.json |
 | Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion directa del checkpoint kha-white/manga-ocr-base, por lo que hereda su arquitectura vision-encoder-decoder: un codificador visual que procesa el recorte de imagen y un decodificador de texto que genera la transcripcion japonesa. Con 111 millones de parametros, es un modelo compacto disenado para ejecutarse en CPU y en hardware de consumo, no para competiciones de benchmarks generales. La unica modificacion respecto al original es el almacenamiento de los pesos en FP16, que reduce el tamano del repositorio a 0,2 GB.
+El modelo hereda la arquitectura del checkpoint original kha-white/manga-ocr-base: un encoder visual que procesa el recorte de imagen y un decoder de texto autorregresivo que genera la transcripción en japonés. Esta estructura vision-encoder-decoder es la habitual en tareas de image-to-text y permite alimentar directamente imágenes de bocadillos o paneles sin un pipeline OCR clásico de detección de líneas y reconocimiento por separado.
 
-Los detalles de entrenamiento (numero de tokens, composicion del dataset, si hubo ajuste por RLHF o DPO) corresponden al modelo original y no se reproducen en la model card de esta conversion; la model card remite explicitamente a la del modelo upstream para esa informacion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El autor si documenta un aspecto practico relevante: en sus pruebas con Transformers 5.23.0 sobre CPU Apple silicon, el cargador utilizo FP16, mientras que en pruebas anteriores en CPU los pesos se promovian a FP32; para forzar computo FP32 hay que editar el campo `dtype` del `config.json` a `float32` en una copia local.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si hubo etapas de RLHF o ajuste supervisado, más allá de lo que documente la model card del modelo base original. La contribución de Strange Lab se limita a la conversión de los pesos existentes a almacenamiento de media precisión y a su publicación en safetensors; no se ha realizado un reentrenamiento. El autor reporta que los pesos compactos mantienen la transcripción del modelo original en 112 de 112 recortes de un título y en 79 de 80 recortes de artistas distintos, con una reducción de un carácter de edición de referencia en el conjunto de prueba.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre recortes de imagen que contienen texto japones, incluyendo globos de dialogo, texto vertical y signos de puntuacion.
-- Transcripcion de texto manga con tipografias y estilos propios del medio, tarea para la que el modelo original fue especificamente entrenado.
-- Integracion con la libreria Manga OCR mediante `MangaOcr`, aceptando el identificador del repositorio como origen de pesos.
-- Integracion con Mokuro para el procesado de volumenes completos, usando el detector de Mokuro y este modelo como lector.
-- Salida image-to-text de una sola pasada; no se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues: el modelo esta etiquetado unicamente para japones.
-- No se documentan modos especiales como thinking mode, vision adicional, audio ni generacion de codigo.
+- Reconocimiento de texto japonés en recortes de imagen de manga (bocadillos, cartelas, onomatopeyas).
+- Transcripción de texto vertical y horizontal presente en páginas de cómic japonés.
+- Integración con Manga OCR para OCR de recortes individuales.
+- Integración con Mokuro para detección y lectura de páginas completas.
+- Ejecución en CPU con memoria moderada (aproximadamente 1,89 GiB en FP16 y 2,13 GiB en FP32 según el benchmark del autor).
+- Conversión a cómputo FP32 sobre los mismos pesos compactos para mejorar velocidad en CPU de Apple Silicon.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo puramente image-to-text.
+- No dispone de capacidades de visión general más allá del OCR de texto japonés.
 
 ## Casos de uso
 
-- Digitalizacion de volumenes de manga: Mokuro detecta las cajas de texto de cada pagina y este modelo las transcribe, permitiendo generar capas de texto seleccionable sobre la imagen original para lectura, busqueda o traduccion posterior.
-- Traduccion asistida de manga: el texto japones extraido por el modelo se envia a un traductor automatico, de modo que el OCR actua como primera etapa del pipeline; su especializacion en tipografia manga reduce errores frente a OCR genericos.
-- Creacion de corpus para investigacion en procesamiento de lenguaje japones: transcripcion masiva de obras para construir datasets de texto coloquial, onomatopeyas y registro informal que no aparecen en corpus formales.
-- Accesibilidad: generacion de texto alternativo y capas de lectura para lectores con discapacidad visual o para herramientas de texto a voz que lean el manga en japones.
-- Catalogacion y busqueda en bibliotecas digitales: indexar el contenido textual de una coleccion de manga para permitir busquedas por dialogo o personaje sin intervencion manual.
-- Despliegue en entornos con recursos limitados: al pesar 222 MB en FP16, el modelo cabe en portatiles y equipos sin GPU dedicada, lo que permite ejecutar el OCR en local sin enviar imagenes a servicios externos, algo relevante por derechos de autor y privacidad.
-- Procesado por lotes en CPU: el autor documenta el procesado del primer capitulo de 56 paginas de una obra en 227,0 segundos con FP16 y 81,2 segundos con FP32 en un M4, con un pico de memoria residente de 1,89 GiB y 2,13 GiB respectivamente.
+- Digitalización de mangas para archivo: procesar tomos completos con Mokuro para generar registros de página con las líneas reconocidas, usando los pesos compactos para reducir el espacio en disco del pipeline.
+- Traducción asistida de manga: extraer el texto japonés de cada bocadillo con Manga OCR y pasarlo a un traductor posterior, manteniendo el orden de lectura original.
+- Lectura de manga en dispositivos con recursos limitados: al ejecutarse en CPU con menos de 2 GiB de memoria pico, es adecuado para portátiles, mini-PC o entornos sin GPU.
+- Investigación en OCR de japonés: servir como línea base ligera para comparar técnicas de detección y reconocimiento sobre corpus de manga etiquetados.
+- Creación de visores o lectores interactivos: integrar la transcripción en aplicaciones que superpongan texto seleccionable o traducciones sobre las viñetas.
+- Automatización de bibliotecas personales: ejecutar lotes de volúmenes con `--no_cache` para regenerar reconocimientos cuando se actualice el modelo o el detector.
+- Pruebas de regresión de calidad OCR: usar el conjunto de benchmark del autor (recortes de varios artistas) para validar que cambios de infraestructura no degradan la transcripción.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estandar (MMLU, HumanEval, GSM8K), pero si una evaluacion cualitativa de equivalencia respecto al modelo original:
-
 | Prueba | Resultado |
 |---|---|
-| 112 recortes reales de texto y puntuacion de seis paginas de una obra | Transcripcion identica al modelo original |
-| 80 recortes confirmados por humanos de 80 artistas (JMangaBench Read) | Texto identico en 79 de 80 recortes; una diferencia con reduccion de un caracter en el recuento de edicion |
-| 50 referencias completas tras normalizacion del benchmark | Ambos modelos coinciden |
-| Volumen de 56 paginas (primer capitulo de *Give My Regards to Black Jack*), Mokuro 0.2.5, Manga OCR 0.1.16, Transformers 5.23.0, M4 CPU | 227,0 s con FP16 y 81,2 s con copia local en FP32; 677 lineas reconocidas identicas en ambos casos |
+| Recortes de un mismo título (112 recortes) | 112 de 112 coincidencias con el modelo original |
+| Recortes de 80 artistas distintos (JMangaBench Read) | 79 de 80 coincidencias; una edición de referencia menos |
+| Referencias completas tras normalización | 50 coincidencias en ambos modelos |
+| Tiempo en CPU Apple M4, capítulo de 56 páginas (FP16) | 227,0 s |
+| Tiempo en CPU Apple M4, capítulo de 56 páginas (FP32) | 81,2 s |
+| Memoria pico en FP16 | 1,89 GiB |
+| Memoria pico en FP32 | 2,13 GiB |
+| Líneas reconocidas en el capítulo de prueba | 677 (idénticas en FP16 y FP32) |
 
-No se han publicado resultados de benchmarks estandar adicionales en la informacion disponible.
+Los datos provienen del benchmark publicado por el autor en el repositorio del modelo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo de OCR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo es lo bastante pequeno para ejecutarse en CPU; en GPU, con 111 millones de parametros en FP16, la huella de pesos ronda los 0,22 GB, por lo que cualquier GPU con 2 GB o mas de memoria es suficiente.
-- GPU recomendadas: no se especifican en la model card; por tamano, funciona en cualquier GPU consumer moderna (RTX 3060 en adelante) y en GPUs de datacenter como A100 o H100 sin aprovechar su capacidad.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer con al menos 2 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: libreria `manga-ocr` (clase `MangaOcr`), Mokuro 0.2.5, y Transformers 5.23.0 como cargador subyacente. No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: en CPU Apple M4, 227,0 s para 56 paginas con FP16 y 81,2 s con FP32; pico de memoria residente de 1,89 GiB (FP16) y 2,13 GiB (FP32). No se proporcionan cifras de throughput en GPU.
+- VRAM: no requiere GPU; el modelo está pensado para CPU. En FP16 el pico de memoria residente medido es de 1,89 GiB y en FP32 de 2,13 GiB.
+- GPU recomendadas: no disponibles; cualquier GPU con al menos 2-3 GB de memoria podría ejecutarlo, pero el caso de uso documentado es CPU.
+- Cabe en cualquier GPU de consumo e incluso en sistemas sin GPU dedicada.
+- Opciones de despliegue: Manga OCR (librería Python), Mokuro (CLI), y transformers con pipeline image-to-text. No se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en un Apple M4, un capítulo de 56 páginas tarda 227,0 s en FP16 y 81,2 s en FP32, con los mismos resultados. El autor recomienda FP32 en CPU de Apple Silicon por ser más rápido con estos pesos compactos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| strangelab/manga-ocr-base-fp16-safetensors | 111.005.952 | no disponible | ja | Apache 2.0 | safetensors (FP16) | Hugging Face, 64 descargas |
-| kha-white/manga-ocr-base | 111.005.952 (mismo checkpoint) | no disponible | ja | Apache 2.0 | pesos originales (444,14 MB de descarga) | Hugging Face, modelo upstream de referencia |
-| OCR genericos multimodales (p. ej. modelos vision-language de proposito general) | no disponible | no disponible | multilingue | variable | variable | no disponible |
+| strangelab/manga-ocr-base-fp16-safetensors | 111 M | no disponible | ja | Apache 2.0 | safetensors (FP16) | Conversion compacta del original; 222,04 MB |
+| kha-white/manga-ocr-base | 111 M | no disponible | ja | Apache 2.0 | PyTorch (FP32) | Modelo original; 444,14 MB |
+| OCR genericos multilingues (p. ej. Tesseract, PaddleOCR) | variable | no aplica | multi | variable | variable | No especializados en tipografia de manga; rendimiento inferior en texto vertical y estilizado |
 
-La comparacion relevante es contra el modelo original: misma arquitectura, mismos parametros y mismo comportamiento en las pruebas documentadas, con la unica diferencia del almacenamiento en FP16 y la reduccion de tamano de descarga a la mitad. No se dispone de datos de benchmarks frente a otros sistemas de OCR en la informacion proporcionada.
+La comparación directa más relevante es con el checkpoint original de kha-white, del que este modelo es una conversión. Frente a OCR genéricos, la ventaja es la especialización en manga japonés; la desventaja es que no cubre otros idiomas ni tipos de documento.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente para japones; no debe esperarse un rendimiento util en otros idiomas.
-- Esta pensado para recortes de texto individuales; el autor advierte de que el comportamiento por defecto sobre recortes vacios sigue aplicandose, por lo que conviene usar el detector de Mokuro para paginas completas en lugar de pasar la pagina entera al modelo.
-- La evaluacion de equivalencia se realizo con cajas de texto proporcionadas, no con deteccion automatica, lo que limita la extrapolacion de los resultados a pipelines completos.
-- En CPU Apple silicon con Transformers 5.23.0 el cargador puede usar FP16 y ralentizar la inferencia (227,0 s frente a 81,2 s en FP32 en la prueba del autor); para produccion en CPU conviene forzar FP32 editando `config.json`.
-- No se documentan sesgos especificos, pero al ser un modelo entrenado sobre manga japones puede reflejar el registro coloquial, las onomatopeyas y las convenciones graficas del medio, con posibles errores en tipografias atipicas o texto muy estilizado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la prueba de JMangaBench muestra una discrepancia de un caracter en 80 recortes, lo que sugiere una tasa de error baja en ese conjunto, pero no es una garantia general.
-- Licencia Apache 2.0, que permite uso comercial y modificacion con atribucion; el autor recuerda que el credito del modelo corresponde a kha-white y a los contribuidores de Manga OCR.
-- El repositorio tiene muy poca traccion (64 descargas, 0 likes) y fue creado en noviembre de 2026, por lo que no hay historial de uso en produccion ni soporte de la comunidad.
+- Solo reconoce japonés; no soporta otros idiomas ni texto latino de forma fiable.
+- Es un modelo de OCR, no un modelo conversacional: no razona, no sigue instrucciones complejas ni soporta tool calling.
+- El comportamiento del modelo original ante recortes vacíos o sin texto se mantiene; puede producir salidas espurias en imágenes sin caracteres.
+- La calidad depende de que el detector previo (Mokuro) haya recortado correctamente los bocadillos; en recortes individuales hay que proporcionar el texto ya aislado.
+- Riesgo de errores en tipografías muy estilizadas, furigana pequeño, texto manuscrito o imágenes de baja resolución; el benchmark del autor muestra un caso de discrepancia en 80 recortes de artistas distintos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base original y de los datos de entrenamiento subyacentes.
+- El modelo se publicó con fechas de creación y actualización de finales de 2026 según los metadatos; verificar la vigencia y el mantenimiento del repositorio antes de usarlo en producción.
+- No se documentan sesgos específicos más allá de los inherentes al corpus de entrenamiento original, sobre el que no hay información detallada en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/manga-ocr-base-fp16-safetensors
-- Modelo original: https://huggingface.co/kha-white/manga-ocr-base
-- Revision concreta del modelo original citada en la model card: https://huggingface.co/kha-white/manga-ocr-base/tree/aa6573bd10b0d446cbf622e29c3e084914df9741
-- Benchmark JMangaBench Read: https://github.com/muscgab/JMangaBench_Read/tree/2b9162cf7ce398b829da0306b8c6d252d23f8061
-- Fuente del benchmark de rendimiento: https://www.densho810.com/free/
-- Libreria Manga OCR: se instala con `pip install manga-ocr` (no se proporciona URL directa en la informacion disponible)
-- Mokuro: se instala con `pip install mokuro` (no se proporciona URL directa en la informacion disponible)
+- Modelo en Hugging Face: https://huggingface.co/strangelab/manga-ocr-base-fp16-safetensors
+- Modelo base original: https://huggingface.co/kha-white/manga-ocr-base
+- Checkpoint upstream referenciado: https://huggingface.co/kha-white/manga-ocr-base/tree/aa6573bd10b0d446cbf622e29c3e084914df9741
+- Benchmark del autor: benchmark.json (en el repositorio del modelo)
+- JMangaBench Read: https://github.com/muscgab/JMangaBench_Read/tree/2b9162cf7ce398b829da0306b8c6d252d23f8061
+- Fuente del benchmark de páginas: https://www.densho810.com/free/
+- Librería Manga OCR: https://pypi.org/project/manga-ocr/
+- Mokuro: https://pypi.org/project/mokuro/

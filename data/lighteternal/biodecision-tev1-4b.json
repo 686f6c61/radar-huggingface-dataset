@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 13,
-  "downloads_30d": 50,
+  "downloads_30d": 56,
   "trending_score": 10,
   "parameters": 4659865088,
   "parameters_human": "4.66B",
@@ -148,31 +148,5 @@
       "value": 0.8328
     }
   ],
-  "sources": [
-    {
-      "title": "lighteternal/biodecision-tev1-4b · Hugging Face",
-      "url": "https://huggingface.co/lighteternal/biodecision-tev1-4b",
-      "snippet": "BioDecision-4B is a System-1 decision model for biomedicine, pharma and clinical trials. It reads a source, a question and a set of possible answers, and returns a calibrated probability for each answer in one forward pass."
-    },
-    {
-      "title": "Run Biodecision-tev1-4B API (Easy Deployment & Flat-Rate Pricing)",
-      "url": "https://featherless.ai/models/lighteternal/biodecision-tev1-4b",
-      "snippet": "BioDecision-4B by lighteternal is a 4.5 billion parameter System-1 decision model based on Qwen3.5-4B, specifically designed for biomedicine, pharma, and clinical trials. It processes a source, question, and predefined answers to return calibrated probabilities for each option in a single forward pass. This model excels at tasks like clinical-trial outcome forecasting, patient-trial matching ..."
-    },
-    {
-      "title": "biodecision-tev1-4b API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/lighteternal/biodecision-tev1-4b",
-      "snippet": "Deploy biodecision-tev1-4b with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    },
-    {
-      "title": "GitHub - togethercomputer/tev1: Open-weight, Jev-inspired decision ...",
-      "url": "https://github.com/togethercomputer/tev1",
-      "snippet": "We fine-tuned Qwen3.5-4B on Together AI to make decisions: give it context, a question, and 2-24 options, and it returns one answer letter. We&#x27;re calling it tev1-4B-experimental. This repo contains the data recipe, training example, and saved results so you can fine-tune your own decision model ..."
-    },
-    {
-      "title": "BioDecision-4B - a Hugging Face Space by lighteternal",
-      "url": "https://huggingface.co/spaces/lighteternal/biodecision-demo",
-      "snippet": "Fast, calibrated biomedical decisions in one pass"
-    }
-  ]
+  "sources": []
 }

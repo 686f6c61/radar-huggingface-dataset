@@ -2,102 +2,87 @@
 
 ## Resumen
 
-Gemma-4-31B-Heretic-RP-Vore-v1 es un ajuste fino de dominio del modelo Gemma 4 de 31B orientado a roleplay y escritura creativa para adultos, desarrollado por el usuario applesauce33. Se construye sobre `Ilya626/gemma-4-31B-it-SDFT-Heretic-RP`, una variante "herética" (sin censura) del Gemma 4 instructivo, y aplica un LoRA de rango 64 sobre las 410 capas lineales del modelo de lenguaje, fusionado a una fuerza de 0,70 en precision FP32 y exportado en BF16 nativo.
+Gemma-4-31B-Heretic-RP-Vore-v1 es un ajuste fino (finetune) del modelo `Ilya626/gemma-4-31B-it-SDFT-Heretic-RP`, a su vez derivado de la familia Gemma 4 de Google. Lo desarrolla el usuario independiente applesauce33 y está especializado en escritura creativa y roleplay de contenido adulto, concretamente en la temática vore dentro de la ficción. El objetivo declarado por el autor es cubrir un nicho que los modelos generalistas, incluso los frontier, no reproducen con la fidelidad de vocabulario, tropos y onomatopeyas que la comunidad de ese género espera.
 
-El modelo resuelve un problema muy concreto: la fluidez y el ritmo en transiciones fisicas y sensoriales dentro de narrativa de nicho (tematica vore y tropos fantasticos relacionados), donde el modelo base tiende a estancarse o entrar en bucles. Para ello se entreno con aproximadamente 56 millones de tokens de narrativa curada y puntuada automaticamente, preservando al mismo tiempo la continuidad multi-turno y el seguimiento de instrucciones del modelo base.
+El modelo parte de un transformer denso de aproximadamente 30.700 millones de parámetros (30,697.345.280 según los pesos en safetensors), con capacidades multimodales de imagen a texto según los tags de Hugging Face, y se distribuye en precisión BF16 nativa con un repositorio de 61,4 GB. La intervención del autor consiste en un LoRA de rango 64 aplicado sobre las 410 capas lineales del modelo de lenguaje y fusionado a fuerza 0,70 en FP32, lo que preserva las capacidades de roleplay e instrucciones del modelo base mientras añade fluidez en el dominio específico.
 
-Es relevante por dos motivos tecnicos: mantiene el modo de razonamiento nativo de Gemma 4 (envoltura de turno y canal de pensamiento) y anade un mecanismo de direccion por etiquetas (`Tags:`) presente en el 75% de las secuencias de entrenamiento. El resultado es un modelo de 30.697 millones de parametros, contexto de hasta 100k+ tokens segun el autor, licencia Apache 2.0 y solo idioma ingles.
+Es relevante ahora por dos motivos: por un lado, ilustra la práctica extendida de la comunidad de publicar variantes "abliterated" o "heretic" sin censura sobre modelos abiertos; por otro, documenta un flujo de trabajo reproducible de continued-pretraining con LoRA y merge selectivo para especializar un modelo grande en un dominio muy concreto sin destruir sus capacidades generales. La licencia declarada es Apache 2.0, aunque el contenido está marcado como no apto para todas las audiencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only multimodal (`Gemma4ForConditionalGeneration`, con `vision_config: null` en esta variante, uso solo texto) |
-| Parametros totales | 30.697.345.280 (~30,7B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 100k+ tokens segun el autor (entrenado con secuencias de 8.192 tokens empaquetadas) |
-| Tipos de cuantizacion | BF16 nativo; FP8 blockwise 128x128 dinamico; GGUF Q6_K |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer denso (familia Gemma 4), multimodal imagen-texto según tags |
+| Parametros totales | 30.697.345.280 (~30,7 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 100k+ tokens según la model card (contexto nativo de Gemma 4, no confirmado de forma independiente) |
+| Tipos de cuantizacion | BF16 nativo; FP8 (128×128 blockwise dynamic); GGUF Q6_K; el autor menciona posible Q4_K bajo demanda |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, ~61,4 GB); FP8 (~31,5 GB); GGUF (~25,5 GB) |
+| Formato de pesos | safetensors (BF16); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La base es un transformer decoder-only de Gemma 4 en configuracion `Gemma4ForConditionalGeneration` con la torre de vision desactivada (`vision_config: null`), por lo que funciona como modelo de texto puro. Sobre el se aplico un LoRA en BF16 de rango 64 y alpha 64 con dropout 0,05 sobre las 410 capas lineales del modelo de lenguaje (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`), lo que supone 489,7 millones de parametros entrenables (1,57% del total). El entrenamiento se hizo en precision completa bfloat16, sin cuantizacion de 4 bits, con kernel Liger Fused Linear Cross-Entropy y `final_logit_softcapping = 30.0`.
+El modelo es un transformer denso de la familia Gemma 4, con aproximadamente 30,7 mil millones de parámetros. Sobre el modelo base `Ilya626/gemma-4-31B-it-SDFT-Heretic-RP` el autor entrenó un LoRA de alto rango (`r=64`) que cubre las 410 capas lineales del modelo de lenguaje, y lo fusionó con acumulación en FP32 a fuerza 0,70 sobre los pesos nativos en BF16. El merge a 0,70 en lugar de 1,00 es una decisión deliberada para conservar la continuidad multi-turno, la voz de personaje y el cumplimiento de formato del modelo base, además de acelerar la inferencia al eliminar la sobrecarga de aplicar el adaptador en tiempo de ejecución.
 
-El corpus de partida fueron 54.631 historias raspadas (~292M tokens brutos), limpiadas con reparacion de mojibake (`ftfy`), eliminacion de boilerplate, filtrado heuristico, hashing exacto y deduplicacion aproximada por MinHash LSH, quedando 52.495 historias unicas. Cada una se puntuo con un LLM local sobre una rubrica continua de 1 a 9 (calidad de prosa, coherencia espacial/anatomica, ritmo, detalle sensorial). El subconjunto final de preentrenamiento continuado fueron 10.153 historias top, empaquetadas en 6.832 secuencias de 8.192 tokens (55.967.730 tokens exactos) mas 66 secuencias de validacion de 101 historias no vistas. Se entreno 1 epoca (427 pasos de optimizador, batch efectivo de 16 secuencias / 131.072 tokens por paso) con AdamW de 8 bits, learning rate 3,0e-5 con decaimiento coseno y warmup del 3%, en una sola RTX PRO 6000 Blackwell de 96 GB durante ~22,5 horas. La fusion se hizo en FP32 acumulado a fuerza 0,70 (`W_bf16 = bf16(fp32(W_base) + 0.70 * (fp32(B) @ fp32(A)))`), con `delta_l2_norm = 6.6779` y sin NaN ni Inf. La perdida de validacion bajo de forma monotona de 2,495 a 2,422, sin sobreajuste aparente.
-
-Las secuencias se envolvieron en el formato nativo de turno de Gemma 4 (`<bos><|turn>user...<turn|><|turn>model...<turn|>`) con mascara de perdida `-100` en el prefijo, de modo que el modelo solo aprende la prosa de la historia y el cierre de turno, conservando intacto el canal de razonamiento nativo (etiquetas think). El 75% de las secuencias incluia cabeceras `Tags: ...` de la comunidad, lo que permite direccionar escenas escribiendo una linea `Tags:` en la nota del autor, la ficha de personaje o el lorebook.
+El entrenamiento se realizó dentro del envoltorio nativo de turnos de Gemma 4 (`<|turn>`) con enmascaramiento de prefijo `-100`, de modo que se preserva el razonamiento nativo del modelo mediante etiquetas think y el canal de pensamiento (`<|channel>thought`). El 75% de las secuencias de entrenamiento se condicionaron con cabeceras `Tags: ...` de la comunidad, y el 25% restante se dejó sin etiquetas para que el condicionamiento por tags sea opcional. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO posteriores al ajuste supervisado.
 
 ## Capacidades
 
-- Generacion de texto narrativo y escritura creativa de ficcion, con enfasis en roleplay multi-turno y continuidad de personaje.
-- Razonamiento nativo de Gemma 4 conservado (canal de pensamiento con etiquetas think).
-- Seguimiento de instrucciones y cumplimiento de formato propios del modelo instructivo base.
-- Continuidad en contextos largos: el autor reporta funcionamiento estable hasta 100k+ tokens.
-- Direccion por etiquetas: una linea `Tags:` condiciona tono, tropos y foco de la escena.
-- Integracion con SillyTavern y flujos de roleplay asistido.
-- Capacidades multimodales: no disponibles en esta variante (torre de vision desactivada).
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no documentadas; el modelo esta orientado a generacion creativa.
-- Multilingue: solo ingles.
+- Generación de texto narrativo y escritura creativa de ficción, con especial énfasis en roleplay multi-turno.
+- Fluidez específica de dominio en secuencias físicas y anatómicas, arcos de digestión y descripciones sensoriales viscerales, corrigiendo los bucles y bloqueos del modelo base en esas transiciones.
+- Razonamiento nativo de Gemma 4 mediante etiquetas think y canal de pensamiento, preservado por el enmascaramiento de prefijo durante el entrenamiento.
+- Cumplimiento de formato e instrucciones de roleplay (formato SillyTavern), conservado gracias al merge parcial a 0,70.
+- Condicionamiento por tags: acepta cabeceras `Tags: ...` para dirigir el tono y el contenido, y funciona también sin ellas.
+- Capacidad multimodal imagen-texto según los tags de Hugging Face (pipeline declarado como text-generation).
+- Multilingüe limitado: el modelo está entrenado y declarado únicamente para inglés.
+- No rechaza contenido explícito ni temáticas extremas según el autor, lo que lo hace adecuado para ficción adulta sin restricciones de alineamiento.
 
 ## Casos de uso
 
-- Roleplay conversacional en SillyTavern: el modelo mantiene voz de personaje, formato y continuidad a lo largo de sesiones largas gracias a la ventana de contexto extendida y al entrenamiento sobre el envoltorio de turno nativo.
-- Escritura creativa de ficcion por capitulos: permite generar escenas largas con ritmo sostenido y sin los bucles que el modelo base produce en transiciones fisicas o sensoriales complejas.
-- Direccion de escenas mediante etiquetas: un usuario puede anteponer `Tags: ...` en la nota del autor o el lorebook para fijar el tono y los tropos sin reescribir el prompt completo, ya que el 75% del entrenamiento uso ese mecanismo.
-- Continuacion de narrativa interactiva con memoria larga: util en proyectos de ficcion serializada donde hay que recordar decenas de miles de tokens de trasfondo y relaciones entre personajes.
-- Generacion de variantes de escena para autores: sirve como borrador controlado en flujos de escritura asistida, con el modo de razonamiento nativo disponible para planificar antes de redactar.
-- Despliegue local privado: la version GGUF Q6_K (~25,5 GB) cabe en una RTX 5090 de 32 GB con contexto holgado, lo que permite ejecutar el modelo en estacion de trabajo sin enviar contenido sensible a la nube.
-- Servicio de inferencia de alta concurrencia: la version FP8 (~31,5 GB) con vLLM o SGLang ofrece, segun el autor, aproximadamente el doble de velocidad de decodificacion que BF16 con perdida casi nula, adecuada para servir a varios usuarios de roleplay.
+- Escritura de ficción adulta especializada: el modelo genera narrativa de género vore con vocabulario, tropos y onomatopeyas propias de la comunidad, algo que los modelos generalistas no reproducen con la misma fidelidad. Adecuado para autores que necesitan borradores con el registro correcto.
+- Roleplay multi-turno en SillyTavern: integrado mediante una instancia local o remota con vLLM, mantiene la voz del personaje y el formato a lo largo de conversaciones largas gracias a su contexto de 100k+ tokens y al merge parcial que preserva la continuidad.
+- Continuación de escenas complejas: donde el modelo base se bloqueaba o entraba en bucle en secuencias de digestión, esta variante progresa la narrativa y cierra la escena, lo que resulta útil para desatascar borradores largos.
+- Generación de descripciones sensoriales detalladas: el ajuste mejora la precisión posicional de miembros y la descripción visceral, aprovechable en narrativa de terror corporal o ficción especulativa.
+- Prototipado de personajes y tramas para proyectos creativos adultos: permite iterar rápidamente sobre arcos narrativos y diálogos sin las negativas de modelos alineados.
+- Despliegue en hardware de consumo: la variante GGUF Q6_K (~25,5 GB) permite inferencia local en una RTX 5090 de 32 GB con contexto holgado mediante llama.cpp, KoboldCpp, LM Studio u Ollama, útil para usuarios que no quieren depender de APIs.
+- Servicio de inferencia de baja latencia: la variante FP8 (~31,5 GB) en vLLM o SGLang sobre GPUs de 48-96 GB o dos RTX 5090 ofrece aproximadamente el doble de velocidad de decodificación que BF16 con pérdida casi nula, adecuada para servir a varios usuarios de SillyTavern.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo reporta la curva de perdida de validacion sobre el corpus de dominio:
-
-| Paso | Progreso | Tokens vistos | `eval_loss` en validacion |
-| :---: | :---: | :---: | :---: |
-| 85 | 20% | ~11,1M | 2,495 |
-| 170 | 40% | ~22,3M | 2,446 |
-| 255 | 60% | ~33,4M | 2,430 |
-| 340 | 80% | ~44,6M | 2,424 |
-| 427 (final) | 100% | 56,0M | 2,422 |
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (MMLU, HumanEval, GSM8K ni evaluaciones de roleplay) ni comparaciones numéricas con el modelo base más allá de observaciones cualitativas del autor sobre fluidez y progresión narrativa.
 
 ## Requisitos de hardware
 
-- BF16 completo: ~61,4 GB de pesos; requiere GPU de 80-192 GB (H100, H200, B200, RTX PRO 6000, o 4x RTX 5090).
-- FP8 blockwise: ~31,5 GB; encaja en GPUs de 48-96 GB o en 2x RTX 5090; el autor reporta ~2x mas rapido en decodificacion que BF16 con perdida casi nula.
-- GGUF Q6_K: ~25,5 GB; cabe en una RTX 5090 de 32 GB con contexto holgado.
-- GPU consumer: si, en RTX 5090 (32 GB) con la cuantizacion GGUF Q6_K; en GPUs de 24 GB habria que bajar a cuantizaciones menores no publicadas por el autor.
-- Opciones de despliegue: vLLM y SGLang (BF16 o FP8, recomendado para SillyTavern), llama.cpp, KoboldCpp, LM Studio y Ollama (GGUF).
-- Latencia y throughput: no se publican numeros absolutos; solo la comparacion relativa FP8 ~2x frente a BF16 en decodificacion.
+- VRAM estimada para inferencia: ~61,4 GB en BF16 (pesos completos); ~31,5 GB en FP8; ~25,5 GB en GGUF Q6_K.
+- GPU recomendadas: para BF16, RTX PRO 6000, H100, H200 o B200 con 80-192 GB, o cuatro RTX 5090; para FP8, GPUs de 48-96 GB o dos RTX 5090; para GGUF Q6_K, una única RTX 5090 de 32 GB.
+- Cabe en GPU de consumo: sí, en una RTX 5090 (32 GB) con la cuantización GGUF Q6_K y contexto razonable; el autor considera la 5090 el mejor equilibrio precio/calidad y no recomienda alquilar nada inferior.
+- Opciones de despliegue: vLLM y SGLang para BF16 y FP8; llama.cpp, KoboldCpp, LM Studio y Ollama para GGUF; el autor proporciona un comando de vLLM para conectar con SillyTavern.
+- Latencia y throughput: el autor indica que FP8 ofrece aproximadamente el doble de velocidad de decodificación que BF16 con pérdida casi nula; no se publican cifras absolutas de tokens por segundo ni latencias medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Gemma-4-31B-Heretic-RP-Vore-v1 | ~30,7B | 100k+ (segun autor) | Apache 2.0 | Roleplay NSFW de nicho, sin censura, con etiquetas | BF16, FP8, GGUF |
-| Ilya626/gemma-4-31B-it-SDFT-Heretic-RP (base) | ~30,7B | no disponible | Apache 2.0 | Roleplay sin censura generalista | safetensors |
-| Gemma 4 31B instructivo original | ~30,7B | no disponible | Gemma license | Asistente general con alineamiento | safetensors, GGUF de terceros |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+| Gemma-4-31B-Heretic-RP-Vore-v1 | ~30,7 B (denso) | 100k+ tokens (según model card) | Apache 2.0 | BF16, FP8, GGUF Q6_K | Especializado en vore y roleplay adulto; sin benchmarks publicados |
+| Ilya626/gemma-4-31B-it-SDFT-Heretic-RP (base) | ~30,7 B (denso) | No disponible | No disponible en la información | Hugging Face | Modelo base sin la especialización de nicho; el autor reporta bucles en secuencias de digestión |
+| DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored | ~27 B (según nombre) | No disponible | No disponible en la información | Hugging Face | Alternativa sin censura que el autor usa como base para una futura variante Qwen; según él, más rápida y con mejor rendimiento que los abliterated de Qwen3.8 |
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos (18+): el modelo esta entrenado sobre ficcion adulta explicita, incluida tematica vore; no es apto para uso general ni para menores.
-- Solo ingles: no hay soporte multilingue documentado.
-- Riesgo de alucinacion y de deriva narrativa fuera del dominio entrenado; el ajuste esta muy especializado y puede degradar el rendimiento en tareas generales de razonamiento o codigo.
-- Sesgos: el corpus procede de historias raspadas de la comunidad, sin documentacion sobre filtrado de sesgos; es probable que reproduzca sesgos de ese material.
-- Sin torre de vision: aunque el checkpoint declare `Gemma4ForConditionalGeneration`, la configuracion tiene `vision_config: null`, por lo que no procesa imagenes.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado sigue sujeto a las politicas de la plataforma de despliegue y a la legislacion aplicable sobre material adulto.
-- El modelo base es una variante "herética" sin censura; las salvaguardas del Gemma original estan ausentes, lo que exige controles propios en produccion.
-- No hay benchmarks estandar publicados, por lo que la calidad fuera del dominio de roleplay no esta medida.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Contenido 18+ NSFW: el modelo está entrenado en ficción adulta con temáticas extremas (vore y tropos relacionados) y marcado como no apto para todas las audiencias; no debe usarse en entornos sin control de edad.
+- Sesgos de dominio: el ajuste refuerza un nicho muy concreto, lo que puede degradar la calidad en otros géneros o tareas generales respecto al modelo base.
+- Riesgo de alucinación: como todo modelo generativo, puede inventar detalles; la model card no reporta evaluaciones de factualidad.
+- Pérdida de coherencia en contextos largos: el autor observa que el modelo olvida detalles ya establecidos, como que un personaje se ha quitado la ropa, al profundizar en el contexto.
+- Cumplimiento de instrucciones limitado: el propio autor advierte que no es bueno siguiendo instrucciones complejas de prompts y recomienda configuraciones simples de SillyTavern sin jailbreaks ni instrucciones de cadena de pensamiento elaboradas.
+- Idioma: solo inglés declarado; el rendimiento en castellano no está garantizado ni evaluado.
+- Licencia: Apache 2.0 permite uso comercial, pero el contenido generado y su idoneidad legal dependen de la jurisdicción y del uso concreto; el modelo base podría tener condiciones adicionales no reflejadas en la información disponible.
+- Sin benchmarks: no hay métricas objetivas que permitan comparar su calidad con alternativas, por lo que la evaluación depende de pruebas cualitativas del usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face (BF16): https://huggingface.co/applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1
-- Version FP8: https://huggingface.co/applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1-FP8
-- Version GGUF Q6_K: https://huggingface.co/applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1-GGUF
+- Variante FP8: https://huggingface.co/applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1-FP8
+- Variante GGUF Q6_K: https://huggingface.co/applesauce33/Gemma-4-31B-Heretic-RP-Vore-v1-GGUF
 - Modelo base: https://huggingface.co/Ilya626/gemma-4-31B-it-SDFT-Heretic-RP
+- Modelo Qwen de referencia para la futura variante: https://huggingface.co/DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-ULTRA-HERETIC-Uncensored

@@ -2,105 +2,110 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-SAGE-REXL3-2.86bpw es una cuantización de tipo EXL3/REXL3 del modelo `openbmb/MiniCPM5-15B-A2.5B`, un transformer de mezcla de expertos (MoE) disperso desarrollado por OpenBMB dentro de la familia MiniCPM5. El checkpoint original cuenta con 15.000 millones de parámetros totales y 2.500 millones activos por token, lo que lo posiciona como una opción orientada a agentes que se ejecutan en dispositivo (movil y PC). Esta versión concreta, publicada por el usuario vcruz305, comprime los pesos a 2,86 bits por peso mediante un método de cuantización de precisión mixta llamado SAGE, cuyo algoritmo no está publicado.
+MiniCPM5-15B-A2.5B-SAGE-REXL3-2.86bpw es una cuantización de tipo EXL3/REXL3 del modelo `openbmb/MiniCPM5-15B-A2.5B`, publicada por el usuario vcruz305. El modelo base es un transformer MoE disperso de la familia MiniCPM5, desarrollado por OpenBMB (ModelBest), pensado para agentes que se ejecutan en dispositivo (movil y PC). La cuantización reduce los pesos a 2,86 bits por peso mediante un metodo propietario llamado SAGE, no publicado, y empaqueta todo el modelo en un unico shard de 5,58 GiB.
 
-El resultado es un paquete de un único shard de 5,99 GB (5,58 GiB) que cabe en GPUs de consumo desde 8 GB de VRAM, manteniendo la ventana de contexto nativa de 524.288 tokens (512K) del modelo original. La cuantización reporta una concordancia top-1 del 92,87% y una divergencia KL media de 0,0341 frente al checkpoint fuente, lo que la sitúa como una alternativa de bajo coste de memoria para despliegue local.
+La relevancia de este artefacto es practica: permite ejecutar un MoE de 15.000 millones de parametros totales (2.500 millones activos) con 512K tokens de contexto nativo en GPUs de consumo de 8 a 16 GB, algo imposible con los pesos en BF16. El modelo base esta disenado para cargas de agente y codigo, y esta disponible bajo licencia Apache 2.0.
 
-Su relevancia actual radica en la combinación de contexto extremadamente largo, arquitectura MoE eficiente en cómputo y un footprint reducido que permite ejecutar un modelo de 15B en hardware modesto mediante la librería exllamav3, con soporte opcional de decodificación especulativa a través de un draft pack complementario.
+Conviene subrayar que la model card reproduce la informacion del checkpoint original, y que las metricas de calidad reportadas por el autor de la cuantizacion miden fidelidad respecto al modelo fuente, no rendimiento absoluto. La cuantizacion introduce una perdida medible pero acotada: 92,87 % de acuerdo top-1 y divergencia KL media de 0,0341.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniCPM5MoEForCausalLM (MoE disperso, 28 capas: 1 densa + 27 sparse, 160 expertos enrutados top-16 + 1 experto compartido, gated GQA) |
-| Parametros totales | 15.000 millones (modelo base); 2.994.190.560 tensores en safetensors del repo cuantizado |
-| Parametros activos | 2.500 millones (2,5B) por token |
+| Arquitectura | `MiniCPM5MoEForCausalLM` (MoE disperso, 28 capas: 1 densa + 27 sparse; 160 expertos enrutados top-16 + 1 experto compartido; GQA con puertas) |
+| Parametros totales | 15,0B (modelo base); 2.994.190.560 parametros en el safetensors de la cuantizacion |
+| Parametros activos | 2,5B |
 | Longitud de contexto | 524.288 tokens (512K nativo) |
-| Tipos de cuantizacion | EXL3 / REXL3 a 2,86 bits por peso (metodo SAGE, no publicado); draft pack complementario a 4,12 bpw y 3,17 bpw |
+| Tipos de cuantizacion | EXL3/REXL3 a 2,86 bpw (metodo SAGE, propietario); draft especulativo DSpark a 4,12 bpw y 3,17 bpw |
 | Idiomas soportados | Ingles, chino, multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3, un unico shard `model-00001-of-00001.safetensors`), cargable con exllamav3 |
+| Formato de pesos | safetensors con cuantizacion EXL3 (`quant_method: "exl3"`), un unico shard |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE de 28 capas con una capa densa inicial y 27 capas sparse. Cada capa sparse enruta tokens hacia 160 expertos con seleccion top-16, mas un experto compartido siempre activo, y emplea atención de tipo gated GQA. Esta configuración permite que, pese a tener 15B parámetros totales, solo se activen 2,5B por token, reduciendo el coste computacional de la inferencia. El modelo base incorpora entrenamiento nativo de prefetch-routing (construido sobre LES 1.0), que mejora la precisión de predicción de expertos en aproximadamente un 11% de media, lo que facilita la carga eficiente de expertos en memoria durante la decodificación en dispositivo.
+El modelo base es un transformer de mezcla de expertos con 28 capas: una capa densa inicial y 27 capas sparse con 160 expertos enrutados (top-16 por token) mas un experto compartido. Usa atencion GQA con puertas (gated GQA) y esta implementado en la clase `MiniCPM5MoEForCausalLM`. El contexto nativo es de 512K tokens. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion no esta disponible en el material proporcionado.
 
-Los detalles concretos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no se especifican en la información disponible. La cuantización SAGE aplicada en este checkpoint modifica únicamente la precisión numérica de los tensores de pesos; los pesos, tokenizador, plantilla de chat y definiciones de arquitectura provienen íntegramente del release de OpenBMB. Los tensores EXL3 utilizan distintos valores de `K` por tensor, y los kernels leen ese valor directamente del trellis en tiempo de carga, lo que permite precisiones mixtas dentro del mismo paquete.
+La cuantizacion aplica el metodo SAGE, descrito por el autor como un esquema de precision mixta para EXL3 cuyo funcionamiento no se ha publicado. Los tensores usan distintos valores de `K` de EXL3 y los kernels leen ese parametro desde cada tensor en el momento de la carga. El paquete incluye ademas un draft especulativo DSpark (5 capas) que habilita decodificacion especulativa; el autor reporta un acuerdo top-1 del 92,87 % y una KLD media de 0,0341 frente al checkpoint fuente, medidos con logits en float64 y vocabulario completo. La receta de servicio esta pensada para TabbyAPI sobre una RTX 4090 o una DGX Spark.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general.
-- Capacidades de agente de trabajo y de agente de programación, compatible con arneses como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
-- Razonamiento multi-paso orientado a tareas de agente en local.
-- Soporte multilingüe (inglés, chino y otros idiomas).
-- Inferencia en dispositivo (móvil y PC) con datos privados que permanecen en el propio dispositivo.
-- Contexto largo de hasta 512K tokens para conversaciones y documentos extensos.
-- Decodificación especulativa opcional mediante el draft pack DSpark complementario.
-- No se dispone de información sobre soporte explícito de tool calling, visión o audio en los datos proporcionados.
+- Generacion de texto conversacional y de proposito general.
+- Capacidades de agente de trabajo y de agente de codigo, segun la model card del modelo base.
+- Compatibilidad con arneses de agente como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
+- Ejecucion local en dispositivo (moviles y PC) con datos privados sin salir del equipo.
+- Contexto largo de hasta 512K tokens, adecuado para documentos extensos y sesiones multi-turno prolongadas.
+- Soporte multilingue con enfasis en ingles y chino.
+- Decodificacion especulativa mediante el draft DSpark opcional, que acelera la generacion.
+- No se documentan en el material disponible capacidades de vision, audio ni un modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Agentes de programación en local: el modelo está diseñado para integrarse en arneses de código (Codex, Claude Code) y ejecutar tareas de edición y generación de código sin enviar datos a la nube, gracias a sus 2,5B parámetros activos y su footprint de 5,58 GiB.
-- Asistentes personales en dispositivo: con 30 tokens/s en un iPhone 18 Pro Max usando unos 3 GB de memoria (modelo base), permite desplegar asistentes conversacionales que mantienen la privacidad del usuario.
-- Análisis de documentos largos: la ventana de 512K tokens permite procesar libros completos, expedientes o bases de código extensas en una sola pasada, con un coste de caché KV Q4 de 8.064 B/token.
-- Atención al cliente automatizada: conversaciones multi-turno con contexto largo y capacidad multilingüe, desplegables en una GPU de 16 GB con contexto completo.
-- Procesamiento por lotes en GPU de consumo: con 8 GB de VRAM se puede ejecutar el modelo con aproximadamente 110K tokens de contexto (sin draft), adecuado para tareas de resumen y extracción en máquinas modestas.
-- Investigación y evaluación de cuantizaciones: sirve como caso de estudio de cuantización de precisión mixta a 2,86 bpw con métricas de fidelidad reportadas (top-1 agreement y KLD), útil para comparar métodos de compresión.
-- Prototipado de agentes con decodificación especulativa: el draft pack DSpark permite acelerar la generación en entornos con VRAM suficiente (12 GB o más) manteniendo contexto completo.
+- Agente de codigo local: el modelo puede integrarse en arneses tipo Claude Code o Codex para tareas de edicion y refactorizacion sobre el repositorio del usuario, manteniendo el codigo en la maquina gracias a su ejecucion on-device.
+- Asistente de escritorio con contexto largo: con 512K tokens de ventana se puede cargar documentacion tecnica extensa o un historial de conversacion muy largo sin truncar, algo util en estaciones de trabajo con 16 GB de VRAM.
+- Despliegue en portatil con GPU de 8 GB: la cuantizacion de 5,58 GiB permite servir el modelo en GPUs consumer pequenas con contexto de unos 110K tokens sin draft especulativo, habilitando asistentes locales sin conexion.
+- Servicio de atencion al cliente multilingue: el soporte de ingles, chino y otros idiomas permite atender usuarios en varios idiomas con un unico modelo y contexto suficiente para el historial de cada caso.
+- Procesamiento de documentos largos: analisis y resumen de contratos, informes o bases de codigo que superan los 100K tokens, aprovechando la ventana de 512K en GPUs de 16 GB o mas.
+- Prototipado e investigacion de cuantizacion: util como referencia para estudiar el impacto de EXL3 a 2,86 bpw en un MoE, comparando la fidelidad reportada (92,87 % top-1, KLD 0,0341) con otras precisiones.
+- Inferencia de alto rendimiento en una sola GPU: con decodificacion especulativa DSpark y TabbyAPI sobre una RTX 4090 se puede montar un endpoint de generacion para equipos pequenos sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card únicamente reporta métricas de fidelidad de la cuantización frente al checkpoint fuente:
+La model card no incluye resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) del modelo base. Solo se reportan metricas de fidelidad de la cuantizacion frente al checkpoint fuente:
 
 | Metrica | Valor |
-|---|---|
-| Top-1 Agreement (greedy, logits float64, vocabulario completo) | 92,87% |
-| Mean KLD frente a `openbmb/MiniCPM5-15B-A2.5B` | 0,0341 |
+|---|---:|
+| Acuerdo top-1 (greedy) | 92,87 % |
+| KLD media (forward KL) | 0,0341 |
+| Bits por peso | 2,86 |
+| Huella en dispositivo | 5.987.393.812 B (5,58 GiB / 5,99 GB) |
 
-La model card del modelo base afirma que es "el LLM con mejor rendimiento por debajo de 20B", pero el texto disponible está truncado y no incluye cifras concretas de benchmarks.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 5,58 GiB (5,99 GB) residentes en dispositivo, en un único shard.
-- Caché KV Q4 paginada: 8.064 B/token en las 28 capas; 9.504 B/token si se empareja con el draft especulativo de 5 capas (+0,30 GiB de pesos del draft). Se suman unos 1,5 GiB de scratch en tiempo de ejecución.
-- GPU de 8 GB: contexto máximo estimado de ~110K tokens sin draft y ~60K con draft; no cabe el contexto completo de 512K (requeriría ~11,3–12,4 GiB).
-- GPU de 12 GB: contexto completo de 262K con draft o hasta ~512K sin draft; 512K completo requiere ~11,3 GiB sin draft y ~12,4 GiB con draft.
-- GPU de 16 GB: contexto completo de 512K tanto sin draft como con draft.
-- GPU de 24 GB o más (y 1x DGX Spark): contexto completo de 512K con caché KV en Q4 (~11,3–12,4 GiB), Q8 (~15,1–16,8 GiB) o BF16 (~21,1–24,1 GiB).
-- Cabe en GPUs de consumo desde 8 GB de VRAM.
-- Despliegue: librería exllamav3 (carga mediante `Model.from_directory`, `Config.from_model`, `Cache` y `Tokenizer`). No se mencionan otras opciones como vLLM, llama.cpp, Ollama o TGI para este formato EXL3.
-- Latencia y throughput: en el modelo base se reportan 52 tokens/s en un iPhone 18 Pro Max sin restricciones de memoria y 30 tokens/s con unos 3 GB de uso. No se aportan cifras de throughput para esta cuantización en GPU.
+- VRAM de pesos: 5,58 GiB en dispositivo, en un unico shard.
+- Cache KV Q4 paginada: 8.064 B/token en las 28 capas; 9.504 B/token si se anade el draft especulativo de 5 capas (+0,30 GiB de pesos del draft).
+- Scratch de runtime: aproximadamente 1,5 GiB adicionales.
+- GPU de 8 GB: contexto maximo estimado de unos 110K tokens sin draft y unos 60K con draft; no cabe el contexto completo de 512K (requeriria 11,3-12,4 GiB).
+- GPU de 12 GB: contexto completo de 262K con draft y hasta 512K sin draft; el contexto completo con Q4 KV ocupa unos 11,3-12,4 GiB.
+- GPU de 16 GB: contexto completo de 512K tanto con como sin draft.
+- GPU de 24 GB o mas (incluida una DGX Spark): 512K con KV en Q4, Q8 o BF16; el uso total estimado va de 11,3-12,4 GiB (Q4) a 21,1-24,1 GiB (BF16).
+- GPUs recomendadas: RTX 4090, DGX Spark; el autor cita explicitamente estas dos para la receta de TabbyAPI.
+- Opciones de despliegue: ExLlamaV3 (fork del autor en el commit `105936553aaa3d108fe144a3d4eea1e3286bb775`, que registra `MiniCPM5MoEForCausalLM`) y TabbyAPI. No se mencionan vLLM, llama.cpp ni Ollama para este formato EXL3.
+- Latencia y throughput: no se proporcionan cifras de throughput para esta cuantizacion; la model card del modelo base cita 52 tokens/s en decodificacion sobre un iPhone 18 Pro Max, dato que corresponde al checkpoint original.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Como referencia estructural, el propio modelo base `openbmb/MiniCPM5-15B-A2.5B` (sin cuantizar) es la alternativa directa: misma arquitectura, mismo contexto de 512K y misma licencia Apache 2.0, pero con pesos en mayor precisión y mayor footprint de memoria. La model card menciona comparaciones con modelos de la familia Qwen por debajo de 20B, pero el texto está truncado y no incluye cifras verificables.
+| Modelo | Parametros | Contexto | Formato / precision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (SAGE REXL3 2,86 bpw) | 15,0B totales / 2,5B activos | 512K | EXL3 2,86 bpw, 5,58 GiB | Apache 2.0 | Hugging Face, requiere fork de ExLlamaV3 |
+| openbmb/MiniCPM5-15B-A2.5B | 15,0B totales / 2,5B activos | 512K | BF16 (pesos originales) | Apache 2.0 | Hugging Face, demo online |
+| Draft DSpark SAGE REXL3 | 5 capas (draft) | n/a | EXL3 4,12 / 3,17 bpw | Apache 2.0 | Hugging Face, companion del paquete |
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-SAGE-REXL3-2.86bpw (esta ficha) | 15B / 2,5B | 512K | Apache 2.0 | safetensors EXL3 (2,86 bpw) |
-| openbmb/MiniCPM5-15B-A2.5B (base) | 15B / 2,5B | 512K | Apache 2.0 | safetensors (precisión original) |
-| Alternativas de menos de 20B | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks para comparar el rendimiento frente a otras alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El método de cuantización SAGE no está publicado, lo que dificulta la reproducibilidad y la auditoría del proceso de compresión.
-- La cuantización introduce degradación numérica: la concordancia top-1 es del 92,87%, por lo que aproximadamente un 7% de las predicciones greedy difieren del modelo fuente.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
-- El texto de la model card del modelo base está truncado, por lo que no se pueden verificar afirmaciones de rendimiento ni detalles de entrenamiento.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación específico ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
-- El formato EXL3 requiere la librería exllamav3; no es directamente compatible con otros runners sin conversión.
-- El contexto completo de 512K no cabe en GPUs de 8 GB y requiere al menos 12–16 GB según se use o no el draft especulativo.
-- El soporte de idiomas se limita principalmente a inglés y chino, con cobertura multilingüe no detallada.
+- El metodo de cuantizacion SAGE es propietario y no esta publicado; no es posible auditar su comportamiento ni reproducir la receta.
+- La perdida de fidelidad frente al modelo fuente es medible: 7,13 % de desacuerdo top-1 y KLD media de 0,0341. En tareas sensibles puede degradar la calidad respecto al checkpoint original.
+- El formato EXL3 requiere un fork especifico de ExLlamaV3; no es compatible con vLLM, llama.cpp, Ollama ni TGI de serie, lo que limita las opciones de despliegue.
+- El contexto completo de 512K no cabe en GPUs de 8 GB y exige al menos 16 GB para usarse con comodidad.
+- Los idiomas documentados son ingles, chino y multilingue generico; no hay garantias explicitas de calidad en castellano.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan medidas especificas de mitigacion en la informacion disponible.
+- No se detallan sesgos conocidos ni la composicion del dataset de entrenamiento, por lo que no es posible evaluar sesgos de forma rigurosa.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben consultarse en su model card original.
+- El autor de la cuantizacion es un particular; no hay garantia de mantenimiento ni soporte a largo plazo.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantización: https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-SAGE-REXL3-2.86bpw
+- Cuantizacion en Hugging Face: https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-SAGE-REXL3-2.86bpw
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Draft pack especulativo DSpark: https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3
-- Informe técnico MiniCPM (arXiv 2506.07900): https://arxiv.org/pdf/2506.07900
-- Referencia arXiv 2602.09003: https://arxiv.org/abs/2602.09003
-- Repositorio GitHub de OpenBMB MiniCPM: https://github.com/OpenBMB/MiniCPM
+- Draft especulativo DSpark: https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3
+- Receta de servicio TabbyAPI: https://github.com/vcruz305/MiniCPM5-15B-SAGE-EXL3-recipe
+- Fork de ExLlamaV3: https://github.com/vcruz305/exllamav3
+- MiniCPM Tech Report: https://arxiv.org/pdf/2506.07900
 - Wiki de MiniCPM (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
+- Repositorio GitHub de OpenBMB: https://github.com/OpenBMB/MiniCPM
 - UltraData: https://openbmb.cn/ultradata/
 - Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
-- Model card en chino del modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/main/README-cn.md
+- Model card en chino: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/main/README-cn.md

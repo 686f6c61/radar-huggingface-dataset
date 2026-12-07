@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NEW: How to Use AI on Vinted (Sept 2026) | Vendy Studio",
-      "url": "https://www.vendystudio.com/blog/how-to-use-ai-on-vinted",
-      "snippet": "The AI toggle, Vinted&#x27;s stance, green light / red flag: how to use AI on Vinted in September 2026 to sell faster without getting caught out."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?library...",
-      "snippet": "Explore machine learning models."
-    },
-    {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "WhatAIModel - Find the Right AI Model & Tool in Seconds",
-      "url": "https://whataimodel.com/",
-      "snippet": "Stop guessing and quickly discover the perfect AI model or tool for any task. WhatAIModel.com is your go-to hub for smart filtering, side-by-side comparisons, practical tips, and insights into the world of AI, designed for creators, developers, and enthusiasts."
-    },
-    {
-      "title": "AI Emoji Finder",
-      "url": "https://aiemojifinder.com/",
-      "snippet": "Find the perfect emoji for any situation using AI"
-    }
-  ]
+  "sources": []
 }

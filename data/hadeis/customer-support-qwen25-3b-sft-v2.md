@@ -2,87 +2,87 @@
 
 ## Resumen
 
-`hadeis/customer-support-qwen25-3b-sft-v2` es un ajuste fino por supervisión (SFT) del modelo `unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit`, que a su vez es una versión cuantizada a 4 bits del Qwen2.5-3B-Instruct de Alibaba. El autor, identificado en Hugging Face como `hadeis`, lo ha entrenado con la librería TRL sobre la variante optimizada de Unsloth, orientándolo por nombre y propósito a tareas de atención al cliente. El repositorio se creó el 26 de noviembre de 2026 y ocupa 0,4 GB, lo que es coherente con pesos en safetensors de un modelo de 3.000 millones de parámetros cuantizado.
+hadeis/customer-support-qwen25-3b-sft-v2 es un ajuste fino (SFT) del modelo Qwen2.5-3B-Instruct, desarrollado por el usuario hadeis y publicado en Hugging Face. El modelo parte de la versión cuantizada en 4 bits de Unsloth (unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit) y se ha entrenado con Unsloth y la librería TRL de Hugging Face, según indica la model card. Su nombre sugiere una especialización en atención al cliente, aunque la model card no documenta el conjunto de datos ni el procedimiento de entrenamiento.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5, con 3.000 millones de parámetros y una ventana de contexto nativa de 32.768 tokens (ampliable a 131.072 en la familia Qwen2.5, aunque el ajuste concreto no documenta esta extensión). Su relevancia radica en ser un ejemplo típico de especialización vertical de un modelo pequeño para un dominio concreto: atención al cliente, donde prima el coste de inferencia bajo y el despliegue en hardware modesto frente a capacidades generalistas.
+Se trata de un transformer decoder-only de la familia Qwen2 con 3.085.938.688 parámetros totales (aproximadamente 3,09 mil millones), pesos en safetensors y licencia Apache 2.0. El repositorio ocupa 8,4 GB y acumula 63 descargas y 0 likes en el momento de la consulta. Es relevante como ejemplo de ajuste fino ligero sobre un modelo pequeño e instructivo, pero la documentación publicada es mínima y no permite verificar su calidad ni su comportamiento real.
 
-La información publicada es muy escasa: la model card no incluye detalles del dataset de entrenamiento, hiperparámetros, métricas de evaluación ni licencia efectiva (el campo `licence` aparece como `license`, sin valor). Tampoco se declaran idiomas soportados ni pipeline. Todo lo que se detalla a continuación se deriva de la model card, de los metadatos del repositorio y de las características conocidas del modelo base Qwen2.5-3B-Instruct.
+La información disponible es escasa: no hay datos sobre el dataset de entrenamiento, hiperparámetros, evaluación ni idiomas soportados más allá de la etiqueta "en" de la model card. Por tanto, esta ficha distingue explícitamente entre lo que se conoce del modelo base Qwen2.5-3B-Instruct y lo que el autor documenta del ajuste fino.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct) |
-| Parametros totales | 3.000 millones (aproximado, segun el modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no documentada en el ajuste; el modelo base Qwen2.5-3B-Instruct soporta 32.768 tokens nativos |
-| Tipos de cuantizacion | El checkpoint base de entrenamiento estaba en bnb-4bit; los pesos publicados estan en safetensors (precision no especificada) |
-| Idiomas soportados | no disponibles en la model card; el modelo base Qwen2.5 es multilingue (chino, ingles, espanol, frances, portugues, aleman, entre otros) |
-| Licencia | no disponible (el campo `licence` aparece como `license`, sin valor) |
+| Arquitectura | Transformer decoder-only (familia Qwen2) |
+| Parámetros totales | 3.085.938.688 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (el modelo base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens, según la documentación oficial de Qwen) |
+| Tipos de cuantización | no disponible en la model card; el modelo base de partida está en bnb-4bit |
+| Idiomas soportados | inglés (etiqueta "en" de la model card); el modelo base Qwen2.5 soporta multilingüismo, pero el ajuste fino no lo documenta |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por supervisión (SFT) del checkpoint `unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit`, una versión de Qwen2.5-3B-Instruct cuantizada a 4 bits con bitsandbytes y optimizada por Unsloth para reducir el consumo de memoria durante el entrenamiento. La arquitectura subyacente es la de Qwen2.5: transformer decoder-only con atención de consultas agrupadas (GQA), RoPE y normalización RMSNorm, entrenado originalmente por Alibaba sobre billones de tokens multilingües y afinado con instrucciones y preferencias humanas.
+El modelo es un ajuste fino supervisado (SFT) sobre Qwen2.5-3B-Instruct, un transformer decoder-only con atención causal, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE), características de la familia Qwen2. El autor parte de la variante cuantizada en 4 bits de Unsloth y entrena con Unsloth y TRL, lo que según la model card permite un entrenamiento "2x más rápido". No se especifican el número de tokens de entrenamiento, la composición del dataset, la longitud de secuencia ni si hubo etapas de RLHF o DPO posteriores.
 
-El ajuste se realizó con TRL 1.15.0, Transformers 5.17.0, PyTorch 2.11.0+cu130 y Datasets 4.8.5, según las versiones declaradas en la model card. El autor enlaza un run de Weights & Biases (`wandb.ai/vsrivastava-dev-srm-institute-of-science-and-technology/huggingface/runs/xw6wkrdt`) que podría contener las curvas de pérdida y los hiperparámetros, pero la model card no transcribe ninguno de esos datos. No se especifica el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de DPO/RLHF adicionales ni si se aplicaron técnicas como decodificación especulativa o atención lineal.
+La model card no documenta innovaciones técnicas propias del ajuste fino ni detalles sobre el dataset de atención al cliente que sugiere el nombre del modelo. Tampoco se indica si se aplicaron técnicas como LoRA, QLoRA o entrenamiento completo; únicamente se menciona el uso de Unsloth y TRL. Cualquier afirmación sobre el proceso de entrenamiento más allá de esto sería especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, orientada por el ajuste a diálogos de atención al cliente.
-- Razonamiento básico y respuesta a preguntas, heredado del modelo base Qwen2.5-3B-Instruct.
-- Generación de código y matemáticas elementales, capacidad presente en el modelo base aunque no reforzada por este ajuste.
-- Soporte multilingüe heredado de Qwen2.5 (chino, inglés, español, francés, portugués, alemán y otros), aunque la model card no declara idiomas explícitamente.
-- Compatibilidad con el pipeline `text-generation` de Transformers y con el formato de chat por roles (`{"role": "user", "content": ...}`), como muestra el ejemplo de la model card.
-- Tool calling / function calling: no documentado en este ajuste; el modelo base Qwen2.5-3B-Instruct lo soporta de forma nativa.
-- Modo de razonamiento extendido (thinking mode): no disponible en la familia Qwen2.5-3B (introducido en Qwen3).
-- Visión y audio: no soportados.
+- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-3B-Instruct.
+- Razonamiento y respuesta a instrucciones, presumiblemente reforzados por el ajuste fino SFT, aunque no hay evaluación publicada.
+- Generación de código y matemáticas: capacidad presente en el modelo base Qwen2.5, no verificada tras el ajuste fino.
+- Soporte de tool calling y function calling: el modelo base Qwen2.5 lo soporta; el ajuste fino no lo documenta.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este ajuste fino.
+- Capacidades multilingües: la model card solo declara inglés; el modelo base soporta varios idiomas, pero el ajuste fino no lo confirma.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Atención al cliente automatizada de primer nivel: el modelo puede gestionar conversaciones multi-turno sobre preguntas frecuentes, estado de pedidos o políticas de devolución, aprovechando el ajuste SFT específico y la ventana de contexto de 32.768 tokens del modelo base para mantener historiales largos.
-- Clasificación y enrutado de tickets: dado su tamaño reducido, puede desplegarse detrás de un clasificador para etiquetar la intención del usuario y derivar a agentes humanos o a flujos automatizados, con coste de inferencia muy bajo.
-- Generación de respuestas de soporte asistidas para agentes humanos: el modelo redacta borradores de respuesta que un operador revisa antes de enviar, reduciendo el tiempo medio de gestión.
-- Chatbot embebido en aplicaciones móviles o web: al ocupar 0,4 GB en el repositorio y requerir poca VRAM, puede ejecutarse en servidores modestos o incluso en GPUs de consumo, lo que facilita despliegues on-premise con requisitos de privacidad.
-- Extracción de información de conversaciones: resumir hilos de soporte, identificar el motivo de contacto o extraer entidades (número de pedido, producto, fecha) para alimentar sistemas CRM.
-- Prototipado rápido de asistentes verticales: sirve como punto de partida para equipos que quieran especializar aún más el modelo con su propio corpus de soporte mediante nuevas rondas de SFT o DPO.
+- Prototipado de asistentes de atención al cliente en inglés: el modelo, por su nombre y tamaño, está pensado para conversaciones de soporte; su ventana de contexto heredada del base (hasta 32.768 tokens según Qwen) permitiría hilos multi-turno, aunque no está verificado tras el ajuste.
+- Experimentación académica con SFT ligero: sirve como ejemplo reproducible de ajuste fino con Unsloth y TRL sobre un modelo de 3B, útil para comparar metodologías de entrenamiento.
+- Despliegue en entornos con recursos limitados: con ~3,09 mil millones de parámetros, puede ejecutarse en GPU de consumo si se cuantiza, lo que facilita pruebas locales de chatbots.
+- Generación de respuestas de borrador en inglés para agentes humanos: el modelo puede proponer respuestas que un operador revise, reduciendo el tiempo de redacción en flujos de soporte.
+- Clasificación y enrutamiento de consultas: un modelo instructivo de 3B puede etiquetar tickets por tema o urgencia en inglés, aunque requeriría evaluación previa.
+- Base para nuevos ajustes finos: al estar bajo Apache 2.0, puede servir como punto de partida para especializaciones adicionales en dominios concretos.
+- Evaluación comparativa de modelos pequeños: útil en pipelines de benchmarking interno para contrastar calidad frente a otros modelos de 3B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de evaluación, y la búsqueda web no aporta datos sobre el modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp16, aproximadamente 6-7 GB para los 3.000 millones de parámetros más overhead de activaciones y KV cache; en cuantización 4 bits (GPTQ/AWQ/GGUF Q4), alrededor de 2-3 GB.
-- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegues con concurrencia alta; RTX 4090, RTX 3090 o RTX A6000 para entornos de desarrollo y producción ligera.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM en cuantización 4 bits (RTX 3060 Ti, RTX 4060 Ti, RTX 3070 y superiores); en fp16 requiere al menos 8-12 GB.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y el pipeline `text-generation` de Transformers. El tag `endpoints_compatible` del repositorio indica compatibilidad con Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del backend y del hardware. Como referencia orientativa para un modelo de 3B en una RTX 4090 con vLLM, cabría esperar decenas de tokens por segundo por petición, pero este dato no está confirmado para este checkpoint concreto.
+- VRAM estimada para inferencia: en fp16, aproximadamente 6,2 GB solo para pesos (3,09B × 2 bytes); en cuantización de 8 bits, unos 3,1 GB; en 4 bits, unos 1,6 GB, más overhead de activaciones y caché KV.
+- GPU recomendadas: para fp16, una GPU con al menos 8-10 GB (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); para cuantización 4 bits, cabe en GPU de consumo con 4-6 GB (RTX 3050, GTX 1660 con 6 GB, aunque con margen ajustado).
+- Cabe en GPU de consumo: sí, especialmente cuantizado; en fp16 requiere al menos 8 GB de VRAM.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama si se generan pesos GGUF; el repositorio solo incluye safetensors.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| hadeis/customer-support-qwen25-3b-sft-v2 | 3.000 M | no documentado (base: 32.768) | no disponible | Hugging Face, safetensors | Ajuste SFT vertical para soporte |
-| Qwen2.5-3B-Instruct | 3.000 M | 32.768 (ampliable a 131.072) | Apache 2.0 (modelo base) | Hugging Face, safetensors y GGUF | Modelo generalista, sin especialización vertical |
-| Llama 3.2-3B-Instruct | 3.200 M | 131.072 | Llama 3.2 Community License | Hugging Face, safetensors y GGUF | Contexto mayor, licencia con restricciones para grandes empresas |
-| Phi-3.5-mini-instruct | 3.800 M | 131.072 | MIT | Hugging Face, safetensors y GGUF | Buen rendimiento en razonamiento y código para su tamaño |
-
-La comparación con el modelo base es la más relevante: este ajuste sacrifica generalidad por especialización en soporte, pero no publica métricas que permitan cuantificar la mejora. Frente a Llama 3.2-3B y Phi-3.5-mini, la ventaja principal sería el menor coste de despliegue y la especialización, a costa de una licencia no declarada y de la ausencia de benchmarks.
+| hadeis/customer-support-qwen25-3b-sft-v2 | 3,09B | no disponible (base: 32.768) | Apache 2.0 | Hugging Face, 63 descargas | Ajuste fino SFT sin evaluación publicada |
+| Qwen/Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, con benchmarks publicados |
+| Meta-Llama-3.2-3B-Instruct | 3,21B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, muy usado | Requiere aceptar licencia; contexto mayor |
+| google/gemma-2-2b-it | 2,61B | 8.192 tokens | Gemma Terms of Use | Hugging Face, muy usado | Menor tamaño, contexto más corto, licencia con restricciones |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; el modelo hereda los sesgos del corpus de entrenamiento de Qwen2.5 y del dataset de SFT, que no se describe.
-- Riesgo de alucinación: alto en un modelo de 3.000 millones de parámetros sin datos de evaluación publicados; en atención al cliente puede inventar políticas, plazos o números de pedido si se usa sin verificación.
-- Limitaciones de contexto e idioma: la ventana de contexto del ajuste no está documentada; los idiomas soportados no se declaran, aunque el modelo base es multilingüe. El rendimiento en castellano no está verificado.
-- Restricciones de licencia: la licencia no está especificada (el campo `licence` aparece sin valor), lo que impide confirmar si el uso comercial está permitido. El modelo base Qwen2.5-3B-Instruct es Apache 2.0, pero el ajuste no hereda necesariamente esa licencia de forma explícita.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, sin señales de validación por la comunidad; no hay evaluación de calidad, datos de entrenamiento ni hiperparámetros publicados. El ejemplo de la model card usa una pregunta genérica sobre viajes en el tiempo, no un caso de soporte, lo que sugiere una model card poco cuidada.
-- El checkpoint base de entrenamiento estaba cuantizado a 4 bits (bnb-4bit), lo que puede introducir una degradación adicional respecto al Qwen2.5-3B-Instruct original en tareas sensibles a la precisión.
+- Documentación insuficiente: la model card no describe el dataset, los hiperparámetros ni la evaluación, por lo que no se puede verificar la calidad del ajuste fino.
+- Riesgo de alucinación: como todo modelo generativo de 3B, puede producir respuestas plausibles pero incorrectas, especialmente en dominios especializados.
+- Sesgos: no se han documentado análisis de sesgo; el modelo base Qwen2.5 puede heredar sesgos de sus datos de entrenamiento.
+- Limitaciones de idioma: la model card solo declara inglés; el uso en castellano u otros idiomas no está garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento, no documentados.
+- Contexto: no se confirma la longitud de contexto efectiva tras el ajuste fino; el valor de 32.768 tokens corresponde al modelo base.
+- Producción: sin benchmarks ni pruebas de robustez, no se recomienda su despliegue en producción sin una evaluación propia exhaustiva.
+- Fecha de creación: el repositorio figura creado en 2026-11-26, lo que puede indicar metadatos inconsistentes o un modelo muy reciente; conviene verificar la procedencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hadeis/customer-support-qwen25-3b-sft-v2
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit
-- Run de Weights & Biases: https://wandb.ai/vsrivastava-dev-srm-institute-of-science-and-technology/huggingface/runs/xw6wkrdt
-- Repositorio de TRL: https://github.com/huggingface/trl
+- Hugging Face: https://huggingface.co/hadeis/customer-support-qwen25-3b-sft-v2
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit
 - Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Documentación de TRL: https://huggingface.co/docs/trl
+- Modelo oficial Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct

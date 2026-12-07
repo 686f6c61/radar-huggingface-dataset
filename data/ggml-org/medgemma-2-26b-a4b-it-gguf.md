@@ -2,93 +2,91 @@
 
 ## Resumen
 
-MedGemma 2 26B-A4B-it es un modelo multimodal de tipo image-text-to-text especializado en dominio sanitario, desarrollado originalmente por Google y distribuido aqui en formato GGUF por ggml-org. Se trata de un modelo de mezcla de expertos (MoE) con 25.233.142.046 parametros totales y aproximadamente 4.000 millones de parametros activos por token, construido sobre la arquitectura Gemma 4. Su proposito es procesar entradas que combinan imagenes (radiografias, imagenes dermatologicas, documentos clinicos escaneados) con texto, y generar respuestas conversacionales en el ambito medico.
+MedGemma 2 26B-A4B-it es un modelo medico multimodal desarrollado por Google, publicado originalmente en formato nativo y distribuido aqui en formato GGUF por el equipo de ggml-org para su uso con llama.cpp y llama.app. Se trata de un modelo de arquitectura mixta de expertos (MoE) con 25.233 millones de parametros totales y aproximadamente 4.000 millones activos por token, disenado especificamente para tareas de imagen-texto a texto en el ambito sanitario.
 
-La relevancia de esta publicacion radica en que ggml-org ofrece una conversion cuantizada y calibrada con imatrix especificamente para datos biomedicos, lo que permite ejecutar un modelo de 26B parametros con contexto de 256K en hardware de consumo. Las cuantizaciones Q4_K_M (17,5 GB) y Q6_K (23,0 GB) mantienen las capas de atencion y el FFN denso compartido en Q8_0, una decision de ingenieria que preserva la calidad en las partes mas sensibles del modelo.
+El modelo parte de la familia Gemma 4 y anade un codificador visual, lo que le permite procesar imagenes medicas (radiografias, dermatologia, histologia, etc.) junto con texto. Su ventana de contexto alcanza los 256.000 tokens, lo que lo hace adecuado para historiales clinicos extensos, informes multi-pagina y conversaciones de seguimiento prolongadas.
 
-El modelo esta sujeto a la licencia Health AI Developer Foundations de Google, que impone restricciones especificas para uso comercial y clinico. No se dispone de informacion sobre los idiomas soportados en los metadatos del repositorio.
+La relevancia actual de esta ficha radica en que ofrece una version cuantizada y lista para desplegar de un modelo medico de gran tamano, con calibracion especifica mediante imatrix sobre datos biomedicos. Esto permite ejecutar un modelo de 26B en hardware de consumo con una perdida de calidad medida y documentada frente al BF16 original, algo poco habitual en el ambito medico open source.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Gemma 4), 30 capas, 128 expertos enrutados con 8 activos por token mas un FFN denso compartido |
-| Parametros totales | 25.233.142.046 (~26B) |
-| Parametros activos | ~4B por token |
-| Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M (mas mmproj BF16 y Q8_0 para el codificador visual) |
+| Arquitectura | Transformer MoE (Gemma 4), 30 capas, 128 expertos enrutados con 8 activos por token mas una FFN densa compartida, con codificador visual |
+| Parametros totales | 25.233.142.046 (aprox. 25,2B) |
+| Parametros activos | Aprox. 4B por token |
+| Longitud de contexto | 256.000 tokens |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M; mmproj (codificador visual) en BF16 y Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | health-ai-developer-foundations (other) |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos sobre la familia Gemma 4: 30 capas con 128 expertos enrutados, de los cuales 8 se activan por token, complementados por un FFN denso compartido. El tamano intermedio de los expertos (`moe_intermediate_size`) es de 704. Incorpora un codificador visual que procesa imagenes de entrada, lo que habilita la modalidad image-text-to-text. El contexto alcanza los 256K tokens.
+El modelo es un transformer de mezcla de expertos con 30 capas, 128 expertos enrutados de los cuales se activan 8 por token, mas una FFN densa compartida. Esta configuracion da un total de 25,2B parametros con solo unos 4B activos por token, lo que reduce el coste computacional de inferencia manteniendo la capacidad del modelo. Incorpora un codificador visual (mmproj) que permite la entrada de imagenes junto con texto, con un pipeline image-text-to-text.
 
-La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La conversion a GGUF realizada por ggml-org emplea calibracion imatrix calculada sobre el modelo BF16, usando una mezcla intercalada 70/30 de los datos de calibracion v6 de bartowski (con conversaciones renderizadas mediante la plantilla de chat de MedGemma) y datos de Q&A biomedica (PubMedQA y MedQA-USMLE). En las cuantizaciones Q6_K y Q4_K_M se mantienen en Q8_0 la atencion y el FFN denso compartido; dado que `moe_intermediate_size = 704` no es divisible por 256, `ffn_down_exps` cae automaticamente a Q8_0 en Q6_K y a Q5_0/Q8_0 en Q4_K_M.
+Las cuantizaciones Q6_K y Q4_K_M de esta distribucion estan calibradas con una imatrix calculada a partir del BF16 sobre una mezcla intercalada 70/30 de los datos de calibracion v6 de bartowski (con conversaciones renderizadas mediante la plantilla de chat de MedGemma) y preguntas y respuestas biomedicas (PubMedQA + MedQA-USMLE). En Q6_K y Q4_K_M, los embeddings, la atencion y la FFN densa compartida se mantienen en Q8_0 para preservar calidad. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en dominio sanitario.
-- Comprension de imagenes combinadas con texto (image-text-to-text): interpretacion de entradas visuales clinicas junto a consultas en lenguaje natural.
-- Razonamiento sobre preguntas biomedicas y medicas (el calibrado imatrix usa PubMedQA y MedQA-USMLE como referencia de dominio).
-- Procesamiento de contexto largo gracias a su ventana de 256K tokens.
-- Soporte de conversaciones multi-turno mediante plantilla de chat propia.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Generacion de texto y razonamiento en el dominio medico.
+- Procesamiento de imagenes medicas junto con texto (image-text-to-text): radiologia, dermatologia, histologia y otras modalidades visuales.
+- Respuesta a preguntas biomedicas (evaluado sobre PubMedQA y MedQA-USMLE).
+- Conversacion multi-turno con contexto muy largo (256K tokens).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, audio: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de imagenes medicas asistido: el modelo puede recibir una radiografia o imagen dermatologica junto a una consulta textual y generar una descripcion o interpretacion preliminar, aprovechando su codificador visual y su entrenamiento en dominio sanitario.
-- Soporte a la documentacion clinica: procesar documentos escaneados o capturas junto con texto para resumir o extraer informacion, beneficiandose de la ventana de 256K tokens para historiales extensos.
-- Formacion medica y simulacion de casos: generar respuestas razonadas a preguntas de tipo USMLE o PubMedQA en entornos educativos, dado el calibrado especifico sobre esos conjuntos.
-- Asistente de triaje conversacional: gestionar conversaciones multi-turno con contexto amplio para recoger sintomas y antecedentes, con la salvedad de que no sustituye el juicio clinico.
-- Investigacion biomedica: exploracion y resumen de literatura o Q&A sobre corpus extensos gracias al contexto largo.
-- Despliegue local en entornos con requisitos de privacidad: al ejecutarse en formato GGUF con llama.cpp u Ollama, permite inferencia on-premise sin enviar datos clinicos a servicios externos.
-- Prototipado rapido de aplicaciones sanitarias multimodales: la cuantizacion Q4_K_M (17,5 GB) facilita pruebas en estaciones de trabajo con una sola GPU de consumo.
+- Apoyo al diagnostico por imagen: el modelo puede recibir una radiografia o una imagen dermatologica junto con la historia clinica del paciente y generar un informe descriptivo preliminar, gracias a su codificador visual y a su contexto de 256K tokens para incorporar antecedentes completos.
+- Revision de historiales clinicos extensos: con 256.000 tokens de contexto puede procesar multiples informes, analiticas y notas de evolucion en una sola pasada y responder preguntas de sintesis sobre el paciente.
+- Formacion medica y simulacion de casos: util como tutor interactivo que responde preguntas de tipo USMLE y explica razonamientos clinicos, apoyandose en su calibracion sobre MedQA-USMLE.
+- Triaje y clasificacion de consultas: integrado en un sistema de atencion al paciente, puede clasificar sintomas descritos en texto y derivar a especialidad, con la ventaja de ejecutarse en local mediante llama.cpp para preservar la confidencialidad de datos sanitarios.
+- Investigacion biomedica asistida: extraccion y resumen de informacion de articulos y bases de datos como PubMedQA, con capacidad de responder preguntas de comprension lectora sobre literatura cientifica.
+- Despliegue en entornos con requisitos de privacidad: al poder ejecutarse con llama.cpp en hardware local (incluida GPU de consumo con Q4_K_M), permite procesar datos de salud sin enviarlos a servicios en la nube.
+- Generacion de documentacion clinica: redaccion asistida de resumenes de alta, informes de exploracion o notas de consulta a partir de la informacion aportada por el profesional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta metricas de divergencia KL de las cuantizaciones frente al modelo BF16 (40 x 512 tokens):
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente proporciona metricas de divergencia KL de las cuantizaciones frente al BF16:
 
-| Cuantizacion | Evaluacion biomedica (PubMedQA + MedQA-USMLE) | wikitext-2 |
-|---|---|---|
-| Q8_0 | KL 0,0748 (93,3% mismo top token) | KL 0,1749 (88,2% mismo top token) |
-| Q6_K | KL 0,1031 (92,0% mismo top token) | KL 0,1760 (87,3% mismo top token) |
-| Q4_K_M | KL 0,1742 (88,7% mismo top token) | KL 0,2919 (83,0% mismo top token) |
-| Q4_K_M estandar (referencia) | KL 0,6025 (77,2% mismo top token) | KL 0,9882 (65,3% mismo top token) |
+| Cuantizacion | KL (eval biomedica: PubMedQA + MedQA-USMLE) | Mismo top token | KL (wikitext-2) | Mismo top token |
+|---|---|---|---|---|
+| Q8_0 | 0,0748 | 93,3 % | 0,1749 | 88,2 % |
+| Q6_K | 0,1031 | 92,0 % | 0,1760 | 87,3 % |
+| Q4_K_M | 0,1678 | 88,7 % | 0,2992 | 82,5 % |
+| Q4_K_M estandar (referencia) | 0,6025 | 77,2 % | 0,9882 | 65,3 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: BF16 ~50,5 GB; Q8_0 ~26,9 GB; Q6_K ~23,0 GB; Q4_K_M ~17,5 GB. Anadir ~1,19 GB (mmproj BF16) o ~806 MB (mmproj Q8_0) para el codificador visual.
-- GPU recomendadas: A100 80 GB o H100 para BF16; A100 40 GB, L40S o RTX 6000 Ada para Q8_0/Q6_K; RTX 4090 (24 GB) para Q6_K y Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (RTX 3090, RTX 4090) usando Q4_K_M o Q6_K; Q4_K_M puede caber en GPUs de 20 GB con margen ajustado.
-- Opciones de despliegue: llama.cpp y llama.app (`llama serve -hf ggml-org/medgemma-2-26B-A4B-it-GGUF:Q4_K_M`), Ollama y otros runners compatibles con GGUF. vLLM y TGI no se mencionan en la informacion disponible para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: BF16 requiere unos 50,5 GB solo de pesos; Q8_0 unos 26,9 GB; Q6_K unos 23,2 GB; Q4_K_M unos 16,4 GB. Hay que anadir el codificador visual (mmproj: 1,19 GB en BF16 o 806 MB en Q8_0) y el espacio para el contexto KV cache, que crece con la longitud de contexto usada.
+- GPU recomendadas: para BF16, A100 80 GB o H100; para Q8_0, A100 40 GB o dos GPU de 24 GB; para Q6_K y Q4_K_M, GPU de 24 GB como RTX 4090 o A6000.
+- Cabe en GPU de consumo: Q4_K_M (16,4 GB) y Q6_K (23,2 GB) caben en una RTX 4090 de 24 GB; Q4_K_M tambien en GPU de 16-20 GB segun la longitud de contexto.
+- Opciones de despliegue: llama.cpp y llama.app (comando `llama serve -hf ggml-org/medgemma-2-26B-A4B-it-GGUF:Q4_K_M`), asi como cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedGemma 2 26B-A4B-it (este) | ~26B | ~4B | 256K | health-ai-developer-foundations | GGUF |
-| Modelo base google/medgemma-2-26B-A4B-it | ~26B | ~4B | 256K | health-ai-developer-foundations | safetensors |
-| Alternativas de dominio medico comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MedGemma 2 26B-A4B-it (este) | 25,2B totales / ~4B activos | 256K | Imagen-texto a texto | health-ai-developer-foundations | GGUF en Hugging Face |
+| Modelos medicos comparables de la familia Gemma | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas open source de dominio medico | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables que permitan una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la licencia health-ai-developer-foundations impone condiciones especificas para uso comercial y sanitario; es necesario revisar los terminos de Google antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: como modelo generativo en dominio clinico, puede producir afirmaciones incorrectas; no debe usarse como sustituto del juicio de un profesional sanitario.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas: no se especifican los idiomas soportados en los metadatos, lo que limita la planificacion de despliegues multilingues.
-- La cuantizacion Q4_K_M introduce divergencia respecto al BF16 (KL 0,1742 en evaluacion biomedica); para tareas sensibles conviene usar Q6_K o Q8_0.
-- El contexto de 256K es el maximo del modelo base; el consumo de memoria crece con la longitud de contexto y puede exceder la VRAM disponible en GPUs de consumo.
-- La conversion GGUF es automatica mediante ggml-org/convert; no se garantiza paridad exacta con el modelo original de Google.
-- No hay informacion sobre tool calling ni capacidades de agente, por lo que no debe asumirse su disponibilidad en produccion.
+- Uso sanitario: la licencia health-ai-developer-foundations impone terminos especificos para el uso en salud; es obligatorio revisar el enlace de licencia antes de cualquier uso comercial o clinico.
+- El modelo no sustituye el juicio clinico profesional; cualquier salida debe ser validada por personal sanitario cualificado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente critico en contexto medico donde una respuesta erronea puede tener consecuencias graves.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento uniforme fuera del ingles sin evaluacion previa.
+- La cuantizacion Q4_K_M introduce una divergencia medible frente al BF16 (KL 0,1678 en eval biomedica, 88,7 % mismo top token); para casos de alta sensibilidad se recomienda Q8_0 o BF16.
+- No hay informacion publicada sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad en la informacion disponible.
+- El tamano del repositorio (238,8 GB) implica requisitos de almacenamiento considerables si se descargan todas las cuantizaciones.
+- Capacidades de tool calling y agentes no documentadas; no asumir su disponibilidad en produccion sin validacion.
 
 ## Enlaces
 
@@ -96,6 +94,6 @@ No se dispone de datos de rendimiento del modelo base ni de alternativas en la i
 - Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
 - Licencia: https://developers.google.com/health-ai-developer-foundations/terms
 - Herramienta de conversion: https://github.com/ggml-org/convert
-- Runner llama.app: https://llama.app
-- Datos de calibracion imatrix: https://huggingface.co/pcuenq/medgemma-26b-imatrix
-- Datos de calibracion v6 de bartowski: https://gist.github.com/bartowski1182/e26453c0404e24eb317543ec5360f87a
+- Imatrix de calibracion: https://huggingface.co/pcuenq/medgemma-26b-imatrix
+- Datos de calibracion de bartowski: https://gist.github.com/bartowski1182/e26453c0404e24eb317543ec5360f87a
+- Runtime llama.app: https://llama.app

@@ -2,82 +2,83 @@
 
 ## Resumen
 
-LFM3-1.7B-MLX-8bit-uzu es un reempaquetado del modelo LiquidAI/LFM3-1.7B-MLX-8bit para el motor de inferencia Uzu, desarrollado por Mirai (repositorio trymirai/uzu) y orientado a Apple Silicon mediante Metal. El autor del reempaquetado es davidxifeng. No se trata de un modelo nuevo ni de un fine-tuning: es una conversión de formato que traslada los tensores MLX de 8 bits afines (grupo 64) al layout de kernels que espera Uzu, sin recuantizar los pesos.
+LFM3-1.7B-MLX-8bit-uzu es un reempaquetado del modelo LiquidAI/LFM3-1.7B-MLX-8bit (familia Liquid Foundation Models 3, desarrollada por Liquid AI) para el motor de inferencia Uzu del proyecto Mirai, optimizado para Apple Silicon mediante Metal. Lo publica el usuario davidxifeng en Hugging Face. No se trata de un modelo nuevo ni de un reentrenamiento: es una conversión de formato que adapta los tensores cuantizados en MLX affine de 8 bits al layout de kernels específico de Uzu.
 
-El modelo base pertenece a la familia LFM3 de LiquidAI, con 1.830.021.888 parámetros totales según los safetensors del repositorio, y está pensado para generación de texto. La relevancia de esta ficha es acotada: sirve para quien quiera ejecutar LFM3-1.7B en el motor Uzu sobre hardware Apple con Metal, aprovechando los kernels fusionados que implementa dicho motor.
+El modelo subyacente es un transformer de 1.830.021.888 parámetros (aproximadamente 1,83 mil millones) orientado a generación de texto, con una ventana de contexto que no se detalla en la información disponible. La relevancia de este artefacto es de infraestructura: permite ejecutar LFM3 en Macs con Apple Silicon a través de Uzu, un motor alternativo a MLX nativo, sin recuantizar los pesos.
 
-La información pública disponible es muy limitada: cero descargas, cero likes, sin datos de idiomas declarados y sin benchmarks. La model card es puramente técnica y describe el proceso de conversión de tensores, no las capacidades del modelo subyacente.
+El repositorio ocupa 3,8 GB e incluye config.json, encoding.json (puntero de codificación de chat), tokenizer.json y model.safetensors con los pesos cuantizados (unos 1,8 GB). La licencia declarada es lfm1.0, marcada como "other" en los metadatos de Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia LFM3 de LiquidAI; detalles de capas y atención no disponibles en la informacion proporcionada) |
-| Parametros totales | 1.830.021.888 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine MLX (group size 64), sin recuantizacion en el reempaquetado |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (license_name: lfm1.0, license: other) |
-| Formato de pesos | safetensors (model.safetensors, ~1.8 GB); config.json, encoding.json, tokenizer.json |
+| Arquitectura | Transformer decoder-only (LFM3); pesos en formato MLX affine 8-bit, grupo 64 |
+| Parámetros totales | 1.830.021.888 |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 8-bit affine MLX (group size 64); sin recuantización en el repack |
+| Idiomas soportados | No disponible |
+| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (layout Uzu, tensores reinterpretados para Metal) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no aporta información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí detalla la model card es el proceso de conversión: los tensores MLX affine 8-bit con grupo 64 se conservan tal cual, reinterpretando las palabras de código de U32 a U8 y transponiendo los planos de escala y sesgo de `[N, G]` a `[G, N]` para las capas lineales OutputInput, manteniéndolos en `[N, G]` para el embedding InputOutput. Las normas se convierten de BF16 a F32 y el kernel ShortConv también pasa de BF16 a F32.
+El modelo base es un transformer decoder-only de la familia LFM3 de Liquid AI. La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; estos datos deben consultarse en la model card original de LiquidAI/LFM3-1.7B-MLX-8bit.
 
-La conversión incluye dos layouts específicos de kernel. La proyección fusionada `qkvg_projection` `[Q|K|V|GATE]` replica las filas de `gate_proj` por cabeza `head_dim` veces para adaptarse a la puerta por canal de Uzu, lo que según el autor es matemáticamente idéntico tras la desquantización. La MLP fusionada `up_projection` `[GATE|UP]` aplica SiLU sobre la mitad de puerta en el kernel de activación con puerta de Uzu. La presencia de ShortConv y de una proyección de puerta por cabeza sugiere componentes convolucionales y de atención con puerta propios de la familia LFM, aunque el repositorio no documenta la arquitectura completa.
+La innovación técnica de este repositorio es puramente de conversión y despliegue. Los tensores MLX affine 8-bit se trasladan sin recuantizar: las palabras de código se reinterpretan de U32 a U8, los planos de escala y sesgo se transponen de `[N, G]` a `[G, N]` para las capas lineales OutputInput (manteniendo `[N, G]` en el embedding InputOutput), las normas se convierten de BF16 a F32 y el kernel ShortConv también pasa de BF16 a F32. Además, se aplican layouts específicos de kernel: la proyección fusionada `qkvg_projection` `[Q|K|V|GATE]` replica las filas de `gate_proj` por cabeza `head_dim` veces para encajar en la puerta por canal de Uzu (matemáticamente idéntico tras la desquantización), y la MLP fusionada gate|up `up_projection` `[GATE|UP]` aplica SiLU a la mitad de la puerta en el kernel de activación con puerta.
 
 ## Capacidades
 
-- Generación de texto autoregresiva (pipeline text-generation).
-- Servido mediante API compatible con OpenAI: el ejemplo de la model card usa `/v1/chat/completions` con mensajes en formato rol/contenido.
-- Ejecución en Apple Silicon a través de Metal, con kernels fusionados para proyección QKVG y MLP con puerta.
-- Soporte de cuantización 8-bit MLX con grupo 64 para reducir el tamaño de pesos a ~1.8 GB.
-- Tool calling, function calling, agentes, visión, audio, modo thinking y capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional vía API compatible con OpenAI (`/v1/chat/completions`).
+- Codificación de chat mediante encoding.json, lo que permite plantillas de conversación multi-turno.
+- Inferencia en Apple Silicon con aceleración Metal a través del motor Uzu.
+- Ejecución local con pesos de 8 bits (aproximadamente 1,8 GB), adecuada para equipos con memoria unificada moderada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, function calling, agentes, razonamiento multi-paso, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el modelo está empaquetado específicamente para Uzu sobre Metal, de modo que un desarrollador puede lanzar un servidor local con `cli server --model LFM3-1.7B-MLX-8bit-uzu --port 8000` y consumirlo por HTTP sin depender de la nube.
-- Prototipado de aplicaciones de chat: la API expuesta imita el esquema de chat completions de OpenAI, lo que permite apuntar clientes existentes al endpoint local cambiando la URL base.
-- Evaluación comparativa de motores de inferencia: al ser un reempaquetado exacto del modelo MLX 8-bit, sirve para medir el rendimiento de los kernels de Uzu frente a MLX nativo con los mismos pesos.
-- Desarrollo de asistentes embebidos en aplicaciones de escritorio macOS: el tamaño de ~1.8 GB y la ejecución en Metal permiten integrar el modelo en apps locales con requisitos de memoria moderados.
-- Pruebas de integración continua en runners macOS: un servidor local con este modelo permite ejecutar tests de pipelines de generación de texto sin claves de API externas.
-- Investigación sobre formatos de pesos y kernels: la documentación de la conversión (reinterpretación U32→U8, transposición de planos de escala) es útil para quienes trabajan en toolchains de cuantización y layouts de tensores.
+- Asistente conversacional local en Mac: desplegando `cli server --model LFM3-1.7B-MLX-8bit-uzu --port 8000` se obtiene un endpoint compatible con OpenAI para prototipar chatbots en un Mac sin GPU dedicada.
+- Evaluación de motores de inferencia: sirve para comparar el rendimiento de Uzu frente a MLX nativo con el mismo modelo base, ya que el repack preserva los tensores originales.
+- Desarrollo de aplicaciones de escritorio con IA embebida: el tamaño de 1,8 GB de pesos permite integrar generación de texto en apps macOS sin depender de la nube.
+- Pruebas de integración con clientes OpenAI: al exponer `/v1/chat/completions`, se puede apuntar cualquier SDK compatible a localhost para validar flujos antes de migrar a producción.
+- Benchmarking de cuantización 8-bit en Apple Silicon: útil para medir latencia y calidad de la cuantización affine grupo 64 en hardware consumer.
+- Entornos con requisitos de privacidad: al ejecutarse íntegramente en local, los datos de conversación no salen del equipo, lo que encaja en escenarios con datos sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: los pesos ocupan ~1.8 GB en 8-bit; el repositorio completo pesa 1.9 GB. La memoria total necesaria para inferencia (pesos más KV cache y buffers) no está documentada.
-- GPU recomendadas: Apple Silicon con soporte Metal, dado que el motor Uzu y los kernels empaquetados son específicos de esa plataforma. No hay soporte indicado para A100, H100 ni RTX 4090.
-- Cabe en hardware de consumo Apple: sí, por el tamaño de pesos; no se especifican modelos concretos de chip ni requisitos mínimos de memoria unificada.
-- Opciones de despliegue: servidor CLI de Uzu (`cli server --model ... --port 8000`) con API compatible con OpenAI. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria unificada: los pesos ocupan aproximadamente 1,8 GB; con overhead de contexto y runtime, se recomienda al menos 4-6 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon con soporte Metal (series M1, M2, M3, M4); no está pensado para GPU NVIDIA ni AMD.
+- Cabe en GPU consumer: sí, en cualquier Mac con Apple Silicon y memoria unificada suficiente; no aplica a GPUs discretas convencionales por el backend Metal/Uzu.
+- Opciones de despliegue: motor Uzu/Mirai (comando `cli server`); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM3-1.7B-MLX-8bit-uzu (este) | 1.830.021.888 | no disponible | safetensors 8-bit MLX para Uzu | lfm1.0 | Hugging Face, 0 descargas |
-| LiquidAI/LFM3-1.7B-MLX-8bit (base) | no disponible en la informacion | no disponible | MLX 8-bit | lfm1.0 | Hugging Face |
-| Otras alternativas de ~1.7B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-1.7B-MLX-8bit-uzu | 1,83 B | No disponible | lfm1.0 | Repack comunitario para Uzu |
+| LiquidAI/LFM3-1.7B-MLX-8bit | 1,83 B | No disponible | lfm1.0 | Modelo base oficial en MLX 8-bit |
+| LFM3-1.7B (original) | 1,83 B | No disponible | lfm1.0 | Pesos originales de Liquid AI |
 
-No se dispone de datos de rendimiento ni de especificaciones de contexto para establecer una comparación cuantitativa con modelos de la misma categoría.
+La comparativa con modelos de otros fabricantes del mismo tamaño (por ejemplo, familias de 1-2 B parámetros) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Reempaquetado, no modelo nuevo: las capacidades y limitaciones son las del modelo base LiquidAI/LFM3-1.7B-MLX-8bit; este repositorio solo cambia el layout de los tensores.
-- Dependencia de plataforma: los kernels y el layout están diseñados para Uzu sobre Apple Silicon con Metal; no es portable a CUDA ni a otros motores sin reconversión.
-- Sin datos de evaluación: no hay benchmarks, ni información de idiomas, ni de contexto, lo que impide validar calidad y comportamiento en producción.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; deben asumirse los del modelo base, no evaluados aquí.
-- Licencia lfm1.0: es una licencia propia de LiquidAI con condiciones específicas; conviene revisar el archivo LICENSE antes de cualquier uso comercial.
-- Madurez: cero descargas y cero likes, creado y actualizado el mismo día (12 de noviembre de 2026), sin señales de validación por parte de la comunidad.
-- La fidelidad matemática de los layouts fusionados (repetición de filas de puerta, transposición de planos) la afirma el autor; no se aportan pruebas de equivalencia numérica.
+- Es un repack de inferencia, no un modelo nuevo: hereda todas las limitaciones del modelo base LFM3-1.7B.
+- Solo funciona con el motor Uzu en Apple Silicon; no es portable a otros runtimes sin conversión adicional.
+- La licencia lfm1.0 está etiquetada como "other" y puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
+- No se documentan idiomas soportados, longitud de contexto ni capacidades de tool calling; no asumir su disponibilidad.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero esperables en un modelo de 1,83 B parámetros.
+- El repositorio tiene 59 descargas y 0 likes, sin validación comunitaria significativa; conviene verificar la calidad de la conversión antes de usarlo en entornos críticos.
+- La cuantización 8-bit puede degradar ligeramente la calidad respecto a los pesos en precisión completa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/davidxifeng/LFM3-1.7B-MLX-8bit-uzu
+- Hugging Face: https://huggingface.co/davidxifeng/LFM3-1.7B-MLX-8bit-uzu
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-MLX-8bit
-- Motor de inferencia Uzu (Mirai): https://github.com/trymirai/uzu
+- Motor Uzu (Mirai): https://github.com/trymirai/uzu

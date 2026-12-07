@@ -2,117 +2,105 @@
 
 ## Resumen
 
-Kestrel es un modelo de lenguaje publicado en Hugging Face por el usuario felixreverett bajo el identificador felixreverett/kestrel. Se distribuye exclusivamente en formato GGUF, lo que indica que esta pensado para inferencia local mediante runtimes compatibles con llama.cpp y derivados (Ollama, LM Studio, etc.). El repositorio ocupa 30,8 GB y el recuento de parametros derivado de los metadatos de safetensors es de 3.402.836.480, es decir, aproximadamente 3,4 mil millones de parametros, un tamano propio de la gama media-baja orientada a ejecucion en hardware de consumo.
+Kestrel es una familia de modelos de traducción automática especializados en criollo mauriciano (Mauritian Creole, código KM), un idioma de bajos recursos con corpus públicos muy limitados. Lo desarrolla Felix Everett como proyecto de fin de máster en el University College London (UCL), bajo la supervisión del profesor Dean Mohamedally, y se distribuye con licencia MIT. El objetivo declarado es democratizar la IA para lenguas de bajos recursos mediante el ajuste fino de modelos abiertos de IBM.
 
-La relevancia de la ficha es limitada por la ausencia de documentacion: no se ha publicado model card con licencia, idiomas, arquitectura, longitud de contexto ni resultados de evaluacion. Ademas, el modelo acumula 5 descargas y 0 likes en el momento de la consulta, y los resultados de busqueda web disponibles no contienen ninguna referencia al modelo (los enlaces recuperados corresponden a un portal de noticias eslovaco sin relacion alguna). Esto lo situa como un artefacto practicamente sin trazabilidad publica.
+Técnicamente, Kestrel se construye sobre la familia IBM Granite 4.1 en sus variantes de 3B y 8B parámetros, y se publica en cuatro variantes: 3b-kestrel-en, 3b-kestrel-fr, 8b-kestrel-en y 8b-kestrel-fr, cubriendo las direcciones inglés-criollo, criollo-inglés, francés-criollo y criollo-francés. El repositorio de Hugging Face contiene pesos en formato GGUF, lo que facilita el despliegue local en hardware modesto.
 
-Por tanto, esta ficha recoge unicamente los datos verificables del repositorio (formato, recuento de parametros, tamano y fechas) y marca explicitamente como "no disponible" todo aquello que no puede confirmarse. Cualquier evaluacion de calidad, sesgos o idoneidad para produccion queda pendiente de validacion directa por parte del lector.
+La relevancia del proyecto reside en su enfoque metodológico: cuantifica la mejora mediante BLEU y chrF++ frente a los modelos base sin ajustar, mostrando incrementos sustanciales en chrF++ (por ejemplo, de 16,89 a 39,51 en la variante 3B inglés). Es, por tanto, un caso de estudio reproducible sobre ajuste fino de modelos de 3B a 8B parámetros para traducción de bajos recursos, más que un modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 3.402.836.480 (aprox. 3,4 mil millones) |
-| Parametros activos | no aplica (no hay indicios de que sea un modelo MoE) |
+| Arquitectura | Transformer decoder-only (derivada de IBM Granite 4.1) |
+| Parámetros totales | 3.402.836.480 (variante 3B); variante 8B no disponible en detalle |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | formato GGUF; los niveles concretos (Q4_K_M, Q5_K_M, Q8_0, etc.) no estan listados en la informacion disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantización | GGUF (cuantizaciones concretas no especificadas) |
+| Idiomas soportados | inglés, francés y criollo mauriciano |
+| Licencia | MIT |
 | Formato de pesos | GGUF |
-| Tamano del repositorio | 30,8 GB |
-| Fecha de creacion | 2026-09-19 |
-| Ultima actualizacion | 2026-09-20 |
-| Descargas | 5 |
-| Likes | 0 |
-| Compatibilidad declarada | endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La informacion proporcionada no incluye ningun detalle sobre la arquitectura del modelo (transformer denso, MoE, SSM o hibrida), la composicion del dataset de entrenamiento, el numero de tokens procesados ni las tecnicas de alineacion empleadas (RLHF, DPO, SFT u otras). Tampoco se documenta ninguna innovacion tecnica como decodificacion especulativa, atencion lineal o variantes de atencion eficiente.
+Kestrel parte de los modelos base IBM Granite 4.1 de 3B y 8B parámetros, que son transformers decoder-only de propósito general. Sobre ellos se aplica ajuste fino supervisado para la tarea de traducción bidireccional entre inglés/francés y criollo mauriciano. El conjunto de datos utilizado es `prajdabre/KreolMorisienMT`, un corpus público de traducción para criollo mauriciano. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-El unico dato estructural contrastable es el recuento de parametros (3.402.836.480) obtenido de los metadatos de safetensors, coherente con un modelo denso de aproximadamente 3,4B de parametros. La presencia de la etiqueta GGUF y de la etiqueta endpoints_compatible sugiere que el autor preparo el artefacto para su consumo mediante endpoints de inferencia compatibles con el formato de pesos cuantizados, pero esto es una inferencia a partir del etiquetado y no una confirmacion documentada.
+La innovación principal no es arquitectónica sino metodológica: el proyecto evalúa sistemáticamente el ajuste fino de modelos de tamaño medio (3B y 8B) sobre una lengua de bajos recursos, comparando cada variante ajustada contra su base correspondiente. La evaluación emplea BLEU y chrF++, y el autor justifica el uso de chrF++ citando a Mathur et al. (2020), que señala su menor sesgo en puntuaciones bajas típicas de lenguas de bajos recursos. No se documentan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-No es posible confirmar capacidades concretas a partir de la informacion disponible. La model card no incluye descripcion funcional y no hay documentacion asociada. Los unicos elementos que permiten inferir un uso previsto son de caracter tecnico:
-
-- Generacion de texto: presumiblemente soportada por tratarse de un modelo de lenguaje de 3,4B de parametros, aunque no hay confirmacion explicita.
-- Razonamiento, codigo, matematicas: no disponible.
-- Vision o audio: no disponible (no hay etiquetas ni menciones que indiquen modalidades adicionales).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declara lista de idiomas.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Compatibilidad con endpoints de inferencia: declarada mediante la etiqueta endpoints_compatible.
+- Traducción automática bidireccional inglés-criollo mauriciano y francés-criollo mauriciano.
+- Traducción inversa criollo-inglés y criollo-francés.
+- Especialización en una lengua de bajos recursos con corpus limitado.
+- Despliegue local gracias a pesos GGUF y tamaño de 3B/8B parámetros.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en Hugging Face).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-Ante la ausencia de model card, benchmarks y ejemplos de uso, no es posible recomendar casos de uso con garantias. Los siguientes escenarios son unicamente hipotesis de partida que requieren validacion empirica por parte de quien despliegue el modelo:
-
-- Prototipado local en hardware de consumo: con 3,4B de parametros y pesos GGUF, el modelo puede cargarse en equipos con GPU de gama media o incluso en CPU con RAM suficiente, lo que lo hace apto para pruebas de concepto sin coste de API, siempre que se valide antes su calidad de generacion.
-- Evaluacion comparativa interna: puede incorporarse como linea base adicional en un banco de pruebas propio frente a modelos de tamano similar, midiendo perplejidad y calidad subjetiva en las tareas del dominio objetivo.
-- Experimentacion con runtimes GGUF: sirve como artefacto de prueba para validar pipelines de carga, cuantizacion y servido con llama.cpp, Ollama o servidores compatibles con la API de endpoints.
-- Investigacion sobre artefactos sin documentacion: resulta un caso de estudio util para analizar riesgos de trazabilidad, licencia y reproducibilidad en el ecosistema de modelos abiertos.
-- Filtrado previo y clasificacion de texto: si la validacion confirma calidad suficiente, podria emplearse en tareas de etiquetado o enrutado de bajo coste, aunque no hay evidencia que lo respalde.
-- Generacion asistida en entornos aislados (air-gapped): al distribuirse como pesos GGUF autocontenidos, puede desplegarse sin dependencia de servicios externos, sujeto a la restriccion de licencia no aclarada.
-
-En todos los casos, la recomendacion es tratar el modelo como no apto para produccion hasta que el autor publique licencia, idiomas, contexto y evaluaciones.
+- Traducción de documentación administrativa: el modelo puede traducir textos oficiales del inglés o francés al criollo mauriciano para servicios públicos en Mauricio, donde el criollo es la lengua vehicular mayoritaria pero carece de herramientas de traducción comercial.
+- Localización de interfaces y software: integración en pipelines de localización para traducir cadenas de UI y mensajes de error al criollo mauriciano, aprovechando el formato GGUF para ejecución en servidores modestos.
+- Preservación lingüística y archivo digital: traducción de material educativo y literario al criollo para proyectos de documentación y revitalización lingüística, dado el carácter abierto (MIT) de los pesos.
+- Atención al ciudadano en kioscos o portales: traducción de preguntas frecuentes y formularios entre francés/inglés y criollo, con el modelo ejecutándose localmente para evitar dependencias de APIs externas.
+- Investigación en traducción de bajos recursos: uso como línea base reproducible para comparar técnicas de ajuste fino, aumentación de datos o adaptación de dominio en lenguas con corpus pequeños.
+- Generación de subtítulos y contenido audiovisual: traducción de subtítulos del inglés o francés al criollo para medios locales, con revisión humana posterior dada la naturaleza de la métrica chrF++.
+- Prototipado académico: empleo en cursos y proyectos de PLN para demostrar el flujo completo de ajuste fino de un modelo de 3B-8B sobre un corpus de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en chrF++ publicados en la model card. Las columnas indican dirección de traducción; las filas, modelo y variante.
 
-No existe ningun dato de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar para felixreverett/kestrel. Tampoco se dispone de mediciones de latencia, throughput o consumo de memoria publicadas por el autor.
+| Modelo | EN-KM | KM-EN | Media |
+|---|---:|---:|---:|
+| 3b-base | 12,62 | 20,52 | 16,89 |
+| 3b-kestrel-en | 35,97 | 42,73 | 39,51 |
+| 8b-base | 13,97 | 27,86 | 21,10 |
+| 8b-kestrel-en | 37,30 | 41,95 | 39,74 |
+
+| Modelo | FR-KM | KM-FR | Media |
+|---|---:|---:|---:|
+| 3b-base | 17,00 | 18,78 | 17,94 |
+| 3b-kestrel-fr | 34,67 | 34,24 | 34,46 |
+| 8b-base | 16,91 | 28,30 | 23,04 |
+| 8b-kestrel-fr | 36,28 | 36,99 | 36,70 |
+
+No se han publicado resultados de BLEU desglosados ni de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte que estas métricas no ofrecen una visión concluyente de la calidad de traducción y recomienda análisis humano.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del recuento de parametros (3,4B) y de las reglas habituales de dimensionamiento para pesos GGUF y cache KV; no proceden de documentacion del autor y deben verificarse en el hardware objetivo.
-
-- VRAM estimada para los pesos, segun cuantizacion (sin contar cache KV ni overhead del runtime):
-  - FP16: en torno a 6,8-7,5 GB.
-  - Q8_0: en torno a 3,6-4,0 GB.
-  - Q5_K_M: en torno a 2,4-2,8 GB.
-  - Q4_K_M: en torno a 2,0-2,4 GB.
-  - Q3_K_M o inferiores: en torno a 1,5-2,0 GB, con perdida de calidad previsible.
-- Cache KV: depende de la longitud de contexto real, que es un dato no disponible. Con contextos largos el consumo adicional puede superar con holgura el de los propios pesos.
-- GPU recomendadas: para FP16, una GPU con 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 3080 Ti) es suficiente. Para cuantizaciones Q4/Q5, basta con 4-6 GB de VRAM.
-- Viabilidad en GPU de consumo: si, previsiblemente en practicamente cualquier GPU moderna con 6 GB o mas de VRAM en cuantizaciones bajas, y tambien en CPU con 8-16 GB de RAM del sistema.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y servidores de inferencia compatibles con GGUF. La etiqueta endpoints_compatible apunta a integracion con endpoints tipo API de chat. No hay confirmacion de soporte para vLLM o TGI, que en la practica requeririan pesos sin cuantizar.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
-
-Nota relevante: el repositorio ocupa 30,8 GB, muy por encima del peso de una sola cuantizacion de un modelo de 3,4B. Esto sugiere que contiene varias cuantizaciones GGUF distintas o una copia en mayor precision, pero la composicion exacta no esta documentada en la informacion proporcionada.
+- VRAM estimada para la variante 3B: aproximadamente 2-2,5 GB en cuantización Q4_K_M, 3-4 GB en Q8_0 y unos 6,5 GB en FP16.
+- VRAM estimada para la variante 8B: aproximadamente 5-5,5 GB en Q4_K_M, 8-9 GB en Q8_0 y unos 16 GB en FP16.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para la variante 8B en cuantizaciones bajas; RTX 4090, A100 o H100 para FP16 y mayor throughput.
+- Cabe en GPU de consumo: sí, ambas variantes en cuantización Q4 caben en GPUs de 8 GB o más; la variante 3B cabe incluso en 4-6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el repo incluye la etiqueta `endpoints_compatible`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento de Kestrel, por lo que la comparativa se limita a caracteristicas estructurales y de licencia. Los modelos de referencia son alternativas conocidas de tamano comparable.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento publicado |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| felixreverett/kestrel | 3,4B | no disponible | no disponible | GGUF | no disponible |
-| Llama 3.2 3B | 3,2B | 128k | Llama 3.2 Community License | safetensors, GGUF | si (model card oficial) |
-| Qwen2.5 3B | 3,1B | 32k | Apache 2.0 (segun variante) | safetensors, GGUF | si (model card oficial) |
-| Phi-3.5-mini | 3,8B | 128k | MIT | safetensors, GGUF | si (model card oficial) |
+| Kestrel 3B/8B | 3,4B / ~8B | no disponible | Traducción EN/FR-KM | MIT | Hugging Face (GGUF) |
+| IBM Granite 4.1 3B/8B base | 3,4B / ~8B | no disponible | Propósito general | Apache 2.0 (según familia Granite) | Hugging Face |
+| NLLB-200 (Meta) | 600M-54B | 512 tokens | Traducción multilingüe 200 lenguas | CC-BY-NC 4.0 | Hugging Face |
+| M2M-100 (Meta) | 418M-12B | 1024 tokens | Traducción multilingüe 100 lenguas | MIT | Hugging Face |
 
-La comparacion de rendimiento con estas alternativas no puede realizarse porque Kestrel carece de evaluaciones publicadas. Cualquier afirmacion sobre su calidad relativa seria especulativa.
+Kestrel se distingue por su especialización exclusiva en criollo mauriciano y por partir de Granite 4.1, mientras que NLLB-200 y M2M-100 cubren muchas lenguas pero con menor profundidad por idioma. La licencia MIT de Kestrel es más permisiva que la CC-BY-NC de NLLB-200 para uso comercial. No se dispone de comparaciones directas de chrF++ entre Kestrel y NLLB-200 o M2M-100 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explicita, no puede asumirse permiso de uso comercial, redistribucion ni modificacion. En la practica equivale a uso con riesgo legal.
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, por lo que no puede evaluarse procedencia de datos, cumplimiento normativo ni sesgos inducidos por el corpus.
-- Sesgos conocidos: no disponibles, pero tampoco descartables. La falta de documentacion impide cualquier auditoria de sesgo.
-- Riesgo de alucinacion: no evaluado. En modelos de 3,4B sin alineacion documentada, la tasa de afirmaciones incorrectas tiende a ser elevada en tareas de conocimiento factual.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados. No puede garantizarse un comportamiento correcto en castellano ni en conversaciones multi-turno largas.
-- Trazabilidad minima: 5 descargas y 0 likes, sin repositorio de codigo, paper ni demo asociados. No hay historial de mantenimiento mas alla de dos fechas de creacion y actualizacion separadas por un dia.
-- Resultados de busqueda no concluyentes: las consultas web no devolvieron ninguna referencia al modelo; los enlaces recuperados pertenecen a un portal de noticias sin relacion. No existe cobertura externa que permita contrastar afirmaciones.
-- Idoneidad para produccion: no recomendada. Sin licencia, sin evaluaciones y sin documentacion de contexto, integrar este modelo en un sistema en produccion introduce riesgos legales y de calidad no cuantificables.
-- Verificacion obligatoria: antes de cualquier uso, se recomienda inspeccionar el repositorio (ficheros GGUF, metadatos, posibles README) y ejecutar una bateria propia de evaluacion.
+- El criollo mauriciano es una lengua de bajos recursos; el corpus de entrenamiento es limitado y puede no cubrir dominios especializados (legal, médico, técnico).
+- Las métricas chrF++ y BLEU no garantizan calidad de traducción; el autor recomienda evaluación humana antes de uso en producción.
+- Riesgo de alucinación y de traducciones literalmente incorrectas en frases idiomáticas o culturalmente específicas.
+- No se documentan sesgos específicos, pero al derivar de Granite 4.1 puede heredar sesgos de los datos de preentrenamiento en inglés y francés.
+- El modelo está especializado en traducción; no debe esperarse buen rendimiento en generación libre, razonamiento o código.
+- La licencia MIT permite uso comercial, pero la procedencia académica y la ausencia de validación en producción aconsejan revisión humana.
+- No se especifican la longitud de contexto ni el comportamiento con entradas largas; conviene limitar las traducciones a fragmentos cortos.
+- El tamaño del repositorio (61,6 GB) sugiere múltiples cuantizaciones y variantes; verificar qué archivo GGUF corresponde a cada modelo antes de descargar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/felixreverett/kestrel
-- Paper: no disponible
-- Repositorio de codigo: no disponible
-- Blog o anuncio: no disponible
-- Demo: no disponible
-- Resultados de busqueda web: no se ha encontrado ningun enlace relevante al modelo; los resultados devueltos (pravda.sk y subdominios) no guardan relacion con felixreverett/kestrel.
+- Modelo en Hugging Face: https://huggingface.co/felixreverett/kestrel
+- Modelo base IBM Granite 4.1 3B: https://huggingface.co/ibm-granite/granite-4.1-3b
+- Modelo base IBM Granite 4.1 8B: https://huggingface.co/ibm-granite/granite-4.1-8b
+- Dataset KreolMorisienMT: https://huggingface.co/datasets/prajdabre/KreolMorisienMT
+- Referencia sobre chrF++ (Mathur et al., 2020): https://aclanthology.org/2020.acl-main.448/

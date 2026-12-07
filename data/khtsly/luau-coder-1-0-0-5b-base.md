@@ -2,122 +2,95 @@
 
 ## Resumen
 
-Luau-Coder-1.0-0.5B-Base es un modelo de lenguaje causal de tipo base (solo preentrenamiento) desarrollado por el usuario khtsly y publicado en Hugging Face. Con 524.159.872 parametros y una ventana de contexto nativa de 65.536 tokens, esta especializado en el dominio de Roblox: el lenguaje de programacion Luau y su ecosistema de documentacion, foros de desarrolladores y repositorios. Su tamano reducido lo posiciona como un modelo pensado para inferencia on-device o en entornos con recursos limitados.
+Luau-Coder-1.0-0.5B-Base es un modelo de lenguaje causal de 524 millones de parametros desarrollado por el usuario khtsly, especializado en generacion de codigo en Luau, el dialecto de Lua que utiliza la plataforma Roblox. Se trata de un ajuste fino (finetune) del modelo base khtsly/Nalu-1.0-Base, entrenado sobre un corpus que combina datasets generalistas de alta calidad (Ultra-FineWeb-L3, fineweb-edu, dclm-edu, smollm-corpus) con datasets propios centrados en el ecosistema Roblox: documentacion oficial, hilos del DevForum, repositorios de codigo Luau y documentacion de organizaciones.
 
-La arquitectura es hibrida, no un transformer denso convencional. Combina capas de atencion lineal Kimi DeltaNet con capas de Multi-head Latent Attention (MLA) en un patron de 3 a 1 a lo largo de 32 capas, e incorpora residuales de atencion con granularidad de sub-capa. Esta mezcla busca reducir el coste de la atencion sobre secuencias largas manteniendo capacidad de recuperacion de informacion exacta en una de cada cuatro capas.
+La arquitectura es hibrida: combina capas de atencion lineal Kimi DeltaNet con capas de Multi-head Latent Attention (MLA), organizadas en un patron de 8 bloques de 4 capas cada uno (3 capas DeltaNet seguidas de 1 capa MLA). Con 32 capas, dimension oculta de 1024 y una ventana de contexto nativa de 65.536 tokens, el modelo esta disenado explicitamente para despliegue on-device, es decir, inferencia en hardware modesto o incluso en dispositivos de consumo.
 
-El modelo es relevante porque el soporte de modelos especializados en Luau es practicamente inexistente en el ecosistema abierto: la mayoria de asistentes de codigo tratan Luau como un caso marginal de Lua y rinden mal en APIs especificas de Roblox. Se publica bajo licencia Apache-2.0, lo que permite uso comercial, aunque al ser un modelo base requiere ajuste posterior para tareas de instruccion.
+Su relevancia actual radica en dos factores: por un lado, cubre un nicho poco atendido por los grandes modelos generalistas como es el desarrollo en Luau para Roblox; por otro, demuestra que una arquitectura hibrida de atencion lineal puede ofrecer contextos largos con un coste computacional reducido en un modelo de medio billon de parametros. La licencia Apache-2.0 facilita su uso comercial y su integracion en herramientas de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 8 x (3 x (Kimi DeltaNet -> FFN) -> 1 x (Multi-head Latent Attention -> FFN)); atencion lineal + MLA |
-| Parametros totales | 524.159.872 (segun safetensors) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 65.536 tokens nativos |
-| Tipos de cuantizacion | No disponible (el repositorio solo publica pesos en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Arquitectura | Transformer hibrido: Kimi DeltaNet (atencion lineal) + Multi-head Latent Attention (MLA) |
+| Parametros totales | 524.159.872 (0,5B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 65.536 tokens (nativo) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF no publicadas por el autor) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors, con codigo personalizado (tag custom_code, requiere trust_remote_code) |
-
-Especificaciones internas adicionales declaradas por el autor:
-
-| Parametro | Valor |
-|---|---|
-| Dimension oculta | 1024 |
-| Capas | 32 |
-| Embedding de tokens | 32.768 (padded), atado a la salida LM |
-| Cabezas de atencion lineal (Kimi DeltaNet) | 16, dimension de cabeza 64 |
-| Cabezas de Multi-head Latent Attention | 16, dimension de cabeza 64 o 128, dimension sin embedding posicional 64, con output gate |
-| Residuales de atencion | Granularidad de sub-capa, tamano de bloque 4 |
-| Dimension intermedia del FFN | 2816 |
-| Tamano del repositorio | 1,0 GB |
+| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseno hibrido poco habitual en la franja de 0,5B. De las 32 capas, 24 corresponden a bloques con Kimi DeltaNet (una forma de atencion lineal recurrente con 16 cabezas de dimension 64) y 8 corresponden a bloques con Multi-head Latent Attention, distribuidas en el patron 3:1. La MLA se configura sin dimension de embedding posicional (64) y con output gate, lo que sugiere un esquema de posicionamiento implicito o relativo en lugar de embeddings posicionales absolutos. Los residuales de atencion se aplican con granularidad de sub-capa y tamano de bloque 4, un mecanismo orientado a estabilizar el flujo de gradiente en modelos con componentes recurrentes. El FFN tiene dimension intermedia 2816, coherente con un ratio de expansion de aproximadamente 2,75x sobre la dimension oculta de 1024.
+El modelo sigue un diseno hibrido poco habitual en la categoria de 0,5B. La capa oculta tiene 1024 dimensiones y se organiza en 32 capas estructuradas como 8 bloques de 4 capas: dentro de cada bloque, tres capas usan Kimi DeltaNet (atencion lineal con 16 cabezas de dimension 64) seguidas de una capa de Multi-head Latent Attention con 16 cabezas, dimension de cabeza de 64 o 128 y dimension de embedding posicional de 64, ademas de compuerta de salida. Esta combinacion busca el mejor de ambos mundos: la eficiencia de la atencion lineal para contextos largos y la capacidad expresiva de MLA en puntos estrategicos de la red. Incorpora ademas residuales de atencion con granularidad de sub-capa y tamano de bloque 4. La FFN tiene dimension intermedia de 2816 y usa activacion SiTU-GLU. El vocabulario es de 32.768 tokens (con padding) y la salida LM esta atada a los embeddings de entrada.
 
-En cuanto al entrenamiento, la model card lo situa explicitamente en fase de preentrenamiento, sin mencion de RLHF, DPO ni ajuste por instrucciones. El corpus declarado combina datos generales de alta calidad (openbmb/Ultra-FineWeb-L3, openbmb/UltraData-Math, HuggingFaceFW/fineweb-edu, HuggingFaceTB/dclm-edu, HuggingFaceTB/smollm-corpus, nampdn-ai/mini-peS2o, Geralt-Targaryen/books3, omarkamali/wikipedia-monthly) con cinco corpus propios del dominio Roblox/Luau: khtsly/roblox_docs_corpus_text, khtsly/luau-stack-hq, khtsly/devforum-roblox-text, khtsly/luau-repo-docs-text y khtsly/luau-org-web-text. No se indica el numero total de tokens de entrenamiento, la mezcla proporcional entre dominios ni la composicion exacta del dataset final, por lo que estos datos quedan como no disponibles.
+El entrenamiento parte del modelo base Nalu-1.0-Base y se realiza en fase de pre-entrenamiento (no se documenta una fase posterior de RLHF o DPO). La composicion del dataset combina corpus generalistas de alta calidad (Ultra-FineWeb-L3, UltraData-Math, fineweb-edu, dclm-edu, smollm-corpus, mini-peS2o, books3, wikipedia-monthly) con cinco datasets propios orientados a Roblox y Luau: roblox_docs_corpus_text, luau-stack-hq, devforum-roblox-text, luau-repo-docs-text y luau-org-web-text. No se especifica el numero total de tokens de entrenamiento ni la mezcla exacta de proporciones.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles, en modo continuacion de secuencia (modelo base, sin plantilla de instrucciones).
-- Generacion y completado de codigo Luau, con especial enfasis en APIs y patrones del motor Roblox.
-- Prediccion de codigo contextual en editores y entornos de desarrollo de Roblox Studio, dado el corpus de documentacion y repositorios incluido.
-- Manejo de contextos largos de hasta 65.536 tokens, adecuado para ficheros de codigo extensos, documentacion completa de APIs o hilos largos de foros.
-- Capacidad matematica basica derivada de la inclusion de openbmb/UltraData-Math en el corpus, aunque no se documenta su magnitud.
+- Generacion de texto causal en ingles, con especializacion en codigo Luau para Roblox.
+- Generacion y completado de codigo Luau: scripts, modulos, sistemas de juego y patrones propios de la API de Roblox.
+- Conocimiento de la documentacion de Roblox y de discusiones del DevForum, lo que le permite responder sobre APIs, eventos y buenas practicas de la plataforma.
+- Razonamiento basico y matematicas derivadas de los corpus UltraData-Math y mini-peS2o.
+- Ventana de contexto larga (65.536 tokens), adecuada para procesar archivos de codigo extensos o documentacion completa.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- No se documenta modo thinking, vision, audio ni otras modalidades.
-- Multilingue: no. El modelo declara unicamente ingles, aunque el dominio Luau contiene identificadores y APIs en ese idioma.
+- Capacidad multilingue limitada al ingles; no se declaran otros idiomas.
+- No dispone de vision, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Autocompletado en Roblox Studio: el modelo puede integrarse como motor de completado de codigo dado su preentrenamiento sobre documentacion oficial de Roblox y repositorios Luau, prediciendo llamadas a API y estructuras de script habituales en el motor.
-- Generacion de scripts Luau a partir de contexto: en un pipeline de desarrollo, se le puede alimentar un fragmento de codigo existente y dejar que continue la implementacion, aprovechando su ventana de 65.536 tokens para mantener a la vista varios modulos del mismo proyecto.
-- Base para ajuste fino supervisado: al ser un modelo base con licencia Apache-2.0, es un punto de partida adecuado para SFT sobre pares instruccion-respuesta especificos de un estudio de Roblox, sin restricciones de uso comercial.
-- Indexacion y resumen de documentacion tecnica: puede procesar documentos largos de la API de Roblox en una sola pasada para generar resumenes o extraer firmas de funciones, gracias al contexto nativo de 65k.
-- Analisis de hilos de foros de desarrolladores: con el corpus devforum-roblox-text en su entrenamiento, el modelo esta expuesto a la jerga y a los problemas recurrentes de la comunidad, lo que permite clasificar o resumir consultas tecnicas.
-- Asistente embebido on-device: con 524M de parametros y un repositorio de 1,0 GB, es viable ejecutarlo en portatiles o equipos de gama media sin GPU dedicada, por ejemplo como plugin local de un IDE.
-- Migracion de Lua a Luau: el modelo puede emplearse para reescribir fragmentos de Lua estandar hacia sintaxis y tipado de Luau, un caso frecuente en proyectos de Roblox que modernizan su base de codigo.
-- Generacion de tests y ejemplos: puede producir codigo de ejemplo y casos de prueba para funciones del motor, util para documentacion interna de equipos.
+- Autocompletado de codigo Luau en editores: el modelo puede integrarse como backend de un plugin de VS Code o de Roblox Studio para sugerir lineas y bloques de codigo mientras el desarrollador escribe, gracias a su especializacion en el dialecto y a su baja latencia potencial en hardware de consumo.
+- Asistente de documentacion de Roblox: un chatbot que responda preguntas sobre la API de Roblox, eventos, servicios y patrones de diseno, apoyandose en el corpus de documentacion y DevForum con el que fue entrenado.
+- Generacion de scripts de juego: crear plantillas de sistemas comunes en Roblox (inventarios, tiendas, sistemas de misiones, controladores de personaje) a partir de una descripcion en lenguaje natural.
+- Revision y explicacion de codigo existente: con 65.536 tokens de contexto, puede recibir un modulo Luau completo y explicar su funcionamiento o detectar errores logicos.
+- Despliegue on-device en herramientas de desarrollo: al tratarse de un modelo de 0,5B, puede ejecutarse localmente en portatiles sin GPU dedicada o con GPU integrada, lo que permite asistentes de codigo sin conexion y sin enviar codigo propietario a servidores externos.
+- Educacion y aprendizaje de Luau: generar ejemplos comentados y ejercicios progresivos para quienes aprenden a programar en Roblox, con explicaciones adaptadas al nivel del usuario.
+- Prototipado rapido de mecanicas de juego: traducir una idea de gameplay a un primer borrador de codigo funcional que el desarrollador refina despues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, MultiPL-E, Luau-specific ni de ningun otro conjunto de evaluacion, ni comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras de memoria que siguen son estimaciones derivadas del numero de parametros declarado (524.159.872) y no proceden de la model card:
-
-- Pesos en FP16/BF16: aproximadamente 1,0 GB de VRAM.
-- Pesos en INT8: aproximadamente 0,55 GB (requiere cuantizacion propia, no publicada).
-- Pesos en INT4: aproximadamente 0,3 GB (requiere cuantizacion propia, no publicada).
-- VRAM total recomendada para inferencia comoda en FP16: 2-3 GB, incluyendo cache de atencion y estado recurrente del componente DeltaNet.
-- GPU validas: cualquier GPU consumer moderna con al menos 4 GB de VRAM (RTX 3050, RTX 4060, RTX 3060, RTX 4090), asi como GPUs de centro de datos (A100, H100) si se despliega en lote.
-- Cabe en GPU consumer: si, con margen amplio, e incluso en CPU y en Apple Silicon mediante pesos cuantizados.
-- Opciones de despliegue: el modelo usa codigo personalizado (tag custom_code) con una arquitectura no estandar de atencion lineal hibrida, por lo que no hay confirmacion de soporte en vLLM, llama.cpp, Ollama, TGI ni SGLang. La via documentada es transformers con trust_remote_code=True. La conversion a GGUF requeriria implementar los kernels de Kimi DeltaNet y MLA en el ecosistema de llama.cpp.
-- Latencia y throughput: no disponibles. El coste de atencion deberia crecer de forma subcuadratica respecto a un transformer denso del mismo tamano, pero no hay mediciones publicadas que lo confirmen.
+- VRAM estimada para inferencia en precision FP16/BF16: aproximadamente 1,1 GB solo para pesos (524M parametros x 2 bytes), mas overhead de activaciones y cache KV, que con 65.536 tokens de contexto puede ser significativo.
+- En cuantizacion de 8 bits: alrededor de 0,6 GB de pesos. En 4 bits: alrededor de 0,3 GB.
+- GPU recomendadas para produccion: cualquier GPU con al menos 4-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, A10, L4). Para servir multiples peticiones concurrentes con contexto largo, se recomienda A100 o H100.
+- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB, e incluso en GPUs de 8 GB con cuantizacion.
+- Puede ejecutarse en CPU para uso individual, aunque con throughput reducido.
+- Opciones de despliegue: transformers (requiere `trust_remote_code=True` por el uso de `custom_code`), vLLM y TGI si se anade soporte para la arquitectura hibrida (no confirmado), llama.cpp/Ollama solo si se generan pesos GGUF (no publicados). El tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas provienen de conocimiento general sobre esos modelos y no de la informacion proporcionada en esta busqueda; verifiquelos antes de tomar decisiones.
-
-| Modelo | Parametros | Contexto nativo | Arquitectura | Licencia | Especializacion |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Luau-Coder-1.0-0.5B-Base | 524M | 65.536 | Hibrida DeltaNet + MLA | Apache-2.0 | Luau / Roblox |
-| Qwen2.5-Coder-0.5B | ~0,5B | 32.768 | Transformer denso | Apache-2.0 | Codigo general |
-| Qwen3-0.6B | ~0,6B | 32.768 | Transformer denso | Apache-2.0 | Proposito general / razonamiento |
-| SmolLM2-360M | ~0,36B | 8.192 | Transformer denso | Apache-2.0 | Proposito general |
+| Luau-Coder-1.0-0.5B-Base | 0,5B | 65.536 | Apache-2.0 | Codigo Luau / Roblox, arquitectura hibrida | Hugging Face |
+| Qwen2.5-Coder-0.5B | 0,5B | 32.768 | Apache-2.0 | Codigo generalista multi-lenguaje | Hugging Face |
+| SmolLM2-360M | 0,36B | 8.192 | Apache-2.0 | Texto generalista | Hugging Face |
+| DeepSeek-Coder-1.3B | 1,3B | 16.384 | DeepSeek License | Codigo generalista | Hugging Face |
 
-La ventaja diferencial de Luau-Coder-1.0-0.5B-Base es doble: contexto nativo el doble de largo que los modelos densos de su franja y un corpus de preentrenamiento especifico de Roblox/Luau. Su desventaja es la ausencia total de benchmarks publicados, de ajuste por instrucciones y de soporte confirmado en los runners de inferencia mas usados. No se dispone de datos de rendimiento comparado.
+La ventaja diferencial de Luau-Coder frente a estos modelos es su especializacion en Luau y Roblox, nicho que ninguno de los alternativas cubre de forma nativa, junto con una ventana de contexto muy superior (65.536 tokens frente a 8.192-32.768 de los modelos de tamano comparable). Como contrapartida, su cobertura de lenguajes generalistas es previsiblemente inferior a la de Qwen2.5-Coder o DeepSeek-Coder.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no responde de forma fiable a formatos de pregunta-respuesta ni a plantillas de chat; requiere SFT o few-shot prompting por continuacion.
-- Solo ingles declarado. No hay soporte multilingue verificado.
-- Riesgo de alucinacion elevado en APIs de Roblox: con 0,5B de parametros y sin verificacion factual, puede inventar nombres de funciones, propiedades o firmas inexistentes. En codigo esto se traduce en errores de ejecucion silenciosos.
-- Sesgos: no se documenta ninguna evaluacion de sesgo, toxicidad ni sesgo de representacion. Al incluir books3 y corpus web sin filtrar de forma declarada, es probable que herede sesgos de esas fuentes; no cuantificado.
-- Trazabilidad de datos limitada: no se especifica el numero de tokens de entrenamiento, la proporcion entre corpus generales y de Roblox, ni las politicas de deduplicacion o filtrado.
-- Arquitectura no estandar: al usar Kimi DeltaNet y MLA con codigo personalizado, depende de que la implementacion remota del repositorio sea correcta y estable. No hay soporte confirmado en vLLM, llama.cpp, Ollama, TGI ni SGLang, lo que complica el despliegue en produccion y la cuantizacion.
-- Sin validacion comunitaria: 0 descargas y 1 like en el momento de la consulta. No existe evidencia externa de calidad ni de reproducibilidad.
-- Fechas de publicacion inusuales: los metadatos indican creacion el 2026-09-10, lo que conviene verificar antes de citar el modelo.
-- Licencia: Apache-2.0 permite uso comercial y modificacion, pero obliga a conservar el aviso de licencia y a declarar los cambios. Al ser un modelo base, la responsabilidad sobre el comportamiento de los derivados recae en quien los ajusta.
-- Aviso de dominio: si el objetivo no es Luau o Roblox, otros modelos de la misma franja con benchmarks publicados y soporte en vLLM o llama.cpp son una opcion mas segura.
+- Modelo base pre-entrenado: no ha pasado por fases de instruccion (SFT) ni de alineacion (RLHF/DPO), por lo que no sigue instrucciones de forma fiable y puede generar texto incoherente o repetitivo en formato conversacional.
+- Riesgo de alucinacion en APIs de Roblox: aunque fue entrenado con documentacion oficial, puede inventar funciones, propiedades o eventos inexistentes; todo codigo generado debe revisarse antes de usarse en produccion.
+- Sesgos: al entrenarse con corpus web generalistas (fineweb-edu, dclm-edu, books3, DevForum), puede heredar sesgos presentes en esos datos; no se documenta ningun proceso de mitigacion.
+- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Contexto largo: aunque la ventana nativa es de 65.536 tokens, no se han publicado evaluaciones de rendimiento en tareas de recuperacion con contextos extensos (needle-in-a-haystack), por lo que la calidad efectiva en el extremo de la ventana es incierta.
+- Compatibilidad: requiere `trust_remote_code=True` en transformers por el uso de codigo personalizado; la arquitectura hibrida puede no estar soportada por herramientas de inferencia estandar como vLLM o llama.cpp sin adaptaciones.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (algunos corpus web pueden tener restricciones adicionales).
+- Madurez: el modelo tiene muy pocas descargas (50) y un solo like, lo que indica una validacion comunitaria practicamente inexistente; no se recomienda para produccion sin una evaluacion propia exhaustiva.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/khtsly/Luau-Coder-1.0-0.5B-Base
-- Corpus de documentacion de Roblox: https://huggingface.co/datasets/khtsly/roblox_docs_corpus_text
-- Corpus de codigo Luau de alta calidad: https://huggingface.co/datasets/khtsly/luau-stack-hq
-- Corpus del foro de desarrolladores de Roblox: https://huggingface.co/datasets/khtsly/devforum-roblox-text
-- Corpus de documentacion de repositorios Luau: https://huggingface.co/datasets/khtsly/luau-repo-docs-text
-- Corpus web de organizaciones Luau: https://huggingface.co/datasets/khtsly/luau-org-web-text
-- Dataset general: https://huggingface.co/datasets/openbmb/Ultra-FineWeb-L3
-- Dataset matematico: https://huggingface.co/datasets/openbmb/UltraData-Math
-- Dataset educativo: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset educativo: https://huggingface.co/datasets/HuggingFaceTB/dclm-edu
-- Dataset general: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-
-Nota sobre la busqueda web: los resultados devueltos por la busqueda no guardan ninguna relacion con el modelo ni con inteligencia artificial (eran articulos en aleman sobre perros que ladran por la noche). No se han encontrado papers, blogs tecnicos, repositorios de codigo ni demos asociados a Luau-Coder-1.0-0.5B-Base, ni documentacion adicional sobre la implementacion de Kimi DeltaNet o de los residuales de atencion usados por el autor.
+- Modelo base Nalu-1.0-Base: https://huggingface.co/khtsly/Nalu-1.0-Base
+- Dataset luau-stack-hq: https://huggingface.co/datasets/khtsly/luau-stack-hq
+- Dataset roblox_docs_corpus_text: https://huggingface.co/datasets/khtsly/roblox_docs_corpus_text
+- Dataset devforum-roblox-text: https://huggingface.co/datasets/khtsly/devforum-roblox-text
+- Dataset luau-repo-docs-text: https://huggingface.co/datasets/khtsly/luau-repo-docs-text
+- Dataset luau-org-web-text: https://huggingface.co/datasets/khtsly/luau-org-web-text

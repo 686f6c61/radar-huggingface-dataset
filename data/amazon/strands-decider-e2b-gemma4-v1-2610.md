@@ -2,130 +2,110 @@
 
 ## Resumen
 
-`amazon/strands-decider-E2B-gemma4-v1-2610` es un adaptador LoRA (PEFT) publicado por Amazon sobre el modelo base `google/gemma-4-E2B-it`. A diferencia de un modelo generativo al uso, su `pipeline_tag` es `text-classification` y su función declarada es la de "decision model": emitir decisiones tipadas y calibradas (`typed-decisions`, `calibration`) dentro de la familia de componentes `strands-decider`. El repositorio ocupa 0,3 GB, contiene pesos en safetensors y se distribuye bajo licencia Apache 2.0. En el momento de redactar esta ficha acumula 0 descargas y 0 "likes", por lo que no existe validación externa de la comunidad.
+strands-decider-E2B-gemma4-v1-2610 es un adaptador LoRA (PEFT) publicado por Amazon sobre el modelo base google/gemma-4-E2B-it, orientado a la toma de decisiones tipada ("typed decisions") y a la clasificacion con calibracion, no a la generacion libre de texto. El modelo se distribuye con la libreria strands-decider y la etiqueta de pipeline text-classification: su funcion es emitir decisiones estructuradas y etiquetas sobre entradas de texto, con un enfasis declarado en la calibracion de esas decisiones.
 
-El modelo resuelve el problema de convertir texto en etiquetas discretas para un espectro amplio de tareas: clasificación temática, intención conversacional, moderación de contenido, análisis de sentimiento, detección de spam, verificación de afirmaciones y triaje de código. Su interés práctico reside en que concentra en un único adaptador tareas que normalmente exigirían varios clasificadores especializados, y en que está afinado sobre un conjunto de datos muy heterogéneo (25 datasets declarados, desde `ag_news` y `banking77` hasta `deepmind/code_contests` y `nvidia/HelpSteer2`).
+El adaptador se ha entrenado sobre una mezcla amplia de datasets de clasificacion, QA, revision de codigo, analisis de sentimiento, deteccion de spam, identificacion de idioma y comprension lectora (ag_news, banking77, clinc_oos, dbpedia_14, civil_comments, HelpSteer2, commitpackft, CodeContests, entre otros). El repositorio ocupa 0,3 GB, lo que es coherente con un adaptador LoRA y no con un modelo completo.
 
-La información pública disponible es escasa: la model card no incluye texto explicativo más allá del bloque YAML de metadatos, no se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni la arquitectura del modelo base. Los únicos datos cuantitativos son los resultados del `model-index`, que el propio autor marca como no verificados (`verified: false`). Cualquier evaluación de idoneidad para producción debe partir, por tanto, de esas cifras con cautela.
+Es relevante ahora porque propone un patron distinto al del LLM generativo: un modelo pequeno (la variante E2B del Gemma 4) especializado en producir decisiones clasificatorias calibradas, lo que resulta atractivo para enrutamiento, moderacion, triaje y verificacion dentro de pipelines de agentes. La informacion publica disponible es limitada: no se detallan idiomas soportados ni la composicion exacta del entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT, `base_model_relation: adapter`) sobre `google/gemma-4-E2B-it`; arquitectura del modelo base no detallada en la información disponible |
-| Parámetros totales | No disponible (tamaño del repositorio del adaptador: 0,3 GB) |
-| Parámetros activos | No aplica según la información disponible (no se declara que el modelo base sea MoE) |
-| Longitud de contexto | No disponible; la evaluación JevBench se sirvió a 4096 tokens (`config: w4096`) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (la declarada en la model card del adaptador) |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA, librería `peft`) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer google/gemma-4-E2B-it |
+| Parametros totales | no disponible (repo de 0,3 GB; adaptador, no pesos completos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (evaluado a 4096 tokens en JevBench) |
+| Tipos de cuantizacion | no disponible (el adaptador se sirve en safetensors) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA/PEFT) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no describe la arquitectura interna. Lo único verificable es que se trata de un adaptador de bajo rango (LoRA) sobre `google/gemma-4-E2B-it`, con relación de modelo base declarada como `adapter` y librería `peft`. No se especifica dimensión de rango, módulos objetivo, si el adaptador se ha fusionado con los pesos base ni si incorpora una cabeza de clasificación adicional. Tampoco hay datos sobre la arquitectura del modelo base (número de capas, mecanismo de atención, variantes de atención lineal o decodificación especulativa), más allá de la nomenclatura "E2B" del identificador.
+El modelo es un adaptador LoRA sobre Gemma 4 E2B en su variante instruct (google/gemma-4-E2B-it). No se publican detalles sobre el rango del adaptador, los modulos objetivo ni el numero de parametros entrenables. El pipeline declarado es text-classification, con etiquetas que enfatizan "decision-model", "calibration" y "typed-decisions", lo que sugiere que el adaptador reorienta las representaciones del modelo base hacia la produccion de etiquetas y decisiones estructuradas en lugar de texto libre.
 
-En cuanto a los datos, la model card enumera 25 datasets de entrenamiento o evaluación, sin indicar proporciones ni número de tokens. La composición es marcadamente multidisciplinar: clasificación de texto clásica (`fancyzhx/ag_news`, `legacy-datasets/banking77`, `clinc/clinc_oos`, `fancyzhx/dbpedia_14`, `papluca/language-identification`, `community-datasets/yahoo_answers_topics`, `ucirvine/sms_spam`, `nyu-mll/glue`), moderación y opinión (`google/civil_comments`, `Yelp/yelp_review_full`, `SetFit/sst5`, `sealuzh/app_reviews`, `nvidia/HelpSteer2`), inferencia textual (`google/boolq`, `google-research-datasets/paws`, `tals/vitaminc`, `qiaojin/PubMedQA`), razonamiento (`tasksource/ruletaker`, `tasksource/Boardgame-QA`) y código (`claudios/cubert_ETHPy150Open`, `bigcode/commitpackft`, `fasterinnerlooper/codereviewer`, `LorenzH/juliet_test_suite_c_1_3`, `deepmind/code_contests`). No se documenta si hubo RLHF, DPO, calibración post-hoc ni ninguna innovación técnica concreta.
+El entrenamiento combina una veintena de datasets heterogeneos: clasificacion de noticias y topics (ag_news, dbpedia_14, yahoo_answers_topics), intenciones de chatbot (banking77, clinc_oos), moderacion y toxicidad (civil_comments), NLI y QA (glue, boolq, paws, PubMedQA, ruletaker, Boardgame-QA), preferencias (HelpSteer2), revision de codigo y bugs (commitpackft, codereviewer, juliet_test_suite_c_1_3, code_contests) y sentimiento (yelp_review_full, sst5, app_reviews). No se especifican el numero de tokens de entrenamiento, la mezcla exacta ni si hubo RLHF o DPO; la calibracion se menciona como objetivo pero no se documenta el metodo.
 
 ## Capacidades
 
-- Clasificación de texto multietiqueta y multitarea sobre un único adaptador, cubriendo temas, intenciones, sentimiento y estilos.
-- Clasificación de intención conversacional, evidenciada por el uso de `banking77` y `clinc_oos` en su entrenamiento.
-- Moderación de contenido y detección de toxicidad, con `google/civil_comments` como fuente declarada.
-- Detección de spam en mensajes cortos (`ucirvine/sms_spam`).
-- Inferencia textual y respuesta a preguntas de sí/no (`google/boolq`, `qiaojin/PubMedQA`).
-- Determinación de "respondibilidad" en contextos de recuperación: los resultados desglosados `musique, answerable` y `musique, unanswerable` indican capacidad de decidir si una pregunta puede responderse con el contexto dado.
-- Verificación de relaciones lógicas entre frases (`tasksource/ruletaker`, `google-research-datasets/paws`).
-- Evaluación de adecuación de respuestas generadas (`eval: [4] adequacy_hs2`, `eval: [5] gen:adequacy`), útil como juez automático o recompensa.
-- Triaje y análisis de código: clasificación de tipos de bug (`bug_swapped_operands`, `bug_variable_misuse`, `bug_wrong_binary_operator`), asignación de CWE (`cwe_choice`), detección de tipo de excepción (`exception_type`), correspondencia con docstring (`docstring_match`) y predicción de mensajes de commit (`commit_message`).
-- Etiquetado de temas en noticias y artículos enciclopédicos (`ag_news`, `dbpedia_14`, `yahoo_answers_topics`).
-- Clasificación de formalidad y registro lingüístico (`pavlick-formality-scores`).
-- No hay mención a tool calling, function calling, capacidades de agente, visión, audio, ni modo de razonamiento extendido en la información disponible.
-- El soporte multilingüe no está confirmado: aunque se incluye `papluca/language-identification`, no se declara la lista de idiomas soportados.
+- Clasificacion de texto y emision de decisiones tipadas sobre entradas cortas y medias.
+- Clasificacion de intenciones y topics (banking77, clinc_oos, ag_news, dbpedia_14).
+- Deteccion de spam y moderacion de comentarios (sms_spam, civil_comments).
+- Analisis de sentimiento y puntuacion de resenas (yelp_review_full, sst5, app_reviews).
+- Inferencia de lenguaje natural y respuesta a preguntas de comprension (glue, boolq, paws, PubMedQA).
+- Razonamiento multi-hop acotado y deteccion de preguntas sin respuesta (hotpotqa, musique, ruletaker).
+- Tareas de codigo: eleccion de CWE, deteccion de tipos de bug, correspondencia de docstrings, generacion de mensajes de commit y prediccion de salida de ejecucion.
+- Evaluacion de adecuacion de respuestas (HelpSteer2).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso generativo: no disponible (el modelo emite decisiones, no cadenas de accion).
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones en pipelines de agentes: el modelo puede actuar como componente de decisión que clasifica la intención de una consulta entrante y la dirige al subagente o herramienta correspondiente, aprovechando el entrenamiento sobre `clinc_oos` y `banking77` para intenciones conversacionales frecuentes.
-- Atención al cliente automatizada: clasificación de tickets y solicitudes por categoría antes de derivar a un humano o a un flujo automatizado. Los datasets de intención bancaria y de reseñas de apps respaldan este escenario directamente.
-- Moderación de contenido en plataformas UGC: etiquetado de comentarios por toxicidad y tipo de incivismo, con `google/civil_comments` como base declarada de entrenamiento.
-- Filtrado de spam y fraude en canales de mensajería corta: clasificación binaria de SMS y mensajes breves, un caso de uso directo dado el entrenamiento sobre `ucirvine/sms_spam`.
-- Puerta de respondibilidad en sistemas RAG: decidir si el contexto recuperado permite responder a la pregunta del usuario antes de invocar al modelo generador, reduciendo alucinaciones. Los resultados diferenciados sobre `musique, answerable` / `musique, unanswerable` (0,918 y 0,908 de exactitud, respectivamente) son el indicador más relevante para este uso.
-- Triaje de revisiones de código en CI/CD: clasificar pull requests o diffs por tipo de defecto, categoría CWE o necesidad de revisión. El modelo obtiene 0,978 en `code/commit_message` y 0,899 en `code/cwe_choice`, aunque solo 0,281 en `code/correct_solution`, lo que delimita el uso a clasificación, no a verificación de corrección funcional.
-- Etiquetado temático de contenidos editoriales: asignación automática de categorías a noticias y artículos, apoyándose en `ag_news`, `dbpedia_14` y `yahoo_answers_topics`.
-- Evaluación automática de calidad generativa: uso como juez de adecuación de respuestas producidas por otro modelo, con los resultados `gen:adequacy` (0,785) y `adequacy_hs2` (0,739) como referencia de fiabilidad.
-- Análisis de voz del cliente: clasificación de reseñas y opiniones por sentimiento y temática (Yelp, SST-5, reseñas de apps) para alimentar cuadros de mando de producto.
+- Enrutamiento de intenciones en asistentes conversacionales: el adaptador clasifica la intencion del usuario (dominio banking77/clinc_oos) y permite derivar la peticion al flujo o herramienta correctos antes de invocar un LLM generativo.
+- Moderacion de comentarios en plataformas UGC: entrenado con civil_comments, puede etiquetar toxicidad y categorias de abuso en pre-filtrado de bajo coste, dejando la revision fina a un modelo mayor.
+- Triaje de tickets de soporte: clasificacion de categoria y sentimiento (yelp_review_full, sst5, app_reviews) para priorizar colas y detectar clientes insatisfechos.
+- Revision automatizada de pull requests: las tareas de codigo (cwe_choice, exception_type, docstring_match, commit_message) permiten anotar cambios con categorias de riesgo o mensajes de commit sugeridos dentro de un pipeline de CI/CD.
+- Verificacion de respuestas en pipelines RAG: con las evaluaciones de adecuacion (HelpSteer2) y de respuesta a preguntas (boolq, hotpotqa), el modelo puede actuar como juez binario o categorico de si una respuesta esta soportada por el contexto.
+- Filtrado de preguntas sin respuesta: los resultados en musique answerable/unanswerable indican utilidad para decidir si una consulta debe responderse o derivarse, evitando alucinaciones en el sistema final.
+- Deteccion de spam en formularios y mensajes cortos: el entrenamiento con sms_spam lo hace adecuado para un primer filtro en registros y mensajeria.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index`. El propio autor los marca como no verificados (`verified: false`).
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Conjunto de evaluación | Métrica | Valor | Muestra |
+| Evaluacion | Metrica | Valor | n |
 |---|---|---|---|
-| JevBench public, servido a 4096 | accuracy | 0,7792 | 180/231 |
-| Held-out short tasks (interno) | accuracy | 0,652 | n=6000 |
-| Boardgame (interno) | accuracy | 0,793 | n=900 |
-| ContractNLI (interno) | accuracy | 0,856 | n=1026 |
-| HotpotQA (held out, interno) | accuracy | 0,734 | n=959 |
-| MuSiQue (interno) | accuracy | 0,913 | n=1199 |
-| MuSiQue, answerable | accuracy | 0,918 | n=599 |
-| MuSiQue, unanswerable | accuracy | 0,908 | n=600 |
-| [4] adequacy_hs2 | accuracy | 0,739 | n=234 |
-| [5] gen:adequacy | accuracy | 0,785 | n=302 |
-| [6] code/bug_swapped_operands | accuracy | 0,775 | n=89 |
-| [6] code/bug_variable_misuse | accuracy | 0,708 | n=89 |
-| [6] code/bug_wrong_binary_operator | accuracy | 0,674 | n=89 |
-| [6] code/commit_message | accuracy | 0,978 | n=89 |
-| [6] code/correct_solution | accuracy | 0,281 | n=89 |
-| [6] code/cwe_choice | accuracy | 0,899 | n=89 |
-| [6] code/docstring_match | accuracy | 0,966 | n=89 |
-| [6] code/exception_type | accuracy | 0,843 | n=89 |
-| [6] code/exec_input | accuracy | 0,746 | n=142 |
-| [6] code/exec_output | accuracy | 0,716 | n=662 |
+| JevBench public, servido a 4096 | accuracy | 0,7792 | 231 |
+| Held-out short tasks | accuracy | 0,652 | 6000 |
+| Boardgame | accuracy | 0,793 | 900 |
+| ContractNLI | accuracy | 0,856 | 1026 |
+| HotpotQA (held out) | accuracy | 0,734 | 959 |
+| MuSiQue | accuracy | 0,913 | 1199 |
+| MuSiQue, answerable | accuracy | 0,918 | 599 |
+| MuSiQue, unanswerable | accuracy | 0,908 | 600 |
+| Adequacy HS2 | accuracy | 0,739 | 234 |
+| Gen: adequacy | accuracy | 0,785 | 302 |
+| Code: bug_swapped_operands | accuracy | 0,775 | 89 |
+| Code: bug_variable_misuse | accuracy | 0,708 | 89 |
+| Code: bug_wrong_binary_operator | accuracy | 0,674 | 89 |
+| Code: commit_message | accuracy | 0,978 | 89 |
+| Code: correct_solution | accuracy | 0,281 | 89 |
+| Code: cwe_choice | accuracy | 0,899 | 89 |
+| Code: docstring_match | accuracy | 0,966 | 89 |
+| Code: exception_type | accuracy | 0,843 | 89 |
+| Code: exec_input | accuracy | 0,746 | 142 |
+| Code: exec_output | accuracy | 0,716 | 662 |
 
-El `model-index` proporcionado se trunca en la entrada `eval: [6] code/needle_function`, sin valor de métrica, por lo que puede existir un número adicional de resultados no recogidos aquí. No se han publicado comparaciones con modelos de referencia (MMLU, HumanEval, GSM8K ni equivalentes) en la información disponible. Tampoco hay intervalos de confianza ni desglose por clase.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras de esta sección son estimaciones derivadas del tamaño del repositorio y de la nomenclatura del modelo base, no datos oficiales. La información proporcionada no incluye requisitos de hardware declarados.
-
-- Tamaño del adaptador: 0,3 GB en disco, en safetensors. Es un artefacto ligero que se carga junto al modelo base.
-- Modelo base: la nomenclatura "E2B" sugiere una variante de aproximadamente 2 000 millones de parámetros, dato no confirmado. Bajo esa hipótesis, la inferencia en FP16 requeriría en torno a 4-6 GB de VRAM, en INT8 alrededor de 2-3 GB y en cuantización de 4 bits entre 1,5 y 2,5 GB.
-- GPU recomendadas (estimación para un modelo de esa clase): NVIDIA RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y tarjetas de datacenter como A10G, L4, A100 o H100, estas últimas sobredimensionadas para un modelo de este tamaño y útiles solo por concurrencia.
-- Viabilidad en GPU de consumo: previsiblemente sí en la mayoría de tarjetas con 8 GB o más de VRAM, siempre que se cuantice el modelo base. No confirmado por el autor.
-- Opciones de despliegue: al ser un adaptador PEFT, la vía natural es `transformers` + `peft` (carga del adaptador sobre el base) o su fusión previa con los pesos base. No se han publicado pesos en GGUF, por lo que llama.cpp y Ollama exigirían una conversión manual no documentada. vLLM y TGI son compatibles con adaptadores LoRA, aunque no hay confirmación de compatibilidad con este artefacto concreto.
-- Latencia y throughput: no disponibles. Al tratarse de una tarea de clasificación, la latencia vendrá dominada por el coste de prefill del contexto de entrada, que en las evaluaciones se sirvió a 4096 tokens.
-- Cuantizaciones publicadas: ninguna. No hay versiones GGUF, AWQ, GPTQ ni bitsandbytes en el repositorio.
+- El repositorio contiene solo el adaptador (0,3 GB); la inferencia requiere cargar el modelo base google/gemma-4-E2B-it completo, cuyos requisitos de VRAM dependen de su tamano, no disponible en la informacion proporcionada.
+- Al tratarse de una variante E2B (eficiente), es previsible que quepa en GPU de consumo, pero no se confirma en la documentacion disponible.
+- GPU recomendadas: no disponible.
+- Despliegue: la libreria declarada es strands-decider; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No hay datos de referencia frente a otros adaptadores de clasificación, frente a clasificadores especializados tipo BERT/RoBERTa afinados por tarea, ni frente a modelos generativos usados como clasificadores mediante prompting.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| strands-decider-E2B-gemma4-v1-2610 | No disponible (adaptador de 0,3 GB) | No disponible | Ver tabla de benchmarks | Apache 2.0 | Hugging Face, 0 descargas |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-Cualquier comparación rigurosa exigiría reproducir las evaluaciones `hobson-internal` del autor, cuyos conjuntos no son públicos, lo que impide una verificación independiente.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores de decision o clasificadores basados en Gemma 4 E2B), ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Los resultados del `model-index` están marcados como `verified: false`. Son cifras declaradas por el autor y no reproducidas de forma independiente.
-- Varios conjuntos de evaluación son internos (`hobson-internal`) y no públicos, por lo que las cifras no son auditables ni comparables con literatura externa.
-- El rendimiento en tareas cortas retenidas es bajo: 0,652 de exactitud sobre 6000 muestras. Es el resultado con mayor tamaño de muestra y sugiere un comportamiento notablemente peor en entradas breves que en tareas de contexto largo.
-- El rendimiento en verificación de corrección de código es muy deficiente: 0,281 en `code/correct_solution`, apenas por encima del azar en una tarea binaria. No debe usarse para validar si una solución de código es correcta.
-- Varias evaluaciones de código se realizan sobre solo 89 muestras, lo que implica intervalos de confianza amplios y hace arriesgado extrapolar diferencias de pocos puntos porcentuales.
-- No se declara la lista de idiomas soportados. Aunque se entrena con `papluca/language-identification`, no puede asumirse cobertura multilingüe real en tareas de decisión.
-- No se documentan sesgos conocidos, pero el uso de `google/civil_comments` y `nvidia/HelpSteer2` hace previsible la herencia de los sesgos anotacionales de esos corpus, especialmente en moderación de contenido.
-- Riesgo de alucinación: no aplica en el sentido generativo, ya que la salida es una etiqueta. El riesgo equivalente es la asignación de etiquetas erróneas con alta confianza; la model card menciona calibración entre sus etiquetas, pero no se aportan métricas de calibración (ECE, Brier) que la respalden.
-- Licencia: el adaptador se declara Apache 2.0, pero se apoya en `google/gemma-4-E2B-it`, cuya licencia no se especifica en la información disponible. Es imprescindible verificar los términos del modelo base antes de un uso comercial, ya que las licencias de la familia Gemma suelen imponer condiciones adicionales de uso aceptable.
-- La model card no contiene texto explicativo: no hay guía de uso, formato de entrada esperado, esquema de etiquetas ni ejemplos de inferencia. Integrar el modelo en producción requeriría ingeniería inversa del espacio de etiquetas.
-- Metadatos atípicos: la fecha de creación declarada es 2026-10-09 y el modelo base referenciado (`gemma-4-E2B-it`) no aparece descrito en la información disponible. Conviene confirmar la existencia y naturaleza de ambos antes de cualquier despliegue.
-- Cero descargas y cero "likes": no hay evidencia de uso en producción por terceros.
-- No se especifican requisitos de hardware, latencia ni throughput, lo que dificulta planificar capacidad.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false en el model-index).
+- El rendimiento en tareas de codigo es muy desigual: 0,281 en correct_solution frente a 0,978 en commit_message; no debe usarse como verificador de correccion de codigo.
+- La accuracy en tareas cortas held-out (0,652) es notablemente inferior a la de tareas especificas, lo que sugiere sensibilidad al dominio y al formato de entrada.
+- No se documentan idiomas soportados; no hay garantia de comportamiento en castellano.
+- No se detalla el metodo de calibracion pese a ser una caracteristica declarada; conviene validar la calibracion en el dominio propio antes de usarla para umbrales.
+- Riesgo de alucinacion: al ser un modelo de clasificacion, el riesgo se traslada a falsos positivos y negativos en las etiquetas, no a texto inventado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma tiene sus propios terminos de uso que deben respetarse.
+- No se especifican limitaciones de contexto; la evaluacion a 4096 tokens no implica que el modelo base soporte mas o menos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/amazon/strands-decider-E2B-gemma4-v1-2610
-- Modelo base declarado: https://huggingface.co/google/gemma-4-E2B-it
-- Paper, blog, repositorio o demo: no disponible en la información proporcionada.
-- La búsqueda web realizada no devolvió resultados técnicos relevantes: únicamente páginas comerciales de Amazon (amazon.fr, amazon.com, primevideo.com) sin relación con el modelo. No se han podido recopilar enlaces adicionales.
+- Hugging Face: https://huggingface.co/amazon/strands-decider-E2B-gemma4-v1-2610
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales relevantes.

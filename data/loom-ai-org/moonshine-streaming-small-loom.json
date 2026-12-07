@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/moonshine-streaming-small-loom",
   "created_at": "2026-10-02T19:57:27.000Z",
-  "updated_at": "2026-11-22T18:59:38.000Z",
+  "updated_at": "2026-12-01T23:12:41.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 34,
+  "downloads_30d": 90,
   "trending_score": 0,
   "parameters": 123359073,
   "parameters_human": "123.4M",

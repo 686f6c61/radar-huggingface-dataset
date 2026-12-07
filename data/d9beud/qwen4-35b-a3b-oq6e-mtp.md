@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ6e-mtp es una cuantización MLX del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario d9beuD. Se trata de un transformer de tipo Mixture of Experts (MoE) con arquitectura `qwen4_moe`, orientado a tareas image-text-to-text, que conserva tanto el codificador de visión como la cabeza de predicción multi-token (MTP) del modelo original. El resultado es un checkpoint de aproximadamente 49 GB en pesos cuantizados que mantiene la funcionalidad completa del modelo base, incluida la decodificación especulativa mediante MTP.
+Qwen4-35B-A3B-oQ6e-mtp es una cuantización de 6 bits del modelo Qwen/Qwen4-35B-A3B realizada por el usuario d9beuD mediante la herramienta oQe (oMLX v0.8.5), que aplica cuantización de precisión mixta ponderada por matriz de importancia (imatrix). El modelo base es un transformer de tipo Mixture of Experts (MoE) de la familia Qwen4, orientado a tareas multimodales de imagen a texto, con un total de 56.823.261.843 parámetros en el checkpoint safetensors.
 
-La cuantización se ha realizado con oQe (oMLX v0.8.5), una técnica de cuantización de precisión mixta ponderada por matriz de importancia (imatrix). El nivel oQ aplicado es 6, con un tamaño efectivo de aproximadamente 6,86 bits por peso: el 94,9% de los parámetros se cuantizan a 6 bits y el 5,1% restante se mantiene a 8 bits para preservar los módulos más sensibles. Los pesos no cuantizados, escalas y sesgos se almacenan en bfloat16.
+La cuantización reduce el peso efectivo a aproximadamente 6,86 bits por peso y un tamaño de repositorio de 48,7 GB, preservando la cabeza de predicción multi-token (MTP) para decodificación especulativa, el codificador visual y la tabla de embeddings N-gram. Está pensada para ejecutarse en Apple Silicon mediante MLX, concretamente en oMLX v0.8.5 o superior, ya que las librerías estándar mlx-lm y mlx-vlm todavía no soportan la arquitectura qwen4_moe.
 
-El modelo es relevante porque permite ejecutar un MoE multimodal de gran tamaño en hardware Apple Silicon con memoria unificada, algo que las herramientas estándar de MLX (mlx-lm, mlx-vlm) todavía no soportan para esta arquitectura. Requiere oMLX v0.8.5 o superior y el tokenizador oficial de Qwen4 con `trust_remote_code=True`. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante para desarrolladores que quieran desplegar un modelo MoE multimodal de gran tamaño en hardware Apple con memoria unificada, manteniendo una calidad cercana al checkpoint bf16 original gracias a la cuantización selectiva (94,9% de parámetros a 6 bits y 5,1% a 8 bits).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (`qwen4_moe`) con codificador de visión y cabeza MTP |
-| Parametros totales | 56.823.261.843 (~56,8 mil millones) |
-| Parametros activos | no disponible (el nombre indica ~3B activos, dato no confirmado en la información) |
+| Arquitectura | Transformer MoE (qwen4_moe) con codificador visual y cabeza MTP |
+| Parametros totales | 56.823.261.843 (según safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ nivel 6 (precisión mixta: 94,9% a 6 bits, 5,1% a 8 bits); tamaño efectivo ~6,86 bits por peso; group size 64 por defecto, con módulos a 32 y 128 |
+| Tipos de cuantizacion | 6 bits (94,9% de parámetros) y 8 bits (5,1%); tamaño de grupo 64 por defecto, con módulos a 32 o 128; ~6,86 bits efectivos por peso |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (bfloat16 para pesos no cuantizados, escalas y sesgos) |
+| Formato de pesos | MLX safetensors (dtype bfloat16 en pesos no cuantizados, escalas y sesgos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture of Experts con arquitectura `qwen4_moe`, que combina capas de atención con capas de expertos enrutados. El checkpoint cuantizado conserva el codificador de visión (entrada de imagen), una tabla de embeddings de n-gramas y una cabeza de predicción multi-token (MTP) con `mtp_num_hidden_layers: 1`, que permite decodificación especulativa. El tokenizador es el oficial de Qwen4, con codificación de chat propia implementada en Python (`tokenization_qwen4.py`, `encoding_qwen4.py`, `tiktoken.model`).
+El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con atención estándar y un codificador visual integrado, lo que le permite procesar entradas de imagen y texto. Incorpora una cabeza de predicción multi-token (MTP) con `mtp_num_hidden_layers: 1`, que permite decodificación especulativa para acelerar la generación. La cuantización preserva tanto el codificador visual como la tabla de embeddings N-gram.
 
-La cuantización oQe se realizó con una matriz de importancia calculada sobre el checkpoint bf16, transmitiendo una capa decodificadora a la vez desde los safetensors de origen, sin modelo proxy. El conjunto de calibración fue `oqe_code_multilingual`, con 1.024 muestras de 512 tokens (ajuste adaptativo de 128 a 1.024 muestras en 8 rondas). Se activaron 31.476 de los 31.488 expertos enrutados (99,96%); los 12 expertos sin tokens de calibración usan cuantización oQ estándar. El mapa de sensibilidad por capas se midió igualmente sobre el checkpoint bf16 original. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
+El proceso de cuantización oQe se realizó con una matriz de importancia calibrada sobre el conjunto `oqe_code_multilingual` (1.024 muestras de 512 tokens, con muestreo adaptativo de 128 a 1.024 muestras en 8 rondas). La recolección se hizo capa a capa directamente desde el checkpoint bf16, sin modelo proxy, y se activaron 31.476 de los 31.488 expertos enrutados (99,96%); los 12 expertos sin tokens de calibración usan cuantización oQ estándar. El mapa de sensibilidad por capas se midió también sobre el checkpoint bf16 original. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO.
 
 ## Capacidades
 
 - Generación de texto y razonamiento multimodal: acepta entradas de imagen y texto (pipeline image-text-to-text).
-- Procesamiento de imágenes mediante el codificador de visión incluido en el checkpoint.
-- Decodificación especulativa mediante la cabeza MTP conservada, que acelera la inferencia.
-- Capacidades multilingües: el conjunto de calibración es multilingüe y orientado a código, aunque no se detallan los idiomas soportados.
-- Razonamiento multi-paso y agentes: presumiblemente soportado por el modelo base, aunque no se documenta explícitamente en la información disponible.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Decodificación especulativa mediante cabeza MTP, que acelera la inferencia.
+- Codificador visual incluido, lo que permite tareas de comprensión de imágenes.
+- Tabla de embeddings N-gram incluida.
+- Tokenizador oficial Qwen4 con codificación de chat (requiere `trust_remote_code=True`).
+- Compatibilidad con plantilla de chat Jinja y tokenizador rápido en `tokenizer-compat/` para herramientas que no ejecutan el codificador Python.
+- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: despliegue de un MoE multimodal de ~57B parámetros en Macs con 64 GB o más de memoria unificada, usando oMLX v0.8.5 o superior, para experimentación sin GPU dedicada.
-- Análisis de documentos con imágenes: el codificador de visión permite extraer información de capturas, diagramas o formularios combinados con instrucciones de texto en un mismo prompt.
-- Asistencia de código en local: el conjunto de calibración orientado a código (`oqe_code_multilingual`) sugiere buen comportamiento en tareas de programación, adecuado para autocompletado y revisión en entornos de desarrollo sin conexión.
-- Prototipado de agentes multimodales: la cabeza MTP permite decodificación especulativa, reduciendo la latencia en bucles de razonamiento multi-paso donde se generan secuencias largas.
-- Investigación en cuantización: el checkpoint sirve como referencia para estudiar el impacto de la cuantización imatrix de precisión mixta (6/8 bits) sobre un MoE multimodal, comparándolo con la variante estándar oQ6.
-- Evaluación de pipelines image-text-to-text: útil para probar flujos de descripción de imágenes, respuesta visual a preguntas (VQA) o generación de texto condicionada por imagen en un entorno MLX.
-- Despliegue de demostraciones privadas: al ser Apache 2.0, permite integrar el modelo en aplicaciones internas o comerciales sin restricciones de licencia adicionales.
+- Inferencia local en Apple Silicon: el modelo está diseñado para ejecutarse en oMLX v0.8.5 o superior en Macs con memoria unificada superior a 49 GB (por ejemplo, 64 GB), lo que permite desplegar un MoE multimodal de gran tamaño sin GPU dedicada.
+- Análisis de documentos con imágenes: gracias al codificador visual y al pipeline image-text-to-text, se puede usar para extraer y razonar sobre contenido de capturas, diagramas o páginas escaneadas.
+- Asistentes de código en local: la calibración imatrix se realizó sobre un conjunto de código multilingüe (`oqe_code_multilingual`), lo que sugiere un rendimiento preservado en tareas de generación y comprensión de código.
+- Prototipado de agentes multimodales: la cabeza MTP permite decodificación especulativa, útil en bucles de agente con múltiples pasos donde la latencia importa.
+- Investigación en cuantización: el repositorio incluye `oq_imatrix_report.json` con el detalle de cobertura de expertos y sensibilidad por capas, útil para estudiar el impacto de la precisión mixta en MoE.
+- Evaluación comparativa de variantes de cuantización: el autor publica las versiones oQ6-mtp y oQ6h-mtp (rotación Hadamard) al mismo tamaño, lo que permite comparar estrategias de cuantización sobre el mismo modelo base.
+- Despliegue de chat multimodal con plantilla Jinja: la carpeta `tokenizer-compat/` facilita integrar el modelo en frameworks que no soportan el codificador Python nativo.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~49 GB solo para los pesos; se recomienda un Mac con más de 49 GB de memoria unificada (por ejemplo, 64 GB).
-- GPU recomendadas: hardware Apple Silicon con memoria unificada suficiente (series M con 64 GB o más). No se documenta soporte para GPU NVIDIA en esta información.
-- ¿Cabe en GPU consumer? No en GPUs de consumo con 24 GB o menos. Requiere memoria unificada de Apple Silicon de gama alta.
-- Opciones de despliegue: oMLX v0.8.5 o superior (motor Qwen4 con soporte de texto, imagen y decodificación especulativa MTP). mlx-lm y mlx-vlm estándar no soportan esta arquitectura todavía. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: aproximadamente 49 GB de pesos; se necesita un Mac con más de 49 GB de memoria unificada (por ejemplo, 64 GB).
+- GPU recomendadas: no aplica GPU dedicada; el modelo está empaquetado para MLX y se ejecuta en Apple Silicon con memoria unificada.
+- Cabe en consumer GPU: no disponible para GPU NVIDIA/AMD; en Apple Silicon requiere configuraciones de 64 GB o superiores.
+- Opciones de despliegue: oMLX v0.8.5 o superior (motor Qwen4 con texto, entrada de imagen y decodificación especulativa MTP). mlx-lm y mlx-vlm estándar no soportan esta arquitectura todavía.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ6e-mtp (este) | ~56,8B totales | no disponible | oQ6e MLX (~6,86 bits/peso) | Apache 2.0 | Hugging Face (MLX) |
-| Qwen/Qwen4-35B-A3B (base) | ~56,8B totales | no disponible | bf16 | Apache 2.0 | Hugging Face |
-| d9beuD/Qwen4-35B-A3B-oQ6-mtp | ~56,8B totales | no disponible | oQ6 MLX estándar | Apache 2.0 | Hugging Face (MLX) |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| d9beuD/Qwen4-35B-A3B-oQ6e-mtp | 56,8 B (MoE) | no disponible | 6 bits mixta (imatrix) | Apache 2.0 | MLX, oMLX |
+| d9beuD/Qwen4-35B-A3B-oQ6-mtp | no disponible | no disponible | 6 bits oQ estándar | Apache 2.0 | MLX, oMLX |
+| d9beuD/Qwen4-35B-A3B-oQ6h-mtp | no disponible | no disponible | 6 bits con rotación Hadamard | Apache 2.0 | MLX, oMLX |
+| Qwen/Qwen4-35B-A3B (base) | 56,8 B (MoE) | no disponible | bf16 | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: solo funciona en oMLX v0.8.5 o superior; mlx-lm y mlx-vlm estándar no soportan la arquitectura `qwen4_moe`.
-- Requiere `trust_remote_code=True` para cargar el tokenizador oficial de Qwen4, lo que implica ejecutar código Python del repositorio.
-- El tokenizador-compat (plantillas Jinja y tokenizador rápido en `tokenizer-compat/`) es solo para compatibilidad hacia atrás y puede no reproducir exactamente el comportamiento del codificador Python.
-- Huella de memoria elevada: ~49 GB de pesos exigen hardware con memoria unificada superior a esa cifra; no cabe en GPUs de consumo convencionales.
-- La cuantización introduce pérdida de precisión: el 94,9% de los parámetros a 6 bits y el 5,1% a 8 bits; los 12 expertos sin calibración usan cuantización estándar, lo que puede afectar a dominios poco representados en el conjunto de calibración.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; se heredan los del modelo base Qwen4-35B-A3B.
-- Idiomas soportados no especificados; el conjunto de calibración es multilingüe orientado a código, pero no se garantiza cobertura de todos los idiomas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del modelo base y de las dependencias (oMLX, tokenizador Qwen4).
+- Requiere oMLX v0.8.5 o superior; mlx-lm y mlx-vlm estándar no soportan la arquitectura qwen4_moe.
+- El tokenizador necesita `trust_remote_code=True`, lo que implica ejecutar código Python del repositorio.
+- El modelo está empaquetado exclusivamente para MLX; no es directamente utilizable en ecosistemas CUDA (vLLM, TGI, llama.cpp).
+- Necesita más de 49 GB de memoria unificada, lo que excluye la mayoría de Macs de gama consumer.
+- La cuantización a 6 bits puede introducir degradación frente al bf16 original, especialmente en los 12 expertos que no recibieron tokens de calibración.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible en la información proporcionada.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- El repositorio tiene pocas descargas (94) y ningún like, por lo que no hay validación comunitaria extensa del rendimiento de esta cuantización concreta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ6e-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante oQ6 estándar: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ6-mtp
-- Repositorio oMLX / oQe: https://github.com/jundot/omlx
-- Informe de imatrix: `oq_imatrix_report.json` (en el repositorio del modelo)
-- Documentación del tokenizador: `README-tokenizer.md` (en el repositorio del modelo)
-- Licencia: `LICENSE` (en el repositorio del modelo)
+- Variante oQ estándar: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ6-mtp
+- Variante oQh con rotación Hadamard: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ6h-mtp
+- Herramienta oQe / oMLX: https://github.com/jundot/omlx
+- Informe de imatrix: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ6e-mtp/blob/main/oq_imatrix_report.json
+- README del tokenizador: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ6e-mtp/blob/main/README-tokenizer.md
+- Carpeta de compatibilidad del tokenizador: https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ6e-mtp/tree/main/tokenizer-compat

@@ -2,99 +2,115 @@
 
 ## Resumen
 
-Vigneash95/distilbert-rotten-tomatoes es un modelo de clasificación de texto obtenido mediante fine-tuning de distilbert-base-uncased, la variante destilada de BERT desarrollada por Hugging Face. El modelo se ha entrenado para una tarea de clasificación binaria sobre reseñas de la plataforma Rotten Tomatoes, presumiblemente predicción de sentimiento (positivo o negativo), aunque la model card no documenta explícitamente el dataset de entrenamiento ni el mapeo de etiquetas.
+distilbert-rotten-tomatoes es un modelo de clasificación de texto obtenido por ajuste fino (fine-tuning) de distilbert-base-uncased, la variante destilada de BERT desarrollada por Hugging Face. Lo ha entrenado el usuario Vigneash95 y su única tarea es la clasificación binaria de sentimiento (positivo o negativo) sobre criticas de cine en ingles. El modelo parte de un corpus supervisado clasico, el dataset rotten_tomatoes alojado en Hugging Face (cornell-movie-review-data/rotten_tomatoes), con 8.530 ejemplos de entrenamiento, 1.066 de validacion y 1.066 de test.
 
-Se trata de un modelo compacto de 66.955.010 parámetros (aproximadamente 67 millones), con una arquitectura transformer encoder de 6 capas y una ventana de contexto de 512 tokens, coherente con la familia DistilBERT. Su relevancia práctica radica en su bajo coste computacional: puede ejecutarse en CPU con latencias de milisegundos y desplegarse en entornos con recursos muy limitados, lo que lo hace útil como clasificador de sentimiento ligero en pipelines de procesamiento de reseñas.
+Arquitectonicamente es un transformer encoder de tipo BERT destilado, con 6 capas, 66.955.010 parametros totales y un vocabulario WordPiece en ingles sin distincion de mayusculas. No es un modelo generativo: no produce texto, solo una etiqueta y una puntuacion de confianza por secuencia de entrada. Su ventana de contexto efectiva es la de distilbert-base-uncased, es decir, 512 tokens, suficiente para resenas de cine tipicas pero no para documentos largos.
 
-El modelo se publicó en noviembre de 2026 bajo licencia Apache 2.0 y no registra descargas ni interacciones en el momento de la consulta. Es un artefacto de fine-tuning experimental, sin documentación complementaria sobre datos, metodología de evaluación o limitaciones, lo que condiciona su uso en producción sin una validación previa por parte del integrador.
+Su relevancia es la de un modelo de referencia ligero y barato de ejecutar para tareas de analisis de sentimiento acotadas. Con un repositorio de 0,3 GB, licencia Apache 2.0 y compatibilidad con text-embeddings-inference y endpoints de Hugging Face, se puede desplegar en CPU o en GPUs de gama baja con latencias muy bajas. Ahora bien, su alcance es deliberadamente estrecho: el propio autor advierte que no debe usarse para analisis de sentimiento financiero ni para dominios distintos de las criticas de cine.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT), 6 capas, 12 cabezas de atención, dimensión oculta 768 |
+| Arquitectura | Transformer encoder (DistilBERT, destilacion de BERT) |
 | Parametros totales | 66.955.010 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens (heredada de distilbert-base-uncased) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión completa; compatible con cuantización dinámica vía PyTorch y con conversión a ONNX) |
-| Idiomas soportados | no disponible (el modelo base es uncased en inglés; la model card no declara idiomas) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion dinamica posible via PyTorch, no documentada por el autor) |
+| Idiomas soportados | ingles unicamente (segun la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tarea | Clasificacion de texto binaria (sentimiento) |
+| Etiquetas | negative, positive |
+| Dataset de entrenamiento | cornell-movie-review-data/rotten_tomatoes |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | transformers |
+| Descargas / likes | 60 / 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de distilbert-base-uncased, un transformer encoder de 6 capas obtenido por destilación de conocimiento de BERT-base (12 capas, 110 millones de parámetros). DistilBERT conserva el 97 % del rendimiento de BERT en tareas de comprensión del lenguaje con un 40 % menos de parámetros y un 60 % más de velocidad de inferencia. La cabeza de clasificación se ha reentrenado para la tarea específica de Rotten Tomatoes.
+El modelo es un ajuste fino completo de distilbert-base-uncased, un encoder de 6 capas y 66 millones de parametros que se obtuvo originalmente por destilacion de BERT-base (12 capas, 110 millones de parametros) conservando aproximadamente el 97 % del rendimiento del profesor en tareas de comprension del lenguaje segun sus autores. La cabeza de clasificacion es una capa lineal sobre el token [CLS] que proyecta a dos clases. El tokenizador es WordPiece en ingles y no distingue mayusculas de minusculas.
 
-El fine-tuning se realizó durante 2 épocas con un learning rate de 2e-05, batch size de entrenamiento de 16, batch de evaluación de 32, semilla 42, optimizador AdamW fused (betas 0.9/0.999, epsilon 1e-08) y scheduler lineal. El conjunto de entrenamiento procesó 1.068 pasos en total (534 pasos por época). No se documenta el número de tokens de entrenamiento, la composición del dataset, si hubo aumentación de datos ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un clasificador). Las versiones de framework empleadas fueron Transformers 5.23.0, PyTorch 2.15.0, Datasets 5.2.0 y Tokenizers 0.23.3.
+El entrenamiento se realizo sobre el split rotten_tomatoes con 8.530 ejemplos de entrenamiento, 1.066 de validacion y 1.066 de test. Los hiperparametros declarados son: learning rate 2e-05, batch de entrenamiento 16, batch de evaluacion 32, dos epocas, scheduler lineal y optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08. No se documenta ninguna fase de RLHF, DPO ni aumentacion de datos, ni innovaciones tecnicas adicionales mas alla del propio ajuste fino supervisado con entropia cruzada.
 
 ## Capacidades
 
-- Clasificación de texto binaria o multiclase (la model card no especifica el número exacto de etiquetas) sobre reseñas de cine del dominio Rotten Tomatoes.
-- Inferencia rápida en CPU y GPU de gama baja gracias a sus 67 millones de parámetros.
-- Procesamiento de secuencias de hasta 512 tokens, suficiente para reseñas de longitud media.
-- Compatibilidad con la librería transformers y con text-embeddings-inference (según los tags del repositorio).
-- Compatibilidad con endpoints de Hugging Face (tag endpoints_compatible).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modos de pensamiento extendido: es un clasificador discriminativo, no un modelo generativo.
-- Capacidades multilingües no documentadas; el modelo base está entrenado principalmente en inglés.
+- Clasificacion binaria de sentimiento (positivo/negativo) sobre texto en ingles, con una puntuacion de confianza por prediccion.
+- Procesamiento de secuencias de hasta 512 tokens, adecuado para resenas de cine de extension media.
+- Inferencia muy rapida y economica en CPU y en GPU, al tratarse de un encoder de 66 millones de parametros.
+- Integracion directa con el pipeline sentiment-analysis de transformers y con text-embeddings-inference y endpoints de Hugging Face.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No tiene modo de razonamiento explicito (thinking) ni capacidades de vision o audio.
+- No es un modelo generativo: no produce texto libre.
+- Multilingue: no, solo ingles.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas de cine: el modelo clasifica reseñas de Rotten Tomatoes en positivas o negativas, adecuado para agregar opiniones de usuarios en plataformas de contenido audiovisual.
-- Moderación de comentarios en foros de cine: permite filtrar o priorizar reseñas con sentimiento negativo para revisión humana, con coste de inferencia mínimo en CPU.
-- Enriquecimiento de datasets de opinión: clasificación masiva de corpus de reseñas para construir índices de sentimiento por película o por franquicia.
-- Monitorización de reputación de estrenos: procesamiento por lotes de reseñas recientes para generar métricas de sentimiento agregado por título.
-- Preetiquetado en pipelines de anotación: el modelo sirve como primer paso de etiquetado automático que luego se corrige manualmente, reduciendo el coste de anotación.
-- Clasificación en dispositivos de borde: al ocupar unos 0,3 GB en safetensors y poder cuantizarse, es viable en Raspberry Pi o contenedores sin GPU para tareas de filtrado en tiempo real.
-- Prototipado rápido de clasificadores de dominio: sirve como línea base para comparar con modelos más grandes antes de invertir en fine-tuning de mayor escala.
+- Moderacion de resenas de cine y plataformas de critica: clasificar automaticamente cada resena como positiva o negativa para agregar puntuaciones y filtrar contenido, aprovechando el bajo coste por inferencia del encoder de 66 millones de parametros.
+- Analisis de sentimiento en pipelines de monitorizacion de reputacion de peliculas: procesar lotes de criticas recopiladas de prensa y foros en ingles y generar series temporales de sentimiento por titulo.
+- Etiquetado asistido de datasets: usar el modelo como preetiquetador para anotar grandes volumenes de resenas y reducir el trabajo manual de revision humana en proyectos de datos.
+- Filtrado previo en sistemas de recomendacion: descartar resenas negativas extremas o detectar polaridad antes de alimentar un motor de recomendacion basado en opiniones.
+- Clasificacion en tiempo real en entornos con recursos limitados: desplegar en CPU o en una GPU de gama baja para servir peticiones de baja latencia en una API de analisis de resenas.
+- Investigacion academica sobre analisis de sentimiento: servir como linea base ligera y reproducible frente a modelos mas grandes en experimentos sobre el corpus rotten_tomatoes.
+- Extraccion de senal de polaridad para dashboards editoriales: agregar el sentimiento de criticas de estreno y presentar el porcentaje de resenas positivas por pelicula en un panel interno.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (evaluación durante el entrenamiento):
+El model-index de la model card no contiene resultados estructurados (lista vacia). Los unicos datos de rendimiento publicados son los que el autor declara en el texto de la model card:
 
-| Metrica | Epoca 1 (paso 534) | Epoca 2 (paso 1068) |
+| Metrica | Valor |
+|---|---|
+| Accuracy en test | 0,842 |
+| Loss en test | 0,430 |
+| Accuracy en validacion | 0,853 |
+| Loss en validacion | 0,385 |
+| Aciertos / errores en test | 898 / 168 de 1.066 |
+
+Matriz de confusion declarada (filas: etiqueta real negativa y positiva; columnas: prediccion negativa y positiva):
+
+| | Pred. negativa | Pred. positiva |
 |---|---|---|
-| Training loss | 0.4231 | 0.2554 |
-| Validation loss | 0.3946 | 0.3852 |
-| Accuracy | 0.8340 | 0.8527 |
+| Real negativa | 462 | 71 |
+| Real positiva | 97 | 436 |
 
-El model-index del repositorio no contiene resultados adicionales (lista vacía). No se han publicado resultados de benchmarks estándar (MMLU, GLUE, SST-2, etc.) en la información disponible, por lo que no es posible comparar con modelos de referencia.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo de clasificacion de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,27 GB para los pesos (67 M parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica menos de 1 GB.
-- VRAM estimada en fp16: aproximadamente 0,14 GB para los pesos.
-- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 2060, RTX 3060 y superiores; también en iGPU y CPU.
-- GPU recomendadas para despliegue de alto throughput: T4, L4, A10G o A100 si se procesan lotes grandes; para uso individual, cualquier GPU con más de 2 GB de VRAM es suficiente.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference, ONNX Runtime, Hugging Face Inference Endpoints, y conversión a llama.cpp no aplicable (no es un modelo generativo). vLLM y TGI no están optimizados para clasificadores de este tamaño, aunque TGI puede servir modelos de clasificación.
-- Latencia estimada: del orden de milisegundos por muestra en CPU moderna y por debajo del milisegundo en GPU para lotes pequeños; no se dispone de cifras oficiales de throughput publicadas por el autor.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,27 GB solo para pesos (66,9 M de parametros x 4 bytes), mas activaciones y overhead del runtime; en la practica cabe holgadamente en cualquier GPU.
+- En FP16 o bfloat16 los pesos ocupan alrededor de 0,13 GB.
+- Cabe en cualquier GPU consumer, incluidas GTX 1060, RTX 3060, RTX 4090, e incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: pipeline de transformers, text-embeddings-inference, endpoints de Hugging Face, TorchServe o exportacion a ONNX Runtime para inferencia en CPU.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo se espera un throughput alto en CPU y muy alto en GPU, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| Vigneash95/distilbert-rotten-tomatoes | 66,9 M | 512 | Clasificación de sentimiento (Rotten Tomatoes) | Apache 2.0 | Hugging Face |
-| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 | Clasificación de sentimiento (SST-2) | Apache 2.0 | Hugging Face |
-| bert-base-uncased | 110 M | 512 | Representaciones generales (requiere fine-tuning) | Apache 2.0 | Hugging Face |
-| roberta-base | 125 M | 512 | Representaciones generales (requiere fine-tuning) | MIT | Hugging Face |
+| distilbert-rotten-tomatoes (este modelo) | 66,9 M | 512 tokens | Sentimiento binario en resenas de cine | Apache 2.0 | Accuracy de test declarada 0,842 |
+| distilbert-base-uncased-finetuned-sst-2-english | 67 M | 512 tokens | Sentimiento binario general (SST-2) | Apache 2.0 | Linea base ampliamente usada; no evaluado especificamente en rotten_tomatoes |
+| roberta-base | 125 M | 512 tokens | Encoder general, requiere ajuste fino | MIT | Mayor capacidad, mayor coste de inferencia |
+| bert-base-uncased | 110 M | 512 tokens | Encoder general, requiere ajuste fino | Apache 2.0 | Profesor del que se destilo distilbert |
 
-Frente a distilbert-base-uncased-finetuned-sst-2-english, el modelo aquí descrito está especializado en el dominio de Rotten Tomatoes, pero carece de documentación sobre su dataset y de evaluación en benchmarks públicos, mientras que la variante SST-2 cuenta con métricas estándar y amplia validación comunitaria. Frente a bert-base-uncased y roberta-base, este modelo ofrece menor coste de inferencia a cambio de menor capacidad de representación y menor versatilidad fuera del dominio de reseñas.
+No se dispone de datos comparativos de rendimiento entre estos modelos sobre el mismo split de rotten_tomatoes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, el número de ejemplos, el mapeo de etiquetas ni el proceso de limpieza de datos, lo que impide auditar el modelo.
-- No se han publicado métricas en benchmarks estándar; la única referencia es una accuracy de 0,8527 en el conjunto de validación propio, sin información sobre su composición.
-- Riesgo de sobreajuste al dominio de Rotten Tomatoes: el rendimiento puede degradarse fuera de reseñas de cine o con estilos de escritura distintos.
-- El modelo base es uncased y está entrenado principalmente en inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
-- Ventana de contexto limitada a 512 tokens: reseñas más largas se truncan, lo que puede perder información relevante.
-- Posibles sesgos heredados de distilbert-base-uncased (datos de entrenamiento de Wikipedia y BookCorpus) y del corpus de Rotten Tomatoes, no evaluados por el autor.
-- Riesgo de clasificaciones erróneas en textos sarcásticos, irónicos o con sentimiento mixto, habitual en críticas cinematográficas.
-- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de documentación y evaluación hace recomendable una validación exhaustiva con datos propios antes de desplegarlo en producción.
-- El repositorio no registra descargas ni validación comunitaria; es un artefacto experimental sin mantenimiento conocido.
+- Dominio restringido: el autor indica explicitamente que el modelo solo debe usarse para resenas de cine y que no debe emplearse para analisis de sentimiento financiero ni para otros dominios.
+- Solo ingles: no soporta otros idiomas.
+- Dificultad con resenas mixtas y con sarcasmo, segun la propia model card.
+- Sesgo de prediccion: la matriz de confusion muestra 97 falsos negativos frente a 71 falsos positivos, por lo que el modelo tiende a clasificar como negativa una resena positiva.
+- Riesgo de etiquetas ruidosas en el dataset de origen (el autor menciona datos mal etiquetados como limitacion).
+- Riesgo de alucinacion no aplica en sentido estricto al no ser generativo, pero si existe riesgo de clasificaciones erroneas con alta confianza.
+- Ventana de contexto limitada a 512 tokens: las resenas mas largas se truncan y pueden perder informacion relevante.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset rotten_tomatoes y de distilbert-base-uncased.
+- Modelo con muy poca traccion (60 descargas, 1 like) y sin validacion independiente: no hay garantias de robustez fuera del split de test declarado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vigneash95/distilbert-rotten-tomatoes
-- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
-- Documentación de DistilBERT (paper): https://arxiv.org/abs/1910.01108
-- Documentación de transformers: https://huggingface.co/docs/transformers
-- Text Embeddings Inference: https://huggingface.co/docs/text-embeddings-inference
+- Modelo base distilbert-base-uncased: https://huggingface.co/distilbert/distilbert-base-uncased
+- Dataset rotten_tomatoes: https://huggingface.co/datasets/cornell-movie-review-data/rotten_tomatoes
+- Documentacion de DistilBERT (paper): https://arxiv.org/abs/1910.01108
+- Documentacion de BERT (paper): https://arxiv.org/abs/1810.04805

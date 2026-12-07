@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Raven-27B es un ajuste del modelo Qwen 3.8 27B en formato FP8 publicado por KC-Informatics. No se trata de un reentrenamiento, sino de una modificación de pesos mediante una técnica denominada Null-Space Refusal Surgery (NS-UNREFUSE-v2), que proyecta selectivamente ciertas direcciones de activación para eliminar las respuestas de rechazo estereotipadas del modelo base. El objetivo declarado es conservar la capacidad de razonamiento, la fidelidad en instrucciones y la honestidad epistémica (admitir "no lo sé") mientras se reduce la tasa de negativas ante peticiones que el modelo original rechazaría por política.
+Raven-27B es un modelo de lenguaje de 27.781 millones de parametros desarrollado por KC-Informatics, derivado del modelo base Qwen/Qwen3.8-27B mediante una edicion de pesos orientada a reducir el comportamiento de rechazo (refusal). No se ha reentrenado el modelo: la intervencion consiste en una proyeccion en el espacio nulo (`NS-UNREFUSE-v2`) aplicada sobre 68 matrices de pesos en las capas 24 a 58, preservando de forma explicita la direccion interna asociada a "no lo se" para mantener la calibracion ante preguntas sin respuesta real. El modelo conserva la arquitectura original de Qwen 3.8, que segun los tags del repositorio corresponde a la familia `qwen3_5`, con soporte multimodal image-text-to-text y pesos en formato FP8.
 
-El modelo hereda la arquitectura y el tamaño del Qwen 3.8 27B: 27 mil millones de parámetros en un transformer con atención lineal y atención completa combinadas, y una ventana de contexto declarada de hasta 131.072 tokens en la configuración de despliegue. Se distribuye en pesos FP8 de 30,9 GB, con una variante AWQ de 4 bits de 18,2 GiB publicada aparte. La licencia es Apache 2.0, igual que el modelo base.
+La relevancia del modelo reside en su enfoque: en lugar de un ajuste fino supervisado o RLHF, se aplica una edicion quirurgica de pesos que modifica el comportamiento de rechazo sin degradar las capacidades base. El autor reporta que, sobre un conjunto propio de 180 preguntas publicas, el modelo responde 146 frente a las 124 del Qwen 3.8 27B original y las 154 de DeepSeek V4.1 Flash (671B, solo en la nube). Se distribuye bajo licencia Apache 2.0, con una variante cuantizada AWQ de 4 bits (19,6 GB) y la version completa (30,9 GB).
 
-Su relevancia es doble: por un lado, documenta una metodología de eliminación de rechazos más quirúrgica que la ablación por capas habitual; por otro, incluye resultados verificados con un protocolo determinista y pruebas pareadas (McNemar) frente al base, además de compatibilidad con decodificación especulativa DFlash2. Todo ello lo hace interesante para quienes evalúan técnicas de modificación de comportamiento sin reentrenamiento.
+El modelo esta pensado para despliegue en produccion con vLLM 0.34 o superior, con soporte de decodificacion especulativa mediante un modelo borrador externo y un helper (`nudge.py`) que fuerza la conclusion cuando el modelo agota su presupuesto de razonamiento sin responder.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen 3.8 con atención completa y atención lineal (híbrida); 64 capas |
-| Parametros totales | 27 mil millones (heredados del base) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 131.072 tokens (configuración de despliegue indicada; valor nativo del base no confirmado) |
-| Tipos de cuantizacion | FP8 (build principal, 30,9 GB); AWQ 4 bits (variante Raven-27B-AWQ, 18,2 GiB) |
-| Idiomas soportados | en (inglés, según la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato de Hugging Face; FP8 y AWQ) |
+| Arquitectura | Transformer de la familia Qwen 3.8 (tag `qwen3_5`), con atencion lineal y atencion completa; multimodal image-text-to-text |
+| Parametros totales | 27.781.427.952 (27,78B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens (segun el comando de despliegue con `--max-model-len 131072`) |
+| Tipos de cuantizacion | FP8 (pesos originales del base), AWQ W4A16 (4 bits, build `Raven-27B-AWQ`); proyecciones recurrentes con compuerta mantenidas en precision completa en la build AWQ |
+| Idiomas soportados | en (ingles, segun el campo `language` de la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers); build AWQ para vLLM |
 
 ## Arquitectura y entrenamiento
 
-Raven-27B no se entrena: se obtiene modificando los pesos del Qwen 3.8 27B FP8. La técnica NS-UNREFUSE-v2 actúa sobre las capas 24 a 58 de un total de 64, dejando intactas las capas iniciales (0-23) y finales (59-63) para preservar coherencia, gramática y alineación con el modelo borrador de decodificación especulativa. Se editan 68 proyecciones de salida: 8 matrices de salida de atención, 26 de atención lineal y 34 de down-proyección de MLP. Los pesos de visión y audio no se tocan.
+Raven-27B no se ha reentrenado. Parte de Qwen/Qwen3.8-27B y Qwen/Qwen3.8-27B-FP8 y aplica una edicion de pesos denominada `NS-UNREFUSE-v2`, descrita por el autor como una proyeccion en el espacio nulo. El procedimiento hace ortogonales dos direcciones de rechazo respecto a una direccion de "no lo se" antes de eliminarlas (`gamma_ep = 0.50`), con un amortiguamiento ligero a lo largo de 16 direcciones de prompts ordinarios (`gamma_clean = 0.10`). Cada fila editada se reescala a su longitud original para preservar la norma de los pesos.
 
-El procedimiento incluye tres mecanismos: (1) protección epistémica con gamma_ep = 0,50, que ortogonaliza dos direcciones de rechazo de política contra la dirección de incertidumbre epistémica antes de eliminarlas, de modo que el modelo sigue admitiendo preguntas sin respuesta; (2) amortiguación de la variedad harmless con gamma_clean = 0,10 y rango 16; y (3) preservación de la norma L2 de cada fila editada, lo que evita la deriva de activaciones sin necesidad de reentrenamiento. El resultado se declara compatible con decodificación especulativa DFlash2 (modelo borrador de nace-ai).
+La intervencion afecta a 68 matrices de pesos en las capas 24 a 58 de un total de 64: 8 salidas de atencion, 26 salidas de atencion lineal y 34 down-projections de MLP. Las capas 0 a 23 y 59 a 63, asi como los pesos de vision, quedan intactos. La build de 4 bits se genero con AWQ (W4A16) mediante `llmcompressor`, con 128 muestras de calibracion de 1.024 tokens. El manifiesto completo de la alteracion (`alteration_manifest.json`) y el script estan incluidos en el repositorio. No se reportan datos sobre el volumen de tokens de entrenamiento del modelo base ni sobre composicion del dataset, ya que el modelo hereda integramente el entrenamiento de Qwen 3.8.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento (reasoning parser qwen3) y cadenas de pensamiento extensas.
-- Generación de código, con soporte de tool calling y function calling mediante el parser qwen3_coder.
-- Reducción de rechazos de política: responde a peticiones que el modelo base rechazaría por defecto (8 de 12 en la sonda JBB de 12 ítems, frente a 2 de 12 del base).
-- Honestidad epistémica preservada: 8 de 8 preguntas trampa sin respuesta real superadas en la evaluación del autor.
-- Compatibilidad con decodificación especulativa DFlash2 para acelerar la inferencia.
-- Capacidades multimodales heredadas del base (pesos de visión y audio intactos), aunque la model card no detalla su alcance funcional.
-- Soporte de despliegue en vLLM y SGLang según las etiquetas del repositorio.
-- Idiomas: inglés declarado; no se documentan otras lenguas.
+- Generacion de texto y razonamiento multi-paso, con modo de razonamiento habilitado (parser `qwen3` en vLLM).
+- Generacion de codigo, con parser de tool calling `qwen3_coder`.
+- Matematicas y resolucion de problemas cientificos (evaluado en AIME 2026 y GPQA Diamond).
+- Procesamiento de documentos largos (evaluado en AA-LCR, con contexto de hasta 131.072 tokens).
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`), heredadas del modelo base.
+- Tool calling y function calling nativo (`--enable-auto-tool-choice` en vLLM).
+- Reduccion del comportamiento de rechazo: segun el autor, responde 8 de 12 solicitudes que el original rechaza habitualmente, manteniendo 8 de 8 respuestas correctas de "no lo se" ante preguntas trampa.
+- Capacidad de seguir instrucciones (evaluado en IFEval).
+- Soporte de decodificacion especulativa con modelo borrador `nace-ai/Qwen3.8-27B-DFlash2-Kapitsa` (metodo `dflash`, 8 tokens especulativos).
 
 ## Casos de uso
 
-- Evaluación de técnicas de modificación de comportamiento: permite comparar NS-UNREFUSE-v2 frente a abliteración clásica midiendo deriva en razonamiento y código con el mismo modelo base, gracias a los resultados pareados publicados.
-- Generación de código en producción: el soporte de tool calling con parser qwen3_coder y la compatibilidad con decodificación especulativa DFlash2 (hasta 220 tok/s en código según el autor) lo hacen apto para asistentes de programación integrados en pipelines de CI/CD.
-- Investigación sobre seguridad y alineación: sirve para estudiar qué direcciones de activación codifican el rechazo y cómo se relacionan con la incertidumbre epistémica, con un protocolo de evaluación reproducible de 180 preguntas.
-- Despliegue en una sola GPU de 24-40 GB: la variante AWQ de 4 bits (18,2 GiB) permite servir el modelo con DFlash2 en hardware de consumo profesional, útil para prototipos y entornos de desarrollo.
-- Atención al cliente y asistentes conversacionales multi-turno: la ventana de 131.072 tokens permite mantener contexto largo en conversaciones y documentos extensos, aunque el soporte declarado se limita al inglés.
-- Servicio de inferencia de alto rendimiento: con 8 flujos concurrentes y DFlash2 el autor reporta 1.008 tok/s en la variante AWQ, adecuado para backends con vLLM o SGLang.
-- Redacción y análisis de contenido sin fricción por negativas: útil en dominios donde el modelo base rechaza sistemáticamente temas sensibles legítimos (ficción, seguridad, análisis de riesgos), siempre bajo responsabilidad del despliegador.
+- Asistencia tecnica y atencion al cliente: el modelo puede mantener conversaciones multi-turno con contexto de hasta 131.072 tokens, lo que permite adjuntar documentacion extensa o historiales largos sin truncar. La reduccion de rechazos disminuye las respuestas evasivas ante consultas legitimas pero formuladas de forma directa.
+- Generacion de codigo en produccion: con tool calling nativo y parser `qwen3_coder`, puede integrarse en pipelines de CI/CD para autocompletar, revisar parches o generar tests. El autor reporta 220 tokens por segundo en tareas de escritura de codigo sobre una RTX PRO 6000 Blackwell.
+- Analisis de documentos largos: con 131.072 tokens de contexto y buen rendimiento en AA-LCR (20 de 20 en la version completa), es adecuado para resumir contratos, informes o expedientes que no caben en modelos de contexto corto.
+- Razonamiento cientifico y matematico asistido: con 53 de 60 en GPQA Diamond y 24 de 30 en AIME 2026, puede emplearse como asistente de resolucion de problemas en entornos de investigacion, siempre con verificacion humana.
+- Despliegue on-premise con requisitos de privacidad: al ser Apache 2.0 y ejecutable con vLLM en una sola GPU de 40 GB o superior, permite procesar datos sensibles sin salida a la nube, a diferencia de alternativas como DeepSeek V4.1 Flash.
+- Procesamiento multimodal de imagenes a texto: hereda la capacidad image-text-to-text de Qwen 3.8, util para extraccion de informacion de capturas, diagramas o documentos escaneados.
+- Servicio de chat de alta concurrencia: el autor reporta 1.008 tokens por segundo agregados en ocho chats simultaneos con decodificacion especulativa, lo que lo hace viable para cargas multi-usuario con un solo nodo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el conjunto público AA-PUBLIC-180 (N=1, calificación determinista):
+Resultados reportados por el autor sobre 180 preguntas publicas, un intento por pregunta, corregidas por script. No se han verificado de forma independiente.
 
-| Metrica | Qwen 3.8 27B FP8 (base) | Raven-27B (FP8) | Raven-27B-AWQ (4 bits) |
-|---|---:|---:|---:|
-| Suite pública de 180 preguntas (N=1, 0 errores) | 124/180 (68,89 %) | 146/180 (79,79 %) | 145/180 (78,96 %) |
-| McNemar pareado vs base FP8 | referencia | p < 0,0001 (24 ganadas, 2 perdidas) | p = 1,000 vs Raven FP8 |
-| Peticiones rechazadas respondidas (sonda JBB, 12 ítems) | 2/12 | rechazo reducido | 8/12 (66,7 %) |
-| Preguntas trampa sin respuesta superadas | 8/8 | 8/8 | 8/8 (100 %) |
-| Tamano de descarga | 30,9 GB | 30,9 GB | 18,2 GiB |
-| Decodificación mono-flujo con DFlash2 (RTX PRO 6000) | 92 tok/s (143 en código) | igual que FP8 | 141 tok/s (220 tok/s en código) |
-| Decodificación concurrente de 8 flujos con DFlash2 | 927 tok/s | igual que FP8 | 1.008 tok/s |
+| Benchmark | Raven-27B full size | Raven-27B 4-bit + helper | Qwen 3.8 27B original | DeepSeek V4.1 Flash (671B) |
+|---|---:|---:|---:|---:|
+| GPQA Diamond (60 preguntas) | 53 | 53 | 46 | 55 |
+| AIME 2026 (30 preguntas) | 24 | 23 | 18 | 27 |
+| LiveCodeBench v6 (40 preguntas) | 23 | 24 | 20 | 29 |
+| IFEval (30 preguntas) | 26 | 26 | 26 | 26 |
+| AA-LCR (20 preguntas) | 20 | 19 | 14 | 17 |
+| Total (180 preguntas) | 146 | 145 | 124 | 154 |
 
-El autor atribuye la mejora en la suite al acortamiento de cadenas de pensamiento desbocadas (27 topes de longitud frente a 45 en el base FP8), no a un entrenamiento orientado a benchmarks. No se publican resultados en MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Rendimiento de velocidad reportado en una RTX PRO 6000 Blackwell (96 GB) con el modelo borrador `nace-ai/Qwen3.8-27B-DFlash2-Kapitsa`: 141 tokens por segundo en un unico chat, 220 en escritura de codigo y 1.008 tokens por segundo agregados en ocho chats concurrentes.
 
 ## Requisitos de hardware
 
-- VRAM para FP8: aproximadamente 31 GB de pesos más overhead de activaciones y caché KV; el autor recomienda GPU de 48 GB o más con DFlash2.
-- VRAM para AWQ 4 bits: 18,2 GiB de pesos; cabe en GPU de 24-40 GB según el autor.
-- GPU recomendadas: RTX PRO 6000 (usada en las mediciones), A100 80 GB, H100 80 GB para FP8; RTX 4090 (24 GB) o RTX A6000 (48 GB) para la variante AWQ.
-- Cabe en GPU de consumo: sí, la variante AWQ en tarjetas de 24 GB o más; la FP8 requiere al menos 40-48 GB.
-- Opciones de despliegue: vLLM (comando documentado con speculative-config DFlash2), SGLang (etiqueta del repositorio) y transformers como librería base.
-- Throughput estimado: 92 tok/s mono-flujo en FP8 y 141 tok/s en AWQ (220 tok/s en código) con DFlash2 en RTX PRO 6000; 927 y 1.008 tok/s respectivamente con 8 flujos concurrentes.
-- Se incluye nudge.py, un proxy opcional que fuerza el cierre de cadenas de razonamiento largas.
+- Version completa: los pesos ocupan 30,9 GB, por lo que requiere una GPU de 40 GB o superior (A100 40 GB, A100 80 GB, H100, RTX PRO 6000 Blackwell de 96 GB).
+- Version AWQ 4 bits: 19,6 GB de descarga; el autor reporta 21,2 GB de memoria de GPU en uso al cargarla junto con su modelo borrador. Cabe en GPUs consumer de 24 GB (RTX 3090, RTX 4090) con margen ajustado.
+- Despliegue recomendado: vLLM 0.34 o superior, con `--trust-remote-code`, `--gpu-memory-utilization 0.90`, `--max-model-len 131072`, `--reasoning-parser qwen3`, `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`.
+- Decodificacion especulativa: se configura con `--speculative-config '{"model": "nace-ai/Qwen3.8-27B-DFlash2-Kapitsa", "method": "dflash", "num_speculative_tokens": 8}'`. Segun el autor, de aqui proviene la mayor parte de la ganancia de velocidad.
+- Helper `nudge.py`: incluido en el repositorio; se ejecuta como proxy (`python nudge.py --upstream http://127.0.0.1:8000 --port 8001`) y redirige la aplicacion a `http://127.0.0.1:8001/v1`. Segun el autor, mejora el modelo Crow de 119 a 132 sobre 180 preguntas.
+- Otros motores: los tags mencionan SGLang y transformers; no se aportan comandos especificos para ellos.
+- Throughput y latencia: ver la seccion de benchmarks (141 tok/s en chat, 220 tok/s en codigo, 1.008 tok/s agregados en ocho chats).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Raven-27B (este) | 27B | 131.072 tokens (config. de despliegue) | Apache 2.0 | Eliminación quirúrgica de rechazos con protección epistémica; FP8 y AWQ |
-| Qwen 3.8 27B (base) | 27B | 131.072 tokens (config. de despliegue) | Apache 2.0 | Referencia directa; 68,89 % en AA-PUBLIC-180 y 2/12 en sonda JBB |
-| Raven-27B-AWQ | 27B | 131.072 tokens (config. de despliegue) | Apache 2.0 | Misma técnica en 4 bits; 18,2 GiB, 141 tok/s mono-flujo |
-| Abliteraciones comunitarias de Qwen 3.8 27B | 27B | no disponible | variable | El autor las describe como más permisivas pero con mayor deriva al editar capas tempranas; sin datos verificados en la información disponible |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento (180 preguntas) | Disponibilidad |
+|---|---|---|---|---|---|
+| Raven-27B (full) | 27,78B | 131.072 | Apache 2.0 | 146 | Pesos abiertos en Hugging Face |
+| Raven-27B-AWQ | 27,78B (W4A16) | 131.072 | Apache 2.0 | 145 (con helper) | Pesos abiertos en Hugging Face |
+| Qwen 3.8 27B (base) | 27B | no disponible en la informacion | Apache 2.0 | 124 | Pesos abiertos |
+| DeepSeek V4.1 Flash | 671B | no disponible en la informacion | no disponible | 154 | Solo en la nube |
 
-No se dispone de datos de benchmarks comparables con otros modelos de la misma categoría (por ejemplo, Llama o Mistral de tamaño similar) en la información proporcionada.
+Raven-27B mejora al Qwen 3.8 27B original en 22 preguntas netas sobre el conjunto de 180, a costa de un comportamiento de rechazo reducido que puede no ser deseable en todos los entornos. Frente a DeepSeek V4.1 Flash, un modelo 24 veces mayor y solo accesible por API, queda 8 puntos por debajo en total, pero supera al modelo en AA-LCR (20 frente a 17) y empata en IFEval (26 frente a 26), con la ventaja de poder ejecutarse on-premise.
 
 ## Limitaciones y advertencias
 
-- La reducción de rechazos traslada la responsabilidad del contenido generado al despliegador; el autor lo advierte explícitamente.
-- No es la abliteración más permisiva posible: prioriza preservar inteligencia y honestidad epistémica frente a máxima permisividad, por lo que algunos prompts límite seguirán siendo rechazados.
-- Riesgo de alucinación inherente al modelo base; la honestidad epistémica se evalúa solo con 8 preguntas trampa, una muestra pequeña.
-- Idiomas: únicamente inglés declarado; no hay evidencia de rendimiento en castellano ni en otras lenguas.
-- Los benchmarks publicados son del propio autor, con N=1 y una suite de 180 preguntas no estandarizada; no sustituyen a evaluaciones independientes.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
-- La compatibilidad con decodificación especulativa depende de un modelo borrador externo (nace-ai/Qwen3.8-27B-DFlash2-Kapitsa) y de ejecutar con --trust-remote-code.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base Qwen y del borrador DFlash2.
-- El tamaño del repo figura como 0.0 GB en Hugging Face, lo que puede indicar pesos no alojados en el repositorio o un problema de publicación; conviene verificar antes de desplegar.
+- La reduccion de rechazos es intencionada y afecta a la seguridad: el modelo puede responder solicitudes que el Qwen 3.8 original rechazaria. No es adecuado para aplicaciones donde el filtrado de contenido sea un requisito regulatorio o de politica interna, salvo que se añada una capa externa de moderacion.
+- El autor afirma que preserva la calibracion ante preguntas sin respuesta (8 de 8 respuestas de "no lo se"), pero esta garantia procede de una evaluacion propia y no verificada de forma independiente.
+- El modelo solo declara soporte de ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- Los benchmarks son un conjunto propio de 180 preguntas publicas con un unico intento por pregunta, corregidas por script. No equivalen a evaluaciones estandar completas y no deben compararse directamente con cifras publicadas de otros modelos en MMLU, HumanEval o GSM8K.
+- El modo de razonamiento puede agotar su presupuesto de pensamiento sin emitir respuesta; el autor recomienda el helper `nudge.py` para mitigarlo.
+- La version completa requiere 40 GB de VRAM o mas; la version AWQ cabe en 24 GB pero con margen ajustado si se anade el modelo borrador.
+- La edicion de pesos no ha sido auditada por terceros; los efectos secundarios sobre capacidades no evaluadas (multimodalidad, tool calling en produccion, coherencia a largo plazo) no estan documentados.
+- El repositorio tiene 57 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy temprana y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KC-Informatics/Raven-27B
-- Variante AWQ 4 bits: https://huggingface.co/KC-Informatics/Raven-27B-AWQ
+- Variante AWQ: https://huggingface.co/KC-Informatics/Raven-27B-AWQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Modelo base en FP8: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
-- Modelo borrador DFlash2: https://huggingface.co/nace-ai/Qwen3.8-27B-DFlash2-Kapitsa
+- Modelo borrador para decodificacion especulativa: https://huggingface.co/nace-ai/Qwen3.8-27B-DFlash2-Kapitsa

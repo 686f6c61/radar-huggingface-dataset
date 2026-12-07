@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Maple-Preview es una compilación del modelo `deepgrove/maple-preview` realizada con el motor de inferencia hipfire, un runtime en Rust con kernels HIP escritos a mano, optimizado exclusivamente para GPUs AMD RDNA. El modelo original es un MoE de razonamiento con 20 mil millones de parámetros totales y 1 mil millones activos (20B-A1B), con pesos ternarios nativos (cada peso es exactamente `-s`, `0` o `+s` con una escala bf16 por fila de salida). Esta build empaqueta esos pesos ternarios en un formato compacto de 2.250 bpw sin pérdida alguna, ya que el cuerpo no es una cuantización sino un "packing" que reproduce exactamente los valores originales.
+Maple-Preview es un modelo de razonamiento de tipo Mixture-of-Experts (MoE) con 20.000 millones de parametros totales y 1.000 millones activos por token (20B-A1B), desarrollado originalmente por DeepGrove y distribuido en este repositorio por hipfire-models como una build optimizada para GPUs AMD RDNA mediante el runtime hipfire. Su rasgo definitorio es que los pesos lineales son nativamente ternarios: cada peso toma exactamente uno de tres valores ({-s, 0, +s}) con una escala bf16 por fila de salida, lo que permite empaquetarlos sin perdida en lugar de cuantizarlos de forma aproximada.
 
-La relevancia de esta ficha radica en que demuestra cómo un modelo de razonamiento de gran tamaño puede ejecutarse de forma eficiente en hardware AMD, algo poco habitual en el ecosistema dominado por NVIDIA. La compilación incluye un `lm_head` en Q8 por defecto, con overlays opcionales para cabezas Q4K y BF16, y soporta una ventana de contexto de 131.072 tokens. El proyecto es de código abierto con licencia MIT, y el modelo base está disponible en safetensors, mientras que esta build utiliza el formato propietario `.hfq` de hipfire.
+Esta build concreta emplea el carrier `MQ2G256LloydU` (qt=51) a 2,250 bits por peso, con un fichero de 6,05 GiB que contiene 18.528 tensores ternarios (19.579.011.072 pesos) y una cabeza `lm_head` en Q8. El contexto declarado es de 131.072 tokens y la licencia es MIT, lo que facilita su uso comercial. La relevancia actual radica en dos factores: la eficiencia extrema del formato ternario en hardware consumer y la verificacion bit a bit contra los safetensors originales, que situa la perdida de precision en el runtime y no en los pesos.
+
+El modelo esta orientado a generacion de texto y razonamiento en ingles, con soporte de tool calling y etiquetas think para modos de razonamiento explicito. Su ecosistema de despliegue es especifico del runtime hipfire sobre ROCm, no de llama.cpp generico ni de vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con 256 expertos y routing top-8, pesos ternarios nativos |
-| Parametros totales | 20B (20.000 millones) |
-| Parametros activos | 1B (A1B) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), pesos lineales nativamente ternarios |
+| Parametros totales | 20B (19.579.011.072 pesos en 18.528 tensores ternarios) |
+| Parametros activos | 1B (20B-A1B) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Cuerpo: MQ2G256LloydU (qt=51) a 2.250 bpw; lm_head: Q8 (por defecto), overlays Q4K y BF16 |
+| Tipos de cuantizacion | Cuerpo: MQ2G256LloydU (qt=51), 2,250 bpw, sin rotacion; cabeza: Q8 por defecto, overlays Q4_K y BF16 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | `.hfq` (formato propietario de hipfire) |
+| Formato de pesos | `.mq2lloydu` (formato HFQ de hipfire, arch_id 15); overlays `.hfq`; original en safetensors |
+| Tamano del fichero base | 6.499.340.288 bytes (6,05 GiB) |
+| sha256 | `7fb52fe72c1a0a4455d0fe3a8109b0df66fa53782f41d8b257140d3e966645db` |
+| Tokenizer | Compartido con la familia Qwen (samplers no heredados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `deepgrove/maple-preview` es un MoE con 256 expertos y routing top-8, donde cada peso lineal es exactamente ternario (`-s`, `0`, `+s`) con una escala bf16 por fila de salida. Esta propiedad permite que la build de hipfire empaquete los pesos sin pérdida: el convertidor rechaza cualquier fila no ternaria en lugar de aplicar una cuantización con pérdida, y se verificó contra los safetensors originales que el error máximo es cero (las únicas diferencias son ceros con signo, numéricamente irrelevantes). El cuerpo utiliza el carrier `MQ2G256LloydU` (qt=51), un formato no rotado diseñado específicamente para almacenar exactamente esos tres niveles.
+La arquitectura es un transformer MoE con 256 expertos y enrutamiento top-8, segun se deduce de la nota sobre sensibilidad al ruido de seleccion de expertos. La innovacion central es que los pesos lineales no se cuantizan a posteriori: el modelo se entreno ya en ternario, de modo que cada matriz lineal contiene unicamente los niveles {-s, 0, +s} con una escala bf16 por fila de salida. El carrier MQ2G256LloydU almacena esos tres niveles de forma exacta y sin rotacion, y el conversor rechaza cualquier fila no ternaria en lugar de degradar a cuantizacion con perdida; un convert limpio es, por tanto, evidencia de que la propiedad se cumple en los 18.528 tensores.
 
-No se dispone de información sobre el entrenamiento del modelo base (datos, número de tokens, técnicas de alineación como RLHF o DPO). La build de hipfire no modifica los pesos, solo los empaqueta y define el runtime. El `lm_head` se cuantiza por separado: el Q8 por defecto ofrece la misma calidad que BF16 (KL media 0.0511) pero decodifica un 23% más rápido, por lo que BF16 está estrictamente dominado. El modelo comparte tokenizador con Qwen, pero los parámetros de generación recomendados por el vendor (temperatura 1.0, top_p 0.95) difieren de los valores por defecto de Qwen.
+La verificacion se realizo contra los safetensors originales de `deepgrove/maple-preview`, comparando tensores como `layers.0.mlp.experts.0.gate_proj`, `down_proj`, `self_attn.q_proj` y `o_proj`, con `max|err| = 0` en todos los casos; las unicas diferencias bit a bit son ceros con signo (-0.0 frente a +0.0). No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo está diseñado para tareas de razonamiento, como demostraciones matemáticas o lógica simbólica.
-- Contexto largo: ventana de 131.072 tokens, adecuada para documentos extensos o conversaciones multi-turno.
-- Eficiencia en AMD RDNA: ejecución nativa en GPUs AMD mediante kernels HIP, sin dependencias de PyTorch ni Python en el camino crítico.
-- Calidad preservada: al ser un empaquetado exacto de pesos ternarios, la pérdida de precisión respecto al modelo original proviene únicamente del runtime (redondeo de activaciones a bf16), no de los pesos.
-- Overlays de cabeza: permite intercambiar el `lm_head` entre Q8, Q4K y BF16 sin descargar el cuerpo completo, ajustando el equilibrio entre velocidad y calidad.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni soporte multilingüe más allá del inglés.
+- Generacion de texto y razonamiento multi-paso, con modo de razonamiento explicito mediante etiquetas think.
+- Razonamiento matematico y demostraciones formales (el ejemplo canonico de la model card es una prueba de irracionalidad de la raiz de 2).
+- Generacion de codigo, con soporte de tool calling y function calling segun los tags del repositorio.
+- Uso en agentes y flujos de razonamiento encadenado, favorecido por la ventana de 131.072 tokens.
+- Capacidades multilingues limitadas al ingles.
+- Sin soporte declarado de vision ni audio.
+- Samplers recomendados por el fabricante: temperatura 1,0 y top_p 0,95.
 
 ## Casos de uso
 
-- Razonamiento matematico y logico en entornos AMD: el modelo puede resolver demostraciones (por ejemplo, "Prove that sqrt(2) is irrational") o problemas de algebra, aprovechando la ventana de contexto para incluir todo el enunciado y el historial de razonamiento.
-- Analisis de documentos largos: con 131K tokens de contexto, es posible procesar contratos, articulos cientificos o informes extensos en una sola pasada, generando resúmenes o extrayendo conclusiones.
-- Generacion de codigo con razonamiento: aunque no se menciona tool calling, el modelo puede generar código o explicar algoritmos complejos, beneficiándose de su capacidad de razonamiento multi-paso.
-- Investigacion en eficiencia de inferencia: la build demuestra cómo empaquetar pesos ternarios sin pérdida, sirviendo como referencia para otros proyectos que busquen optimizar MoE en hardware AMD.
-- Despliegue en servidores con GPUs AMD RDNA: organizaciones que ya usan infraestructura AMD (por ejemplo, Radeon 8060S / Strix Halo) pueden ejecutar un modelo de 20B con ~145 tok/s de decodificación y ~800 tok/s de prefill en prompts cortos.
-- Prototipado de agentes con contexto largo: aunque no hay soporte nativo de agentes, la ventana de 131K permite mantener historiales extensos de interacción, útil para experimentos de razonamiento multi-turno.
+- Razonamiento matematico asistido: el modelo puede resolver demostraciones y problemas de varios pasos con la ventana de 131.072 tokens para mantener el contexto de un enunciado largo y sus pasos intermedios.
+- Agentes de codigo en local: con tool calling y 1B de parametros activos, puede integrarse en un bucle de agente sobre una GPU RDNA consumer para editar ficheros, ejecutar tests y corregir errores sin coste de API.
+- Asistente de analisis de documentos largos: la ventana de 131.072 tokens permite cargar informes completos o bases de codigo extensas y hacer preguntas sobre ellos en una sola pasada.
+- Despliegue en estaciones de trabajo AMD: al ocupar 6,05 GiB en el formato HFQ, cabe en iGPUs y GPUs de gama media RDNA, lo que habilita prototipos de razonamiento en hardware sin aceleradores NVIDIA.
+- Generacion de codigo en pipelines de CI/CD: el soporte de function calling permite conectarlo a herramientas de revision automatica y generacion de parches en entornos con ROCm.
+- Experimentacion en investigacion sobre cuantizacion ternaria: al ser una build verificada bit a bit contra el original, sirve como referencia para estudiar el impacto de la precision de activaciones en modelos ternarios.
+- Servicio de chat tecnico en ingles: con temperatura 1,0 y top_p 0,95 produce respuestas variadas y razonadas para dominios tecnicos, aunque limitado a ese idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card proporciona metricas de calidad relativas a una referencia BF16 y mediciones de rendimiento en hardware concreto:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si incluye metricas de fidelidad frente a una referencia BF16 en 2.048 tokens de wikitext con teacher forcing:
 
-| Metrica | Valor |
-|---|---|
-| KL media vs referencia BF16 (lm_head Q8, KV bf16) | 0.0511 |
-| Acuerdo top-1 vs referencia BF16 | 91.9% |
-| KL media con KV q8 | 0.0842 |
-| Acuerdo top-1 con KV q8 | 90.8% |
-| KL media en posicion 0 (sin historial de atencion) | 1.2e-4 |
-| Decodificacion (gfx1151, lm_head Q8, bf16 KV) | ~145 tok/s |
-| Decodificacion (lm_head Q4K) | ~168 tok/s |
-| Decodificacion (lm_head BF16) | ~118 tok/s |
-| Prefill (prompts cortos) | ~800 tok/s |
+| Tier de KV | lm_head | KL medio | Acuerdo top-1 |
+|---|---|---|---|
+| bf16 (por defecto) | Q8 | 0,0511 | 91,9% |
+| q8 | Q8 | 0,0842 | 90,8% |
 
-La KL media de 0.0511 está cerca del suelo de precisión del propio runtime de referencia, ya que llama.cpp redondea activaciones a bf16 antes de cada multiplicación de matrices. Una referencia F16 difiere de la BF16 en 0.0357 de KL, del mismo orden que la divergencia total de esta build, lo que sugiere que el modelo es sensible a la precisión de activaciones.
+Rendimiento medido en gfx1151 (Radeon 8060S / Strix Halo), KV bf16, greedy, 1.500 tokens, tres repeticiones intercaladas:
+
+| lm_head | bpw | KL medio | Top-1 | Decode |
+|---|---|---|---|---|
+| q8 (incluido en la base) | 8,5 | 0,0511 | 91,9% | ~145 tok/s |
+| q4k (overlay) | 4,5 | 0,0640 | 90,1% | ~168 tok/s |
+| bf16 (overlay) | 16 | 0,0511 | 91,7% | ~118 tok/s |
+
+El prefill se situa en torno a 800 tok/s en prompts cortos. En posicion 0, donde la atencion no tiene historial, el KL es de 1,2e-4. La referencia BF16 esta limitada por el redondeo de activaciones a bf16 en llama.cpp (epsilon = 2^-8); una referencia F16 construida con los mismos pesos difiere de la BF16 en KL medio 0,0357, y esta build queda mas cerca de la referencia F16 (0,0477) que de la BF16 (0,0511).
 
 ## Requisitos de hardware
 
-- GPU: exclusivamente AMD RDNA. Se ha probado en gfx1151 (Radeon 8060S / Strix Halo). No se menciona soporte para NVIDIA ni para otras arquitecturas.
-- VRAM: el archivo principal pesa 6,05 GiB, por lo que cabe en GPUs con al menos 8 GB de VRAM, aunque no se especifica un mínimo oficial. Los overlays de cabeza añaden entre 188 MB (Q4K) y 635 MB (BF16).
-- Motor de inferencia: hipfire (Rust, kernels HIP). No es compatible con vLLM, llama.cpp, Ollama ni TGI; requiere el runtime de hipfire.
-- Rendimiento medido: ~145 tok/s de decodificación y ~800 tok/s de prefill en gfx1151 con lm_head Q8 y KV bf16.
-- Opciones de despliegue: instalación gestionada en Linux mediante `hipfire update`, con soporte para cambiar entre revisiones estables y beta.
+- VRAM estimada: unos 6,5 GB para el fichero base con cabeza Q8; 6,17 GB si se usa el overlay Q4_K (188 MB) y 6,5 GB con el overlay BF16 (635 MB).
+- GPU objetivo: arquitecturas AMD RDNA mediante ROCm; las mediciones se hicieron en gfx1151 (Radeon 8060S / Strix Halo).
+- Cabe en GPU consumer AMD de gama media y en iGPUs RDNA con memoria unificada; no hay soporte documentado para CUDA ni para GPUs NVIDIA en esta build.
+- Despliegue: runtime hipfire (`hipfire run maple-preview "..."`), con seleccion de cabeza mediante `--head q4k` o `--head <fichero.hfq>`. No se documenta soporte en vLLM, TGI, Ollama ni llama.cpp generico para este formato HFQ.
+- Throughput estimado: ~145 tok/s de decodificacion con cabeza Q8 y ~168 tok/s con Q4_K en gfx1151; ~800 tok/s de prefill en prompts cortos.
+- Herramienta de conversion: `hipfire-quantize --format maple --input <dir safetensors> --output <salida.hfq> --head-quant q4k --head-only`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar con otros modelos de la misma categoría (MoE de razonamiento con pesos ternarios). La única comparación directa posible es con el modelo base `deepgrove/maple-preview` en su formato original:
-
-| Caracteristica | hipfire-models/maple-preview | deepgrove/maple-preview (base) |
-|---|---|---|
-| Formato | `.hfq` (empaquetado ternario) | safetensors (BF16) |
-| Tamano del archivo | 6,05 GiB (cuerpo) | 14,1 GB (repo completo) |
-| Licencia | MIT | MIT |
-| Contexto | 131.072 | 131.072 |
-| Hardware objetivo | AMD RDNA (via hipfire) | Multiplataforma (via llama.cpp, etc.) |
-| Calidad | KL 0.0511 vs referencia BF16 | Referencia (BF16) |
-
-No se han encontrado otros modelos comparables en la información proporcionada.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (MoE ternarios de 20B-A1B) ni sus especificaciones, por lo que no es posible establecer una comparacion con cifras verificables.
 
 ## Limitaciones y advertencias
 
-- Hardware restringido: el modelo solo se puede ejecutar con el motor hipfire en GPUs AMD RDNA. No funciona en NVIDIA ni en CPUs sin una conversión previa a otro formato.
-- Formato propietario: los pesos `.hfq` solo son utilizables por hipfire; no son compatibles con ecosistemas estándar como Hugging Face Transformers, vLLM u Ollama.
-- Idioma: solo se declara soporte para inglés. Aunque comparte tokenizador con Qwen, no hay garantía de calidad en otros idiomas.
-- Pérdida de precisión en runtime: la calidad final depende del redondeo de activaciones a bf16 en el motor; el modelo es sensible a la precisión de activaciones, lo que puede afectar a tareas de razonamiento delicadas.
-- Sin benchmarks estandar: no hay resultados de MMLU, HumanEval u otros, por lo que es difícil comparar su rendimiento absoluto con otros modelos.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar contenido falso o inconsistente, especialmente en tareas abiertas.
-- Sin información sobre sesgos: no se documentan evaluaciones de sesgo ni medidas de mitigación.
-- Parámetros de generación específicos: se recomienda usar temperatura 1.0 y top_p 0.95 (valores del vendor), no los de Qwen, para obtener resultados óptimos.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Riesgo de alucinacion inherente a los modelos generativos, agravado en tareas de razonamiento largo sin verificacion externa.
+- Alta sensibilidad a la precision de activaciones: el propio autor atribuye el KL de 0,0511 al redondeo bf16 del runtime, plausiblemente porque los pesos ternarios y el enrutamiento top-8 sobre 256 expertos hacen facil perturbar la seleccion de expertos.
+- La perdida de calidad depende del runtime y no de los pesos; ejecutar el modelo en un runtime distinto de hipfire invalida las metricas de fidelidad publicadas.
+- El ecosistema de despliegue esta limitado a hipfire sobre ROCm; no hay soporte documentado en vLLM, TGI, Ollama o llama.cpp estandar.
+- Los samplers recomendados (temperatura 1,0, top_p 0,95) provienen del fork de llama.cpp de DeepGrove, no de un `generation_config.json` upstream; usar los valores por defecto de Qwen puede degradar la calidad.
+- El overlay Q4_K aumenta el decode un 16% a costa de un 25% mas de KL medio y 1,8 puntos de top-1; no se recomienda como opcion por defecto.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base `deepgrove/maple-preview` en su repositorio original.
+- El repositorio tiene un volumen de descargas muy bajo (60) y cero likes, lo que reduce la validacion comunitaria disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hipfire-models/maple-preview
+- Repositorio Hugging Face: https://huggingface.co/hipfire-models/maple-preview
 - Modelo base: https://huggingface.co/deepgrove/maple-preview
-- Repositorio de hipfire: https://github.com/warpfront/hipfire
-- Sitio web de hipfire: https://hipfire.dev/
+- Runtime hipfire: https://github.com/warpfront/hipfire
 - Fork de llama.cpp de DeepGrove: https://github.com/deepgrove-ai/llama.cpp
+- GGUF oficial del modelo base: https://huggingface.co/deepgrove/maple-preview-GGUF

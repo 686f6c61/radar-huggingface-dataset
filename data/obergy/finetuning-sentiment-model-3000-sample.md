@@ -2,99 +2,99 @@
 
 ## Resumen
 
-`finetuning-sentiment-model-3000-sample` es un modelo de clasificación de texto (análisis de sentimiento) publicado por el usuario obergy en Hugging Face. Se trata de un ajuste fino (fine-tuning) del conocido `distilbert-base-uncased`, la versión destilada de BERT desarrollada por Hugging Face, que reduce el tamaño y la latencia del modelo original manteniendo una parte importante de su rendimiento en tareas de comprensión del lenguaje.
+`finetuning-sentiment-model-3000-sample` es un modelo de clasificación de texto (análisis de sentimiento) publicado por el usuario obergy en Hugging Face. Se trata de un ajuste fino (fine-tuning) de `distilbert-base-uncased`, la versión destilada de BERT que reduce el tamaño del modelo original aproximadamente en un 40 % manteniendo en torno al 97 % de su rendimiento en tareas de comprensión del lenguaje.
 
-El modelo resuelve una tarea concreta: clasificar textos en categorías de sentimiento. Con 66.955.010 parámetros y un repositorio de apenas 0,5 GB, está pensado para inferencia ligera y despliegue en entornos con recursos limitados. El autor declara unos resultados en el conjunto de evaluación de 0,8433 de accuracy y 0,8266 de F1, con una pérdida de 0,4023.
+El modelo resuelve una tarea acotada: clasificar texto en categorías de sentimiento. Con 66.955.010 parámetros totales y un repositorio de 1,1 GB en formato safetensors, está pensado para inferencia ligera y despliegues de bajo coste. El autor declara métricas de evaluación razonables (accuracy 0,8533, F1 0,8472), aunque no documenta el conjunto de datos de entrenamiento ni el número de etiquetas.
 
-Es relevante como ejemplo de flujo de trabajo de fine-tuning reproducible (generado automáticamente con el `Trainer` de Transformers), aunque su madurez es baja: la model card está incompleta, no se especifica el dataset de entrenamiento ni los idiomas soportados, y no cuenta con descargas ni interacciones en el momento de redactar esta ficha. Debe tratarse como un artefacto experimental más que como un modelo listo para producción.
+Su relevancia es limitada pero práctica: sirve como ejemplo reproducible de fine-tuning con la librería Transformers y como base para experimentos de clasificación de sentimiento en inglés. No es un modelo de propósito general ni compite con modelos generativos; su utilidad reside en la simplicidad y el bajo coste de inferencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilación de BERT) |
-| Parámetros totales | 66.955.010 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (DistilBERT base admite hasta 512 tokens, pero no se declara en la model card) |
-| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantización dinámica estándar de PyTorch, no declarada por el autor) |
-| Idiomas soportados | No disponible (el modelo base es `uncased` en inglés, pero el autor no lo especifica) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería Transformers) |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) |
+| Parametros totales | 66.955.010 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (DistilBERT base admite 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion via librerias externas) |
+| Idiomas soportados | no disponibles (modelo base entrenado en ingles, `uncased`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es DistilBERT, un transformer encoder de 6 capas obtenido mediante destilación de conocimiento a partir de BERT-base. El modelo base `distilbert-base-uncased` está entrenado sobre texto en inglés sin distinción de mayúsculas y minúsculas. Sobre él, el autor aplicó un ajuste fino supervisado para clasificación de sentimiento con una cabeza de clasificación de texto.
+El modelo se basa en DistilBERT, un transformer encoder de 6 capas y 66 millones de parámetros obtenido mediante destilación de conocimiento a partir de BERT-base. La arquitectura es la estándar de clasificación: el encoder produce representaciones contextuales y una cabeza de clasificación lineal las proyecta a las etiquetas de sentimiento.
 
-Los hiperparámetros declarados en la model card son: learning rate de 2e-05, tamaño de lote de entrenamiento y evaluación de 16, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y 2 épocas de entrenamiento. El nombre del modelo sugiere un conjunto de 3000 muestras, aunque el dataset no se documenta ("trained on an unknown dataset"). No se indica si hubo validación, búsqueda de hiperparámetros, aumento de datos ni técnicas de regularización adicionales. Las versiones de framework declaradas son Transformers 5.24.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+El ajuste fino se realizó con los siguientes hiperparámetros declarados por el autor: learning rate de 2e-05, batch size de entrenamiento y evaluación de 16, semilla 42, optimizador AdamW con betas (0,9, 0,999) y epsilon 1e-08, scheduler lineal y 2 épocas. No se especifica el dataset de entrenamiento (la model card indica "unknown dataset"), ni el número de tokens, ni si hubo técnicas de alineación como RLHF o DPO. Las versiones de framework declaradas son Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
 
 ## Capacidades
 
 - Clasificación de texto para análisis de sentimiento (tarea `text-classification`).
-- Inferencia ligera gracias a su tamaño reducido (67 M de parámetros).
-- Compatible con la librería Transformers y con `text-embeddings-inference` según los tags del repositorio.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Inferencia rápida y de bajo coste gracias al tamaño reducido del encoder.
+- Compatible con la pipeline de Transformers y con Text Embeddings Inference (tag `text-embeddings-inference`).
+- Compatible con endpoints gestionados (tag `endpoints_compatible`).
+- No dispone de generación de texto, razonamiento, código ni matemáticas.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agente.
-- No dispone de modo thinking, visión ni audio.
-- Capacidades multilingües no declaradas; el modelo base es monolingüe inglés.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües no documentadas; el modelo base está entrenado en inglés.
+- Sin capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Clasificación de reseñas de productos: el modelo puede etiquetar reseñas cortas como positivas o negativas en un pipeline de Transformers, adecuado por su bajo coste computacional y su tamaño reducido.
-- Moderación de comentarios en foros: permite filtrar mensajes con tono negativo de forma automática antes de la revisión humana, con latencia baja en CPU.
-- Análisis de sentimiento en encuestas: procesamiento por lotes de respuestas abiertas de clientes para agregar métricas de satisfacción.
-- Enrutamiento de tickets de soporte: clasificar la tonalidad de un ticket para priorizar casos con sentimiento negativo y escalarlos antes.
-- Prototipado rápido de pipelines de NLP: servir como línea base en experimentos de clasificación antes de invertir en modelos mayores.
-- Monitorización de redes sociales: clasificación de menciones en tiempo casi real en despliegues con recursos limitados, siempre que el texto esté en inglés.
-- Docencia y experimentación: ejemplo reproducible de fine-tuning con el `Trainer` de Transformers para formación en NLP.
+- Análisis de opiniones en inglés: clasificar reseñas de productos o comentarios de usuarios en positivos y negativos, aprovechando el bajo coste de inferencia de DistilBERT para procesar grandes volúmenes.
+- Moderación de contenido ligera: filtrar comentarios con sentimiento claramente negativo en foros o secciones de comentarios, como primera capa antes de revisión humana.
+- Monitorización de redes sociales: procesar flujos de menciones en inglés y agregar la polaridad para detectar picos de sentimiento negativo sobre una marca.
+- Enrutamiento de tickets de soporte: clasificar el tono de los mensajes entrantes para priorizar clientes insatisfechos en un sistema de atención al cliente.
+- Etiquetado de datasets: usar el modelo como anotador automático para preetiquetar corpus de sentimiento antes de una revisión manual, reduciendo el esfuerzo de anotación.
+- Prototipado y docencia: servir como ejemplo reproducible de fine-tuning con Transformers y como línea base en experimentos académicos de clasificación de texto.
+- Clasificación por lotes en CPU: al tratarse de un encoder de 66 millones de parámetros, puede ejecutarse en CPU para trabajos por lotes sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de evaluación (model card):
+Resultados declarados por el autor en el conjunto de evaluación (model-index sin entradas adicionales):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Loss | 0,4023 |
-| Accuracy | 0,8433 |
-| F1 | 0,8266 |
+| Loss | 0,3851 |
+| Accuracy | 0,8533 |
+| Precision | 0,8133 |
+| Recall | 0,8841 |
+| F1 | 0,8472 |
 
-El `model-index` del repositorio no incluye resultados adicionales. No se han publicado resultados de benchmarks estándar (MMLU, GLUE, SST-2, etc.) en la información disponible, ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks adicionales (MMLU, GLUE, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 270 MB para los pesos (67 M de parámetros × 4 bytes), más activaciones y overhead del runtime.
-- VRAM estimada en FP16: aproximadamente 135 MB para los pesos.
-- Cabe holgadamente en cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) e incluso en CPU para inferencia por lotes pequeños.
-- GPU recomendadas para alto throughput: A100, H100 o L4; no obstante, el modelo es lo bastante pequeño como para que la CPU sea una opción viable en producción de bajo volumen.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, `text-embeddings-inference`, endpoints de Hugging Face, TorchServe o exportación a ONNX. No se declara soporte explícito para vLLM, llama.cpp u Ollama (este último está orientado a modelos generativos).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en torno a 250-300 MB en fp32 (66,9 M de parámetros), aproximadamente 130-150 MB en fp16 y menos de 100 MB en cuantización int8.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; A100, H100 o RTX 4090 son sobredimensionadas para este modelo.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 2060, RTX 3060, etc.) e incluso en CPU para inferencia por lotes.
+- Opciones de despliegue: pipeline de Transformers, Text Embeddings Inference (TEI), endpoints de Hugging Face, ONNX Runtime y llama.cpp no aplica (no es un modelo generativo).
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| obergy/finetuning-sentiment-model-3000-sample | 66,9 M | No disponible | Clasificación de sentimiento | Apache 2.0 | Hugging Face |
-| distilbert-base-uncased-finetuned-sst-2-english | 67 M | 512 tokens | Clasificación de sentimiento (SST-2) | Apache 2.0 | Hugging Face |
-| roberta-base | 125 M | 512 tokens | Base para fine-tuning de clasificación | MIT | Hugging Face |
-| bert-base-uncased | 110 M | 512 tokens | Base para fine-tuning de clasificación | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Tarea |
+|---|---|---|---|---|
+| finetuning-sentiment-model-3000-sample | 66,9 M | no disponible (512 en DistilBERT) | apache-2.0 | Clasificación de sentimiento |
+| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 | apache-2.0 | Clasificación de sentimiento |
+| roberta-base | 125 M | 512 | mit | Base para clasificación |
+| bert-base-uncased | 110 M | 512 | apache-2.0 | Base para clasificación |
 
-La comparación con `distilbert-base-uncased-finetuned-sst-2-english` es la más directa: mismo tamaño y misma tarea, pero con un dataset documentado (SST-2) y métricas públicas. El modelo de obergy no declara el dataset ni comparaciones con alternativas, por lo que su utilidad práctica queda limitada a experimentación.
+No se dispone de datos de rendimiento comparativos en la informacion proporcionada; la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento no documentado ("unknown dataset"), lo que impide evaluar su sesgo y su cobertura.
-- Model card incompleta: las secciones de descripción, usos previstos y datos de entrenamiento indican "More information needed".
-- El modelo base es `uncased` en inglés, por lo que el rendimiento en castellano u otros idiomas es incierto y no está validado.
-- Riesgo de alucinación no aplica en sentido estricto (es un clasificador), pero sí de clasificaciones erróneas en textos ambiguos, irónicos o fuera de dominio.
-- Sesgos potenciales heredados del corpus de entrenamiento de DistilBERT (texto web en inglés), no evaluados por el autor.
-- Solo dos épocas de entrenamiento y un conjunto de ~3000 muestras (según el nombre): alta probabilidad de sobreajuste y baja generalización.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación sobre el dataset de fine-tuning impide garantizar el cumplimiento de licencias de terceros.
-- Sin descargas ni interacciones: no hay evidencia de uso en producción ni validación independiente.
-- No apto para tareas generativas, de razonamiento o multilingües.
+- La model card no documenta el dataset de entrenamiento, el número de etiquetas ni la composición de los datos, lo que impide evaluar sesgos y generalización.
+- Riesgo de alucinación no aplica en sentido estricto (no genera texto), pero sí de clasificaciones erróneas fuera de la distribución de entrenamiento.
+- El modelo base está entrenado en inglés (`uncased`); el rendimiento en castellano u otros idiomas no está garantizado.
+- La ventana de contexto efectiva no está documentada en la ficha; DistilBERT admite hasta 512 tokens, pero textos más largos deben truncarse.
+- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni documentación de procedencia de los datos de entrenamiento.
+- Con solo 58 descargas y 0 likes, el modelo carece de validación comunitaria; las métricas declaradas no han sido verificadas de forma independiente.
+- La model card indica explícitamente "More information needed" en descripción, usos previstos y datos de entrenamiento, lo que limita su uso en producción sin evaluación adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/obergy/finetuning-sentiment-model-3000-sample
 - Modelo base: https://huggingface.co/distilbert-base-uncased
 - Documentación de DistilBERT (paper): https://arxiv.org/abs/1910.01108
-- Documentación de Transformers para clasificación de texto: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Documentación de Transformers: https://huggingface.co/docs/transformers

@@ -2,121 +2,96 @@
 
 ## Resumen
 
-EmojiFinder es un clasificador de texto multietiqueta desarrollado por vinteai que convierte una palabra o frase corta en inglés en una lista ordenada de sugerencias de emoji. No es un modelo generativo ni un pipeline estándar de Transformers: se distribuye como un grafo ONNX en FP16 con 9.553.870 parámetros aprendidos y un fichero `model.onnx` de 20,57 MB, capaz de cubrir un catálogo de 1.870 secuencias de emoji. La inferencia se ejecuta de forma local con ONNX Runtime y no requiere acceso a red una vez descargado e instalado el paquete.
+EmojiFinder v2 es un modelo de busqueda semantica de emojis desarrollado por vinteai. Dado un texto en lenguaje natural (una palabra, frase u oracion), devuelve una lista ordenada de emojis que encajan con su significado, no solo con coincidencias literales de palabras clave. El modelo esta afinado a partir de `sentence-transformers/all-MiniLM-L6-v2` y se distribuye como un bi-encoder ONNX en FP16 de unos 45,2 MB, pensado para ejecutarse en CPU y de forma totalmente offline.
 
-El modelo resuelve un problema muy acotado: dada una consulta corta y familiar en inglés, producir un conjunto de emojis aceptados que superen un umbral global de puntuación de 0,8. Está pensado para selectores de emoji, sugerencias de teclado y experimentos de búsqueda texto-a-emoji. Su arquitectura es deliberadamente pequeña (dos capas de atención pre-norm, ancho 384, dieciséis cabezas por capa) con una tabla de embeddings compartida entre características y etiquetas.
+La relevancia practica del modelo reside en su tamano reducido y su latencia: segun la model card, una busqueda completa tarda 2,9 ms de mediana en un solo hilo de CPU (Apple M3), sin necesidad de PyTorch ni de Transformers. Cubre un catalogo de 1.923 emojis hasta Emoji 18.0, mas 2.040 variantes de tono de piel, y esta entrenado para abstenerse cuando ningun emoji encaja, en lugar de forzar una sugerencia.
 
-Es relevante ahora por su enfoque de despliegue: licencia Apache 2.0, pesos abiertos en ONNX, funcionamiento offline y huella de 20,57 MB, lo que permite ejecutarlo en CPU o en dispositivos con recursos muy limitados. La contrapartida está documentada por el propio autor: el recall de asociaciones requeridas en el test de 64 frases es del 19,66% y ninguna de esas frases devuelve su conjunto requerido completo.
+La version 2 sustituye el clasificador de n-gramas con hashing de la v1 por un encoder de frases preentrenado, e incorpora analisis de tonos de piel, busqueda a partir de un emoji pegado y un reparto de resultados entre "fuertes" y "atenuados". La licencia es Apache-2.0 para los pesos, con avisos de Unicode y emojilib retenidos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer clasificador multietiqueta: dos capas de atención pre-norm, ancho 384, 16 cabezas por capa, tabla de embeddings compartida entre características y etiquetas más sesgo de salida |
-| Parámetros totales | 9.553.870 parámetros aprendidos |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica como ventana generativa; la ruta contextual conserva las primeras 64 palabras y las bolsas de características los primeros 256 rasgos |
-| Tipos de cuantización | FP16 para el almacenamiento de pesos; entradas y salidas públicas en FP32; el runtime de CPU puede promover el cálculo interno a FP32. No se documentan GGUF, int8 ni otras cuantizaciones |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`, FP16); grafo de 20,57 MB |
-| Catálogo de emojis | 1.870 secuencias de emoji, versiones limitadas a Emoji 15.0, sin variantes de tono de piel |
-| Umbral de aceptación | 0,8 (umbral global de puntuación) |
-| Tamaño del repositorio | 0,0 GB según Hugging Face; el grafo declarado ocupa 20,57 MB |
-| Descargas / likes | 0 descargas / 1 like en el momento de la consulta |
-| Fecha de publicación | 4 de octubre de 2026 |
+| Arquitectura | Bi-encoder transformer (MiniLM de 6 capas), mean pooling a 384 dimensiones |
+| Parametros totales | Aproximadamente 22,7 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32 tokens (truncado del tokenizer) |
+| Tipos de cuantizacion | FP16 (ONNX); no se documentan otras |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (pesos); avisos de Unicode y emojilib retenidos |
+| Formato de pesos | ONNX (`model.onnx`), mas `emoji_vectors.npy`, `tokenizer.json` y `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un clasificador de una sola pasada con dos capas de atención pre-norm, anchura 384 y dieciséis cabezas por capa, más una tabla de embeddings compartida entre características y etiquetas y un sesgo de salida. El texto se transforma en características hashed de palabra, n-gramas de caracteres y palabras adyacentes, distribuidas en 16.384 cubos. La ruta contextual conserva las primeras 64 palabras y las bolsas de características retienen los primeros 256 rasgos. No hay descarga de tokenizer externo. La exportación a ONNX materializa la proyección de etiquetas a partir de la tabla compartida, por lo que el almacenamiento del grafo no coincide exactamente con el recuento de parámetros de entrenamiento.
+El modelo es un bi-encoder: un encoder MiniLM de 6 capas afinado desde `all-MiniLM-L6-v2` que transforma la consulta en un vector unitario de 384 dimensiones mediante mean pooling. Cada emoji del catalogo tiene un vector precalculado (`emoji_vectors.npy`) generado por el mismo encoder a partir de sus nombres y palabras clave. La puntuacion se obtiene con un producto escalar escalado entre la consulta y los 1.923 vectores, seguido de una softmax que produce una distribucion sobre el catalogo.
 
-El entrenamiento usó AdamW con entropía cruzada sobre logits crudos graduada, entropía cruzada binaria sobre negativos duros juzgados, un margen de coincidencia primaria y una penalización por saturación de logits positivos. Todos los parámetros se entrenan. La etapa final de entrenamiento usó semilla 1919, tasa de aprendizaje 0,00007, FP32 con TF32 desactivado, PyTorch 2.6.0+cu124 y una única NVIDIA L4; el checkpoint seleccionado es la época 3 dentro de un presupuesto de 250 segundos por etapa (no el coste ni la duración totales del entrenamiento completo). Los datos combinan Unicode Emoji 17.0, las anotaciones inglesas de CLDR 48 y ejemplos y correcciones escritos por el proyecto; emojilib se utilizó únicamente como refuerzo suplementario durante el entrenamiento para reforzar asociaciones palabra-emoji, no como fuente única ni como biblioteca de consulta en inferencia. La corrección final abarca 32 temas y nueve controles de elementos específicos. No se incluyen los datos de entrenamiento completos, los checkpoints ni el estado del optimizador.
+El pipeline de inferencia incluye normalizacion (casefolding, eliminacion de acentos y de apostrofes), tokenizacion WordPiece con truncado a 32 tokens y una capa de reglas ligeras: `associations.json` fija respuestas curadas para frases exactas (por ejemplo, `touch grass` o `rip`) y `serving-rules.json` mantiene neutrales las consultas de toponimos (solo la bandera del pais nombrado, sin banderas rivales ni simbolos religiosos, y sin banderas de regiones disputadas). La model card indica que el modelo fue entrenado para abstenerse en palabras sin emoji adecuado y con contrastes de negacion ("lost", "no longer", "not"), aunque no se detallan el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Clasificación multietiqueta texto-a-emoji en una sola pasada sobre un catálogo de 1.870 secuencias de emoji.
-- Devuelve listas ordenadas por relevancia aprendida, filtradas por un umbral global de 0,8; la salida puede quedar vacía.
-- Inferencia totalmente local y offline mediante ONNX Runtime, sin acceso a red tras la descarga.
-- Preprocesado propio basado en hashing de palabras, n-gramas de caracteres y palabras adyacentes, sin tokenizer externo.
-- Funciona mejor con frases cortas y familiares en inglés.
-- No genera texto y no es un pipeline de Transformers ni un modelo de lenguaje.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión, audio, thinking mode ni matemáticas.
-- Calidad multilingüe no establecida; solo se declara inglés.
-- El paquete no incluye ninguna aplicación lista para ejecutar: la integración exige implementar el preprocesado y la selección de salida descritos en `INTEGRATION.md`.
+- Busqueda semantica de emojis a partir de texto en lenguaje natural, con ranking completo y umbral de confianza calibrado (fuerte frente a atenuado).
+- Comprension de intencion mas alla de palabras clave: `we lost the match` devuelve emojis tristes en lugar de un trofeo.
+- Abtencion explicita: cuando ningun emoji alcanza el umbral minimo, responde que no hay emoji adecuado.
+- Analisis de tonos de piel a partir de la consulta ("dark skin", "tone 3", o un emoji con tono pegado como 👍🏽).
+- Busqueda por emoji pegado: introducir 😀 devuelve emojis similares.
+- Manejo de negaciones y contrastes en la consulta.
+- Reglas de neutralidad para toponimos y respuestas fijadas para frases exactas.
+- Ejecucion offline en CPU con ONNX Runtime, sin dependencia de PyTorch ni de Transformers.
+- No soporta tool calling, agentes, vision, audio ni generacion de texto; es exclusivamente un modelo de busqueda y clasificacion.
 
 ## Casos de uso
 
-- Selector de emojis en aplicaciones de mensajería: el modelo recibe la palabra escrita por el usuario y devuelve sugerencias ordenadas, con un coste de 20,57 MB de grafo que permite empaquetarlo dentro del propio cliente sin llamadas a servidores externos.
-- Teclados móviles y sugerencias de entrada: al ser un clasificador de una sola pasada y ejecutable en CPU, puede integrarse en el flujo de predicción de un teclado para proponer emojis mientras se escribe, sin conexión de red.
-- Autocompletado de reacciones en clientes de chat y correo: dado un término corto y habitual, se ofrece un conjunto filtrado por el umbral 0,8, lo que evita sugerencias de baja relevancia aunque reduzca el número de resultados.
-- Etiquetado de contenido con emojis para analítica: clasificar títulos, etiquetas o frases cortas de un corpus inglés hacia un conjunto acotado de emojis, útil para resúmenes visuales de categorías temáticas, siempre que el vocabulario sea familiar.
-- Aplicaciones de accesibilidad y comunicación aumentativa: permite seleccionar un emoji mediante una palabra en lugar de navegar por una paleta extensa, con ejecución local y sin dependencia de servicios en la nube.
-- Experimentación en búsqueda texto-a-emoji: sirve como línea base reproducible con pesos abiertos para comparar estrategias de preprocesado, dado que los fixtures de despliegue permiten validar implementaciones alternativas.
-- Validación de integraciones propias: los 46 fixtures de preprocesado y conjunto aceptado de `deployment-fixtures.json`, junto con los hashes de `SHA256SUMS.json`, permiten comprobar que una implementación propia reproduce el comportamiento del grafo FP32/FP16.
-- Despliegue en el borde: por tamaño y licencia Apache 2.0 resulta viable en dispositivos con recursos muy limitados, integrado como paso de clasificación dentro de una aplicación mayor.
+- Teclados y pickers de emojis en aplicaciones moviles: el modelo devuelve en milisegundos un ranking de emojis para la frase que el usuario esta escribiendo, y su ejecucion en CPU sin PyTorch permite integrarlo en el propio dispositivo.
+- Sugerencia de emojis en clientes de mensajeria: al redactar un mensaje, se consulta el modelo con el texto parcial y se muestran los emojis fuertes como sugerencia contextual.
+- Busqueda dentro de un catalogo de emojis: una caja de busqueda semantica sobre los 1.923 emojis disponibles, con soporte de tonos de piel y de busqueda por emoji pegado para descubrir alternativas.
+- Moderacion y enriquecimiento de contenido: asignar emojis de forma automatica a titulos, noticias o publicaciones segun su tono, usando la abtencion del modelo para evitar etiquetados forzados.
+- Automatizacion de respuestas en soporte o chatbots: enriquecer respuestas con emojis coherentes con el sentimiento del mensaje, con reglas de neutralidad para toponimos que evitan banderas conflictivas.
+- Etiquetado y clasificacion ligera en pipelines de datos: usar el encoder como extractor de embeddings de 384 dimensiones para tareas auxiliares de similitud textual en entornos sin GPU.
+- Prototipado rapido y demos offline: al ocupar unos 45 MB en FP16 y no requerir framework de deep learning, se puede empaquetar en aplicaciones de escritorio o entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card incluye evaluaciones internas de desarrollo con etiquetas asistidas por IA, no independientes, cuyas suites se solapan y no deben sumarse en una única cifra de exactitud:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), ya que el modelo no es un LLM generativo. El unico dato de evaluacion disponible es el top-1 en consultas retenidas (naturales y de categoria):
 
-| Comprobación | Resultado de EmojiFinder | Interpretación |
+| Metrica | v1 | v2 |
 |---|---|---|
-| Restricciones directas de desarrollo y ranking primario | 148/148 | Frases revisadas o entrenadas |
-| Controles de usuario sin cambios | 20/20 | Comprobaciones de regresión |
-| Sondas heredadas sin cambios | 191/191 | Cuatro sondas deliberadamente ampliadas excluidas |
-| Asociaciones requeridas en 64 frases de test | 206/1.048 (19,66%) | La mayoría de asociaciones requeridas no se recuperan |
-| Conjuntos requeridos completos en esas frases | 0/64 | Ninguna frase de test devuelve su conjunto requerido completo |
-| Test de regresión principal, conjuntos exactos | 3.052/3.111 | Referencia de desarrollo: 3.059/3.111 |
-| Test de regresión adicional, conjuntos exactos | 2.930/2.944 | Referencia de desarrollo: 2.923/2.944 |
-| Validación de frases, conjuntos exactos | 1.533/1.629 | Referencia de desarrollo: 1.606/1.629 |
-| Test de frases, conjuntos exactos | 1.600/1.629 | Referencia de desarrollo: 1.592/1.629 |
-| Test de uso cotidiano, conjuntos exactos | 64/112 | Referencia de desarrollo: 61/112 |
+| Top-1 en consultas retenidas (naturales + categoria) | 60,0 % | 87,6 % |
+| Latencia mediana de busqueda completa (1 hilo CPU, Apple M3) | No disponible | 2,9 ms |
 
-Datos adicionales de la evaluación: los conjuntos aceptados del grafo ONNX en FP32 coincidieron con PyTorch en 9.837 consultas; la versión FP16 modificó un conjunto, eliminando un 🤧 no juzgado de «bundling up». Las comparaciones de desarrollo muestran un compromiso: el modelo seleccionado perdió 73 casos exactos en validación de frases y siete en el test de regresión principal.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Huella de pesos en FP16 de aproximadamente 19,1 MB (cálculo a partir de 9.553.870 parámetros × 2 bytes); el grafo ONNX declarado ocupa 20,57 MB.
-- VRAM estimada: por debajo de 1 GB en cualquier configuración razonable, dado el tamaño del grafo; se trata de una estimación derivada del tamaño de los pesos, no de una cifra publicada por el autor.
-- GPU recomendadas: no se especifican requisitos de inferencia. El entrenamiento de la etapa final se realizó en una única NVIDIA L4; no hay datos publicados sobre otras GPU.
-- Cabe en GPUs de consumo y también en CPU: el modelo está pensado para ejecutarse localmente, y el runtime de CPU puede promover el cálculo interno a FP32.
-- Opciones de despliegue: ONNX Runtime (`onnxruntime`) con el grafo `model.onnx`. No aplica vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo ni se distribuye en GGUF.
-- No se distribuye código de inferencia: hay que implementar el preprocesado y la selección de salida según `INTEGRATION.md`, usando `metadata.json` para el número de cubos de características, el orden de etiquetas, las cadenas de emoji completas y el umbral de aceptación.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: no requiere GPU; el modelo esta disenado para CPU. El peso ONNX en FP16 ocupa 45,2 MB.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. En GPU solo tendria sentido para lotes masivos mediante ONNX Runtime con `CUDAExecutionProvider`, no documentado por el autor.
+- Cabe en cualquier equipo consumer: el modelo completo y los vectores de emojis ocupan del orden de 0,1 GB en el repositorio.
+- Opciones de despliegue: ONNX Runtime (CPU), con `tokenizers`, `numpy` y `huggingface_hub`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Latencia y throughput: 2,9 ms de mediana por busqueda completa en un solo hilo de CPU (Apple M3), segun el autor.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la información disponible modelos neuronales comparables con especificaciones publicadas (parámetros, contexto, rendimiento y licencia) en la categoría de búsqueda texto-a-emoji.
+No se dispone de informacion sobre modelos comparables de busqueda semantica de emojis en la documentacion proporcionada. Como referencia, se compara con su modelo base y su version anterior:
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EmojiFinder | Clasificador transformer multietiqueta, ONNX FP16 | 9,55 M | 64 palabras en la ruta contextual | Apache 2.0 | Pesos ONNX en Hugging Face |
-| Alternativas neuronales comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-Como referencia no equivalente, la model card menciona emojilib, una biblioteca de palabras clave en inglés para asociaciones palabra-emoji que se usó solo como refuerzo suplementario durante el entrenamiento. No es un modelo comparable ni una biblioteca de consulta en tiempo de inferencia.
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| EmojiFinder v2 | ~22,7 M | 32 tokens | Bi-encoder MiniLM + catalogo de 1.923 emojis | Apache-2.0 |
+| EmojiFinder v1 | No disponible | No disponible | Clasificador de n-gramas con hashing | No disponible |
+| all-MiniLM-L6-v2 (base) | ~22,7 M | 256 tokens (tipico del modelo base) | Sentence encoder generico | Apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- Recall bajo en asociaciones requeridas: 206/1.048 (19,66%) en el test de 64 frases, y 0/64 frases devuelven su conjunto requerido completo. Es la limitación más relevante para cualquier uso en producción.
-- La evaluación no es ciega ni independiente: usa etiquetas asistidas por IA, conceptos familiares y suites solapadas; los resultados agregados de desarrollo se vieron antes de la pasada final de ranking.
-- Compromiso documentado respecto a las referencias de desarrollo: el modelo seleccionado perdió 73 casos exactos en validación de frases y siete en el test de regresión principal.
-- Riesgo de asociaciones no juzgadas o incorrectas: la model card cita dos ejemplos, `library` añade ☕ y `movie night` añade 📺.
-- Las asociaciones culturales, la intención ambigua, las exclusiones y las frases largas o poco familiares pueden producir resultados ausentes o irrelevantes.
-- Las puntuaciones representan relevancia del modelo, no probabilidades calibradas; el umbral global de 0,8 implica que pueden devolverse listas vacías o más cortas.
-- Solo se declara inglés y la calidad multilingüe no está establecida.
-- El catálogo limita las versiones de emoji a 15.0 y excluye variantes de tono de piel.
-- El paquete contiene cadenas Unicode, no ilustraciones; la apariencia final del emoji depende del renderizador del dispositivo.
-- Las entradas del grafo son tensores de características, no texto en crudo: sin una implementación correcta del preprocesado el modelo no es utilizable.
-- No se distribuyen datos de entrenamiento, checkpoints, estado del optimizador ni código de entrenamiento, inferencia, preprocesado o validación, lo que limita la reproducibilidad y el ajuste fino por parte de terceros.
-- La licencia del modelo es Apache 2.0, que permite uso comercial preservando avisos y términos; las fuentes de datos empleadas (Unicode Emoji, CLDR, emojilib) tienen sus propias licencias, incluidas en el repositorio, y conviene revisarlas antes de un despliegue comercial.
+- Solo soporta ingles; las consultas en otros idiomas no estan cubiertas por el entrenamiento.
+- La ventana de contexto es de solo 32 tokens, adecuada para frases cortas pero no para parrafos largos.
+- Es un modelo de recuperacion y clasificacion, no generativo: no produce texto, codigo ni razonamiento.
+- Riesgo de sugerencias poco adecuadas en consultas ambiguas; el umbral fuerte/atenuado y la abtencion mitigan el problema, pero no lo eliminan.
+- Las reglas de neutralidad para toponimos y las respuestas fijadas dependen de archivos auxiliares (`serving-rules.json`, `associations.json`) que deben integrarse correctamente; la model card advierte de que la integracion completa requiere pasos adicionales descritos en `INTEGRATION.md`.
+- La licencia Apache-2.0 cubre los pesos, pero se retienen avisos de Unicode y emojilib que deben conservarse en la redistribucion.
+- El modelo se publico en octubre de 2026 y cuenta con muy pocas descargas (62) y likes (1), por lo que la validacion externa es limitada.
+- La fecha de creacion indicada en la informacion (2026) es posterior a la fecha actual de referencia; conviene verificar la vigencia del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vinteai/EmojiFinder
-- Guía de integración: https://huggingface.co/vinteai/EmojiFinder/blob/main/INTEGRATION.md
-- Metadatos del catálogo: https://huggingface.co/vinteai/EmojiFinder/blob/main/metadata.json
-- Procedencia y hashes de las fuentes: https://huggingface.co/vinteai/EmojiFinder/blob/main/provenance.json
-- Fixtures de despliegue: https://huggingface.co/vinteai/EmojiFinder/blob/main/deployment-fixtures.json
-- Sumas de verificación: https://huggingface.co/vinteai/EmojiFinder/blob/main/SHA256SUMS.json
-- Herramienta relacionada encontrada en la búsqueda web, no vinculada al autor del modelo: https://aiemojifinder.com/
+- Hugging Face: https://huggingface.co/vinteai/EmojiFinder
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Integracion (`INTEGRATION.md`): referenciado en la model card dentro del repositorio de Hugging Face
+- Fixtures de validacion (`deployment-fixtures.json`, 43 casos): referenciado en la model card dentro del repositorio de Hugging Face

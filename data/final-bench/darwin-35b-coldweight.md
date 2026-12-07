@@ -2,103 +2,95 @@
 
 ## Resumen
 
-Darwin-35B-ColdWeight es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por FINAL-Bench (con VIDraft como contacto editorial) que combina un núcleo de razonamiento de aproximadamente 34,66B de parámetros totales con unos 3B activos por token, junto con una metodología propietaria denominada ColdWeight para la inyección de conocimiento en tiempo de inferencia. El modelo base es FINAL-Bench/Darwin-36B-Opus, del cual hereda los pesos y la licencia Apache-2.0.
+Darwin-35B-ColdWeight es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por FINAL-Bench (VIDraft), construido sobre el modelo base Darwin-36B-Opus. Con 34.660.610.688 parámetros totales y aproximadamente 3.000 millones activos por token, está disenado como núcleo de razonamiento para la metodología ColdWeight, que propone separar el conocimiento factual del razonamiento: en lugar de hornear hechos en los pesos, el modelo recibe evidencia relevante en tiempo de inferencia desde un almacén externo editable. El resultado declarado es un salto de 17,2 a 80,6 en el split coreano de MultiLoKo sin ningún tipo de entrenamiento adicional.
 
-La propuesta central es separar el conocimiento del razonamiento: en lugar de incorporar hechos nuevos mediante fine-tuning o volcar grandes bloques de contexto en el prompt (RAG convencional), ColdWeight recupera un hecho compacto y preciso de un almacén externo editable y lo inyecta durante la inferencia. Según la model card, esto eleva la puntuación Exact-Match en QA de conocimiento en coreano de 20,0 a 56,0 (techo de 94,8) sin reentrenar el modelo, con un consumo de aproximadamente 21 GB en cuantización Q4 y una velocidad de unos 40 tok/s en un único DGX Spark.
+El modelo emplea la arquitectura qwen3_5_moe_text, con una ventana de contexto de 262.144 tokens y soporte de etiquetas think para razonamiento explícito. Se distribuye bajo licencia Apache 2.0 en formatos safetensors y GGUF (Q2, Q3 y Q4), con un tamano de repositorio de 120,2 GB. La relevancia actual reside en su enfoque de "IA soberana" y despliegue on-premise: al mantener el conocimiento en un almacén externo auditable y privado, permite actualizar hechos sin reentrenar y citar fuentes en cada respuesta.
 
-El modelo está optimizado para coreano (aunque declara soporte multilingüe con inglés), está pensado para despliegue on-premise en redes cerradas y se posiciona en el ámbito de la "IA soberana" para sectores como finanzas, seguros y administración pública. La fecha de creación del repositorio es diciembre de 2026 y, en el momento de la consulta, no registra descargas.
+La ficha se centra en el núcleo de razonamiento Darwin-35B; el pipeline ColdWeight completo es propietario y tiene patente en trámite, por lo que los resultados de mejora reportados no son reproducibles únicamente con los pesos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5-MoE text decoder (atención híbrida local/global, modo thinking/CoT) |
-| Parametros totales | ~34,66B (≈35B) |
-| Parametros activos | ~3B por token (MoE) |
-| Longitud de contexto | Hasta 256K tokens |
-| Tipos de cuantizacion | GGUF Q4 (~21 GB recomendado), GGUF Q3 (para máquinas de 16 GB) |
-| Idiomas soportados | Coreano (optimizado), inglés, multilingüe |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (recomendado para llama.cpp); no se detalla el formato de los pesos originales en la información disponible |
+| Arquitectura | Transformer MoE (qwen3_5_moe_text) |
+| Parametros totales | 34.660.610.688 (~34,66B) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | GGUF Q2, Q3, Q4 (incluidos en el repo); imatrix |
+| Idiomas soportados | Inglés, multilingüe (coreano evaluado); etiquetas de idioma: ko, en, multilingual |
+| Licencia | Apache 2.0 (pesos del modelo); pipeline ColdWeight propietario |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer con mezcla de expertos (MoE) basada en el decoder Qwen3.5-MoE, con atención híbrida local/global y capacidad de razonamiento en cadena (modo thinking). De los ~34,66B de parámetros totales, solo unos 3B se activan por token, lo que reduce el coste computacional de decodificación manteniendo todos los pesos residentes en memoria. El contexto máximo declarado es de 256K tokens.
+El modelo es un transformer de mezcla de expertos (MoE) con 34,66B parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional por token manteniendo una capacidad de representación amplia. La arquitectura se etiqueta como qwen3_5_moe_text, con una ventana de contexto de 262.144 tokens que permite inyectar grandes volúmenes de evidencia recuperada. Soporta modo de razonamiento con etiquetas think, orientado a tareas de razonamiento multi-paso.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica destacada no reside en el entrenamiento sino en el sistema ColdWeight: un pipeline propietario y con patente pendiente que indexa, recupera, selecciona e inyecta hechos de un almacén externo editable en el momento de la inferencia. Según el autor, la inyección de un único hecho correcto y compacto, junto con espacio para razonar, supera a la inclusión de múltiples pasajes ruidosos. El pipeline interno no se incluye en esta release; la model card reporta capacidad, no la receta.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El modelo se presenta como núcleo de razonamiento medido sobre Darwin-36B-Opus, y la innovación principal no reside en el entrenamiento sino en el método ColdWeight: la separación entre conocimiento (almacén externo editable) y razonamiento (pesos del modelo), con recuperación en el idioma de la pregunta para evitar el desajuste translingüe. El pipeline interno de ColdWeight (construcción e indexación del almacén, selección e inyección de evidencia) es propietario y tiene patente en trámite.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en cadena mediante modo thinking (CoT).
-- Respuesta a preguntas de conocimiento con inyección de hechos en tiempo de inferencia (sistema ColdWeight).
-- Razonamiento multi-hop: según la model card, compone hechos puente (preguntas bridge de 27,0 a 73,0 en HotpotQA en inglés con hechos de apoyo suministrados).
-- Capacidad multilingüe con optimización específica para coreano nativo (no traducido).
-- Trazabilidad de fuentes: el sistema puede mostrar la fuente del hecho inyectado como medida anti-alucinación.
-- Actualización de conocimiento mediante edición de un fichero del almacén externo, sin reentrenamiento.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni de agentes multi-paso.
-- No se documenta soporte de visión ni audio.
+- Generación de texto conversacional y razonamiento multi-paso con etiquetas think.
+- Razonamiento aumentado por recuperación (RAG): extrae respuestas de evidencia suministrada en contexto, con mejora medida en QA de conocimiento y razonamiento multi-hop.
+- Capacidades multilingües, con evaluación específica en coreano e inglés.
+- Ventana de contexto de 262.144 tokens para inyectar múltiples pasajes de evidencia.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes autónomos: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Despliegue on-premise y orientación a IA soberana (datos que no salen del perímetro).
 
 ## Casos de uso
 
-- Asistente de conocimiento empresarial on-premise: desplegado dentro de la red corporativa, el modelo responde consultas sobre documentación interna aprobada usando el almacén ColdWeight, sin que los datos salgan del perímetro de la organización.
-- Atención al cliente en coreano: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 256K tokens) y responder con hechos actualizados del almacén, mostrando la fuente para reducir alucinaciones.
-- Sector financiero y asegurador: consultas sobre normativa, productos y procedimientos internos donde la privacidad y la auditabilidad son requisitos; la actualización de un hecho se resuelve editando un fichero, sin reentrenar.
-- Administración pública y "IA soberana": despliegue en redes cerradas para consultas sobre trámites y legislación, con control total sobre las fuentes de conocimiento.
-- Mantenimiento de bases de conocimiento: el equipo responsable puede corregir o añadir hechos instantáneamente y verificar el impacto sin ciclos de fine-tuning.
-- Investigación y evaluación de sistemas RAG: útil como banco de pruebas para estudiar la sinergia entre razonamiento (modelo pequeño) y cobertura de recuperación (almacén externo), dado que el autor separa explícitamente resultados closed-book y open-book.
-- Despliegue en hardware modesto: con GGUF Q4 (~21 GB) corre en un portátil Apple Silicon de 32 GB de RAM o en un DGX Spark, lo que permite prototipos y despliegues de borde sin GPU de datacenter.
+- Atención al cliente con base de conocimiento actualizable: el modelo responde consultas multi-turno apoyándose en un almacén externo de FAQs y documentación; actualizar una respuesta es editar el almacén, no reentrenar, y cada respuesta puede citar su fuente.
+- QA sobre documentación interna corporativa: con 262K tokens de contexto, se inyectan pasajes relevantes de manuales y políticas, y el modelo razona sobre ellos sin que los datos privados se incorporen a los pesos.
+- Asistencia legal o regulatoria: el conocimiento normativo cambia con frecuencia; ColdWeight permite mantener un almacén versionado y auditable, y el modelo cita la evidencia que sustenta cada afirmación, lo que facilita la revisión.
+- Razonamiento multi-hop sobre fuentes: para preguntas que requieren combinar varios documentos (por ejemplo, análisis financiero o investigación), el modelo integra las oraciones de soporte suministradas y produce la respuesta combinada.
+- Despliegue on-premise en entornos con soberanía de datos: con GGUF Q4 de 21,2 GB y ~41 tokens/s en una NVIDIA GB10 (DGX Spark), cabe en hardware compacto de borde o servidor local sin enviar datos a la nube.
+- Sistemas de soporte a la decisión en coreano e inglés: la recuperación en el idioma de la pregunta evita el desajuste translingüe típico de la recuperación ingenua fuera del inglés, adecuado para organizaciones bilingües.
+- Generación de respuestas auditables en entornos regulados: cada respuesta puede vincularse a su fuente en el almacén, lo que permite trazabilidad y eliminación de datos (derecho al olvido) sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor (Exact-Match sobre el split público de desarrollo; las cifras ColdWeight son resultados de sistema, no del modelo desnudo):
-
-| Tarea | Modelo solo (closed-book) | + ColdWeight (open-book) | Techo (hecho correcto dado) |
+| Benchmark | Sin ColdWeight | Con ColdWeight | Notas |
 |---|---|---|---|
-| multiloko coreano (dev, n=250) | 20,0 | 56,0 (+36,0) | 94,8 |
-| HotpotQA multi-hop, inglés (hechos de apoyo suministrados) | 33,3 | 74,7 | no disponible |
-| HotpotQA preguntas bridge | 27,0 | 73,0 | no disponible |
+| MultiLoKo coreano (dev, n=250) | 17,2 | 80,6 (answer-contains, media de 2 ejecuciones) · 67,2 (exact match oficial) | Núcleo Darwin-35B |
+| KorQuAD 1.0 dev (n=250) | 14,0 | 81,2 | Verificación independiente |
+| MultiLoKo coreano (Qwen4-35B-A3B) | 21,6 | 84,4 | Portabilidad, mismo pipeline sin reajuste |
+| KorQuAD (Qwen4-35B-A3B) | 21,6 | 78,8 | Portabilidad |
+| HotpotQA (n=150) | 33,3 | 74,7 EM | Con oraciones de soporte gold suministradas |
 
-Según la model card, cuando el hecho correcto está presente el modelo lo utiliza aproximadamente el 95% de las veces, por lo que la brecha restante hasta el techo se atribuye a la cobertura de recuperación y no al razonamiento. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~21 GB en GGUF Q4 (recomendado); una cuantización Q3 permite funcionar en máquinas de 16 GB.
-- GPU recomendadas: el autor cita un único DGX Spark (GB10) alcanzando ~40 tok/s; también funciona en portátiles Apple Silicon con 32 GB de RAM.
-- Cabe en GPU de consumo: sí, en configuraciones de 24 GB o más (por ejemplo, RTX 4090) con Q4, aunque el autor no lo confirma explícitamente; en 16 GB requiere Q3.
-- Opciones de despliegue: llama.cpp con GGUF (recomendado por el autor); la librería declarada es transformers. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: ~40 tok/s en DGX Spark (GB10) con Q4, según el autor; solo ~3B parámetros activos por token, lo que acelera la decodificación manteniendo todos los pesos residentes.
+- VRAM estimada: GGUF Q4 ~21,2 GB; Q3 y Q2 reducen el requisito proporcionalmente (no se especifican tamanos exactos en la información disponible).
+- GPU recomendadas: NVIDIA GB10 (DGX Spark) validada con ~41 tokens/s en Q4; por tamano, también apta para A100, H100 y GPUs de 24 GB o más en cuantizaciones bajas.
+- Cabe en GPU de consumo: sí, en cuantizaciones Q2/Q3/Q4 en GPUs con 24 GB o más (por ejemplo, RTX 4090), aunque no se confirma oficialmente.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp/Ollama para GGUF, vLLM y TGI (no confirmados en la información disponible).
+- Latencia y throughput: ~41 tokens/s en una sola NVIDIA GB10 (DGX Spark) con GGUF Q4.
 
 ## Comparativa con modelos similares
 
-La model card compara categorías de arquitectura, no productos concretos. No se dispone de datos de modelos comparables de mismo tamaño en la información proporcionada.
+| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Darwin-35B-ColdWeight | 34,66B | ~3B | 262.144 | Apache 2.0 | Núcleo de razonamiento con método ColdWeight |
+| Darwin-36B-Opus | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva |
+| Qwen4-35B-A3B | 35B (aprox.) | 3B (aprox.) | no disponible | no disponible | Usado como prueba de portabilidad del pipeline ColdWeight |
 
-| Criterio | LLM grande en la nube | RAG convencional | Fine-tuning | Darwin-35B-ColdWeight |
-|---|---|---|---|---|
-| Hechos privados, recientes o coreanos | Desconocidos, alucina | Depende de los fragmentos | Congelados en entrenamiento | Suministrados y actuales |
-| Actualización de conocimiento | Reentrenar (inviable) | Reindexar | Reentrenar | Editar un fichero |
-| On-premise / offline | No (API en la nube) | Parcial | Sí | Sí (portátil / red cerrada) |
-| Coste por consulta | Por token | Cómputo | Coste de entrenamiento | Autoalojado, ~gratuito |
-| Los datos salen del perímetro | Sí | Variable | No | No |
-| Fuente mostrada (anti-alucinación) | No | Sí | No | Sí |
-| Huella de cómputo | Muy grande | Depende del modelo | Grande (entrenamiento) | ~3B activos, 21 GB (Q4) |
+No se dispone de datos de rendimiento general comparables (MMLU, HumanEval) para establecer una comparativa completa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Para conocimiento general abierto, razonamiento amplio y programación sin almacén, los modelos grandes siguen siendo superiores, según reconoce el propio autor.
-- La precisión depende de la calidad del almacén de conocimiento que se construya; una recuperación deficiente limita el rendimiento (la brecha hasta el techo de 94,8 se atribuye a cobertura de recuperación).
-- El pipeline ColdWeight (indexación, recuperación, selección, inyección) es propietario y con patente pendiente; no se incluye en esta release, por lo que no es reproducible a partir del repositorio.
-- No se detallan sesgos conocidos, composición del dataset de entrenamiento ni recetas de datos; esta opacidad dificulta la evaluación independiente de sesgos.
-- Riesgo de alucinación inherente al modelo base cuando no hay hecho inyectado; el sistema mitiga mostrando la fuente, pero no la elimina.
-- El repositorio tiene 0,0 GB y 0 descargas en el momento de la consulta: los pesos podrían no estar disponibles públicamente, lo que impide verificar las cifras reportadas.
-- Licencia Apache-2.0 heredada del modelo base: permite uso comercial, pero conviene verificar las condiciones del modelo base Darwin-36B-Opus.
-- Optimizado para coreano; el rendimiento en castellano no está documentado.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos.
+- El pipeline ColdWeight (construcción del almacén, selección e inyección de evidencia) es propietario y tiene patente en trámite; los pesos publicados no reproducen por sí solos las mejoras reportadas.
+- Los resultados de mejora dependen de que la evidencia suministrada contenga la respuesta en el idioma de la pregunta; volcar texto irrelevante no ayuda.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente cuando la evidencia recuperada es insuficiente o incorrecta.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Idiomas: evaluación centrada en coreano e inglés; el rendimiento en otras lenguas no está documentado.
+- Licencia Apache 2.0 para los pesos, pero el uso del método ColdWeight puede estar sujeto a restricciones por patente.
+- El rendimiento en benchmarks generales (razonamiento, código, matemáticas) no está publicado, lo que limita la evaluación para usos fuera de QA aumentada por recuperación.
+- El modelo se presenta como núcleo de razonamiento; no se documentan capacidades de tool calling ni agentes, relevantes para producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-35B-ColdWeight
+- Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-35B-ColdWeight
 - Modelo base: https://huggingface.co/FINAL-Bench/Darwin-36B-Opus
-- Dataset de benchmark multiloko: https://huggingface.co/datasets/facebook/multiloko
-- Editor (FINAL-Bench): https://huggingface.co/FINAL-Bench
-- Editor (VIDraft): https://huggingface.co/VIDraft
-- Contacto: vidraft@mail.vidraft.net
+- Artículo: https://huggingface.co/blog/SeaWolf-AI/stop-baking-facts-into-weights-coldweight-takes-a

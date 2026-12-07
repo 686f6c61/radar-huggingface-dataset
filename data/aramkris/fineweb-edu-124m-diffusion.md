@@ -2,94 +2,95 @@
 
 ## Resumen
 
-FineWeb-Edu 124M masked diffusion (F6) es un modelo de lenguaje de 124 millones de parámetros entrenado desde cero con un objetivo de difusión enmascarada (masked diffusion) en lugar del clásico modelado autorregresivo. Lo desarrolla el usuario aramkris dentro del proyecto tinystories-ARM-model, y comparte diseño, datos y tokenizador con su contrapartida autorregresiva FineWeb-Edu 124M base, de modo que la única diferencia entre ambos es la función objetivo: predicción bidireccional por denoising frente a predicción del siguiente token.
+FineWeb-Edu 124M masked diffusion (F6) es un modelo de lenguaje de 124 millones de parámetros entrenado desde cero con un objetivo de difusión enmascarada (masked diffusion), desarrollado por el usuario aramkris y publicado en Hugging Face. A diferencia de los modelos autorregresivos convencionales, este modelo genera texto mediante un proceso de eliminación de ruido: el texto de continuación se inicializa completamente enmascarado y, en cada paso, un transformer bidireccional predice todas las posiciones enmascaradas, revelando primero aquellas en las que tiene mayor confianza.
 
-El modelo escribe denoizando: la continuación se inicializa como una secuencia de tokens `[MASK]` y, en cada paso, un transformer con atención bidireccional predice todas las posiciones enmascaradas y revela las que considera más seguras. La arquitectura es un transformer de 12 capas por 768 de dimensión, con RoPE, SwiGLU, sin sesgos, QK-norm y una ventana de contexto de 512 tokens, entrenado sobre Mini FineWeb-Edu completo más subconjuntos de Cosmopedia.
+El modelo comparte diseño, datos y tokenizador con su contrapartida autorregresiva FineWeb-Edu 124M base, de modo que la única diferencia entre ambos es la función objetivo de entrenamiento. La arquitectura consta de 12 capas de 768 dimensiones, con RoPE, SwiGLU, ausencia de sesgos, QK-norm, contexto de 512 tokens y 64 niveles de ruido, entrenado sobre Mini FineWeb-Edu completo y subconjuntos de Cosmopedia.
 
-Es un modelo de investigación, no un asistente listo para producción: genera texto fluido pero poco cohesionado, con escasos hechos verificables y un coste de inferencia alto (64 pasos para 64 tokens). Resulta relevante como referencia abierta para comparar objetivos de entrenamiento (difusión frente a autorregresivo) sobre exactamente los mismos datos, tokenizador y presupuesto de cómputo.
+Se trata de un modelo de investigación, no de un modelo listo para producción: el propio autor lo describe como fluido pero con conexiones de texto laxas, pocos hechos y un coste de 64 pasadas para generar 64 tokens. Su interés radica en servir como banco de pruebas controlado para comparar objetivos de entrenamiento (autorregresivo frente a difusión) sobre datos y arquitectura idénticos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión enmascarada (masked diffusion), atención bidireccional, 12 capas × 768, RoPE, SwiGLU, sin sesgos, QK-norm |
+| Arquitectura | Transformer bidireccional con difusión enmascarada (masked diffusion), 12 capas × 768, RoPE, SwiGLU, sin sesgos, QK-norm |
 | Parámetros totales | 124M |
 | Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantización | no disponible (pesos publicados en `model.pt` sin cuantizar) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | `model.pt` (PyTorch), más `config.json`, `metrics.json`, `loss.png`, `manifest.json` |
+| Formato de pesos | PyTorch (`model.pt`), más `config.json`, `metrics.json`, `loss.png` y `manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 12 capas y 768 dimensiones con RoPE, activación SwiGLU, ausencia de términos de sesgo y QK-norm, con atención en ambas direcciones. Sobre esta base se aplica un objetivo de difusión enmascarada con 64 niveles de ruido: en cada paso se predicen todas las posiciones enmascaradas simultáneamente y se revelan las de mayor confianza. El checkpoint subido a Hugging Face corresponde a 2.5B tokens de entrenamiento (152.600 actualizaciones, las mismas que el modelo autorregresivo base) y es el mejor según la cota de verosimilitud, en la actualización 120.000; en las últimas 30.000 actualizaciones la cota volvió a subir hasta aproximadamente 3.9.
+El modelo es un transformer de 12 capas y 768 dimensiones ocultas con atención bidireccional, RoPE, activación SwiGLU, sin términos de sesgo y con QK-norm. Emplea un objetivo de difusión enmascarada con 64 niveles de ruido: durante el entrenamiento se enmascaran posiciones según un nivel de ruido y el modelo aprende a predecir las posiciones enmascaradas leyendo el contexto en ambas direcciones. La generación consiste en un proceso iterativo de desenmascaramiento en el que se revelan primero las posiciones de mayor confianza.
 
-Los datos de entrenamiento son Mini FineWeb-Edu (conjunto completo) más subconjuntos de Cosmopedia, exactamente los mismos que los del modelo autorregresivo FineWeb-Edu 124M base, con idéntico tokenizador. No se menciona en la información disponible el uso de RLHF, DPO ni ajuste por preferencias. La innovación técnica destacable es precisamente el cambio de objetivo: predicción bidireccional por denoising con revelado iterativo de tokens, frente a la generación token a token del modelo autorregresivo equivalente.
+El entrenamiento se realizó desde cero sobre Mini FineWeb-Edu (completo) más subconjuntos de Cosmopedia, hasta 2.5B tokens (152.600 actualizaciones, las mismas que el modelo autorregresivo base). Los pesos subidos corresponden al mejor checkpoint según la cota de verosimilitud, en la actualización 120.000; la cota empeoró hasta aproximadamente 3.9 en las últimas 30.000 actualizaciones. No se menciona en la información disponible el uso de RLHF, DPO ni decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto en inglés mediante denoising iterativo, con revelado de tokens por confianza.
-- Predicción bidireccional de posiciones enmascaradas, lo que permite en principio rellenar huecos en una secuencia.
-- Evaluación de verosimilitud de respuestas mediante cota de verosimilitud con 8 enmascaramientos por respuesta.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- Multilingüismo limitado al inglés según los metadatos del modelo.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
+- Generación de texto en inglés mediante desenmascaramiento iterativo (denoising), no mediante decodificación token a token.
+- Razonamiento básico y respuesta a preguntas de sentido común, evaluado en HellaSwag, LAMBADA, ARC-Easy, PIQA y Winogrande.
+- Puntuación de verosimilitud de secuencias mediante la cota de verosimilitud (likelihood bound), útil para evaluación y ranking.
+- Modelado bidireccional del contexto, lo que permite condicionar cada token tanto por el prefijo como por el sufijo.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües más allá del inglés.
+- No se documentan modos especiales como thinking, visión o audio.
 
 ## Casos de uso
 
-- Investigación sobre objetivos de entrenamiento: comparar directamente difusión enmascarada frente a autorregresivo con los mismos datos, tokenizador y presupuesto de cómputo (2.5B tokens), usando el par de modelos F6 y base como grupo de control.
-- Experimentación académica en generación por denoising: estudiar el efecto del número de pasos, el tamaño de bloque (`block_size`) y la penalización por repetición sobre la calidad del texto generado.
-- Reproducción de resultados: el repositorio incluye `metrics.json`, `loss.png` y `manifest.json` con sumas de verificación, lo que facilita replicar el historial de pérdida y las muestras.
-- Docencia y divulgación: ilustrar cómo funciona un modelo de difusión de lenguaje con un checkpoint pequeño (0.5 GB) que se ejecuta en CPU.
-- Prototipado de relleno de texto (infilling) en inglés: la atención bidireccional permite experimentar con completados condicionados a contexto a ambos lados de la máscara.
-- Análisis de calibración y confianza: el mecanismo de revelado por confianza permite estudiar la relación entre certeza del modelo y corrección del token revelado.
+- Investigación comparativa de objetivos de entrenamiento: al compartir arquitectura, datos y tokenizador con el modelo autorregresivo base, permite aislar el efecto del objetivo (difusión frente a autorregresivo) en benchmarks y cotas de verosimilitud.
+- Estudio de generación no autorregresiva: sirve para analizar el comportamiento de la decodificación por desenmascaramiento iterativo, incluida la evolución de la confianza por posición y el efecto del número de pasos.
+- Evaluación de modelos pequeños en entornos con recursos limitados: con 124M parámetros y pesos en un único `model.pt` de aproximadamente 0.5 GB, se puede cargar en CPU para experimentos de laboratorio.
+- Reproducción de resultados: el repositorio incluye `metrics.json` con historial de pérdida, velocidad y muestras, lo que facilita replicar curvas de entrenamiento y comparar checkpoints.
+- Docencia y formación: ilustra de forma concreta la diferencia entre modelado autorregresivo y difusión enmascarada sobre un corpus educativo conocido (FineWeb-Edu, Cosmopedia).
+- Puntuación de verosimilitud de textos: la cota de verosimilitud puede emplearse como señal de puntuación en tareas de filtrado o selección de datos, con las cautelas propias de un modelo de este tamaño.
+- Base para experimentos de ajuste fino: al ser un modelo pequeño con licencia MIT, puede servir como punto de partida para probar variantes del objetivo de difusión o del esquema de ruido.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Cota de verosimilitud (nats/token) | HellaSwag | LAMBADA | ARC-Easy | PIQA | Winogrande |
-|---|---|---|---|---|---|---|
-| Este modelo, 2.5B tokens (subido) | 3.830 | pendiente de medir | pendiente de medir | pendiente de medir | pendiente de medir | pendiente de medir |
-| Este modelo tras 1B tokens | 3.923 | 27.6 | 11.8 | 30.7 | 54.2 | 49.6 |
-| Base autorregresivo, 2.5B tokens (mismos datos) | 2.963 (loss) | 32.3 | 20.3 | 46.8 | 62.4 | 49.9 |
+| Modelo | Cota de verosimilitud (nats/token) | HellaSwag | LAMBADA | ARC-Easy | PIQA | Winogrande | Media |
+|---|---|---|---|---|---|---|---|
+| Este modelo, 2.5B tokens (subido) | 3.830 | 28.0 | 14.4 | 30.1 | 55.4 | 49.1 | 35.4 |
+| Este modelo tras 1B tokens | 3.923 | 27.6 | 11.8 | 30.7 | 54.2 | 49.6 | 34.8 |
+| Base autorregresivo, 2.5B tokens (mismos datos) | 2.963 (pérdida) | 32.3 | 20.3 | 46.8 | 62.4 | 49.9 | 42.3 |
 
-Las benchmarks del checkpoint subido están pendientes de medición según la model card. La cota de verosimilitud es una cota superior de la pérdida por token y las benchmarks puntúan cada respuesta por su cota de verosimilitud con 8 enmascaramientos por respuesta.
+En ventanas retenidas de FineWeb-Edu, la cota de verosimilitud del modelo es 4.148 frente a una pérdida de 3.296 del base autorregresivo. La evaluación de benchmarks puntúa cada respuesta por su cota de verosimilitud con 8 enmascarados por respuesta. La cota de verosimilitud es una cota superior de la pérdida por token.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de 124M parámetros en precisión completa ocupa aproximadamente 0,5 GB de pesos; con estados de activación y overhead de inferencia, cabe holgadamente en menos de 2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el ejemplo oficial de la model card se ejecuta en CPU (`load(..., "cpu")`).
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) e incluso en CPU.
-- Opciones de despliegue: el código oficial es el repositorio tinystories-ARM-model (`diffusion_models.model.load` y `diffusion_models.sample.diffusion_generate`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras concretas; la model card advierte de que se necesitan 64 pasos para generar 64 tokens, lo que implica un coste de inferencia muy superior al de un modelo autorregresivo del mismo tamaño.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 124M parámetros, los pesos en fp32 ocupan aproximadamente 0.5 GB, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; el ejemplo de la model card ejecuta la carga en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo (por ejemplo, RTX 3060, RTX 4090) e incluso en CPU.
+- Opciones de despliegue: el repositorio oficial `tinystories-ARM-model` con sus módulos `diffusion_models.model.load` y `diffusion_models.sample.diffusion_generate`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numérica; el autor señala que la generación requiere 64 pasadas para producir 64 tokens, lo que implica un coste computacional notablemente superior al de un modelo autorregresivo equivalente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FineWeb-Edu 124M masked diffusion (F6) | 124M | 512 | Difusión enmascarada | MIT | Hugging Face (aramkris/fineweb-edu-124m-diffusion) |
-| FineWeb-Edu 124M base | 124M | 512 | Autorregresivo | no disponible en la información proporcionada | Hugging Face (aramkris/fineweb-edu-124m-base) |
-| Alternativas de difusión de lenguaje de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación más directa y documentada es con el modelo autorregresivo base del mismo autor, que emplea los mismos datos, tokenizador y número de actualizaciones: el base obtiene mejor pérdida (2.963 frente a una cota de 3.830) y mejores resultados en HellaSwag, LAMBADA, ARC-Easy y PIQA, mientras que en Winogrande las diferencias son mínimas (49.9 frente a 49.6). No se dispone de información sobre otros modelos de difusión de lenguaje comparables en la documentación proporcionada.
+| Modelo | Parámetros | Contexto | Objetivo | Media benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FineWeb-Edu 124M masked diffusion (F6) | 124M | 512 | Difusión enmascarada | 35.4 | MIT | Hugging Face |
+| FineWeb-Edu 124M base (autorregresivo) | 124M | 512 | Autorregresivo | 42.3 | no disponible en la información | Hugging Face |
+| Otros modelos de difusión de lenguaje de tamaño similar | no disponible | no disponible | Difusión | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: genera texto fluido pero con conexiones laxas entre ideas y pocos hechos verificables.
-- Inferencia costosa: requiere 64 pasos para producir 64 tokens, muy por encima del coste de un modelo autorregresivo equivalente.
-- La cota de verosimilitud empeoró en las últimas 30.000 actualizaciones (de 3.830 a aproximadamente 3.9), lo que sugiere inestabilidad en la fase final del entrenamiento.
-- Las benchmarks del checkpoint publicado aún no se han medido; solo hay datos del checkpoint de 1B tokens.
-- Contexto limitado a 512 tokens, insuficiente para conversaciones multi-turno largas o documentos extensos.
-- Solo inglés; no se documenta soporte multilingüe.
-- Riesgo de alucinación elevado dado el tamaño y la naturaleza del corpus de entrenamiento (FineWeb-Edu y Cosmopedia son datos educativos y sintéticos).
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías de calidad para producción.
-- No se documenta soporte para tool calling, agentes ni integración con servidores de inferencia estándar (vLLM, TGI, llama.cpp).
+- Modelo de investigación: el propio autor lo describe como fluido pero con conexiones de texto laxas y pocos hechos, no apto para producción.
+- Riesgo elevado de alucinación y de afirmaciones factualmente incorrectas, coherente con su tamaño y con la baja puntuación en LAMBADA (14.4).
+- Contexto limitado a 512 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Solo soporta inglés; no se documentan otros idiomas.
+- Coste de generación alto: 64 pasadas para 64 tokens, muy por encima de un modelo autorregresivo equivalente.
+- El checkpoint subido es el mejor según la cota de verosimilitud (actualización 120.000), pero la cota empeoró hasta aproximadamente 3.9 en las últimas 30.000 actualizaciones, lo que sugiere inestabilidad en la fase final del entrenamiento.
+- No se documentan sesgos específicos; al entrenarse sobre FineWeb-Edu y Cosmopedia, puede heredar sesgos presentes en esos corpus.
+- Licencia MIT: permite uso comercial, pero la calidad del modelo desaconseja ese uso sin validación adicional.
+- No se documentan cuantizaciones ni formatos GGUF, lo que limita las opciones de despliegue en herramientas estándar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aramkris/fineweb-edu-124m-diffusion
 - Modelo autorregresivo base: https://huggingface.co/aramkris/fineweb-edu-124m-base
-- Repositorio de código: https://github.com/a-ramakrishnan/tinystories-ARM-model
+- Repositorio del proyecto: https://github.com/a-ramakrishnan/tinystories-ARM-model
+- Documentación del proyecto (sección 38, comparación de objetivos): https://a-ramakrishnan.github.io/tinystories-ARM-model/story.html#38-two-ways-to-write-compared-f4
 - Dataset Mini FineWeb-Edu: https://huggingface.co/datasets/BaoMinhTran/mini-fineweb-edu
 - Dataset Cosmopedia: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia

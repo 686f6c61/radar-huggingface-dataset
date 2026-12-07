@@ -1,100 +1,88 @@
 # stneric/simplixity-title-0.8b
 
 ## Resumen
+simplixity-title-0.8b es un ajuste fino (LoRA fusionado) del modelo Qwen3.5-0.8B de Alibaba, desarrollado por stneric para una tarea muy concreta: generar titulos de conversacion de como maximo seis palabras en ingles a partir del primer mensaje de un chat. Forma parte del proyecto Simplixity, un asistente de investigacion autoalojado, y su funcion es puramente de interfaz: nombrar chats en la barra lateral de la aplicacion.
 
-simplixity-title-0.8b es un ajuste fino (LoRA fusionado) del modelo Qwen3.5-0.8B de Alibaba, desarrollado por stneric para una tarea muy concreta: generar titulos de conversacion de como maximo seis palabras en ingles a partir del primer mensaje de un chat, en ingles o aleman. Forma parte de Simplixity, un asistente de investigacion autoalojado, y sustituye al modelo base en esa funcion de interfaz. Con 873 millones de parametros, es un modelo pequeno orientado a una unica tarea de generacion de texto corto.
+El modelo no pretende ser un asistente general. Es un modelo pequeno (873 millones de parametros) especializado en una unica plantilla de prompt, entrenado con datos sinteticos y pensado para ejecutarse localmente con latencia minima. Su relevancia practica esta en demostrar como un fine-tuning quirurgico sobre un modelo de menos de mil millones de parametros puede resolver una tarea de producto concreta con un coste computacional minimo.
 
-El modelo no pretende ser un asistente general: se entrena exclusivamente con un unico prompt de sistema y responde solo con el titulo, sin comillas, sin puntuacion final y sin responder a la pregunta del usuario. Su relevancia practica esta en que reduce drasticamente los fallos de formato respecto al modelo base (del 35% al 95% de cumplimiento de todas las reglas en la evaluacion del autor) y elimina por completo la tendencia del modelo base a contestar la pregunta en lugar de nombrarla (del 22% al 0%).
-
-La arquitectura subyacente es la de Qwen3.5-0.8B, un transformer multimodal (image-text-to-text) con torre de vision, que en este ajuste se mantiene intacta y sin cambios. El ajuste se realizo con LoRA de rango 16 sobre todas las capas y se exporto de vuelta al formato estandar de Qwen3.5. La licencia es Apache 2.0, igual que la del modelo base.
+La version publicada es la v4, que corrige errores de formato y vocabulario respecto a la v1 mediante limpieza manual del dataset y un entrenamiento completo con PEFT sobre CUDA. La licencia es Apache 2.0, igual que la del modelo base, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5-0.8B, con torre de vision sin modificar |
+| Arquitectura | Transformer decoder-only (Qwen3.5), ajuste fino LoRA fusionado sobre las capas lineales del modelo de lenguaje |
 | Parametros totales | 873.438.784 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3.5-0.8B; no se especifica en la informacion) |
-| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M (publicados en el repo GGUF); pesos originales en safetensors |
-| Idiomas soportados | Ingles y aleman (entrada); salida siempre en ingles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; la entrada se trunca a 1.000 caracteres y la generacion se limita a 24 tokens |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M (GGUF); el repo principal contiene safetensors en bf16 |
+| Idiomas soportados | en, de (entrada); salida siempre en ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout estandar de Qwen3.5) y GGUF |
+| Formato de pesos | safetensors (repo principal), GGUF (repo separado simplixity-title-0.8b-GGUF) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3.5-0.8B, un transformer decoder-only con torre de vision (el pipeline declarado es image-text-to-text, aunque la tarea entrenada es puramente textual). El ajuste se realizo con LoRA de rango 16, alpha 320 y dropout 0.05 sobre las mismas 186 capas lineales del modelo de lenguaje que se habian tuneado en la v1. La perdida se calcula unicamente sobre el titulo generado. El entrenamiento uso batch 1 con acumulacion de gradiente 8, learning rate 2e-5, autocast bf16 con adaptadores en fp32, y se ejecuto con PEFT y transformers 5 sobre CUDA.
 
-El modelo parte de Qwen3.5-0.8B, un transformer multimodal con torre de vision. El ajuste se aplico mediante LoRA de rango 16 en todas las capas, con la perdida calculada unicamente sobre el titulo generado, batch 1 con acumulacion de gradiente 8, tasa de aprendizaje 2e-5 y la libreria mlx-lm 0.32. El entrenamiento se detuvo a las 0.84 epocas (checkpoint 1.500 de 3.562) por cuelgues repetidos de la GPU en un Mac, por lo que el autor indica que un entrenamiento mas largo podria mejorar los resultados.
-
-Los datos de entrenamiento son 2.057 primeros mensajes sinteticos con sus titulos, generados por Claude Haiku 5.5 a traves del prompt de titulos de Simplixity. Los titulos que incumplian alguna regla se reenviaron una vez a Haiku indicando la regla incumplida; 1.874 pasaron todas las comprobaciones y se repartieron en `training/train.jsonl` (1.781) y `training/valid.jsonl` (93), en formato de chat `{"messages": [...]}`. La fusion se realizo con `mlx_lm fuse`, pero el script `training/export_hf.py` copia los pesos lineales ajustados de vuelta al checkpoint original, de modo que los pesos publicados quedan en el layout estandar de Qwen3.5, incluida la torre de vision sin cambios.
+Los datos son 2.057 primeros mensajes sinteticos con sus titulos, generados por Claude Haiku 5.5 a traves del prompt de titulos de Simplixity y filtrados hasta 1.874 ejemplos, de los que 1.781 se usaron para entrenamiento y 93 para validacion. En la v4 se corrigieron a mano 199 titulos de la v1 (titulos en aleman, titulos truncados y 9 casos en los que el modelo seguia instrucciones incrustadas en el mensaje). El checkpoint final es el 250, aproximadamente 1,1 epocas de una ejecucion de dos epocas; la segunda epoca empeoro los resultados. Se probaron sin mejora un learning rate de 1e-5, dropout 0.1 y DPO sobre las propias muestras que rompian reglas. La exportacion copia los pesos lineales ajustados de vuelta al checkpoint original, preservando intactos los tensores `mtp.*` y la torre de vision.
 
 ## Capacidades
-
 - Generacion de titulos de conversacion de como maximo seis palabras en ingles a partir del primer mensaje de un chat.
-- Acepta entrada en ingles y aleman; la salida es siempre en ingles.
-- Cumplimiento estricto de reglas de formato: sin comillas, sin puntuacion final, sin prefijos como "chat about" y sin responder a la pregunta.
-- Cierra por si mismo el bloque de pensamiento vacio de Qwen, por lo que no es necesario desactivar el modo thinking.
-- Capacidad multimodal heredada del modelo base (image-text-to-text con torre de vision), aunque el ajuste no la entrena ni la evalua.
-- No soporta tool calling ni function calling de forma especifica; no esta disenado para razonamiento multi-paso ni para agentes.
-- Capacidad multilingue limitada a en/de en la entrada y a en en la salida.
+- Comprension de mensajes de entrada en ingles y aleman, con salida siempre en ingles independientemente del idioma de entrada.
+- Cierre automatico del bloque de pensamiento vacio de Qwen (etiquetas think), por lo que no es necesario desactivar el modo de razonamiento.
+- Generacion determinista y acotada: `generation_config.json` detiene la generacion en `<|im_end|>`, de modo que `generate` de transformers termina tras el titulo.
+- No soporta tool calling, function calling ni razonamiento multi-paso; no esta entrenado para ello.
+- No se ha validado para generacion de texto libre, codigo, matematicas ni vision, aunque herede la torre de vision del modelo base.
 
 ## Casos de uso
-
-- Generacion automatica de titulos de chat en Simplixity: el modelo recibe el primer mensaje del usuario (recortado a 1.000 caracteres) y devuelve un titulo de hasta seis palabras para la interfaz; es su proposito original y el escenario para el que fue evaluado.
-- Integracion en Ollama para asistentes autoalojados: el autor documenta la creacion del modelo con `ollama create simplixity-title:0.8b-v1-q8_0 -f Modelfile --quantize q8_0`, lo que permite desplegarlo en local sin infraestructura adicional.
-- Etiquetado de conversaciones en herramientas de soporte o CRM: dado el primer mensaje de un cliente, genera una etiqueta corta y consistente en ingles para clasificar y organizar tickets.
-- Nombrado de hilos en aplicaciones de chat multiusuario: el modelo produce titulos breves y sin formato adicional que encajan directamente en menus y listas de conversaciones.
-- Procesamiento por lotes de historiales de conversacion: al ser un modelo de 0.8B con latencia mediana de 0.32 s por titulo en un M3 Pro, permite renombrar grandes volumenes de conversaciones archivadas de forma economica.
-- Despliegue en maquinas de bajos recursos: la cuantizacion Q4_K_M produce un modelo de 728 MB, adecuado para equipos pequenos segun el autor, a costa de una ligera perdida de disciplina en la longitud del titulo.
-- Normalizacion de titulos en ingles a partir de conversaciones en aleman: el modelo traduce el tema al ingles como texto de interfaz, manteniendo la respuesta al usuario en su idioma original.
+- Nombrado automatico de chats en asistentes autoalojados: es el caso disenado. Se envia el primer mensaje del usuario (truncado a 1.000 caracteres) con el prompt de sistema fijo y se obtiene un titulo de seis palabras como maximo, con una latencia mediana de 0,04-0,05 segundos en una RTX 3070 Ti.
+- Etiquetado de conversaciones en herramientas de soporte o CRM: dado el primer mensaje de un ticket, el modelo produce una etiqueta corta en ingles que puede usarse para agrupar o filtrar conversaciones en paneles internos.
+- Generacion de asuntos para hilos de correo o mensajeria: integrado en un backend que reciba el primer mensaje, devuelve un asunto conciso y consistente en formato, util para interfaces que exigen titulos homogeneos.
+- Indexacion y busqueda de historiales de chat: los titulos generados sirven como metadatos legibles para listar conversaciones en una base de datos o un buscador interno.
+- Clasificacion ligera de temas en pipelines de analitica: el titulo actua como resumen de una linea que alimenta dashboards o sistemas de categorizacion sin coste de un LLM grande.
+- Prototipado de funciones de interfaz en aplicaciones de investigacion: al ser un modelo de 0,8B con licencia Apache 2.0, se puede desplegar en local dentro de un producto sin dependencia de APIs externas ni costes por token.
 
 ## Benchmarks y rendimiento
+Los resultados publicados corresponden a un conjunto de validacion reservado de 60 primeros mensajes (30 en aleman, 30 en ingles) con temas ausentes del entrenamiento, evaluado en Ollama 0.40 con ficheros GGUF, tres ejecuciones por configuracion.
 
-Evaluacion del autor sobre 60 primeros mensajes (30 en aleman y 30 en ingles), tres ejecuciones cada uno, enviados como lo hace Simplixity:
+| Metrica | v1 Q8_0 | v4 Q8_0 | v1 Q4_K_M | v4 Q4_K_M |
+|---|---|---|---|---|
+| Todas las reglas de formato | 77% | 91% | 84% | 91% |
+| Mensajes en ingles | 86% | 94% | 90% | 93% |
+| Mensajes en aleman | 68% | 88% | 78% | 89% |
+| Siete palabras o mas | 10% | 3% | 6% | 3% |
+| Titulo en aleman | 14% | 6% | 11% | 6% |
+| Termino clave del mensaje nombrado | 81% | 88% | 86% | 88% |
+| Mediana por titulo (RTX 3070 Ti) | 0,04 s | 0,05 s | 0,04 s | 0,04 s |
 
-| Metrica | Qwen3.5-0.8B | Este modelo, Ollama Q8_0 | Este modelo, Ollama Q4_K_M |
-|---|---|---|---|
-| Todas las reglas de formato (seis palabras, ingles, sin comillas, sin puntuacion final) | 35% | 95% | 87% |
-| Termino clave del mensaje nombrado | 82% | 89% | 91% |
-| Utilizable, ordenado a mano | 35% | 75% | no ordenado |
-| Responde a la pregunta en lugar de nombrarla | 22% | 0% | no ordenado |
-| Mediana por titulo (M3 Pro) | 0.14 s | 0.32 s | 0.30 s |
-
-Segun el autor, todos los fallos de formato son titulos de siete palabras. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 1,8 GB en precision original (tamano del repo en safetensors); unos 0,9 GB en Q8_0 y 728 MB en Q4_K_M segun el autor.
-- GPU recomendadas: no se especifican en la informacion; el autor midio latencia en un Apple M3 Pro. Por tamano, cabe en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en equipos Apple Silicon.
-- Cabe en GPU consumer: si, con amplio margen, incluso en las cuantizaciones mas pequenas.
-- Opciones de despliegue: Ollama (documentado por el autor), llama.cpp y LM Studio mediante los GGUF del repo `simplixity-title-0.8b-GGUF`, y transformers con los pesos safetensors.
-- Latencia y throughput: mediana de 0.32 s por titulo con Q8_0 y 0.30 s con Q4_K_M en un M3 Pro; el modelo base tarda 0.14 s. No se dispone de datos de throughput agregado.
+- VRAM estimada para inferencia: en torno a 1 GB en Q4_K_M y 1,5-2 GB en Q8_0 para un modelo de 873 millones de parametros, mas el overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor reporta una RTX 3070 Ti con latencias medianas de 0,04-0,05 segundos por titulo. Tambien cabe en CPU para uso ocasional.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, y en Apple Silicon mediante Ollama en macOS.
+- Opciones de despliegue: Ollama (soporte nativo via GGUF; en macOS se puede crear desde el repo con `ollama create` y `--quantize q8_0`), llama.cpp y LM Studio mediante los ficheros GGUF, y transformers con PEFT para los safetensors. En Linux y Windows Ollama no importa safetensors, por lo que hay que usar el repo GGUF.
+- Latencia y throughput: mediana de 0,04-0,05 segundos por titulo en RTX 3070 Ti con Ollama 0.40; no se han publicado cifras de throughput agregado.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| simplixity-title-0.8b | 873 M | No disponible | Titulos de chat (en/de a en) | Apache 2.0 | Hugging Face y GGUF |
-| Qwen3.5-0.8B (base) | 0.8 B | No disponible | Asistente general multimodal | Apache 2.0 | Hugging Face |
-| Modelos de titulado genericos (LLM generalistas) | Variable | Variable | Titulado mediante prompt | Variable | Variable |
+| simplixity-title-0.8b (v4) | 873 M | no disponible | Titulos de chat (en/de a en) | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Qwen3.5-0.8B (base) | 0,8 B | no disponible | Generacion general, vision | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B + prompt de titulos sin ajuste | 0,8 B | no disponible | Titulos de chat | Apache 2.0 | Hugging Face |
+| Modelos de titulacion genericos de mayor tamano (p. ej. 7-8B) | 7-8 B | variable | Titulos y generacion general | variable | variable |
 
-Frente al modelo base, este ajuste mejora el cumplimiento de formato del 35% al 95% y elimina las respuestas a la pregunta (del 22% al 0%), a costa de duplicar aproximadamente la latencia por titulo (0.32 s frente a 0.14 s). No se dispone en la informacion de comparaciones con otros modelos especificos de generacion de titulos.
+No se dispone de datos de benchmarks comparativos frente a alternativas en la informacion proporcionada; la comparacion con el modelo base sin ajuste no esta cuantificada en la model card.
 
 ## Limitaciones y advertencias
-
-- Las palabras alemanas que el modelo de 0.8B no conoce salen mal: "Rente" se convierte en "Rental", "Süßstoff" en "Sugar" y "Siebträgermaschine" en "Sieve Jar Machine".
-- Aproximadamente uno de cada cinco mensajes en aleman recibe un titulo en aleman en lugar de en ingles.
-- El entrenamiento se detuvo a las 0.84 epocas por cuelgues de GPU; un entrenamiento mas largo podria mejorar los resultados.
-- Todos los fallos de formato observados son titulos de siete palabras, es decir, incumplimientos de la regla de longitud maxima.
-- El modelo esta disenado para un unico prompt de sistema; usarlo con otras instrucciones puede degradar el comportamiento.
-- La cuantizacion Q4_K_M reduce la disciplina de longitud (87% de cumplimiento de formato frente al 95% de Q8_0).
-- No es un asistente general: no soporta tool calling, agentes ni razonamiento multi-paso, y no se han evaluado sus capacidades multimodales heredadas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B impone sus propias condiciones, que deben verificarse.
-- Riesgo de alucinacion en terminos desconocidos, especialmente en aleman, como muestran los ejemplos del autor.
+- Vocabulario aleman limitado: palabras que el modelo de 0,8B no conoce salen mal traducidas (el autor cita "Schweinebraten" convertido en "Grainy Beef Stew Crust"). La limpieza de datos corrigio errores de formato pero no de vocabulario.
+- Aproximadamente uno de cada dieciséis mensajes en aleman sigue produciendo un titulo en aleman en lugar de en ingles.
+- El modelo esta entrenado para una unica plantilla de prompt; usarlo con otro prompt o sin el mensaje de sistema predefinido degrada la calidad y el cumplimiento de formato.
+- Riesgo de alucinacion en terminos clave: en torno al 12% de los titulos no nombran el termino clave del mensaje, segun la evaluacion del autor.
+- La entrada se trunca a 1.000 caracteres, por lo que mensajes muy largos pueden perder el tema principal.
+- No es un modelo de proposito general: no debe usarse para generacion de texto libre, codigo, matematicas ni tareas de agente, aunque herede la torre de vision del base.
+- Licencia Apache 2.0 sin restricciones comerciales adicionales, pero el uso en produccion debe asumir la tasa de error de formato medida (91% de cumplimiento total de reglas en el conjunto reservado).
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/stneric/simplixity-title-0.8b
-- GGUF para LM Studio y llama.cpp: https://huggingface.co/stneric/simplixity-title-0.8b-GGUF
+- Repo GGUF: https://huggingface.co/stneric/simplixity-title-0.8b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio de Simplixity: https://github.com/stneric/simplixity
-- Documentacion de la evaluacion del modelo de titulos: https://github.com/stneric/simplixity/blob/main/docs/eval/title-model.md
+- Proyecto Simplixity: https://github.com/stneric/simplixity

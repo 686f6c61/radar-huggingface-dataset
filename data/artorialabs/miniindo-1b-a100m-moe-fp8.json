@@ -5,7 +5,7 @@
   "author": "artorialabs",
   "url": "https://huggingface.co/artorialabs/MiniIndo-1B-A100M-MoE-FP8",
   "created_at": "2026-12-06T23:26:17.000Z",
-  "updated_at": "2026-12-06T23:29:08.000Z",
+  "updated_at": "2026-12-07T02:27:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

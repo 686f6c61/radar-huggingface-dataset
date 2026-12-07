@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Flint-UD-Q4_K_XL-NInfer-v3",
   "created_at": "2026-10-23T23:40:23.000Z",
-  "updated_at": "2026-10-24T02:56:16.000Z",
+  "updated_at": "2026-12-06T23:26:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3829,
+  "downloads_30d": 3926,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.fr/",
-      "snippet": "Encore plus » Account Options. Connexion; Paramètres de recherche"
-    },
-    {
-      "title": "Trouvez et réservez des vols pas chers – Google Flights",
-      "url": "https://www.google.fr/travel/",
-      "snippet": "Trouvez des vols pas chers vers n'importe quelle destination avec Google Flights. Suivez les prix pour profiter des meilleures offres …"
-    },
-    {
-      "title": "Google Videos",
-      "url": "https://www.google.fr/videohp",
-      "snippet": "Search millions of videos from across the web."
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/details",
-      "snippet": "Traduisez des textes instantanément avec Google Translate."
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.fr/mapfiles/home3.html",
-      "snippet": "Explore and navigate the world with Google Maps, offering directions, local business information, and street views."
-    }
-  ]
+  "sources": []
 }

@@ -2,89 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una compilacion cuantizada en NVFP4 del modelo multimodal Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen de Alibaba y adaptado aqui por el usuario atakans mediante NVIDIA ModelOpt 0.48. El modelo base es un transformer causal con codificador de vision de arquitectura MoE (mixture of experts), con 35B parametros totales y 3B activos por token, al que se anaden una tabla de embeddings n-gram de 20B parametros y una capa MTP (multi-token prediction) de 2B. El contexto nativo alcanza 1.048.576 tokens.
+Qwen4-35B-A3B-NVFP4 es una compilación cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario atakans. Se trata de una conversión a NVFP4 (FP4 E2M1 con escalas FP8 E4M3 por bloque de 16 valores) realizada con NVIDIA ModelOpt 0.48.0 a partir de los pesos BF16 originales. El objetivo es reducir el peso en disco de 114 GB (BF16) a 36 GB, manteniendo intactas en BF16 todas las partes sensibles del modelo: atención, Gated DeltaNet, routers, expertos compartidos, embeddings, codificador de visión y capa MTP.
 
-El proposito de esta version es reducir el peso en disco y los requisitos de memoria del modelo original: pasa de 114 GB en BF16 a 36 GB, manteniendo en BF16 todos los componentes sensibles (atencion, routers, expertos compartidos, embeddings, codificador de vision y capa MTP) y cuantizando unicamente a NVFP4 los 256 expertos enrutados y la tabla n-gram. Esta pensada para desplegarse en hardware Blackwell de consumo profesional y en estaciones DGX Spark (GB10).
+El modelo base es un transformer híbrido con mezcla de expertos (MoE) y codificador de visión: 35B parámetros totales con 3B activos por token, más una tabla de embeddings n-gram de 20B parámetros y una capa MTP de 2B. La arquitectura alterna bloques de Gated DeltaNet con atención dispersa Qwen Sparse Attention, con 256 expertos enrutados (8 activos más 1 compartido) y 1.048.576 tokens de contexto nativo.
 
-La relevancia actual radica en que permite ejecutar un modelo de casi 40.000 millones de parametros con contexto de un millon de tokens en una sola GPU de 96 GB o en un dispositivo de 128 GB unificado, algo inviable con los pesos originales. La licencia Apache-2.0 facilita su uso comercial.
+La relevancia de esta compilación es práctica: permite servir un modelo de 40B parámetros efectivos en hardware de gama alta de consumo profesional, como una única NVIDIA DGX Spark (GB10), con velocidades de decodificación medidas entre 45 y 57 tok/s y calidad prácticamente indistinguible del FP8 de referencia en las pruebas publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con codificador de vision y MoE; 40 capas en el patron 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)) |
-| Parametros totales | 39.858.509.680 (≈39,9B, segun safetensors) |
-| Parametros activos | 3B por token (8 expertos enrutados + 1 compartido de 256 totales) |
-| Longitud de contexto | 1.048.576 tokens (nativo) |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1 con escala FP8 E4M3 por cada 16 valores) en expertos enrutados y tabla n-gram; resto en BF16 |
+| Arquitectura | Transformer híbrido MoE: Gated DeltaNet + Qwen Sparse Attention, 40 capas, 4 ramas de residuales con compuerta |
+| Parametros totales | 39.858.509.680 (39,86B) según safetensors; 35B en el modelo base más 20B de tabla n-gram y 2B de capa MTP |
+| Parametros activos | 3B por token (8 expertos enrutados de 256 + 1 compartido) |
+| Longitud de contexto | 1.048.576 tokens nativo (en el despliegue medido se limita a 131.072) |
+| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados (FP4 E2M1, escala FP8 E4M3 por 16 valores); NVFP4 en tabla n-gram; resto en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); repo de 37,9 GB |
+| Formato de pesos | safetensors (transformers); requiere `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina atencion lineal (Gated DeltaNet) con atencion dispersa (Qwen Sparse Attention) en un esquema hibrido por capas, intercalando bloques MoE. Cada bloque MoE dispone de 256 expertos, de los que se activan 8 enrutados mas 1 compartido por token, lo que explica la relacion entre 35B parametros totales y 3B activos. Incorpora residuales con compuerta de cuatro ramas, una tabla de embeddings n-gram (PLE) de 20B parametros en la capa 2 y una capa MTP de 2B que actua como borrador para decodificacion especulativa.
+El modelo base Qwen4-35B-A3B es un transformer causal con codificador de visión. Su columna vertebral alterna bloques de Gated DeltaNet (atención lineal con estado recurrente) y bloques de Qwen Sparse Attention, que leen 2.048 tokens seleccionados por paso mediante un indexador, lo que mantiene estable la velocidad de decodificación independientemente de la longitud del contexto. La capa MoE tiene 256 expertos enrutados con 8 activos y 1 compartido por token, y los residuales se organizan en cuatro ramas con compuerta. Incorpora además una tabla de embeddings n-gram (PLE) de 20B parámetros en la capa 2 y una capa MTP (multi-token prediction) de 2B que actúa como borrador especulativo.
 
-Esta compilacion concreta no reentrena el modelo: parte de los pesos BF16 de Qwen/Qwen4-35B-A3B (commit 849378c) y aplica cuantizacion con NVIDIA ModelOpt 0.48.0 sobre transformers 5.26.0 y PyTorch 2.14.1 (CUDA 13.0). La calibracion se realizo con 512 muestras de 2.048 tokens, renderizadas con la plantilla de chat del modelo, procedentes de seis conjuntos post-entrenamiento de NVIDIA (ciencia, programacion competitiva, agentes, matematicas, SWE y multilingue), correspondientes al mix `nemotron-post-training-v3` sin su conjunto de instrucciones conversacionales. El proceso duro 57 minutos en 2× NVIDIA RTX PRO 6000 Blackwell. Los expertos enrutados usan W4A4 (pesos y activaciones FP4), mientras que la tabla n-gram se cuantiza solo en pesos (sin calibracion, al ser una busqueda sin activaciones) y cada proyeccion gate/up de un experto comparte una escala global, como esperan los kernels MoE fusionados.
+La compilación NVFP4 no reentrena ni modifica la calidad del modelo base: solo cuantiza los expertos enrutados y la tabla n-gram, dejando en BF16 el resto. La calibración se hizo con 512 muestras de 2.048 tokens, renderizadas con la plantilla de chat del modelo, extraídas de seis conjuntos post-entrenamiento de NVIDIA (ciencia, programación competitiva, agentes, matemáticas, SWE y multilingüe); es la mezcla `nemotron-post-training-v3` sin el conjunto de instrucciones de chat, ya retirado del Hub. El proceso se ejecutó en 2× NVIDIA RTX PRO 6000 Blackwell (96 GB cada una) y tardó 57 minutos. Los expertos comparten una escala global por proyección gate/up, como esperan los kernels MoE fusionados. La capa MTP permanece en BF16 para funcionar como borrador especulativo.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y matematicas, con modo de razonamiento activado por defecto (`reasoning_effort="high"`), niveles `xhigh`, `high`, `low` y `off`, y etiquetas think en la plantilla de chat.
-- Comprension de imagenes: el pipeline declarado es image-text-to-text y conserva el codificador de vision intacto en BF16.
-- Generacion de codigo y tareas de ingenieria de software, incluidas en el conjunto de calibracion.
-- Razonamiento agentico multi-paso y uso de herramientas, segun los conjuntos agenticos empleados en la calibracion.
-- Capacidades multilingues (el mix de calibracion incluye un conjunto multilingue).
-- Decodificacion especulativa nativa mediante la capa MTP conservada en BF16.
-- Contexto ultra-largo de hasta 1.048.576 tokens, apto para documentos extensos y conversaciones multi-turno prolongadas.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y con la imagen `vllm/vllm-openai:qwen4`.
+- Generación de texto y razonamiento con modo de pensamiento configurable en cuatro niveles: `xhigh`, `high`, `low` y `off` (por defecto `high`).
+- Comprensión de imágenes mediante el codificador de visión (pipeline `image-text-to-text`).
+- Generación de código y matemáticas, con soporte para calibración específica en SWE y programación competitiva.
+- Tool calling y function calling: el despliegue de referencia activa `--enable-auto-tool-choice` con parser `qwen4`.
+- Razonamiento agéntico multi-paso, con parser de razonamiento dedicado (`--reasoning-parser qwen4`).
+- Decodificación especulativa mediante la capa MTP (configuración `mtp` con 1 token especulativo).
+- Capacidades multilingües: la calibración incluye un conjunto multilingüe, aunque no se detallan los idiomas soportados.
+- Contexto largo nativo de hasta 1.048.576 tokens, con atención dispersa que evita la degradación de velocidad en contextos extensos.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con un millon de tokens de contexto, el modelo puede ingerir un arbol de codigo extenso y responder preguntas de arquitectura o dependencias sin trocear el contenido.
-- Agentes de ingenieria de software: integrado en pipelines de CI/CD mediante tool calling para leer errores de compilacion, proponer parches y ejecutar pruebas en bucle, aprovechando el razonamiento multi-paso.
-- Atencion al cliente con historial largo: gestiona conversaciones multi-turno de decenas de miles de tokens conservando el contexto de la cuenta, con modo de razonamiento desactivable para reducir latencia.
-- Procesamiento de documentos con imagenes: al conservar el codificador de vision, puede extraer y razonar sobre tablas, diagramas y formularios escaneados junto con el texto asociado.
-- Despliegue en estacion de trabajo DGX Spark (GB10): su tamano de 36 GB permite ejecutarlo en un dispositivo de memoria unificada de 128 GB, adecuado para prototipado local de agentes y asistentes de codigo.
-- Investigacion en matematicas y programacion competitiva: el conjunto de calibracion incluye dominios especificos, y el modo `xhigh` permite forzar cadenas de razonamiento mas largas en problemas complejos.
-- Servicio de inferencia con vLLM: la imagen `vllm/vllm-openai:qwen4` y la compatibilidad con endpoints permiten exponerlo como API compatible con OpenAI en produccion.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales completos de cliente sin truncar; el modo de pensamiento `low` u `off` reduce latencia en respuestas rutinarias.
+- Generación de código en producción: con tool calling y parser de razonamiento dedicado, se integra en pipelines de CI/CD para revisión de código, generación de tests y corrección automática de errores, apoyándose en la calibración sobre conjuntos SWE.
+- Análisis de documentos largos con imágenes: al combinar el codificador de visión con contexto de 1M tokens, puede procesar informes escaneados, capturas de pantalla y texto extenso en una sola pasada.
+- Agentes autónomos multi-paso: la capa MTP como borrador especulativo y el soporte de tool calling lo hacen adecuado para bucles agénticos donde la latencia de decodificación importa; los 45-48 tok/s medidos a 128K tokens son suficientes para interacción fluida.
+- Despliegue en hardware de borde profesional: con 36 GB en disco y 39 GiB de memoria libre tras el arranque en una DGX Spark, es viable ejecutar el modelo en una estación de trabajo compacta con aceleración Blackwell.
+- Asistencia a la investigación científica: la calibración incluye conjuntos de ciencia y matemáticas, y GPQA Diamond ronda el 73%, lo que lo hace útil para preguntas técnicas de nivel experto con verificación humana.
+- Procesamiento por lotes de reescritura y resumen: las velocidades medidas (55 tok/s en reescritura) y la lectura de prompt de ~4.150 tok/s permiten procesar grandes volúmenes de texto en pipelines offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las mediciones de velocidad de decodificacion, rendimiento en contexto largo, GPQA Diamond e IFEval frente a la version FP8 oficial de Qwen estan pendientes de publicacion.
+Resultados medidos en una única DGX Spark (GB10), modo de pensamiento desactivado, 16K tokens por respuesta, comparando con el FP8 de Qwen:
+
+| Benchmark | Qwen FP8 | Esta compilación |
+|---|---|---|
+| GPQA Diamond (198) | 74,7% (IC 95%: 68,3-80,3) | 72,7% (IC 95%: 66,1-78,5) |
+| IFEval (541 prompts) | 81,0% (IC 95%: 77,4-84,0) | 81,1% (IC 95%: 77,6-84,2) |
+
+Velocidad de decodificación (tok/s, un usuario, pensamiento desactivado, temperatura 0, 300 tokens, mejor de 3):
+
+| Prompt | Qwen FP8 | Esta compilación |
+|---|---|---|
+| JSON | 49,5 | 56,8 |
+| Código | 47,9 | 54,2 |
+| Reescritura | 48,0 | 55,0 |
+| Explicación | 46,5 | 51,6 |
+| Relato | 38,9 | 45,1 |
+
+Con prompt largo, tok/s tras 32K / 64K / 128K tokens: 41 / 42 / 41 para FP8 y 45 / 46 / 48 para esta compilación. Lectura de prompt: ~4.150 tok/s frente a ~3.560 tok/s del FP8. Los intervalos de confianza de GPQA e IFEval se solapan, por lo que las diferencias de calidad no son estadísticamente significativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 36 GB de pesos en disco; con overhead de KV cache y activaciones, se recomienda al menos 48 GB para contexto moderado y 80-96 GB para contexto largo.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB), H100 80 GB, A100 80 GB; el formato NVFP4 requiere soporte de FP4 nativo, por lo que el rendimiento optimo se obtiene en Blackwell.
-- Cabe en consumer GPU de gama alta con 48 GB o mas (por ejemplo, RTX 6000 Ada o RTX PRO 6000); en GPUs de 24 GB no cabe sin cuantizacion adicional.
-- Despliegue: imagen `vllm/vllm-openai:qwen4` con vLLM; el autor indica que anadira un comando probado para una DGX Spark (GB10). No se menciona soporte de llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles; el autor afirma que publicara mediciones de velocidad de decodificacion y contexto largo.
+- Peso en disco: 36 GB (frente a 60 GB del FP8 y 114 GB del BF16).
+- VRAM estimada: el despliegue medido en una DGX Spark (GB10, 128 GB de memoria unificada) deja 39 GiB libres tras el arranque con `--gpu-memory-utilization 0.62` y `--max-model-len 131072`, lo que sugiere que el modelo cabe holgadamente en configuraciones de 48-64 GB de memoria.
+- GPU recomendadas: NVIDIA DGX Spark (GB10) es la plataforma de referencia medida; también son compatibles GPUs Blackwell profesionales (RTX PRO 6000, usadas para la calibración) y, en general, cualquier GPU con soporte NVFP4 y suficiente memoria.
+- GPU de consumo: no se han publicado mediciones en GPUs de consumo tipo RTX 4090; la viabilidad depende del soporte de NVFP4 y de la memoria disponible (36 GB de pesos más caché KV).
+- Opciones de despliegue: imagen `vllm/vllm-openai:qwen4` (requerida, con digest fijado); el modelo usa `trust_remote_code=True`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: arranque en ~150 s; decodificación de 45-57 tok/s según prompt; lectura de prompt de ~4.150 tok/s; atención dispersa mantiene la velocidad estable en contextos de 32K a 128K tokens.
+- Opción de offload: `--engram-config '{"disk_offload":true}'` lee la tabla n-gram desde disco en lugar de mantenerla en memoria de GPU, liberando espacio para la caché KV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Tamaño en disco |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | 1.048.576 | BF16, 114 GB | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-FP8 | 35B totales / 3B activos | 1.048.576 | FP8, 60 GB | Apache-2.0 | Hugging Face |
-| atakans/Qwen4-35B-A3B-NVFP4 | 39,9B totales / 3B activos | 1.048.576 | NVFP4 + BF16, 36 GB | Apache-2.0 | Hugging Face |
-| atakans/Qwen4-35B-A3B-NVFP4A16 | 39,9B totales / 3B activos | 1.048.576 | NVFP4 W4A16 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B (BF16) | 35B (3B activos) | 1.048.576 | BF16 | Apache-2.0 | 114 GB |
+| Qwen4-35B-A3B-FP8 | 35B (3B activos) | 1.048.576 | FP8 | Apache-2.0 | 60 GB |
+| **Esta compilación (NVFP4)** | 39,86B (3B activos) | 1.048.576 | NVFP4 + BF16 | Apache-2.0 | 36 GB |
+| atakans/Qwen4-35B-A3B-NVFP4A16 | 35B (3B activos) | no disponible | NVFP4 W4A16 | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+Frente a las alternativas de la misma familia, esta compilación ofrece el menor tamaño en disco y la mayor velocidad de decodificación en la DGX Spark, con calidad estadísticamente equivalente al FP8 en GPQA Diamond e IFEval. La variante NVFP4A16 del mismo autor es una build weight-only (W4A16) que no cuantiza activaciones; no se han publicado sus mediciones.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 de los expertos puede degradar la calidad frente a BF16 o FP8, especialmente en tareas de razonamiento fino; el autor no ha publicado aun comparativas de GPQA Diamond ni IFEval.
-- El formato NVFP4 exige hardware Blackwell para aprovechar los kernels FP4; en GPUs anteriores el rendimiento puede ser inferior o requerir emulacion.
-- El repositorio tiene 0 descargas y 0 likes, y las mediciones prometidas estan pendientes: es una compilacion reciente y sin validacion comunitaria.
-- El tokenizer de referencia de Qwen requiere `trust_remote_code=True`, lo que implica ejecutar codigo remoto.
-- No se especifican los idiomas soportados en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en contexto muy largo si la informacion relevante queda diluida entre un millon de tokens.
-- La calibracion excluye el conjunto de instrucciones conversacionales, lo que podria afectar ligeramente al comportamiento en dialogos de instrucciones.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar los terminos del modelo base y de las dependencias (ModelOpt, vLLM) por separado.
+- Solo se han publicado benchmarks de GPQA Diamond e IFEval; no hay datos de MMLU, HumanEval, GSM8K ni otras tareas estándar en la información disponible.
+- Los idiomas soportados no están documentados; la calibración incluye un conjunto multilingüe, pero no se especifica qué lenguas cubre ni con qué calidad.
+- La cuantización NVFP4 de los expertos enrutados puede introducir degradaciones no detectadas por los dos benchmarks publicados; conviene validar en el dominio de uso concreto antes de producción.
+- El despliegue requiere la imagen específica `vllm/vllm-openai:qwen4` y `trust_remote_code=True`; no se garantiza compatibilidad con otras herramientas de inferencia.
+- La tabla n-gram de 20B parámetros y la capa MTP añaden complejidad operativa: el offload a disco de la tabla es necesario para liberar memoria en configuraciones ajustadas.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de factualidad ni de sesgos.
+- Aunque la licencia es Apache-2.0, conviene revisar las condiciones del modelo base Qwen4-35B-A3B por si imponen restricciones adicionales de uso comercial.
+- El modelo tiene 112 descargas y 0 likes en el momento de la consulta: es una compilación reciente con poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/atakans/Qwen4-35B-A3B-NVFP4
+- Hugging Face: https://huggingface.co/atakans/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version FP8 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Version W4A16 del mismo autor: https://huggingface.co/atakans/Qwen4-35B-A3B-NVFP4A16
+- Variante FP8 del base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Variante W4A16 del mismo autor: https://huggingface.co/atakans/Qwen4-35B-A3B-NVFP4A16

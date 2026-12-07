@@ -2,112 +2,132 @@
 
 ## Resumen
 
-El modelo `christophe-ringot/p14-triage-qwen3-1.7b-lora` es un adaptador LoRA entrenado sobre el modelo base `Qwen/Qwen3-1.7B-Base` para realizar tareas de triaje clínico. Dado un caso clínico y una pregunta asociada, el modelo genera un nivel de prioridad (P1 `urgence_maximale`, P2 `urgence_moderee` o P3 `differee`) seguido de una respuesta breve en texto libre. Ha sido desarrollado por Christophe Ringot como prueba de concepto de un asistente de triaje para el hospital ficticio CHSA, en el marco de un proyecto final de formación en ingeniería de IA.
+El modelo `christophe-ringot/p14-triage-qwen3-1.7b-lora` es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base `Qwen/Qwen3-1.7B-Base` de Alibaba. Lo desarrolla Christophe Ringot como proyecto final de un programa de formacion en ingenieria de IA, y su proposito es actuar como asistente de triaje de urgencias hospitalarias: recibe un caso clinico y una pregunta, emite un nivel de prioridad (`urgence_maximale` P1, `urgence_moderee` P2 o `differee` P3) y a continuacion una respuesta breve en texto libre. El dominio declarado es el triaje clinico en frances e ingles, sobre un hospital ficticio (CHSA).
 
-El adaptador se entrena mediante SFT con LoRA sobre un conjunto de 5.345 pares de entrenamiento derivados de MediQAl, FrenchMedMCQA y MedQuAD, anonimizados con Presidio y expresiones regulares. El modelo base Qwen3-1.7B-Base aporta la capacidad de generación de texto subyacente; el adaptador añade el comportamiento específico de triaje.
+Se trata de una prueba de concepto, no de un modelo de produccion. El propio autor advierte que las etiquetas de prioridad fueron generadas por un LLM y no han sido validadas por medicos de urgencias, y que las respuestas en texto libre contienen errores medicos graves documentados. La relevancia tecnica reside en su metodologia: un adaptador de solo 1.700 millones de parametros que, mediante SFT con LoRA y una regla de decision basada en coste esperado, alcanza un 78,8 % de exactitud en triaje sobre un conjunto de test de 400 preguntas, frente al 27,8 % del modelo base.
 
-Es relevante como ejemplo de aplicación de ajuste fino eficiente (LoRA r=16) en un dominio sanitario con recursos limitados (entrenado en una RTX 2060 de 6 GB), y por su enfoque metodológico: en lugar de parsear el texto generado, propone puntuar los tres niveles mediante log-probabilidades y aplicar una regla de decisión basada en una matriz de costes que penaliza el sub-triaje. El autor advierte explícitamente que no es apto para uso clínico.
+El modelo es un transformer decoder-only de Qwen3 en su variante Base (sin post-entrenamiento instructivo), adaptado mediante PEFT. La innovacion practica no esta en la arquitectura sino en el protocolo de inferencia: en lugar de parsear el texto generado, se puntuan las tres etiquetas por log-probabilidad y se aplica una matriz de coste asimetrica que penaliza el infra-triaje. El adaptador se publica con licencia Apache 2.0 y pesos en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-1.7B-Base) con adaptador LoRA (PEFT) |
-| Parametros totales | 1.700 millones (modelo base); adaptador LoRA: no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (longitud máxima de entrenamiento); contexto nativo del base: no disponible en la información proporcionada |
-| Tipos de cuantizacion | no disponible (el adaptador se usa en bf16 según el ejemplo de la model card) |
-| Idiomas soportados | fr, en |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA sobre atencion |
+| Parametros totales | 1.700 millones (modelo base); adaptador LoRA de rango 16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens (longitud maxima usada en entrenamiento); contexto nativo de Qwen3-1.7B no disponible en la informacion |
+| Tipos de cuantizacion | bf16 para el adaptador; el modelo base admite las cuantizaciones habituales de Qwen3 (no especificadas en la model card) |
+| Idiomas soportados | frances (fr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft (compatible con transformers y TRL) |
+| Modelo base | Qwen/Qwen3-1.7B-Base |
+| Modulos adaptados | q_proj, k_proj, v_proj, o_proj |
+| Hiperparametros LoRA | r=16, alpha=32, dropout=0.05 |
+| Datasets de entrenamiento | christophe-ringot/p14-medical-triage-sft (rev. c2a08bd), christophe-ringot/p14-medical-triage-clinical-eval |
+| Descargas | 57 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador LoRA se aplica sobre `Qwen/Qwen3-1.7B-Base`, un transformer decoder-only de 1.700 millones de parámetros. La configuración LoRA emplea r=16, alpha=32, dropout 0.05 y se aplica a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj`. El entrenamiento se realizó con PEFT y TRL mediante SFT: 3 épocas, learning rate 2e-4 con scheduler lineal, batch efectivo de 8, longitud máxima de 1.024 tokens, precisión bf16 y semilla 42, en una única RTX 2060 de 6 GB. El mejor checkpoint se seleccionó por pérdida de validación en el paso 1.300.
+La arquitectura subyacente es el transformer decoder-only de Qwen3 en su variante de 1.700 millones de parametros, en version Base (sin alineamiento instructivo previo). Sobre el se aplica un adaptador LoRA de rango 16 y alpha 32 con dropout 0,05, inyectado unicamente en las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`). El entrenamiento es un SFT (supervised fine-tuning) gestionado con PEFT y TRL: 3 epocas, learning rate 2e-4 con scheduler lineal, batch efectivo de 8, longitud maxima de 1.024 tokens, precision bf16 y semilla 42, ejecutado en una unica RTX 2060 de 6 GB. El mejor checkpoint se selecciono por perdida de validacion en el paso 1.300.
 
-Los datos de entrenamiento provienen del dataset `christophe-ringot/p14-medical-triage-sft` (revisión `c2a08bd`), con 5.345 pares tras el filtrado por longitud, construidos a partir de MediQAl, FrenchMedMCQA y MedQuAD y anonimizados con Presidio y expresiones regulares. Las respuestas sobre casos anotados comienzan con el prefijo `[Niveau de priorité estimé : <level>]`. Se probaron dos variantes con DPO sobre este adaptador que no se conservaron: una colapsó a la clase P1 (precisión del 47 %) y la otra mantuvo el triaje pero perdió en una comparación ciega de respuestas (20 frente a 8, con 32 empates).
+El conjunto de datos de entrenamiento contiene 5.345 pares tras el filtrado por longitud, compuestos a partir de MediQAl, FrenchMedMCQA y MedQuAD, y anonimizados con Presidio y expresiones regulares. Las respuestas sobre casos anotados comienzan con la plantilla `[Niveau de priorité estimé : <nivel>]`. Se probaron dos variantes DPO adicionales sobre este adaptador que no se conservaron: una colapso a la clase P1 (exactitud del 47 %) y otra mantuvo el triaje pero perdio una comparacion ciega de respuestas (20 frente a 8, con 32 empates); esta ultima se publica aparte como `p14-triage-qwen3-1.7b-dpo-lora`.
+
+La innovacion tecnica destacable es el protocolo de decision: en lugar de generar y parsear texto, se calcula la log-probabilidad de cada una de las tres etiquetas tokenizando contexto y continuacion por separado, se aplica un softmax con temperatura 2,25 ajustada en validacion y se elige el nivel que minimiza el coste esperado segun una matriz de coste asimetrica (alpha 0,35 sobre el infra-triaje). La matriz se distribuye en el fichero `decision_rule.json`.
 
 ## Capacidades
 
-- Generación de texto en francés e inglés orientada a casos clínicos.
-- Clasificación de triaje en tres niveles de prioridad (P1, P2, P3) mediante puntuación de log-probabilidades y regla de decisión con matriz de costes.
-- Generación de una respuesta breve en texto libre que acompaña al nivel de prioridad (uso limitado, ver limitaciones).
-- Respuesta a preguntas de opción múltiple sobre conocimiento médico (FrenchMedMCQA).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión ni audio.
-- No se documenta modo thinking explícito.
+- Clasificacion de prioridad de triaje en tres niveles (P1 `urgence_maximale`, P2 `urgence_moderee`, P3 `differee`) a partir de un caso clinico y una pregunta.
+- Generacion de una respuesta breve en texto libre que acompana al nivel de prioridad, en frances o ingles.
+- Puntuacion por log-probabilidad de etiquetas para decision por coste esperado, sin necesidad de parsear la salida generada.
+- Respuesta a preguntas de opcion multiple de dominio medico (evaluado en FrenchMedMCQA con 50,0 % de exact match frente a un azar del 20 %).
+- Manejo de casos clinicos anonimizados procedentes de examenes medicos (MediQAl, FrenchMedMCQA, MedQuAD).
+- No dispone de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- No dispone de vision, audio ni modo thinking.
+- Capacidad multilingue limitada a frances e ingles.
 
 ## Casos de uso
 
-- Prueba de concepto de triaje asistido en urgencias: el modelo lee un caso clínico y una pregunta y asigna un nivel de prioridad; adecuado para demostrar el flujo completo (puntuación de log-probabilidades + regla de costes) en un entorno de investigación con validación humana obligatoria.
-- Investigación sobre ajuste fino eficiente en dominios sanitarios: sirve como referencia reproducible de SFT con LoRA sobre un modelo de 1.7B en hardware de consumo (RTX 2060 de 6 GB), con hiperparámetros y dataset documentados.
-- Evaluación de metodologías de decisión con costes asimétricos: el código de la model card ejemplifica cómo penalizar el sub-triaje (alpha 0.5) frente al sobre-triaje mediante una matriz de costes, útil para experimentos de calibración en clasificación médica.
-- Generación de preguntas de opción múltiple médicas en francés: el modelo obtiene un 50 % de exact match en FrenchMedMCQA, por lo que puede emplearse en prototipos de evaluación formativa, siempre con revisión experta.
-- Estudio de anonimización de datos clínicos: el pipeline de Presidio y expresiones regulares documentado en el dataset de entrenamiento puede reutilizarse en proyectos de preparación de corpus sanitarios.
-- Comparación de estrategias de alineación (SFT frente a DPO): los resultados negativos de las dos variantes DPO descritas aportan evidencia empírica sobre el colapso de clases y la pérdida de calidad en respuestas en dominios con etiquetas ruidosas.
+- **Prueba de concepto de triaje asistido en urgencias**: el modelo recibe un caso clinico redactado y una pregunta, y devuelve un nivel de prioridad P1/P2/P3. Es adecuado como demostracion de pipeline completo (datos anonimizados, SFT, evaluacion con matriz de coste) en un entorno de investigacion, nunca en entorno clinico real sin validacion medica.
+- **Investigacion sobre decision con coste asimetrico**: el protocolo de puntuacion por log-probabilidad y regla de coste esperado sirve como referencia metodologica para tareas de clasificacion medica donde el infra-triaje es mas grave que el sobre-triaje. Se puede replicar sobre otros conjuntos de etiquetas.
+- **Generacion de datos sinteticos de triaje para aumentar datasets**: dado que el modelo produce etiquetas y respuestas sobre casos anonimizados, puede emplearse para pre-etiquetar grandes volumenes de casos que despues revise un clinico, reduciendo el coste de anotacion manual.
+- **Evaluacion comparativa de adaptadores LoRA en dominio medico**: el autor publica el adaptador SFT y el DPO fallido, lo que permite reproducir comparaciones ciegas de calidad de respuesta con un juez LLM y estudiar el colapso de clases en DPO.
+- **Formacion de ingenieros de IA en dominios regulados**: el repositorio de codigo (`OC_P14_finetuning`) y los datasets asociados constituyen un caso de estudio completo de fine-tuning con PEFT en 6 GB de VRAM, util para docencia sobre anonimizacion, evaluacion y limitaciones.
+- **Prototipado de asistentes de documentacion clinica en frances**: el modelo puede integrarse en un prototipo de interfaz que muestre el nivel sugerido junto con la respuesta generada como explicacion, con validacion humana obligatoria en cada decision.
+- **Analisis de errores y auditoria de sesgos en modelos medicos pequenos**: los errores documentados (prostaglandinas omitidas en cardiopatias ductus-dependientes, anticoagulantes mantenidos antes de cirugia, dosis de morfina en gramos) permiten construir taxonomias de fallo y disenar filtros de seguridad posteriores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Conjunto de test: 400 preguntas sobre 109 casos anotados. Validación: conjunto separado de aproximadamente 70 casos, más difícil.
+Resultados publicados por el autor sobre el conjunto de test (400 preguntas sobre 109 casos anotados) y sobre un conjunto de validacion separado y mas dificil (unos 70 casos):
 
-| Decisión | Split | Accuracy | Macro F1 | P1 recall | Sub-triaje | Sobre-triaje |
+| Decision | Split | Exactitud | Macro F1 | Recall P1 | Infra-triaje | Sobre-triaje |
 |---|---|---|---|---|---|---|
-| Nivel más probable | test | 78,8 | 78,7 | 86,5 | 7,0 | 14,2 |
-| Nivel más probable | validación | 62,6 | 62,9 | 72,4 | 16,2 | 21,3 |
-| Regla de coste (alpha 0,5) | test | 70,8 | 69,8 | 90,2 | 4,2 | 25,0 |
-| Regla de coste (alpha 0,5) | validación | 66,9 | 66,6 | 89,6 | 4,9 | 28,2 |
+| Nivel mas probable | test | 78,8 | 78,7 | 86,5 | 7,0 | 14,2 |
+| Nivel mas probable | validacion | 62,6 | 62,9 | 72,4 | 16,2 | 21,3 |
+| Regla de coste (alpha 0,35) | test | 76,8 | 76,6 | 88,3 | 5,5 | 17,8 |
+| Regla de coste (alpha 0,35) | validacion | 64,9 | 65,2 | 81,3 | 9,0 | 26,2 |
 
-Otras comprobaciones, con el mismo protocolo para todos los modelos:
+Referencias comparativas del propio autor:
 
-| Métrica | Resultado |
+| Modelo | Exactitud de triaje |
 |---|---|
-| FrenchMedMCQA (108 preguntas de test), exact match | 50,0 % (azar ≈ 20 %) |
-| ROUGE-L en 80 preguntas fijas de test | 18,9 |
-| Frases de riesgo tranquilizadoras | 0 |
-| Respuestas con cifra ausente del caso y de la referencia | 15 de 80 |
-| Juicio ciego (LLM juez, escala 1-5): relevancia | 1,7 |
-| Juicio ciego: claridad | 2,7 |
-| Juicio ciego: seguridad | 2,8 |
-| Juicio ciego: formato | 4,8 |
+| Adaptador SFT (este modelo) | 78,8 % (test) |
+| Modelo base Qwen3-1.7B-Base | 27,8 % |
+| SFT sin ejemplos de triaje | 32,2 % |
 
-Comparación con referencias: el modelo base alcanza un 27,8 % de accuracy y el SFT sin ejemplos de triaje un 32,2 %. Ningún caso P1 se predice como P3.
+Otras metricas con el mismo protocolo:
+
+| Prueba | Resultado |
+|---|---|
+| FrenchMedMCQA (108 preguntas de test) | exact match 50,0 % (azar ~20 %) |
+| ROUGE-L en 80 respuestas fijas | 18,9 |
+| Frases tranquilizadoras de riesgo | 0 |
+| Respuestas con cifra ausente del caso y la referencia | 15 de 80 |
+| Juicio ciego por LLM (1-5): relevancia | 1,7 |
+| Juicio ciego por LLM (1-5): claridad | 2,7 |
+| Juicio ciego por LLM (1-5): seguridad | 2,8 |
+| Juicio ciego por LLM (1-5): formato | 4,8 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1.7B en bf16 requiere aproximadamente 3,4 GB solo para pesos; con overhead de activaciones y caché KV, en torno a 4-5 GB. El adaptador LoRA añade una cantidad marginal.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para bf16; el autor entrenó en una RTX 2060 de 6 GB, por lo que la inferencia cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en RTX 2060 (6 GB) y superiores.
-- Opciones de despliegue: el ejemplo de la model card usa `transformers` con `peft` y `device_map="auto"`. No se documentan configuraciones para vLLM, llama.cpp, Ollama o TGI; al ser un adaptador PEFT en safetensors, sería necesario fusionarlo con el base para usarlo en motores que no soporten PEFT de forma nativa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM estimada para inferencia**: el adaptador LoRA es de rango 16 y apenas anade peso; el modelo base en bf16 ocupa aproximadamente 3,4 GB de VRAM, mas overhead de activaciones y cache KV. En cuantizacion de 4 bits cabria en torno a 1 GB.
+- **GPU de entrenamiento**: el autor entreno en una unica RTX 2060 de 6 GB, lo que confirma que el fine-tuning es viable en GPU de consumo.
+- **GPU recomendadas para inferencia**: cualquier GPU consumer con 6 GB o mas (RTX 2060, RTX 3060, RTX 4060, RTX 4090) es suficiente; para lotes grandes o servicio concurrente se recomienda A100 o H100.
+- **Cabe en GPU consumer**: si, en RTX 2060 6 GB y superiores.
+- **Opciones de despliegue**: transformers + peft (protocolo recomendado por el autor), vLLM y TGI fusionando el adaptador en el modelo base, llama.cpp u Ollama tras conversion a GGUF (no documentado por el autor).
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| p14-triage-qwen3-1.7b-lora | 1.7B (base) + LoRA | 1.024 tokens (entrenamiento) | Triaje clínico P1/P2/P3 en fr/en | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3-1.7B-Base | 1.7B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
-| SFT sin ejemplos de triaje (referencia del autor) | 1.7B | no disponible | SFT genérico médico | no disponible | no disponible |
-| Variantes DPO descartadas (referencia del autor) | 1.7B | no disponible | Triaje con DPO | no disponible | no disponibles |
+| p14-triage-qwen3-1.7b-lora (este) | 1,7 B + LoRA r16 | 1.024 tokens (entrenamiento) | Triaje P1/P2/P3 + respuesta breve | Apache 2.0 | Hugging Face, 57 descargas |
+| Qwen/Qwen3-1.7B-Base | 1,7 B | no disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
+| p14-triage-qwen3-1.7b-dpo-lora | 1,7 B + LoRA | 1.024 tokens | Triaje + respuesta (variante DPO descartada) | Apache 2.0 | Hugging Face |
 
-La model card únicamente compara con el modelo base y con las variantes internas del propio autor. No se dispone de datos sobre otros adaptadores de triaje comparables en la información proporcionada.
+No se dispone en la informacion proporcionada de modelos comparables de triaje medico con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No apto para uso clínico. Las etiquetas de prioridad fueron generadas por un LLM y no han sido validadas por médicos de urgencias; hay una revisión de 50 casos en curso.
-- Evaluación pequeña y estrecha: 109 casos de test, la mitad de ellos de cardiología pediátrica, y casos de examen en lugar de notas reales de urgencias.
-- La respuesta en texto libre es débil (relevancia 1,7 sobre 5) y puede ser peligrosa: la revisión ciega detectó prostaglandinas omitidas en cardiopatías ductus-dependientes, anticoagulantes mantenidos antes de cirugía y dosis de morfina en gramos. Debe usarse solo como explicación del nivel, nunca como consejo.
-- La matriz de costes es una decisión de negocio que debe validarse con clínicos.
-- Riesgo de alucinación en las respuestas: 15 de 80 respuestas contienen una cifra ausente tanto del caso como de la referencia.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Idiomas limitados a francés e inglés; no se documenta soporte de castellano.
-- Licencia Apache 2.0 permite uso comercial, pero las advertencias clínicas y la falta de validación médica desaconsejan cualquier despliegue en producción sanitaria sin supervisión humana.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB según Hugging Face, lo que sugiere que los pesos del adaptador podrían no estar subidos o ser de tamaño despreciable; conviene verificar la integridad antes de usarlo.
+- **No apto para uso clinico**: las etiquetas de prioridad fueron generadas por un LLM y no han sido validadas por medicos de urgencias; hay una revision de 50 casos en curso.
+- **Respuestas en texto libre peligrosas**: la revision ciega detecto omision de prostaglandinas en cardiopatias ductus-dependientes, mantenimiento de anticoagulantes antes de cirugia y dosis de morfina en gramos. La relevancia media es de 1,7 sobre 5. La respuesta debe usarse solo como explicacion del nivel, nunca como consejo.
+- **Evaluacion pequena y estrecha**: 109 casos de test, la mitad de cardiologia pediatrica, procedentes de examenes y no de notas de urgencias reales. La validacion es un conjunto separado y mas dificil con exactitud notablemente inferior (62,6-64,9 % frente a 76,8-78,8 % en test).
+- **Riesgo de infra-triaje**: la regla de coste reduce el infra-triaje al 5,5 % en test pero lo eleva al 9,0 % en validacion; el sobre-triaje sube al 26,2 % en validacion. La matriz de coste es una decision de negocio pendiente de validacion clinica.
+- **Riesgo de alucinacion numerica**: 15 de 80 respuestas contienen una cifra ausente tanto del caso como de la referencia.
+- **Sesgos conocidos**: no documentados explicitamente en la model card; el conjunto de datos esta compuesto por examenes medicos en frances e ingles, lo que limita la generalizacion a otros idiomas y a registros clinicos reales.
+- **Limitacion de contexto**: entrenado con longitud maxima de 1.024 tokens, insuficiente para historiales clinicos extensos.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero el propio autor desaconseja cualquier uso real sin validacion humana de cada decision.
+- **Dependencia del protocolo de inferencia**: parsear el texto generado en lugar de aplicar la regla de coste degrada la calidad de la decision; el codigo de ejemplo debe respetarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/christophe-ringot/p14-triage-qwen3-1.7b-lora
+- Variante DPO publicada para comparacion: https://huggingface.co/christophe-ringot/p14-triage-qwen3-1.7b-dpo-lora
+- Dataset de entrenamiento SFT: https://huggingface.co/datasets/christophe-ringot/p14-medical-triage-sft
+- Dataset de evaluacion clinica: https://huggingface.co/datasets/christophe-ringot/p14-medical-triage-clinical-eval
+- Codigo del proyecto: https://github.com/Christophe-Ringot/OC_P14_finetuning
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Dataset de entrenamiento: https://huggingface.co/datasets/christophe-ringot/p14-medical-triage-sft
-- Dataset de evaluación clínica: https://huggingface.co/datasets/christophe-ringot/p14-medical-triage-clinical-eval
-- Repositorio de código: https://github.com/Christophe-Ringot/OC_P14_finetuning

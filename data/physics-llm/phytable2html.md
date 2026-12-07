@@ -2,78 +2,94 @@
 
 ## Resumen
 
-PhyTable2HTML es un modelo publicado en Hugging Face por el perfil Physics-LLM bajo licencia Apache 2.0. Por el identificador y el nombre del repositorio, su proposito declarado es la conversion de tablas (presumiblemente extraidas de documentacion cientifica o fisica) a representacion HTML. El repositorio ocupa 2,3 GB y contiene pesos en formato safetensors, lo que sugiere un modelo de varios miles de millones de parametros, aunque la model card no especifica arquitectura, tamano ni contexto.
+PhyTable2HTML es un modelo de vision-lenguaje especializado en el reconocimiento de tablas presentes en articulos de fisica. Recibe como entrada una imagen de tabla y devuelve su estructura y contenido en formato OTSL (Open Table Structure Language), que posteriormente se convierte a HTML. Lo desarrolla el colectivo Physics-LLM como un ajuste fino completo (full fine-tune) del modelo MinerU2.5-Pro-2605-1.2B de OpenDataLab, que a su vez es un transformer multimodal basado en Qwen2-VL.
 
-La informacion publica disponible es extremadamente limitada: la model card se reduce a la declaracion de licencia, sin datos sobre entrenamiento, arquitectura, idiomas o rendimiento. El repositorio no registra descargas ni interacciones, lo que indica que es un artefacto reciente o de circulacion restringida dentro de un proyecto de investigacion.
+El modelo resuelve un problema concreto y acotado: la extraccion fiable de tablas cientificas con notacion matematica y fisica, un dominio donde los reconocedores de tablas genericos suelen fallar por la presencia de simbolos, subindices y unidades. Con 1.156 millones de parametros y un repositorio de 2,3 GB en safetensors, es lo bastante pequeno para desplegarse en una GPU de consumo.
 
-Dado que no se han publicado especificaciones tecnicas ni resultados de evaluacion, esta ficha recoge unicamente los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier uso en produccion requeriria una evaluacion empirica propia por parte del integrador.
+Es relevante ahora porque demuestra que un ajuste fino dirigido sobre un modelo base pequeno puede mejorar de forma medible la precision en un subdominio cientifico concreto, con una licencia Apache-2.0 que facilita su integracion en pipelines de extraccion documental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el tamano del repo, 2,3 GB en safetensors, sugiere un rango de 1 a 3 mil millones de parametros en precision reducida, sin confirmacion del autor) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal basada en Qwen2-VL (encoder de vision + modelo de lenguaje) |
+| Parametros totales | 1.156.026.624 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no hay GGUF ni cuantizaciones publicadas) |
+| Tipos de cuantizacion | pesos almacenados en float16; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (float16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer decoder-only, un modelo encoder-decoder orientado a tareas de conversion estructura-a-estructura, o una variante ajustada de un modelo base existente. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste supervisado, RLHF o DPO.
+El modelo hereda la arquitectura de Qwen2-VL a traves de MinerU2.5-Pro-2605-1.2B: un encoder de vision que procesa la imagen de la tabla y un modelo de lenguaje que genera la secuencia OTSL. El ajuste fino afecta a todos los pesos, tanto al encoder de vision como al modelo de lenguaje y al modulo merger que conecta ambos.
 
-La unica inferencia razonable a partir del nombre y del contexto del perfil (Physics-LLM) es que el modelo ha sido ajustado para la tarea de transformar tablas, probablemente procedentes de articulos cientificos en PDF o de representaciones intermedias, en marcado HTML. No obstante, se trata de una hipotesis no confirmada por el autor y no debe tomarse como especificacion tecnica.
+El entrenamiento se realizo durante 3 epocas con AdamW, learning rate de 2e-5 para el modelo de lenguaje y el merger y 5e-6 para el encoder de vision, 100 pasos de warm-up, decaimiento coseno, batch global de 16, autocast en bf16 y semilla 0. Los pesos de salida se guardaron en float16 (el entrenamiento produjo float32). El conjunto de datos consta de 16.461 tablas extraidas de articulos de fisica, con etiquetas derivadas automaticamente de LaTeX y verificadas mediante reglas. El dataset no se distribuye con el repositorio.
 
 ## Capacidades
 
-- Conversion de tablas a HTML: capacidad declarada implicitamente por el nombre del modelo; no hay ejemplos ni documentacion que la verifiquen.
-- Generacion de texto general: no disponible.
-- Razonamiento matematico: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Reconocimiento de tablas a partir de imagen y generacion de su estructura y contenido en formato OTSL.
+- Conversion de OTSL a HTML mediante la utilidad `otsl2html` de MinerU.
+- Manejo de tablas cientificas con notacion matematica y fisica (simbolos, subindices, unidades).
+- Generacion de texto condicionada por imagen (pipeline image-to-text).
+- Compatible con text-generation-inference y endpoints compatibles segun los tags del repositorio.
+- No se documentan capacidades de tool calling, agentes, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Extraccion estructurada de tablas cientificas: el modelo se usaria como etapa final de un pipeline de parsing de PDFs, recibiendo una representacion tabular intermedia y devolviendo HTML semantico con etiquetas table, tr, td y th. Es el caso de uso que sugiere el nombre del repositorio, aunque no hay ejemplos publicados que lo demuestren.
-- Normalizacion de tablas en repositorios documentales: conversion de tablas heterogeneas procedentes de distintos formatos (CSV, LaTeX, texto plano alineado) a un unico formato HTML canonico para su indexacion y busqueda.
-- Preprocesado para sistemas RAG sobre literatura cientifica: generar HTML bien formado facilita el troceado por filas y columnas y mejora la recuperacion de fragmentos tabulares en bases de conocimiento.
-- Publicacion web de datasets tabulares: transformar tablas de articulos o informes en HTML accesible para su inclusion en paginas estaticas o documentacion tecnica.
-- Conversion de tablas LaTeX a HTML en flujos editoriales: util en revistas y plataformas que reciben originales en LaTeX y necesitan version web sin perder la estructura de la tabla.
-- Evaluacion comparativa de parsers de tablas: serviria como referencia dentro de un banco de pruebas propio, comparando su salida HTML con la de otros modelos o herramientas rule-based. Requiere validacion empirica previa, dado que no hay benchmarks publicados.
+- Extraccion de tablas de articulos de fisica: se procesa la imagen de cada tabla de un PDF y se obtiene su representacion OTSL/HTML para poblar bases de datos cientificas o repositorios de resultados experimentales.
+- Digitalizacion de literatura cientifica heredada: conversion de tablas escaneadas en publicaciones antiguas a HTML estructurado, aprovechando la robustez del modelo ante notacion matematica.
+- Construccion de datasets de investigacion: generacion automatica de pares imagen-tabla estructurada para entrenar o evaluar otros modelos de reconocimiento documental.
+- Pipelines de mineria de datos cientificos: integracion en flujos ETL que extraen magnitudes, unidades y resultados de tablas para analisis posterior o meta-estudios.
+- Indexacion y busqueda semantica de contenido tabular: transformar tablas a HTML permite indexarlas y hacerlas consultables en motores de busqueda documental.
+- Verificacion y control de calidad editorial: comparacion de la tabla extraida con la version LaTeX original para detectar erratas en la composicion de articulos.
+- Despliegue en entornos con recursos limitados: al tener 1,16 mil millones de parametros y pesos en float16 (unos 2,3 GB), puede ejecutarse en una unica GPU de consumo para tareas de extraccion por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de TEDS en OmniDocBench frente a las etiquetas automaticas (no una referencia humana), medidos sobre los pesos float32:
+
+| Split | Base MinerU | PhyTable2HTML |
+|---|---|---|
+| Validacion, 1.001 tablas | 0,9223 | 0,9681 |
+| Test, 1.485 tablas | 0,9243 | 0,9658 |
+
+El autor indica que el archivo float16 genero el mismo texto que float32 en 30 tablas reales, probado en una GPU de Apple y en una GPU de NVIDIA. No se publican resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Con un repositorio de 2,3 GB en safetensors, la huella en memoria en la precision de los pesos originales ronda esos 2,3 GB, mas el overhead del runtime y la cache KV.
-- GPU recomendadas: no disponible. Por tamano de pesos, cualquier GPU con al menos 8 GB de VRAM deberia poder cargar el modelo en su precision original; una RTX 3060 de 12 GB o superior seria suficiente en principio.
-- Cabe en GPU de consumo: probablemente si, en tarjetas con 8 GB o mas, aunque no esta confirmado por el autor.
-- Opciones de despliegue: al distribuirse solo en safetensors, seria necesario convertirlo a GGUF para llama.cpp u Ollama, o servirlo con vLLM o TGI si la arquitectura es compatible. No hay configuracion de despliegue publicada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,3-3 GB con pesos en float16, mas el espacio para las activaciones y el procesamiento de imagen.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes.
+- Cabe en GPU de consumo: si, con holgura en modelos de 8 GB o mas.
+- Opciones de despliegue: transformers (probado con la version 5.23.0), text-generation-inference y endpoints compatibles; no se documenta soporte de llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles.
+- Nota de compatibilidad: con transformers 4.49.0 la configuracion requiere fijar `rope_scaling` a `{"type": "default", "rope_type": "default", "mrope_section": [8, 12, 12]}`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos publicos directamente comparables en la tarea especifica de conversion de tablas a HTML con documentacion suficiente, y el autor no ofrece puntos de referencia.
+| Modelo | Parametros | Contexto | TEDS (test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PhyTable2HTML | 1,16 B | no disponible | 0,9658 | Apache-2.0 | Hugging Face |
+| MinerU2.5-Pro-2605-1.2B (base) | 1,16 B | no disponible | 0,9243 | Apache-2.0 | Hugging Face |
+| Otros reconocedores de tablas | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye datos de otros reconocedores de tablas especializados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos de entrenamiento ni evaluacion, lo que impide valorar su calidad de forma previa.
-- Riesgo de alucinacion estructural: en tareas de conversion a HTML, un modelo puede generar etiquetas mal cerradas, atributos inventados o perder filas y columnas; sin benchmarks no hay forma de cuantificar este riesgo.
-- Idiomas no declarados: se desconoce si maneja contenido tabular en castellano u otros idiomas distintos del ingles.
-- Contexto desconocido: no se puede garantizar el procesamiento de tablas grandes o documentos con multiples tablas en una sola pasada.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni soporte.
-- Sin traccion en la comunidad: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de encontrar issues resueltos o ejemplos de uso.
-- Fecha de creacion futura en los metadatos (2026-12-03): conviene verificar la integridad y procedencia del repositorio antes de integrarlo en cualquier pipeline.
+- Dominio restringido: entrenado exclusivamente con tablas de articulos de fisica; su rendimiento en tablas de otros dominios (finanzas, administracion, biomedicina) no esta documentado y podria degradarse.
+- Etiquetas automaticas: los resultados TEDS se miden contra etiquetas derivadas de LaTeX y verificadas por reglas, no contra una referencia humana, por lo que pueden sobreestimar la calidad real.
+- Riesgo de alucinacion: como modelo generativo, puede producir celdas, simbolos o valores inexistentes en la imagen, especialmente en tablas densas o de baja resolucion.
+- Idioma: no se documentan los idiomas soportados; el entrenamiento se centra en contenido cientifico, mayoritariamente en ingles.
+- Contexto: la longitud de contexto no esta disponible; la decodificacion usada limita la salida a 4.096 tokens nuevos, lo que puede truncar tablas muy grandes.
+- Licencia: los pesos se distribuyen bajo Apache-2.0, pero el software MinerU tiene su propia licencia con terminos adicionales (licencia comercial separada por encima de 100 millones de usuarios activos mensuales o 20 millones de dolares de ingresos mensuales, y obligacion de declarar el uso de MinerU en servicios online a terceros).
+- Formato de salida: requiere un paso posterior de conversion de OTSL a HTML con la utilidad de MinerU.
+- Configuracion sensible: versiones antiguas de transformers requieren ajustar manualmente `rope_scaling`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Physics-LLM/PhyTable2HTML
-- Perfil del autor: https://huggingface.co/Physics-LLM
+- Modelo en Hugging Face: https://huggingface.co/Physics-LLM/PhyTable2HTML
+- Modelo base: https://huggingface.co/opendatalab/MinerU2.5-Pro-2605-1.2B
+- Repositorio de MinerU: https://github.com/opendatalab/MinerU
+- Licencia de MinerU: https://github.com/opendatalab/MinerU/blob/master/LICENSE.md

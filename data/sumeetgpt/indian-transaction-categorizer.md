@@ -2,75 +2,108 @@
 
 ## Resumen
 
-El modelo `Sumeetgpt/indian-transaction-categorizer` es un clasificador de texto basado en SetFit, desarrollado por Sumeet Gupta, que categoriza narraciones de transacciones bancarias indias (UPI, NEFT, IMPS, ACH, POS) en 18 categorías de finanzas personales, como compras, restaurantes, servicios públicos, alquiler, transporte, etc. Resuelve un problema concreto: no existía un dataset público que combinara formatos reales de narración bancaria india con etiquetas de categoría, ya que los datasets existentes o bien tenían texto bancario sin etiquetas (orientados a OCR) o bien usaban nombres de comercios occidentales genéricos. Este modelo cierra esa brecha utilizando datos de entrenamiento completamente sintéticos y respetuosos con la privacidad.
+Indian Bank Transaction Categorizer es un clasificador de texto basado en SetFit desarrollado por el usuario Sumeetgpt, cuyo objetivo es asignar una categoria de gasto personal a narraciones de transacciones bancarias indias (UPI, NEFT, IMPS, ACH, POS). El modelo parte del sentence transformer `sentence-transformers/all-MiniLM-L6-v2` como cuerpo de embeddings y anade una cabeza de clasificacion entrenada con la metodologia SetFit, que combina fine-tuning contrastivo con pocos ejemplos y un clasificador logistico final. Cuenta con 22.713.216 parametros totales y un repositorio de 0,3 GB.
 
-La arquitectura se basa en SetFit, que combina un modelo de sentence transformers (`sentence-transformers/all-MiniLM-L6-v2`) con una cabeza de regresión logística. El modelo tiene 22,7 millones de parámetros y se distribuye en formato safetensors. Está diseñado para clasificar descripciones cortas de transacciones, tanto en formato de narración bancaria (por ejemplo, `UPI/Swiggy Instamart/swiggy@ybl/Payment/HDFC`) como en lenguaje natural (por ejemplo, `"paid electricity bill BESCOM online"`). Su licencia MIT permite uso comercial sin restricciones.
+El problema que resuelve es concreto: no existia un dataset publico que emparejara formatos reales de narracion bancaria india con etiquetas de categoria. Los datasets disponibles o bien contenian texto bancario indio sin etiquetas (orientados a OCR y document AI) o bien etiquetas sobre comercios genericos occidentales con una etiqueta "India" poco representativa. Este modelo cubre ese hueco usando datos de entrenamiento enteramente sinteticos y privacy-safe.
 
-## Especificaciones técnicas
+La version v3 amplia el conjunto original de 18 categorias a 21, anadiendo `Salary`, `Internal Transfer` y `Loan Payment`, a partir de carencias detectadas en produccion. Es relevante para desarrolladores que construyan gestores financieros personales, agregadores de cuentas o herramientas de presupuesto orientadas al mercado indio, donde los formatos de narracion UPI/NEFT/IMPS son muy especificos y dificiles de parsear con heuristicas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SetFit (sentence-transformers/all-MiniLM-L6-v2 + LogisticRegression) |
+| Arquitectura | SetFit (sentence transformer all-MiniLM-L6-v2 + cabeza de clasificacion logistica) |
 | Parametros totales | 22.713.216 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (optimizado para frases cortas de transacciones) |
-| Tipos de cuantizacion | no disponible (solo safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (limitada por all-MiniLM-L6-v2, tipicamente 256 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Numero de categorias | 21 |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | setfit |
+| Pipeline | text-classification |
+| Modelo base | sentence-transformers/all-MiniLM-L6-v2 |
+| Descargas | 64 |
+| Compatibilidad | text-embeddings-inference, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la metodología SetFit (Sentence Transformer Fine-tuning), que consiste en un fine-tuning contrastivo de un modelo de sentence transformers preentrenado (`all-MiniLM-L6-v2`) seguido de una cabeza de clasificación de regresión logística. El entrenamiento se realizó con 810 muestras sintéticas generadas a partir de plantillas que imitan los formatos de narración de bancos indios (ICICI, HDFC, Axis, Scapia), combinando nombres de marcas reales (Swiggy, Zomato, BigBasket, etc.) con números de referencia y nombres de personas generados aleatoriamente. Se usaron 2 épocas, 20 iteraciones y batch size 16. No se aplicaron técnicas de RLHF ni DPO; el entrenamiento es puramente supervisado con datos sintéticos.
+El modelo sigue la receta SetFit: se parte de un sentence transformer preentrenado (`all-MiniLM-L6-v2`, un MiniLM de 6 capas y 384 dimensiones de embedding) y se realiza un fine-tuning contrastivo sobre pares de frases de la misma clase, seguido del entrenamiento de un clasificador logistico sobre los embeddings resultantes. Esta aproximacion permite obtener buenos resultados de clasificacion con muy pocos ejemplos por clase y produce un modelo final muy ligero (22,7 millones de parametros), adecuado para inferencia en CPU o entornos con recursos limitados.
+
+Los datos de entrenamiento son 970 filas completamente sinteticas, generadas con plantillas que replican las formas de narracion de extractos de ICICI, HDFC, Axis y Scapia, asi como de parsers de alertas bancarias por correo. Se usan nombres de marcas publicas reales (Swiggy, Zomato, BigBasket, PharmEasy, Netflix, Zerodha, IRCTC) y nombres de empresas empleadoras (Infosys, TCS, Wipro) solo como ejemplos factuales, mientras que numeros de referencia, VPAs de UPI y nombres de personas se generan aleatoriamente. El autor declara explicitamente que no se uso ningun dato real de transacciones de usuarios. El script generador esta incluido en el dataset complementario y en el repositorio Budgeter (`synthetic_indian_generator.py`).
+
+Una innovacion destacable es el tratamiento de la ambiguedad entre un EMI de prestamo (narraciones con solo referencia numerica como `ECS EMI 100826`) y una compra minorista pagada mediante EMI sin coste (por ejemplo `EMI Uniqlo`), que debe seguir clasificandose como la compra real. Asimismo, la separacion de `Salary` frente a `Income & Deposits` y de `Internal Transfer` frente a gasto o inversion permite calcular correctamente totales de gasto sin inflarlos con movimientos entre cuentas propias.
 
 ## Capacidades
 
-- Clasificación de texto en 18 categorías de gasto personal: Groceries, Eating Out, Kids Activities, Shopping & Clothing, Medicine & Pharmacy, Hospital & Medical, Utilities, Rent & Mortgage, Transportation & Gas, Entertainment & Subscriptions, Travel, Insurance, Education, Personal Care, Investments & Savings Transfer, ATM & Cash, Fees & Interest, Income & Deposits.
-- Maneja dos estilos de entrada: narraciones bancarias con formato UPI/NEFT/IMPS (p. ej. `NEFT Dr-HDFC0000953-SURESH VERMA-Blinkit`) y descripciones en lenguaje natural (p. ej. `"SIP auto debit HDFC Flexicap fund"`).
-- Proporciona probabilidades por clase mediante `predict_proba`, lo que permite filtrar predicciones de baja confianza para revisión humana.
-- No incluye generación de texto, tool calling, capacidades multimodales ni soporte de agentes.
+- Clasificacion de narraciones bancarias indias en 21 categorias de finanzas personales.
+- Procesamiento de dos estilos de entrada: formatos de narracion bancaria (`UPI/Swiggy Instamart/swiggy123@ybl/Payment/HDFC`, `NEFT Dr-HDFC0000953-SURESH VERMA-Blinkit`) y descripciones en lenguaje natural (`"paid electricity bill BESCOM online"`, `"SIP auto debit HDFC Flexicap fund"`).
+- Categorias disponibles: Groceries, Eating Out, Kids Activities, Shopping & Clothing, Medicine & Pharmacy, Hospital & Medical, Utilities, Rent & Mortgage, Loan Payment, Transportation & Gas, Entertainment & Subscriptions, Travel, Insurance, Education, Personal Care, Investments & Savings Transfer, ATM & Cash, Fees & Interest, Salary, Income & Deposits, Internal Transfer.
+- Salida de probabilidades por clase mediante `predict_proba`, utilizable como puntuacion de confianza para derivar predicciones a revision humana.
+- Distincion entre EMI de prestamo y compra financiada con EMI sin coste.
+- Distincion entre ingresos recurrentes (nomina) y creditos puntuales (reembolsos, intereses, cashback).
+- Deteccion de transferencias internas entre cuentas de la misma persona o hogar.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
+- Capacidad multilingue limitada al ingles; no se declara soporte de hindi ni de otras lenguas indias.
 
 ## Casos de uso
 
-- Aplicaciones de finanzas personales: categorización automática de movimientos bancarios importados desde extractos UPI, NEFT o tarjetas de crédito, permitiendo al usuario ver su gasto por categoría sin intervención manual.
-- Asistentes de presupuesto: integración en herramientas que analizan hábitos de gasto y generan alertas o informes mensuales, usando la salida del modelo para etiquetar cada transacción.
-- Conciliación bancaria: en sistemas contables personales o de pequeñas empresas, el modelo puede clasificar automáticamente las partidas de un extracto, reduciendo el tiempo de revisión.
-- Detección de anomalías: aunque no es su propósito principal, la clasificación consistente permite identificar transacciones que no encajan en las categorías esperadas, lo que puede señalar posibles fraudes o errores.
-- Análisis de gastos para asesoramiento financiero: alimentar dashboards que muestran distribución de gasto por categoría, ayudando a los usuarios a tomar decisiones de ahorro.
-- Enriquecimiento de datos en aplicaciones de contabilidad: dado que el modelo acepta tanto narraciones bancarias como descripciones en lenguaje natural, puede usarse para etiquetar transacciones importadas desde distintas fuentes (banca online, apps de pago, etc.).
+- Categorizacion automatica en gestores financieros personales: el modelo recibe la narracion cruda del extracto y devuelve una categoria, permitiendo construir presupuestos mensuales sin intervencion manual en la mayoria de transacciones. Su tamano reducido permite ejecutarlo localmente en el dispositivo.
+- Agregadores de cuentas y open banking en India: integrado en el pipeline de ingesta tras el parseo del extracto, asigna categoria a cada transaccion UPI, NEFT, IMPS o POS antes de persistirla, con la posibilidad de marcar para revision las predicciones de baja confianza.
+- Aplicaciones de finanzas locales con enfoque privacy-first: al ser un modelo de 22,7 millones de parametros y licencia MIT, puede desplegarse en el propio dispositivo o en un servidor modesto, sin enviar datos financieros a terceros.
+- Deteccion de nomina y separacion de ingresos recurrentes: la categoria `Salary` permite identificar cobros periodicos de empleador y distinguirlos de reembolsos o intereses, habilitando funcionalidades de proyeccion de flujo de caja.
+- Conciliacion de transferencias internas: la categoria `Internal Transfer` evita que movimientos entre cuentas propias (por ejemplo `MOB/SELFFT/...` o `SELF FUND TRANSFER`) inflen las cifras de gasto o de inversion en los informes.
+- Seguimiento de prestamos y EMI: la categoria `Loan Payment` permite agrupar las cuotas de prestamos hipotecarios o personales, mientras que las compras con EMI sin coste se mantienen en su categoria de consumo original, mejorando la exactitud del analisis de deuda.
+- Alertas y notificaciones en tiempo real: integrado en un parser de correos de alerta bancaria, el modelo puede categorizar la transaccion en el momento de la notificacion y disparar avisos de presupuesto excedido por categoria.
+- Etiquetado asistido de datasets financieros: util para preetiquetar grandes volumenes de narraciones sinteticas o anonimizadas antes de una revision humana, reduciendo el coste de anotacion.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes resultados de evaluación:
-
-| Test set | Accuracy | Errores de alta confianza (≥0.6) |
+| Conjunto de prueba | Precision | Errores con alta confianza (≥0,6) |
 |---|---|---|
-| Conjunto sintético retenido (270 filas, semilla no vista) | 94.4% | 0 |
-| Conjunto natural hecho a mano (20 filas, no generado por plantillas) | 100% | 0 |
+| Sintetico reservado (semilla no vista, 370 filas) | 95,9% | 0 |
+| Lenguaje natural artesanal, fuera de las plantillas del generador (30 filas) | 93,3% | 1 |
 
-No se han publicado comparaciones con otros modelos de categorización de transacciones. Los errores del conjunto retenido se concentran en casos genuinamente ambiguos (reembolsos, intereses, entregas de supermercado vs. restaurantes) y suelen tener baja confianza, por lo que el autor recomienda un umbral de revisión humana.
+Los fallos del conjunto reservado se concentran casi por completo en una frontera genuinamente ambigua: "Interest Credit" / "Dividend Credit" / "Cashback Credit" frente a `Investments & Savings Transfer`, y se producen con baja confianza, por lo que en la aplicacion de origen se derivan a revision humana en lugar de archivarse silenciosamente. El autor senala como limitacion honesta que el modelo se entrena integramente con datos sinteticos y no se ha evaluado contra extractos bancarios reales, por lo que las cifras deben tratarse como un proxy razonable y no como una garantia.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que se trata de un clasificador de texto especializado y no de un modelo generativo.
 
 ## Requisitos de hardware
 
-- No se proporcionan requisitos específicos de hardware en la documentación disponible.
-- Dado el tamaño del modelo (22,7M parámetros) y su arquitectura ligera (all-MiniLM-L6-v2), es razonable esperar que funcione en CPU sin GPU, con latencia de milisegundos por inferencia, aunque no hay datos oficiales.
-- Para despliegue, al ser un modelo SetFit, se puede usar la librería `setfit` en Python, o exportar a formatos compatibles con `text-embeddings-inference` (mencionado en los tags) para servir en producción.
-- No se documentan opciones de cuantización ni integración con vLLM, llama.cpp u Ollama.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (22,7 millones de parametros, aproximadamente 91 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; no requiere A100 ni H100. Funciona bien en RTX 3060, RTX 4090, T4 o incluso en Apple Silicon mediante MPS.
+- Cabe en GPU consumer: si, en practicamente todas, incluidas GPUs integradas y dispositivos moviles con suficiente memoria.
+- Opciones de despliegue: la libreria `setfit` para uso directo en Python, `sentence-transformers` para el cuerpo de embeddings, y `text-embeddings-inference` segun los tags del repositorio. Tambien es viable exportar a ONNX para inferencia optimizada en CPU.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada, aunque por el tamano del modelo se espera un throughput alto y latencias de milisegundos en CPU y de decimas de milisegundo en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se han encontrado referencias a otros clasificadores de transacciones bancarias indias con características equivalentes.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sumeetgpt/indian-transaction-categorizer | 22,7 M | no disponible (limitado por MiniLM) | SetFit sobre all-MiniLM-L6-v2, 21 categorias | MIT | Hugging Face |
+| all-MiniLM-L6-v2 (modelo base) | 22,7 M | 256 tokens | Sentence transformer generico de embeddings | Apache 2.0 | Hugging Face |
+| Clasificadores BERT financieros genericos | variable (tipicamente 110 M) | 512 tokens | Fine-tuning supervisado de BERT | variable | Hugging Face |
+
+La comparativa con alternativas especificas para narraciones bancarias indias no esta disponible, ya que el autor declara no haber encontrado datasets publicos equivalentes ni modelos comparables en el mismo nicho. Frente al modelo base, la diferencia clave es la cabeza de clasificacion entrenada para las 21 categorias y el manejo de formatos UPI/NEFT/IMPS; frente a un BERT financiero generico, la ventaja es el menor tamano y la especializacion en el dominio, a costa de una ventana de contexto mas corta y de un unico idioma.
 
 ## Limitaciones y advertencias
 
-- El modelo se entrenó exclusivamente con datos sintéticos; no ha sido evaluado con extractos bancarios reales por privacidad. Los resultados reportados son una aproximación razonable, pero no una garantía de rendimiento en producción.
-- Puede fallar en casos ambiguos como reembolsos, intereses o transferencias entre cuentas propias, que pueden confundirse con inversiones o ingresos.
-- Solo soporta inglés; aunque las narraciones bancarias indias suelen incluir términos en inglés, no se garantiza el correcto funcionamiento con textos en hindi u otros idiomas.
-- La licencia MIT permite uso comercial, pero el autor no ofrece soporte ni garantías implícitas.
-- El modelo no distingue entre tipos de transacción (débito/crédito) por sí mismo; depende de la entrada para clasificar correctamente.
+- Entrenamiento exclusivamente sintetico: no se ha evaluado contra extractos bancarios reales, por lo que la precision en produccion puede diferir de las cifras reportadas. El autor recomienda validar con datos propios antes de confiar en el modelo.
+- Cambio incompatible en la version v3: `model.predict(...)` puede devolver tres etiquetas nuevas (`Salary`, `Internal Transfer`, `Loan Payment`) que antes no existian. Cualquier codigo que mapee predicciones mediante un diccionario o switch fijo sobre las 18 categorias antiguas debe actualizarse.
+- Ambiguedad residual entre creditos por intereses, dividendos o cashback y la categoria `Investments & Savings Transfer`, que genera la mayoria de los errores; conviene usar `predict_proba` y derivar a revision humana las predicciones de baja confianza.
+- Cobertura limitada al idioma ingles: no se declara soporte de hindi ni de otras lenguas indias, lo que puede limitar su uso con narraciones en escritura devanagari o transliteradas.
+- Ventana de contexto corta heredada de all-MiniLM-L6-v2 (tipicamente 256 tokens), suficiente para narraciones de transaccion pero no para documentos completos.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de clasificacion erronea con alta confianza en dominios alejados de la distribucion de entrenamiento (por ejemplo, narraciones de bancos no contemplados o formatos muy distintos).
+- Sesgos potenciales derivados de la seleccion de marcas y empleadores en los datos sinteticos: el modelo puede reconocer mejor comercios y empresas populares incluidas en el generador y peor otras menos representadas.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, sin restricciones adicionales conocidas.
+- No es un modelo generativo: no debe esperarse razonamiento, resumen ni generacion de texto; su unica salida es una etiqueta de categoria con probabilidades.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Sumeetgpt/indian-transaction-categorizer)
-- [Dataset de entrenamiento sintético](https://huggingface.co/datasets/Sumeetgpt/indian-transaction-categorization-synthetic)
-- Repositorio "Budgeter" mencionado en la model card (no se proporciona URL directa en la información disponible)
+- Modelo en Hugging Face: https://huggingface.co/Sumeetgpt/indian-transaction-categorizer
+- Dataset de entrenamiento sintetico: https://huggingface.co/datasets/Sumeetgpt/indian-transaction-categorization-synthetic
+- Repositorio SetFit: https://github.com/huggingface/setfit
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Script generador (`synthetic_indian_generator.py`) en el repositorio Budgeter: no disponible como enlace directo en la informacion proporcionada

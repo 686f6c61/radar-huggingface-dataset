@@ -2,9 +2,11 @@
 
 ## Resumen
 
-El modelo `hajirazin/learnfinance-models-patchtst-india` es un transformer de series temporales basado en la arquitectura PatchTST (Patch Time Series Transformer), desarrollado por el usuario hajirazin. Está diseñado para predecir retornos semanales de acciones a partir de datos OHLCV (apertura, máximo, mínimo, cierre y volumen) y sentimiento de noticias. El modelo fue entrenado con datos de 198 acciones entre el 1 de enero de 2016 y el 14 de agosto de 2026, y se publica como parte de un proyecto denominado "LearnFinance".
+LearnFinance PatchTST Model es un modelo de series temporales basado en la arquitectura PatchTST (Patch Time Series Transformer), desarrollado por el usuario hajirazin bajo el paraguas del proyecto LearnFinance. Su propósito es concreto y acotado: predecir el retorno semanal (un periodo de cinco sesiones bursátiles) de un universo de 203 acciones del mercado indio. El modelo se entrenó sobre una ventana temporal que abarca desde el 1 de enero de 2016 hasta el 27 de noviembre de 2026, e incorpora seis canales de entrada que combinan indicadores de momento, volatilidad, volumen relativo y precios.
 
-Aunque la ficha técnica es escasa, se trata de un modelo especializado en el dominio financiero, con una ventana de entrenamiento amplia y una arquitectura moderna para series temporales. Su relevancia radica en la aplicación de transformers a la predicción de retornos bursátiles, un área de creciente interés en el aprendizaje automático aplicado a finanzas. No se dispone de información sobre el número de parámetros, la licencia o los idiomas soportados, lo que limita su evaluación técnica completa.
+Se trata de un modelo de nicho, orientado a la investigación cuantitativa y a la experimentación con arquitecturas transformer aplicadas a finanzas, más que a un uso generalista. El repositorio es extremadamente ligero (0.0 GB reportados) y acumula 61 descargas, lo que sugiere un artefacto de pesos compacto o una publicación en fase temprana. La versión documentada es v2026-11-27-36cad4ef1730.
+
+La relevancia del modelo reside en su enfoque: aplicar PatchTST, una arquitectura diseñada originalmente para forecasting de series temporales largas, a la predicción de retornos financieros con un horizonte semanal. No obstante, la información pública es limitada: no se declaran licencia, idiomas ni pipeline, y el rendimiento medido (RMSE semanal de 5,15 puntos porcentuales) apenas mejora la línea base, lo que conviene tener en cuenta antes de cualquier evaluación.
 
 ## Especificaciones tecnicas
 
@@ -12,61 +14,77 @@ Aunque la ficha técnica es escasa, se trata de un modelo especializado en el do
 |---|---|
 | Arquitectura | PatchTST (Patch Time Series Transformer) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo numerico de series temporales) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0.0 GB, probablemente pesos en formato propietario) |
+| Formato de pesos | no disponible (repo de 0.0 GB; probablemente artefactos propietarios del pipeline brain_api) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura PatchTST, una variante de transformer diseñada específicamente para series temporales. PatchTST divide la serie de entrada en parches (patches) que se procesan mediante atención multi-cabeza, lo que permite capturar dependencias temporales de forma eficiente. En este caso, el modelo utiliza 5 canales de entrada correspondientes a los log-retornos de OHLCV (apertura, máximo, mínimo, cierre y volumen) y un canal adicional de sentimiento de noticias, aunque la model card menciona "11 canales totales" sin especificar los restantes.
+PatchTST es una arquitectura transformer que divide una serie temporal en parches (patches) y los procesa como tokens, lo que reduce la longitud efectiva de la secuencia y permite capturar dependencias de largo alcance con menor coste computacional que un transformer sobre puntos individuales. En este caso, el modelo recibe seis canales por símbolo: momentum_20d, momentum_12_1, volatility_20d, relative_volume_20d, close y volume. La salida es un único valor: el retorno esperado en las próximas cinco sesiones bursátiles.
 
-El entrenamiento se realizó con datos de 198 acciones durante el periodo 2016-2026. Las métricas reportadas incluyen una pérdida de entrenamiento de 0.000610, una pérdida de validación de 0.000553 y una pérdida de línea base de 0.000542. El mejor epoch fue el 14 y el entrenamiento se detuvo en el epoch 29, lo que sugiere un criterio de parada temprana. No se menciona el uso de técnicas como RLHF o DPO, ni el tamaño del dataset en términos de número de tokens o muestras.
+El entrenamiento cubre 203 acciones con datos desde 2016-01-01 hasta 2026-11-27. La model card reporta una pérdida de entrenamiento de 0,003216 y una pérdida de validación de 0,002658, frente a una línea base de 0,002661. El mejor epoch fue el 2 y el entrenamiento se detuvo en el epoch 17, lo que indica una convergencia muy temprana y un posible sobreajuste a partir de ahí. No se documenta el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de regularización, RLHF o ajuste fino adicional.
 
 ## Capacidades
 
-- Predicción de retornos semanales de acciones a partir de datos OHLCV y sentimiento de noticias.
-- Procesamiento de series temporales multivariantes mediante la arquitectura PatchTST.
-- Entrenamiento específico para el mercado de la India (según el nombre del repositorio), aunque el tag "region:us" introduce ambigüedad.
-- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes o multilingüismo.
+- Predicción de retorno semanal (cinco sesiones) para 203 acciones del mercado indio.
+- Procesamiento de series temporales multivariante con seis canales de entrada por símbolo.
+- Forecasting de horizonte corto orientado a señales cuantitativas de trading.
+- Integración con el ecosistema brain_api mediante clases de almacenamiento específicas (PatchTSTHalalNewHuggingFaceModelStorage y PatchTSTHalalNewModelStorage).
+- No soporta generación de texto, razonamiento, código, visión, audio, tool calling ni capacidades multilingües: es un modelo puramente numérico de regresión sobre series temporales.
+- No dispone de modo de razonamiento explícito ni de etiquetas think.
 
 ## Casos de uso
 
-- Estrategias de inversión cuantitativa: el modelo puede integrarse en pipelines de backtesting para generar señales de compra o venta basadas en retornos semanales previstos, aprovechando su capacidad para procesar series OHLCV y sentimiento.
-- Análisis de carteras: los gestores pueden utilizar las predicciones para rebalancear carteras de acciones indias, priorizando títulos con mayor retorno esperado.
-- Alertas de mercado: el modelo puede alimentar sistemas de alerta que notifiquen a inversores sobre movimientos semanales anómalos en las 198 acciones cubiertas.
-- Investigación académica: sirve como referencia para estudiar la aplicación de transformers a series financieras, comparando su rendimiento con modelos estadísticos clásicos.
-- Integración en plataformas de trading algorítmico: aunque no se documenta soporte para tool calling, el modelo puede ser invocado mediante la API de Python proporcionada en la model card para generar predicciones en tiempo real.
-- Evaluación de sentimiento de noticias: el canal de sentimiento incorporado permite estudiar el impacto de noticias en los retornos semanales, útil para análisis de mercado.
+- Investigación cuantitativa: servir como componente de un pipeline de generación de señales de retorno a cinco días para acciones indias, evaluando su capacidad predictiva frente a factores clásicos.
+- Backtesting de estrategias long-short: usar las predicciones semanales como ranking de activos para construir carteras de mercado neutral y medir el Sharpe ajustado por costes.
+- Filtro de selección de activos: descartar o priorizar acciones según el retorno esperado antes de aplicar otras reglas de entrada, reduciendo el universo operativo.
+- Comparación de arquitecturas: emplear el modelo como baseline PatchTST frente a alternativas como LSTM, TCN o modelos lineales en estudios de ablación sobre datos financieros.
+- Señal auxiliar en sistemas de gestión de riesgo: combinar la predicción de retorno con la volatilidad realizada para dimensionar posiciones o ajustar stops.
+- Docencia y experimentación: ilustrar cómo se aplica un transformer a datos tabulares de series temporales con una API de carga sencilla y un conjunto de métricas reproducible.
+- Integración en el ecosistema LearnFinance: alimentar módulos de análisis o dashboards que consuman los artefactos descargados vía brain_api.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas de entrenamiento y validación, sin comparación con otros modelos ni métricas como MMLU, HumanEval o GSM8K, que no son aplicables a este tipo de modelo de series temporales.
+| Metrica | Valor |
+|---|---|
+| Train loss | 0,003216 |
+| Validation loss | 0,002658 |
+| Baseline loss | 0,002661 |
+| RMSE retorno semanal (puntos porcentuales) | 5,1555 |
+| Mejor epoch | 2 |
+| Epoch de parada | 17 |
+
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que se trata de un modelo de regresión sobre series temporales y no de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card muestra un ejemplo de uso con una API de Python (`brain_api.storage.patchtst.huggingface`), lo que sugiere un flujo de descarga y carga local, pero no se mencionan frameworks como vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0.0 GB) sugiere un modelo muy pequeño que probablemente quepa en cualquier GPU consumer, pero no hay datos confirmados.
+- GPU recomendadas: no disponible; por la naturaleza del modelo (PatchTST sobre 203 símbolos y seis canales) es probable que una GPU consumer de gama media sea suficiente, aunque no se especifica.
+- ¿Cabe en GPU consumer? Probablemente sí, pero no confirmado.
+- Opciones de despliegue: la model card solo documenta el uso mediante la librería brain_api (clases de almacenamiento propias). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con otros modelos de series temporales (como N-BEATS, N-HiTS o Informer) en términos de parámetros, contexto o rendimiento. La falta de datos públicos sobre el modelo impide establecer comparaciones objetivas.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (PatchTST aplicado a retornos financieros del mercado indio) con parámetros, contexto, rendimiento y licencia documentados.
 
 ## Limitaciones y advertencias
 
-- La documentación es muy escasa: no se especifican parámetros, arquitectura detallada, licencia ni formato de pesos, lo que dificulta su reproducción y uso en producción.
-- El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que los pesos podrían no estar incluidos o que el modelo es extremadamente pequeño; se recomienda verificar la integridad de los artefactos.
-- Existe una inconsistencia entre el nombre del repositorio ("india") y el tag "region:us", lo que genera incertidumbre sobre el mercado al que está dirigido.
-- No se han publicado evaluaciones independientes ni benchmarks, por lo que el rendimiento real en datos fuera de la muestra es desconocido.
-- El modelo se entrena con datos históricos hasta 2026, pero no se indica si se han aplicado técnicas de regularización o validación temporal robusta, lo que podría llevar a sobreajuste.
-- La licencia no está disponible, por lo que no se puede garantizar el uso comercial o la redistribución.
+- Rendimiento muy ajustado: la pérdida de validación (0,002658) apenas mejora la línea base (0,002661), lo que sugiere una capacidad predictiva marginal y un riesgo alto de que la señal no sea económicamente explotable tras costes de transacción.
+- Sobreajuste probable: el mejor epoch es el 2 y el entrenamiento se detuvo en el 17, indicando convergencia temprana y posible degradación posterior.
+- RMSE semanal de 5,15 puntos porcentuales: un error elevado en relación con la magnitud típica de los retornos semanales, lo que limita su uso como señal única.
+- Sesgos conocidos: no documentados; al entrenarse sobre 203 acciones indias, el modelo puede estar sesgado hacia las características específicas de ese universo y periodo.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de predicciones espurias fuera de la distribución de entrenamiento.
+- Limitaciones de contexto e idioma: no aplica idioma; la ventana temporal de entrada no se especifica, lo que impide saber cuántos pasos históricos requiere.
+- Restricciones de licencia: la licencia no está declarada, por lo que no se puede asumir uso comercial sin consultar al autor.
+- Caveat para producción: la ausencia de pipeline, formato de pesos y documentación de despliegue limita su integración fuera del ecosistema brain_api; no se recomienda su uso en producción sin una validación independiente.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/hajirazin/learnfinance-models-patchtst-india
-- No se han encontrado otros enlaces (papers, blogs, repositorios de código) en la información proporcionada.
+- Hugging Face: https://huggingface.co/hajirazin/learnfinance-models-patchtst-india
+- Repositorio del autor: no disponible
+- Paper de PatchTST: no disponible en la información proporcionada
+- Blog o demo: no disponible

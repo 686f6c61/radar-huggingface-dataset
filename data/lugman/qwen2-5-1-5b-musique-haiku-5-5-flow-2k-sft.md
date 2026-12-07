@@ -2,86 +2,106 @@
 
 ## Resumen
 
-El modelo `lugman/Qwen2.5-1.5B-MuSiQue-Haiku-5.5-Flow-2K-SFT` es un ajuste fino (fine-tuning) del modelo base `unsloth/Qwen2.5-1.5B-Instruct`, publicado por el usuario lugman en Hugging Face. Se trata de un modelo de generación de texto de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) construido sobre la arquitectura Qwen2, la familia de transformers densos desarrollada por Alibaba. El ajuste se realizó utilizando las librerías Unsloth y TRL de Hugging Face, según indica la propia model card.
+Qwen2.5-1.5B-MuSiQue-Haiku-5.5-Flow-2K-SFT es un ajuste fino supervisado del modelo Qwen2.5-1.5B-Instruct, desarrollado por el usuario lugman. El modelo parte de la arquitectura transformer decoder-only de Qwen2.5, con 1.543.714.304 parametros totales, y ha sido entrenado especificamente sobre 2.000 preguntas multi-salto del dataset MuSiQue (2 y 3 saltos), con soluciones paso a paso generadas por Claude Haiku. Su proposito es mejorar el razonamiento multi-hop sobre contextos documentales, una tarea en la que los modelos pequenos suelen fallar por la necesidad de encadenar evidencia dispersa.
 
-El nombre del modelo sugiere una especialización en la generación de haikus (poemas japoneses de tres versos) y posiblemente en tareas de flujo creativo, aunque la model card no documenta explícitamente el dataset de entrenamiento ni los objetivos concretos del ajuste. El repositorio tiene un tamaño de 9,3 GB, lo que es considerable para un modelo de 1,5B parámetros y sugiere que contiene múltiples checkpoints o artefactos de entrenamiento además de los pesos finales.
+El modelo es relevante como ejemplo de especializacion de un LLM pequeno mediante SFT sobre un dataset sintetico de razonamiento, y resulta util para quienes investigan tecnicas de destilacion de cadenas de pensamiento desde modelos mayores hacia modelos de 1.500 millones de parametros. La licencia Apache 2.0 y el formato safetensors facilitan su integracion en pipelines existentes con transformers y text-generation-inference.
 
-La relevancia de este modelo es limitada: se trata de un experimento de ajuste fino de carácter personal, sin métricas publicadas, sin datos de evaluación y con cero descargas en el momento de la consulta. Resulta útil como ejemplo de flujo de trabajo con Unsloth, pero no como modelo listo para producción. La licencia Apache 2.0 permite uso comercial, aunque la ausencia de documentación sobre el dataset de ajuste introduce incertidumbre sobre su comportamiento real.
+No obstante, conviene subrayar que se trata de un experimento de investigacion con un unico idioma declarado (ingles) y sin datos de contexto extendido mas alla del nativo de Qwen2.5. El repositorio ocupa 9,3 GB, lo que sugiere la presencia de multiples checkpoints (ramas epoch-1 y epoch-2) ademas de los pesos finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precision original; no se listan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | ingles (segun la model card) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-1.5B-Instruct, no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar; compatible con cuantizacion posterior via GPTQ/AWQ/GGUF, no documentado por el autor) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Dataset de entrenamiento | lugman/MuSiQue-Haiku-5.5-Flow-2K (config `flow`) |
+| Tamano del repositorio | 9,3 GB |
+| Descargas | 146 |
+| Likes | 0 |
+| Fecha de creacion | 2026-12-03 |
+| Fecha de actualizacion | 2026-12-06 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen2, un transformer denso con atención causal estándar, normalización RMSNorm y activación SwiGLU, tal como se implementa en la familia Qwen2.5. El modelo base `unsloth/Qwen2.5-1.5B-Instruct` es una versión ya instruida (SFT + preferencias) del Qwen2.5-1.5B, optimizada por Unsloth para entrenamiento eficiente en memoria. Sobre esa base, lugman aplicó un ajuste fino supervisado (SFT) adicional.
+El modelo conserva la arquitectura del Qwen2.5-1.5B-Instruct: un transformer decoder-only denso con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). No se introduce ninguna modificacion arquitectonica respecto al modelo base; el cambio es exclusivamente de pesos mediante ajuste fino supervisado (SFT).
 
-La model card no especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en esta etapa. Solo se indica que el entrenamiento se realizó con Unsloth y TRL, lo que sugiere el uso de LoRA o QLoRA para reducir el coste computacional, aunque no se detalla la configuración (rango, alpha, learning rate, épocas). No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El nombre del modelo ("MuSiQue-Haiku-5.5-Flow-2K-SFT") apunta a un dataset de instrucciones de tipo MuSiQue (multi-hop question answering) combinado con generación de haikus y un flujo de 2K ejemplos, pero esto es una inferencia a partir del nombre y no un dato confirmado por el autor.
+El entrenamiento se realizo sobre 2.000 preguntas multi-salto del dataset MuSiQue (configuracion `flow`), con soluciones paso a paso redactadas por Claude Haiku 5.5 y utilizadas tal cual. Se empleo una semilla de entrenamiento fija (3407) y tres epocas, con ramas `epoch-1` y `epoch-2` que contienen los pesos tras la primera y segunda epoca respectivamente. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO posteriores al SFT. Tampoco se detalla la configuracion de hiperparametros (learning rate, batch size, scheduler) ni si se aplicaron tecnicas como LoRA o entrenamiento completo.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento multi-paso básico y respuesta a instrucciones, con posible especialización en tareas de tipo MuSiQue (preguntas multi-hop) según el nombre del modelo.
-- Generación creativa de haikus y texto poético breve, presumiblemente el foco del ajuste.
-- Soporte de tool calling y function calling: el modelo base Qwen2.5 lo soporta, pero no se confirma que el ajuste lo preserve.
-- Capacidades multilingües: limitadas al inglés según la model card, aunque el base Qwen2.5 soporta más idiomas.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento multi-hop sobre preguntas que requieren encadenar evidencia de 2 o 3 saltos, especialidad del ajuste fino.
+- Resolucion de problemas matematicos (MATH) con una precision del 32,0 % segun la model card.
+- Generacion de codigo (MBPP) con una tasa de aprobado del 33,9 %.
+- Seguimiento de instrucciones (IFEval) con una precision del 25,1 %.
+- Razonamiento cientifico basico (ARC-Challenge) con una precision del 66,0 %.
+- Soporte de tool calling / function calling: no disponible en la documentacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: parcialmente cubiertas por el entrenamiento en cadenas de solucion, pero sin soporte explicito de agentes.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Generación de haikus y poesía breve: el modelo parece ajustado específicamente para este tipo de texto creativo, por lo que podría usarse en aplicaciones de generación poética o experimentos literarios.
-- Prototipado de pipelines de ajuste fino: sirve como ejemplo reproducible de un flujo Unsloth + TRL sobre Qwen2.5-1.5B, útil para desarrolladores que quieran replicar el proceso.
-- Respuesta a preguntas multi-hop en inglés: si el ajuste con MuSiQue es efectivo, podría emplearse en tareas de QA que requieran combinar información de varias fuentes, aunque sin benchmarks no hay garantía.
-- Experimentos académicos de bajo coste: al ser un modelo de 1,5B parámetros, cabe en GPUs de consumo y permite iterar rápidamente en investigación.
-- Generación de texto creativo controlado: para aplicaciones que requieran textos cortos con estructura fija (como haikus), el ajuste podría ofrecer un estilo más consistente que el base.
-- Base para futuros ajustes: dado que parte de Qwen2.5-1.5B-Instruct y tiene licencia Apache 2.0, puede servir como punto de partida para otros fine-tunings en dominios específicos.
+- Investigacion en destilacion de razonamiento: el modelo sirve como caso de estudio para analizar como un LLM de 1.500 millones de parametros absorbe cadenas de pensamiento generadas por un modelo mayor (Claude Haiku) sobre un dataset controlado de 2.000 ejemplos.
+- Evaluacion de robustez multi-hop: util para reproducir y comparar resultados de F1 (45,9 %) y exact match (36,9 %) en MuSiQue frente a otros ajustes finos, gracias a la semilla fija y las ramas por epoca que permiten estudiar la evolucion del aprendizaje.
+- Prototipado de sistemas de question answering documental: el modelo puede integrarse en un pipeline RAG ligero donde el contexto recuperado exija encadenar varios fragmentos, aunque su ventana de contexto debe confirmarse antes de desplegar.
+- Generacion de explicaciones paso a paso: adecuado para tareas educativas o de asistencia donde se requiera una traza de razonamiento explicita, siempre con supervision humana por el riesgo de alucinacion.
+- Benchmarking de modelos pequenos en tareas de codigo y matematicas: sirve como linea base para comparar el impacto del SFT especializado frente al Qwen2.5-1.5B-Instruct original en MBPP y MATH.
+- Experimentacion academica con licencia permisiva: al ser Apache 2.0, puede modificarse y redistribuirse en entornos de investigacion sin restricciones comerciales, aunque con las cautelas propias de un modelo experimental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (media de tres ejecuciones de evaluacion, en porcentaje):
+
+| Benchmark | Metrica | Puntuacion |
+|---|---|---|
+| MuSiQue | F1 | 45,9 |
+| MuSiQue | Exact match | 36,9 |
+| MATH | Accuracy | 32,0 |
+| IFEval | Accuracy | 25,1 |
+| ARC-Challenge | Accuracy | 66,0 |
+| MBPP | Pass rate | 33,9 |
+
+No se proporcionan resultados del modelo base Qwen2.5-1.5B-Instruct en la misma configuracion de evaluacion, por lo que no es posible cuantificar la mejora atribuible al ajuste fino a partir de la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para los pesos (1,54B parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica, unos 4-6 GB para contextos moderados.
-- VRAM estimada en cuantización 4-bit (si se generara una variante GGUF/AWQ): alrededor de 1-1,5 GB para los pesos, más overhead; cabría en GPUs de 4 GB o incluso en CPU con llama.cpp.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090) puede ejecutar el modelo en FP16 sin problemas. Para despliegue en servidor, una A100 o H100 es sobredimensionada para este tamaño.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPUs con 6 GB o más de VRAM en FP16, y en GPUs de 4 GB si se cuantiza.
-- Opciones de despliegue: transformers (nativo), vLLM, TGI (text-generation-inference, etiquetado en el repo), llama.cpp/Ollama si se convierte a GGUF (no se proporcionan archivos GGUF en el repo).
-- Latencia y throughput estimados: no disponibles; para un modelo de 1,5B en una RTX 4090 se esperan decenas de tokens por segundo en FP16, pero no hay mediciones publicadas para este ajuste concreto.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 4 y 5 GB para contextos moderados.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 1,6 GB para pesos; en 4 bits, alrededor de 0,8-1 GB, aunque el autor no documenta versiones cuantizadas.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070) puede ejecutar el modelo en fp16 con comodidad; para despliegue en produccion con concurrencia se recomienda A100, H100 o L40S.
+- Cabe en GPU consumer: si, en tarjetas con al menos 6-8 GB de VRAM segun cuantizacion y longitud de contexto.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); compatible con vLLM y llama.cpp/Ollama previa conversion a GGUF, aunque el autor no publica artefactos en esos formatos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| lugman/Qwen2.5-1.5B-MuSiQue-Haiku-5.5-Flow-2K-SFT | 1,54B | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Ajuste fino personal sin benchmarks |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Hugging Face (muy popular) | Modelo base, con benchmarks publicados |
-| unsloth/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Hugging Face | Versión optimizada del base para entrenamiento |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 131.072 tokens | Llama 3.2 Community License | Hugging Face | Alternativa de tamaño similar, licencia más restrictiva |
+| Qwen2.5-1.5B-MuSiQue-Haiku-5.5-Flow-2K-SFT | 1.543.714.304 | no disponible | Apache 2.0 | SFT sobre MuSiQue multi-hop | Hugging Face (146 descargas) |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.543.714.304 | 32.768 tokens (segun documentacion oficial de Qwen, no verificada en esta ficha) | Apache 2.0 | Modelo base instructivo generalista | Hugging Face (ampliamente distribuido) |
+| Qwen2.5-1.5B (base) | 1.543.714.304 | 32.768 tokens (segun documentacion oficial de Qwen, no verificada en esta ficha) | Apache 2.0 | Modelo preentrenado sin instrucciones | Hugging Face |
+
+La comparativa se limita al ecosistema Qwen2.5-1.5B porque no se dispone de datos de benchmarks de modelos alternativos en la misma configuracion de evaluacion. Cualquier comparacion de rendimiento con otros ajustes finos de la misma categoria requeriria reejecutar las evaluaciones bajo condiciones identicas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay métricas que permitan evaluar si el ajuste mejora o degrada el rendimiento del modelo base.
-- Dataset de entrenamiento no documentado: se desconoce la composición, el tamaño y la calidad de los datos usados en el SFT, lo que impide evaluar sesgos y riesgos.
-- Riesgo de alucinación: como todo modelo de 1,5B parámetros, tiende a inventar información, especialmente en tareas de razonamiento complejo o QA multi-hop.
-- Limitación idiomática: la model card solo declara inglés; el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente.
-- Contexto no confirmado: aunque el base soporta 32K tokens, no se confirma que el ajuste preserve esa ventana; el nombre "2K" podría indicar un contexto de entrenamiento de 2.000 tokens.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un ajuste sobre Qwen2.5 (también Apache 2.0), no hay restricciones adicionales conocidas; aun así, la falta de documentación sobre el dataset de ajuste introduce incertidumbre legal si se usa en producción.
-- Modelo sin mantenimiento aparente: cero descargas y cero likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- No se proporcionan archivos cuantizados (GGUF, AWQ, GPTQ), lo que obliga a generarlos manualmente para despliegue eficiente.
+- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5-1.5B-Instruct y entrenarse sobre un dataset sintetico generado por Claude Haiku, puede heredar sesgos del modelo base y del generador de datos.
+- Riesgo de alucinacion: elevado en tareas multi-hop, ya que el modelo genera cadenas de razonamiento paso a paso y un solo salto incorrecto invalida la respuesta final; el F1 de 45,9 % en MuSiQue indica que mas de la mitad de la respuesta no coincide con la referencia.
+- Limitaciones de contexto: la longitud de contexto no se especifica en la model card; no debe asumirse el contexto nativo de Qwen2.5 sin verificacion empirica, especialmente tras el ajuste fino.
+- Limitaciones de idioma: el modelo solo declara soporte de ingles; su uso en castellano u otros idiomas no esta validado y probablemente degrade su rendimiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el dataset de entrenamiento (MuSiQue-Haiku-5.5-Flow-2K) y las condiciones de generacion con Claude Haiku deben revisarse por separado antes de un uso comercial.
+- Caveats para produccion: se trata de un experimento de investigacion con 0 likes y 146 descargas, sin validacion externa; el rendimiento en IFEval (25,1 %) y MBPP (33,9 %) es bajo para tareas de instrucciones y codigo, por lo que no se recomienda como modelo generalista en produccion.
+- El repositorio de 9,3 GB incluye multiples checkpoints (ramas epoch-1 y epoch-2), lo que puede confundir en el despliegue si no se selecciona explicitamente la rama principal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-MuSiQue-Haiku-5.5-Flow-2K-SFT
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
-- Repositorio TRL: https://github.com/huggingface/trl
-- Modelo Qwen2.5-1.5B-Instruct original: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-MuSiQue-Haiku-5.5-Flow-2K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/MuSiQue-Haiku-5.5-Flow-2K
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

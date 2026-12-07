@@ -2,68 +2,64 @@
 
 ## Resumen
 
-RetNet-0.5B es un modelo de lenguaje de 504.179.896 parametros desarrollado por el usuario Ayaka157 y publicado en Hugging Face bajo licencia MIT. Se trata de una implementacion desde cero de una Retentive Network (RetNet), una arquitectura de atencion lineal con mecanismo de retencion multi-escala en lugar de la atencion softmax clasica del transformer. El modelo esta entrenado sobre un corpus de conversacion en chino (`chat_pack_v13`) y esta pensado para mantener dialogo multi-turno y persona, no para tareas de conocimiento factual o razonamiento.
+RetNet-0.5B es un modelo de lenguaje de 504.179.896 parametros construido desde cero por el desarrollador independiente Ayaka157. Implementa una red retentiva (RetNet), una arquitectura de attention lineal con decaimiento multi-escala que busca ofrecer el paralelismo de entrenamiento de los transformers junto con la eficiencia de inferencia recurrente de los modelos de estado. El modelo se entrena exclusivamente sobre un corpus de chat en chino y esta pensado como experimento de investigacion sobre arquitecturas alternativas, no como un asistente de proposito general.
 
-El modelo tiene 20 capas, `d_model` de 1408, 22 cabezas, `ffn_dim` y `value_dim` de 2816, un vocabulario de 20.000 tokens y una ventana de contexto de 2048 tokens con chunk size de 128. Los pesos se distribuyen en float32 mediante safetensors y requieren `trust_remote_code=True` porque el modelo incluye codigo propio (`retnet_hf`) no integrado en la libreria transformers estandar.
+El modelo tiene 20 capas, dimension de modelo 1408, 22 cabezas y un vocabulario de 20.000 tokens, con una ventana de contexto de 2048 tokens procesada en chunks de 128. Los pesos se distribuyen en float32 (2,0 GB de repositorio) bajo licencia MIT, con etiquetas que declaran soporte de chino e ingles, aunque el entrenamiento efectivo se realizo sobre un corpus de conversacion en chino.
 
-Su relevancia es principalmente experimental: es un caso de entrenamiento completo de una arquitectura alternativa a la atencion cuadratica, con informe tecnico publico, curvas de validacion y un benchmark propio. Los resultados, sin embargo, son muy limitados (0,1037 de puntuacion total ponderada en `bench_v3`), y la propia model card reconoce fallos estructurales en el crecimiento de anchura durante el entrenamiento que dejan un 67,08% de los pesos a cero.
+Su relevancia es doble: por un lado, es una implementacion practica y reproducible de RetNet en Hugging Face con codigo personalizado (`retnet_hf`) y `trust_remote_code=True`; por otro, su model card documenta con inusual honestidad los fallos de entrenamiento y las metricas reales, con una puntuacion agregada de 0,1037 en su propio benchmark. Es un modelo para estudiar arquitecturas lineales, no para desplegar en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RetNet (retentive network) con atencion lineal y retencion multi-escala |
+| Arquitectura | RetNet (retentive network, attention lineal con decaimiento multi-escala) |
 | Parametros totales | 504.179.896 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 2048 tokens (chunk size 128) |
-| Tipos de cuantizacion | no disponible (solo float32 en safetensors; no se publican GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | chino (zh) e ingles (en); el entrenamiento es predominantemente en chino |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32; no se documentan versiones GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | chino (entrenamiento) e ingles (declarado en metadatos) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (dtype float32) |
+| Formato de pesos | safetensors (float32) |
 | Capas | 20 |
-| `d_model` | 1408 |
-| Cabezas | 22 |
-| `ffn_dim` / `value_dim` | 2816 / 2816 |
-| Vocabulario | 20.000 |
-| Normalizacion | layer norm con crecimiento que preserva funcion (`growth_old_dim` 768) |
-| Retencion | multi-escala, con puerta de decaimiento aprendible por cabeza (`use_gla`) |
-| Modo de inferencia | `parallel` en prefill, `recurrent` en decodificacion |
-| Tamano del repositorio | 2,0 GB |
-| Descargas / likes | 0 / 0 |
+| Dimension de modelo (d_model) | 1408 |
+| Cabezas de attention | 22 |
+| Dimension FFN / value | 2816 / 2816 |
+| Vocabulario | 20.000 tokens |
+| Normalizacion | function-preserving growth layer norm (growth_old_dim 768) |
+| Libreria | transformers (requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-RetNet sustituye la atencion softmax por un mecanismo de retencion que admite tres formulaciones equivalentes: paralela, recurrente y chunkwise. En este modelo la retencion es multi-escala con una puerta de decaimiento aprendible por cabeza (`use_gla`), lo que permite un coste lineal en la longitud de secuencia durante la decodificacion. La normalizacion usa una layer norm de crecimiento que preserva la funcion, con `growth_old_dim` fijado en 768, es decir, el modelo se entreno inicialmente con anchura menor y luego se ensancho. `config.json` fija `mode` en `parallel` para inferencia, mientras que `generate()` usa `parallel` en prefill y `recurrent` en decoding; las tres rutas son matematicamente equivalentes pero no bit a bit, con una diferencia absoluta maxima medida de 3,395.
+RetNet sustituye la attention cuadratica por un mecanismo de retencion con decaimiento por cabeza. En este modelo el decaimiento es multi-escala y aprendible por cabeza (`use_gla`), lo que permite tres modos de computo matematicamente equivalentes: paralelo (entrenamiento), recurrente (decodificacion token a token) y chunkwise (compromiso por bloques). El `config.json` fija `mode` en `parallel` para inferencia, mientras que `generate()` usa `parallel` en el prefill y `recurrent` en la decodificacion. La model card advierte que las tres rutas no son bit a bit identicas y que la mayor diferencia absoluta medida a esta escala es 3,395.
 
-El entrenamiento se hizo sobre `chat_pack_v13`, con 552.330.489 slots de tokens (269.561 filas de 2049, de los cuales 16.126.035 son padding), en tres tramos o "legs" de una epoca cada uno, cada uno reiniciando un coseno completo de 1,1e-4 a 1,1e-5 con 500 pasos de warmup, AdamW de 8 bits, weight decay 0,1 y semilla 1234. El primer tramo corrio en una RTX 3090 de 24 GB con batch 4 y 67.390 pasos (11,316 h) hasta una perdida de validacion de 2,1035; el segundo y el tercero en una RTX PRO 6000 de 96 GB con batch 16, 16.848 pasos cada uno, 2,790 h y 2,685 h respectivamente, con perdidas de 1,9865 y 1,9459. El tercer tramo es el publicado por ser el mejor por perdida de validacion. En total se procesaron 3,28496 tokens por parametro. No se menciona RLHF ni DPO; el ajuste es exclusivamente por modelado de lenguaje autorregresivo sobre corpus de chat.
+El entrenamiento se realizo en tres tramos (legs) de una epoca cada uno sobre el dataset `chat_pack_v13`, con 552.330.489 slots de tokens (269.561 filas de 2049, de los cuales 16.126.035 son padding). Cada tramo reinicia un cosine completo de 1,1e-4 a 1,1e-5 con 500 pasos de warmup, AdamW de 8 bits, weight decay 0,1 y semilla 1234. El primer tramo corrio en una RTX 3090 de 24 GB (batch 4, 67.390 pasos, 11,316 h, val loss 2,1035); el segundo y el tercero en una RTX PRO 6000 de 96 GB (batch 16, 16.848 pasos, 2,790 h y 2,685 h, val loss 1,9865 y 1,9459). En total se procesaron 3,28496 tokens por parametro. No se documenta RLHF ni DPO.
+
+La model card revela un defecto estructural relevante: 78 de las 82 matrices afines del mecanismo de crecimiento de anchura son exactamente cero, y el 67,08 % de todos los elementos de peso son cero. Los canales anadidos durante el crecimiento de anchura nunca se activaron porque `gamma_new` se inicializo a cero, lo que corta el gradiente hacia las entradas nuevas. Ademas, las cabezas 16 a 21 presentan valores de `msr.gamma` de 0,5430, compatibles con weight decay desacoplado de AdamW sobre el schedule integrado y no con aprendizaje real: esas cabezas nunca recibieron gradiente.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino: mantiene turnos, persona y contexto multi-turno.
-- Manejo de contexto de hasta 2048 tokens, suficiente para conversaciones de varios intercambios.
-- Capacidad bilingue limitada (chino e ingles), con rendimiento muy bajo en la categoria `bilingual` del benchmark (0,0222).
-- Capacidad de roleplay (0,2000 en `bench_v3`) y consistencia de persona (0,1429).
-- Robustez ante entradas degradadas limitada (0,1000).
-- Respuestas a preguntas muy debiles (0,1000 en QA).
-- No soporta tool calling ni function calling: no hay plantilla ni entrenamiento especifico documentado.
-- No soporta agentes ni razonamiento multi-paso: la puntuacion en `structured` es 0,0000.
-- No tiene capacidades de codigo (0,0000), matematicas (0,0000) ni salida estructurada (0,0000).
-- No es multimodal: sin vision ni audio.
-- No tiene modo de pensamiento explicito; de hecho presenta "think-leakage" del 59,61%, es decir, filtra contenido de razonamiento interno en la respuesta.
+- Generacion de texto conversacional en chino: mantiene el hilo de una conversacion y sostiene una persona o rol.
+- Manejo de contexto multi-turno dentro de la ventana de 2048 tokens.
+- Generacion de texto fluido y gramaticalmente coherente en chino, segun la verificacion del autor.
+- No soporta de forma fiable recuperacion de hechos, aritmetica, salida estructurada ni generacion de codigo (puntuaciones de 0,0000 en las categorias Coding, Math, Structured y Continuation del benchmark propio).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad de vision ni audio.
+- No se documenta modo de razonamiento explicito; la model card menciona fugas de etiquetas think (59,61 % de los items), lo que sugiere que el corpus de entrenamiento contenia ese tipo de marcado.
 
 ## Casos de uso
 
-- Experimentacion academica con arquitecturas de atencion lineal: permite reproducir y estudiar el comportamiento de una RetNet a escala 0,5B sobre hardware de consumo, con informe tecnico y registro de entrenamiento publicos.
-- Prototipado de chatbots conversacionales en chino: el modelo mantiene persona y contexto multi-turno, por lo que sirve para validar flujos de dialogo antes de migrar a un modelo mayor.
-- Investigacion sobre crecimiento de anchura en entrenamiento: el caso documenta un fallo concreto (78 de 82 tensores afines de crecimiento a cero) que resulta util como referencia negativa para disenar esquemas de inicializacion.
-- Pruebas de equivalencia entre los modos paralelo, recurrente y chunkwise: util para validar implementaciones propias de RetNet comparando salidas entre formulaciones.
-- Generacion de texto creativo o de continuacion en chino sin requisitos de exactitud: la categoria `continuation` da 0,0000, asi que solo es viable con supervision humana y expectativas bajas.
-- Docencia y divulgacion: por su tamano (2 GB en float32) y su licencia MIT, es adecuado como ejemplo ejecutable en un curso sobre arquitecturas alternativas al transformer.
-- Base para fine-tuning ligero en dominios cerrados de conversacion en chino, siempre que se acepte la debilidad de partida del modelo en factualidad y estructura.
+- Investigacion sobre arquitecturas lineales: el modelo sirve como referencia reproducible para estudiar el comportamiento de RetNet a escala 0,5B, comparar los modos paralelo, recurrente y chunkwise, y medir la equivalencia numerica entre rutas de computo.
+- Experimentos de decodificacion eficiente: la ruta recurrente permite evaluar el coste de inferencia de un modelo lineal frente a un transformer de tamano comparable en tareas de generacion larga.
+- Generacion de dialogos sinteticos en chino: puede producir respuestas conversacionales de estilo coloquial para aumentar corpus de chat, siempre con revision humana por su baja fiabilidad factual.
+- Prototipado de personajes y roleplay: el modelo mantiene una persona a lo largo de varios turnos, lo que permite construir demos de chat con personajes dentro de la ventana de 2048 tokens.
+- Docencia y divulgacion: su model card detallada y sus fallos documentados lo convierten en un caso de estudio util para explicar inicializacion de pesos, crecimiento de anchura y weight decay en cursos de entrenamiento de LLM.
+- Pruebas de integracion de codigo personalizado: sirve para validar flujos de `trust_remote_code=True`, carga de safetensors y empaquetado de arquitecturas no estandar en transformers.
+- No se recomienda para atencion al cliente, generacion de codigo en produccion, extraccion de datos estructurados ni tareas aritmeticas, dado que sus puntuaciones en esas categorias son nulas o cercanas a cero.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados provienen de `bench_v3` del propio autor: 1.020 items, 15 categorias y una sola semilla.
+Resultados del benchmark propio `bench_v3` (1.020 items, 15 categorias, una sola semilla):
 
 | Categoria | n | Puntuacion |
 |---|---|---|
@@ -77,58 +73,50 @@ Los datos publicados provienen de `bench_v3` del propio autor: 1.020 items, 15 c
 | Bilingual | 45 | 0,0222 |
 | Instruction following | 80 | 0,0125 |
 | Language | 90 | 0,0111 |
+| Structured | 60 | 0,0000 |
 | Coding | 25 | 0,0000 |
 | Math | 25 | 0,0000 |
-| Structured | 60 | 0,0000 |
 | Continuation | 60 | 0,0000 |
 | Long context | 50 | 0,0000 |
-| **Total ponderado** | 1.020 | **0,1037** (IC 95%: 0,032-0,130) |
 
-Metricas adicionales declaradas: think-leakage 59,61% y truncacion 72,94%. El presupuesto de items es de 16 a 160 tokens nuevos, mientras que la respuesta mediana de entrenamiento ronda los 570 tokens, de ahi que el 72,94% de los items toquen el techo. Entre los 276 items no truncados, la tasa de fuga es 0,00 y la puntuacion sube a 0,15217. El autor advierte que, con una sola semilla, los numeros por categoria no tienen potencia estadistica.
+Total ponderado: 0,1037 (IC 95 %: 0,032-0,130). Fuga de etiquetas think: 59,61 %. Truncamiento: 72,94 % de los items alcanzaron el limite de tokens nuevos (presupuesto de 16 a 160 tokens frente a una respuesta mediana de entrenamiento de unos 570 tokens). Entre los 276 items no truncados, la tasa de fuga es 0,00 y la puntuacion sube a 0,15217. El autor advierte que con una sola semilla los numeros por categoria carecen de potencia estadistica.
 
-Comparativa con MMLU, HumanEval, GSM8K u otros benchmarks estandar: no disponible. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en float32: aproximadamente 2,02 GB (504.179.896 parametros x 4 bytes), coherente con el tamano de repositorio de 2,0 GB.
-- VRAM estimada para inferencia: alrededor de 2,5-3 GB contando pesos, cache KV y activaciones con contexto de 2048 tokens en float32.
-- GPU valida en hardware de consumo: cabe sin problema en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares; tambien en GPUs con 4-6 GB si se reduce el contexto.
-- GPU usadas en entrenamiento: RTX 3090 de 24 GB (primer tramo) y RTX PRO 6000 de 96 GB (segundo y tercer tramo).
-- Es posible ejecutarlo en CPU, dado el tamano, aunque no se documentan velocidades.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la via soportada oficialmente. No hay pesos GGUF, por lo que llama.cpp y Ollama no son aplicables sin conversion previa. vLLM y TGI no estan validados con este codigo personalizado (`retnet_hf`).
-- Latencia y throughput de inferencia: no disponible. Los unicos tiempos publicados son de entrenamiento (2,685 h para 16.848 pasos en el tercer tramo).
-- Nota practica: el uso de `recurrent` en decoding da coste lineal por token en teoria, pero no hay mediciones publicadas que lo confirmen en este checkpoint.
+- VRAM estimada para inferencia en float32: aproximadamente 2,0 GB solo para pesos, mas activaciones y cache; en la practica, entre 3 y 4 GB con un batch pequeno.
+- El modelo se entreno en una RTX 3090 de 24 GB (batch 4) y en una RTX PRO 6000 de 96 GB (batch 16), lo que indica que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090); tambien funciona en CPU para pruebas, aunque con mayor latencia.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 8 GB o mas.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF o cuantizados limita estas alternativas.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El modo recurrente de RetNet deberia ofrecer decodificacion con coste constante por token, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| RetNet-0.5B (Ayaka157) | 504.179.896 | 2048 | RetNet con retencion multi-escala | MIT | bench_v3 0,1037 (benchmark propio) |
-| Qwen2.5-0.5B | ~0,5B | no disponible en la informacion proporcionada | transformer denso | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
-| SmolLM2-360M | ~0,36B | no disponible en la informacion proporcionada | transformer denso | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
+| RetNet-0.5B | 504 M | 2048 | RetNet (attention lineal) | MIT | 0,1037 en bench_v3 propio |
+| Qwen2.5-0.5B | 494 M | 32.768 | Transformer denso | Apache 2.0 | Benchmarks estandar publicados por el autor |
+| SmolLM2-360M | 362 M | 8192 | Transformer denso | Apache 2.0 | Benchmarks estandar publicados por el autor |
 
-No hay datos de benchmarks comparables en la informacion proporcionada, y el unico benchmark de RetNet-0.5B es interno (`bench_v3`), por lo que cualquier comparacion numerica con otros modelos careceria de base. La comparacion relevante es cualitativa: frente a modelos densos de tamano similar, RetNet-0.5B ofrece una arquitectura de atencion lineal con coste subcuadratico, pero rinde muy por debajo en tareas de codigo, matematicas, instrucciones y conocimiento factual.
+La comparacion directa no es posible con datos homogeneos: RetNet-0.5B solo reporta su benchmark interno, sin resultados en MMLU, HumanEval ni GSM8K, mientras que los transformers densos de tamano similar publican evaluaciones estandar. En terminos de arquitectura, RetNet-0.5B es el unico de los tres con attention lineal y modo recurrente, pero su calidad medida en tareas objetivas es muy inferior a la de los modelos densos de su categoria.
 
 ## Limitaciones y advertencias
 
-- Rendimiento global muy bajo: 0,1037 de puntuacion ponderada en `bench_v3`, con 0,0000 en codigo, matematicas, salida estructurada, continuacion y contexto largo.
-- Alto riesgo de alucinacion: la propia model card indica que no hace recuperacion factual y que produce "texto fluido pero poco fiable".
-- Fuga de razonamiento (think-leakage) del 59,61%: parte de la respuesta puede contener contenido interno no destinado al usuario.
-- Truncacion del 72,94% en evaluacion por presupuesto de tokens, lo que invalida buena parte de las puntuaciones por categoria.
-- Problema estructural en los pesos: 78 de los 82 tensores afines de crecimiento son exactamente cero y el 67,08% de todos los elementos de peso son cero. Los canales anadidos durante el crecimiento de anchura nunca se activaron porque `gamma_new` se inicializo a cero, cortando el gradiente; inicializarlo a 1,0 habria sido igualmente preservador de funcion y podria haberlos desbloqueado, pero no se probo.
-- Las cabezas 16 a 21 tienen valores de `msr.gamma` de 0,5430, que coincide con el efecto del weight decay desacoplado de AdamW sobre el schedule de learning rate, no con aprendizaje real: esas cabezas nunca recibieron gradiente.
-- Sesgos: al entrenarse sobre corpus de chat en chino (`r1_110k_sft`, `i_wonder_why`, `better_ruozhiba` y una base mixta anterior), hereda los sesgos de esas fuentes; no se documenta ninguna evaluacion de sesgo.
-- Limitacion idiomatica: el modelo es funcionalmente chino; la puntuacion bilingue es 0,0222, por lo que no es fiable en ingles ni, presumiblemente, en castellano.
-- Limitacion de contexto: 2048 tokens con chunk size 128; en entrenamiento el modo chunkwise exige longitudes multiplo de 128 y falla con prompts cortos, motivo por el que se cambio a `parallel`.
-- Restricciones de licencia: los pesos son MIT y permiten uso comercial, pero los datos de entrenamiento provienen de corpus publicos de terceros cuya licencia debe verificarse antes de cualquier reutilizacion.
-- Reproducibilidad: el tokenizer, el dataset `chat_pack_v13` y los registros de entrenamiento no se distribuyen, por lo que no es posible reproducir el entrenamiento a partir de lo publicado.
-- Riesgo operativo: requiere `trust_remote_code=True`, lo que implica ejecutar codigo Python del autor; en produccion conviene auditar ese codigo antes de desplegarlo.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa independiente.
+- Calidad general baja: puntuacion agregada de 0,1037 en su propio benchmark, con cero en codigo, matematicas, salida estructurada, continuacion y contexto largo.
+- Defecto de entrenamiento documentado: el 67,08 % de los pesos son cero y 78 de las 82 matrices afines del crecimiento de anchura nunca se activaron; las cabezas 16 a 21 no recibieron gradiente.
+- Riesgo alto de alucinacion: el autor lo describe como "texto fluido pero poco fiable" y descarta la recuperacion factual.
+- Ventana de contexto corta (2048 tokens) para los estandares actuales, con chunks de 128 que pueden degradar el rendimiento en prompts largos.
+- Sesgos conocidos: no se documentan evaluaciones de sesgo; el corpus es un conjunto de chat en chino de origen publico (`r1_110k_sft`, `i_wonder_why`, `better_ruozhiba` y una base mixta anterior) cuyas caracteristicas no se detallan.
+- Fuga de etiquetas think en el 59,61 % de los items del benchmark, lo que puede contaminar las respuestas en produccion.
+- Truncamiento del 72,94 % de los items evaluados, lo que indica que el modelo tiende a generar respuestas mas largas que el presupuesto de evaluacion.
+- Restricciones de licencia: MIT permite uso comercial, pero el autor advierte de que los datos de entrenamiento provienen de corpus publicos y recomienda verificar las condiciones de esas fuentes antes de reutilizar el modelo.
+- No se distribuyen el tokenizer, el dataset `chat_pack_v13` ni los logs de entrenamiento, lo que limita la reproducibilidad completa.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del repositorio; conviene auditar `retnet_hf` antes de desplegarlo.
+- Las tres rutas de computo (paralela, recurrente, chunkwise) no son bit a bit identicas; la diferencia absoluta maxima medida es 3,395, lo que puede afectar a la reproducibilidad de resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ayaka157/RetNet-0.5B
-- Repositorio con codigo, benchmark e informe tecnico: https://github.com/Ayaka157/RetNet
-- Paper de RetNet (referencia de la arquitectura): no disponible en la informacion proporcionada
-- Demo o Space: no disponible en la informacion proporcionada
-- Los resultados de busqueda web devueltos no contienen informacion relevante sobre el modelo (corresponden a paginas de Google Maps) y se descartan.
+- Repositorio de codigo, benchmark e informe tecnico: https://github.com/Ayaka157/RetNet

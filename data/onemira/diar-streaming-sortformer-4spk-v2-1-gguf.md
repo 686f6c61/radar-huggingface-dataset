@@ -2,58 +2,48 @@
 
 ## Resumen
 
-`onemira/diar-streaming-sortformer-4spk-v2.1-gguf` es una distribucion en formato GGUF del modelo NVIDIA Streaming Sortformer 4-speaker v2.1, un sistema de diarizacion de hablantes (speaker diarization) en tiempo real capaz de distinguir hasta cuatro hablantes simultaneos. El artefacto lo publica OneMira como parte de su pipeline de producto (grabadora de voz C1 y aplicacion de escritorio) y se ejecuta localmente mediante el runtime `NeMo-Speech.cpp` en formato GGUF. No introduce cambios en los pesos ni en la cuantizacion respecto al modelo original: es una congelacion de bytes del GGUF ya convertido localmente por el autor.
+Sortformer v2.1 Q8_0 es una distribucion en formato GGUF del modelo NVIDIA Streaming Sortformer 4-speaker v2.1, un sistema de diarizacion de hablantes (speaker diarization) en streaming disenado para identificar hasta cuatro hablantes simultaneos en tiempo real. El artefacto lo publica onemira, que lo utiliza como componente de su pipeline de atribucion automatica de hablantes en su ecosistema de grabadoras de voz con procesamiento local.
 
-El modelo base es propiedad de NVIDIA y se distribuye bajo la NVIDIA Open Model License. La conversion a GGUF la realizo OneMira de forma local y no conservo el comando de conversion original, por lo que el repositorio no reclama reproducibilidad ni igualdad byte a byte con otros GGUF del indice upstream. Esto es relevante para quien necesite auditar la procedencia del artefacto: el autor incluye un fichero `SOURCE.json` con la procedencia explicita y un `UPSTREAM_MODEL_CARD.md` con la atribucion.
+El modelo no es una creacion original de onemira: se trata de una conversion local a GGUF del modelo upstream de NVIDIA, congelada y distribuida como bytes inmutables. Segun la model card, la conversion se realizo antes de la publicacion y no se conservo el comando exacto, por lo que el repositorio no reclama una receta de conversion reproducible ni igualdad byte a byte con otros GGUF del indice upstream del runtime.
 
-Con 122.862.212 parametros y un fichero de 147.076.352 bytes (~147 MB) en cuantizacion Q8_0, el modelo esta pensado para inferencia en dispositivo (on-device), sin subida obligatoria a la nube. Su relevancia actual radica en que cubre una tarea de audio (diarizacion streaming de 4 hablantes) con un artefacto pequeno y desplegable en local, algo poco comun en el ecosistema GGUF, dominado por LLMs.
+Con 122.862.212 parametros (unos 123 millones) y un tamano de repositorio de 0,1 GB, es un modelo compacto orientado a inferencia en dispositivo (on-device) mediante el runtime NeMo-Speech.cpp. Su relevancia radica en que permite diarizacion offline sin subida a la nube, lo que encaja en escenarios de privacidad y en dispositivos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sortformer (diarizacion de hablantes en streaming); detalles internos de capas no disponibles |
+| Arquitectura | Sortformer (streaming speaker diarization); detalles internos no disponibles |
 | Parametros totales | 122.862.212 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unico fichero publicado) |
-| Idiomas soportados | no disponibles en la informacion del modelo; el producto OneMira declara 99 idiomas para su pipeline de Speaker ID |
-| Licencia | NVIDIA Open Model License (`nvidia-open-model-license`) |
+| Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
+| Idiomas soportados | no disponible en la informacion del modelo (la model card menciona 99 idiomas para el producto OneMira, no para el modelo) |
+| Licencia | nvidia-open-model-license (etiquetada como "other" en Hugging Face) |
 | Formato de pesos | GGUF (`sortformer.gguf`, 147.076.352 bytes) |
-| SHA-256 del fichero | `ce0b583e90957f1d753f69ab20bc8ab064653c2838c06b92381cd1c8bc319e97` |
-| Revision upstream de referencia | `cd03eee90fbec18297ac31b8c21546e596b7f71c` |
-| Runtime de inferencia | NeMo-Speech.cpp (GGUF) |
-| Tamano del repo | 0,1 GB |
-| Descargas | 494 |
-| Fecha de creacion | 2026-10-09 |
-| Ultima actualizacion | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NVIDIA Streaming Sortformer 4-speaker v2.1, un sistema de diarizacion orientado a streaming en tiempo real. La familia Sortformer esta disenada para asignar etiquetas de hablante a tramas de audio a medida que llegan, con un limite de cuatro hablantes simultaneos. La informacion proporcionada no detalla el numero de capas, la dimension oculta, la composicion del dataset de entrenamiento ni si hubo etapas de RLHF o ajuste fino supervisado; esos datos deben consultarse en la model card upstream de NVIDIA.
+La informacion disponible no detalla la arquitectura interna del modelo upstream mas alla de su denominacion como Sortformer, una familia orientada a diarizacion de hablantes en streaming. El artefacto distribuido es una conversion a GGUF Q8_0 del modelo `nvidia/diar_streaming_sortformer_4spk-v2.1`, referenciado en la revision upstream `cd03eee90fbec18297ac31b8c21546e596b7f71c`. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovacion relevante en este artefacto no es arquitectonica sino de empaquetado y despliegue: la conversion a GGUF permite ejecutar el modelo con `NeMo-Speech.cpp` en local, sin dependencia de la pila NeMo completa ni de GPU en la nube. El autor advierte explicitamente que no conservo el comando de conversion, de modo que no se garantiza reproducibilidad ni equivalencia byte a byte con otros GGUF de la misma familia. El fichero incluye `SOURCE.json` con la procedencia y `LICENSE.html` con los terminos upstream.
+La innovacion principal del artefacto no reside en el entrenamiento, sino en el empaquetado: la conversion a GGUF permite ejecutar el modelo mediante NeMo-Speech.cpp en local, sin dependencia de la nube. La model card es explicita en que no se introduce ningun cambio de pesos ni de cuantizacion respecto al modelo convertido; el repositorio solo congela y distribuye los bytes existentes. El SHA-256 del archivo es `ce0b583e90957f1d753f69ab20bc8ab064653c2838c06b92381cd1c8bc319e97`.
 
 ## Capacidades
 
-- Diarizacion de hablantes en streaming en tiempo real, con hasta cuatro hablantes simultaneos.
-- Asignacion automatica de etiquetas de hablante (Speaker ID) a tramas de audio entrantes.
+- Diarizacion de hablantes en streaming en tiempo real, con soporte de hasta cuatro hablantes simultaneos.
+- Atribucion automatica de hablantes (Speaker ID) en flujos de audio continuos.
 - Ejecucion local en dispositivo tras la descarga inicial del modelo, sin subida obligatoria a la nube.
-- Integracion como etapa de pipeline previa a transcripcion y atribucion de hablante en la app OneMira Desktop y la grabadora C1.
-- No es un modelo generativo de texto: no soporta generacion, razonamiento, codigo ni matematicas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles en la informacion del modelo; el producto que lo integra declara 99 idiomas para el pipeline completo de Speaker ID.
+- Funcionamiento offline, sin limite recurrente de minutos segun la model card.
+- Integracion como etapa de pipeline dentro de NeMo-Speech.cpp (GGUF).
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni razonamiento multi-paso; el modelo es especifico de diarizacion.
 
 ## Casos de uso
 
-- Transcripcion de reuniones con atribucion de hablante: el modelo etiqueta en streaming hasta cuatro participantes y alimenta la transcripcion con identificacion de quien habla, sin enviar audio a la nube.
-- Entrevistas y podcasts: separacion automatica de entrevistador y entrevistado en grabaciones locales, con retencion del WAV estereo original por parte del usuario.
-- Grabacion de voz en dispositivo: la grabadora OneMira C1 usa el modelo para el Speaker ID automatico en escenarios de una pulsacion, sin telefono ni portatil.
-- Notas de llamadas y reuniones con resumen local: la diarizacion alimenta el pipeline de resumen y extraccion de acciones de la app de escritorio, manteniendo el contexto en local.
-- Investigacion en diarizacion: el GGUF permite experimentar con un Sortformer de 4 hablantes en hardware modesto mediante `NeMo-Speech.cpp`, sin montar la pila NeMo.
-- Prototipos de privacidad por diseno: aplicaciones que requieren procesamiento de audio sin salida a la nube pueden integrar este artefacto como etapa de identificacion de hablantes.
-- Analisis de reuniones con multiples participantes: separacion de hasta cuatro voces para generar actas con atribucion de intervenciones, apoyandose en el contexto de reunion grabada.
+- Transcripcion de reuniones con separacion de interlocutores: el modelo identifica hasta cuatro voces en una reunion y permite atribuir cada segmento transcrito a su hablante, ejecutandose localmente para evitar enviar audio a la nube.
+- Entrevistas y periodismo: diarizacion en tiempo real de conversaciones entre entrevistador y entrevistado, con conservacion del audio original en el dispositivo.
+- Grabacion de voz en hardware dedicado: integracion en grabadoras portatiles (como el dispositivo C1 de OneMira) para etiquetar hablantes sin conectividad.
+- Apuntes y actas automaticas: alimentar pipelines de resumen que necesitan saber quien dijo que, con procesamiento posterior en un LLM local.
+- Atencion al cliente y call centers con requisitos de privacidad: separacion de voces en llamadas sin subida de audio a servicios externos.
+- Investigacion en procesamiento de habla: banco de pruebas para evaluar diarizacion en streaming con un modelo compacto de unos 123 millones de parametros y cuantizacion Q8_0.
 
 ## Benchmarks y rendimiento
 
@@ -61,45 +51,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion del modelo; el fichero Q8_0 ocupa ~147 MB, por lo que el peso en memoria es reducido.
-- GPU recomendadas: no disponibles. El modelo esta pensado para ejecucion on-device; la model card no especifica GPU concretas (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el tamano del fichero sugiere que es viable en hardware de consumo, pero no se aporta evidencia.
-- Opciones de despliegue: `NeMo-Speech.cpp` (runtime GGUF citado por el autor). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput: no disponibles. El modelo esta disenado para streaming en tiempo real, pero no se publican cifras de latencia ni de factor de tiempo real.
+- VRAM estimada: no disponible de forma explicita; con unos 123 millones de parametros y un archivo de 147 MB en Q8_0, la huella de pesos es de aproximadamente 0,15 GB, a la que hay que sumar el estado del runtime y los buffers de audio.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido del modelo, aunque no se confirma en la documentacion.
+- Opciones de despliegue: NeMo-Speech.cpp (runtime indicado en la model card para GGUF).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| onemira/diar-streaming-sortformer-4spk-v2.1-gguf | 122.862.212 | no disponible | Diarizacion streaming 4 hablantes | NVIDIA Open Model License | GGUF en HF, runtime NeMo-Speech.cpp |
-| nvidia/diar_streaming_sortformer_4spk-v2.1 | no disponible en esta ficha | no disponible | Diarizacion streaming 4 hablantes | NVIDIA Open Model License | Pesos originales en HF (modelo base) |
-| Alternativas de diarizacion de la competencia | no disponible | no disponible | Diarizacion | no disponible | no disponible |
+| onemira/diar-streaming-sortformer-4spk-v2.1-gguf | 122.862.212 | no disponible | GGUF (Q8_0) | nvidia-open-model-license | Hugging Face |
+| nvidia/diar_streaming_sortformer_4spk-v2.1 | no disponible | no disponible | pesos originales (no disponible) | nvidia-open-model-license | Hugging Face (upstream) |
 
-La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos comparables, por lo que la comparativa cuantitativa no esta disponible.
+No se dispone de informacion sobre otros modelos comparables de diarizacion en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto no es reproducible: el autor no conservo el comando de conversion y no garantiza igualdad byte a byte con otros GGUF de la familia.
-- Licencia NVIDIA Open Model License: revisar los terminos antes de uso comercial; el repositorio incluye `LICENSE.html` con las condiciones upstream.
-- Limite estricto de cuatro hablantes simultaneos; escenarios con mas voces requieren otra solucion.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling.
-- Idiomas soportados no documentados en la informacion del modelo; los 99 idiomas citados corresponden al producto OneMira, no al artefacto.
-- Riesgo de confusion de hablantes en audio con solapamientos, ruido o voces similares: no se documentan tasas de error en la informacion disponible.
-- La model card incluye contenido promocional del producto OneMira (resenas, enlaces de tienda); no debe tratarse como evidencia tecnica.
-- No se documentan sesgos especificos del modelo en la informacion disponible.
+- El modelo esta limitado a un maximo de cuatro hablantes simultaneos; escenarios con mas voces quedan fuera de su alcance declarado.
+- No se documentan sesgos especificos, pero al ser un modelo de audio pueden existir sesgos derivados de los datos de entrenamiento upstream, no detallados.
+- Riesgo de confusion entre hablantes con voces similares o en condiciones acusticas adversas; no se aportan tasas de error.
+- La model card no garantiza una receta de conversion reproducible ni igualdad byte a byte con otros GGUF del indice upstream del runtime.
+- La licencia es la NVIDIA Open Model License, con terminos propios que deben revisarse antes de uso comercial; no es una licencia permisiva generica.
+- El modelo no genera texto ni realiza tareas de razonamiento: es exclusivamente un componente de diarizacion.
+- El repositorio tiene 0 likes y 805 descargas, lo que sugiere una validacion comunitaria limitada.
+- La informacion sobre idiomas y contexto no esta disponible para el modelo, a pesar de que la model card del producto mencione 99 idiomas para el ecosistema OneMira.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/onemira/diar-streaming-sortformer-4spk-v2.1-gguf
-- Modelo base upstream: https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2.1
-- Licencia (copia en el repo): https://huggingface.co/onemira/diar-streaming-sortformer-4spk-v2.1-gguf/blob/main/LICENSE.html
+- Modelo upstream: https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2.1
+- Licencia: https://huggingface.co/onemira/diar-streaming-sortformer-4spk-v2.1-gguf/blob/main/LICENSE.html
 - Producto OneMira C1: https://onemira.com/products/c1
 - OneMira C1 en Amazon US: https://www.amazon.com/dp/B0HM6YDLJ4
-- Comparativa de grabadoras de voz IA: https://onemira.com/compare
-- Guia de grabadora sin suscripcion: https://onemira.com/ai-voice-recorder-without-subscription
-- Dataset TCO de grabadoras de voz IA: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026
-- OKF Wiki MCP Server (GitHub): https://github.com/onemira-space/okf-wiki-mcp
-- Registro MCP oficial: https://registry.modelcontextprotocol.io/v0.1/servers?search=okf-wiki-mcp
-- Validador OKF Markdown (npm): https://www.npmjs.com/package/okf-markdown
+- Comparativas OneMira: https://onemira.com/compare
+- Guia de grabadoras sin suscripcion: https://onemira.com/ai-voice-recorder-without-subscription
+- Dataset TCO de OneMira: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026
+- OKF Wiki MCP Server: https://github.com/onemira-space/okf-wiki-mcp
+- Registro MCP: https://registry.modelcontextprotocol.io/v0.1/servers?search=okf-wiki-mcp
+- Validador OKF Markdown: https://www.npmjs.com/package/okf-markdown
 - MCP Server Card: https://onemira.com/.well-known/mcp/server-card.json
-- Plantillas de actas de reunion: https://onemira.com/meeting-minutes-templates
+- Plantillas de actas: https://onemira.com/meeting-minutes-templates

@@ -2,113 +2,91 @@
 
 ## Resumen
 
-Sumi-ja-pii-nemotron-ft es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en textos en japonés. Lo publica el usuario baneido en Hugging Face y se construye mediante un ajuste fino del modelo NagaYu/sumi-ja-pii sobre el conjunto de datos nvidia/Nemotron-PII-Japan. Su objetivo es resolver un problema concreto de los detectores de PII en japonés: la dificultad de identificar nombres propios que aparecen sin etiqueta explícita (como "氏名:") ni honorífico (como "様" o "さん").
+Sumi-ja-pii-nemotron-ft es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en textos en japonés. Lo desarrolla el usuario baneido como un fine-tuning de Sumi-ja-pii, el modelo base de NagaYu, y está pensado para cubrir una debilidad concreta del original: los nombres de persona que aparecen sin ninguna etiqueta, tratamiento honorífico ni encabezado que los contextualice, como ocurre en líneas de log, literales de cadena en código o ficheros CSV sin cabecera.
 
-El modelo mantiene la misma arquitectura y formato de entrada/salida que su modelo base, por lo que funciona como reemplazo directo (drop-in replacement) en pipelines existentes. Detecta diez categorías de PII (nombre, dirección, teléfono, correo electrónico, fecha de nacimiento, cuenta bancaria, tarjeta de crédito, MyNumber, número de socio y código postal) y emite etiquetas en formato BIO con 21 clases.
+El modelo tiene 132 millones de parámetros (0,13B) y emplea la arquitectura ModernBERT adaptada a clasificación de tokens, con una cabeza de 21 clases BIO sobre 10 tipos de PII: nombre, dirección, teléfono, correo electrónico, fecha de nacimiento, cuenta bancaria, tarjeta de crédito, My Number, número de socio y código postal. Se distribuye bajo licencia Apache 2.0, con pesos en safetensors y una versión ONNX cuantizada a int8 pensada para ejecución en CPU sin PyTorch.
 
-Con 132.413.973 parámetros totales y un tamaño de repositorio de 0,7 GB, es un modelo compacto orientado a despliegue en CPU mediante ONNX Runtime con cuantización INT8. Su relevancia actual radica en que aborda la detección de PII en japonés con métricas de precisión y exhaustividad muy altas sobre el conjunto de evaluación, y en que ofrece una alternativa ligera para tareas de cumplimiento de privacidad en entornos sin GPU.
+Es relevante porque ataca un caso real y problemático en pipelines de cumplimiento normativo: los escáneres de PII suelen depender de etiquetas explícitas y fallan ante nombres desnudos incrustados en texto técnico. El autor lo integra con jp-pii-detect, un escáner de PII basado en reglas para repositorios Git y CI. El propio autor marca el modelo como experimental: un único entrenamiento, una sola semilla y evaluación en una única plataforma (macOS arm64).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (token classification) |
-| Parámetros totales | 132.413.973 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens por entrada (incluyendo `<s>` y `</s>`) |
-| Tipos de cuantización | INT8 (cuantización dinámica ONNX); fp32 en PyTorch |
+| Arquitectura | ModernBERT (ModernBertForTokenClassification) |
+| Parametros totales | 132.413.973 (0,13B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud de entrenamiento; entradas mayores deben dividirse en ventanas) |
+| Tipos de cuantizacion | ONNX int8 (model.int8.onnx); pesos safetensors en precisión original |
 | Idiomas soportados | japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PyTorch), ONNX (model.int8.onnx) |
+| Formato de pesos | safetensors, ONNX (int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en ModernBERT, una arquitectura transformer encoder con atención eficiente, adaptada a clasificación de tokens. Parte de los pesos de NagaYu/sumi-ja-pii (revisión `daa43a033830a38911b178e7951b97ad64b0080a`) y se ajusta durante 1.500 pasos con AdamW (learning rate 1e-5, weight decay 0.01, warmup en el 5 % inicial y decaimiento lineal), batch size de 16 y semilla 0, en Apple Silicon (MPS) durante aproximadamente 10 minutos.
+El modelo es un transformer encoder de la familia ModernBERT con una cabeza de clasificación de tokens. Mantiene sin cambios las etiquetas, el tokenizador y el formato de entrada/salida del modelo base Sumi. La salida son 21 clases BIO sobre 10 tipos de PII. El entrenamiento consistió en un único fine-tuning de 1.500 pasos con semilla 0 sobre el dataset nvidia/Nemotron-PII-Japan (CC BY 4.0), en su mayoría datos sintéticos, partiendo de la revisión `daa43a033830a38911b178e7951b97ad64b0080a` de NagaYu/sumi-ja-pii.
 
-El entrenamiento utiliza el conjunto Nemotron-PII-Japan (revisión `a074898c902870f2830b521cfac8a1482515374f`), del que se reservan documentos de evaluación (aquellos cuyo hash FNV-1a de 32 bits del uid módulo 10 es 0), se separa un conjunto de validación (resto 1) y el resto se divide entre entrenamiento. En el 30 % de los documentos se eliminan las etiquetas tipo "氏名:" para forzar al modelo a detectar nombres en contextos sin marcadores explícitos. Además, se añaden ejemplos sin PII (documentación de ja.react.dev, railsguides.jp, kagome) y se generan CSV sin cabecera y listas de palabras con un 25 % de nombres. Como innovación destacable, se aplica un enmascaramiento de la función de pérdida cuando la predicción del modelo base coincide con un nombre no anotado en los datos, para mitigar errores de etiquetado. También se incluye un archivo `calibrator.json` con temperature scaling (T = 0.9) para convertir logits en probabilidades calibradas.
+Las modificaciones respecto al modelo base son cuatro. Primero, para el 30 % de los documentos de entrenamiento se añade una copia con las etiquetas del estilo `氏名:` eliminadas, de modo que el modelo debe reconocer el nombre por sí mismo. Segundo, cuando el Sumi original predice NAME sobre un fragmento que el dataset deja sin etiquetar y el apellido figura en un diccionario de apellidos, ese fragmento se excluye de la pérdida en lugar de entrenarse como O. Tercero, se incorporan textos y código sin PII de ja.react.dev, railsguides.jp y kagome como negativos, sustituyendo algunos literales de cadena por nombres o razones sociales. Cuarto, se introducen formatos que Sumi nunca vio: CSV sin cabecera y listas de palabras en las que el 25 % de las líneas son nombres, con valores no-nombre extraídos de palabras comunes de IPADIC y sus lecturas en katakana. El modelo incluye un fichero `calibrator.json` con temperatura 0,9 para obtener probabilidades calibradas.
 
 ## Capacidades
 
-- Detección de nombres propios (`NAME`) en texto libre, incluso sin etiqueta ni honorífico, incluyendo nombres completos con espacios como `齊藤 福市`.
-- Detección de direcciones (`ADDRESS`), teléfonos (`PHONE`), correos electrónicos (`EMAIL`), fechas de nacimiento (`DOB`), cuentas bancarias (`BANK_ACCOUNT`), tarjetas de crédito (`CREDIT_CARD`), MyNumber (`MYNUMBER`), números de socio (`MEMBER_ID`) y códigos postales (`POSTAL_CODE`).
-- Salida en formato BIO con 21 clases (`O`, `B-NAME`, `I-NAME`, etc.), compatible con la API `pipeline("token-classification")` de Transformers y con `aggregation_strategy="simple"`.
-- Ejecución en CPU sin PyTorch mediante ONNX Runtime con el modelo INT8 (133 MB), usando solo `onnxruntime`, `tokenizers`, `numpy` y `huggingface_hub`.
-- Integración con la herramienta de línea de comandos `jp-pii-detect` para escanear repositorios Git y otros directorios en busca de PII.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio; es un modelo exclusivamente de clasificación de tokens.
+- Detección de 10 tipos de PII en japonés: nombre, dirección, teléfono, correo electrónico, fecha de nacimiento, cuenta bancaria, tarjeta de crédito, My Number, número de socio y código postal.
+- Reconocimiento de nombres desnudos sin etiqueta, honorífico ni encabezado, incluso en líneas de log, literales de cadena y CSV sin cabecera.
+- Reducción de falsos positivos sobre palabras comunes que el modelo base confundía con nombres.
+- Clasificación de tokens con 21 clases BIO y salida compatible con el pipeline `token-classification` de transformers.
+- Inferencia en CPU mediante ONNX Runtime int8, sin dependencia de PyTorch.
+- Probabilidades calibradas mediante división de logits por temperatura antes del softmax.
+- Integración con jp-pii-detect para escaneo de repositorios Git y CI.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un modelo discriminativo de etiquetado.
 
 ## Casos de uso
 
-- Cumplimiento de privacidad en repositorios de código: integrado en `jp-pii-detect`, el modelo escanea repositorios Git en busca de nombres, correos y teléfonos embebidos en cadenas de texto o documentación, permitiendo bloquear commits que expongan datos personales antes de llegar a producción.
-- Anonimización de registros y logs: se puede aplicar sobre entradas de log en japonés para enmascarar nombres y contactos antes de almacenarlos o enviarlos a sistemas de analítica, gracias a su detección de nombres sin etiqueta explícita.
-- Preparación de conjuntos de datos para entrenamiento: al procesar corpus en japonés, el modelo identifica y permite eliminar PII de forma automatizada, reduciendo el riesgo legal en la publicación de datasets.
-- Enmascaramiento en pipelines de atención al cliente: los textos de conversaciones pueden pasar por el modelo para sustituir nombres y teléfonos antes de que se almacenen en sistemas CRM o se usen para análisis.
-- Auditoría de documentos corporativos: digitalización y revisión de documentos internos (actas, listados, formularios) para localizar datos personales y cumplir con normativas de protección de datos.
-- Preprocesamiento en sistemas de moderación o publicación de contenido: detección de PII en textos enviados por usuarios antes de su publicación en foros, wikis o plataformas colaborativas.
-- Despliegue en entornos sin GPU: al disponer de una versión ONNX INT8 de 133 MB, puede ejecutarse en servidores CPU o incluso en portátiles para tareas de escaneo puntual, con latencia adecuada para procesamiento por lotes.
+- Escaneo de repositorios Git en CI: integrado en jp-pii-detect, el modelo detecta PII en código y documentación antes de un commit o merge, incluyendo nombres en literales de cadena que las reglas por sí solas pasarían por alto.
+- Anonimización de logs de aplicación: procesa líneas como `2024-05-01 12:00:01 INFO login user=佐藤 花子 result=ok` y marca el nombre de usuario para su enmascarado, gracias a su entrenamiento específico con nombres sin etiqueta.
+- Revisión de ficheros CSV sin cabecera: identifica columnas o celdas que contienen nombres, direcciones o teléfonos en exportaciones de datos sin metadatos, un formato incluido explícitamente en el entrenamiento.
+- Cumplimiento de protección de datos en documentos internos: como capa de preprocesado que señala posibles PII antes de que un documento se envíe a un sistema externo o a un modelo generativo.
+- Limpieza de datasets para entrenamiento: detecta y elimina PII de corpus japoneses antes de publicarlos o reutilizarlos, reduciendo el riesgo de filtrar datos personales.
+- Despliegue en entornos sin GPU: al disponer de ONNX int8, puede ejecutarse en servidores CPU o portátiles para escaneos puntuales de documentación y código.
+- Preprocesado en pipelines de atención al cliente: marca números de teléfono, correos y números de tarjeta en transcripciones antes de almacenarlas o analizarlas.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados comparan el modelo con el Sumi original en las mismas condiciones, combinados con las reglas de `jp-pii-detect` y contando detecciones con confianza media o superior (no son cifras del modelo aislado). El entorno de medida es macOS arm64 con ONNX Runtime 1.31.0 (versión INT8).
-
-Detección de nombres sin etiqueta (`results/probe.json`, 1.000 casos con nombre y 20 sin nombre):
-
-| Métrica | Sumi original | Este modelo |
-|---|---|---|
-| Nombres detectados (de 1.000) | 829 | 950 |
-| Nombres no vistos en entrenamiento (de 500) | 221 | 383 |
-| Términos no-nombre clasificados como nombre (de 20) | 20 | 0 |
-
-Documentos de evaluación de Nemotron-PII-Japan (9.851 documentos no usados en entrenamiento), para nombres:
-
-| Modelo | Correctos | Falsos positivos | Omisiones | Precisión | Exhaustividad |
-|---|---|---|---|---|---|
-| Sumi original | 9.531 | 174 | 12 | 0,982 | 0,999 |
-| Este modelo | 9.539 | 2 | 4 | 1,000 | 1,000 |
-
-Detecciones en documentos sin PII:
-
-| Documento | Sumi original | Este modelo |
-|---|---|---|
-| Documentación de Vue.js en japonés | 15 | 14 |
-| Sudachi | 16 | 5 |
-| Textos legales | 0 | 0 |
-| Repositorio de jp-pii-detector | 162 | 715 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a un modelo de clasificación de tokens.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación comparativa frente al modelo base Sumi, medida en ONNX INT8 combinada con la capa de reglas de jp-pii-detect y contando detecciones con confianza media o superior, pero los valores numéricos no aparecen en la información proporcionada. El autor advierte además que la recall varió notablemente entre checkpoints del mismo entrenamiento y que no se ha medido la varianza entre semillas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la versión ONNX INT8, que se ejecuta en CPU. La versión PyTorch fp32 requiere aproximadamente 0,5 GB de memoria (132 M de parámetros en fp32), por lo que cabe en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el modelo está diseñado para CPU. Cualquier GPU con al menos 1 GB de memoria puede ejecutar la versión fp32.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (recomendado para CPU), Transformers con PyTorch, y la herramienta `jp-pii-detect` para escaneo de repositorios. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento se completó en unos 10 minutos en Apple Silicon (MPS), pero no se publican cifras de inferencia.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (132M de parámetros); la versión ONNX int8 ocupa una fracción de eso y está pensada para CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) puede ejecutarlo con holgura si se usa PyTorch.
+- Cabe en cualquier GPU consumer e incluso en CPU sin GPU dedicada, que es el objetivo declarado del autor.
+- Opciones de despliegue: transformers (pipeline `token-classification`), ONNX Runtime en CPU, y la herramienta jp-pii-detect apuntando `--model-dir` al directorio con `model.int8.onnx`, `tokenizer.json`, `sumi_labels.json` y `calibrator.json`.
+- Latencia y throughput: no disponibles en la información proporcionada. El límite práctico es la ventana de 256 tokens, que obliga a dividir entradas largas en ventanas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| baneido/sumi-ja-pii-nemotron-ft | 132,4 M | 256 tokens | ja | Apache 2.0 | Detección de PII en japonés con nombres sin etiqueta |
-| NagaYu/sumi-ja-pii (modelo base) | no disponible | 256 tokens | ja | no disponible | Detección de PII en japonés |
-| Modelos genéricos de NER multilingüe (p. ej., XLM-R) | no disponible | variable | multilingüe | variable | NER general, no especializado en PII japonesa |
+| baneido/sumi-ja-pii-nemotron-ft | 132M | 256 tokens | Detección de PII en japonés, con nombres desnudos | Apache 2.0 | Hugging Face, ONNX int8 |
+| NagaYu/sumi-ja-pii (modelo base) | 132M (aprox.) | 256 tokens (según fine-tuning) | Detección de PII en japonés | Apache 2.0 | Hugging Face |
+| Modelos NER japoneses genéricos (por ejemplo, basados en BERT japonés) | Variable | Variable | Reconocimiento de entidades genérico, no específico de PII | Variable | Hugging Face |
 
-La comparación directa con el modelo base muestra mejoras claras en la detección de nombres sin etiqueta (950 frente a 829 sobre 1.000) y una reducción drástica de falsos positivos en nombres (2 frente a 174) sobre el conjunto de evaluación. No se dispone de datos comparativos con otros modelos especializados en PII japonesa en la información proporcionada.
+La comparación directa con alternativas de la misma categoría no está disponible en la información proporcionada. El modelo base Sumi es el referente inmediato: comparte etiquetas, tokenizador y formato, y la diferencia declarada es la detección de nombres sin contexto y la reducción de falsos positivos sobre palabras comunes.
 
 ## Limitaciones y advertencias
 
-- La longitud de entrada está limitada a 256 tokens (incluyendo tokens especiales); los textos más largos deben dividirse en fragmentos, lo que puede perder contexto entre fragmentos.
-- La versión INT8 puede diferir de la fp32 en algunos casos: por ejemplo, en la frase `昨日齊藤 福市と打ち合わせを行い、次回の日程を決めた。`, la versión fp32 detecta `齊藤 福市` mientras que la INT8 detecta `昨日齊藤 福市` como nombre.
-- Las probabilidades de confianza deben calibrarse dividiendo los logits por la temperatura 0,9 de `calibrator.json` antes de aplicar softmax.
-- El modelo está entrenado exclusivamente para japonés; no se ha evaluado su comportamiento en otros idiomas.
-- Riesgo de alucinación: al ser un modelo de clasificación de tokens, no genera texto, pero puede producir falsos positivos o falsos negativos en la detección de entidades, especialmente en dominios muy alejados de los datos de entrenamiento.
-- En el repositorio de jp-pii-detector se detectaron 715 entidades frente a 162 del modelo base; parte de ellas son detecciones correctas de PII ficticia de pruebas, pero no se ha analizado qué proporción del aumento corresponde a falsos positivos.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda validar el modelo en el dominio específico antes de desplegarlo en producción, dado que los datos de entrenamiento provienen de un conjunto concreto (Nemotron-PII-Japan) y de documentación técnica.
-- No se han publicado análisis de sesgos demográficos ni de equidad en la detección de nombres; los nombres poco frecuentes o de origen extranjero podrían tener menor tasa de detección.
+- Modelo experimental: un único entrenamiento, una sola semilla y evaluación en una única plataforma (macOS arm64). La recall varió entre checkpoints y no se ha medido la varianza entre semillas.
+- La mayor parte de los datos de entrenamiento es sintética (Nemotron-PII-Japan), por lo que los resultados no garantizan comportamiento sobre documentos reales. Es obligatorio validar con documentos propios antes de desplegar.
+- No garantiza cumplimiento legal ni regulatorio: reduce el riesgo de que se escapen datos personales, pero no es un detector completo y habrá fallos por omisión.
+- Ventana de 256 tokens: las entradas más largas deben dividirse en ventanas, lo que puede partir entidades en los límites.
+- Solo japonés: no cubre otros idiomas.
+- Riesgo de alucinación de entidades: puede marcar como PII fragmentos que no lo son, especialmente en texto técnico o listas de palabras comunes.
+- Sesgos: no se han documentado sesgos específicos en la información disponible, pero al entrenar con datos sintéticos puede heredar las distribuciones y sesgos de ese dataset.
+- Licencia Apache 2.0: permite uso comercial, pero el dataset de entrenamiento es CC BY 4.0 y el modelo base también es Apache 2.0; conviene revisar las condiciones de atribución del dataset si se redistribuye.
+- Para probabilidades calibradas hay que dividir los logits por la temperatura 0,9 de `calibrator.json` antes del softmax; sin ello, las confianzas no son fiables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/baneido/sumi-ja-pii-nemotron-ft
-- Modelo base: https://huggingface.co/NagaYu/sumi-ja-pii
-- Conjunto de datos: https://huggingface.co/datasets/nvidia/Nemotron-PII-Japan
+- Modelo base Sumi: https://huggingface.co/NagaYu/sumi-ja-pii
+- Dataset de fine-tuning: https://huggingface.co/datasets/nvidia/Nemotron-PII-Japan
 - Herramienta jp-pii-detect: https://github.com/baneido/jp-pii-detector
-- Resultados y scripts: incluidos en el repositorio del modelo (`results/`, `scripts/`)
+- Documentación de ja.react.dev (fuente de negativos): https://ja.react.dev
+- Rails Guides en japonés (fuente de negativos): https://railsguides.jp

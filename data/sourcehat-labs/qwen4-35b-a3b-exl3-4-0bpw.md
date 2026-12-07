@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-4.0bpw es una cuantizacion calibrada en formato EXL3 del checkpoint post-entrenado Qwen4-35B-A3B, desarrollada por SourceHat-Labs. Se trata de una conversion que modifica la precision de determinados pesos sin aplicar entrenamiento adicional ni edicion de comportamiento: los expertos enrutados se almacenan a 4,0 bits por peso (4,039 bpw con escalas) y el conjunto de pesos de texto alcanza 5,004 bpw efectivos. El modelo base pertenece a la familia Qwen4 y emplea una arquitectura de mezcla de expertos (MoE) con 32.742.714.003 parametros totales y 256 expertos por capa en las 40 capas objetivo.
+Qwen4-35B-A3B-EXL3-4.0bpw es una conversión cuantizada del checkpoint post-entrenado Qwen4-35B-A3B, publicada por SourceHat-Labs. Se trata de una cuantización EXL3 calibrada de 4 bits por peso (bpw) destinada al motor de inferencia ExLlamaV3, que reduce el peso del modelo original para que pueda ejecutarse en hardware con 32 GiB de memoria. La conversión no introduce entrenamiento adicional ni modifica el comportamiento del modelo base: únicamente altera la precisión de determinados tensores.
 
-La relevancia de esta release radica en su objetivo de despliegue: apunta a un presupuesto de 32 GiB de memoria, con 262.144 tokens en una unica peticion de texto y cache Q8 entera, manteniendo la configuracion nativa de 1.048.576 tokens de contexto y el esquema RoPE original. El payload de pesos ocupa 65.501.756.584 bytes distribuidos en 64 ficheros safetensors, e incluye una tabla Engram en BF16 original que un cargador compatible puede leer desde NVMe bajo demanda, ademas de pesos de vision y MTP a precision de origen.
+El modelo base es un Mixture-of-Experts (MoE) de la familia Qwen4, con 32.742.714.003 parámetros totales almacenados en safetensors y una configuración nativa de contexto de 1.048.576 tokens. La release mantiene sin cambios la configuración de RoPE y el contexto nativo, y conserva en precisión original los tensores no expertos (atención, cabeza de salida), la tabla Engram en BF16, y los pesos de visión y MTP.
 
-Es un artefacto dirigido a desarrolladores que necesitan ejecutar un MoE de ~32,7 mil millones de parametros con contexto muy largo en hardware limitado, aceptando las contrapartidas de una cuantizacion agresiva. La licencia es Apache 2.0 y el pipeline declarado es text-generation con tags de conversational.
+La relevancia de esta ficha reside en que permite desplegar un MoE de gran tamaño con contexto de un millón de tokens en una GPU de 32 GiB, a costa de una pérdida de calidad no cuantificada por el autor. Es una opción orientada a desarrolladores que ya trabajan con ExLlamaV3 y necesitan maximizar la longitud de contexto por VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer; 40 capas objetivo con 256 expertos enrutados por capa |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, familia Qwen4 |
 | Parametros totales | 32.742.714.003 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (configuracion nativa sin cambios); release orientada a 262.144 tokens por peticion de texto |
-| Tipos de cuantizacion | EXL3 4,0 bpw en expertos enrutados (4,039 bpw almacenados con escalas); 5,004 bpw efectivos en pesos de texto; resto de tensores de texto a precision de origen; Engram en BF16; vision y MTP a precision de origen |
+| Longitud de contexto | 1.048.576 tokens (configuración nativa); release orientada a 262.144 tokens por petición de texto |
+| Tipos de cuantizacion | EXL3, 4.0 bpw en expertos enrutados (4.039 bpw almacenados); resto de tensores de texto en precisión original |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (64 ficheros, 65.501.756.584 bytes) |
+| Formato de pesos | safetensors (64 archivos, 65.501.756.584 bytes) para ExLlamaV3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 32.742.714.003 parametros totales y 256 expertos enrutados en cada una de las 40 capas objetivo. Esta release no entrena ni modifica el comportamiento del modelo: es una conversion calibrada a EXL3 que altera unicamente la precision de pesos seleccionados. Los expertos enrutados se almacenan a 4,0 bits por peso antes de escalas y 4,039 bpw con escalas incluidas; los tensores de texto no expertos (incluida la cabeza de salida y la atencion) conservan la precision del checkpoint de origen, dando un total de 5,004 bpw efectivos en pesos de texto, excluyendo Engram, vision y MTP.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts. La conversión EXL3 afecta únicamente a los expertos enrutados: los 256 expertos de cada una de las 40 capas objetivo se almacenan a 4.0 bpw antes de escalas (4.039 bpw almacenados). El resto de tensores de texto —atención, cabeza de salida y demás pesos no expertos— conserva la precisión del checkpoint original. La tabla Engram se mantiene en BF16 y puede leerse desde NVMe bajo demanda mediante un loader compatible. Los pesos de visión y MTP también se conservan en precisión original.
 
-La configuracion nativa de 1.048.576 tokens de contexto y el esquema RoPE se mantienen intactos. La tabla Engram se conserva en BF16 original y un cargador compatible puede leer sus 128 tensores desde NVMe bajo demanda, lo que permite no residentes en VRAM. Los pesos de vision y MTP tambien se mantienen a precision de origen. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base en la informacion proporcionada. La release declara explicitamente que no se han evaluado el ajuste de memoria, la longitud de contexto ni la calidad de esta conversion.
+No se aplicó entrenamiento adicional ni edición de comportamiento durante la conversión. La calibración EXL3 se realizó sobre el checkpoint post-entrenado original (commit 849378c8db0d4537b7c6731738147378729d8920). La configuración nativa de 1.048.576 tokens y el RoPE no se modificaron. El autor no documenta el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO; esa información correspondería a la model card upstream de Qwen, no incluida en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
-- Razonamiento y procesamiento de contexto muy largo: la configuracion nativa soporta hasta 1.048.576 tokens, con 262.144 tokens por peticion en el objetivo de despliegue de esta release.
-- Capacidades de vision: la release conserva los pesos de vision a precision de origen, aunque no se detalla su alcance funcional.
-- Soporte de prediccion multi-token (MTP): los pesos MTP se conservan a precision de origen.
-- Memoria externa Engram: tabla BF16 de 128 tensores con lectura bajo demanda desde NVMe mediante un cargador compatible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno, según el pipeline declarado (text-generation, conversational).
+- Razonamiento de múltiples pasos y agentes, heredado del modelo base Qwen4 (no verificado en esta release).
+- Procesamiento de visión: los pesos de visión se conservan en precisión original, por lo que el modelo base es multimodal; la release no documenta el pipeline de visión.
+- Soporte de contexto largo: hasta 262.144 tokens en una sola petición de texto según la configuración de la release, con contexto nativo de 1.048.576 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no documentado en esta release; depende del modelo base.
+- Modo thinking: no documentado en esta release.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos: con 262.144 tokens por peticion en el objetivo de esta release y hasta 1.048.576 en la configuracion nativa, el modelo puede ingerir codigos completos, expedientes o corpus documentales en una sola pasada sin fragmentacion ni recuperacion externa.
-- Analisis de repositorios de codigo: la ventana de contexto permite cargar arboles de proyecto enteros y razonar sobre dependencias cruzadas entre ficheros, adecuado para revisiones arquitectonicas y auditorias.
-- Despliegue en un unico nodo de 32 GiB: la cuantizacion EXL3 a 4,0 bpw en expertos y 5,004 bpw efectivos en texto esta disenada para encajar en ese presupuesto de memoria, lo que habilita servir un MoE de 32,7 mil millones de parametros en hardware de gama alta de una sola GPU o en configuraciones multi-GPU de consumo.
-- Inferencia con streaming de pesos desde NVMe: la tabla Engram en BF16 con lectura bajo demanda permite mantener fuera de VRAM los 128 tensores de memoria externa, util en entornos donde la VRAM es el recurso escaso y el almacenamiento NVMe es rapido.
-- Investigacion sobre cuantizacion: al publicar la precision exacta por componente (4,039 bpw en expertos, 5,004 bpw en texto) y conservar tensores criticos a precision de origen, sirve como punto de comparacion reproducible frente a otras tecnicas de cuantizacion post-entrenamiento.
-- Experimentacion multimodal ligera: los pesos de vision se conservan a precision de origen, lo que permite evaluar tareas de imagen-texto sin recuantizar esa torre, aunque el autor no detalla el alcance funcional.
-- Generacion especulativa con MTP: la conservacion de los pesos MTP a precision de origen permite experimentar con decodificacion multi-token sobre la version cuantizada.
+- Análisis de repositorios completos: con 262.144 tokens por petición, el modelo puede ingerir bases de código medianas o documentación técnica extensa en una sola pasada, útil para auditorías de seguridad o generación de resúmenes arquitectónicos.
+- Procesamiento de contratos y expedientes legales: la ventana de contexto permite cargar múltiples documentos relacionados y realizar preguntas cruzadas sin trocear el material, reduciendo pérdidas de contexto entre fragmentos.
+- Asistentes de investigación sobre corpus científicos: ingesta de decenas de papers en una única petición para extracción de metodologías, comparación de resultados y detección de contradicciones.
+- Despliegue en una única GPU de 32 GiB: la cuantización a 4 bpw permite servir un MoE de 32.700 millones de parámetros en hardware de gama profesional (A100 40 GB, L40S, RTX 6000 Ada) sin necesidad de paralelismo de tensor.
+- Generación de código en pipelines internos: integrable en flujos de CI/CD para revisión de parches o generación de tests, siempre que se valide el soporte de tool calling del modelo base.
+- Chat de atención al cliente con historial largo: conversaciones multi-turno con memoria de contexto amplia, adecuado para soporte técnico donde el historial completo debe permanecer accesible.
+- Extracción de información de documentos multimodales: al conservar los pesos de visión en precisión original, el modelo base puede procesar imágenes y texto combinados, útil para digitalización de formularios o facturas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el ajuste de memoria, la longitud de contexto y la calidad no fueron evaluados para esta release.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el ajuste de memoria, la longitud de contexto y la calidad no fueron evaluados para esta release.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la release apunta a un presupuesto de 32 GiB de memoria, con 262.144 tokens totales en una peticion de texto y cache Q8 entera. El payload de pesos es de 65,50 GB, por lo que el ajuste a 32 GiB depende del cargador EXL3 y del streaming de la tabla Engram desde NVMe.
-- GPU recomendadas: no especificadas por el autor. Por presupuesto de memoria, el objetivo de 32 GiB encaja con A100 40 GB, L40S 48 GB, RTX A6000 48 GB o configuraciones multi-GPU de 24 GB; no se confirma compatibilidad con GPU de consumo de 24 GB o menos.
-- GPU de consumo: no confirmado. El objetivo declarado de 32 GiB queda por encima de una RTX 4090 (24 GB) en una sola unidad; seria necesario repartir el modelo entre varias GPU o recurrir al streaming desde NVMe.
-- Opciones de despliegue: se requiere un cargador EXL3 que soporte MoE de Qwen4 y streaming en disco de la tabla Engram nativa. No se mencionan vLLM, llama.cpp, Ollama ni TGI como compatibles.
-- Latencia y throughput: no disponibles; el autor no publico mediciones.
+- VRAM estimada: la release está diseñada para encajar en 32 GiB, con 262.144 tokens totales en una petición de texto y caché Q8 entera.
+- GPU recomendadas: A100 40 GB, L40S 48 GB, RTX 6000 Ada 48 GB, RTX 5090 32 GB (si ExLlamaV3 la soporta).
+- GPU de consumo: cabe en GPUs con 32 GiB o más; en tarjetas de 24 GiB (RTX 4090, 3090) no encajaría a esta cuantización sin reducir contexto o usar streaming desde NVMe.
+- Almacenamiento: 65,5 GB de pesos en safetensors; se recomienda SSD NVMe para el streaming de la tabla Engram.
+- Opciones de despliegue: exclusivamente ExLlamaV3 (librería declarada); no compatible con vLLM, llama.cpp, Ollama ni TGI en el formato publicado.
+- Latencia y throughput: no disponibles; el autor no los ha medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor |
 |---|---|---|---|---|---|
-| SourceHat-Labs/Qwen4-35B-A3B-EXL3-4.0bpw | 32.742.714.003 | 1.048.576 nativo; 262.144 por peticion en el objetivo de la release | EXL3 4,0 bpw en expertos; 5,004 bpw efectivos en texto | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 32.742.714.003 | 1.048.576 | BF16 (precision de origen) | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones de Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-EXL3-4.0bpw (esta ficha) | 32,7 B | 262.144 por petición (1.048.576 nativo) | EXL3 4 bpw | Apache 2.0 | ExLlamaV3 |
+| Qwen4-35B-A3B (original) | 32,7 B | 1.048.576 | BF16 | Apache 2.0 | Transformers, vLLM, TGI |
+| Qwen4-35B-A3B-EXL3-5.0bpw (hermano) | 32,7 B | 262.144 por petición | EXL3 5 bpw | Apache 2.0 | ExLlamaV3 |
 
-No se dispone de datos de rendimiento comparado entre esta release y el checkpoint base ni con otras cuantizaciones, ya que el autor no publico benchmarks.
+La comparativa con otros MoE de tamaño similar (por ejemplo, variantes de la familia Mixtral o DeepSeek) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion EXL3 a 4,0 bpw en los expertos enrutados puede degradar la calidad frente al checkpoint BF16 original; el autor no ha evaluado la calidad de esta release.
-- El ajuste de memoria y la longitud de contexto no fueron verificados por el autor: el objetivo de 32 GiB y 262.144 tokens por peticion es una meta de diseno, no un resultado medido.
-- Requiere un cargador EXL3 especifico con soporte de MoE de Qwen4 y streaming en disco de la tabla Engram; no es compatible con runtimes de inferencia genericos sin adaptacion.
-- La tabla Engram en BF16 y los pesos de vision y MTP se mantienen a precision de origen, lo que incrementa el peso total del repositorio (65,50 GB) por encima de lo que sugiere la cuantizacion de los expertos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica el riesgo habitual de los modelos generativos de gran escala.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- Soporte de tool calling y comportamiento agentico: no documentado.
-- Licencia Apache 2.0, permisiva para uso comercial, pero sujeta a los terminos del modelo base Qwen4-35B-A3B; conviene revisar la model card original fijada en el repositorio upstream.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
+- La calidad tras la cuantización a 4 bpw no ha sido evaluada por el autor; puede degradarse respecto al checkpoint BF16, especialmente en tareas de razonamiento matemático o código.
+- El ajuste de memoria y la longitud de contexto real alcanzable no han sido benchmarkeados; los 262.144 tokens son un objetivo de diseño, no una cifra verificada.
+- Dependencia exclusiva de ExLlamaV3: no hay pesos GGUF ni compatibilidad con otros motores, lo que limita el despliegue en stacks estándar.
+- La tabla Engram en BF16 requiere un loader con streaming desde NVMe; sin él, el modelo no cargará correctamente.
+- Riesgo de alucinación inherente al modelo base, no mitigado por la cuantización.
+- Sesgos: no documentados en la información disponible; heredados del modelo base Qwen4.
+- Idiomas soportados: no disponibles; verificar en la model card upstream antes de uso multilingüe en producción.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card original de Qwen4-35B-A3B por condiciones adicionales de atribución.
+- El repositorio tiene solo 214 descargas y 1 like, lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SourceHat-Labs/Qwen4-35B-A3B-EXL3-4.0bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint base fijado: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Checkpoint upstream fijado: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Release hermana 5.0 bpw: https://huggingface.co/SourceHat-Labs/Qwen4-35B-A3B-EXL3-5.0bpw
 - Licencia Apache 2.0: https://huggingface.co/SourceHat-Labs/Qwen4-35B-A3B-EXL3-4.0bpw/blob/main/LICENSE

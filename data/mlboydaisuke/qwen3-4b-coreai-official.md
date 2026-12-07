@@ -2,86 +2,106 @@
 
 ## Resumen
 
-Este repositorio aloja conversiones precompiladas del modelo Qwen/Qwen3-4B al formato `.aimodel` de Apple Core AI, generadas mediante la receta oficial de exportación de Apple (`coreai-models`). El autor, mlboydaisuke, publica los artefactos sin modificaciones, junto con hashes SHA-256 y mediciones de rendimiento realizadas con la herramienta oficial `llm-benchmark`. El objetivo es facilitar la ejecución de un modelo de lenguaje de 4.000 millones de parámetros en dispositivos Apple Silicon (macOS e iOS) sin necesidad de realizar el proceso de conversión, que requiere un Mac con gran cantidad de RAM.
+Qwen3-4B-CoreAI-official es una conversión pre-empaquetada del modelo Qwen3-4B de Alibaba Qwen al formato `.aimodel` de Core AI, el runtime de machine learning on-device de Apple que sustituye a Core ML en iOS 27 y macOS 27. El paquete lo publica el usuario mlboydaisuke a partir de la receta oficial de exportación del repositorio apple/coreai-models, sin modificaciones, e incluye dos bundles: uno dinámico para macOS en int4 y otro estático con contexto de 4096 tokens para iOS con cuantización mixta 4/8 bits paletizada.
 
-El modelo base Qwen3-4B es un modelo de lenguaje de última generación desarrollado por Alibaba, pero esta ficha se centra exclusivamente en la versión convertida para Core AI. La relevancia actual reside en la creciente demanda de inferencia local y privada en hardware de Apple, así como en la estandarización del formato `.aimodel` para el ecosistema Core AI. El repositorio incluye dos bundles: uno para macOS (int4, contexto dinámico) y otro para iOS (contexto estático de 4096 tokens, cuantización mixta 4/8 bits paletizada). No se proporcionan detalles sobre la arquitectura interna del modelo original, su entrenamiento o sus capacidades lingüísticas, más allá de lo que se deduce del nombre y de los casos de uso mostrados.
+El modelo subyacente es Qwen3-4B, un transformer denso de 4 mil millones de parámetros de la familia Qwen3, con modo de razonamiento (thinking) y soporte multilingüe. Esta conversión no cambia los pesos lógicos: el interés está en que permite ejecutar el modelo íntegramente en el dispositivo, sobre la GPU de un Mac con Apple Silicon o sobre la Neural Engine de un iPhone, sin conexión a red ni servidores externos.
 
-## Especificaciones técnicas
+Es relevante ahora porque Core AI es el runtime sucesor de Core ML y el ecosistema de artefactos preconvertidos todavía es escaso. Los bundles publicados incluyen hashes SHA-256 y mediciones reproducibles (145,4 tok/s de decodificación en un M4 Max, 13,2 tok/s en la Neural Engine de un iPhone 17 Pro), lo que los convierte en una referencia práctica para desarrolladores que quieran integrar un LLM local en apps de macOS o iOS.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4B (según nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el bundle iOS usa contexto estático de 4096 tokens, según la model card) |
-| Tipos de cuantizacion | int4 (macOS), mixta 4/8 bits paletizada (iOS) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | .aimodel (formato de Apple Core AI) |
+| Arquitectura | Transformer denso (Qwen3), exportado a formato `.aimodel` de Core AI |
+| Parametros totales | 4 mil millones (modelo base Qwen/Qwen3-4B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens en el bundle de iOS (contexto estático); no especificado para el bundle de macOS |
+| Tipos de cuantizacion | macOS: int4; iOS: mixta 4/8 bits paletizada |
+| Idiomas soportados | no disponible en la información proporcionada (heredados de Qwen3-4B) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | bundles `.aimodel` (Core AI); fichero principal `main.mlirb` |
+| Tamano del repo | 9,5 GB |
+| Descarga en primer uso | ~2.279 MB (Mac) / ~2.502 MB (iPhone) |
+| Runtime | Core AI (iOS 27 / macOS 27), librería `coreai` |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que estos bundles son exportaciones sin modificar del modelo Qwen/Qwen3-4B, realizadas con la receta oficial de `apple/coreai-models`. No se ofrece información sobre la arquitectura interna (probablemente un transformer denso, dado el tamaño), el número de tokens de entrenamiento, la composición del dataset o el uso de técnicas como RLHF o DPO. El proceso de exportación se ejecutó en un entorno específico (macOS 27.0 beta, Xcode 27.0, `coreai-core 1.0.0b1`, etc.) y se documenta que la misma receta puede producir artefactos con rendimientos variables según la versión del sistema operativo. Por tanto, cualquier detalle sobre el entrenamiento original del modelo base queda fuera del alcance de esta ficha.
+El modelo subyacente es Qwen3-4B, un transformer denso de la familia Qwen3 desarrollada por Alibaba Qwen. La model card de esta conversión no aporta detalles sobre el entrenamiento del modelo base (número de tokens, composición del dataset, etapas de RLHF o DPO), por lo que esos datos deben consultarse en la model card original de Qwen/Qwen3-4B.
+
+La innovación técnica de este repositorio no está en el entrenamiento, sino en el pipeline de exportación. Los pesos PyTorch se convierten con `coreai-torch` (para LLMs, el comando `coreai.llm.export`) en bundles `.aimodel` que Core AI ejecuta sobre la GPU o la Neural Engine. El autor documenta un hallazgo importante: un `.aimodel` no es una función pura de la receta, ya que el mismo comando de exportación produjo un artefacto 2,2 veces más lento al cruzar la frontera de macOS 26 a macOS 27 beta. Por eso publica los artefactos ya construidos junto con sus hashes SHA-256 (`e9d1e9e4…` para macOS, `a1c45800…` para iOS) y el entorno exacto de exportación: macOS 27.0 beta build 26A5353q, Xcode 27.0, `coreai-core 1.0.0b1`, `coreai-torch 0.4.0`, `coreai-opt 0.2.0`, `torch 2.9.0` y apple/coreai-models en el commit `b1cb71b`.
 
 ## Capacidades
 
-Según la documentación incluida, el modelo puede utilizarse para:
-
-- Generación de texto y chat conversacional, como se demuestra en los ejemplos de `ChatSession` y `CoreAI.summarize`.
-- Resumen de texto (operación `CoreAI.summarize`).
-- Inferencia completamente en el dispositivo, sin conexión a internet.
-- Integración con el kit CoreAIKit para desarrolladores Swift, que ofrece una API de alto nivel (`ChatSession`, `respond(to:)`, `streamResponse(to:)`).
-- Ejecución mediante CLI y GUI a través del ejemplo ChatDemo.
-
-No se mencionan capacidades específicas como tool calling, razonamiento multi-paso, visión, audio o soporte multilingüe. La model card no proporciona detalles sobre el conocimiento del modelo en dominios concretos.
+- Generación de texto y conversación multi-turno: la API `ChatSession` mantiene el historial de la conversación entre turnos y permite streaming token a token mediante `streamResponse(to:)`.
+- Razonamiento: hereda el modo de razonamiento de Qwen3, con etiquetas think en la generación (según el modelo base).
+- Generación de código y matemáticas: capacidades propias de Qwen3-4B, no documentadas de forma específica en esta conversión.
+- Ejecución totalmente on-device: inferencia local sin red, sobre GPU (macOS) o Neural Engine (iOS).
+- Integración en apps Apple: disponible a través de CoreAIKit 0.8.0 (Swift Package Manager) con API de alto nivel (`CoreAI.summarize(text)` y operaciones del catálogo `CoreAIOps`).
+- Tool calling / function calling: no documentado en la información disponible.
+- Capacidades de agente multi-paso: no documentadas en la información disponible.
+- Multilingüismo: no disponible en la información proporcionada.
+- Vision o audio: no soportado (modelo exclusivamente de texto).
 
 ## Casos de uso
 
-- Aplicaciones de chat offline en macOS e iOS: el modelo se puede integrar en apps nativas de Apple mediante CoreAIKit, permitiendo conversaciones multi-turno con historial gestionado por `ChatSession`. Es adecuado para entornos donde la privacidad o la ausencia de conexión son críticas.
-- Resumen automático de documentos o textos largos: la operación `CoreAI.summarize` ofrece un resumen generado localmente, útil para apps de productividad o lectura.
-- Asistente personal integrado en apps de Apple: gracias a la API Swift sencilla, un desarrollador puede añadir un asistente conversacional a su app con pocas líneas de código, aprovechando la inferencia local.
-- Prototipado rápido de aplicaciones de IA en Apple Silicon: el ejemplo ChatDemo permite probar el modelo en un entorno gráfico o CLI, facilitando la evaluación de su comportamiento antes de integrarlo.
-- Despliegue en dispositivos iOS con Neural Engine: el bundle iOS está optimizado para el ANE (Apple Neural Engine) y requiere compilación AOT, lo que permite ejecutar el modelo en iPhones con rendimiento razonable.
-- Investigación y benchmarking de rendimiento en hardware Apple: los bundles pre-convertidos con hashes verificables sirven como referencia reproducible para medir la latencia y el throughput en distintos dispositivos, como se hace en el repositorio apple-silicon-llm-bench.
+- Asistentes de chat offline en apps iOS y macOS: el bundle de iOS está pensado para ejecutarse en la Neural Engine del iPhone (13,2 tok/s en un iPhone 17 Pro) y el de macOS en la GPU del Mac (145,4 tok/s en un M4 Max), lo que permite conversaciones fluidas sin conexión y sin enviar datos a la nube.
+- Resumen de documentos en local: la API de CoreAIKit expone una operación de resumen en una línea (`CoreAI.summarize(text)`); con 4096 tokens de contexto en el bundle de iOS es adecuado para resumir correos, notas o artículos sin salir del dispositivo.
+- Privacidad por diseño en sectores regulados: al no requerir red, el modelo es apropiado para aplicaciones sanitarias, legales o financieras donde el texto del usuario no puede salir del dispositivo.
+- Herramientas de desarrollo headless en macOS: el CLI `chat-cli --model qwen3-4b` permite usar el modelo desde scripts, pipelines de documentación o automatizaciones de terminal en un Mac con Apple Silicon.
+- Prototipado de features de IA en apps Apple: con CoreAIKit 0.8.0 y el ChatDemo como referencia, un equipo puede integrar un chat local en una app SwiftUI sin montar infraestructura de servidores.
+- Demos y evaluaciones de rendimiento on-device: los bundles con hashes y mediciones reproducibles sirven como base para comparar latencia y throughput entre dispositivos Apple (GPU frente a Neural Engine) dentro del benchmark apple-silicon-llm-bench.
+- Distribución de apps con IA sin coste de inferencia en servidor: al ejecutarse en el hardware del usuario, se eliminan los costes por token y la dependencia de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (como MMLU, HumanEval o GSM8K) en la información disponible. Sin embargo, la model card incluye mediciones de rendimiento de inferencia obtenidas con la herramienta oficial `llm-benchmark` en modo greedy, que se resumen a continuación:
+Mediciones publicadas por el autor con el `llm-benchmark` oficial de Apple, decodificación greedy, protocolo 512 prompt / 1024 generación:
 
-| Bundle | Protocolo | Decode (tok/s) | Prefill | Carga (en caliente) |
-|---|---|---|---|---|
-| macOS | M4 Max, 512p/1024g | 145.4 | 1,635 | 0.36 s |
-| iOS (ANE, h18p) | iPhone 17 Pro, 512p/1024g | 13.2 | 546 | 0.46 s (frío ≈194 s) |
+| Bundle | Dispositivo | Decode (tok/s) | Prefill (tok/s) | Carga en caliente |
+|---|---|---:|---:|---:|
+| macOS (int4) | M4 Max | 145,4 | 1.635 | 0,36 s |
+| iOS (ANE, h18p) | iPhone 17 Pro | 13,2 | 546 | 0,46 s (en frío ≈194 s) |
 
-Estos datos reflejan el rendimiento del artefacto convertido, no la calidad del modelo. El bundle macOS es significativamente más rápido en decodificación que el iOS, lo que se espera por las diferencias de hardware y cuantización.
+La model card cita además, como contexto del runtime, que un Qwen3-8B en 4 bits alcanza 94 tok/s en la GPU de un M4 Max con Core AI, frente a 90 tok/s con MLX bajo el mismo protocolo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; deben consultarse en la model card de Qwen/Qwen3-4B.
 
 ## Requisitos de hardware
 
-- El bundle macOS (int4) ocupa 2.3 GB y el bundle iOS (mixto 4/8 bits) ocupa 2.5 GB. El repositorio completo pesa 9.5 GB, pero incluye ambos bundles y posiblemente otros archivos.
-- Se requiere hardware Apple Silicon: el bundle macOS se probó en un M4 Max, y el bundle iOS en un iPhone 17 Pro (con Neural Engine h18p).
-- Para ejecutar el bundle iOS, es necesario compilarlo AOT antes de usarlo: `xcrun coreai-build compile <ir>.aimodel --platform iOS --preferred-compute neural-engine --architecture h18p`.
-- La model card indica que la conversión original requiere un Mac con mucha RAM (128 GB para el modelo de 20B), pero la ejecución solo necesita suficiente RAM para mapear el artefacto (mmap).
-- Opciones de despliegue: CoreAIKit (SPM), ChatDemo (GUI/CLI), `llm-runner` y `llm-benchmark` desde el checkout de coreai-models, o la app CoreAIChatMac.
-- No se proporcionan datos de VRAM, ya que el modelo se ejecuta en CPU/GPU/ANE de Apple, no en GPUs NVIDIA. La latencia medida es de 145.4 tok/s en decode para macOS y 13.2 tok/s para iOS, con prefills de 1,635 y 546 respectivamente.
+- RAM: suficiente para mapear el artefacto en memoria; la descarga ocupa ~2.279 MB en Mac y ~2.502 MB en iPhone. La conversión, en cambio, requiere un Mac con mucha RAM (el export del 20B se hizo en una máquina de 128 GB).
+- macOS: GPU de Apple Silicon; el rendimiento medido más alto corresponde a un M4 Max (145,4 tok/s). No se publican cifras para otros chips M.
+- iOS: Neural Engine de iPhone 17 Pro (13,2 tok/s); en iOS se requiere el entitlement `com.apple.developer.kernel.increased-memory-limit`.
+- Compatibilidad con GPUs consumer de PC (RTX 4090, etc.): no aplica, el formato `.aimodel` es exclusivo de Core AI en plataformas Apple.
+- Despliegue: runtime Core AI (iOS 27 / macOS 27), exportación con `coreai.llm.export`, integración vía CoreAIKit 0.8.0 (SPM) o el ejemplo ChatDemo (GUI y CLI). No compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: carga en caliente de 0,36 s en macOS y 0,46 s en iOS; la primera ejecución en iOS en frío puede tardar unos 194 s según la especificación.
+- Nota de rendimiento: medir siempre en Release; en Debug el trabajo por token en host es aproximadamente 3 veces más lento.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa con otros modelos en la documentación proporcionada. El modelo base Qwen3-4B podría compararse con otros modelos de 4B como Llama 3.2 3B o Gemma 3 4B, pero no se incluyen datos de benchmarks ni de rendimiento para esos modelos en esta ficha. Por tanto, la comparativa se considera no disponible.
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-4B-CoreAI-official | 4B | 4096 (bundle iOS) | `.aimodel` / Core AI | Apache 2.0 | Hugging Face, bundles preconvertidos |
+| Qwen3-4B (original) | 4B | según model card de Qwen | safetensors / transformers, GGUF | Apache 2.0 | Hugging Face |
+| Qwen3-8B en Core AI (citado en la model card) | 8B | no disponible | `.aimodel` / Core AI, 4 bits | Apache 2.0 (modelo base) | referencia de rendimiento: 94 tok/s en M4 Max |
+
+La comparación de calidad frente a otros modelos de 4B no está disponible en la información proporcionada; para alternativas en el mismo rango conviene consultar los resultados publicados de Qwen3-4B frente a modelos densos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- El modelo es una conversión de Qwen3-4B, un modelo relativamente pequeño (4B parámetros), por lo que su capacidad de razonamiento complejo y conocimiento enciclopédico es limitada en comparación con modelos de mayor tamaño.
-- No se ha proporcionado información sobre sesgos, riesgos de alucinación o limitaciones idiomáticas. Se recomienda evaluar el modelo en el dominio de uso antes de desplegarlo en producción.
-- El bundle iOS requiere compilación AOT antes de su uso, y el proceso de conversión original puede producir artefactos con rendimiento variable según la versión del sistema operativo (se menciona una variación de 2.2× entre macOS 26 y 27β).
-- La licencia apache-2.0 permite uso comercial, pero se debe verificar que el modelo base Qwen3-4B también tenga una licencia compatible (Qwen3-4B se distribuye bajo Apache 2.0, según el repositorio oficial).
-- El modelo está diseñado exclusivamente para el ecosistema Apple Core AI; no es compatible con otros runtimes como vLLM, llama.cpp u Ollama.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es un proyecto reciente o poco difundido; se recomienda verificar la integridad de los artefactos mediante los hashes SHA-256 publicados.
+- Dependencia de plataforma: los bundles solo funcionan en Core AI sobre iOS 27 / macOS 27; no son utilizables en Linux, Windows ni Android.
+- Fragilidad del artefacto: el mismo comando de exportación produjo un artefacto 2,2 veces más lento al cambiar de versión de macOS, por lo que conviene usar los bundles publicados con sus hashes en lugar de reexportar sin verificar.
+- Contexto limitado en iOS: el bundle de iOS usa contexto estático de 4096 tokens, insuficiente para documentos largos o conversaciones muy extensas.
+- Idiomas: no se especifican en esta conversión; deben verificarse en la model card de Qwen3-4B antes de asumir cobertura multilingüe.
+- Alucinación y sesgos: no se documentan en esta model card; son los heredados del modelo base Qwen3-4B y deben evaluarse por caso de uso.
+- Tool calling y agentes: no documentados; no asumir su disponibilidad en esta conversión.
+- Licencia: Apache 2.0 permite uso comercial, pero debe respetarse también la licencia del modelo base Qwen3-4B y las condiciones de uso de Core AI y las herramientas de Apple.
+- Madurez: el ecosistema Core AI está en fase beta (macOS 27 beta, Xcode 27 RC); las APIs y el rendimiento pueden cambiar entre versiones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mlboydaisuke/qwen3-4b-CoreAI-official
-- Repositorio oficial de exportación de Apple: https://github.com/apple/coreai-models
-- CoreAIKit (kit de integración): https://github.com/john-rocky/coreai-kit
-- Benchmark de Apple Silicon LLM: https://github.com/john-rocky/apple-silicon-llm-bench
-- Ejemplos de apps CoreAI: https://github.com/john-rocky/coreai-samples
-- CoreAI Model Zoo (modelos comunitarios): https://github.com/john-rocky/coreai-model-zoo
+- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/qwen3-4b-CoreAI-official
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio oficial de recetas de exportación de Apple: https://github.com/apple/coreai-models
+- CoreAIKit (SDK Swift): https://github.com/john-rocky/coreai-kit
+- Ejemplo ChatDemo: https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/ChatDemo
+- Cookbook de CoreAIKit: https://github.com/john-rocky/coreai-kit/blob/0.8.0/docs/COOKBOOK.md
+- Benchmark apple-silicon-llm-bench: https://github.com/john-rocky/apple-silicon-llm-bench
+- Metodología de exportación de Core AI: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/methodology/coreai-export-lowering.md
+- Leaderboard DeviceMark: https://devicemark.github.io/

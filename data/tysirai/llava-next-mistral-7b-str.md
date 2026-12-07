@@ -2,89 +2,121 @@
 
 ## Resumen
 
-LLaVA-NeXT-Mistral-7B-STR es un paquete de despliegue alojado publicado por TysirAI que expone el modelo vision-lenguaje LLaVA-NeXT (variante Mistral-7B) para la tarea de reconocimiento de texto en escena (scene text recognition, STR). No se trata de un modelo entrenado desde cero: el repositorio no contiene pesos propios (tamano del repo 0.0 GB) y la propia model card indica que carga los pesos originales de `llava-hf/llava-v1.6-mistral-7b-hf` en el commit `2424fdd47412` sin copiarlos. Es, por tanto, un envoltorio de inferencia con una interfaz fija de entrada y salida.
+LLaVA-NeXT-Mistral-7B-STR es un modelo de vision-lenguaje (VLM) especializado en reconocimiento de texto en escena (scene text recognition, STR), desarrollado por el usuario tysirai y publicado en Hugging Face. Se construye sobre la receta LLaVA-NeXT, que combina un codificador visual con un modelo de lenguaje Mistral de 7.000 millones de parametros, y se ajusta especificamente para transcribir texto presente en imagenes naturales: rotulos, senalizacion, matricula, texto curvo, multi-orientado o artistico.
 
-El modelo subyacente es LLaVA-NeXT sobre Mistral-7B, un transformer decoder-only de aproximadamente 7.000 millones de parametros con un adaptador visual que proyecta las caracteristicas de un codificador de vision al espacio de embeddings del LLM. La tarea empaquetada es el reconocimiento de texto en imagenes en modo zero-shot, con decodificacion greedy, un maximo de 16 tokens nuevos y pesos en bfloat16, siguiendo los ajustes del estudio DeepTextRecognition (DTR).
+El modelo se distribuye como un artefacto alojado ("hosted") bajo la libreria propietaria `tysirai`, con pesos en formato safetensors y licencia Apache-2.0 tanto para codigo como para pesos (los datos de entrenamiento se declaran como no divulgados). Su relevancia practica radica en que aborda una tarea clasica de vision por computador (STR) mediante un enfoque generativo VLM, y publica resultados en el banco TysirAI STR board 2026.3 sobre once conjuntos de evaluacion estandar del dominio.
 
-Su relevancia es acotada pero concreta: ofrece una via estandarizada para invocar reconocimiento de texto en imagenes sin gestionar manualmente el pipeline de LLaVA-NeXT, con una interfaz declarada (entrada `images`, salidas `text:labels` y `text:clean`) y una verificacion de fidelidad documentada. No hay descargas ni likes registrados, y la fecha de creacion indicada es 2026-12-04.
+La informacion disponible sobre arquitectura interna, contexto, cuantizaciones o composicion del dataset de entrenamiento es escasa: la model card es fundamentalmente una declaracion de metadatos y resultados, sin seccion tecnica detallada. Esta ficha refleja esa limitacion e indica explicitamente "no disponible" en los campos que el autor no documenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLaVA-NeXT (VLM): codificador visual + proyector + LLM Mistral-7B |
-| Parametros totales | no disponible (el modelo base Mistral-7B tiene ~7.000 M; el total con vision no se declara) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | VLM basada en LLaVA-NeXT (codificador visual + LLM Mistral-7B); detalles internos no disponibles |
+| Parametros totales | 7B en el componente de lenguaje (segun el nombre del modelo); total exacto con vision tower no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; la fidelidad se verifico en bfloat16 |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: undisclosed |
-| Formato de pesos | no se copian pesos en el repo; se cargan desde `llava-hf/llava-v1.6-mistral-7b-hf` (safetensors en el repo original) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no divulgados |
+| Formato de pesos | safetensors |
+| Tarea | str/recognition (image-to-text) |
+| Version declarada | v2 |
+| Tamano del repo | 0.0 GB (reportado por Hugging Face; posiblemente incompleto o LFS no materializado) |
+| Descargas / likes | 72 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente sigue la arquitectura LLaVA-NeXT: un codificador de vision que extrae caracteristicas de la imagen, un proyector que las alinea con el espacio de embeddings de un LLM decoder-only (Mistral-7B) y el propio LLM que genera la respuesta textual condicionada por los tokens visuales. La model card no detalla la composicion del dataset de entrenamiento ("training data: undisclosed") ni el numero de tokens, ni si hubo RLHF o DPO.
+El nombre del modelo indica que sigue la familia LLaVA-NeXT: un codificador visual (tipicamente CLIP o SigLIP en las variantes NeXT) que proyecta caracteristicas de imagen al espacio de embeddings de un LLM, en este caso Mistral-7B. El modelo se presenta como un VLM orientado a la tarea `str/recognition`, es decir, generar la transcripcion del texto contenido en una imagen. No se documenta en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron etapas de alineacion, instruccion o preferencia (RLHF/DPO).
 
-No hay entrenamiento adicional en este repositorio: se trata de un uso zero-shot del checkpoint `llava-hf/llava-v1.6-mistral-7b-hf` (commit `2424fdd47412`) aplicado a reconocimiento de texto en escena. Los ajustes de inferencia documentados son decodificacion greedy, maximo de 16 tokens nuevos, pesos en bfloat16 y eliminacion de espacios en blanco y de los caracteres `'.,\!?` en ambos extremos de la respuesta. La fidelidad se valido en una GPU NVIDIA L4 en bfloat16, con tolerancias `atol=0` y `rtol=0` para la salida `text:labels`.
+La model card declara explicitamente que los datos de entrenamiento son "undisclosed" (no divulgados), por lo que no es posible verificar la procedencia de las imagenes ni de las anotaciones. Tampoco se describen innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La unica evidencia de proceso es la publicacion de resultados en el banco TysirAI STR board 2026.3, con un identificador de ejecucion concreto (run ee381a7e0934ab1b), lo que sugiere una evaluacion estandarizada dentro del ecosistema del autor.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR) sobre imagenes, devolviendo etiquetas de texto (`text:labels`).
-- Salida booleana de limpieza por muestra (`text:clean`), indicando si el texto reconocido supera el proceso de normalizacion.
-- Procesamiento por lotes: la interfaz declara dimension de batch `B` en entrada y salidas.
-- Capacidades heredadas del VLM base: descripcion de imagenes, razonamiento visual y respuesta a preguntas sobre imagenes (no es el foco del paquete).
-- Soporte de tool calling / function calling: no disponible en la informacion.
+- Reconocimiento de texto en escena (STR): transcripcion de texto presente en imagenes naturales, incluyendo escenas callejeras, senalizacion y rotulos.
+- Manejo de texto curvo: evaluado en el benchmark curve de Union14M-L.
+- Manejo de texto multi-orientado: evaluado en el benchmark multi-oriented de Union14M-L.
+- Manejo de texto artistico o estilizado: evaluado en el benchmark artistic de Union14M-L.
+- Robustez ante variaciones de resolucion y zoom: evaluado en TextZoom.
+- Generacion de texto condicionada a imagen (pipeline image-to-text).
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio adicionales: no disponible; la unica modalidad de entrada declarada es imagen.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales (thinking mode, audio, etc.): no disponibles.
 
 ## Casos de uso
 
-- Digitalizacion de carteles y rotulos: el paquete recibe una imagen y devuelve el texto detectado en una sola llamada, adecuado para pipelines de inventario de senalizacion urbana o retail.
-- Extraccion de texto de capturas de pantalla en herramientas internas: con decodificacion greedy y limite de 16 tokens, encaja en textos cortos de interfaz (etiquetas, botones, titulares).
-- Preprocesado para OCR en lote: la salida `text:clean` permite filtrar respuestas que no pasan la normalizacion antes de enviarlas a un sistema posterior.
-- Prototipado rapido de funciones de lectura de texto: la interfaz `tysirai.load(...)` con entrada `images` reduce el trabajo de integracion frente a montar el pipeline de LLaVA-NeXT manualmente.
-- Verificacion de calidad de OCR clasico: usar el modelo como referencia zero-shot para contrastar con un motor OCR determinista en conjuntos de validacion.
-- Investigacion en reconocimiento de texto en escena: el paquete reproduce los ajustes del estudio DTR (greedy, 16 tokens, bfloat16, limpieza de caracteres), lo que facilita comparaciones reproducibles.
-- Anotacion asistida de datasets de imagen con texto: generar etiquetas preliminares que luego se revisan manualmente, aprovechando el procesamiento por lotes.
+- Digitalizacion de rotulos y senalizacion urbana: el modelo puede procesar fotografias de carteles, placas y senales para extraer el texto y alimentar bases de datos de inventario urbano o sistemas de navegacion aumentada. Su rendimiento en IIIT5K (88,07 % de word accuracy) lo hace util en escenas controladas.
+- Lectura de matriculas y paneles en imagenes de trafico: con un 86,55 % de word accuracy en SVT y 82,65 % en IC13, puede integrarse en pipelines de vision para registrar texto visible en vehiculos o infraestructuras, siempre con validacion posterior.
+- Procesamiento de documentos fotografiados con perspectiva o zoom variable: el resultado en TextZoom (70,97 % de word accuracy) permite su uso como paso de preprocesado en digitalizacion de documentos capturados con movil.
+- Extraccion de texto en imagenes artisticas o estilizadas: con 62,44 % en el benchmark artistic de Union14M-L, es adecuado para moderation de contenido o catalogacion de carteles con tipografias no estandar.
+- Analisis de texto en escenas no controladas (in-the-wild): su 70,2 % en IC15 y 77,98 % en SVTP lo sitúan como opcion para tareas de reconocimiento en imagenes capturadas sin condiciones controladas, con expectativa de errores en casos dificiles.
+- Transcripcion de texto curvo en entornos comerciales: el 75,1 % en el benchmark curve lo hace aplicable a la lectura de etiquetas, envoltorios o logotipos curvados en flujos de inventario.
+- Asistencia a personas con discapacidad visual: como componente de un sistema de lectura de texto en imagenes capturadas por camara, siempre que se combine con sintesis de voz y se gestione la latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica documentada es la fidelidad de la salida `text:labels` frente al conjunto `fidelity`, con `atol=0` y `rtol=0`, verificada en una NVIDIA L4 en bfloat16.
+Resultados declarados por el autor en el banco TysirAI STR board 2026.3 (run ee381a7e0934ab1b). No verificados de forma independiente.
+
+| Dataset | Word accuracy (%) | 1 - NED (%) |
+|---|---|---|
+| IIIT5K | 88,07 | 93,91 |
+| SVT | 86,55 | 94,10 |
+| IC03 | 83,69 | 89,24 |
+| IC13 | 82,65 | 89,55 |
+| IC15 | 70,20 | 85,04 |
+| SVTP | 77,98 | 88,83 |
+| CUTE80 | 83,33 | 90,45 |
+| SVHN | 31,98 | 33,36 |
+| COCO-Text-V2 (valid) | 51,54 | 68,46 |
+| TextZoom | 70,97 | 82,12 |
+| Union14M-L curve | 75,10 | 91,09 |
+| Union14M-L multi-oriented | 53,54 | 72,34 |
+| Union14M-L artistic | 62,44 | 84,96 |
+
+El rendimiento es solido en conjuntos de escena controlada (IIIT5K, SVT, IC03, IC13, CUTE80, todos por encima del 82 % de word accuracy) y cae de forma notable en SVHN (31,98 %), lo que sugiere dificultades con texto numerico en escenas tipo Street View House Numbers. El resultado en multi-oriented (53,54 %) es el mas bajo de los benchmarks de Union14M-L, indicando margen de mejora en orientaciones arbitrarias.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; para un VLM de ~7.000 M en bfloat16 se requiere del orden de 14-16 GB solo para pesos, mas memoria para activaciones y el codificador visual.
-- GPU validadas: NVIDIA L4 (bfloat16) segun la model card.
-- GPU recomendadas: no declaradas; por tamano, encajan A100, H100, L4 y, en consumer, RTX 4090 (24 GB) en bfloat16.
-- Cabe en GPU consumer: previsiblemente en RTX 4090 y RTX 3090 (24 GB); en GPUs de 16 GB requeriria cuantizacion, no documentada para este paquete.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/LLaVA-NeXT-Mistral-7B-STR@v1")`); para el modelo base, vLLM, TGI o llama.cpp no se mencionan en la informacion.
-- Latencia y throughput: no disponibles. La model card advierte que un VLM puede responder de forma distinta en otro dispositivo o version de libreria.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 7B en el componente de lenguaje, en FP16 se requieren aproximadamente 14-16 GB solo para los pesos, mas el codificador visual y los buffers de activacion; en cuantizacion de 4 bits podria reducirse a unos 4-6 GB, aunque el autor no documenta cuantizaciones.
+- GPU recomendadas: no disponibles de forma oficial. Por tamano, una A100 40 GB o H100 son adecuadas para FP16; una RTX 4090 (24 GB) podria alojar el modelo en FP16 con margen limitado.
+- Compatibilidad con GPU de consumo: probable en tarjetas con 24 GB o mas (RTX 3090, 4090) en FP16, y potencialmente en 16 GB con cuantizacion, aunque no hay confirmacion del autor.
+- Opciones de despliegue: la libreria declarada es `tysirai`, propietaria; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI. Al ser un VLM con codificador visual, la integracion en llama.cpp requeriria soporte especifico de la arquitectura.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LLaVA-NeXT-Mistral-7B-STR (este) | ~7.000 M (base) | no disponible | STR zero-shot empaquetado | Apache-2.0 | Repo TysirAI, 0 descargas |
-| llava-hf/llava-v1.6-mistral-7b-hf | ~7.000 M | no disponible | VLM general | Apache-2.0 | Hugging Face, checkpoint original |
-| Otros VLM de ~7B para OCR/STR | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos publicados en la informacion proporcionada para este modelo frente a alternativas de STR o VLM de proposito general. La comparativa queda como no disponible.
 
-La comparativa con alternativas especificas de STR no esta disponible en la informacion proporcionada. La diferencia principal frente al checkpoint original es el empaquetado de tarea y la interfaz fija, no el modelo en si.
+| Modelo | Parametros | Contexto | Word accuracy (IIIT5K) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/LLaVA-NeXT-Mistral-7B-STR | 7B (LLM) | no disponible | 88,07 % | Apache-2.0 | Hugging Face |
+| Alternativas STR/VLM | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: reutiliza pesos de `llava-hf/llava-v1.6-mistral-7b-hf`; cualquier limitacion del VLM base se hereda.
-- Datos de entrenamiento no divulgados ("undisclosed"), lo que impide evaluar sesgos de dominio o de idioma.
-- Salida limitada a 16 tokens nuevos con decodificacion greedy: inadecuado para textos largos o parrafos.
-- La limpieza elimina espacios en blanco y los caracteres `'.,\!?` en los extremos, lo que puede alterar etiquetas legitimas que empiecen o terminen con esos caracteres.
-- Riesgo de alucinacion inherente a los VLM: el modelo puede generar texto plausible no presente en la imagen.
-- Fidelidad verificada solo en NVIDIA L4 con bfloat16; resultados distintos en otro hardware o version de libreria.
-- Sin descargas ni likes registrados y con fecha de creacion futura (2026-12-04): madurez y soporte no verificables.
-- Licencia Apache-2.0 declarada para codigo y pesos, pero la procedencia de los datos de entrenamiento queda sin aclarar, lo que conviene revisar antes de un uso comercial regulado.
+- Datos de entrenamiento no divulgados: no es posible auditar la procedencia de las imagenes ni de las anotaciones, lo que dificulta evaluar sesgos y riesgos de copyright.
+- Resultados no verificados: los benchmarks del model-index estan marcados con `verified: false`; proceden del propio autor y no de una evaluacion independiente.
+- Rendimiento bajo en SVHN (31,98 % de word accuracy): el modelo no es fiable para reconocimiento de digitos en escenas tipo house numbers.
+- Rendimiento limitado en texto multi-orientado (53,54 %) y en escenas no controladas (IC15 70,2 %, COCO-Text-V2 51,54 %): no recomendado como unico componente en produccion sin validacion humana.
+- Idiomas no declarados: no hay garantia de cobertura multilingue; el comportamiento en alfabetos no latinos es desconocido.
+- Contexto y cuantizaciones no documentados: dificulta el dimensionamiento de infraestructura y la planificacion de despliegue.
+- Licencia Apache-2.0 en pesos y codigo permite uso comercial, pero la licencia de los datos de entrenamiento es desconocida, lo que introduce incertidumbre legal en produccion.
+- Repo de 0.0 GB: el tamano reportado sugiere que los pesos podrian no estar completamente materializados o que el repositorio depende de un servicio alojado; conviene verificar la disponibilidad real de los safetensors antes de integrar.
+- Riesgo de alucinacion: como modelo generativo, puede producir transcripciones plausibles pero incorrectas en imagenes con texto ambiguo o de baja calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tysirai/LLaVA-NeXT-Mistral-7B-STR
-- Pesos originales: https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf
-- Commit de los pesos originales: https://huggingface.co/llava-hf/llava-v1.6-mistral-7b-hf/tree/2424fdd47412fccc66d91719126b420e9fbd7065
-- Paper / blog de LLaVA-NeXT: https://llava-vl.github.io/blog/2024-01-30-llava-next/
+- Hugging Face: https://huggingface.co/tysirai/LLaVA-NeXT-Mistral-7B-STR
+- Resultados del banco STR (2026.3): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
+- Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
+- Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
+- Dataset IC13-STR: https://huggingface.co/datasets/tysirai/IC13-STR
+- Dataset IC15-STR: https://huggingface.co/datasets/tysirai/IC15-STR
+- Dataset SVTP-STR: https://huggingface.co/datasets/tysirai/SVTP-STR
+- Dataset CUTE80-STR: https://huggingface.co/datasets/tysirai/CUTE80-STR
+- Dataset SVHN-STR: https://huggingface.co/datasets/tysirai/SVHN-STR
+- Dataset COCO-Text-V2-STR: https://huggingface.co/datasets/tysirai/COCO-Text-V2-STR
+- Dataset TextZoom-STR: https://huggingface.co/datasets/tysirai/TextZoom-STR
+- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR

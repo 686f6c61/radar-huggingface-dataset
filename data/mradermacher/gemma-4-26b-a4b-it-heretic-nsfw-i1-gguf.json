@@ -20,8 +20,6 @@
     "abliterated",
     "nsfw",
     "en",
-    "base_model:yukiworks/gemma-4-26B-A4B-it-heretic-NSFW",
-    "base_model:quantized:yukiworks/gemma-4-26B-A4B-it-heretic-NSFW",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

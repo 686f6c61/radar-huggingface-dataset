@@ -2,87 +2,91 @@
 
 ## Resumen
 
-`hierarchical_category_classifier` es un modelo publicado en Hugging Face por el usuario Safetecom cuyo propósito declarado, a juzgar por su identificador, es la clasificación jerárquica de categorías. La model card está prácticamente vacía: todos los campos descriptivos (tipo de modelo, arquitectura, datos de entrenamiento, licencia, procedencia) figuran como "[More Information Needed]", por lo que no es posible confirmar la familia arquitectónica ni el proceso de entrenamiento a partir de la documentación oficial.
+El modelo `hierarchical_category_classifier`, publicado por el usuario Safetecom en Hugging Face, es un clasificador jerarquico de categorias orientado al idioma italiano. La model card no documenta la arquitectura subyacente, el tamano en parametros ni el conjunto de datos de entrenamiento, por lo que la informacion tecnica disponible es muy limitada. El unico dato cuantitativo relevante que aporta el autor es una precision actual de 0,6416 (64,16 %), ligeramente superior a la version anterior (0,6393), lo que sugiere un proceso de reentrenamiento o ajuste incremental.
 
-El único dato técnico verificable es su tamaño de repositorio, 17,3 GB en formato safetensors, lo que sugiere un modelo de escala media (probablemente en el rango de 7 a 9 mil millones de parámetros en precisión de 16 bits, aunque esta estimación no puede confirmarse con la información disponible). El modelo declara únicamente el idioma italiano (`it`) y no cuenta con descargas ni interacciones en el momento de la consulta.
+El repositorio ocupa 43,3 GB, un tamano considerable que, unido al tag `safetensors`, indica que los pesos se distribuyen en ese formato y que probablemente el modelo base es de gran tamano o incluye multiples cabezas de clasificacion jerarquica. No obstante, sin informacion sobre el numero de parametros ni la configuracion de la arquitectura, no es posible determinar si se trata de un transformer encoder, un modelo generativo reutilizado con cabeza de clasificacion o una arquitectura propietaria.
 
-El aspecto más relevante es la discrepancia documentada en su propia model card: la precisión actual registrada es de 0,6326 frente a una precisión previa de 0,8842, con un campo `model_updated: 'NO'`. Esto indica una regresión de aproximadamente 25 puntos porcentuales en la métrica de precisión y que el autor no ha actualizado el modelo para corregirla. Para cualquier evaluación seria, este modelo debe considerarse inestable y no apto para producción sin validación independiente.
+La relevancia de esta ficha es fundamentalmente descriptiva: el modelo tiene un uso muy acotado (clasificacion de categorias en italiano), cuenta con 60 descargas y ningun "like", y la documentacion publicada es practicamente inexistente. Cualquier evaluacion en produccion exigiria una inspeccion directa de los archivos del repositorio y una validacion empirica propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (tamaño de repo: 17,3 GB en safetensors) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | italiano (`it`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | italiano (it) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tarea declarada | clasificación jerárquica de categorías |
-| Precisión reportada (actual) | 0,6326 |
-| Precisión reportada (previa) | 0,8842 |
-| Estado de actualización | `model_updated: 'NO'` |
+| Tamano del repositorio | 43,3 GB |
+| Tarea | clasificacion jerarquica de categorias |
+| Precision declarada | 0,6416 (actual); 0,6393 (anterior) |
+| Descargas | 60 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura. La model card no especifica si se trata de un transformer encoder, un modelo de clasificación derivado de un LLM, un modelo MoE o cualquier otra variante. Tampoco se documenta el número de parámetros, la longitud de contexto, la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+La model card no especifica la arquitectura del modelo. El tag `safetomecom_hierarchical` (junto con `safetensors`) sugiere que el checkpoint implementa una clasificacion en varios niveles de una taxonomia de categorias, pero no se detalla si se trata de un transformer encoder, de un modelo generativo con cabeza de clasificacion o de un ensemble. Tampoco se indica el numero de parametros, la longitud de contexto ni el tipo de atencion.
 
-El único indicio indirecto es el tamaño del repositorio (17,3 GB) y el formato safetensors, compatible con pesos en fp16/bf16 de un modelo de varios miles de millones de parámetros. Cualquier inferencia sobre la arquitectura a partir de este dato es especulativa y no debe tomarse como confirmada. La model card conserva la plantilla por defecto de Hugging Face con secciones sin rellenar, incluyendo hiperparámetros, infraestructura de cómputo y huella de carbono.
+Respecto al entrenamiento, la informacion es practicamente nula: no se documentan el volumen de tokens, la composicion del dataset, la existencia de RLHF/DPO ni los hiperparametros. El unico dato operativo es la comparacion entre la precision actual (0,6416) y la anterior (0,6393), junto con la marca `model_updated: 'YES'`, lo que indica que el autor ha realizado al menos una iteracion de reentrenamiento o ajuste fino. El campo `arxiv:1910.09700` que aparece en los tags corresponde a la referencia generica de Lacoste et al. (2019) sobre calculo de emisiones, no a un paper del propio modelo.
 
 ## Capacidades
 
-- Clasificación de texto en categorías con estructura jerárquica (según el identificador del modelo; no documentado en la model card).
-- Procesamiento de texto en italiano, único idioma declarado.
-- No se documenta soporte de tool calling, function calling ni uso como agente.
-- No se documenta modo de razonamiento (thinking), visión, audio ni multimodalidad.
-- No se documenta generación de texto libre, código ni matemáticas.
-- No se documenta capacidad multilingüe más allá del italiano.
+- Clasificacion jerarquica de categorias en italiano: el modelo asigna una o varias etiquetas dentro de una taxonomia con niveles, segun se deduce del nombre y del tag `safetecom_hierarchical`.
+- Clasificacion de texto en italiano: el unico idioma declarado es `it`.
+- No se documenta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta modo "thinking" ni capacidades multimodales (audio, imagen).
+- No se documenta capacidad multilingue mas alla del italiano.
 
 ## Casos de uso
 
-- Clasificación taxonómica de documentos en italiano: el modelo podría emplearse para asignar documentos a una jerarquía de categorías (por ejemplo, secciones y subsecciones de un catálogo), siempre que se valide la precisión real sobre el dominio objetivo dada la regresión reportada.
-- Etiquetado de tickets de soporte en italiano: asignación automática de incidencias a categorías y subcategorías para enrutamiento, con revisión humana obligatoria por la precisión actual de 0,6326.
-- Organización de catálogos de producto: clasificación jerárquica de ítems en taxonomías de comercio electrónico en italiano, útil para normalizar inventarios heterogéneos.
-- Moderación y triaje de contenido: primera pasada de clasificación por categorías temáticas antes de una revisión manual, dado que el modelo no está validado para decisiones autónomas.
-- Enriquecimiento de metadatos en pipelines de datos: etiquetado por lotes de corpus en italiano para búsqueda facetada o análisis de contenido.
-- Prototipado e investigación: como baseline para experimentos de clasificación jerárquica en italiano, comparando su precisión con alternativas antes de comprometerse con un modelo en producción.
+- Clasificacion de tickets de soporte en italiano: el modelo puede asignar cada incidencia a una categoria y subcategoria de una taxonomia predefinida, lo que permite enrutar automaticamente las solicitudes al equipo correspondiente. Es adecuado por su especializacion en italiano y su naturaleza jerarquica.
+- Etiquetado de catalogo de productos: para comercios electronicos con inventario en italiano, el clasificador puede mapear cada producto a una jerarquia de categorias (departamento, familia, subfamilia), reduciendo el trabajo manual de catalogacion.
+- Moderacion y triaje de contenido en italiano: clasificar comentarios o publicaciones en categorias tematicas o de riesgo dentro de una jerarquia, como paso previo a una revision humana.
+- Organizacion de documentacion interna: indexar articulos, manuales o correos en italiano dentro de un arbol de categorias para facilitar la busqueda y la navegacion.
+- Clasificacion de transacciones o registros administrativos: asignar movimientos o expedientes a categorias contables o administrativas jerarquicas en flujos con texto en italiano.
+- Preetiquetado para anotacion humana: usar el modelo como primer paso de un pipeline de anotacion, de modo que los anotadores solo revisen y corrijan las etiquetas propuestas, acelerando la creacion de datasets etiquetados en italiano.
+- Filtrado previo en pipelines de datos: descartar o agrupar documentos por categoria antes de pasarlos a un modelo generativo de mayor coste, aprovechando que la clasificacion es una tarea mas barata que la generacion.
 
 ## Benchmarks y rendimiento
 
-La model card únicamente reporta dos valores de precisión (accuracy) sin especificar el conjunto de evaluación, la métrica exacta ni el protocolo:
+La unica metrica publicada por el autor es la precision global del clasificador:
 
-| Metrica | Valor |
-|---|---|
-| Precisión actual | 0,6326 |
-| Precisión previa | 0,8842 |
+| Metrica | Version actual | Version anterior |
+|---|---|---|
+| Precision (accuracy) | 0,6416 | 0,6393 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. No se especifica el conjunto de test ni el desglose por clase o nivel jerárquico.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ni metricas desagregadas por clase, por nivel de la jerarquia o por subconjunto de evaluacion. Tampoco se especifica el conjunto de test utilizado para calcular la precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. Un repositorio de 17,3 GB en safetensors requiere al menos esa cantidad de memoria para cargar los pesos en fp16, más overhead de activaciones y runtime; en la práctica, se necesitarían GPUs con 24 GB o más (A100 40/80 GB, H100, L40S) para una carga sin cuantizar.
-- GPU consumer: posiblemente viable en RTX 3090/4090 (24 GB) si el modelo cabe en fp16 con margen, aunque no está confirmado; requeriría cuantización a 8 o 4 bits para mayor holgura.
-- Opciones de despliegue: no documentadas. Al ser safetensors, sería compatible con Transformers, vLLM o TGI si la arquitectura es un transformer estándar, pero esto no puede confirmarse.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (43,3 GB) sugiere pesos de gran volumen, pero sin conocer el numero de parametros ni la precision de almacenamiento no es posible estimar la VRAM necesaria.
+- GPU recomendadas: no disponible. Dado el tamano del repositorio, es probable que se requiera una GPU con al menos 24-48 GB de VRAM en funcion de la precision, pero es una estimacion no confirmada.
+- Compatibilidad con GPU de consumo: no confirmada. Un repositorio de 43,3 GB en safetensors dificilmente cabe en GPUs de consumo de 8-16 GB sin cuantizacion, y no se documentan pesos cuantizados.
+- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otras herramientas. Al ser un clasificador, el despliegue tipico seria mediante la libreria `transformers` con una cabeza de clasificacion, pero esto no esta confirmado por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de especificaciones (arquitectura, parámetros, contexto, licencia) impide establecer una comparación rigurosa con alternativas de clasificación jerárquica o con modelos de tamaño similar. Cualquier comparación sería especulativa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (clasificadores jerarquicos en italiano) ni datos que permitan establecer una comparacion rigurosa en parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Regresión de rendimiento documentada: la precisión actual (0,6326) es sustancialmente inferior a la previa (0,8842), y el campo `model_updated: 'NO'` indica que el autor no ha corregido el problema.
-- Documentación prácticamente inexistente: la model card es una plantilla sin rellenar, lo que impide verificar procedencia, datos de entrenamiento y metodología de evaluación.
-- Licencia no especificada: no es posible determinar si el uso comercial está permitido; debe tratarse como no autorizado hasta confirmación.
-- Idioma limitado al italiano: no hay evidencia de capacidades en castellano u otros idiomas.
-- Riesgo de sesgos y alucinación: no evaluable por falta de información sobre datos de entrenamiento; en un clasificador, el riesgo principal es la asignación errónea sistemática de categorías.
-- Sin validación externa: cero descargas y cero interacciones sugieren ausencia de uso o revisión por la comunidad.
-- No apto para producción sin evaluación independiente sobre el dominio objetivo.
+- Documentacion practicamente inexistente: la model card es una plantilla sin rellenar, por lo que no se pueden verificar arquitectura, datos de entrenamiento ni procedencia de los pesos.
+- Precision moderada: un 64,16 % de accuracy implica que aproximadamente uno de cada tres ejemplos se clasifica de forma incorrecta, lo que exige validacion adicional antes de usarlo en produccion.
+- Licencia no especificada: al no indicarse licencia, no se puede asumir permiso para uso comercial ni redistribucion. Es imprescindible contactar con el autor antes de cualquier uso productivo.
+- Idioma unico: solo se declara soporte de italiano; su comportamiento en otros idiomas, incluido el castellano, es desconocido.
+- Riesgo de sesgo y alucinacion: no evaluado ni documentado por el autor; al ser un clasificador, el riesgo principal es la asignacion erronea de categorias, no la generacion de contenido.
+- Tamano del repositorio elevado (43,3 GB): dificulta el despliegue en entornos con recursos limitados y complica la inspeccion del checkpoint.
+- Sin metricas desagregadas: no se conoce el rendimiento por clase ni por nivel de la jerarquia, lo que puede ocultar un mal rendimiento en categorias minoritarias.
+- Procedencia dudosa: la ausencia de paper, repositorio de codigo y datos de entrenamiento impide auditar el modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Safetecom/hierarchical_category_classifier
-- Machine Learning Impact calculator (referenciado en la model card): https://mlco2.github.io/impact#compute
-- Lacoste et al. (2019), paper citado en la model card: https://arxiv.org/abs/1910.09700
+- Referencia de emisiones citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de ML: https://mlco2.github.io/impact#compute

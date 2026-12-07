@@ -2,111 +2,103 @@
 
 ## Resumen
 
-verdant-plant-disease es un modelo de clasificación de imágenes basado en un fine-tuning de google/vit-base-patch16-224-in21k, el Vision Transformer base preentrenado en ImageNet-21k. Lo publica el usuario vijayasai69 en Hugging Face y su propósito declarado es la detección de enfermedades en plantas a partir de imágenes, aunque la model card no documenta el conjunto de datos de entrenamiento ni las clases de salida. Con 85.828.647 parámetros, se trata de un ViT-Base estándar (12 capas, 768 dimensiones ocultas, 12 cabezas de atención) adaptado a una tarea de clasificación concreta.
+LeafLens es un clasificador de imagenes de plantas y enfermedades foliares publicado por el usuario vijayasai69 en Hugging Face. Se trata de un fine-tuning de google/vit-base-patch16-224-in21k, un Vision Transformer base preentrenado en ImageNet-21k, adaptado mediante entrenamiento supervisado a la tarea de asignar una etiqueta de especie vegetal y condicion de la hoja a partir de una fotografia. El modelo tiene 85.828.647 parametros y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
-El modelo es relevante como ejemplo de pipeline de fine-tuning reproducible: la model card se generó automáticamente con el Trainer de Transformers e incluye hiperparámetros completos (learning rate 5e-05, batch size 8, 3 épocas, AdamW con betas 0,9/0,999, scheduler lineal, seed 42). El autor reporta una accuracy de validación de 0,9982 y una loss de 0,0100 tras 18.714 pasos de entrenamiento, cifras que deben interpretarse con cautela al no especificarse el dataset ni el protocolo de evaluación.
+El interes practico del checkpoint es limitado pero concreto: sirve como punto de partida o demostracion de clasificacion visual de fitopatologia, y su tamano (ViT-Base) permite inferencia en GPU de consumo. No obstante, la propia model card advierte de que el dataset de entrenamiento y el split de evaluacion no estan documentados, por lo que las metricas declaradas no deben interpretarse como una medida de rendimiento en condiciones reales de campo.
 
-Por su tamaño y arquitectura, el modelo es ligero y desplegable en hardware modesto, lo que lo hace atractivo para prototipos de diagnóstico fitosanitario en el borde (edge) o en aplicaciones móviles. Sin embargo, la ausencia de documentación sobre clases, datos y limitaciones reduce su utilidad directa en producción sin una validación adicional por parte del usuario.
+Es relevante ahora como ejemplo de modelo pequeno y ligero para tareas de vision aplicada, pero debe tratarse con cautela: no es un sistema de diagnostico fitosanitario validado y su uso en produccion requeriria una evaluacion independiente con datos propios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Base, patch 16, resolución 224) |
-| Parámetros totales | 85.828.647 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224x224 px) |
-| Tipos de cuantización | no disponible (pesos en safetensors; compatible con cuantización estándar de PyTorch/Transformers, no documentada por el autor) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de texto) |
+| Arquitectura | Vision Transformer (ViT-Base, patch 16, resolucion 224) |
+| Parametros totales | 85.828.647 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion estandar de transformers/PyTorch, no documentada por el autor) |
+| Idiomas soportados | no disponible (modelo de clasificacion de imagenes, sin salida textual) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Vision Transformer base con parches de 16x16 píxeles y resolución de entrada de 224x224, heredada de google/vit-base-patch16-224-in21k. El preentrenamiento original de ese checkpoint se realizó sobre ImageNet-21k, y este modelo lo afina para una tarea de clasificación de imágenes no especificada, presumiblemente relacionada con enfermedades de plantas. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de aumento de datos, regularización adicional o RLHF (no aplicable en un clasificador de visión).
+El modelo es un Vision Transformer base con parches de 16x16 y resolucion de entrada de 224x224, inicializado desde google/vit-base-patch16-224-in21k y afinado para clasificacion de imagenes de plantas y condiciones foliares. La cabeza de clasificacion se reemplaza por una capa adaptada al numero de clases del dataset de fine-tuning, que no se documenta en el repositorio.
 
-Los hiperparámetros de fine-tuning sí están documentados: 3 épocas, batch size de 8 en entrenamiento y evaluación, learning rate de 5e-05 con scheduler lineal, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, semilla 42. El entrenamiento alcanzó 18.714 pasos, lo que sugiere un conjunto de datos de aproximadamente 49.900 imágenes de entrenamiento (18.714 pasos × 8 imágenes por paso / 3 épocas). No se declara ninguna innovación técnica adicional (atención lineal, decodificación especulativa, etc.); es un fine-tuning estándar de clasificación supervisada.
+El entrenamiento se realizo con el Trainer de Hugging Face durante 3 epocas, con learning rate 5e-05, batch size de 8, optimizador AdamW fused (betas 0.9/0.999, epsilon 1e-08) y scheduler lineal, semilla 42. No se documenta el volumen de datos, la composicion del dataset, ni si hubo aumento de datos o validacion cruzada. Tampoco se menciona RLHF ni tecnicas de alineacion, algo esperable en un clasificador visual. Las versiones de framework indicadas son Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
 
 ## Capacidades
 
-- Clasificación de imágenes en clases predefinidas (el número y nombre de clases no está documentado en la model card).
-- Detección de enfermedades en plantas, según el nombre del modelo y su propósito implícito.
-- Extracción de características visuales mediante el encoder ViT subyacente, reutilizable para otras tareas de visión.
-- No soporta tool calling ni function calling (es un clasificador de imágenes, no un modelo generativo).
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo thinking, visión generativa, audio ni otras capacidades especiales.
-- Compatible con la pipeline `image-classification` de Transformers y con endpoints de Hugging Face (tag `endpoints_compatible`).
+- Clasificacion de imagenes de hojas de plantas en una unica etiqueta por imagen (especie y/o condicion foliar).
+- Deteccion preliminar de sintomas visuales compatibles con enfermedades o condiciones de la hoja.
+- Entrada de imagen RGB a 224x224 pixeles; no procesa texto ni audio.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No tiene capacidades multilingues en sentido estricto: la salida es una etiqueta de clase, no texto generado.
+- No dispone de modo thinking ni de salidas justificadas.
+- No es un modelo generativo: no produce descripciones, solo predicciones de clase.
 
 ## Casos de uso
 
-- Diagnóstico fitosanitario en campo: integrado en una aplicación móvil, el modelo puede clasificar una foto de hoja o planta y devolver la clase de enfermedad detectada, gracias a su tamaño reducido (85,8 M de parámetros) que permite inferencia en dispositivos con poca VRAM.
-- Triaje automatizado en invernaderos: desplegado sobre cámaras fijas, permite monitorizar cultivos y alertar al agricultor cuando se detecta una clase asociada a patología, reduciendo la necesidad de inspección manual.
-- Preetiquetado de datasets agrícolas: usar el modelo como anotador automático para acelerar la construcción de corpus etiquetados, revisando posteriormente las predicciones de baja confianza.
-- Investigación en visión por computador aplicada a agricultura: sirve como baseline de fine-tuning sobre ViT-Base para comparar con arquitecturas más específicas (EfficientNet, ConvNeXt, Swin) en tareas de fitopatología.
-- Prototipado rápido en entornos con recursos limitados: al ser un ViT-Base, cabe en GPUs de consumo (por ejemplo, RTX 3060/4060 con 8-12 GB) y permite iterar sobre umbrales y clases sin infraestructura dedicada.
-- Educación y demos: ejemplo didáctico de pipeline completo de fine-tuning con el Trainer de Transformers, útil para talleres sobre clasificación de imágenes y despliegue con la pipeline `image-classification`.
-- Filtrado previo en líneas de inspección: como primera etapa de un sistema de control de calidad agrícola, descartando imágenes sanas antes de un análisis más costoso.
+- Prototipo educativo de identificacion de enfermedades foliares: util en talleres, cursos de agronomia o demos de vision por computador donde se quiera mostrar un pipeline de clasificacion de imagenes con un ViT pequeno.
+- Pre-filtro en aplicaciones de jardineria domestica: el modelo puede senalar una posible condicion de la hoja para que el usuario decida que revisar, siempre con confirmacion humana y sin aplicar tratamientos basados solo en la prediccion.
+- Etiquetado asistido en curation de datasets agricolas: usar las predicciones como sugerencia inicial que un anotador revisa, acelerando el etiquetado de grandes colecciones de fotos de hojas.
+- Baseline en investigacion aplicada: punto de comparacion para fine-tunings propios con datasets documentados, dado su bajo coste de entrenamiento e inferencia.
+- Demostracion de despliegue en GPU de consumo: al ser ViT-Base, cabe en tarjetas de 8-16 GB y permite montar una API de inferencia sencilla con FastAPI y transformers.
+- Screening preliminar en invernadero o huerto urbano: captura movil de una hoja y clasificacion rapida como primera observacion, con derivacion a un profesional ante cualquier decision fitosanitaria relevante.
 
 ## Benchmarks y rendimiento
 
-La model card declara los siguientes resultados en el conjunto de evaluación, sin especificar el dataset ni el número de clases:
+La model card declara los siguientes resultados de validacion durante el entrenamiento. No se especifica el dataset ni el split, por lo que no son comparables con benchmarks publicos.
 
-| Métrica | Valor |
+| Metrica | Valor declarado |
 |---|---|
-| Loss de validación (época 3) | 0,0100 |
-| Accuracy de validación (época 3) | 0,9982 |
-| Loss de validación (época 2) | 0,0146 |
-| Accuracy de validación (época 2) | 0,9964 |
-| Loss de validación (época 1) | 0,0147 |
-| Accuracy de validación (época 1) | 0,9969 |
+| Training loss (epoca 1) | 0.0454 |
+| Training loss (epoca 2) | 0.0200 |
+| Training loss (epoca 3) | 0.0056 |
+| Validation loss (epoca 1) | 0.0147 |
+| Validation loss (epoca 2) | 0.0146 |
+| Validation loss (epoca 3) | 0.0100 |
+| Accuracy (epoca 1) | 0.9969 |
+| Accuracy (epoca 2) | 0.9964 |
+| Accuracy (epoca 3) | 0.9982 |
 
-Evolución del entrenamiento:
-
-| Época | Paso | Training loss | Validation loss | Accuracy |
-|---|---|---|---|---|
-| 1,0 | 6.238 | 0,0454 | 0,0147 | 0,9969 |
-| 2,0 | 12.476 | 0,0200 | 0,0146 | 0,9964 |
-| 3,0 | 18.714 | 0,0056 | 0,0100 | 0,9982 |
-
-El model-index del autor está vacío (`results: []`), por lo que no se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares. Las cifras anteriores corresponden únicamente al conjunto de validación interno del autor y no son directamente comparables con benchmarks públicos.
+El campo model-index del repositorio (LeafLens plant disease classifier) no contiene resultados adicionales. No se han publicado resultados de benchmarks estandar (ImageNet, PlantVillage, PlantDoc u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 343 MB solo para pesos (85,8 M × 4 bytes), más activaciones y overhead; en la práctica, menos de 1 GB.
-- VRAM estimada en FP16/BF16: aproximadamente 172 MB para pesos, con un consumo total por debajo de 1 GB incluyendo activaciones.
-- VRAM estimada en INT8: aproximadamente 86 MB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, T4, L4, A10G, A100 y H100 son sobradamente suficientes. También puede ejecutarse en CPU para inferencia por lotes pequeños.
-- Cabe en GPUs de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: pipeline `image-classification` de Transformers, Hugging Face Inference Endpoints (tag `endpoints_compatible`), TorchServe, ONNX Runtime tras exportación, y servidores de inferencia genéricos compatibles con safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP32: aproximadamente 350 MB para los pesos (85,8 M de parametros x 4 bytes), mas activaciones y buffers; en la practica, menos de 1 GB en GPU.
+- VRAM estimada en FP16/BF16: en torno a 175 MB para pesos; holgado en cualquier GPU moderna.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Tambien es viable en CPU para inferencia por lotes pequenos.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU discretas actuales e incluso en iGPU con suficiente memoria compartida para inferencia puntual.
+- Opciones de despliegue: transformers (PyTorch), pipeline de image-classification, ONNX Runtime, TorchScript, y servidores de inferencia como TGI o vLLM (este ultimo orientado a LLM, no aplicable de forma nativa a clasificacion de imagenes). Para CPU, exportacion a ONNX es la via mas sencilla.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; en una RTX 4090 se espera del orden de milisegundos por imagen en batch, pero no hay medicion publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vijayasai69/verdant-plant-disease | 85,8 M | Imagen 224x224 | Accuracy 0,9982 en validación interna (dataset no especificado) | Apache 2.0 | Hugging Face |
-| google/vit-base-patch16-224-in21k | 85,8 M | Imagen 224x224 | Preentrenado en ImageNet-21k; métricas downstream dependen del fine-tuning | Apache 2.0 | Hugging Face |
-| google/vit-base-patch16-224 | 85,8 M | Imagen 224x224 | Fine-tuning en ImageNet-1k (top-1 ~81,6 % según la model card de Google) | Apache 2.0 | Hugging Face |
-| facebook/deit-base-patch16-224 | 86,6 M | Imagen 224x224 | Fine-tuning en ImageNet-1k (top-1 ~83,4 % según la model card de Meta) | Apache 2.0 | Hugging Face |
+| LeafLens (este modelo) | 85,8 M | Clasificacion de hojas y enfermedades | Imagen 224x224 | Apache 2.0 | Hugging Face |
+| google/vit-base-patch16-224-in21k | 86 M | Clasificacion generica de imagenes (ImageNet-21k) | Imagen 224x224 | Apache 2.0 | Hugging Face |
+| google/vit-base-patch16-224 | 86 M | Clasificacion generica de imagenes (ImageNet-1k) | Imagen 224x224 | Apache 2.0 | Hugging Face |
+| Modelos especificos de PlantVillage / PlantDoc | variable | Clasificacion fitopatologica | Imagen variable | variable | Hugging Face / papers |
 
-La comparación directa con estos modelos no es homogénea: verdant-plant-disease está afinado para una tarea específica no documentada, mientras que los otros son checkpoints generalistas con métricas públicas en ImageNet. No se dispone de una comparación en el mismo dataset de fitopatología.
+La comparativa es estructural: LeafLens es un fine-tuning del primero de los modelos listados y comparte su arquitectura y coste computacional. No hay datos publicados que permitan comparar su precision frente a clasificadores fitopatologicos especificos con datasets documentados.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, el número de clases, los nombres de las clases ni el origen de las imágenes, lo que impide evaluar su generalización a dominios distintos.
-- La accuracy de 0,9982 puede reflejar un conjunto de validación poco diverso o con fuga de datos respecto al de entrenamiento; no se especifica el protocolo de partición.
-- Riesgo de alucinación y de falsos positivos/negativos en clases poco representadas: al no conocerse la distribución del dataset, no es posible estimar el rendimiento por clase.
-- No se documentan sesgos conocidos; sin embargo, un modelo entrenado con imágenes de un entorno concreto puede fallar ante variaciones de iluminación, fondo, cámara o especie vegetal.
-- Limitación idiomática no aplicable (modelo de visión), pero la ausencia de metadatos sobre las clases limita su uso directo en producción sin una inspección del `config.json` y del mapeo de etiquetas.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el autor no ofrece garantías sobre la idoneidad del modelo para decisiones agronómicas.
-- No debe utilizarse como único criterio para decisiones de tratamiento fitosanitario sin validación agronómica y revisión humana.
-- El model-index vacío y la falta de benchmarks públicos impiden comparar su rendimiento con alternativas de forma objetiva.
+- El dataset de entrenamiento y el split de evaluacion no estan documentados; la accuracy del 99,82 % no es extrapolable a fotografias reales de jardines o explotaciones agricolas.
+- Puede confundir sintomas similares, hojas sanas, especies distintas, condiciones de iluminacion y fondos, segun advierte la propia model card.
+- No identifica todas las especies vegetales ni todas las enfermedades; el espacio de etiquetas depende del dataset de fine-tuning, que no se detalla.
+- No es un diagnostico confirmado: el autor recomienda confirmar decisiones fitosanitarias con un profesional y evitar aplicar tratamientos basados en una unica prediccion del modelo.
+- Riesgo de alucinacion en sentido clasico no aplica (no genera texto), pero si existe riesgo de predicciones erroneas con alta confianza en dominios fuera de la distribucion de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero no exime de la necesidad de validar el modelo con datos propios antes de desplegarlo en produccion.
+- El repositorio tiene un unico like y 61 descargas, lo que sugiere escasa validacion por parte de la comunidad.
+- No hay informacion sobre sesgos demograficos o geograficos del dataset, ni sobre diversidad de especies o condiciones cubiertas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vijayasai69/verdant-plant-disease
 - Modelo base: https://huggingface.co/google/vit-base-patch16-224-in21k
-- Paper de Vision Transformer (ViT): https://arxiv.org/abs/2010.11929
-- Documentación de la pipeline image-classification de Transformers: https://huggingface.co/docs/transformers/main/en/tasks/image_classification
-- Documentación del Trainer de Transformers: https://huggingface.co/docs/transformers/main/en/main_classes/trainer
+- Paper de ViT (An Image is Worth 16x16 Words): https://arxiv.org/abs/2010.11929
+- Documentacion de transformers para image-classification: https://huggingface.co/docs/transformers/tasks/image_classification

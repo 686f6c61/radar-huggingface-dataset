@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "automatic-speech-recognition",
     "base_model:moondream/parakeet-ultra",
     "base_model:quantized:moondream/parakeet-ultra",
@@ -19,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

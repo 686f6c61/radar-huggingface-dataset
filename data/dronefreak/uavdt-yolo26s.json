@@ -58,52 +58,26 @@
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50 (test split)",
-      "value": 14.09
+      "value": 32.98
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50-95 (test split)",
-      "value": 7.91
+      "value": 19.61
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Precision (test split)",
-      "value": 23.88
+      "value": 43.86
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Recall (test split)",
-      "value": 27.05
+      "value": 40.38
     }
   ],
-  "sources": [
-    {
-      "title": "Garmin HRM 200 vs. HRM 600: Which one is better? - Wareable",
-      "url": "https://www.wareable.com/fitness-trackers/garmin-hrm-200-vs-hrm-600",
-      "snippet": "Aug 20, 2026 · We compared Garmin HRM 200 and HRM 600 chest strap heart rate monitors to determine which performs better."
-    },
-    {
-      "title": "Which Garmin heart rate monitor is right for you? | Blog",
-      "url": "https://www.garmin.com/en-US/blog/fitness/which-garmin-heart-rate-monitor-is-right-for-you/",
-      "snippet": "Sep 9, 2025 · HRM 200, HRM-Fit and HRM 600: Wondering which Garmin heart rate monitor you should choose? We'll explain the …"
-    },
-    {
-      "title": "Garmin HRM 600 vs HRM 200: What’s the Difference?",
-      "url": "https://garminrumors.com/garmin-hrm-600-vs-hrm-200-whats-the-difference/",
-      "snippet": "Explore the Garmin HRM 600 vs HRM 200: What’s the Difference? Learn key features and capabilities of each model."
-    },
-    {
-      "title": "Garmin HRM 200 vs Garmin HRM 600 - trailrunningcompare.com",
-      "url": "https://trailrunningcompare.com/heart-rate-monitor/garmin-hrm-200-vs-garmin-hrm-600",
-      "snippet": "Compare the features, performance, and value of Garmin HRM 200 and Garmin HRM 600 in our comprehensive trail running gear …"
-    },
-    {
-      "title": "Which Garmin heart rate monitor is right for you?",
-      "url": "https://www.garmin.com/en-GB/blog/which-garmin-heart-rate-monitor-is-right-for-you/",
-      "snippet": "Apr 7, 2026 · HRM 200, HRM-Fit and HRM 600: Wondering which Garmin heart rate monitor you should choose? We'll explain the …"
-    }
-  ]
+  "sources": []
 }

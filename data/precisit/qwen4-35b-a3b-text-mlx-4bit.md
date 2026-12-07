@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Text-MLX-4bit es una cuantización de 4 bits en formato MLX del recorrido de texto del modelo Qwen/Qwen4-35B-A3B, publicada por Precisit para su ejecución en Apple Silicon. El paquete contiene únicamente la partición de lenguaje (sin la torre de visión) y está pensado para cargarse con mlx-vlm, no con mlx-lm, porque el cargador estándar todavía no soporta la arquitectura `qwen4_moe`. Se distribuye bajo licencia Apache 2.0, la misma del modelo base.
+Qwen4-35B-A3B-Text-MLX-4bit es una cuantización de 4 bits en formato MLX del recorrido de texto del modelo Qwen/Qwen4-35B-A3B, publicada por Precisit para su ejecución en Apple Silicon. El paquete incluye únicamente la torre lingüística, el `lm_head` sin atar, el embedding n-gram y los pesos de la cabeza MTP; la torre de visión queda excluida, por lo que se trata de una distribución estrictamente de texto. La nomenclatura "35B" y "A3B" proviene del modelo original y no refleja el recuento real del checkpoint: la partición de texto contiene 56,4 mil millones de parámetros, de los cuales la tabla de embedding n-gram supone la mayor parte de la diferencia.
 
-El modelo upstream es un transformer de tipo mezcla de expertos (MoE) con unos 3B de parámetros activos por token, según la nomenclatura del autor original. El checkpoint cuantizado contiene 28.518.123.427 parámetros en safetensors y un payload de 31,8 GB repartido en 6 shards, con un tamaño efectivo de 4,509 bits por parámetro sobre los 56,4B parámetros de texto del modelo original (la diferencia principal respecto al nombre comercial "35B" es la tabla de embeddings n-gram).
+La arquitectura subyacente es un transformer MoE con componentes híbridos: routers de mezcla de expertos, bloques de hiperconexión, atención dispersa con proyector de indexación y capas DeltaNet con proyecciones `in_proj_a`/`in_proj_b`. El convertidor mantiene en BF16 los routers, las compuertas de expertos compartidos, las normas, las convoluciones 1D y los búferes hash n-gram (en I64), mientras que el resto se cuantiza de forma afín a 4 bits con tamaño de grupo 64, lo que da un tamaño efectivo de 4,509 bits por parámetro.
 
-La relevancia de esta ficha es doble: por un lado, documenta una receta de cuantización MLX muy detallada (grupo 64, affine, con capas críticas preservadas en BF16); por otro, sirve como referencia práctica de rendimiento en hardware de consumo (Mac mini M5 Pro, 64 GB), con 74 tokens/s de generación y 33 GB de memoria pico. No hay resultados de benchmarks estándar publicados, solo métricas internas del autor.
+Su relevancia actual es práctica: permite ejecutar un MoE de gran tamaño en un Mac con memoria unificada de 64 GB, con un rendimiento medido de 74 tokens generados por segundo y un pico de 33 GB de memoria en un M5 Pro. No obstante, requiere una versión de mlx-vlm con soporte para `qwen4_moe` que, en el momento de la publicación, solo estaba disponible en la rama principal del repositorio y no en una release estable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) `qwen4_moe`, transformer con DeltaNet, atención dispersa e hiperconexiones; empaquetado para mlx-vlm |
-| Parametros totales | 28.518.123.427 (safetensors del checkpoint cuantizado); 56,4B parámetros de texto en el modelo upstream; nombre comercial "35B" |
-| Parametros activos | Aproximadamente 3B por token (según nomenclatura "A3B" del modelo base; no medido en este paquete) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits affine, group size 64, uniforme; 4,509 bits efectivos por parámetro |
-| Idiomas soportados | No disponibles (el autor mide perplexity en inglés y sueco) |
+| Arquitectura | Transformer MoE con atención dispersa, DeltaNet e hiperconexiones (tipo `qwen4_moe`) |
+| Parametros totales | 28.518.123.427 (safetensors del repo); 56,4B en la partición de texto del modelo base |
+| Parametros activos | aproximadamente 3B por token (denominación A3B del modelo original; no medido en este paquete) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | afín, 4 bits, tamaño de grupo 64, uniforme; 4,509 bits efectivos por parámetro |
+| Idiomas soportados | no disponible (la evaluación de perplejidad cubre inglés y sueco) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (MLX), 6 shards, 31.775.670.296 bytes (29,6 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con innovaciones estructurales poco habituales: bloques DeltaNet, atención dispersa con proyección de indexado, hiperconexiones (hyper-connection block-inject) y una tabla de embeddings n-gram con buffers hash en I64. La cuantización conserva en BF16 los routers MoE, las compuertas de expertos compartidos, los pesos de inyección de hiperconexión, las proyecciones `in_proj_a`/`in_proj_b` de DeltaNet, la proyección del indexador de atención dispersa, las normas y la conv1d. El resto se cuantiza a 4 bits con grupo 64. El paquete incluye el modelo de lenguaje, el `lm_head` no atado, el embedding n-gram (128 shards) y los pesos de la cabeza MTP (que mlx-vlm descarta al cargar).
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con innovaciones híbridas: routers MoE y compuertas de expertos compartidos que dirigen el cómputo hacia aproximadamente 3B parámetros activos por token, bloques de hiperconexión con pesos de inyección por bloque, un proyector de indexación para atención dispersa y capas DeltaNet con proyecciones específicas. La tabla de embedding n-gram, con 128 shards en el paquete, constituye una parte sustancial del recuento paramétrico total. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO aplicadas por Qwen.
 
-El proceso de conversión se realizó con `smt`, la herramienta de conversión en Swift de Precisit, con streaming en memoria acotada (0,3 GiB de huella para un intermedio BF16 de 105 GiB). El autor verificó identidad byte a byte de los 1.133 tensores de la partición de texto respecto al origen, rederivó y comprobó cada tensor cuantizado antes de publicar, y validó la carga de los 664 módulos cuantizados instantados con el commit `bb224121` de mlx-vlm. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en el modelo base.
+La conversión realizada por Precisit se llevó a cabo con su herramienta `smt`, en flujo con memoria acotada (0,3 GiB de huella para un intermedio BF16 de 105 GiB). El proceso fijó la revisión `c06f0c19`, reconcilió las cabeceras safetensors con el índice (113.646.523.896 bytes, 56.823.261.843 parámetros, exacto), extrajo la partición de texto verificando identidad de bytes en los 1.133 tensores y cuantizó con la política descrita, rederivando y comprobando cada tensor antes de publicar. La carga se validó bajo mlx-vlm en el commit `bb224121`, con los 664 módulos cuantizados instanciados en su nivel declarado.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento de múltiples pasos, con plantilla de chat que entiende `enable_thinking` y `reasoning_effort`.
-- Generación de código: el autor reporta 0,65 de pass@1 en HumanEval+ con n=20.
-- Razonamiento matemático: 0,95 en GSM8K con n=20.
-- Capacidad multilingüe limitada a lo observado por el autor (inglés y sueco); el resto de idiomas no está documentado.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente, aunque la presencia de la cabeza MTP y del modo thinking sugiere soporte de decodificación especulativa.
-- Visión: no incluida en este paquete (torre de visión descartada).
-- Audio: no disponible.
+- Generación de texto conversacional y continuaciones largas, con plantilla de chat que entiende `enable_thinking` y `reasoning_effort`.
+- Razonamiento en modo thinking con esfuerzo configurable (la evaluación usó `reasoning_effort: low`).
+- Generación de código: HumanEval+ pass@1 de 0,65 con 20 ítems y semilla 0.
+- Razonamiento matemático: GSM8K con 0,95 de acierto en la misma configuración.
+- Capacidades multilingües parcialmente evidenciadas: perplejidad medida en inglés y sueco.
+- No incluye visión: la torre visual se excluye y mlx-vlm desactiva esa ruta al no encontrar pesos.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el paquete está optimizado para mlx-vlm y permite ejecutar un MoE de ~3B activos en un Mac mini M5 Pro de 64 GB con 33 GB de memoria pico, útil para prototipado sin GPU dedicada.
-- Asistentes conversacionales de escritorio: la plantilla de chat con `reasoning_effort` ajustable permite alternar entre respuestas rápidas y modo thinking según la tarea, integrable en aplicaciones macOS nativas.
-- Generación de código en entornos de desarrollo locales: con 0,65 de pass@1 en HumanEval+ y 74 tokens/s, es viable como autocompletado o generación de funciones en editores sobre hardware de consumo.
-- Razonamiento matemático asistido: el 0,95 en GSM8K lo hace adecuado para resolución de problemas aritméticos de varios pasos en herramientas educativas o de análisis.
-- Procesamiento de texto multilingüe (inglés y sueco): el autor mide perplexity de 8,25 en inglés y 12,05 en sueco, por lo que puede emplearse en tareas de resumen o clasificación en esos idiomas.
-- Investigación en cuantización: el paquete sirve como referencia reproducible de una receta de cuantización selectiva (capas críticas en BF16) y de su impacto medido en perplexity y benchmarks.
-- Despliegue en pipelines de evaluación: al estar empaquetado para mlx-vlm con un commit fijado, puede integrarse en pruebas de regresión de calidad de cuantizaciones en CI sobre runners macOS.
+- Asistente conversacional local en Mac: el paquete cabe en 33 GB de memoria en un equipo con 64 GB unificados y genera a 74 tokens/s, lo que permite mantener diálogos multi-turno fluidos sin conexión a servicios externos.
+- Generación de código en el puesto de desarrollo: con HumanEval+ pass@1 de 0,65 en la medición realizada, es adecuado para autocompletado, explicación de fragmentos y generación de tests dentro de un flujo local en Apple Silicon.
+- Resolución de problemas matemáticos y verificación de cálculos: el 0,95 en GSM8K lo hace útil para tutoring o comprobación de resultados en entornos educativos.
+- Procesamiento por lotes de documentos en inglés y sueco: la perplejidad medida (8,250 y 12,050 respectivamente) permite estimar la calidad esperada en tareas de resumen o extracción sobre esos idiomas.
+- Prototipado de investigación en entornos Apple: al ser un MoE con componentes híbridos, sirve para experimentar con atención dispersa y DeltaNet sin necesidad de GPUs dedicadas.
+- Evaluación de cuantizaciones: el paquete incluye un manifiesto de empaquetado y comparativas directas con `mlx-community/Qwen4-35B-A3B-4bit-text`, lo que facilita estudios de degradación por cuantización.
+- Despliegue de bajo consumo en clústeres de Mac mini: el pico de 33 GB y el rendimiento medido permiten planificar servicios internos de generación de texto con hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas internas comparando este paquete con `mlx-community/Qwen4-35B-A3B-4bit-text`, ambas con la misma receta nominal (4 bits, g64) pero distintos conversores y cargadores.
+Mediciones del autor sobre Mac mini M5 Pro, 64 GB, macOS 27, mlx 0.32.5, decodificación greedy, `reasoning_effort: low`, hasta 2.048 tokens nuevos:
 
-| Metrica | Este paquete | mlx-community (4bit-text) |
+| Metrica | Este paquete | mlx-community/Qwen4-35B-A3B-4bit-text |
 |---|---:|---:|
-| Perplexity held-out (EN + SV, 169 docs, 217.157 tokens) | 10,690 | 10,567 |
-| Perplexity inglés | 8,250 | 8,231 |
-| Perplexity sueco | 12,050 | 11,860 |
-| HumanEval+ pass@1 (n=20, seed 0) | 0,65 | 0,55 |
-| GSM8K (n=20) | 0,95 | 1,00 |
+| Perplejidad retenida, EN + SV (169 docs, 217.157 tokens) | 10,690 | 10,567 |
+| Perplejidad inglés | 8,250 | 8,231 |
+| Perplejidad sueco | 12,050 | 11,860 |
+| HumanEval+ pass@1, n = 20 (semilla 0) | 0,65 | 0,55 |
+| GSM8K, n = 20 | 0,95 | 1,00 |
 
-El autor advierte que la tabla es una comprobación de cordura, no un ranking: 20 ítems por tarea implican 5 puntos por ítem, y la diferencia de perplexity (+1,2% agrupada, +0,2% en inglés) es sistemática pero no atribuida (posiblemente al cargador, ya que este paquete conserva más capas en BF16). No se midió referencia en BF16 porque el modelo de texto de 112 GB no cabe en los hosts de prueba. Rendimiento: ~1.460 tokens/s de prompt en caliente, 74 tokens/s de generación, 33,0 GB de memoria pico, con prompt de 1.337 tokens y 178 tokens generados en 3 ejecuciones.
+Rendimiento en el mismo equipo, prompt de 1.337 tokens, 178 tokens generados, 3 ejecuciones: aproximadamente 1.460 tokens de prompt por segundo en caliente, 74 tokens generados por segundo y 33,0 GB de memoria pico. El autor advierte que la tabla debe leerse como comprobación de cordura y no como ranking: 20 ítems por tarea implican 5 puntos por ítem, y las dos cuantizaciones usan consumidores distintos (mlx-vlm frente a mlx-lm). La diferencia de perplejidad es pequeña pero sistemática (+1,2 % agrupada, +0,2 % en inglés; razón de logaritmos emparejada +0,016, IC bootstrap del 95 % de +0,010 a +0,023) y no se atribuye con certeza, aunque el consumidor es la causa más probable. No se midió referencia en BF16 porque el modelo de texto de 112 GB no cabe en la memoria de los equipos de prueba.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~33 GB de pico en inferencia según la medición del autor; el payload ocupa 29,6 GiB.
-- Hardware probado: Mac mini M5 Pro con 64 GB de memoria unificada (límite de wired memory de 56 GB) y macOS 27.
-- GPU compatibles: Apple Silicon (M-series) con al menos 64 GB de memoria unificada recomendados; no se documenta soporte en GPUs NVIDIA ni AMD.
-- ¿Cabe en GPU de consumo? No en GPUs dedicadas convencionales con 24 GB; sí en configuraciones Apple Silicon de 64 GB o más.
-- Opciones de despliegue: mlx-vlm (commit `bb224121e7f5a88ba727635a2f1ae7a4a9b0ccb1` o superior) con mlx 0.32.5. mlx-lm no lo carga todavía (issue ml-explore/mlx-lm#2140 abierta). vLLM, llama.cpp, Ollama y TGI no están soportados por este paquete.
-- Latencia y throughput: ~1.460 tokens/s de prompt en caliente y 74 tokens/s de generación en el hardware de prueba.
+- VRAM o memoria unificada estimada: 33,0 GB de pico medidos durante la generación; el payload en disco es de 29,6 GiB.
+- Equipo de referencia: Mac mini M5 Pro con 64 GB de memoria unificada y límite de memoria cableada de 56 GB.
+- GPU recomendadas: Apple Silicon con al menos 48 GB de memoria unificada; no se documenta ejecución en GPU NVIDIA.
+- Cabe en GPU de consumo: no aplica en el sentido habitual; en Apple Silicon, los modelos con 64 GB o más son el objetivo.
+- Opciones de despliegue: mlx-vlm en la rama principal (commit `bb224121` o posterior) con mlx 0.32.5; mlx-lm estándar no carga `qwen4_moe` (incidencia ml-explore/mlx-lm#2140 abierta); el paquete está dispuesto para mlx-vlm.
+- Latencia y throughput: aproximadamente 1.460 tokens/s de prompt en caliente y 74 tokens/s de generación en el hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este paquete (Qwen4-35B-A3B-Text-MLX-4bit) | 28,5B en safetensors; 56,4B de texto upstream | No disponible | PPL 10,690; HumanEval+ 0,65; GSM8K 0,95 | Apache 2.0 | Hugging Face, 0 descargas |
-| mlx-community/Qwen4-35B-A3B-4bit-text | Mismo modelo base | No disponible | PPL 10,567; HumanEval+ 0,55; GSM8K 1,00 | Apache 2.0 (presumiblemente) | Hugging Face, cargador mlx-lm |
-| Qwen/Qwen4-35B-A3B (BF16) | 56,8B de texto | No disponible | No medido (no cabe en 64 GB) | Apache 2.0 | Hugging Face, modelo oficial |
-
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+| precisit/Qwen4-35B-A3B-Text-MLX-4bit | 28,5B en safetensors; 56,4B en texto del base | no disponible | HumanEval+ 0,65; GSM8K 0,95; 74 tok/s en M5 Pro | Apache 2.0 | Hugging Face, requiere mlx-vlm main |
+| mlx-community/Qwen4-35B-A3B-4bit-text | no disponible | no disponible | HumanEval+ 0,55; GSM8K 1,00; perplejidad 10,567 | no disponible en la información | Hugging Face, mlx-lm (rama de la incidencia #2140) |
+| Qwen/Qwen4-35B-A3B (BF16) | 56,8B en texto | no disponible | no medido en esta información | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de visión no está incluida, por lo que no puede procesar imágenes.
-- Requiere mlx-vlm en un commit concreto de main; no funciona con mlx-lm ni con versiones estables publicadas.
-- Solo Apple Silicon: no hay soporte para CUDA, ROCm ni CPU convencional.
-- Los benchmarks publicados usan n=20 por tarea, lo que da una resolución de 5 puntos por ítem; no son concluyentes.
-- La perplexity es un 1,2% superior a la del paquete comparable, con diferencia sistemática no atribuida; el autor apunta al cargador como causa probable.
-- El nombre "35B" no coincide con el tamaño real del checkpoint (28,5B en safetensors, 56,4B de texto upstream); puede inducir a error al planificar memoria.
-- Riesgo de alucinación y sesgos: no documentados por el autor; aplican los del modelo base Qwen4-35B-A3B.
-- Idiomas: solo se validan inglés y sueco; el resto no está verificado.
-- Licencia Apache 2.0 permite uso comercial, pero los pesos son de Qwen y este repositorio es un derivado cuantizado; conviene revisar el LICENSE original.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni historial de mantenimiento más allá del autor.
-- La cabeza MTP incluida se descarta al cargar con mlx-vlm, por lo que la decodificación especulativa no está disponible en este paquete.
+- El paquete es solo de texto: la torre de visión no está incluida y mlx-vlm la desactiva al no encontrar pesos.
+- Requiere mlx-vlm en la rama principal, no una release estable; mlx-lm estándar no carga la arquitectura `qwen4_moe`.
+- El tokenizador de referencia tiktoken del repositorio original (con `trust_remote_code`) no está incluido; se usan los ficheros `tokenizer-compat/` de Qwen.
+- La cabeza MTP está presente en los pesos, pero mlx-vlm la descarta al cargar, por lo que no aporta decodificación especulativa en este consumidor.
+- Los benchmarks se realizaron con 20 ítems por tarea, lo que da una resolución de 5 puntos por ítem y una fiabilidad limitada.
+- La perplejidad es ligeramente superior a la de la cuantización de mlx-community (+1,2 % agrupada), de forma sistemática aunque no atribuida; el consumidor es la causa más probable según el autor.
+- No se midió referencia en BF16 por falta de memoria en los equipos de prueba, por lo que no hay cota superior de calidad conocida.
+- Los idiomas soportados no están documentados; la evidencia empírica se limita a inglés y sueco.
+- Riesgo de sesgos y alucinaciones: no disponible en la información proporcionada; se heredan los del modelo base Qwen.
+- Licencia Apache 2.0, igual que el modelo base; los pesos son de Qwen y el repositorio contiene un derivado cuantizado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/precisit/Qwen4-35B-A3B-Text-MLX-4bit
+- Hugging Face: https://huggingface.co/precisit/Qwen4-35B-A3B-Text-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paquete comparable: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
 - Repositorio mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Commit de mlx-vlm usado en la prueba de carga: https://github.com/Blaizzy/mlx-vlm/commit/bb224121e7f5a88ba727635a2f1ae7a4a9b0ccb1
-- Issue de mlx-lm sobre soporte `qwen4_moe`: https://github.com/ml-explore/mlx-lm/issues/2140
-- Commit de mlx-lm citado: `7b35ab57` (repositorio ml-explore/mlx-lm)
+- Incidencia de mlx-lm sobre `qwen4_moe`: https://github.com/ml-explore/mlx-lm/issues/2140
+- Visualización de la asignación de bits (TensorLens): https://tensorlens.dev/precisit/Qwen4-35B-A3B-Text-MLX-4bit

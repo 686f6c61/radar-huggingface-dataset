@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Gemma 4 12B IT QAT w4a16-ct es una versión cuantizada del modelo multimodal Gemma 4 12B de Google DeepMind, publicada por el usuario nokkela-ai. Se trata de un checkpoint de instrucción (IT) que ha pasado por un pipeline de Quantization-Aware Training (QAT) y se ha serializado en el formato compressed-tensors con cuantización de pesos a 4 bits y activaciones a 16 bits (w4a16), optimizado para inferencia nativa con vLLM. El modelo base es `google/gemma-4-12B-it-qat-q4_0-unquantized`, del que hereda la arquitectura y el entrenamiento original.
+Gemma 4 12B Unified es un modelo multimodal de Google DeepMind, distribuido en este repositorio como una cuantización QAT (Quantization-Aware Training) en formato compressed-tensors con esquema w4a16, publicada por el usuario independiente nokkela-ai como copia del checkpoint oficial `google/gemma-4-12B-it-qat-w4a16-ct`. El modelo base sin cuantizar es `google/gemma-4-12B-it-qat-q4_0-unquantized`, un checkpoint instruction-tuned de la familia Gemma 4 con 11,95B de parámetros según la model card y 12.966.363.184 parámetros reales en los safetensors.
 
-El modelo resuelve el problema de desplegar un modelo multimodal de ~13.000 millones de parámetros con requisitos de memoria reducidos sin perder calidad significativa respecto a bfloat16, gracias al entrenamiento consciente de cuantización. Con 256K tokens de contexto, soporte nativo de texto, imagen y audio, y más de 140 idiomas, está pensado para entornos de servidor y estaciones de trabajo con GPUs de gama alta.
+El modelo resuelve el problema de desplegar un modelo multimodal de gama media con calidad cercana a bfloat16 pero con requisitos de memoria muy reducidos, gracias al entrenamiento consciente de cuantización. Procesa entradas de texto, imagen, vídeo y audio (el audio está soportado nativamente en los modelos E2B, E4B y 12B) y genera salida de texto, con una ventana de contexto de 256K tokens en los modelos de tamaño medio.
 
-La relevancia actual radica en que combina tres tendencias: modelos multimodales abiertos de tamaño medio, cuantización QAT lista para producción y un formato (compressed-tensors) que encaja directamente con el stack de vLLM, evitando conversiones manuales y preservando la calidad del modelo original.
+Es relevante ahora porque combina tres tendencias: cuantización QAT lista para producción con vLLM, soporte nativo de function calling y flujos agénticos, y una licencia Apache 2.0 que elimina las restricciones de uso comercial típicas de otras familias abiertas. La arquitectura es un transformer denso con atención híbrida (sliding window local intercalada con atención global) y 48 capas.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida (sliding window local + atención global), Gemma 4 |
-| Parámetros totales | 12.966.363.184 (~12,97B) |
+| Arquitectura | Transformer denso con atención híbrida (sliding window + global), p-RoPE en capas globales |
+| Parámetros totales | 12.966.363.184 (12,97B); 11,95B según model card |
 | Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 256K tokens |
-| Tipos de cuantización | w4a16 (pesos 4 bits, activaciones 16 bits), formato compressed-tensors; el modelo base QAT se distribuye también en Q4_0 y GGUF |
-| Idiomas soportados | Más de 140 idiomas (según la model card del modelo base) |
-| Licencia | Apache 2.0 (con license_link a la licencia específica de Gemma 4 de Google) |
+| Longitud de contexto | 256K tokens (modelos de tamaño medio) |
+| Tipos de cuantización | w4a16 en compressed-tensors (pesos 4 bits, activaciones 16 bits); Q4_0 en GGUF y checkpoints sin cuantizar disponibles en la familia |
+| Idiomas soportados | Más de 140 idiomas según la model card; no se detalla la lista |
+| Licencia | Apache 2.0 (con license_link a la licencia específica de Gemma 4) |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 48 capas con un vocabulario de 262K tokens y atención híbrida: intercala capas de atención local con ventana deslizante de 1024 tokens y capas de atención global, garantizando que la última capa sea siempre global. Las capas globales emplean claves y valores unificados y Proportional RoPE (p-RoPE) para reducir el consumo de memoria en contextos largos. El 12B es multimodal: incluye codificadores de visión y audio (según la tabla de la familia, el 12B Unified soporta texto, imagen y audio), y genera salida de texto.
+El modelo emplea un transformer denso de 48 capas con un mecanismo de atención híbrido que intercala atención local de ventana deslizante (1024 tokens en el 12B) con capas de atención global, garantizando que la última capa sea siempre global. Las capas globales usan claves y valores unificados y aplican Proportional RoPE (p-RoPE) para reducir el coste de memoria en contextos largos. El resultado es un modelo con la huella de memoria de uno ligero pero con capacidad de razonamiento sobre contextos extensos.
 
-El entrenamiento original incluye instrucción tuning (variante IT) y un pipeline de Quantization-Aware Training que produce el checkpoint Q4_0 del que deriva esta versión. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset. La innovación principal de esta ficha es la serialización en compressed-tensors w4a16, que permite cargar el modelo directamente en vLLM con pesos de 4 bits y activaciones de 16 bits, manteniendo una calidad cercana a bfloat16 según el autor. No se dispone de información sobre el proceso de conversión específico aplicado por nokkela-ai.
+El checkpoint es el resultado de un pipeline de Quantization-Aware Training: los pesos se entrenaron teniendo en cuenta la cuantización a 4 bits, de modo que la pérdida de calidad respecto a bfloat16 es mínima. La variante w4a16 serializa esos pesos en compressed-tensors para inferencia optimizada con vLLM. La model card menciona variantes adicionales de la familia (GGUF Q4_0, mobile wNa8o8, y checkpoints QAT sin cuantizar) y advierte que, al usar decodificación especulativa con un modelo asistente, este debe ser también un checkpoint QAT con la misma precisión. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modos de pensamiento configurables (thinking modes).
-- Comprensión de imágenes con soporte de relación de aspecto y resolución variables.
-- Comprensión de audio (nativo en la variante 12B de la familia Gemma 4).
-- Procesamiento de vídeo como entrada multimodal (según la model card de la familia).
-- Generación de código y capacidades agenticas mejoradas respecto a generaciones anteriores.
-- Soporte nativo de function calling para agentes autónomos.
-- Soporte nativo del rol `system` en las conversaciones, permitiendo prompts de sistema estructurados.
-- Capacidades multilingües en más de 140 idiomas.
-- Pipeline any-to-any / image-text-to-text, con entrada multimodal y salida de texto.
+- Generación de texto, razonamiento con modos de pensamiento configurables (etiquetas think) y codificación.
+- Comprensión multimodal: texto, imagen con soporte de relación de aspecto y resolución variable, vídeo y audio nativo (audio en E2B, E4B y 12B).
+- Soporte nativo de function calling para flujos agénticos.
+- Capacidades de agente y razonamiento multi-paso.
+- Soporte multilingüe en más de 140 idiomas.
+- Soporte nativo del rol `system` en el prompt, para conversaciones más estructuradas y controlables.
+- Salida únicamente de texto (entrada any-to-any, salida text).
 
 ## Casos de uso
 
-- Asistentes multimodales de atención al cliente: el modelo puede procesar capturas de pantalla, fotos de productos y audio del cliente en una misma conversación, manteniendo contexto de hasta 256K tokens para historiales largos.
-- Análisis de documentos con imágenes y audio: extracción de información de facturas escaneadas, informes con gráficos o notas de voz transcritas, combinando visión y audio en un único pipeline.
-- Generación de código en producción: con function calling nativo y contexto de 256K, puede integrarse en pipelines de CI/CD para revisar diffs, invocar herramientas y razonar sobre repositorios completos.
-- Agentes autónomos multi-paso: el soporte de system prompt y tool calling permite construir agentes que planifican, ejecutan herramientas y mantienen estado a lo largo de muchas interacciones.
-- Transcripción y comprensión de reuniones: al aceptar audio de entrada, puede resumir reuniones, extraer acciones y responder preguntas sobre el contenido sin un pipeline separado de ASR.
-- Despliegue en servidores con vLLM: el formato compressed-tensors w4a16 permite servir el modelo con menor huella de VRAM que la versión bf16, adecuado para entornos con GPUs de 24-48 GB.
-- Investigación en cuantización: al ser un checkpoint QAT derivado de un modelo abierto, sirve para estudiar el impacto de w4a16 en tareas multimodales y comparar con Q4_0 o bf16.
-- Procesamiento multilingüe a escala: con más de 140 idiomas, es adecuado para moderación de contenido, traducción asistida o atención al cliente en mercados internacionales.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo gracias a sus 256K tokens de ventana, manteniendo el hilo de la conversación y el historial de tickets sin truncar.
+- Generación de código en producción: soporta function calling y puede integrarse en pipelines de CI/CD para revisión de cambios, generación de tests o explicación de diffs, con la ventaja de un footprint de memoria reducido por la cuantización w4a16.
+- Agentes autónomos multi-paso: el soporte nativo de function calling y el modo de razonamiento configurable permiten construir agentes que planifican, invocan herramientas y verifican resultados.
+- Análisis de documentos con imágenes: al aceptar imagen con resolución variable, puede procesar capturas, diagramas o formularios escaneados junto con texto para extracción de información estructurada.
+- Transcripción y comprensión de audio: el soporte nativo de audio en el 12B permite resumir reuniones o extraer acciones a partir de grabaciones, combinándolo con salida de texto.
+- Asistente de investigación multilingüe: con más de 140 idiomas, sirve para resumir y comparar fuentes en distintos idiomas dentro de una misma ventana de contexto.
+- Despliegue en estación de trabajo con GPU de consumo: la cuantización w4a16 reduce los requisitos de VRAM, lo que permite ejecutar el modelo en equipos de gama alta sin servidores dedicados.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +53,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de pesos w4a16, el peso del modelo ocupa aproximadamente 6,5 GB (12,97B parámetros × ~4 bits), más overhead de activaciones, KV cache y codificadores multimodales; se estima un consumo total de 10-16 GB según longitud de contexto y batch.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para producción; RTX 4090 (24 GB) para desarrollo con contextos moderados.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en GPUs de 16 GB con contexto reducido; el contexto de 256K completo requiere más memoria para el KV cache.
-- Opciones de despliegue: vLLM (soporte nativo de compressed-tensors w4a16), transformers; el modelo base QAT también está disponible en GGUF para llama.cpp y Ollama.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. La cuantización w4a16 reduce el ancho de banda de memoria frente a bf16, lo que en teoría mejora el throughput en decodificación, pero no se aportan cifras.
+- VRAM estimada para inferencia: con cuantización w4a16 (pesos de 4 bits) el modelo ronda los 7-8 GB solo en pesos; hay que sumar la caché KV, que con 256K de contexto puede ser muy elevada. El tamaño del repo es de 10,3 GB.
+- GPU recomendadas: A100 o H100 para contextos largos y producción; RTX 4090 (24 GB) para despliegue en estación de trabajo con contextos moderados.
+- Cabe en GPU de consumo: sí, en tarjetas con 16-24 GB de VRAM (RTX 4080/4090, RTX 3090) si se limita la longitud de contexto.
+- Opciones de despliegue: vLLM es la vía nativa para el formato compressed-tensors w4a16; también hay variantes GGUF Q4_0 de la familia para llama.cpp y Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato |
 |---|---|---|---|---|---|
-| Gemma 4 12B IT QAT w4a16-ct (este) | ~12,97B | 256K | Texto, imagen, audio | Apache 2.0 | safetensors (compressed-tensors w4a16) |
-| Gemma 4 12B IT QAT Q4_0 unquantized | 11,95B (según familia) | 256K | Texto, imagen, audio | Apache 2.0 | safetensors (half precision QAT) |
-| Gemma 4 31B Dense | 30,7B | 256K | Texto, imagen | Apache 2.0 | safetensors |
-| Gemma 4 26B A4B (MoE) | No disponible en detalle | 256K | No disponible en detalle | Apache 2.0 | safetensors |
+| Gemma 4 12B Unified (este) | 12,97B | 256K | Texto, imagen, vídeo, audio | Apache 2.0 | safetensors w4a16 |
+| Gemma 4 31B Dense | 30,7B | 256K | Texto, imagen, vídeo | Apache 2.0 | safetensors, GGUF |
+| Gemma 4 26B A4B (MoE) | 26B totales, 4B activos | 256K | Texto, imagen, vídeo | Apache 2.0 | safetensors, GGUF |
+| Gemma 4 E4B | 4,5B efectivos (8B con embeddings) | 128K | Texto, imagen, vídeo, audio | Apache 2.0 | safetensors, GGUF, mobile |
 
-La comparativa se limita a variantes de la misma familia porque la información proporcionada no incluye modelos de otros desarrolladores. El 12B w4a16 ofrece el mismo contexto y modalidades que el 12B QAT Q4_0, con un formato optimizado para vLLM; el 31B Dense duplica parámetros y pierde audio; el 26B A4B es una variante MoE de la que no se detallan parámetros activos.
+Los datos de rendimiento comparativo entre estas variantes no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo entrenado con datos web a gran escala, es probable que herede sesgos sociales y culturales, pero no se aportan análisis.
-- Riesgo de alucinación: no cuantificado en la información disponible; los modelos de razonamiento con thinking modes pueden generar cadenas de razonamiento plausibles pero incorrectas.
-- Limitaciones de contexto o idioma: aunque soporta 256K tokens y más de 140 idiomas, el rendimiento en contextos muy largos y en idiomas de bajos recursos puede degradarse; no se aportan evaluaciones por idioma.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, pero el campo `license_link` apunta a la licencia específica de Gemma 4 de Google, que puede imponer términos adicionales de uso aceptable; conviene revisarla antes de uso comercial.
-- Caveat de producción: el formato compressed-tensors w4a16 está pensado para vLLM; otros motores pueden no soportarlo directamente. Además, la decodificación especulativa con modelos asistente requiere que el asistente sea también QAT con la misma precisión.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-11-20; se trata de una publicación muy reciente y de un autor no oficial (no Google), por lo que conviene validar la integridad de los pesos antes de usarlo en producción.
-- No se detalla el proceso de conversión a compressed-tensors ni se aportan evaluaciones de calidad del checkpoint cuantizado por parte del autor.
+- Riesgo de alucinación inherente a los modelos generativos; conviene validar salidas en dominios críticos.
+- Sesgos conocidos: no se detallan en la información disponible, pero al entrenarse con datos web es esperable sesgo de género, cultural y lingüístico.
+- La ventana de 256K es amplia, pero el coste de memoria de la caché KV crece con el contexto y puede limitar el despliegue en GPU de consumo.
+- El soporte de audio es nativo solo en E2B, E4B y 12B; no en el 31B.
+- La licencia es Apache 2.0, pero la model card enlaza a la licencia específica de Gemma 4; conviene revisar ese documento antes de uso comercial.
+- La decodificación especulativa con modelo asistente exige que el asistente sea también QAT de la misma precisión; mezclar precisiones rompe la compatibilidad.
+- Este repositorio es una copia independiente de nokkela-ai con solo 57 descargas y 0 likes; para producción conviene usar el checkpoint oficial de Google.
+- No se dispone de información sobre idiomas concretos soportados ni sobre evaluación de sesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokkela-ai/gemma-4-12B-it-qat-w4a16-ct
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-unquantized
-- Colección Gemma 4 QAT Q4_0: https://huggingface.co/collections/google/gemma-4-qat-q4-0
+- Hugging Face (este repositorio): https://huggingface.co/nokkela-ai/gemma-4-12B-it-qat-w4a16-ct
+- Checkpoint oficial de referencia: https://huggingface.co/google/gemma-4-12B-it-qat-w4a16-ct
+- Colección QAT Q4_0 de Gemma 4: https://huggingface.co/collections/google/gemma-4-qat-q4-0
 - GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento de QAT para Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/quantization-aware-training-gemma-4/
-- Documentación de Gemma: https://ai.google.dev/gemma/docs/core
-- Informe técnico (arXiv): https://arxiv.org/abs/2607.02770
+- Blog de lanzamiento de QAT en Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/quantization-aware-training-gemma-4/
+- Documentación: https://ai.google.dev/gemma/docs/core
+- Informe técnico: https://arxiv.org/abs/2607.02770
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Página de modelos Gemma de Google DeepMind: https://deepmind.google/models/gemma/
+- Página de modelos Gemma de DeepMind: https://deepmind.google/models/gemma/

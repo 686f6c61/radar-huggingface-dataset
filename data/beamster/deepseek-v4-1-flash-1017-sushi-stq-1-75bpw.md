@@ -2,100 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw es un empaquetado cuantizado del modelo deepseek-ai/DeepSeek-V4.1-Flash-1017, publicado por el usuario beamster. No es un modelo entrenado desde cero, sino una derivacion optimizada para el motor de inferencia sushi, un fork de mlx-serve disenado especificamente para Apple Silicon. El pack reduce el peso del modelo original mediante cuantizacion Trellis (STQ) hasta una media de 1,75 bits por peso en los expertos enrutados, manteniendo el trunk a 4 bits y el lm_head a 6 bits.
+DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw es un empaquetado cuantizado del modelo DeepSeek-V4.1-Flash-1017 de DeepSeek-AI, preparado por el usuario beamster para el motor de inferencia nativo de Apple Silicon sushi (un fork de mlx-serve). No es un modelo nuevo: es una distribucion de pesos optimizada para ejecutar un modelo MoE de gran tamano en Macs con memoria unificada, reduciendo el peso de los pesos a una media de 1,75 bits por parametro mediante la tecnica propietaria STQ (Sushi Trellis Quant) con libros de codigos PAIR1 y SPEC1.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 261.320.630.994 parametros totales, capacidad de entrada imagen-texto y una ventana de contexto de hasta 1.048.576 tokens. La relevancia de este pack radica en que hace viable ejecutar un modelo de esta escala en hardware Apple Silicon con memoria unificada, algo impensable con los pesos originales en FP8. La revision 2.0 mejora la fidelidad respecto a la 1.0 (KLD de 0,1576 frente a 0,1843) y reorganiza los expertos enrutados en orden de tiles pair-major para que sushi los transmita directamente desde el SSD a su cache de expertos.
+El modelo base es un transformer de mezcla de expertos con 261.320.630.994 parametros totales (segun los safetensors reales) y una ventana de contexto de hasta 1.048.576 tokens. La relevancia de este empaquetado es doble: por un lado demuestra que un modelo de esta escala puede servirse desde un Mac con streaming de expertos desde SSD; por otro, incluye el arbol de vision, el modulo de decodificacion especulativa DSpark y un adaptador de razonamiento en bucle (looped reasoning) de solo ~120 MiB, todo ello bajo licencia MIT.
 
-El pack incluye ademas la torre de vision en bf16, las tablas Engram en FP8 E4M3 (que se leen del SSD y nunca se cargan en memoria de GPU), las tres etapas de decodificacion especulativa DSpark y un adaptador de razonamiento en bucle opcional. La licencia es MIT, heredada del modelo base.
+La revision 2.0 del pack mejora la fidelidad respecto a la 1.0 (KLD de 0,1576 frente a 0,1843) y reorganiza los expertos en orden de tile pair-major para que sushi los transmita desde el SSD directamente a su cache de expertos. Requiere sushi v1.5.0 o superior sobre macOS 26.2 o posterior, y sushi 1.9.0-dev3 o superior para el adaptador de bucle.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision tower, decodificacion especulativa DSpark y adaptador de razonamiento en bucle opcional |
+| Arquitectura | Transformer MoE (deepseek_v41) con vision tower y decodificacion especulativa DSpark |
 | Parametros totales | 261.320.630.994 |
 | Parametros activos | no disponible |
 | Longitud de contexto | hasta 1.048.576 tokens |
-| Tipos de cuantizacion | STQ (Sushi Trellis Quant): expertos enrutados a 1,75 bits medios (codewords PAIR1), trunk a 4 bits (codebook SPEC1), lm_head a 6 bits; embedding 4-bit affine; Engram en FP8 E4M3 con escalas E8M0; vision tower en bf16 |
+| Tipos de cuantizacion | STQ PAIR1 a 1,75 bits (expertos enrutados), STQ SPEC1 a 4 bits (trunk), STQ SPEC1 a 6 bits (lm_head), 4-bit affine (embedding), FP8 E4M3 con escalas E8M0 (tablas Engram), bf16 (vision tower), STQ PAIR1 a 2 bits (expertos de etapa DSpark), STQ SPEC1 a 4 bits (trunk de etapa DSpark) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (pack propietario para el motor sushi) |
+| Formato de pesos | safetensors (empaquetado para el motor sushi) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 40 capas y 384 expertos enrutados por capa, segun se deduce de la descripcion del empaquetado. Incorpora una torre de vision que permite entrada imagen-texto, un mecanismo de decodificacion especulativa denominado DSpark con tres etapas, y tablas Engram almacenadas en FP8 E4M3 con escalas E8M0 que se leen desde el SSD bajo demanda y nunca se cargan en memoria de GPU. El pack tambien incluye un adaptador de razonamiento en bucle (R5-A@300) que aplica tres pasadas recurrentes sobre las capas core 24-35 con capas coda 36-39; este adaptador esta desactivado por defecto y requiere sushi 1.9.0-dev3 o superior para activarse mediante `--loop`.
+El modelo base es un transformer de mezcla de expertos con 40 capas y 384 expertos enrutados por capa, segun detalla la model card del pack. Incluye un arbol de vision (vision tower) en bf16 para entrada de imagen, lo que justifica el pipeline image-text-to-text, y un mecanismo de decodificacion especulativa denominado DSpark con tres etapas. Las tablas Engram (FP8 E4M3 con escalas E8M0) se leen desde el SSD y nunca se cargan en memoria de GPU, lo que reduce la huella de VRAM a costa de ancho de banda de disco.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El proceso de cuantizacion del pack se evaluo mediante divergencia KL (KLD) contra el checkpoint original, con el trunk FP8 y los expertos FP4 expandidos, KV a ancho completo y DSpark desactivado, sobre ocho categorias y 2 prompts de 512 tokens cada uno puntuados hasta el primer EOS. La revision 2.0 del pack mejora la KLD en todas las categorias respecto a la 1.0.
+El empaquetado no reentrena el modelo: cuantiza los pesos del checkpoint original con STQ, una tecnica de cuantizacion por teselacion con libros de codigos 2-D (PAIR1) para los expertos y 1-D (SPEC1) para el trunk y el lm_head. La revision 2.0 reorganiza los expertos enrutados en orden de tile pair-major para que el motor los transmita desde el SSD directamente a su cache. Ademas, el pack incluye un adaptador de razonamiento en bucle entrenado por Jason Titus (v41-000060) que aplica 3 pasadas recurrentes sobre las capas core 24-35 con capas coda 36-37 y capas de lectura congeladas 38-39; pesa ~120 MiB y esta desactivado por defecto.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) activado por defecto en la configuracion de referencia.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de vision incluida en bf16.
-- Tool calling y function calling: medido con tool-eval-bench 3.0.0 en modo hard con 92/100 y 178 de 194 puntos sobre 97 escenarios (datos de la revision 1.0).
-- Razonamiento en bucle opcional (looped reasoning) con profundidad configurable de 2 o 3 pasadas y parametro `--loopcd-omega`.
-- Decodificacion especulativa DSpark con tres etapas para acelerar la generacion.
-- Capacidades multilingues: el pack reporta una categoria de evaluacion multilingue con KLD de 0,2349, aunque no se detallan los idiomas concretos.
-- Contexto largo de hasta 1.048.576 tokens.
+- Generacion de texto y razonamiento multi-turno con ventana de contexto de hasta 1.048.576 tokens.
+- Entrada de imagen (pipeline image-text-to-text) mediante el vision tower incluido en bf16.
+- Tool calling y function calling: la model card reporta 92/100 en tool-eval-bench 3.0.0 en modo hard (178 de 194 puntos sobre 97 escenarios), medido sobre la revision 1.0 con sushi 1.4.0 y DSpark activo.
+- Razonamiento en bucle opcional (looped reasoning) mediante el adaptador incluido, con profundidad configurable (2 o 3 pasadas) y coeficiente omega ajustable.
+- Decodificacion especulativa DSpark de tres etapas para acelerar la generacion.
+- Capacidades multilingues: la evaluacion KLD incluye una categoria multilingual, pero no se detalla la lista de idiomas soportados.
+- Capacidades de codigo, matematicas, razonamiento, diseno, ciencia y narracion, segun las categorias evaluadas en el informe de calidad.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el modelo puede procesar contratos, informes o papers de cientos de paginas junto con sus figuras gracias a la ventana de 1.048.576 tokens y a la torre de vision, manteniendo coherencia en el razonamiento sobre el conjunto completo.
-- Asistente de codigo en local para desarrolladores con Mac: al ejecutarse sobre Apple Silicon con sushi, permite autocompletado, revision de PRs y generacion de tests sin enviar codigo a servicios externos, con la categoria de codigo mostrando la KLD mas baja del pack (0,0284).
-- Agente autonomo con tool calling: los 92/100 en tool-eval-bench hard indican que el modelo puede encadenar llamadas a funciones en escenarios de 97 casos, adecuado para orquestacion de tareas con APIs, busqueda y ejecucion de comandos.
-- Razonamiento matematico y cientifico asistido: las KLD de 0,0480 en matematicas y 0,0786 en ciencia sugieren que la cuantizacion preserva bien las capacidades de calculo y conocimiento cientifico, util para tutoria o resolucion de problemas paso a paso.
-- Procesamiento por lotes en estaciones de trabajo Apple: con el modelo residente en SSD y cache de expertos, se pueden ejecutar pipelines de generacion masiva (resumenes, clasificacion, extraccion) en un Mac Studio con memoria unificada suficiente.
-- Investigacion sobre cuantizacion extrema: el pack sirve como referencia reproducible para estudiar el impacto de 1,75 bits por peso en un MoE de 261B, con metricas KLD por categoria y comparacion contra oQ2.5e.
-- Despliegue de razonamiento recurrente experimental: el adaptador de bucle permite comparar inferencia de una pasada frente a multiples pasadas sobre las mismas capas, util para experimentos de test-time compute en local.
+- Asistente de codigo en local sobre Mac: el modelo puede generar y revisar codigo con contexto largo (hasta 1M tokens) y tool calling, integrándose en flujos de trabajo de desarrollo sin enviar codigo propietario a la nube.
+- Atencion al cliente automatizada: la ventana de contexto permite mantener conversaciones multi-turno con historial extenso y documentos de referencia, y el soporte de tool calling facilita consultas a sistemas internos.
+- Analisis de documentos e imagenes: gracias al vision tower y al contexto de 1M tokens, se pueden procesar capturas, diagramas o PDFs renderizados junto con texto extenso en una sola pasada.
+- Agentes autonomos multi-paso: la combinacion de tool calling, decodificacion especulativa y razonamiento en bucle opcional permite encadenar pasos de planificacion y ejecucion en local.
+- Investigacion y prototipado en Apple Silicon: sirve para experimentar con modelos MoE de gran escala y tecnicas de cuantizacion agresiva (1,75 bits) sin infraestructura de GPU dedicada.
+- Generacion de codigo en pipelines de CI/CD: el modelo puede invocarse desde scripts locales para tareas de revision, generacion de tests o documentacion, con la ventaja de que los pesos residen en el Mac.
+- Razonamiento matematico y cientifico asistido: las categorias math y science muestran los KLD mas bajos del informe (0,0480 y 0,0786), lo que sugiere buena fidelidad en estas tareas frente al checkpoint original.
 
 ## Benchmarks y rendimiento
 
-| Pack | KLD | Acuerdo top-1 | Disco |
+La model card reporta fidelidad respecto al checkpoint original mediante KLD (menor es mejor), top-1 agreement y tamano en disco, con DSpark desactivado y KV a ancho completo:
+
+| Pack | KLD | Top-1 agreement | Disco |
 |---|---|---|---|
 | Sushi-STQ-1.75bpw revision 2.0 | 0,1576 | 89,13% | 332,1 GB |
 | Sushi-STQ-1.75bpw revision 1.0 | 0,1843 | 88,53% | 332,1 GB |
 | oQ2.5e (oMLX, 2,96 bits por peso) | 0,1717 | 89,17% | 342,7 GB |
 
-| Pack | code | math | reasoning | design | wikitext | multilingual | story | science |
+Desglose de KLD por categoria:
+
+| Pack | Code | Math | Reasoning | Design | Wikitext | Multilingual | Story | Science |
 |---|---|---|---|---|---|---|---|---|
 | Sushi-STQ-1.75bpw 2.0 | 0,0284 | 0,0480 | 0,0897 | 0,1468 | 0,2545 | 0,2349 | 0,4052 | 0,0786 |
 | Sushi-STQ-1.75bpw 1.0 | 0,0357 | 0,0598 | 0,1176 | 0,1593 | 0,2714 | 0,2733 | 0,4878 | 0,0985 |
 | oQ2.5e | 0,0298 | 0,0677 | 0,0831 | 0,1474 | 0,3014 | 0,2868 | 0,4152 | 0,0805 |
 
-Tool calling (revision 1.0, tool-eval-bench 3.0.0 hard, seed 42, sin herramientas en vivo, sushi 1.4.0 con thinking high y DSpark on, `--ssd-budget-gb 108`): 92/100 y 178 de 194 puntos sobre 97 escenarios.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Ademas, en tool-eval-bench 3.0.0 en modo hard (seed 42, sin herramientas en vivo), servido por sushi 1.4.0 con valores por defecto y `--ssd-budget-gb 108`, la revision 1.0 obtuvo 92/100 y 178 de 194 puntos sobre 97 escenarios. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Apple Silicon con macOS 26.2 o superior. El pack no funciona en GPU NVIDIA ni en CPU x86.
-- Version de motor: sushi v1.5.0 o superior para la inferencia base; sushi 1.9.0-dev3 o superior para el adaptador de razonamiento en bucle.
-- Almacenamiento: aproximadamente 309 GiB en disco (120 GiB de pesos + 189 GiB de tablas Engram). El repo de Hugging Face ocupa 461,3 GB.
-- Memoria: las tablas Engram se leen del SSD y nunca se cargan en memoria de GPU; el presupuesto de SSD se configura con `--ssd-budget-gb` (108 GB en la medicion de referencia).
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del presupuesto de SSD y de la cache de expertos configurada.
-- GPU recomendadas: no aplica; el motor es exclusivo de Apple Silicon. Se requiere un Mac con memoria unificada suficiente para el trunk, la torre de vision y la cache de expertos.
-- Opciones de despliegue: motor sushi (fork de mlx-serve), con interfaz de linea de comandos y Web UI. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma directa; el pack ocupa 462,8 GB en el repositorio y ~309 GiB en disco segun la model card (120 GiB de pesos + 189 GiB de tablas Engram). Las tablas Engram se leen desde el SSD y no se cargan en memoria.
+- Plataforma: exclusivamente Apple Silicon con macOS 26.2 o posterior. No es compatible con GPUs NVIDIA ni con CUDA.
+- Memoria unificada: la model card remite a la documentacion de uso de sushi para el desglose de memoria y contexto por modelo de Mac; no se especifican cifras concretas en la informacion proporcionada.
+- Despliegue: solo mediante el motor sushi (v1.5.0 o superior; v1.9.0-dev3 o superior para el adaptador de bucle). No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Almacenamiento: se recomienda SSD rapido, ya que el streaming de expertos y las tablas Engram dependen del ancho de banda de disco.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sushi-STQ-1.75bpw 2.0 (este pack) | 261,3B totales | 1.048.576 | 0,1576 | MIT | Hugging Face, solo Apple Silicon |
-| oQ2.5e (oMLX) | no disponible | no disponible | 0,1717 | no disponible | oMLX |
-| Sushi-STQ-1.75bpw 1.0 | 261,3B totales | 1.048.576 | 0,1843 | MIT | Hugging Face, solo Apple Silicon |
+| Modelo | Parametros | Contexto | Bits por peso | KLD | Licencia | Plataforma |
+|---|---|---|---|---|---|---|
+| Sushi-STQ-1.75bpw 2.0 (este pack) | 261,3 B | 1.048.576 | 1,75 (expertos) | 0,1576 | MIT | Apple Silicon (sushi) |
+| Sushi-STQ-1.75bpw 1.0 | 261,3 B | 1.048.576 | 1,75 (expertos) | 0,1843 | MIT | Apple Silicon (sushi) |
+| oQ2.5e (oMLX) | no disponible | no disponible | 2,96 | 0,1717 | no disponible | Apple Silicon (mlx-serve) |
 
-La comparacion se limita a packs del mismo modelo base porque no se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Exclusivo de Apple Silicon: no se puede ejecutar en GPU NVIDIA, AMD ni CPU x86; requiere macOS 26.2 o superior y sushi v1.5.0 o superior.
-- La cuantizacion a 1,75 bits medios en los expertos introduce perdida de fidelidad respecto al checkpoint original (KLD 0,1576, acuerdo top-1 del 89,13%); las categorias de story (0,4052) y wikitext (0,2545) son las mas afectadas.
-- El adaptador de razonamiento en bucle esta desactivado por defecto y requiere una version de desarrollo del motor (1.9.0-dev3), lo que implica menor estabilidad.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones de sesgo ni de seguridad en la informacion disponible.
-- Idiomas soportados no documentados; la evaluacion multilingue existe como categoria pero no se detallan los idiomas cubiertos.
-- El modelo base es de octubre de 2026 y el pack se actualizo por ultima vez en diciembre de 2026; puede quedar desactualizado frente a versiones posteriores del modelo original.
-- La licencia MIT permite uso comercial, pero el pack depende de un motor (sushi) y de un adaptador de terceros (sliderforthewin) que conviene revisar por separado.
-- El tamano en disco (309 GiB) y la dependencia de lectura desde SSD implican que el rendimiento dependera de la velocidad del almacenamiento.
+- Dependencia total del motor sushi: el pack no es utilizable con otras herramientas de inferencia, lo que limita la portabilidad y crea dependencia de una unica implementacion.
+- Requisito de version estricto: necesita sushi v1.5.0 o superior y macOS 26.2 o posterior; las versiones anteriores rechazan el pack por nombre. El adaptador de bucle exige sushi 1.9.0-dev3 o superior.
+- Cuantizacion muy agresiva: 1,75 bits por peso en los expertos enrutados implica una perdida de fidelidad medible (KLD 0,1576, top-1 agreement 89,13%); las categorias story, wikitext y multilingual presentan los KLD mas altos (0,4052, 0,2545 y 0,2349), por lo que la generacion creativa y los idiomas distintos del ingles pueden degradarse mas.
+- Riesgo de alucinacion: no se reportan evaluaciones de veracidad ni de sesgo en la informacion disponible; al ser una cuantizacion de un modelo base sin datos de alineacion publicados, el riesgo es el del modelo original.
+- Idiomas soportados no especificados: la model card no detalla la lista de idiomas, solo incluye una categoria multilingual en la evaluacion de KLD.
+- Uso comercial: la licencia MIT permite uso comercial, pero el pack hereda las condiciones del modelo base DeepSeek-V4.1-Flash-1017, tambien MIT segun la model card.
+- Almacenamiento considerable: ~309 GiB en disco y 462,8 GB de repositorio, lo que exige hardware con SSD de gran capacidad.
+- El adaptador de razonamiento en bucle esta desactivado por defecto y su activacion anade coste computacional (2 o 3 pasadas sobre capas core).
 
 ## Enlaces
 
@@ -103,6 +105,6 @@ La comparacion se limita a packs del mismo modelo base porque no se dispone de d
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
 - Motor sushi: https://github.com/beamivalice/sushi
 - Documentacion de uso de sushi: https://github.com/beamivalice/sushi/blob/main/docs/usage.md
+- Pull request de soporte de decodificadores en bucle en sushi: https://github.com/beamivalice/sushi/pull/280
 - Adaptador de razonamiento en bucle: https://huggingface.co/sliderforthewin/Looped-DeepSeek-V4.1-Flash
-- PR de soporte de decoder en bucle en sushi: https://github.com/beamivalice/sushi/pull/280
-- mlx-serve (proyecto del que deriva sushi): https://github.com/ddalcu/mlx-serve
+- mlx-serve (base de sushi): https://github.com/ddalcu/mlx-serve

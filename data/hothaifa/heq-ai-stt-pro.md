@@ -2,90 +2,92 @@
 
 ## Resumen
 
-heq-ai-stt-pro es un modelo de reconocimiento automático de voz (ASR) especializado en árabe, desarrollado por Hothaifa dentro de la serie HEQ-AI de la plataforma HEQ WERDK. Se trata de un ajuste fino completo (full fine-tuning) sobre la arquitectura Whisper, con 241.734.912 parámetros (aproximadamente 244 M, la variante media de la familia Whisper), orientado específicamente a la transcripción de recitaciones coránicas y audio en árabe a texto ortográfico sin diacritización (sin tashkil).
+heq-ai-stt-pro es un modelo de reconocimiento automático del habla (ASR) especializado en árabe y, de forma más concreta, en recitaciones coránicas. Lo desarrolla Hothaifa Eqbal dentro del proyecto HEQ-AI / HEQ WERDK y se distribuye con licencia Apache 2.0. Se trata de un ajuste fino completo (full fine-tuning) del modelo base openai/whisper-small, por lo que hereda su arquitectura encoder-decoder transformer orientada a tareas de transcripción.
 
-El modelo resuelve un problema concreto: la transcripción de recitación coránica y árabe general con un formato de salida limpio, sin marcas vocálicas, lo que simplifica el postprocesado en aplicaciones de subtitulado, indexación o búsqueda sobre audio religioso. Según la model card, alcanza un WER del 20,68 % sobre recitaciones variadas y complejas, un dato que debe interpretarse con cautela al no especificarse el conjunto de evaluación.
+El modelo tiene 241.734.912 parámetros (aproximadamente 244 M, coherente con whisper-small) y su propósito declarado es convertir audio de recitación coránica y habla árabe en texto árabe ortográfico "limpio", es decir, sin diacríticos (tashkil). El autor reporta un WER del 20,68 % sobre un conjunto de recitaciones "variadas y complejas", aunque no se detalla la composición exacta de dicho conjunto de evaluación.
 
-Es relevante ahora porque los modelos ASR multilingües genéricos suelen rendir peor en dominios especializados como la recitación coránica, con vocabulario, prosodia y estilo de elocución particulares. Un ajuste específico de 244 M de parámetros es ligero, desplegable en hardware modesto y con licencia Apache 2.0, lo que facilita su integración en productos. No obstante, el modelo tiene un volumen de adopción muy bajo (37 descargas, 0 likes) y documentación técnica escasa.
+Su relevancia es acotada pero clara: cubre un nicho (ASR árabe coránico) poco atendido por los modelos generalistas, con un tamaño reducido que permite desplegarlo en hardware modesto. No obstante, el número de descargas (59) y la ausencia de benchmarks públicos independientes aconsejan tratarlo como un modelo experimental o de nicho más que como una solución de producción validada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder, ajuste fino completo) |
-| Parametros totales | 241.734.912 (~244 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper base usa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/ONNX no publicadas) |
-| Idiomas soportados | ar (arabe) |
+| Arquitectura | Transformer encoder-decoder (Whisper small, ajuste fino completo) |
+| Parámetros totales | 241.734.912 (~244 M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper small trabaja con ventanas de audio de 30 s) |
+| Tipos de cuantización | no disponible (pesos en safetensors; admite cuantización estándar de Whisper vía herramientas externas) |
+| Idiomas soportados | árabe (ar) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Whisper, un transformer encoder-decoder diseñado para ASR que procesa audio en ventanas de 30 segundos y genera tokens de texto de forma autorregresiva. El tamaño de 241,7 M de parámetros corresponde a la variante media de Whisper (whisper-medium tiene 769 M; el recuento real de este checkpoint apunta a una variante más pequeña, probablemente whisper-small o una base ajustada, aunque la model card menciona "244M Parameters" como "versión media" de la serie HEQ-AI). El ajuste se realizó mediante full fine-tuning, no mediante LoRA ni adaptadores, según indica el autor.
+El modelo parte de openai/whisper-small, un transformer encoder-decoder con atención estándar diseñado para ASR multilingüe y entrenado originalmente sobre grandes corpus de audio supervisado. Sobre esa base, el autor declara haber realizado un full fine-tuning (actualización de todos los pesos) empleando GPUs A100 y datos de audio procedentes de la red "HEQ-CDN". No se especifica el volumen de horas de audio, la composición del dataset, ni si se aplicaron técnicas de aumento de datos, regularización o decodificación especulativa.
 
-El entrenamiento se llevó a cabo en GPUs A100 usando datos de audio distribuidos a través de la red HEQ-CDN, según la model card. No se especifican el número de horas de audio, la composición exacta del dataset, ni si se aplicaron técnicas de aumento de datos, RLHF o decodificación especulativa. La innovación principal es el dominio de especialización (recitación coránica) y el formato de salida sin diacríticos, que reduce la ambigüedad del postprocesado frente a transcripciones con tashkil.
+Tampoco se documenta el uso de RLHF, DPO ni ningún proceso de alineación posterior; en ASR estos mecanismos no son habituales, pero la model card no aporta detalles sobre la estrategia de entrenamiento más allá del ajuste fino supervisado. La innovación principal es la especialización en dominio (recitación coránica) y la normalización de salida a texto sin diacríticos, lo que simplifica el post-procesado para aplicaciones de transcripción.
 
 ## Capacidades
 
-- Reconocimiento automático de voz en árabe, con especialización en recitación coránica.
-- Transcripción a texto ortográfico sin diacritización (sin tashkil), formato limpio para indexación y búsqueda.
-- Procesamiento de audio en ventanas de 30 segundos conforme al pipeline estándar de Whisper.
-- Integración con la librería `transformers` mediante el pipeline `automatic-speech-recognition`.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documenta capacidad multilingüe: el modelo está etiquetado únicamente para árabe.
-- No se documentan modos de razonamiento, visión ni audio de salida.
+- Transcripción de audio a texto en árabe, con salida en ortografía árabe sin diacríticos (tashkil).
+- Reconocimiento de recitación coránica, incluyendo variaciones de entonación y estilo de recitadores.
+- Reconocimiento de habla árabe general, aunque el foco declarado es el dominio coránico.
+- Procesamiento de audio en ventanas de hasta 30 segundos, limitación heredada de Whisper.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje generativo de propósito general).
+- No se documenta capacidad multilingüe más allá del árabe.
+- No se documentan modos especiales (thinking, visión, audio de entrada adicional) distintos de la transcripción.
 
 ## Casos de uso
 
-- Subtitulado y transcripción de recitaciones coránicas: el modelo genera texto sin diacríticos directamente, lo que elimina una fase de normalización en la cadena de producción de subtítulos para vídeos o retransmisiones religiosas.
-- Indexación y búsqueda de archivos de audio: al producir texto ortográfico limpio, las transcripciones pueden alimentar motores de búsqueda o bases de datos documentales sobre sermones y recitaciones.
-- Aplicaciones de memorización y estudio del Corán: la transcripción permite comparar la recitación del usuario con el texto de referencia y detectar desviaciones, aunque el WER del 20,68 % limita la precisión para corrección automática estricta.
-- Archivado y catalogación de bibliotecas de audio en árabe: un modelo de 244 M puede ejecutarse por lotes en CPU o GPU modesta para transcribir grandes volúmenes de grabaciones.
-- Investigación lingüística y análisis de corpus orales: la salida sin tashkil facilita el análisis morfológico y estadístico de corpus de árabe hablado.
-- Prototipado rápido de asistentes de voz en árabe: la licencia Apache 2.0 y el reducido tamaño permiten integrar el modelo en demos y productos internos sin coste de licencia.
+- Transcripción de recitaciones coránicas para aplicaciones religiosas: el modelo convierte audio de tilawa en texto sin diacríticos, adecuado para indexación o búsqueda de versículos.
+- Generación de subtítulos para vídeos de recitación: con ventanas de 30 s y un WER reportado del 20,68 %, puede usarse como primera pasada de subtitulado con revisión humana posterior.
+- Herramientas de aprendizaje de recitación: comparar la transcripción del modelo con el texto de referencia para detectar errores de pronunciación, asumiendo la tasa de error como límite.
+- Archivado y catalogación de audio árabe: transcripción automática de grabaciones para metadatos y búsqueda textual en bibliotecas de audio.
+- Asistentes de voz en árabe de nicho: integración en pipelines de ASR para comandos o dictado en aplicaciones centradas en contenido religioso.
+- Investigación en ASR árabe: modelo de referencia de bajo coste (244 M) para experimentos de ajuste fino o comparación de técnicas de normalización ortográfica.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto de evaluacion |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| WER | 20,68 % | Recitaciones variadas y complejas (no se especifica el conjunto) |
+| WER (recitaciones variadas y complejas) | 20,68 % | Reportado por el autor; conjunto de evaluación no detallado |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El único dato de rendimiento es el WER del 20,68 % reportado por el autor, sin desglose por subconjunto ni comparación con modelos de referencia.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los pesos (241,7 M de parámetros × 4 bytes), más overhead de activaciones y del encoder de audio; en la práctica, 2-3 GB son suficientes.
-- En fp16/bf16: aproximadamente 0,5 GB de pesos, con un total realista de 1-2 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100 o H100 no son necesarias para inferencia, solo se usaron para el entrenamiento según el autor.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y modelos similares; también puede ejecutarse en CPU para transcripción por lotes con latencia mayor.
-- Opciones de despliegue: pipeline de `transformers` con `automatic-speech-recognition`; también es compatible con `faster-whisper` o `whisper.cpp` si se convierte a los formatos correspondientes (no se publican conversiones oficiales).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16: en torno a 1 GB para los pesos (244 M de parámetros), más overhead de activaciones y audio; cómodo en GPUs de 4-8 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; A100/H100 no son necesarias para inferencia.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 4 GB de VRAM; también puede ejecutarse en CPU con latencia mayor.
+- Opciones de despliegue: transformers (pipeline de ASR), faster-whisper, whisper.cpp, vLLM (soporte de Whisper), TGI (si soporta la arquitectura Whisper en la versión desplegada).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | WER reportado |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| heq-ai-stt-pro | 241,7 M | ventana de audio de 30 s | ar | Apache 2.0 | 20,68 % (recitacion coranica) |
-| OpenAI Whisper small | 244 M | ventana de audio de 30 s | multilingue (99 idiomas) | MIT | no disponible en esta ficha |
-| OpenAI Whisper medium | 769 M | ventana de audio de 30 s | multilingue (99 idiomas) | MIT | no disponible en esta ficha |
-| Modelos ASR arabes especializados | no disponible | no disponible | ar | variable | no disponible |
-
-La comparación directa con Whisper no es posible en términos de WER porque los conjuntos de evaluación difieren y el autor no publica el suyo. La ventaja de heq-ai-stt-pro es la especialización en recitación coránica y la salida sin diacríticos; su desventaja es la falta de multilingüismo y la documentación limitada.
+| heq-ai-stt-pro | ~244 M | ventanas de 30 s (heredado) | árabe | Apache 2.0 | Ajuste fino de whisper-small para coránico; WER 20,68 % reportado por el autor |
+| openai/whisper-small | ~244 M | ventanas de 30 s | multilingüe | Apache 2.0 | Modelo base; ASR generalista, sin especialización coránica |
+| openai/whisper-medium | ~769 M | ventanas de 30 s | multilingüe | Apache 2.0 | Mayor tamaño y, en general, menor WER en ASR general |
+| Modelos ASR árabes especializados (p. ej. variantes de whisper ajustadas a árabe) | variable | variable | árabe | variable | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El WER del 20,68 % es alto para aplicaciones de transcripción estricta; no es adecuado para corrección automática de recitación sin revisión humana.
-- El conjunto de evaluación no está especificado, por lo que el WER no es reproducible ni comparable con otros modelos.
-- El modelo está entrenado únicamente para árabe; no se garantiza su funcionamiento en otros idiomas.
-- Riesgo de alucinación y de errores en audio con ruido, acentos no vistos o recitaciones con estilos poco representados en el entrenamiento.
-- No se documentan sesgos específicos, pero al estar especializado en texto coránico puede tener un vocabulario limitado fuera de ese dominio.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo tiene un volumen de adopción muy bajo (37 descargas) y no ha sido validado por la comunidad.
-- La model card menciona "Open Ai" de forma ambigua y no aclara la relación exacta con los pesos originales de Whisper; conviene verificar la procedencia antes de usarlo en producción.
+- El WER del 20,68 % es elevado para producción sin revisión humana; implica aproximadamente una palabra errónea de cada cinco en el conjunto evaluado.
+- El conjunto de evaluación no está documentado, por lo que el WER reportado no es verificable de forma independiente.
+- Especialización estrecha: el rendimiento en árabe general (no coránico) y en otros dialectos no está medido.
+- Salida sin diacríticos: pierde información de vocalización que puede ser relevante en contextos lingüísticos o religiosos.
+- Limitación de ventana de 30 s heredada de Whisper; audios largos requieren segmentación.
+- Riesgo de alucinación típico de los modelos Whisper en segmentos con ruido o silencio.
+- No se documentan sesgos específicos, pero al entrenarse sobre un corpus concreto ("HEQ-CDN") puede presentar sesgo hacia ese dominio y estilo de recitación.
+- Licencia Apache 2.0 permite uso comercial, pero el autor recomienda revisar la licencia del modelo base; conviene citar adecuadamente openai/whisper-small.
+- Modelo de nicho con muy pocas descargas y sin validación comunitaria: tratar como experimental.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hothaifa/heq-ai-stt-pro
+- Modelo base: https://huggingface.co/openai/whisper-small
 - HEQ WERDK: https://heqwerdk.com
-- Repositorio de Whisper (arquitectura base): https://github.com/openai/whisper
+- GitHub del autor: https://github.com/HothaifaEqbal
+- LinkedIn del autor: https://www.linkedin.com/in/hothaifa-eqbal-913662397
+- Organización HEQ-AI en Hugging Face: https://huggingface.co/HEQ-AI

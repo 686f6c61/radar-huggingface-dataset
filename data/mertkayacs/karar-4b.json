@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 60,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",
@@ -65,31 +65,5 @@
   "renamed_to": "eschatialabs/Karar-4B",
   "renamed_at": "2026-12-04T09:20:00.918Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mertkayacs/Karar-4B · Hugging Face",
-      "url": "https://huggingface.co/mertkayacs/Karar-4B",
-      "snippet": "Karar-4B, Türkçe yazılmış kararlar üzerinde eğitilmiş açık bir modeldir. Bir durum ve Choice, Score ya da Noul sorusu gönderirsiniz; her seçenek için kalibre edilmiş olasılık alırsınız. İsterseniz model önce kısa bir Türkçe gerekçe yazar, sonra karar verir. Q4_K_M sürümü ..."
-    },
-    {
-      "title": "Turkish and German AI models - a mertkayacs Collection",
-      "url": "https://huggingface.co/collections/mertkayacs/turkish-and-german-ai-models",
-      "snippet": "Karar-4B and Wähler-4B: small Turkish and German LLMs for text classification and decisions with probabilities. Full weights and GGUF builds."
-    },
-    {
-      "title": "Karar-4B · Open Turkish decision model, 4B, about 3 GB of RAM | JevAlt",
-      "url": "https://jevalt.mertkayacs.com/models/karar-4b/",
-      "snippet": "The best open-source Turkish decision model in its class, built by senior AI engineer Mert Kaya. Karar-4B scores 96.8% on held-out Turkish decisions against Kev-4B&#x27;s 87.1%, and runs in about 3 GB of RAM."
-    },
-    {
-      "title": "mertkayacs/Karar-4B at main - Hugging Face",
-      "url": "https://huggingface.co/mertkayacs/Karar-4B/tree/main",
-      "snippet": "Instructions to use mertkayacs/Karar-4B with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use mertkayacs/Karar-4B with Transformers: # Use a pipeline as a high-level helper from transformers import pipeline pipe = pipeline (\"text-classification\", model=\"mertkayacs ..."
-    },
-    {
-      "title": "JevAlt decision models - a mertkayacs Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/mertkayacs/jevalt-decision-models",
-      "snippet": "Small 4B LLMs for text classification and decisions in English, Turkish and German, with probabilities, GGUF builds, demos and evaluation data."
-    }
-  ]
+  "sources": []
 }

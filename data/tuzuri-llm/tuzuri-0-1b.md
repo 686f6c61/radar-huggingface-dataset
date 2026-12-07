@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Tuzuri-0.1B es un modelo de lenguaje de tipo decoder-only para diálogo en japonés, desarrollado desde cero (pesos inicializados aleatoriamente, sin partir de un checkpoint preentrenado) en el marco del proyecto Tuzuri LLM. Con 138,4 millones de parámetros, se sitúa en la clase 0,1B y está implementado en PyTorch nativo, no como un paquete `transformers.AutoModelForCausalLM`, por lo que requiere cargar su propia implementación (`trainer.py` y `model_source/`) junto con el tokenizer SentencePiece.
+Tuzuri-0.1B es un modelo de lenguaje conversacional en japones de 138,4 millones de parametros desarrollado desde cero (zero-based) dentro del proyecto Tuzuri LLM por el autor `tuzuri-llm`. Se trata de un decoder-only Transformer implementado en PyTorch nativo, no como paquete `transformers.AutoModelForCausalLM`, con 16 capas, tamano oculto 768, 12 cabezas de atencion y una FFN SwiGLU de 2.048 dimensiones. Su vocabulario es de 32.768 tokens con tokenizer SentencePiece y emplea RoPE, RMSNorm y weight tying entre embeddings de entrada y salida.
 
-El modelo tiene dos propósitos declarados por el autor: servir de banco de pruebas para validar arquitectura, bucle de entrenamiento, tokenizer, conversión y despliegue antes de escalar al futuro Tuzuri-1B, y ofrecer un LLM japonés ligero para uso local y orientado a navegador. La arquitectura soporta hasta 2.048 tokens de contexto, aunque esta versión se entrenó con secuencias de solo 384 tokens, lo que limita de facto su uso en contextos largos.
+El modelo cumple una doble funcion declarada por sus autores: servir de validacion arquitectonica y de pipeline (entrenamiento, tokenizer, conversion, evaluacion, despliegue) antes de escalar al futuro Tuzuri-1B, y actuar como LLM japones ligero para inferencia local y, en el futuro, en navegador. Actualmente la demo publica corre en un Space de Hugging Face con ZeroGPU (inferencia en GPU con fallback a CPU), no en el navegador del cliente.
 
-Es relevante ahora como artefacto de investigación reproducible: incluye informes de conversión con hashes SHA-256 y verificación de integridad, código de entrenamiento y un ejemplo de carga verificado. No obstante, el propio autor lo etiqueta como experimental y no apto para producción ni para decisiones de alto riesgo.
+Es relevante ahora por su caracter de artefacto de investigacion reproducible: incluye codigo de entrenamiento, tokenizer, checkpoints con hashes SHA-256, informe de conversion verificado y un ejemplo de carga con `strict=True`. No obstante, es un modelo experimental sin benchmarks publicos y explicitamente no destinado a produccion ni a decisiones de alto riesgo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `TuzuriDecoderOnly` (Transformer decoder-only) |
-| Parametros totales | 163.603.200 (safetensors); la model card declara 138.437.376 (~138,4M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | `TuzuriDecoderOnly` (decoder-only Transformer) |
+| Parametros totales | 138.437.376 (~138,4 M); el tensor safetensors reporta 163.603.200 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 2.048 tokens (arquitectura); entrenado con 384 tokens |
 | Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | japonés (ja) |
+| Idiomas soportados | japones (ja) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32); tokenizer SentencePiece (`tokenizer_v4.model`) |
-
-Otras especificaciones: 16 capas, hidden size 768, 12 cabezas de atención, FFN de 2.048 con SwiGLU, vocabulario de 32.768, RoPE con `rope_theta = 10000.0`, RMSNorm, weight tying entre embeddings de entrada y salida, dtype float32, framework PyTorch.
+| Formato de pesos | safetensors (float32, 115 tensores, 654 MB por checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-Tuzuri-0.1B es un Transformer decoder-only con atención multi-cabeza estándar (12 cabezas), normalización RMSNorm, activación SwiGLU en la FFN y codificación posicional rotatoria RoPE. Emplea weight tying entre la matriz de embeddings de entrada y la proyección de salida, lo que reduce el número de parámetros efectivos. El tokenizer es SentencePiece con un vocabulario de 32.768 tokens. La arquitectura admite hasta 2.048 tokens de contexto, pero el entrenamiento se realizó con una longitud máxima de secuencia de 384 tokens.
+Tuzuri-0.1B es un Transformer decoder-only con 16 capas, hidden size de 768, 12 cabezas de atencion y FFN SwiGLU de 2.048 dimensiones. Usa RMSNorm, codificacion posicional RoPE con `rope_theta = 10000.0`, embeddings de entrada y salida compartidos (weight tying) y un tokenizer SentencePiece (`tokenizer_v4.model`) con vocabulario de 32.768 tokens. La arquitectura soporta hasta 2.048 tokens de contexto, pero este release se entreno con una longitud maxima de secuencia de 384 tokens, por lo que contextos mas largos quedan fuera de las condiciones de entrenamiento.
 
-El entrenamiento partió de pesos inicializados aleatoriamente, con objetivo autoregresivo de predicción del siguiente token. No se documentan en la información disponible el volumen de tokens de entrenamiento, la composición del corpus, ni si hubo etapas de RLHF, DPO u optimización por preferencias; la model card indica explícitamente la ausencia de RLHF y de alineamiento de seguridad dedicado. El repositorio incluye el bucle de entrenamiento (`trainer.py`), los checkpoints best y last, y un informe de conversión (`CONVERSION_REPORT.json`) con estado PASS que verifica que el state dict en safetensors coincide exactamente con los checkpoints PyTorch originales (mismas claves, formas, dtypes y valores; diferencia máxima de logits de 0.0).
+El modelo se entreno desde pesos inicializados aleatoriamente con objetivo autorregresivo de prediccion del siguiente token. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible. El repositorio incluye `trainer.py` con la implementacion y el bucle de entrenamiento, `config.json`/`base_config.json` con la configuracion, y `CONVERSION_REPORT.json`, que certifica que el state dict en safetensors coincide exactamente con los checkpoints PyTorch originales (claves, formas, dtypes, valores y logits identicos, diferencia absoluta maxima 0.0) y que la carga con `strict=True` es satisfactoria.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés con formato de prompt `User:` / `Assistant:` y línea opcional `System:`.
-- Diálogo multi-turno repitiendo las líneas `User:` / `Assistant:`.
-- Predicción autoregresiva del siguiente token con muestreo desde los logits de la última posición.
-- Capacidad de continuación de texto y respuestas breves dentro de la ventana entrenada (384 tokens).
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Multilingüismo limitado al japonés; no se declaran otras lenguas.
+- Generacion de texto autoregresiva en japones con formato conversacional `User:` / `Assistant:` y linea opcional `System:`.
+- Dialogo multi-turno: se repiten las lineas `User:` y `Assistant:` para construir la conversacion.
+- Modelo causal de proposito general para texto, sin especializacion declarada en codigo, matematicas o vision.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
+- Capacidades multilingues: limitadas al japones; no se declara soporte de otros idiomas.
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Inferencia local en CPU y GPU mediante PyTorch y safetensors; demo en Space con ZeroGPU.
 
 ## Casos de uso
 
-- Investigación sobre modelos de lenguaje japoneses de pequeño tamaño: sirve como base reproducible para estudiar dinámicas de entrenamiento, tokenización y generación en un régimen de ~138M parámetros con coste computacional mínimo.
-- Validación de pipeline antes de escalar a Tuzuri-1B: permite probar bucle de entrenamiento, conversión a safetensors, evaluación y despliegue en un modelo barato de entrenar, detectando fallos antes de invertir en el modelo mayor.
-- Reproducción de la ejecución de entrenamiento registrada: el repositorio incluye `trainer.py`, configuración y checkpoints, lo que facilita replicar o continuar el entrenamiento en entornos académicos.
-- Demo interactiva en navegador: el Space de Hugging Face (ZeroGPU con fallback a CPU) permite probar el diálogo japonés sin infraestructura propia, útil para demostraciones y docencia.
-- Inferencia local en CPU para experimentos: al ser un modelo de ~138M parámetros en float32 (654 MB por checkpoint), puede ejecutarse en portátiles convencionales para pruebas de generación y comparación de métricas a nivel de token.
-- Comparación de métricas token-level frente a comportamiento generativo: adecuado para estudiar la brecha entre perplejidad y calidad de texto en modelos pequeños, un fenómeno recurrente en esta escala.
-- Prototipado de interfaces conversacionales en japonés de bajo coste: con la advertencia de que la calidad es experimental y no apta para producción.
+- Investigacion sobre modelos de lenguaje japoneses de escala reducida: el modelo sirve como banco de pruebas de bajo coste para estudiar comportamiento de tokenizacion, repeticiones y calidad de generacion en japones antes de escalar a modelos mayores.
+- Validacion de pipelines de entrenamiento y despliegue: al incluir `trainer.py`, configs y conversion verificada, permite reproducir el flujo completo (entrenamiento, conversion a safetensors, carga estricta) y detectar problemas antes de aplicarlos a Tuzuri-1B.
+- Reproduccion y continuacion del entrenamiento registrado: los checkpoints `model.safetensors` y `model_last.safetensors`, junto con los hashes SHA-256 en `manifest.json`, permiten verificar integridad y reanudar experimentos.
+- Prototipado de interfaces conversacionales en japones: con el formato `User:`/`Assistant:` y contexto de hasta 2.048 tokens a nivel arquitectonico, sirve para maquetar demos de chat en local o en un Space sin coste elevado de GPU.
+- Evaluacion comparativa de metricas a nivel de token frente a comportamiento generativo: util para estudiar la brecha entre perplexity y calidad percibida en modelos pequenos.
+- Experimentos de inferencia en CPU y entornos con recursos limitados: sus ~138 M de parametros en float32 (654 MB por checkpoint) caben en memoria de sistemas modestos, lo que facilita pruebas offline y en portatiles.
+- Base para experimentos de destilacion o fine-tuning ligero en japones: su tamano reducido permite iterar rapidamente sobre datasets pequenos de dialogo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que solo se realizaron pequeñas comprobaciones internas y que no se reclama ninguna puntuación en benchmarks públicos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que solo se realizaron pequenas comprobaciones internas y que no se reclama ninguna puntuacion en benchmarks publicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en float32 para los pesos (654 MB por checkpoint), más overhead de activaciones y tokenizer; en la práctica, menos de 2 GB para secuencias cortas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas como RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo, que también funciona en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: inferencia nativa en PyTorch mediante `load_safetensors_example.py` y `trainer.py`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, dado que no es un paquete `transformers` estándar y no se publican pesos GGUF.
-- Latencia y throughput estimados: no disponible; el autor no publica cifras. El Space de demostración usa ZeroGPU con fallback a CPU.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en float32 para los pesos (654 MB), mas overhead de activaciones y tokenizer; en la practica cabe en cualquier GPU consumer con 2 GB o mas.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU moderna (RTX 3060 en adelante, A100, H100) es sobredimensionada para este modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: PyTorch nativo con safetensors y SentencePiece segun `load_safetensors_example.py`; no se declara soporte de vLLM, llama.cpp, Ollama ni TGI al no ser un paquete `transformers` estandar.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Tuzuri-0.1B | ~138,4M (card) / 163,6M (safetensors) | 2.048 (entrenado a 384) | MIT | Hugging Face, PyTorch nativo | Experimental, solo japonés, sin benchmarks |
-| Modelos comparables de la clase 0,1B en japonés | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| Tuzuri-0.1B | ~138 M | 2.048 (arquitectura); 384 entrenado | MIT | Hugging Face, PyTorch nativo | Japones, experimental, sin benchmarks |
+| Modelos japoneses de escala 0,1B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-No se dispone de información verificada sobre alternativas directamente comparables en la misma categoría (modelos japoneses de ~0,1B) dentro del material proporcionado, por lo que la comparativa cuantitativa queda como no disponible.
+No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas concretas de la misma categoria; los datos de modelos comparables no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor lo describe como artefacto de investigación y lo declara no apto para producción, decisiones de alto riesgo ni uso como asistente general.
-- Riesgo de repeticiones, errores factuales, respuestas incompletas, texto incoherente y japonés poco natural, según la propia model card.
-- Sin RLHF, sin optimización por preferencias y sin alineamiento de seguridad dedicado; no hay filtros de contenido documentados.
-- Contexto efectivo limitado: aunque la arquitectura soporta 2.048 tokens, el entrenamiento se hizo con 384, por lo que contextos más largos quedan fuera de las condiciones de entrenamiento.
-- Monolingüe en japonés; no se declara soporte de otros idiomas.
-- Discrepancia entre el recuento de parámetros de la model card (138.437.376) y el de safetensors (163.603.200); conviene verificar el estado exacto del checkpoint antes de integrarlo.
-- No es un paquete `transformers` estándar: requiere cargar la implementación propia, lo que complica la integración con ecosistemas como vLLM, TGI o llama.cpp.
-- Licencia MIT: permisiva para uso comercial, pero la calidad experimental y la ausencia de alineamiento desaconsejan ese uso en la práctica.
-- Sin benchmarks públicos: no es posible evaluar su rendimiento frente a alternativas con datos objetivos.
+- Modelo experimental de investigacion: no destinado a produccion, decisiones de alto riesgo ni uso como asistente de proposito general.
+- Tamano reducido (~138 M de parametros): puede producir repeticiones, errores factuales, respuestas incompletas, texto incoherente o japones poco natural.
+- Entrenado con secuencias de solo 384 tokens pese a soportar 2.048 a nivel arquitectonico; el rendimiento en contextos largos no esta validado.
+- Solo japones: no se declara ni garantiza soporte de otros idiomas.
+- Sin benchmarks publicos: no hay evidencia cuantitativa de calidad frente a alternativas.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni mitigaciones de seguridad mas alla de las advertencias generales de la model card.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el autor desaconseja explicitamente el uso en produccion.
+- Integracion: al no ser un `transformers.AutoModelForCausalLM`, requiere cargar el codigo de `model_source/` y el tokenizer SentencePiece manualmente; no es plug-and-play con ecosistemas estandar como vLLM o TGI.
+- La demo publica corre en un Space con ZeroGPU; no hay inferencia en navegador del cliente a dia de hoy.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tuzuri-llm/Tuzuri-0.1B
 - Demo en navegador (Space): https://huggingface.co/spaces/keizodev/tuzuri-0.1b-demo
-- Página del proyecto: https://llmresearch.site
+- Coleccion Tuzuri-llm: https://huggingface.co/collections/tuzuri-llm/tuzuri-llm
+- Pagina del proyecto: https://tuzurillm.site

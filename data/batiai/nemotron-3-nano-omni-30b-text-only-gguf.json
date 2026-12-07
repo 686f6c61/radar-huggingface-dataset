@@ -45,12 +45,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": 31577940288,
   "parameters_human": "31.58B",
-  "storage_bytes": 123860289024,
-  "storage_human": "123.9 GB",
+  "storage_bytes": 61930144512,
+  "storage_human": "61.9 GB",
   "context_length": 1048576,
   "base_model": "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16",
   "formats": [

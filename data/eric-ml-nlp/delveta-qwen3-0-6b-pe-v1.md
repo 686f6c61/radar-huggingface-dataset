@@ -2,116 +2,103 @@
 
 ## Resumen
 
-Delveta-Qwen3-0.6B-PE-v1 es un modelo pequeno de 596.049.920 parametros (~0,6 B) especializado en una unica tarea: la extraccion de parametros (slot filling) para llamadas a herramientas. Lo publica el usuario eric-ml-nlp y parte del modelo iromu/Qwen3-0.6B-tools, cuyo origen ultimo es Qwen/Qwen3-0.6B. No es un modelo de chat general ni un clasificador de capacidades: recibe una capacidad ya decidida por un router externo, el esquema de slots permitidos para esa capacidad y la consulta del usuario, y devuelve una unica llamada a herramienta con un objeto JSON plano de argumentos.
+Delveta-Qwen3-0.6B-PE-v1 es un modelo compacto de 0,6 mil millones de parametros desarrollado por eric-ml-nlp, especializado en extraccion de parametros (tambien llamada slot-filling o argument extraction) para sistemas de tool calling. A partir de una capacidad ya seleccionada aguas arriba (por ejemplo, `cap-add-term`) y una consulta de usuario, el modelo genera una unica llamada a herramienta cuyo campo `arguments` es un objeto JSON plano con los slots que esa capacidad necesita. No es un modelo de chat general ni un enrutador de capacidades: la seleccion de la funcion queda fuera de su alcance.
 
-El problema que resuelve es concreto dentro de pipelines de agentes: separar la decision de que herramienta usar de la extraccion de los argumentos que esa herramienta necesita. Al fijar la funcion mediante `tool_choice = "required"` y exponer solo los slots de esa capacidad, el modelo se limita a rellenar el JSON, lo que reduce el espacio de salida y hace medible el error (nombre de funcion incorrecto o argumentos no objeto cuentan como fallo duro, sin fallback a contenido de texto).
+El modelo parte de iromu/Qwen3-0.6B-tools (raiz Qwen/Qwen3-0.6B) y se ha afinado mediante LoRA SFT sobre un adaptador, fusionando despues los pesos. La arquitectura subyacente es un transformer denso con 28 capas, dimension oculta de 1024 y vocabulario de 151.936 tokens con embeddings atados, lo que lo situa en el rango de modelos desplegables en GPU de consumo. Su relevancia actual radica en la especializacion: en lugar de competir en capacidades generales, resuelve una tarea acotada y critica en pipelines de agentes con un coste de inferencia minimo.
 
-Su relevancia actual esta en el nicho de modelos muy pequenos desplegables en entornos con recursos limitados: 0,6 B de parametros entrenados con LoRA SFT durante unos 60 minutos en una sola NVIDIA A30, con artefactos publicados en safetensors, ONNX y GGUF. La model card declara un `exact_match` de 0,9933 y una `field_accuracy` de 0,9953 en el split de validacion (1041 filas), aunque el propio autor advierte que el split de test y el benchmark Formal-500 no se evaluaron en esta release.
+La licencia Apache-2.0 y la disponibilidad de pesos en safetensors (FP16 y FP32), ONNX y GGUF facilitan su integracion tanto en servidores como en entornos locales. El checkpoint publicado corresponde al paso 1400 de entrenamiento, seleccionado por su `exact_match` en validacion (0,9504), no al paso final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3), 28 capas, hidden size 1024, vocabulario 151936, embeddings atados |
-| Parametros totales | 596.049.920 (~0,6 B) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento uso max_sequence_length = 1024) |
-| Tipos de cuantizacion | no se detallan cuantizaciones concretas; el repo incluye artefactos en safetensors, ONNX y GGUF |
+| Arquitectura | Transformer denso (Qwen3), 28 capas, hidden 1024, embeddings atados |
+| Parametros totales | 596.049.920 (0,6 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (longitud maxima de entrenamiento: 1024 tokens) |
+| Tipos de cuantizacion | safetensors FP16 y FP32; ONNX; GGUF (cuantizaciones GGUF concretas no disponibles) |
 | Idiomas soportados | zh, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX, GGUF |
+| Formato de pesos | safetensors (FP16, FP32), ONNX, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen3-0.6B original: transformer decoder-only con 28 capas, dimension oculta 1024, vocabulario de 151936 tokens y embeddings atados. Sobre el checkpoint iromu/Qwen3-0.6B-tools (revision `10e61428cfbcc907c84d52a6b9d7505903aedd12`) se aplico un LoRA SFT con PEFT: r = 8, alpha = 16, dropout = 0.0, bias = none y modulos objetivo `q_proj, k_proj, v_proj, o_proj`. Los pesos base permanecieron congelados y el adaptador se fusiono despues del entrenamiento. El total de parametros entrenables fue de 2.293.760.
+El modelo es un transformer denso de la familia Qwen3 con 28 capas, dimension oculta de 1024, vocabulario de 151.936 tokens y embeddings atados, del que se entrenan 0,6 B de parametros. Sobre la base iromu/Qwen3-0.6B-tools (revision `10e61428cfbcc907c84d52a6b9d7505903aedd12`) se aplico un ajuste supervisado con LoRA (PEFT): r = 8, alpha = 16, dropout = 0.0, bias = none, con adaptadores en `q_proj`, `k_proj`, `v_proj` y `o_proj`. Los parametros entrenables fueron 2.293.760, con 3 epocas, 1932 pasos de optimizador completados, batch efectivo de 16 (8 × 2), longitud maxima de secuencia de 1024 tokens, learning rate 2e-4 con schedule coseno y warmup del 3 %, precision bf16 y gradient checkpointing. El entrenamiento se ejecuto en una unica NVIDIA L4 (24 GB) en aproximadamente 4794 segundos (unos 80 minutos), con perdida final de entrenamiento de 0,005787 y perdida de evaluacion final de 0,009731. Tras el SFT, los pesos base congelados se fusionaron con el adaptador.
 
-El entrenamiento duro 3 epocas, 1629 pasos de optimizador completados, batch efectivo 8 x 2 = 16, learning rate 2e-4 con scheduler coseno y warmup del 3 %, precision bf16 con gradient checkpointing y longitud maxima de secuencia 1024. La perdida final de entrenamiento fue 0.00442 y la perdida final de evaluacion (validacion) 0.0009873. El entrenamiento completo llevo aproximadamente 3603 segundos (~60 minutos) en 1 x NVIDIA A30 (24 GB), con un pico de memoria de unos 18,7 GB. La seleccion de checkpoint se hizo sobre el split de validacion con la metrica `exact_match` y desempate por menos slots requeridos ausentes, mayor `field_accuracy` y menor numero de paso, lo que dio como resultado el checkpoint-1000.
+La innovacion tecnica no reside en la arquitectura, sino en el contrato de llamada: se pasa exactamente una funcion con nombre igual al identificador de capacidad, el esquema expone solo los slots de esa capacidad, se usa `tool_choice = "required"` y la respuesta se lee de `message.tool_calls`, sin fallback a contenido libre. La seleccion del checkpoint se hizo sobre el split de validacion (1290 filas) con la metrica `exact_match`, con desempate por menor numero de `required_missing`, mayor `field_accuracy` y menor paso; el paso 1400 obtuvo 0,9504 frente a 0,9496 del paso final 1932.
 
 ## Capacidades
 
-- Extraccion de parametros y slot filling: convierte una consulta de usuario en los argumentos de una unica funcion previamente fijada.
-- Emision de una sola llamada a herramienta por turno, leida desde `message.tool_calls`.
-- Cumplimiento estricto del contrato OpenAI: `messages` + `tools` nativos con `tool_choice = "required"`.
-- Salida de argumentos como objeto JSON plano `{slot: value}`, sin envoltorio anidado `{"arguments": {...}}`.
-- Restriccion al esquema expuesto: solo se rellenan los slots que pertenecen a la capacidad fijada.
-- Soporte multilingue limitado a chino (zh) e ingles (en) segun los metadatos del modelo.
-- No realiza seleccion de capacidad ni clasificacion de intenciones (eso ocurre aguas arriba).
-- No es un modelo de chat general: la model card indica explicitamente que no debe usarse como tal.
+- Extraccion de parametros y slot-filling: genera un unico `tool_call` con argumentos en JSON plano a partir de una capacidad fijada y una consulta.
+- Tool calling / function calling nativo con contrato compatible con la API de OpenAI (`messages`, `tools`, `tool_choice = "required"`).
+- Cumplimiento estricto del esquema: en validacion, `parse_rate` de 1,0 y `illegal_slot` de 0,0 en las 1290 filas.
+- Relleno de slots opcionales y requeridos segun el esquema de la capacidad, con capacidad de omitir slots no presentes en la consulta.
+- Multilingue limitado a chino e ingles, segun los tags del modelo.
+- No realiza seleccion de capacidad ni enrutamiento; no es un modelo de chat general.
+- No dispone de modo de razonamiento extendido, vision ni audio.
 
 ## Casos de uso
 
-- Orquestacion de agentes con router externo: un clasificador decide la capacidad y Delveta-PE rellena los argumentos de esa capacidad, de modo que cada herramienta se invoca con un JSON validado por esquema.
-- Busqueda web asistida: dada la capacidad `cap-web-search`, el modelo extrae los terminos y filtros de la consulta del usuario y genera la llamada con los slots correspondientes.
-- Recuperacion aumentada (RAG): para `cap-rag-search`, transforma la pregunta en los parametros de consulta (consulta, coleccion, filtros) que espera el recuperador, con `exact_match` de 1,0 declarado en validacion sobre 171 filas.
-- Traduccion integrada en pipeline: con `cap-translate`, extrae idioma origen, idioma destino y texto a traducir, evitando que el motor de traduccion tenga que interpretar lenguaje natural.
-- Gestion documental automatizada: con `cap-create-folder`, genera los argumentos de creacion de carpetas (nombre, ruta, jerarquia) a partir de instrucciones del usuario.
-- Busqueda en redes sociales: con `cap-social-search`, construye los parametros de busqueda social; es la unica capacidad con rendimiento no perfecto en validacion (0,96 sobre 175 filas).
-- Indizacion de terminologia: con `cap-add-term`, extrae el termino y su dominio (por ejemplo, "offline benchmark" / "information retrieval") para alimentar un glosario o un indice de conceptos.
-- Sustitucion de prompts largos por contratos de herramienta: al fijar el esquema de slots, se reduce la superficie de salida y se simplifica la validacion en produccion, al no existir fallback a texto libre.
+- Enrutamiento en pipelines de agentes: un matcher o router decide la capacidad y Delveta PE rellena los argumentos de la funcion, reduciendo la carga del modelo principal y el coste por llamada.
+- Extraccion de entidades en busquedas web: dado `cap-web-search` y una consulta como "busca articulos sobre benchmarks offline en recuperacion de informacion", el modelo produce `{"query": "...", "domain": "..."}` listo para invocar la API de busqueda.
+- Busqueda RAG con filtros: con la capacidad `cap-rag-search`, extrae terminos, filtros de dominio y limites a partir de lenguaje natural, lo que permite construir consultas estructuradas contra un indice vectorial.
+- Gestion de carpetas y terminos en herramientas internas: capacidades como `cap-create-folder` o `cap-add-term` se resuelven con extraccion determinista de nombres y rutas, adecuada para asistentes de productividad.
+- Traduccion asistida por herramientas: la capacidad `cap-translate` extrae texto origen, idioma destino y opciones; conviene revisar los casos con slots requeridos vacios, ya que es la capacidad con menor `exact_match` (0,7163).
+- Despliegue en el borde o en local: al ocupar 1,19 GB en FP16, puede ejecutarse en portatiles y estaciones de trabajo sin GPU dedicada mediante llama.cpp u Ollama, sirviendo como extractor de slots de baja latencia.
+- Preprocesado en sistemas de atencion al cliente: convierte mensajes de usuario en argumentos estructurados para acciones como abrir tickets o consultar pedidos, con un modelo pequeno que cabe junto al modelo conversacional principal.
+- Evaluacion y generacion de datos sinteticos de tool calling: su contrato estricto y su alta tasa de parseo lo hacen util para validar esquemas de funciones antes de desplegar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son metricas de validacion (split de 1041 filas), no de test. La model card advierte que el split de test y el benchmark Formal-500 no se evaluaron en esta release, por lo que estas cifras no deben leerse como accuracy de produccion.
+Los datos disponibles son metricas de validacion (1290 filas) del checkpoint 1400, no de test ni del benchmark Formal-500, que no fueron evaluados en esta release.
 
-| Capacidad | n | exact_match | field_accuracy | required_accuracy | required_missing | illegal_slot | parse_rate |
+| Capability | n | exact_match | field_accuracy | required_accuracy | required_missing | illegal_slot | parse_rate |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| cap-add-term | 173 | 1.0 | 1.0 | 1.0 | 0.0 | 0.0 | 1.0 |
-| cap-create-folder | 175 | 1.0 | 1.0 | 1.0 | 0.0 | 0.0 | 1.0 |
-| cap-rag-search | 171 | 1.0 | 1.0 | 1.0 | 0.0 | 0.0 | 1.0 |
-| cap-social-search | 175 | 0.96 | 0.9626 | 0.96 | 0.0 | 0.0 | 1.0 |
-| cap-translate | 180 | 1.0 | 1.0 | 1.0 | 0.0 | 0.0 | 1.0 |
-| cap-web-search | 167 | 1.0 | 1.0 | 1.0 | 0.0 | 0.0 | 1.0 |
-| overall | 1041 | 0.9933 | 0.9953 | 0.9942 | 0.0 | 0.0 | 1.0 |
+| cap-add-term | 203 | 1,0 | 1,0 | 1,0 | 0,0369 | 0,0 | 1,0 |
+| cap-create-folder | 221 | 1,0 | 1,0 | 1,0 | 0,0090 | 0,0 | 1,0 |
+| cap-rag-search | 203 | 0,9951 | 0,9958 | 0,9951 | 0,0197 | 0,0 | 1,0 |
+| cap-social-search | 253 | 0,9842 | 0,9853 | 0,9842 | 0,0 | 0,0 | 1,0 |
+| cap-translate | 208 | 0,7163 | 0,8058 | 0,9808 | 0,4856 | 0,0 | 1,0 |
+| cap-web-search | 202 | 1,0 | 1,0 | 1,0 | 0,0396 | 0,0 | 1,0 |
+| overall | 1290 | 0,9504 | 0,9600 | 0,9940 | 0,0871 | 0,0 | 1,0 |
 
-Seleccion de checkpoint sobre validacion (metrica `exact_match`):
-
-| Paso | exact_match | field_accuracy | required_missing | illegal_slot | parse_rate |
-|---:|---:|---:|---:|---:|---:|
-| 200 | 0.9750 | 0.9826 | 0.0 | 0.0 | 1.0 |
-| 400 | 0.9875 | 0.9913 | 0.0 | 0.0 | 1.0 |
-| 600 | 0.9914 | 0.9940 | 0.0 | 0.0 | 1.0 |
-| 800 | 0.9846 | 0.9893 | 0.0 | 0.0 | 1.0 |
-| 1000 (seleccionado) | 0.9933 | 0.9953 | 0.0 | 0.0 | 1.0 |
-| 1200 | 0.9914 | 0.9940 | 0.0 | 0.0 | 1.0 |
-| 1400 | 0.9933 | 0.9953 | 0.0 | 0.0 | 1.0 |
-| 1600 | 0.9923 | 0.9946 | 0.0 | 0.0 | 1.0 |
-| 1629 | 0.9933 | 0.9953 | 0.0 | 0.0 | 1.0 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculo a partir de 596.049.920 parametros, sin overhead de runtime): ~1,2 GB en bf16/fp16, ~2,4 GB en fp32, ~0,6 GB en int8 y ~0,3 GB en int4. Hay que sumar la memoria del contexto y del runtime.
-- GPU utilizada en el entrenamiento: 1 x NVIDIA A30 (24 GB), con un pico de unos 18,7 GB durante el LoRA SFT. La inferencia requiere bastante menos.
-- Cabe con holgura en GPU de consumo: cualquier tarjeta con 4-8 GB de VRAM es suficiente en fp16 o cuantizado (por ejemplo, RTX 3060, RTX 4060, RTX 4090). Tambien es viable en CPU para cargas de baja concurrencia.
-- Opciones de despliegue segun los formatos publicados y las etiquetas del repo: transformers (safetensors), ONNX Runtime (ONNX) y llama.cpp / Ollama u otros runners GGUF. El soporte de vLLM o TGI no se menciona en la informacion proporcionada.
-- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de latencia por peticion.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en FP16 y 2,4 GB en FP32 solo para pesos; con cache KV y overhead de runtime, el consumo practico ronda 2-3 GB en FP16.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizo en una NVIDIA L4 (24 GB), y para inferencia bastan GPUs de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas e incluso en CPU mediante cuantizacion GGUF.
+- Opciones de despliegue: transformers, ONNX Runtime, llama.cpp, Ollama y servidores compatibles con la API de OpenAI (endpoints_compatible segun los tags). vLLM y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia baja en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Delveta-Qwen3-0.6B-PE-v1 | 596.049.920 | no disponible | Extraccion de parametros / slot filling (una unica tool call) | Apache-2.0 | Hugging Face (safetensors, ONNX, GGUF) |
-| iromu/Qwen3-0.6B-tools | no disponible | no disponible | Modelo base afiliado a herramientas | no disponible | Hugging Face |
-| Qwen/Qwen3-0.6B | 0,6 B (segun model card) | no disponible | Modelo generalista de la familia Qwen3 | Apache-2.0 (segun model card) | Hugging Face |
+| Delveta-Qwen3-0.6B-PE-v1 | 0,6 B | no disponible (entrenamiento 1024) | Extraccion de slots / tool calling | Apache-2.0 | Hugging Face (safetensors, ONNX, GGUF) |
+| Qwen3-0.6B (base) | 0,6 B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
+| iromu/Qwen3-0.6B-tools | 0,6 B | no disponible | Tool calling afinado | Apache-2.0 | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada. La comparacion publicada de Delveta-PE-v1 es contra su propio checkpoint base a lo largo del entrenamiento, no contra otros modelos de la misma categoria.
+No se dispone de datos de rendimiento comparables de los modelos alternativos en la informacion proporcionada; la comparacion se limita a parametros, licencia y enfoque.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: el modelo solo extrae parametros. No elige la capacidad, no clasifica intenciones y no debe usarse como modelo de chat general.
-- No existe fallback a texto: si el nombre de la funcion no coincide con `capability_id` o los argumentos no son un objeto, se considera un fallo duro de extraccion.
-- Las cifras de 0,9933 de `exact_match` corresponden al split de validacion. El split de test y el benchmark Formal-500 no se evaluaron, por lo que no hay evidencia publicada de generalizacion.
-- `cap-social-search` es la unica capacidad con errores en validacion (0,96 sobre 175 filas); el resto de capacidades son exactas en todas las filas evaluadas.
-- Cobertura idiomatica declarada limitada a chino e ingles (zh, en); el rendimiento en castellano u otros idiomas no esta documentado.
-- Contaminacion potencial entre las capacidades de entrenamiento y el uso real: los nombres de capacidad evaluados (`cap-add-term`, `cap-create-folder`, `cap-rag-search`, `cap-social-search`, `cap-translate`, `cap-web-search`) son los del conjunto de datos; capacidades nuevas no evaluadas podrian comportarse de forma distinta.
-- Longitud de contexto no especificada: el entrenamiento uso secuencias de 1024 tokens, asi que consultas o historiales mas largos podrian degradar la extraccion.
-- Licencia Apache-2.0, que permite uso comercial y modificacion, siempre que se conserven los avisos de copyright y licencia correspondientes y se cumplan las condiciones de la licencia del modelo base.
-- Modelo sin traccion en el momento de la consulta: 0 descargas y 0 likes, sin senales de uso en produccion por terceros.
+- Ambito restringido: solo extrae parametros; no selecciona la capacidad ni mantiene conversacion general. Usarlo como chat o router produce resultados fuera de contrato.
+- Las metricas son de validacion, no de test ni de produccion; el split de test y el benchmark Formal-500 no se evaluaron en esta release.
+- La capacidad `cap-translate` es claramente mas debil (exact_match 0,7163) y concentra los errores por slots requeridos sin rellenar (tasa de `required_missing` de aproximadamente 0,49).
+- Tasa global de `required_missing` de 0,0871: en torno al 8,7 % de las filas de validacion dejan sin rellenar algun slot requerido, lo que exige validacion posterior en produccion.
+- Un nombre de funcion incorrecto o argumentos que no sean un objeto JSON se consideran fallo duro de extraccion; no hay fallback a contenido, por lo que el pipeline debe manejar esos errores.
+- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion en valores de slots cuando la consulta es ambigua o incompleta, especialmente en capacidades con muchos slots opcionales.
+- No se han documentado sesgos especificos; al derivar de Qwen3, puede heredar sesgos del corpus base.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda conservar los avisos de atribucion y verificar la licencia del modelo base y del adaptador intermedio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eric-ml-nlp/Delveta-Qwen3-0.6B-PE-v1
 - Modelo base: https://huggingface.co/iromu/Qwen3-0.6B-tools
-- Raiz upstream: Qwen/Qwen3-0.6B
-- Configuracion de entrenamiento: https://github.com/Eric-LLMs/Delveta/blob/main/scripts/qwen_parameter_extraction_finetune/config.yaml
-- Scripts de entrenamiento: https://github.com/Eric-LLMs/Delveta/tree/main/scripts/qwen_parameter_extraction_finetune
-- Informe del experimento de fine-tuning: https://github.com/Eric-LLMs/Delveta/blob/main/docs/experiments/qwen3-0.6b-parameter-extraction-finetuning.md
+- Modelo raiz upstream: https://huggingface.co/Qwen/Qwen3-0.6B
+- Configuracion de entrenamiento: https://huggingface.co/eric-ml-nlp/Delveta-Qwen3-0.6B-PE-v1/blob/main/training/config.yaml
+- Seleccion de checkpoint: https://huggingface.co/eric-ml-nlp/Delveta-Qwen3-0.6B-PE-v1/blob/main/reports/selection.json
+- Metricas de validacion: https://huggingface.co/eric-ml-nlp/Delveta-Qwen3-0.6B-PE-v1/blob/main/reports/validation_metrics.json

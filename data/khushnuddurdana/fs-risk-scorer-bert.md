@@ -2,115 +2,110 @@
 
 ## Resumen
 
-fs-risk-scorer-bert es un clasificador de texto basado en `bert-base-uncased` afinado para puntuar fragmentos de informes MD&A de la SEC (Management Discussion and Analysis) como no fraudulentos (0) o de riesgo de fraude (1). Lo desarrolla el usuario de Hugging Face khushnuddurdana como parte de un proyecto mayor denominado *AI-Based Financial Statement Integrity Checker*, que integra cuatro modelos; este cubre la primera función, el scorer de riesgo. El modelo es un detector de riesgo linguístico, no un verificador de hechos: identifica patrones de lenguaje estadísticamente asociados con fraudes pasados y no comprueba cifras contables.
+fs-risk-scorer-bert es un modelo de clasificación de texto en inglés desarrollado por el usuario khushnuddurdana, consistente en un ajuste fino de google-bert/bert-base-uncased sobre fragmentos de 200 palabras de secciones MD&A (Management Discussion and Analysis) de informes SEC. El modelo asigna a cada fragmento una etiqueta binaria: 0 para texto no fraudulento y 1 para texto con lenguaje estadísticamente asociado a casos de fraude financiero. Forma parte de un sistema mayor denominado Financial Statement Integrity Checker, que contempla cuatro componentes (riesgo, severidad, categoría y complejidad).
 
-La arquitectura es un transformer encoder BERT estándar con 109.483.778 parámetros totales, ventana de entrada de 512 tokens y salida de clasificación binaria. Se entrenó sobre el dataset `amitkedia/Financial-Fraud-Dataset`, compuesto por informes MD&A de 170 empresas (85 con fraude, 85 sin fraude) troceados en fragmentos de unas 200 palabras. El etiquetado es débil a nivel de empresa: cada fragmento hereda la etiqueta de la compañía de la que procede, sin anotación humana a nivel de oración.
+El modelo resuelve un problema de detección lingüística de riesgo, no de verificación factual: identifica patrones de redacción correlacionados con fraudes pasados, sin comprobar cifras ni estados contables. Su relevancia radica en la escasez de herramientas abiertas para el análisis automatizado de documentación financiera regulatoria, aunque sus propias métricas de validación (F1 macro de 0,669 a nivel de fragmento y 0,664 a nivel de compañía) indican un rendimiento moderado lejos de un uso en auditoría real.
 
-Es relevante ahora porque demuestra un enfoque práctico de detección de fraude basada en lenguaje con recursos mínimos (0,4 GB de pesos, inferencia en CPU viable), pero también porque su model card documenta con honestidad sus limitaciones: conjuntos de verificación de solo 17 empresas, caída de rendimiento entre evaluación y verificación, y un posible confundido por longitud de documento. Es una pieza útil para prototipado e investigación, no para decisiones de auditoría en producción.
+Con 109.483.778 parámetros, arquitectura BERT base y una ventana de contexto limitada a 512 tokens, el modelo se distribuye en formato safetensors bajo licencia MIT, con un tamaño de repositorio de 0,4 GB. Fue publicado en diciembre de 2026 y acumula 81 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (bert-base-uncased) |
+| Arquitectura | Transformer encoder (BERT base, bidireccional) |
 | Parametros totales | 109.483.778 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; el autor entrena en fp16) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de bert-base-uncased) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 | Tarea | Clasificación de texto binaria (text-classification) |
-| Etiquetas | 0 = no fraude, 1 = riesgo de fraude |
-| Umbral de decisión | 0,52 (en `threshold.json`, elegido en el split de evaluación) |
-| Tamaño del repo | 0,4 GB |
 | Modelo base | google-bert/bert-base-uncased |
+| Dataset de entrenamiento | amitkedia/Financial-Fraud-Dataset |
+| Tamaño del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-uncased`, un transformer encoder de 12 capas y 109 millones de parámetros, y se afina como clasificador de secuencias con una cabeza de dos clases. La entrada se trunca a 512 tokens, de modo que cada fragmento de unas 200 palabras cabe holgadamente. El entrenamiento usa entropía cruzada ponderada por clase (pesos calculados a partir del recuento de fragmentos en train), dropout 0,2, learning rate 2e-5, weight decay 0,05, calentamiento de 140 pasos, batch de 16 y hasta 5 épocas con parada temprana (paciencia 2), seleccionando el mejor checkpoint por pérdida de evaluación y entrenando en fp16.
+El modelo es un ajuste fino de bert-base-uncased, un transformer encoder de 12 capas y 768 dimensiones ocultas con atención bidireccional completa. Sobre la cabeza de clasificación se aplica una capa lineal que produce dos logits (no fraude / fraude). El entrenamiento se realizó sobre el dataset amitkedia/Financial-Fraud-Dataset, compuesto por 85 compañías fraudulentas y 85 no fraudulentas, con una división estratificada a nivel de compañía (sin que una misma empresa aparezca en dos splits): 119 compañías de entrenamiento (5.772 fragmentos), 34 de evaluación (1.665 fragmentos) y 17 de verificación (841 fragmentos), con semilla 42. La etiqueta de cada fragmento hereda la etiqueta de su compañía, lo que introduce ruido a nivel de fragmento.
 
-El autor documenta tres ejecuciones. La línea base (3 épocas) alcanzó 0,88 de accuracy a nivel de empresa pero con sobreajuste (la pérdida de evaluación subía cada época). Un primer ajuste (dropout 0,3, lr 1e-5, weight decay 0,1, label smoothing) bajó a 0,82 con recall de no fraude de 0,65. La versión publicada (Fix 2) recupera 0,88 con recall equilibrado gracias a los pesos de clase, el dropout 0,2 y la parada temprana. No hay innovaciones arquitectónicas: es un fine-tuning convencional de BERT con énfasis en el manejo del desbalanceo y la regularización.
+El autor documenta dos ejecuciones. La línea base (3 épocas, lr 2e-5) alcanzó una precisión de compañía de 0,82 en evaluación, pero mostró desbalanceo y sobreajuste. La corrección final aplicó pesos de clase (1,29 / 0,82), dropout 0,2, weight decay 0,05, warmup de 140 pasos, early stopping y selección de checkpoint por pérdida de evaluación, elevando la precisión a 0,85. Aun así, la pérdida de validación repunta tras la primera época y el modelo guardado corresponde al checkpoint de la época 1. No se documenta uso de RLHF, DPO ni innovaciones arquitectónicas adicionales; el preprocesado del texto de entrada elimina mayúsculas, puntuación y stopwords.
 
 ## Capacidades
 
-- Clasificación binaria de fragmentos de texto financiero (MD&A) en no fraude o riesgo de fraude, con salida de probabilidad P(fraude).
-- Agregación a nivel de empresa: promediando P(fraude) sobre los fragmentos de un informe y comparando con el umbral 0,52.
-- Detección de patrones linguísticos asociados a fraude contable pasado (lenguaje evasivo, tono, estructura discursiva), no verificación de cifras.
-- Procesamiento de inglés financiero formal (informes SEC).
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene modo thinking, visión, audio ni capacidades multimodales.
-- No es un modelo generativo: no produce texto, solo puntuaciones.
-- Capacidad multilingüe: únicamente inglés.
+- Clasificación binaria de fragmentos de texto financiero en inglés como no fraudulento o fraudulento.
+- Detección de lenguaje asociado a casos históricos de fraude contable en secciones MD&A de informes SEC.
+- Puntuación de riesgo a nivel de fragmento (probabilidad P(fraude)) y agregación a nivel de compañía mediante media de probabilidades.
+- Umbrales de decisión configurables: 0,56 a nivel de compañía, 0,57 para "flaggy" y 0,82 para "fake" en el pipeline asociado.
+- Procesamiento de fragmentos de 200 palabras, con ventana máxima de 512 tokens.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de pensamiento extendido.
+- Capacidad multilingüe inexistente: solo inglés.
+- No es un verificador factual: no contrasta cifras ni estados contables.
 
 ## Casos de uso
 
-- Triaje de informes en auditoría: procesar los MD&A de una cartera de empresas, trocearlos en fragmentos de 200 palabras y promediar P(fraude) para priorizar qué compañías revisar manualmente. Adecuado por su bajo coste de inferencia y su salida calibrada por umbral.
-- Filtro previo en pipelines de compliance: integrar el scorer como primera etapa que descarta empresas con probabilidad muy baja y deriva las de riesgo alto a analistas humanos, reduciendo el volumen de revisión manual.
-- Investigación académica en detección de fraude financiero: usar el modelo como línea base reproducible (MIT, pesos abiertos, dataset público) para comparar con enfoques más recientes.
-- Monitorización de cambios en informes anuales: comparar la puntuación de un mismo emisor entre ejercicios para detectar variaciones bruscas en el lenguaje de riesgo.
-- Señal auxiliar en modelos de scoring crediticio o de riesgo de inversión: incorporar P(fraude) como feature adicional en un modelo tabular que combine datos financieros y textuales.
-- Prototipado rápido en CPU: al pesar 0,4 GB y ser un BERT base, permite desplegar un servicio de clasificación en una máquina sin GPU para demos y pruebas de concepto.
-- Análisis de literatura financiera y prensa económica: adaptando el umbral, el modelo puede aplicarse a textos con lenguaje similar para estudiar patrones discursivos de riesgo.
+- Triaje previo en revisión de informes SEC: clasificar fragmentos de la sección MD&A de cientos de presentaciones para priorizar qué compañías requieren revisión manual, usando la probabilidad de fraude como señal de ordenación (AUC de 0,903 en verificación).
+- Investigación académica en finanzas computacionales: analizar corpus de informes regulatorios para estudiar la correlación entre patrones lingüísticos y fraudes declarados, aprovechando la etiqueta a nivel de compañía.
+- Monitorización de carteras de inversión: aplicar el modelo como filtro automatizado sobre los informes trimestrales de las empresas en cartera y generar alertas cuando la media de probabilidad supere el umbral de 0,56.
+- Herramientas de compliance internas: integrar el clasificador en un pipeline que marque documentos sospechosos antes de la revisión por el equipo legal, con el modelo actuando como capa de señalización y no de decisión.
+- Construcción de datasets etiquetados: usar las puntuaciones del modelo para preetiquetar grandes volúmenes de informes y reducir el esfuerzo de anotación humana en proyectos de detección de fraude.
+- Educación y formación en auditoría: emplear el modelo como ejemplo práctico de detección de señales lingüísticas de riesgo en textos financieros, con la advertencia explícita de sus limitaciones de validación.
+- Prototipado rápido de sistemas de integridad financiera: al ser un modelo de 0,4 GB con licencia MIT, permite desplegar una primera versión funcional en infraestructura modesta antes de invertir en modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (nivel empresa y nivel fragmento):
+| Nivel | n | Accuracy | Macro-F1 |
+|---|---|---|---|
+| Fragmento (verificación) | 841 | 0,669 | 0,669 |
+| Compañía (media P(fraude) > 0,56) | 17 | 0,706 | 0,664 |
 
-| Split | Nivel | n | Accuracy | AUC |
-|---|---|---|---|---|
-| Evaluación | empresa | 34 | 0,88 | 0,97 |
-| Evaluación | fragmento | 1.665 | 0,71 | no disponible |
-| Verificación (held out) | empresa | 17 | 0,765 | 0,86 |
-| Verificación | fragmento | 841 | 0,648 | no disponible |
+| Métrica adicional | Valor |
+|---|---|
+| AUC en evaluación | 0,958 |
+| AUC en verificación | 0,903 |
+| Precisión de compañía, línea base (evaluación) | 0,82 |
+| Precisión de compañía, corrección final (evaluación) | 0,85 |
+| Matriz de confusión a nivel de compañía (verificación) | 9/9 no fraude correctas; 3/8 fraude detectadas |
 
-Matriz de confusión en verificación a nivel de empresa `[[TN, FP], [FN, TP]]`: `[[8, 1], [3, 5]]`.
-
-Comparativa de las tres ejecuciones del autor:
-
-| Ejecución | Cambio | Accuracy empresa (eval) |
-|---|---|---|
-| Línea base | ninguna (3 épocas) | 0,88 (sobreajuste) |
-| Fix 1 | dropout 0,3, lr 1e-5, weight decay 0,1, label smoothing | 0,82 (recall no fraude 0,65) |
-| Fix 2 (publicado) | pesos de clase, dropout 0,2, parada temprana | 0,88, recall equilibrado |
-
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados comparativos con MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (109 M de parámetros, ~0,44 GB de pesos) y unos 0,5 GB adicionales para activaciones con batch pequeño; en fp16 ronda los 0,22 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona sobradamente en RTX 3060, RTX 4090, A100 y H100, aunque no las aprovecha.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna e incluso en iGPU y CPU.
-- Opciones de despliegue: Hugging Face Transformers (PyTorch), ONNX Runtime, TGI, vLLM (soporte de clasificación limitado) y llama.cpp no aplica por no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; al ser un BERT base de 12 capas, el throughput en GPU moderna es del orden de miles de fragmentos por segundo, pero no hay medición publicada.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (109 millones de parámetros), inferior a 0,3 GB en fp16.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso CPU permiten ejecutar el modelo con latencia baja.
+- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1650 o inferiores, y en CPU para volúmenes moderados.
+- Opciones de despliegue: pipeline de transformers, vLLM, TGI, ONNX Runtime y llama.cpp no aplica directamente (el formato es safetensors de BERT); Ollama requeriría conversión a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU (miles de fragmentos por segundo en lote) y decenas por segundo en CPU, aunque son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| fs-risk-scorer-bert | 109 M | 512 | Clasificación binaria de fraude en MD&A | MIT | Hugging Face |
-| bert-base-uncased | 110 M | 512 | Modelo base genérico (sin fine-tuning de fraude) | Apache 2.0 | Hugging Face |
-| FinBERT (ProsusAI) | ~110 M | 512 | Análisis de sentimiento financiero | Apache 2.0 | Hugging Face |
-| Modelos de detección de fraude contable basados en texto (p. ej. enfoques con LSTM o transformers financieros) | variable | variable | Detección de fraude | variable | no disponible de forma unificada |
+| fs-risk-scorer-bert | 109,5 M | 512 tokens | Clasificación fraude financiero | MIT | Macro-F1 0,669 (fragmento), 0,664 (compañía) |
+| bert-base-uncased | 110 M | 512 tokens | Modelo base general | Apache 2.0 | No especializado en fraude; sin métricas de esta tarea |
+| FinBERT | ~110 M | 512 tokens | Análisis de sentimiento financiero | Apache 2.0 | Orientado a sentimiento, no a detección de fraude |
+| Modelos de clasificación financiera propietarios | no disponible | no disponible | Detección de riesgo | Propietaria | No disponible públicamente |
 
-No se dispone de benchmarks comparativos directos publicados entre fs-risk-scorer-bert y estos modelos en la información proporcionada; la comparación es solo estructural y de propósito.
+No se dispone de comparaciones directas con alternativas especializadas en detección de fraude en informes SEC dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conjuntos de prueba muy pequeños: el split de verificación tiene solo 17 empresas (9 no fraude, 8 fraude); tres falsos negativos mueven la accuracy unos 18 puntos. Todas las métricas son indicativas.
-- Caída de evaluación a verificación: AUC baja de 0,97 a 0,86 y accuracy de 0,88 a 0,765, lo que indica peor generalización de la sugerida por el split de evaluación.
-- Etiquetado débil: las etiquetas de fragmento se heredan de la empresa, por lo que muchos fragmentos de empresas fraudulentas contienen texto ordinario; la accuracy a nivel de fragmento (0,648 en verificación) es muy inferior a la de empresa.
-- Confundido por longitud: los informes etiquetados como fraude son mucho más largos (mediana de unas 270.000 palabras frente a 10.000), por lo que el modelo puede captar señales de tipo de documento en lugar de lenguaje de fraude.
-- No validado con resultados reales de auditoría; no debe usarse como única base para ninguna decisión sobre una empresa.
-- Solo inglés; no cubre otros idiomas ni variantes no estadounidenses de informes.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos por el etiquetado débil y el confundido de longitud.
-- Licencia MIT permite uso comercial, pero el autor advierte explícitamente contra su uso como base única de decisión; cualquier uso en producción requiere validación adicional y supervisión humana.
-- El dataset de entrenamiento no tiene paper revisado por pares, solo un repositorio complementario, lo que limita la reproducibilidad científica.
+- Conjunto de verificación de solo 17 compañías: una sola empresa representa aproximadamente 6 puntos porcentuales de precisión, por lo que las métricas tienen alta varianza.
+- Solo se detectaron 3 de 8 compañías fraudulentas en verificación, con un umbral de 0,56 elegido sobre el conjunto de evaluación, demasiado estricto para compañías nuevas.
+- Los informes fraudulentos son mucho más largos que los no fraudulentos (mediana aproximada de 270.000 frente a 10.000 palabras), por lo que el modelo puede estar explotando señales de tipo de documento en lugar de lenguaje fraudulento genuino.
+- Sobreajuste a partir de la época 1 con solo 119 compañías de entrenamiento; el checkpoint guardado es el de la primera época.
+- Ruido de etiqueta a nivel de fragmento: un fragmento inocuo de una compañía fraudulenta se etiqueta como fraude.
+- El dataset de origen carece de respaldo en un artículo revisado por pares; solo existe un repositorio de investigación companion.
+- No validado para uso real en auditoría; el propio autor lo declara como detector de riesgo lingüístico y no como verificador factual.
+- Solo inglés; el preprocesado exige minúsculas, sin puntuación y sin stopwords, lo que limita su uso directo sobre texto sin normalizar.
+- Licencia MIT permite uso comercial, pero la falta de validación en producción desaconseja su uso como única señal en decisiones de compliance o inversión.
+- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí existe riesgo de falsos positivos y falsos negativos con las tasas documentadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/khushnuddurdana/fs-risk-scorer-bert
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
 - Dataset de entrenamiento: https://huggingface.co/datasets/amitkedia/Financial-Fraud-Dataset
-- Repositorio complementario del dataset: no disponible como enlace directo en la información proporcionada
-- Paper o blog del proyecto: no disponible en la información proporcionada
+- Repositorio companion de investigación: no disponible como enlace directo en la información proporcionada
+- Artículo o paper asociado: no disponible
+- Demo: no disponible

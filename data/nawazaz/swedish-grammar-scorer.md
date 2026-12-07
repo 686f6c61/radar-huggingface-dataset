@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Nawazaz/swedish-grammar-scorer es un modelo de clasificación de texto publicado en Hugging Face por el usuario Nawazaz. Por su nombre, el propósito declarado es puntuar la corrección gramatical de texto en sueco, aunque la model card no documenta explícitamente ni el objetivo, ni los datos de entrenamiento, ni las métricas de evaluación. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 21 de noviembre de 2026.
+Swedish grammar scorer es un modelo de clasificación de texto especializado en evaluar la gramaticalidad de oraciones en sueco. Lo desarrolla Nawazaz como un fine-tune del modelo base ModernBERT de AI Sweden (aproximadamente 150 millones de parámetros). El modelo recibe un texto en sueco y devuelve una puntuación continua entre 0 (muchos errores gramaticales) y 1 (texto gramaticalmente correcto), calculada como la sigmoide de un único logit de salida.
 
-El modelo se basa en la arquitectura ModernBERT, según la etiqueta `modernbert` del repositorio, y cuenta con 149.605.633 parámetros en formato safetensors (aproximadamente 0,6 GB de pesos). La etiqueta `text-classification` y la referencia al paper arXiv:1910.09700 (el calculador de impacto de ML de Lacoste et al.) aparecen en los metadatos, aunque esta última es una referencia genérica de la plantilla de model card y no un paper del modelo.
+El problema que resuelve es la detección automática de errores gramaticales (GED) y la evaluación de la calidad lingüística en sueco, una tarea con pocos recursos comparada con el inglés. Resulta relevante para pipelines de corrección, filtrado de corpus, evaluación de sistemas de generación de texto y herramientas de aprendizaje de lenguas, ya que permite ordenar textos por calidad gramatical de forma automática y a bajo coste computacional.
 
-La relevancia de esta ficha es limitada: se trata de un checkpoint sin documentación técnica publicada, sin benchmarks y sin licencia declarada, por lo que cualquier evaluación de idoneidad para producción debe hacerse con cautela y verificando el comportamiento real del modelo sobre datos propios.
+Arquitectura ModernBERT (transformer encoder con atención eficiente y RoPE), 149,6 millones de parámetros, ventana de entrada truncada a 256 tokens y licencia Apache 2.0. El modelo se entrenó en solo 23 minutos sobre una NVIDIA T4, lo que lo hace muy accesible para despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, según etiqueta del repositorio) |
+| Arquitectura | ModernBERT (transformer encoder, fine-tune para clasificación) |
 | Parametros totales | 149.605.633 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización a FP16/INT8 posible vía herramientas estándar, no documentada por el autor) |
-| Idiomas soportados | no disponible (el nombre sugiere sueco, sin confirmación en la model card) |
-| Licencia | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (truncado en inferencia) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización no documentada por el autor) |
+| Idiomas soportados | sueco (sv) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La única información arquitectónica disponible es la etiqueta `modernbert` del repositorio, que indica que el modelo deriva de la familia ModernBERT, un encoder transformer con mejoras sobre BERT clásico (atención con rotação posicional, capas alternas de atención local y global, y kernels optimizados). El número de parámetros (149,6 M) es coherente con una variante pequeña o base de esa familia. No se dispone de información sobre el número de capas, dimensión oculta, cabezas de atención ni longitud de contexto efectiva.
+El modelo parte de `AI-Sweden-Models/ModernBERT-base`, un encoder transformer de tipo ModernBERT con aproximadamente 150 millones de parámetros, y añade una cabeza de clasificación con una única salida logit. La puntuación final se obtiene aplicando la sigmoide sobre ese logit; el pooling empleado es mean pooling sobre las representaciones del encoder.
 
-No hay datos publicados sobre el corpus de entrenamiento, el número de tokens, la composición del dataset, el régimen de precisión ni si se aplicaron técnicas de ajuste fino supervisado o preferencias. La model card es la plantilla automática de Hugging Face con todos los campos marcados como "[More Information Needed]". Tampoco se documenta ninguna innovación técnica específica más allá de las propias de ModernBERT.
+El entrenamiento usó el dataset `Nawazaz/swedish-grammar-data`, con 121.000 textos compuestos por errores reales de aprendices procedentes de DaLAJ-GED, texto de Wikipedia en sueco con errores sintéticos inyectados y los datos iniciales de la tarea. El objetivo fue entropía cruzada binaria contra puntuaciones objetivo suaves (soft targets). Los hiperparámetros fueron 2 épocas, tasa de aprendizaje 3e-5, tamaño de lote 32, longitud máxima 256 y semilla 42, con un tiempo total de entrenamiento de 23 minutos en una NVIDIA T4. No se documenta uso de RLHF ni DPO, al tratarse de una tarea de clasificación supervisada.
 
 ## Capacidades
 
-- Clasificación de texto: la pipeline declarada es `text-classification`, por lo que la salida esperada es una etiqueta o puntuación por secuencia de entrada.
-- Puntuación gramatical en sueco: el nombre del modelo sugiere esta función, aunque no está confirmada en la documentación.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe; el nombre apunta a un uso monolingüe en sueco.
-- No se documenta modo de razonamiento (thinking), visión ni audio.
-- Compatibilidad declarada con Text Embeddings Inference y endpoints de Hugging Face (según etiquetas `text-embeddings-inference` y `endpoints_compatible`).
+- Puntuación de gramaticalidad en sueco: devuelve un valor continuo entre 0 y 1 por texto.
+- Detección de errores gramaticales (GED) en textos de aprendices y corpus sintéticos.
+- Clasificación de texto por lotes mediante `AutoModelForSequenceClassification` de transformers.
+- Ordenación y ranking de textos por calidad gramatical.
+- Integración con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento (es un clasificador, no un modelo generativo).
+- Capacidad multilingüe limitada al sueco; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Corrección gramatical en pipelines de edición: usar el modelo como clasificador binario o de puntuación para filtrar frases incorrectas antes de enviarlas a un corrector generativo, reduciendo el coste de inferencia en modelos grandes.
-- Control de calidad en corpus suecos: puntuar documentos scrapeados o generados sintéticamente para descartar texto mal formado antes de usarlo en entrenamiento o indexación.
-- Filtrado en foros y comentarios: detectar automáticamente mensajes con gramática deficiente para moderación o para sugerir reescritura al usuario.
-- Preprocesado en sistemas de traducción: marcar segmentos de origen mal escritos en sueco antes de traducir, evitando propagar errores al texto de salida.
-- Evaluación de modelos generativos en sueco: usar el scorer como métrica automática aproximada de fluidez gramatical en la evaluación de modelos de generación de texto en ese idioma.
-- Enseñanza de idiomas: integrar el clasificador en una herramienta de práctica que dé retroalimentación inmediata sobre la corrección de frases escritas por estudiantes.
-- Análisis de calidad de datos en proyectos de ASR: filtrar transcripciones automáticas de audio en sueco que presenten errores gramaticales evidentes.
+- Filtrado de corpus para entrenamiento: puntuar grandes volúmenes de texto sueco y descartar los que queden por debajo de un umbral, mejorando la calidad del dataset antes de entrenar modelos generativos.
+- Evaluación de sistemas de traducción o generación: usar la puntuación como métrica automática de corrección gramatical en sueco, comparando salidas de distintos sistemas.
+- Herramientas de aprendizaje de lenguas: integrar el scorer en una aplicación que señale al estudiante si una frase escrita en sueco es gramaticalmente aceptable.
+- Corrección ortográfica y gramatical en pipelines editoriales: priorizar textos que requieren revisión humana según su puntuación.
+- Detección de errores en foros o contenido generado por usuarios: moderar o marcar automáticamente publicaciones con baja gramaticalidad.
+- Benchmarking de modelos de lenguaje en sueco: emplear el scorer como componente de evaluación para medir la fluidez gramatical de las generaciones.
+- Análisis lingüístico y de aprendices: estudiar la distribución de errores en corpus de estudiantes de sueco como segunda lengua.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Conjunto | Spearman | ROC-AUC |
+|---|---|---|
+| Conjunto de test inicial (120 textos) | 0.819 | 0.959 |
+| Split de validación (3,7k textos) | 0.837 | 0.959 |
+| Baseline (ModernBERT-large congelado + SVR, test inicial) | 0.528 | 0.783 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,6 GB de pesos más activaciones, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- VRAM estimada en FP16: aproximadamente 0,3 GB de pesos; en INT8, alrededor de 0,15 GB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen de sobra. Para lotes grandes, A10G, L4 o A100 aportan throughput adicional.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU con al menos 4 GB de VRAM, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers (librería declarada), Text Embeddings Inference (etiqueta del repositorio), endpoints de Hugging Face. No hay confirmación de soporte en vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles; al ser un encoder de 150 M de parámetros, se espera latencia de milisegundos por secuencia en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (aproximadamente 0,6 GB de pesos); en fp16 alrededor de 0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entrenó en una NVIDIA T4, suficiente para inferencia.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso en CPU para lotes pequeños.
+- Opciones de despliegue: transformers (PyTorch), Text Embeddings Inference (TEI), endpoints de Hugging Face; también es viable exportarlo a ONNX para CPU.
+- Latencia y throughput: no se documentan cifras concretas; el entrenamiento completo en T4 tomó 23 minutos, lo que sugiere inferencia muy rápida por lote.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nawazaz/swedish-grammar-scorer | 149,6 M | no disponible | Clasificación de texto (gramática sueca, por nombre) | no disponible | Hugging Face, 0 descargas |
-| ModernBERT-base | ~149 M | 8192 tokens (según documentación pública de la familia) | Encoder generalista | Apache 2.0 (familia ModernBERT) | Hugging Face, ampliamente usado |
-| BERT-base multilingüe | ~178 M | 512 tokens | Encoder generalista | Apache 2.0 | Hugging Face, muy usado |
-| XLM-RoBERTa-base | ~278 M | 512 tokens | Encoder multilingüe | MIT | Hugging Face, muy usado |
+| Nawazaz/swedish-grammar-scorer | 149,6M | 256 tokens | Puntuación de gramaticalidad en sueco | Apache 2.0 | Hugging Face |
+| AI-Sweden-Models/ModernBERT-base | ~150M | 8.192 tokens (modelo base) | Encoder general en sueco | Apache 2.0 | Hugging Face |
+| Baseline del autor (ModernBERT-large congelado + SVR) | ~395M | 256 tokens | Puntuación de gramaticalidad en sueco | no disponible | no disponible |
 
-La comparativa se limita a la arquitectura y el tamaño, ya que no hay benchmarks ni documentación del modelo evaluado que permitan comparar rendimiento en la tarea de puntuación gramatical.
+No se dispone de datos publicados de otros scorers de gramaticalidad específicos para sueco en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay información sobre datos de entrenamiento, sesgos, métricas ni uso previsto, lo que impide evaluar su fiabilidad.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor o verificar el repositorio antes de integrarlo en producción.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su precisión en la tarea de puntuación gramatical.
-- Idiomas no declarados: aunque el nombre sugiere sueco, no se confirma el alcance lingüístico ni el comportamiento en otros idiomas.
-- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí existe riesgo de falsos positivos y falsos negativos en la puntuación.
-- 0 descargas y 0 likes: sin validación por parte de la comunidad; no hay issues ni discusiones que documenten su comportamiento real.
-- Fecha de creación futura (2026-11-21) en los metadatos: conviene verificar la integridad del repositorio y la autenticidad del checkpoint antes de usarlo.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento con secuencias largas.
+- No detecta formas flexivas incorrectas que siguen siendo palabras reales: presente de verbos fuertes (por ejemplo, *ägar*), comparativos (*mer korta*), participios (*tillåtit*) e imperativos (*Ringa mig*).
+- Las entradas se truncan a 256 tokens; textos más largos pierden información.
+- El corpus de entrenamiento es mayoritariamente formal, por lo que el sueco informal puede puntuar más bajo de lo que debería.
+- Las puntuaciones reflejan un esquema de recuento de errores, no valoraciones humanas; deben usarse para ordenar textos, no como calificaciones absolutas.
+- Riesgo de sesgo hacia los dominios presentes en el entrenamiento (Wikipedia, DaLAJ-GED); puede no generalizar bien a otros registros.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda validar el rendimiento en el dominio concreto antes de desplegar en producción.
+- No es un modelo generativo: no corrige texto ni explica los errores, solo asigna una puntuación.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Nawazaz/swedish-grammar-scorer)
-- [Paper citado en la plantilla: Lacoste et al. (2019), Quantifying the Carbon Emissions of Machine Learning](https://arxiv.org/abs/1910.09700)
-- [Calculador de impacto de ML](https://mlco2.github.io/impact#compute)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales del modelo en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Nawazaz/swedish-grammar-scorer
+- Dataset de entrenamiento: https://huggingface.co/datasets/Nawazaz/swedish-grammar-data
+- Repositorio con código, detalles de entrenamiento y paper: https://github.com/Nawazaz/swedish-grammar-scorer
+- Modelo base: https://huggingface.co/AI-Sweden-Models/ModernBERT-base

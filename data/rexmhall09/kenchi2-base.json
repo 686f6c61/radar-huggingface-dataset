@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "rexmhall09/kenchi2-base",
+  "slug": "rexmhall09-kenchi2-base",
+  "author": "rexmhall09",
+  "url": "https://huggingface.co/rexmhall09/kenchi2-base",
+  "created_at": "2026-12-07T07:27:51.000Z",
+  "updated_at": "2026-12-07T07:28:50.000Z",
+  "license": "cc0-1.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "kenchi2",
+    "text-generation",
+    "looped-transformer",
+    "4-bit",
+    "custom_code",
+    "en",
+    "license:cc0-1.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27474265,
+  "parameters_human": "27.5M",
+  "storage_bytes": 110190115,
+  "storage_human": "110 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

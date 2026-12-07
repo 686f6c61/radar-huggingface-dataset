@@ -2,97 +2,102 @@
 
 ## Resumen
 
-MNAI Nyx 0.5 es un modelo multimodal any-to-any de 2.124.330.512 parámetros (2,1B) publicado por MNAII bajo licencia MIT. No es un modelo con pesos preentrenados: el repositorio contiene la arquitectura, el tokenizador y el pipeline de entrenamiento, pero los pesos finales deben ser entrenados por el usuario. Se presenta como la variante pequena de la familia Nyx, que incluye Nyx 1 (504,5B) y Nyx 1.2 (2,21T), ambas pensadas para clusters de GPUs.
+MNAI Nyx 0.5 es un modelo multimodal any-to-any de 2.124.330.512 parámetros desarrollado por MNAII, publicado en Hugging Face bajo licencia MIT. Se presenta como un modelo "from scratch": el repositorio no contiene pesos preentrenados, sino la arquitectura, el tokenizador y el pipeline de entrenamiento completos, de modo que el usuario debe entrenarlo por sí mismo. Forma parte de la familia Nyx, junto con Nyx 1 (504.500 millones de parámetros) y Nyx 1.2 (2,21 billones), de los cuales es la variante pequena disenada para entrenarse en una única GPU de 24 GB.
 
-La arquitectura combina un decoder tipo Llama (GQA, SwiGLU, RoPE, RMSNorm, embeddings atados) con un encoder de vision basado en ViT, un decoder de imagen basado en DiT y un encoder/decoder de audio. El contexto es de 8192 tokens y el vocabulario de 128256 entradas. Soporta variante densa (por defecto) y variante MoE con 8 expertos y top-2 por token.
+La arquitectura combina un decodificador de tipo Llama (GQA con 20 cabezas de consulta y 5 de clave/valor, SwiGLU, RoPE, RMSNorm, embeddings atados, 24 capas, dimensión oculta 2560 y FFN de 6912) con un codificador de visión ViT, un decodificador de imagen DiT y un codificador/decodificador de audio. El núcleo de texto es de 2.000 millones de parámetros, a los que se suman 31 millones de visión, 91 millones del decodificador de imagen y 6 millones de audio. La ventana de contexto es de 8192 tokens y el vocabulario de 128.256 entradas.
 
-Su relevancia practica es acotada: no hay pesos entrenados ni resultados de benchmarks publicados, por lo que su utilidad inmediata depende de que alguien complete el entrenamiento. El interes tecnico esta en el diseno (any-to-any desde cero, pipeline de datos reproducible, soporte denso/MoE) y en que el objetivo declarado es que quepa en una unica GPU de 24 GB durante el entrenamiento.
+Su relevancia radica en la propuesta de entrenamiento abierto y reproducible: el pipeline de datos (streaming de FineWeb y FineWeb-Edu, filtrado, deduplicación exacta y casi-duplicada, mezcla equilibrada por dominio y generación de datos sintéticos) se incluye en el repositorio, junto con soporte para variantes dense y MoE (8 expertos, top-2) y scripts de cuantización a GGUF mediante llama.cpp. Es, por tanto, más una base de investigación y entrenamiento que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama decoder (GQA, SwiGLU, RoPE, RMSNorm) + encoder ViT + decoder de imagen DiT + encoder/decoder de audio |
-| Parametros totales | 2.124.330.512 (2,1B): nucleo de texto 2,0B + vision 0,031B + decoder de imagen 0,091B + audio 0,006B |
-| Parametros activos | No aplica en denso; variante MoE: 10,9B totales, 3,3B activos por token (8 expertos, top-2) |
+| Arquitectura | Decodificador Llama (GQA, SwiGLU, RoPE, RMSNorm) + codificador ViT + decodificador DiT + codificador/decodificador de audio |
+| Parametros totales | 2.124.330.512 (2,1B); núcleo de texto 2,0B + visión 0,031B + decodificador de imagen 0,091B + audio 0,006B |
+| Parametros activos | 2,0B en variante dense (por defecto); 3,3B activos sobre 10,9B totales en variante MoE de 8 expertos con top-2 |
 | Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | Q4_K_M (~1,1 GB), Q8_0 (~2,0 GB) via llama.cpp; bf16 (~4 GB) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | Q4_K_M (~0,55 bytes/parametro, ~1,1 GB) y Q8_0 (~1,0 bytes/parametro, ~2,0 GB); checkpoint bf16 ~4 GB |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (no se publican pesos entrenados); salida de cuantizacion en GGUF |
-| Hidden size | 2560 |
+| Formato de pesos | safetensors (checkpoint bf16 entrenado por el usuario) y GGUF (generado con llama.cpp) |
+| Dimension oculta | 2560 |
 | Capas | 24 |
-| Cabezas | 20 query, 5 key/value |
+| Cabezas | 20 de consulta, 5 de clave/valor |
 | FFN | 6912 |
-| Vocabulario | 128256 |
-| Embeddings | Atados |
+| Vocabulario | 128.256 |
+| Embeddings | atados |
+| Modalidades | texto, imagen y audio de entrada y salida |
 
 ## Arquitectura y entrenamiento
 
-El nucleo de texto sigue el layout estandar de un bloque Llama: 24 capas, hidden de 2560, 20 cabezas de query y 5 de key/value (GQA), FFN de 6912, RoPE, RMSNorm y embeddings atados. A esto se anaden un encoder de vision ViT (0,031B), un decoder de imagen DiT (0,091B) y un encoder/decoder de audio (0,006B), dando el caracter any-to-any (texto, imagen y audio de entrada y salida). La variante MoE sustituye el MLP SwiGLU de cada bloque por una capa `MoELayer` con router top-2 sobre 8 expertos y una perdida auxiliar de balanceo de carga.
+El modelo emplea un diseño de transformer decoder de tipo Llama con atención de consultas agrupadas (GQA), activación SwiGLU, codificación posicional rotatoria (RoPE) y normalización RMSNorm, con embeddings de entrada y salida atados. Sobre ese núcleo de texto se acoplan tres módulos específicos de modalidad: un codificador de visión ViT (31M de parámetros), un decodificador de imagen DiT (91M) y un codificador/decodificador de audio (6M). El layout de bloques es el estándar de Llama, lo que permite que el conversor habitual de llama.cpp transforme un checkpoint entrenado en GGUF sin modificaciones.
 
-El entrenamiento se plantea desde cero, sin modelo base ni destilacion, sobre el corpus FineWeb completo (15T tokens) mas FineWeb-Edu, intercalados 80/20. El pipeline (`data.py`) incluye filtrado de documentos cortos (<200 caracteres), boilerplate y documentos mayoritariamente no alfabeticos; deduplicacion exacta por SHA-256 y casi-duplicados por shingles de 8 palabras con similitud Jaccard; y mezclas de dominio configurables (web 50%, libros 15%, codigo 15%, academico 10%, sintetico 10%). Se menciona generacion de datos sinteticos a partir de checkpoints previos (`synthetic.py`). No se documentan fases de RLHF o DPO, ni el numero de tokens efectivamente usados en un entrenamiento completado (el objetivo declarado es 40B tokens, aproximadamente 20 por parametro segun Chinchilla).
+El entrenamiento no está realizado: el repositorio incluye el código (`train.py`, `model.py`, `data.py`, `synthetic.py`, `quantize.py`) y el tokenizador, pero no los pesos. El pipeline de datos se basa en el crawl completo de FineWeb (15 billones de tokens) más FineWeb-Edu, intercalados 80/20, con filtrado de documentos de menos de 200 caracteres, eliminación de plantillas (banners de cookies, barras de navegación, pies de copyright) y descarte de documentos mayoritariamente no alfabéticos. La deduplicación es exacta por hash SHA-256 del texto normalizado y casi-duplicada por shingles de 8 palabras con similitud de Jaccard. Se ofrece una mezcla por dominio alternativa (web 50%, libros 15% de Project Gutenberg, código 15% de The Stack, académico 10% de peS2o y sintético 10%) configurable mediante `--data-mix`. Para un modelo de 2B se apuntan unos 40.000 millones de tokens de entrenamiento (regla Chinchilla de 20 tokens por parámetro), seleccionados de los 15 billones disponibles.
+
+La variante MoE sustituye el MLP SwiGLU de cada bloque por una capa de mezcla de expertos (`MoELayer`): un router selecciona los 2 mejores de 8 expertos por token, cada experto es un MLP SwiGLU completo y se aplica una pérdida auxiliar de equilibrio de carga. El modelo dense es el valor por defecto porque, a esta escala, resulta más sencillo de entrenar y compatible con cualquier herramienta que lea checkpoints Llama. No se documenta en la información disponible el uso de RLHF, DPO ni decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto en ingles con arquitectura tipo Llama.
-- Entrada y salida multimodal: texto, imagen y audio (diseno any-to-any declarado).
-- Generacion de imagen mediante decoder DiT.
-- Procesamiento de imagen a texto mediante encoder ViT.
-- Procesamiento de audio de entrada y salida mediante encoder/decoder dedicado.
-- Soporte de variante MoE con 8 expertos y enrutamiento top-2.
-- Conversion a GGUF mediante el conversor estandar de llama.cpp.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documenta modo thinking ni capacidades de agente.
+- Generación de texto autoregresiva con un núcleo de 2.000 millones de parámetros y contexto de 8192 tokens.
+- Procesamiento de imagen de entrada (image-to-text) mediante el codificador ViT.
+- Generación de imagen de salida (text-to-image) mediante el decodificador DiT.
+- Procesamiento de audio de entrada y salida mediante el codificador/decodificador de audio.
+- Diseño any-to-any: combinaciones de texto, imagen y audio en entrada y salida.
+- Soporte de variante dense y variante MoE (8 expertos, top-2) con el mismo código base.
+- Compatibilidad con el ecosistema transformers (library_name: transformers) y conversión a GGUF con llama.cpp.
+- Capacidades de tool calling, function calling, agentes y razonamiento multi-paso: no disponibles en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
 
 ## Casos de uso
 
-- Entrenamiento educativo de un LLM desde cero: el repositorio incluye arquitectura, tokenizador y pipeline de datos, lo que permite reproducir el ciclo completo de entrenamiento en una unica GPU de 24 GB con el objetivo de 40B tokens.
-- Investigacion sobre pipelines de datos a gran escala: `data.py` implementa streaming de FineWeb, filtrado, deduplicacion exacta y por shingles, y mezclas de dominio configurables, reutilizables para estudiar el impacto de la composicion del corpus.
-- Experimentacion con arquitecturas MoE: la variante con 8 expertos y top-2 (10,9B totales, 3,3B activos) permite medir el coste de enrutamiento y balanceo de carga frente al modelo denso de 2,0B.
-- Prototipado multimodal any-to-any: el diseno integra texto, imagen y audio en un solo checkpoint, util para validar arquitecturas que combinan decoder Llama con ViT, DiT y codecs de audio.
-- Despliegue en entornos con recursos limitados: una vez entrenado y cuantizado a Q4_K_M (~1,1 GB) o Q8_0 (~2,0 GB), el modelo cabe en portatiles y GPUs de consumo para inferencia de texto.
-- Generacion de imagen condicionada por texto: el decoder DiT de 0,091B permite experimentar con sintesis de imagen a baja escala dentro del mismo modelo.
-- Base para fine-tuning posterior: al ser un checkpoint propio con licencia MIT, puede adaptarse a dominios concretos sin restricciones de uso comercial.
+- Investigación en entrenamiento desde cero: el repositorio permite reproducir el pipeline completo (streaming de FineWeb, filtrado, deduplicación, mezcla por dominio) en una sola GPU de 24 GB, lo que sirve para estudiar el efecto de cada etapa sobre la calidad final del modelo.
+- Experimentación con arquitecturas multimodales: al incluir codificador ViT, decodificador DiT y códec de audio sobre un núcleo Llama, permite medir cómo afecta cada módulo de modalidad al rendimiento del núcleo de texto con presupuestos de cómputo reducidos.
+- Estudio comparativo dense frente a MoE: el mismo código entrena ambas variantes (2,0B dense frente a 10,9B totales con 3,3B activos), lo que facilita analizar curvas de pérdida, throughput y calidad por token activado en un entorno controlado.
+- Generación de datos sintéticos: el script `synthetic.py` permite que un checkpoint intermedio genere texto de entrenamiento que se reincorpora al flujo, útil para investigar el autoentrenamiento y la degradación por datos sintéticos a escala de 2B.
+- Docencia y formación práctica: el modelo cabe en una GPU de consumo de 24 GB y se cuantiza a Q4_K_M (~1,1 GB) o Q8_0 (~2,0 GB), lo que permite montar laboratorios de entrenamiento e inferencia con hardware asequible.
+- Evaluación de despliegue en local: una vez entrenado y convertido a GGUF, puede servirse con llama.cpp u Ollama en portátiles, útil para probar latencias y calidad de cuantización en un modelo multimodal de tamano reducido.
+- Base para ajuste fino multimodal: al partir de una arquitectura Llama estándar con módulos de modalidad acoplados, sirve como banco de pruebas para técnicas de alineación entre modalidades (proyección de embeddings, congelación selectiva de módulos).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: una unica GPU de 24 GB segun el autor (objetivo de diseno de Nyx 0.5); la variante MoE de 10,9B totales tambien cabe en una GPU pero entrena mas lento por token.
-- Checkpoint entrenado en bf16: aproximadamente 4 GB.
-- Inferencia cuantizada: Q4_K_M ~1,1 GB y Q8_0 ~2,0 GB para el nucleo de texto de 2,0B.
-- GPU de consumo: el modelo cuantizado cabe en GPUs consumer con 4-8 GB de VRAM; no se especifican modelos concretos (RTX 4090, etc.) en la informacion disponible.
-- Despliegue: llama.cpp para GGUF; el layout Llama estandar permite usar su conversor habitual. No se documentan vLLM, TGI ni Ollama.
+- Entrenamiento: una única GPU de 24 GB según la model card; el checkpoint bf16 resultante ocupa aproximadamente 4 GB.
+- VRAM de inferencia estimada: ~1,1 GB para Q4_K_M, ~2,0 GB para Q8_0 y ~4 GB para bf16 (solo pesos; el contexto de 8192 tokens y los módulos de visión y audio anaden overhead no cuantificado en la información disponible).
+- GPU recomendadas: no especificadas para inferencia; para entrenamiento la referencia es una GPU de 24 GB (categoría RTX 3090/4090 o A10/A5000).
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB para entrenamiento y en configuraciones mucho menores para inferencia cuantizada.
+- Opciones de despliegue: transformers, llama.cpp (conversión GGUF mediante `quantize.py`), y presumiblemente Ollama por compatibilidad GGUF; vLLM y TGI no se mencionan en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Pesos publicados |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad de pesos |
 |---|---|---|---|---|---|
-| MNAI Nyx 0.5 | 2,1B (10,9B en MoE) | 8192 | Texto, imagen, audio | MIT | No (entrenamiento propio) |
-| Nyx 1 | 504,5B | No disponible | No disponible | No disponible | No (entrenamiento propio) |
-| Nyx 1.2 | 2,21T | No disponible | No disponible | No disponible | No (entrenamiento propio) |
+| MNAI Nyx 0.5 | 2,1B (2,0B texto) | 8192 | texto, imagen, audio (entrada y salida) | MIT | No preentrenados; el usuario entrena |
+| MNAI Nyx 1 | 504,5B | no disponible | any-to-any (misma tecnología AIMYTOG) | no disponible en la ficha | No preentrenados; requiere 128x H100 |
+| MNAI Nyx 1.2 | 2,21T | no disponible | any-to-any (misma tecnología AIMYTOG) | no disponible en la ficha | No preentrenados; requiere 512x H100 |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos de terceros comparables de la misma categoría (any-to-any de ~2B) que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No incluye pesos preentrenados: el repositorio es codigo y pipeline; sin un entrenamiento completo el modelo no es utilizable para inferencia.
-- No hay resultados de benchmarks publicados, por lo que no puede evaluarse su calidad frente a alternativas.
-- Solo soporta ingles; no se documentan capacidades multilingues.
-- Contexto limitado a 8192 tokens, inferior al de modelos actuales de gama similar.
-- Riesgo de sesgos y alucinaciones inherente a un entrenamiento sobre FineWeb sin fases documentadas de RLHF o DPO.
-- El pipeline de datos descarga y procesa 15 TB de texto; requiere infraestructura de almacenamiento y ancho de banda considerables aunque el entrenamiento quepa en una GPU.
-- La licencia MIT permite uso comercial, pero al no existir pesos entrenados oficialmente no hay garantia de calidad ni soporte.
-- El autor declara que "los pesos y el GGUF estan bloqueados" en el marco AIMYTOG, lo que conviene verificar antes de planificar un despliegue en produccion.
+- El repositorio no contiene pesos entrenados: el modelo no es utilizable tal cual y requiere que el usuario ejecute el entrenamiento completo (unos 40.000 millones de tokens) antes de obtener un checkpoint funcional.
+- Solo se declara soporte de inglés; no hay evidencia de capacidades multilingües.
+- Al ser un modelo entrenado desde cero por terceros con datos web, hereda los sesgos de FineWeb y de Common Crawl, además de posibles contenidos tóxicos o de baja calidad no eliminados por los filtros descritos.
+- Riesgo de alucinación no evaluado: no se han publicado benchmarks ni evaluaciones de fidelidad en la información disponible.
+- La ventana de contexto de 8192 tokens limita tareas de contexto largo frente a modelos actuales con ventanas de 128K o superiores.
+- La licencia MIT permite uso comercial, pero el usuario asume la responsabilidad sobre los datos de entrenamiento y sobre la calidad del checkpoint que produzca; la model card no documenta garantías ni evaluaciones de seguridad.
+- La variante MoE (10,9B totales, 3,3B activos) entrena más lento por token y requiere ajustar el enrutamiento y el equilibrio de carga, según la propia model card.
+- Los módulos de visión y audio son de tamano muy reducido (31M y 6M de parámetros), por lo que su capacidad efectiva para tareas multimodales complejas es incierta y no está evaluada.
+- El pipeline de datos depende de servicios externos (Hugging Face Datasets para FineWeb/FineWeb-Edu) y del acceso a The Stack y peS2o para las mezclas por dominio, lo que puede introducir dependencias de disponibilidad y de licencias de los corpus de origen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MNAII/mnai-nyx-0.5
-- Repositorio Nyx 1: https://github.com/MeowSamOPDZN/mnai-nyx-1
-- Repositorio Nyx 1.2: https://github.com/MeowSamOPDZN/mnai-nyx-1-2
+- Modelo en Hugging Face: https://huggingface.co/MNAII/mnai-nyx-0.5
+- Repositorio de Nyx 0.5: https://github.com/meowSamOPDZN/mnai-nyx-0-5
+- Repositorio de Nyx 1: https://github.com/MeowSamOPDZN/mnai-nyx-1
+- Repositorio de Nyx 1.2: https://github.com/MeowSamOPDZN/mnai-nyx-1-2
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

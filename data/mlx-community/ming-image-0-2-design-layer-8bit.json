@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 71,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,16 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CF Møller Architects arranges Lego campus around circular atrium",
-      "url": "https://www.dezeen.com/2022/04/05/lego-campus-cf-moller-billund-denmark/",
-      "snippet": "Apr 5, 2022 · The headquarters building for toy company Lego, which was designed by Danish architecture firm CF Møller Architects, …Read more"
-    },
-    {
-      "title": "The LEGO Headquarters Building Designed by CF Møller Architects …",
-      "url": "https://addo.com.tr/en/blogs/news/the-lego-headquarters-building-designed-by-cf-moller-architects-has-opened",
-      "snippet": "Dec 7, 2025 · The striking new Lego headquarters building in Billund, Denmark, has been opened. Designed by the company’s BIG …Read more"
-    }
-  ]
+  "sources": []
 }

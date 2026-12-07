@@ -5,7 +5,7 @@
   "author": "dddddddddddkhbvhb",
   "url": "https://huggingface.co/dddddddddddkhbvhb/cxr-reliability-audit",
   "created_at": "2026-12-06T15:00:47.000Z",
-  "updated_at": "2026-12-06T15:01:26.000Z",
+  "updated_at": "2026-12-06T15:57:23.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "pytorch",
+    "onnx",
     "medical-imaging",
     "chest-x-ray",
     "multi-label-classification",
@@ -27,11 +28,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 250643115,
-  "storage_human": "251 MB",
+  "storage_bytes": 528122928,
+  "storage_human": "528 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

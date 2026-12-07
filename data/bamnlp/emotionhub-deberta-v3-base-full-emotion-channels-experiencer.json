@@ -5,7 +5,7 @@
   "author": "bamnlp",
   "url": "https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-emotion-channels-experiencer",
   "created_at": "2026-11-24T03:34:36.000Z",
-  "updated_at": "2026-11-24T03:36:35.000Z",
+  "updated_at": "2026-12-06T08:28:56.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

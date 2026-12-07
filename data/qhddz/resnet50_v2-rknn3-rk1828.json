@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DFRobot/resnet50_v2-rknn3-rk1828",
+  "renamed_at": "2026-12-07T11:57:46.899Z",
   "benchmarks": [],
   "sources": []
 }

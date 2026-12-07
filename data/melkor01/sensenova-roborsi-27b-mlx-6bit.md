@@ -2,97 +2,101 @@
 
 ## Resumen
 
-SenseNova-RoboRSI-27B-MLX-6bit es una conversión comunitaria a 6 bits en formato MLX del modelo `sensenova/SenseNova-RoboRSI-27B`, un modelo de visión-lenguaje encarnado (embodied VLM) de 27.356 millones de parámetros orientado a manipulación robótica. Lo publica el usuario Melkor01 en Hugging Face y está pensado para ejecutarse localmente en Macs con Apple Silicon mediante la librería `mlx-vlm`. El modelo base deriva de la familia Qwen3.5 (`qwen3_5`) y combina razonamiento visual con generación de políticas de control en forma de código Python ("Code as Policy").
+SenseNova-RoboRSI-27B-MLX-6bit es una conversión comunitaria a MLX de 6 bits del modelo sensenova/SenseNova-RoboRSI-27B, un vision-language model multimodal de 27.356 millones de parámetros construido sobre la arquitectura qwen3_5 y orientado a robótica encarnada (embodied AI). El modelo original lo desarrolla SenseNova y combina habilidades VLA (vision-language-action), generación de poses de pinza mediante el paradigma Code as Policy y supervisión de objetivos de efector final a través de VLA2Agent, con un error mediano XYZ de 51,6 mm. Esta conversión concreta la publica el usuario Melkor01 para ejecución local en Apple Silicon mediante mlx-vlm.
 
-Su propuesta técnica central es el "Recursive Self-Improvement" (RSI) entre modelo y harness: un mismo checkpoint puede invocar una política visión-lenguaje-acción (VLA), inspeccionar trayectorias o escribir código que calcule poses exactas del efector final a partir de observaciones de cámara y estado del robot. El modelo base se entrenó con supervisión de objetivos del efector final extraídos de demostraciones VLA abiertas, lo que según la model card reduce el error mediano 3D XYZ de 119,7 mm a 51,6 mm. Además, se post-entrenó solo con experiencia de simulación y transfiere de forma zero-shot a brazos físicos Piper y Piper X adaptando únicamente las interfaces de cámara, estado y control.
+La relevancia de esta ficha radica en que permite desplegar un modelo de robótica multimodal de 27B en Macs con memoria unificada, algo impensable con pesos en bfloat16. La cuantización affine de 6 bits (6,661 bpw, group_size=64, 498 matrices cuantizadas) reduce el repositorio a 21,23 GB manteniendo el encoder de visión en bfloat16 sin cuantizar, lo que preserva la calidad de la señal visual. El contexto alcanza 262.144 tokens, adecuado para trazas de robótica de horizonte largo.
 
-Esta conversión MLX cuantiza las 498 matrices lineales del modelo de lenguaje a 6 bits (6,661 bpw, `group_size=64`) pero mantiene los 333 tensores del codificador visual en `bfloat16` nativo para preservar la precisión de localización espacial. El resultado ocupa 21,23 GB en disco (22,9 GB de repositorio) y está verificado en texto y visión. Es relevante ahora porque permite ejecutar un VLM robótico de 27B con ventana de 256K tokens en hardware de consumo Apple, algo inviable con los pesos originales en precisión completa.
+El modelo transfiere de forma zero-shot desde simulación a brazos físicos Piper y Piper X, e incorpora un bucle de Recursive Self-Improvement entre modelo y Harness. Está pensado para investigadores y desarrolladores que necesiten razonamiento multimodal sobre escenas de mesa, planificación de manipulación y generación de código ejecutable como política de control, todo ello en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5` multimodal vision-language model (transformer denso, sin MoE declarado) |
+| Arquitectura | qwen3_5 multimodal vision-language model (VLM) |
 | Parametros totales | 27.356.728.560 (27,36B) |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | MLX affine 6-bit (`6.661 bpw`, `group_size=64`, 498 matrices cuantizadas); codificador visual en `bfloat16` sin cuantizar |
+| Tipos de cuantizacion | MLX affine 6 bits (6,661 bpw, group_size=64, 498 matrices); vision encoder en bfloat16 sin cuantizar; existen variantes 4 bits (4,695 bpw) y 8 bits (8,627 bpw) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (5 shards, formato MLX); 21,23 GB en disco |
+| Formato de pesos | safetensors MLX (5 shards, 21,23 GB); libreria mlx-vlm >= 0.8.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal de la familia `qwen3_5` con un codificador visual (333 tensores) acoplado a un backbone de lenguaje de 27B parámetros. La conversión MLX aplica cuantización affine de 6 bits con `group_size=64` exclusivamente a las 498 capas lineales del modelo de lenguaje, dejando el encoder visual en `bfloat16` nativo; la model card reporta 0 NaN en los tensores de visión tras la conversión. El contexto máximo es de 262.144 tokens, adecuado para trazas robóticas de horizonte largo o secuencias de vídeo.
+El modelo base es un transformer multimodal de la familia qwen3_5 con 27,36B de parámetros, compuesto por un encoder de visión y un decoder de lenguaje. La conversión MLX cuantiza únicamente las matrices del decoder de lenguaje a 6 bits affine, mientras que los 333 tensores del encoder de visión se conservan en bfloat16 nativo (0 NaN reportados en la verificación). El pipeline es image-text-to-text: recibe imágenes junto con texto y genera texto y, en el contexto robótico, código de política.
 
-El entrenamiento del modelo base combina post-entrenamiento con experiencia de simulación (sin datos reales de robot) y supervisión de objetivos del efector final (`VLA2Agent`) extraídos de demostraciones VLA abiertas. La innovación declarada es el esquema de Recursive Self-Improvement entre modelo y harness: el modelo puede alternar entre pedir movimiento a una política VLA, inspeccionar la trayectoria resultante y generar código Python que calcule poses del gripper. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron RLHF o DPO.
+El entrenamiento original de SenseNova-RoboRSI-27B combina habilidades VLA con Code as Policy para la generación de poses de pinza y con VLA2Agent para supervisión de objetivos de efector final (error mediano XYZ de 51,6 mm). El modelo se entrena mediante un proceso de Recursive Self-Improvement conjunto entre modelo y Harness, lo que le permite transferir zero-shot de simulación a los brazos físicos Piper y Piper X. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset; esos datos figuran como no disponibles en la información proporcionada.
+
+Una innovación destacable es el control del esfuerzo de razonamiento: la plantilla de chat upstream (chat_template.jinja) aplica por defecto un reasoning_effort de tipo xhigh cuando no se especifica, y puede rebajarse a medium o desactivarse con enable_thinking=False para bucles de control local con baja latencia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes de escenas robóticas.
-- Comprensión de imágenes (image-text-to-text) con localización espacial preservada por el encoder en bf16.
-- Code as Policy: escritura de código Python para calcular y ejecutar poses objetivo del gripper a partir de observaciones y estado del robot.
-- Interacción con políticas VLA: solicitud de movimiento, inspección de trayectorias y verificación de resultados.
-- Predicción de objetivos del efector final (`VLA2Agent`) con supervisión específica de coordenadas 3D.
-- Planificación multi-paso de manipulación (por ejemplo, colocar un objeto y verificar estabilidad antes de soltar).
-- Modo thinking opcional (`enable_thinking`) para cadenas de razonamiento extendidas.
+- Generación de texto y razonamiento multimodal sobre imágenes de escenas físicas.
+- Comprensión de imágenes (image-text-to-text) con encoder de visión en bfloat16.
+- Generación de código como política de control (Code as Policy) para manipulación robótica.
+- Generación de poses de pinza y objetivos de efector final (VLA2Agent).
+- Planificación de manipulación en varios pasos con verificación de estabilidad.
+- Detección de riesgos de colisión e inspección de espacios de trabajo a partir de imagen.
+- Control de esfuerzo de razonamiento (reasoning_effort: xhigh por defecto, medium, o desactivado con enable_thinking=False).
+- Soporte de servidor compatible con API OpenAI mediante mlx_vlm.server, integrable con el Harness OpenSenseNova/SenseNova-RoboRSI.
 - Capacidades multilingües limitadas a inglés y chino.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Planificación de manipulación en mesa: dado un frame de cámara, el modelo genera un plan de 3 pasos para colocar un objeto sobre otro y verificar estabilidad antes de liberar el gripper, usando su contexto de 256K para incorporar el estado completo del entorno.
-- Generación de políticas en código: el modelo escribe scripts Python que calculan poses exactas del efector final a partir de la observación y el estado del robot, lo que permite integrar la política en un pipeline de control existente sin un framework VLA propietario.
-- Detección de riesgos de colisión: inspección de imágenes del espacio de trabajo para listar riesgos antes de un agarre, aprovechando la precisión del encoder visual sin cuantizar.
-- Prototipado en simulación: post-entrenamiento y validación de políticas en simulación antes de transferirlas a brazos Piper o Piper X, adaptando solo las interfaces de cámara, estado y control.
-- Asistencia a operadores de robots: conversaciones multi-turno sobre trazas de robot de horizonte largo, gracias a la ventana de 262.144 tokens para secuencias de vídeo o registros extensos.
-- Investigación en embodied AI en hardware de consumo: ejecución local en Macs con Apple Silicon de 32-64 GB para experimentar con RSI modelo-harness sin depender de clústeres GPU.
-- Evaluación de políticas VLA: el modelo inspecciona trayectorias generadas por una política VLA y razona sobre su corrección antes de ejecutar la siguiente acción.
+- Planificación de manipulación sobre mesa: dado un image de la escena, el modelo genera un plan de 3 pasos para colocar un objeto (por ejemplo, una taza roja sobre un posavasos azul) y verifica la estabilidad antes de soltar; encaja por su entrenamiento VLA y su contexto de 256K para incluir historial de intentos.
+- Generación de código de política para brazos Piper y Piper X: el modelo produce código ejecutable (Code as Policy) que se traduce en comandos de efector final, aprovechando la transferencia zero-shot desde simulación validada por el autor.
+- Inspección de riesgos de colisión en un espacio de trabajo: a partir de una foto del entorno, el modelo enumera riesgos antes de un agarre, útil en celdas de montaje donde un fallo de colisión es costoso.
+- Investigación en embodied AI en local: un investigador con un Mac de 32-64 GB puede iterar sobre trazas de robótica de horizonte largo sin depender de GPUs en la nube, gracias a la cuantización de 6 bits (21,23 GB en disco).
+- Integración en un bucle de Recursive Self-Improvement: sirviendo el modelo con mlx_vlm.server y conectándolo al Harness OpenSenseNova/SenseNova-RoboRSI vía API compatible con OpenAI, se pueden generar y evaluar políticas de forma iterativa.
+- Asistencia en laboratorio docente de robótica: el modelo puede explicar en inglés o chino los pasos de una tarea de pick-and-place a partir de una imagen, con reasoning_effort reducido para respuestas rápidas.
+- Prototipado de agentes multimodales: al aceptar image-text-to-text y exponer una API OpenAI, puede integrarse en pipelines de agentes que necesiten razonar sobre capturas de cámara y emitir acciones en formato código.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta conversión ni para el modelo base. El único dato cuantitativo de rendimiento es la mejora en error de posición del efector final:
-
-| Metrica | Antes | Despues |
-|---|---|---|
-| Error mediano 3D XYZ del efector final | 119,7 mm | 51,6 mm |
-
-No se han publicado resultados de benchmarks en la información disponible más allá de esta métrica.
+La model card incluye una sección de arquitectura y benchmarks, pero en la información proporcionada no se han incluido los valores numéricos de dichos benchmarks. El único dato de rendimiento concreto disponible es el error mediano XYZ de 51,6 mm en la supervisión de objetivos de efector final (VLA2Agent). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: 32 GB para contexto corto; 48-64 GB o más para trazas robóticas de horizonte largo o vídeo. Pico verificado en A100: 21,64 GB.
-- Hardware objetivo: Apple Silicon Mac (M1-M5) con `mlx-vlm >= 0.8.0` y Python 3.11+.
-- Cabe en GPU de consumo: sí, en Macs con memoria unificada de 32 GB o superior; la variante 4-bit (14,97 GB en disco, pico 15,38 GB) está pensada para Macs de 24 GB.
-- Opciones de despliegue: `mlx-vlm` (CLI `mlx_vlm.generate` y API Python); no se declara soporte para vLLM, llama.cpp, Ollama ni TGI en esta conversión.
+- Memoria unificada recomendada: 32 GB para contexto corto; 48-64 GB o más para trazas de robótica de horizonte largo.
+- Hardware: Apple Silicon Mac (M1 a M5) exclusivamente; no se ejecuta en GPUs NVIDIA ni en CPU x86 mediante esta conversión.
+- Tamaño en disco: 21,23 GB (5 shards safetensors); variante 4 bits de 14,97 GB para Macs de 24 GB; variante 8 bits de 27,49 GB para Mac Studio/Max/Ultra de 48-128 GB.
+- Cabe en GPU de consumo: sí, en el sentido de Macs de consumo con memoria unificada suficiente (24 GB para la variante 4 bits, 32 GB para la 6 bits en contexto corto).
+- Despliegue: librería mlx-vlm >= 0.8.0, CLI mlx_vlm.generate y servidor mlx_vlm.server con endpoint compatible con OpenAI; requiere Python 3.11 o superior.
 - Latencia y throughput: no disponibles en la información proporcionada.
+- GPUs NVIDIA (A100, H100, RTX 4090): no aplicables a esta conversión MLX; para esos entornos habría que usar los pesos originales del modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / precision | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Entorno |
 |---|---|---|---|---|---|
-| SenseNova-RoboRSI-27B-MLX-6bit (este) | 27,36B | 256K | MLX 6-bit, vision bf16 | Apache 2.0 | Conversión comunitaria para Apple Silicon |
-| SenseNova-RoboRSI-27B (base) | 27,36B | 256K | safetensors bf16 | Apache 2.0 | Pesos originales, sin cuantizar |
-| SenseNova-RoboRSI-27B-MLX-4bit | 27,36B | 256K | MLX 4-bit (4,695 bpw) | Apache 2.0 | 14,97 GB, para Macs de 24 GB |
-| Otros VLM roboticos de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| SenseNova-RoboRSI-27B-MLX-6bit (esta ficha) | 27,36B | 262.144 | MLX 6 bits (6,661 bpw), vision bf16 | Apache 2.0 | Apple Silicon |
+| SenseNova-RoboRSI-27B-MLX-4bit | 27,36B | 262.144 | MLX 4 bits (4,695 bpw), 14,97 GB | Apache 2.0 | Apple Silicon (24 GB) |
+| SenseNova-RoboRSI-27B-MLX-8bit | 27,36B | 262.144 | MLX 8 bits (8,627 bpw), 27,49 GB | Apache 2.0 | Apple Silicon (48 GB+) |
+| sensenova/SenseNova-RoboRSI-27B (base) | 27,36B | 262.144 | pesos originales (bf16 presumiblemente) | Apache 2.0 | GPU / servidor |
+
+No se dispone en la información proporcionada de comparativas con modelos de otras familias (por ejemplo, otros VLM robóticos) en parámetros, contexto o rendimiento; ese dato figura como no disponible.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
-- Modelo especializado en robótica y visión: su rendimiento en tareas generales de texto puede ser inferior al de un LLM de propósito general del mismo tamaño.
-- Riesgo de alucinación en coordenadas y planes de manipulación: los errores de posición del efector final siguen siendo de decenas de milímetros (51,6 mm mediano), lo que exige verificación externa antes de ejecutar acciones físicas.
-- La transferencia zero-shot se declara solo para brazos Piper y Piper X; otros robots requieren adaptación de interfaces y validación propia.
-- La cuantización a 6 bits puede degradar ligeramente la precisión de coordenadas frente al modelo base en bf16; la model card recomienda la variante 6-bit sobre la 4-bit precisamente por este motivo.
-- Conversión comunitaria no oficial: no está validada por SenseNova ni por el equipo de Qwen, y solo se verificó en texto y visión, no en tareas robóticas reales.
-- Dependencia de `mlx-vlm >= 0.8.0` y de hardware Apple Silicon; no es portable a CUDA sin reconversión.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base y de los datos de entrenamiento originales.
+- Idiomas: solo inglés y chino; no hay soporte declarado de castellano ni de otros idiomas.
+- Entorno de ejecución restringido: esta conversión MLX solo funciona en Apple Silicon; no es portable a CUDA ni a CPU genérica.
+- La cuantización de 6 bits introduce una pérdida de precisión respecto a los pesos originales; el autor la sitúa como equilibrio entre velocidad y precisión de coordenadas, pero no publica métricas de degradación.
+- Riesgo de alucinación: como VLM generativo, puede describir objetos o riesgos inexistentes en la imagen; en robótica física conviene validar las políticas antes de ejecutarlas.
+- Sesgos: no se documentan sesgos específicos en la información proporcionada; al entrenarse solo en en/zh, puede tener un sesgo cultural y lingüístico hacia esos contextos.
+- El reasoning_effort por defecto es xhigh, lo que puede producir respuestas lentas y verbosas en bucles de control; es necesario configurarlo explícitamente (medium o enable_thinking=False).
+- Transferencia zero-shot validada solo en los brazos Piper y Piper X según el autor; no hay garantía para otras plataformas robóticas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo deriva de Qwen3.8-27B y de SenseNova-RoboRSI-27B; conviene revisar las condiciones de los modelos upstream antes de un despliegue comercial.
+- Repositorio comunitario con 63 descargas y 0 likes en el momento de la consulta: no es una conversión oficial de SenseNova, por lo que el soporte y las actualizaciones no están garantizados.
+- El tamaño del repositorio en Hugging Face (22,9 GB) difiere ligeramente del indicado en la model card (21,23 GB); conviene verificar el espacio en disco antes de la descarga.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Melkor01/SenseNova-RoboRSI-27B-MLX-6bit
 - Modelo base: https://huggingface.co/sensenova/SenseNova-RoboRSI-27B
-- Variante 4-bit: https://huggingface.co/Melkor01/SenseNova-RoboRSI-27B-MLX-4bit
+- Variante 4 bits: https://huggingface.co/Melkor01/SenseNova-RoboRSI-27B-MLX-4bit
+- Variante 8 bits: https://huggingface.co/Melkor01/SenseNova-RoboRSI-27B-MLX-8bit
 - README en chino: https://huggingface.co/Melkor01/SenseNova-RoboRSI-27B-MLX-6bit/blob/main/README_CN.md
-- Librería mlx-vlm: no se proporciona URL en la información disponible
-- Paper, blog o demo oficial: no disponibles en la información proporcionada
+- Harness RoboRSI: https://github.com/OpenSenseNova/SenseNova-RoboRSI
+- Imagen teaser del modelo base: https://huggingface.co/sensenova/SenseNova-RoboRSI-27B/resolve/main/assets/roborsi-27b-teaser.png

@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Artha Embed IndianFS v1 (MLX) es la compilación para Apple Silicon del modelo de embeddings `artha-embed-indianfs-v1`, desarrollado por Argot Labs y especializado en recuperación de información (retrieval) para el sector de servicios financieros de la India. Se distribuye en dos checkpoints MLX: fp16 (542 MB) y cuantización afín de 8 bits (288 MB, group size 64), junto con el código de arquitectura necesario para ejecutarlos. El modelo tiene 271 millones de parámetros, produce vectores de 768 dimensiones con mean-pooling y normalización L2 internas, y admite entradas de hasta 256 tokens.
+Artha Embed IndianFS v1 (MLX) es la compilación para Apple Silicon del modelo de embeddings `artha-embed-indianfs-v1` de Argot Labs, especializado en recuperación de información (retrieval) para el dominio de servicios financieros de la India. Se distribuye en dos checkpoints MLX: fp16 en la raíz del repositorio (542 MB) y una variante cuantizada a 8 bits afines con grupo de 64 en el subdirectorio `8bit/` (288 MB). Con 271 millones de parámetros, está pensado para ejecutarse íntegramente en la GPU de un Mac con chip de la serie M, sin servidor GPU ni factura por token.
 
-La relevancia de esta build reside en que permite ejecutar el modelo íntegramente en la GPU de un Mac con chip de la serie M, sin servidor GPU, sin clave de API y sin coste por token, manteniendo los documentos dentro de la máquina donde se construye el índice. Está pensado para aplicaciones locales de RAG sobre hardware propio, un escenario habitual en desarrollo pero históricamente sin una ruta rápida en Apple Silicon (sin CUDA, con PyTorch MPS pagando sobrecarga de Python por llamada y ONNX CPU dejando la GPU inactiva).
+El modelo resuelve un problema concreto: desplegar un motor de búsqueda semántica y RAG sobre documentación bancaria y financiera india (en inglés e hindi) en hardware local, manteniendo los documentos dentro de la máquina donde se construye el índice. La ventana de entrada está limitada a 256 tokens, y la salida se devuelve ya con mean-pooling y normalización L2 aplicados dentro del propio módulo.
 
-El modelo base está afinado para el dominio financiero indio y se compara en su model card con embeddings frontera alojados como `gemini-embedding-2` y `text-embedding-3-small`. Soporta inglés e hindi, se publica bajo licencia Apache 2.0 y su repo ocupa 0,9 GB.
+La relevancia de esta compilación radica en que ni `mlx-embeddings` ni `mlx-lm` pueden reconstruir el checkpoint original (arquitectura `embedding_gemma2`), por lo que el repositorio incluye `mlx_arch.py`, un port de menos de 200 líneas de la implementación de referencia que carga los pesos publicados sin renombrar parámetros. La licencia es Apache 2.0 y el modelo base es de código abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EmbeddingGemma2 (transformer encoder con per-layer embeddings y output projection), portado a MLX en `mlx_arch.py` |
-| Parametros totales | 271,0 M |
+| Arquitectura | Transformer tipo embedding_gemma2 (Gemma 2 adaptado a embeddings, con embeddings por capa PLE y proyección de salida) |
+| Parametros totales | 271.002.648 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens de entrada máxima |
-| Tipos de cuantizacion | fp16 y 8-bit afín (group size 64) |
+| Tipos de cuantizacion | fp16; 8 bits afines (affine), group size 64 |
 | Idiomas soportados | en, hi |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con `config.json`, `quant_config.json` (solo 8-bit) y `tokenizer.json` |
-| Dimension de salida | 768 |
-| Pooling | mean-pooling y normalización L2 internas (en fp32) |
-| Libreria | mlx |
-| Modelo base | argot-labs/artha-embed-indianfs-v1 |
-| Tamano del repo | 0,9 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), tokenizer.json; código de arquitectura en mlx_arch.py |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura EmbeddingGemma2, un encoder transformer con per-layer embeddings (PLE) y proyección de salida. El repositorio MLX incluye `mlx_arch.py`, un port de la implementación de referencia (`modeling_embedding_gemma2.py`) que replica la estructura de capas, los nombres de parámetros y la numerica operación por operación, de modo que los pesos publicados cargan sin renombrar. Se trata de un port, no de una arquitectura nueva, y consta de unas 300 líneas que constituyen la única dependencia más allá de `mlx` y un tokenizador. Ni `mlx-embeddings` (que carece de `embedding_gemma2` y cuyo `gemma3_text` no incluye PLE ni proyección de salida) ni `mlx-lm` (con diferencias en attention scaling, V-norm y mezcla PLE) pueden reconstruir el checkpoint mediante `load()`.
+El modelo es un encoder de embeddings derivado de la familia Gemma 2, con una arquitectura que incluye embeddings por capa (per-layer embeddings, PLE) y una proyección de salida, tal como se describe en `modeling_embedding_gemma2.py`. La salida se calcula mediante mean-pooling y normalización L2 dentro del propio módulo. La implementación MLX replica op por op la implementación de referencia, incluyendo un detalle de corrección: el pooling y la normalización se realizan en fp32 porque la norma L2 en fp16 desborda por encima de ~256 y devuelve `inf`.
 
-Un detalle técnico destacable es que el pooling y la normalización se ejecutan en fp32 dentro del port: el cálculo de `linalg.norm` en fp16 desborda por encima de una norma de ~256 en este modelo y devuelve `inf`, por lo que se trata de una corrección de corrección numérica, no de una optimización de velocidad. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO en la información proporcionada; la model card del modelo base es la referencia indicada para esos detalles.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. El modelo está especializado en el dominio financiero indio y entrenado para la tarea de recuperación con un formato de prompt específico: las consultas deben llevar el prefijo `task: search result | query: `, mientras que los documentos no llevan prompt (se entrenaron y puntuaron como `Page title — Section | text`). Añadir un prompt de documento (`title: none | text: `) degrada la calidad de recuperación.
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación densa (feature-extraction), con salida de 768 dimensiones mean-pooled y normalizada L2.
-- Recuperación semántica y RAG sobre corpus financieros, con especialización en servicios financieros de la India.
-- Búsqueda multilingüe inglés-hindi dentro de la misma ventana de 256 tokens.
-- Ejecución local en GPU de Apple Silicon (M1 y posteriores) mediante MLX, sin API externa.
-- Cuantización a 8 bits afín para reducir huella de memoria a costa de una pequeña pérdida de recall y mayor latencia.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento: es un modelo exclusivamente de embeddings.
+- Generación de embeddings de texto para recuperación semántica y RAG.
+- Salida normalizada L2 lista para similitud coseno.
+- Búsqueda bilingüe inglés-hindi en el dominio financiero y bancario indio.
+- Soporte de prompt de consulta específico que mejora la recuperación (recall@10 de .630 a .698 con el prompt).
+- Ejecución en GPU de Apple Silicon mediante MLX (M1 y posteriores).
+- Cuantización a 8 bits para reducir memoria manteniendo velocidad similar a fp16.
+- No soporta tool calling, agentes, visión ni audio según la información disponible.
+- No es un modelo generativo: su pipeline es `feature-extraction`.
 
 ## Casos de uso
 
-- RAG local sobre documentación financiera: indexar políticas de tarjetas, condiciones de préstamos o circulares regulatorias y recuperar fragmentos relevantes en la propia máquina del desarrollador, sin que los documentos salgan del Mac.
-- Asistente de atención al cliente en banca: construir un índice de preguntas frecuentes y respuestas para recuperar la respuesta correcta ante consultas de usuarios en inglés o hindi, con latencia de 13,3 ms por consulta en fp16.
-- Búsqueda semántica en corpus normativos indios: el modelo está afinado para el dominio IndianFS, lo que mejora la recuperación frente a embeddings generalistas en terminología como comisiones anuales, tipos de interés o requisitos KYC.
-- Prototipado y evaluación de pipelines de retrieval en portátiles: permite iterar sobre chunking, tamaño de índice y estrategias de recuperación sin coste por token ni dependencia de red.
-- Indexación de bases documentales de tamaño medio: con 35.110 chunks y vectores de 768 dimensiones el payload del índice es de 108 MB, manejable en memoria de un portátil, y la construcción del índice rinde 37,0 docs/s en fp16.
-- Despliegue en entornos con requisitos de privacidad o soberanía de datos: al no requerir API key ni servidor GPU, encaja en escenarios donde el documento no puede abandonar la infraestructura propia.
-- Filtrado y deduplicación semántica de catálogos de productos financieros: usar los embeddings para agrupar descripciones equivalentes de productos entre entidades.
+- Búsqueda semántica sobre documentación bancaria: indexar políticas, tarifas y condiciones de productos financieros indios y recuperar fragmentos relevantes con el prompt de consulta adecuado, todo en local.
+- RAG para atención al cliente: construir un índice de 35.000 fragmentos (como en la evaluación del autor) y alimentar un LLM generativo con los pasajes recuperados, sin enviar documentos a APIs externas.
+- Asistente interno de cumplimiento normativo: recuperar cláusulas y secciones de normativa financiera india en inglés o hindi para que analistas consulten rápidamente.
+- Búsqueda en aplicaciones de banca móvil: desplegar el modelo cuantizado a 8 bits (288 MB) en el propio Mac del desarrollador o en un portátil para prototipar funciones de búsqueda antes de pasar a producción.
+- Indexación de bases de conocimiento internas: usar el throughput de ~36-37 documentos/s en M1 Pro para construir índices de decenas de miles de fragmentos en minutos.
+- Evaluación comparativa de proveedores de embeddings: el modelo base se comparó contra `gemini-embedding-2` de Google, por lo que sirve para decidir si se necesita una API de pago o basta con inferencia local.
+- Procesamiento de documentación con privacidad estricta: al no requerir clave de API ni salida de documentos de la máquina, encaja en entornos donde los datos financieros no pueden salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 1.490 preguntas y 35.110 chunks, con el mismo orden de índice para todas las filas. El payload del índice a 35k se calcula como 35.110 × dims × 4 bytes.
+Datos de la model card para la compilación MLX (Apple M1 Pro, 32 GB, MLX en GPU, batch 1, 1.490 consultas, proceso caliente):
 
-| Proveedor | Modelo | Dims | Indice / 35k | Build | r@1 | r@3 | r@5 | r@10 | r@30 |
-|---|---|---|---|---|---|---|---|---|---|
-| Google | embeddinggemma2 | 768 | 108 MB | base | .243 | .403 | .493 | .583 | .697 |
-| OpenAI | text-embedding-3-small | 1536 | 216 MB | base | .297 | .427 | .486 | .566 | .691 |
-| Google | gemini-embedding-2 (API, ancho nativo) | 3072 | 431 MB | API alojada | .371 | .548 | .617 | .695 | .805 |
-| Google | gemini-embedding-2 (API, MRL truncado) | 768 | 108 MB | API alojada | .363 | .536 | .617 | .691 | .802 |
-| Argot Labs | artha-embed-indianfs-v1 | 768 | 108 MB | fine-tuned, fp32 | .377 | .552 | .618 | .699 | .796 |
-| Argot Labs | artha-embed-indianfs-v1-mlx | 768 | 108 MB | fine-tuned, MLX fp16 | .3792 | .5503 | .6161 | .6980 | .7973 |
-| Argot Labs | artha-embed-indianfs-v1-mlx | 768 | 108 MB | fine-tuned, MLX 8-bit | .3765 | .5544 | .6168 | .6960 | .7946 |
-
-Rendimiento de inferencia (Apple M1 Pro, 32 GB, MLX en GPU, batch 1, 1.490 consultas, proceso caliente, solo tiempo de encoder p50/p90 y construcción de índice sobre 35.110 chunks):
-
-| Build | Tamano | Consulta p50 / p90 | Construccion de indice | RSS pico |
+| Build | Tamano | Query p50 / p90 | Index build | Peak RSS |
 |---|---|---|---|---|
-| fp16 | 542 MB | 13,3 ms / 24,7 ms | 37,0 docs/s | 1,59 GB |
-| 8-bit g64 | 288 MB | 20,4 ms / 62,1 ms | 35,9 docs/s | 1,34 GB |
+| fp16 | 542 MB | 13,3 ms / 14,1 ms | 37,0 docs/s | 1,59 GB |
+| 8-bit g64 | 288 MB | 12,6 ms / 14,4 ms | 35,9 docs/s | 1,34 GB |
 
-Fidelidad respecto al modelo base: fp16 mantiene coseno de 0,9999983 y solapamiento top-10 de .998; 8-bit da coseno de 0,99979, top-10 de .988 y −0,3 puntos de recall@10 (.6960 frente a .699).
+Fidelidad respecto al modelo original:
+
+| Build | Similitud coseno | Solapamiento top-10 | Recall@10 |
+|---|---|---|---|
+| fp16 | 0,9999983 | .998 | .698 |
+| 8-bit g64 | 0,99979 | .988 | .6960 (−0,2 pt) |
+
+La model card menciona una comparación del modelo base contra `gemini-embedding-2` de Google (768 dimensiones) sobre 1.490 preguntas y 35.110 fragmentos, pero la tabla de resultados está incompleta en la información disponible; no se reproducen aquí las cifras de r@1, r@3, r@5, r@10 ni r@30 porque no aparecen completas.
 
 ## Requisitos de hardware
 
-- VRAM/unificada estimada: 542 MB de pesos en fp16 y 288 MB en 8-bit; RSS pico medido de 1,59 GB (fp16) y 1,34 GB (8-bit) durante la evaluación.
-- GPU: cualquier chip de Apple Silicon de la serie M (M1 y posteriores) con MLX en la GPU; no requiere CUDA.
-- Cabe en hardware de consumo: sí, en cualquier Mac con M1 o superior; el benchmark se ejecutó en un M1 Pro de 32 GB.
-- Opciones de despliegue: MLX con `mlx_arch.py` incluido en el repo, más `mlx`, `huggingface_hub` y `tokenizers`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 13,3 ms p50 (24,7 ms p90) por consulta en fp16; 20,4 ms p50 (62,1 ms p90) en 8-bit; construcción de índice de 37,0 docs/s (fp16) y 35,9 docs/s (8-bit).
+- VRAM/memoria unificada: 1,59 GB de RSS pico en fp16 y 1,34 GB en 8 bits (en M1 Pro con 32 GB).
+- GPU recomendadas: cualquier chip Apple M1 o posterior (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con MLX.
+- Cabe en hardware de consumo: sí, en cualquier Mac con Apple Silicon; no requiere GPU dedicada.
+- Opciones de despliegue: MLX con `mlx_arch.py` incluido en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta compilación.
+- Latencia: 13,3 ms p50 por consulta en fp16 y 12,6 ms en 8 bits; p90 de 14,1 y 14,4 ms respectivamente.
+- Throughput de indexación: 37,0 docs/s en fp16 y 35,9 docs/s en 8 bits sobre 35.110 fragmentos.
+- Dependencias: `mlx`, `huggingface_hub`, `tokenizers` y `mlx_arch.py`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dims | Contexto | r@10 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| artha-embed-indianfs-v1-mlx (fp16) | 271 M | 768 | 256 tokens | .6980 | Apache 2.0 | Local, MLX en Apple Silicon |
-| artha-embed-indianfs-v1 (base, fp32) | 271 M | 768 | 256 tokens | .699 | Apache 2.0 | Local, referencia |
-| gemini-embedding-2 | no disponible | 3072 / 768 (MRL) | no disponible | .695 / .691 | propietaria | API alojada de pago |
-| text-embedding-3-small | no disponible | 1536 | no disponible | .566 | propietaria | API alojada de pago |
-| embeddinggemma2 | no disponible | 768 | no disponible | .583 | no disponible en la informacion | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Artha Embed IndianFS v1 (MLX) | 271 M | 256 tokens | en, hi | Apache 2.0 | Hugging Face, local en Apple Silicon |
+| Artha Embed IndianFS v1 (base) | 271 M | 256 tokens | en, hi | Apache 2.0 | Hugging Face |
+| `gemini-embedding-2` (Google) | no disponible | no disponible | no disponible | propietaria (API) | API de pago |
 
-El modelo afinado supera a los embeddings generalistas evaluados en recall@10 sobre el corpus financiero indio, con un índice de 108 MB, y se acerca al rendimiento de `gemini-embedding-2` a 768 dimensiones (.6980 frente a .691) sin coste por token ni salida de datos.
+La comparación con `gemini-embedding-2` aparece mencionada en la model card del modelo base, pero los resultados numéricos completos no están disponibles en la información proporcionada. No se dispone de datos de otros modelos de embeddings comparables en la información recibida.
 
 ## Limitaciones y advertencias
 
-- Ventana de entrada de solo 256 tokens: los documentos deben trocearse en fragmentos cortos, lo que puede perder contexto en pasajes largos.
-- Solo inglés e hindi; no se ha validado para otros idiomas.
-- Especialización de dominio: el ajuste fino está orientado a servicios financieros indios y puede rendir por debajo de embeddings generalistas en otros dominios.
-- La build de 8 bits es más lenta que fp16 (20,4 ms frente a 13,3 ms p50) y pierde 0,3 puntos de recall@10; se elige por memoria, no por velocidad.
-- Dependencia de `mlx_arch.py` incluido en el repo: no funciona con `mlx-embeddings` ni `mlx-lm` estándar y requiere cargar los pesos con el código del repositorio.
-- El cálculo en fp16 desborda la norma por encima de ~256 y devuelve `inf`; el port lo corrige ejecutando pooling y normalización en fp32, pero cualquier reimplementación debe replicar ese comportamiento.
-- Riesgo de alucinación no aplicable a la generación (es un modelo de embeddings), pero la recuperación puede devolver fragmentos irrelevantes si el chunking no respeta la ventana de 256 tokens.
-- No se han publicado datos sobre sesgos en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de ajuste fino.
-- La fecha de creación del repo (2026-12-01) y el recuento de descargas (0) indican un modelo muy reciente y con poca validación externa.
+- Ventana de entrada muy corta: 256 tokens; los documentos largos deben fragmentarse.
+- Especialización de dominio: orientado a servicios financieros indios; su rendimiento fuera de ese dominio no está documentado.
+- Solo dos idiomas: inglés e hindi.
+- El prompt de consulta es obligatorio para un rendimiento óptimo; sin él, recall@10 cae de .698 a .630.
+- No añadir prompt de documento: `title: none | text: ` reduce recall@10 a .679.
+- Cambio de configuración: hasta el 2026-12-04 el config aplicaba un prompt de documento en `encode_document()`; los índices construidos antes de esa fecha deben re-codificarse.
+- La cuantización a 8 bits reduce el recall@10 en 0,2 puntos y no mejora la latencia (12,6 ms frente a 13,3 ms); solo ahorra memoria.
+- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero los pasajes recuperados pueden ser irrelevantes si se usa fuera de dominio.
+- Dependencia de MLX: no es portable a CUDA ni a CPU de forma directa con esta compilación.
+- No se han documentado sesgos específicos en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/argot-labs/artha-embed-indianfs-v1-mlx
+- Hugging Face (MLX): https://huggingface.co/argot-labs/artha-embed-indianfs-v1-mlx
 - Modelo base: https://huggingface.co/argot-labs/artha-embed-indianfs-v1
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.
+- Argot Labs: https://argot-labs.github.io/
+- Blog sobre cómo se construyó: https://argot-labs.github.io/blog/artha-embed-indianfs-v1/
+- Blog sobre inferencia en 2 CPUs y 4 GB: https://argot-labs.github.io/blog/argot-inference/
+- Repositorio argot-inference: https://github.com/argot-labs/argot-inference

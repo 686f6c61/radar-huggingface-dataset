@@ -2,97 +2,87 @@
 
 ## Resumen
 
-Stanza para español (es) es el paquete de modelos lingüísticos que el proyecto Stanza de Stanford NLP publica para el procesamiento del castellano. No se trata de un modelo generativo único, sino de una colección de modelos neuronales especializados que cubren la cadena completa de análisis lingüístico: tokenización, segmentación de frases, lematización, etiquetado morfosintáctico (POS), análisis de dependencias, reconocimiento de entidades nombradas (NER) y, según la configuración, resolución de correferencia. Se distribuye a través de la librería `stanza` y se publica en Hugging Face con la etiqueta de pipeline `token-classification`.
+Stanza-es es el paquete de modelos de procesamiento del lenguaje natural para espanol de la libreria Stanza, desarrollada por el Stanford NLP Group. Stanza es una coleccion de herramientas de analisis linguistico que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas, ofreciendo modelos de ultima generacion para multitud de idiomas. Este repositorio concreto contiene los pesos y recursos para el pipeline completo de espanol.
 
-El modelo lo mantiene el Stanford NLP Group y se libera bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su relevancia actual radica en que ofrece un pipeline de NLP clásico, determinista y reproducible, para una de las lenguas más habladas del mundo, con modelos entrenados sobre corpus anotados (Universal Dependencies y OntoNotes, entre otros) y una interfaz unificada en Python que abstrae la descarga y ejecución de cada componente.
+A diferencia de un modelo generativo, stanza-es es un conjunto de modelos discriminativos de etiquetado de tokens y analisis estructural entrenados especificamente para tareas de NLP clasico: segmentacion de frases, tokenizacion, lematizacion, etiquetado morfosintactico (POS), analisis de dependencias y reconocimiento de entidades. Se distribuye bajo licencia Apache 2.0 y se integra en la libreria Stanza mediante su API de Python.
 
-Conviene subrayar que este repositorio no contiene pesos de un transformer generativo con ventana de contexto ni parámetros activos en el sentido de los LLM actuales. El tamaño del repositorio (43,2 GB) refleja el conjunto de checkpoints de todos los componentes del pipeline para español, no un único modelo monolítico. La ficha siguiente describe sus especificaciones tal como se publican y marca como "no disponible" todo dato que la información proporcionada no cubre.
+El modelo es relevante para pipelines de NLP que requieren analisis linguistico preciso y determinista —no generativo— del espanol, como extraccion de informacion, preprocesamiento para otros sistemas o construccion de corpus anotados. El repositorio ocupa 43,2 GB e incluye los distintos componentes del pipeline junto con los embeddings y pesos asociados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales (tokenización, POS, lematización, dependencias, NER) basados en redes recurrentes y embeddings; no es un transformer generativo |
-| Parametros totales | no disponible (conjunto de varios checkpoints; el repo ocupa 43,2 GB) |
+| Arquitectura | Pipeline de modelos neuronales de etiquetado de tokens y analisis sintactico (tokenizacion, POS, lematizacion, dependencias, NER) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa documentos completos mediante segmentación en frases) |
+| Longitud de contexto | no disponible (procesa a nivel de frase/oracion) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | español (es) |
+| Idiomas soportados | espanol (es) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoints de la librería `stanza` (formato propio de PyTorch); no se publican safetensors ni GGUF |
-| Pipeline en Hugging Face | token-classification |
-| Librería | stanza |
-| Descargas | 4411 |
-| Likes | 1 |
-| Fecha de creación | 2022-03-02 |
-| Última actualización | 2026-11-27 |
+| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es una herramienta de análisis lingüístico que encadena varios modelos neuronales entrenados de forma supervisada sobre corpus anotados. Para el español, el pipeline incluye tokenización y segmentación de frases, etiquetado POS y rasgos morfológicos, lematización, análisis de dependencias sintácticas y reconocimiento de entidades nombradas. Los componentes se basan en arquitecturas de tipo BiLSTM con embeddings de palabras y caracteres, y en el caso de las dependencias se emplea un parser de transiciones o graph-based según la configuración del paquete. No se trata de un modelo de lenguaje generativo ni de un transformer decoder.
+Stanza emplea una arquitectura de pipeline en la que cada componente (tokenizacion, etiquetado POS, lematizacion, analisis de dependencias y NER) se resuelve con modelos neuronales independientes, habitualmente basados en redes recurrentes (BiLSTM) con embeddings de palabras y caracteres, entrenados de forma supervisada sobre corpus anotados. El paquete para espanol integra los modelos especificos entrenados sobre treebanks y corpus de entidades en espanol.
 
-La información proporcionada no detalla el número de tokens de entrenamiento, la composición exacta de los datasets ni si se aplicaron técnicas de RLHF o DPO, algo que no aplica a este tipo de modelos. Los corpus de referencia habituales del proyecto son Universal Dependencies (para POS y dependencias) y OntoNotes (para NER), pero la model card no especifica cifras concretas para el paquete español. No se documentan innovaciones como decodificación especulativa o atención lineal, porque no forman parte de esta familia de modelos.
+La model card no detalla el numero de tokens de entrenamiento, la composicion exacta de los datasets ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a este tipo de modelos discriminativos). Tampoco se documentan innovaciones como decodificacion especulativa. La informacion disponible se limita a la descripcion general de Stanza y a los metadatos del repositorio.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en texto en español.
-- Etiquetado morfosintáctico (POS) con rasgos morfológicos (género, número, tiempo verbal, etc.).
-- Lematización de formas flexionadas.
-- Análisis de dependencias sintácticas (árboles de dependencias).
-- Reconocimiento de entidades nombradas (personas, organizaciones, lugares, etc.).
-- Procesamiento por lotes de documentos completos mediante segmentación interna en frases.
-- Interfaz programática mediante la librería `stanza` (Python) con pipelines descargables por idioma.
-- No incluye generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No soporta tool calling ni razonamiento multi-paso en el sentido de los agentes LLM.
-- Capacidades multilingües limitadas al español en este paquete (el proyecto Stanza cubre más de 70 idiomas con paquetes separados).
+- Tokenizacion y segmentacion de frases en espanol.
+- Etiquetado morfosintactico (POS tagging) con conjuntos de etiquetas linguisticas.
+- Lematizacion de palabras.
+- Analisis de dependencias sintacticas (dependency parsing).
+- Reconocimiento de entidades nombradas (NER).
+- Analisis linguistico determinista y reproducible, adecuado para preprocesamiento.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- No soporta tool calling ni razonamiento multi-paso de tipo agente.
+- Capacidad multilingue limitada al espanol en este repositorio.
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus: extracción de POS, lemas y árboles de dependencias sobre grandes volúmenes de texto en español para estudios lingüísticos, lexicografía o construcción de treebanks.
-- Preprocesado para pipelines de NLP: normalización, lematización y etiquetado que alimentan modelos posteriores de clasificación, búsqueda o extracción de información.
-- Extracción de entidades nombradas en documentos: detección de personas, organizaciones y lugares en noticias, informes o expedientes, con salida estructurada lista para indexar.
-- Enriquecimiento de motores de búsqueda: generación de lemas y entidades para mejorar la recuperación léxica y semántica en castellano.
-- Anonimización y análisis de PII: localización de entidades de tipo persona u organización como paso previo a la seudonimización en flujos de cumplimiento normativo.
-- Análisis de opiniones y reseñas: etiquetado morfosintáctico y dependencias para extraer sujetos, objetos y modificadores en reseñas de producto o atención al cliente.
-- Construcción de datasets anotados: uso del pipeline como etiquetador automático para preanotar corpus que luego se revisan manualmente.
+- Preprocesamiento linguistico para pipelines de NLP: tokenizar, lematizar y etiquetar POS el texto en espanol antes de alimentar modelos posteriores (clasificacion, busqueda, etc.).
+- Extraccion de informacion estructurada: usar el NER y el analisis de dependencias para identificar entidades y relaciones en documentos en espanol.
+- Construccion de corpus anotados: generar anotaciones linguisticas automaticas que luego se revisan manualmente para crear datasets de entrenamiento.
+- Analisis de sentimiento y mineria de opiniones: el etiquetado POS y la lematizacion facilitan la normalizacion del texto previa a modelos de clasificacion.
+- Indexacion y busqueda semantica: la lematizacion mejora la recuperacion al normalizar formas verbales y plurales en motores de busqueda.
+- Investigacion linguistica: analisis sintactico y morfologico de corpus en espanol para estudios cuantitativos.
+- Normalizacion de texto para sistemas TTS o ASR: la tokenizacion y el etiquetado ayudan a preparar el texto para sintesis de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; al tratarse de modelos recurrentes pequeños en comparación con LLM, la inferencia cabe habitualmente en CPU y en GPUs de gama baja, pero no se documentan cifras concretas.
-- GPU recomendadas: no disponible; el proyecto no publica requisitos específicos para el paquete español.
-- ¿Cabe en GPU consumer? Sí, previsiblemente en cualquier GPU consumer moderna, dado el perfil de los modelos de Stanza; sin cifras oficiales.
-- Opciones de despliegue: librería `stanza` (Python) como vía principal; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que están orientados a LLM generativos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de modelos discriminativos ligeros, la inferencia puede ejecutarse en CPU, aunque el repositorio completo ocupa 43,2 GB en disco.
+- GPU recomendadas: no se especifican; cualquier GPU con memoria suficiente para cargar los componentes en uso (tipicamente modestos) es valida.
+- Cabe en GPU de consumo: previsiblemente si, dado el caracter ligero de los modelos de etiquetado, aunque no se aportan cifras oficiales.
+- Opciones de despliegue: libreria Stanza (Python) como via principal; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-es | Pipeline NLP (POS, dependencias, NER) | es | Apache 2.0 | no aplica | Hugging Face, librería stanza |
-| spaCy es_core_news_* | Pipeline NLP (POS, dependencias, NER) | es | MIT | no aplica | spaCy, pip |
-| Freeling | Analizador lingüístico | es y otros | GPL/LGPL (según componente) | no aplica | Binarios y librerías |
-| Stanford CoreNLP (español) | Pipeline NLP | es y otros | GPLv3 | no aplica | Java, descarga directa |
+| Modelo | Tipo | Idiomas | Licencia | Notas |
+|---|---|---|---|---|
+| stanza-es | Pipeline linguistico (POS, dependencias, NER) | es | Apache 2.0 | Paquete oficial de Stanford NLP |
+| spaCy es_core_news | Pipeline linguistico | es | MIT | Alternativa popular con modelos neuronales |
+| Freeling | Analisis linguistico | Multiples (incl. es) | GPL/LGPL | Herramienta clasica, no basada en transformers |
 
-La comparación se limita a herramientas de la misma categoría (análisis lingüístico), ya que no existen modelos generativos equivalentes en la información disponible. No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de comparaciones cuantitativas de rendimiento en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, no razona y no responde a instrucciones.
-- Depende de la calidad de los corpus de anotación; puede fallar en dominios muy alejados del entrenamiento (jerga, texto informal, dominios técnicos).
-- Riesgo de errores en la tokenización de texto con formatos atípicos (URLs, emoticonos, HTML).
-- El NER puede confundir entidades ambiguas o de frontera difusa; conviene revisión humana en usos críticos.
-- Solo cubre español en este paquete; no es multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las licencias de los corpus subyacentes si redistribuye datos derivados.
-- El tamaño del repositorio (43,2 GB) implica descargas pesadas y requisitos de almacenamiento considerables.
-- No se documentan sesgos específicos en la información proporcionada; como todo modelo entrenado con corpus periodísticos y literarios, puede reflejar sesgos de esas fuentes.
+- Modelo discriminativo: no genera texto ni responde preguntas; su uso esta acotado al analisis linguistico.
+- Sesgos: al entrenarse sobre corpus anotados, puede heredar sesgos de dichos corpus; no se documentan evaluaciones de sesgo.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero puede producir etiquetas erroneas en texto fuera de dominio o muy ruidoso.
+- Limitacion de idioma: unicamente espanol en este repositorio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus y embeddings subyacentes.
+- Caveat para produccion: el repositorio es grande (43,2 GB); conviene descargar solo los componentes necesarios y fijar versiones para garantizar reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-es
-- Web del proyecto Stanza: https://stanfordnlp.github.io/stanza
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face del proyecto: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Ivis-N1.2-Omni (identificado en la model card como Ivis-N1.2-Nano) es un modelo multimodal texto-visión desarrollado por la empresa Nepetai, con autores acreditados Hassan Al-Mazhani y Mohamed Al-Azzi. Se presenta como un modelo fundacional orientado principalmente al árabe, con soporte nativo de inglés y japonés, además de código y razonamiento matemático. Su propuesta diferencial es una arquitectura híbrida que combina capas de atención Transformer con capas Mamba (SSM selectivo) y capas de mezcla de expertos dispersa, lo que reduce los parámetros activos por token frente al total.
+Ivis-N1.2-Omni (identificado en la model card como Ivis-N1.2-Nano) es un modelo multimodal de generación de texto desarrollado por la empresa nepetai, con un diseño híbrido que combina capas de atención Transformer con capas Mamba Selective SSM y bloques de mezcla de expertos (MoE) dispersos. Está orientado a tres idiomas nativos (árabe, inglés y japonés) además de código y razonamiento matemático, y declara soporte de visión mediante un codificador visual propio.
 
-El modelo declara 2.010 millones de parámetros totales y 1.305 millones activos por token (configuración 2B A1.3B), con 24 capas híbridas y una ventana de contexto de 128.000 tokens. El repositorio en Hugging Face, sin embargo, reporta 2.824 millones de parámetros en los tensores safetensors, una discrepancia respecto a la cifra de la model card que conviene tener en cuenta al planificar el despliegue. El tamaño del repositorio es de 140,1 GB, lo que sugiere la presencia de pesos en varias precisiones o de componentes adicionales (codificador visual, tokenizador, checkpoints).
+El modelo se presenta como una arquitectura eficiente de tipo "2B A1.3B": aproximadamente 2.010 millones de parámetros totales según la model card, con unos 1.305 millones activos por token gracias al enrutamiento Top-1 de sus capas MoE. El repositorio de Hugging Face declara 2.824.627.496 parámetros en los safetensors, una discrepancia con la cifra de la model card que conviene tener en cuenta al planificar el despliegue. Su ventana de contexto declarada es de 128.000 tokens y el vocabulario es reducido (13.752 tokens), lo que sugiere una tokenización específica para los idiomas cubiertos.
 
-Es relevante ahora porque ocupa un nicho poco cubierto: modelos pequeños con contexto muy largo, capacidad de visión y enfoque multilingüe árabe bajo licencia Apache-2.0. Para desarrolladores que necesitan procesar documentos largos en árabe o construir agentes con entrada visual sin depender de APIs propietarias, es una alternativa a considerar, aunque la documentación pública disponible es todavía escasa.
+Es relevante ahora porque propone un enfoque poco habitual en modelos abiertos de pequeño tamaño: atención híbrida Transformer-Mamba, MoE con expertos de dimensión reducida y contexto largo, todo bajo licencia Apache-2.0. No obstante, la información publicada es escasa en cuanto a datos de entrenamiento, benchmarks y detalles de evaluación, por lo que su adopción en producción requiere validación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Transformer-Mamba-MoE (18 capas GQA + 6 capas Mamba Selective SSM, 4 capas MoE) |
+| Arquitectura | Híbrida Transformer-Mamba-MoE (18 capas de atención GQA + 6 capas Mamba Selective SSM + 4 capas MoE) |
 | Parametros totales | 2.010.071.296 según model card; 2.824.627.496 según safetensors del repo |
-| Parametros activos | 1.305.370.880 (~1,3B, enrutamiento Top-1 sobre 8 expertos) |
+| Parametros activos | 1.305.370.880 (Top-1 routing, 8 expertos por capa MoE) |
 | Longitud de contexto | 128.000 tokens |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Árabe, inglés, japonés (más código y matemáticas) |
+| Tipos de cuantizacion | no disponible (solo safetensors publicados) |
+| Idiomas soportados | Árabe, inglés, japonés (además de código y matemáticas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (custom_code, requiere cargar código del repositorio) |
+| Formato de pesos | safetensors (con custom_code) |
+
+Otros datos técnicos declarados: dimensión oculta 2048, dimensión intermedia FFN 5324, dimensión de expertos 4096, 32 cabezas de consulta con 8 cabezas de clave/valor (GQA), 24 capas totales, vocabulario de 13.752 tokens. Tamaño del repositorio: 140,1 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es híbrida y unificada. De las 24 capas totales, 18 son de atención Transformer con Grouped Query Attention (32 cabezas de consulta y 8 de clave/valor) y 6 son capas Mamba de espacio de estados selectivo, intercaladas aproximadamente cada cuatro capas. Sobre esta columna se añaden 4 capas de mezcla de expertos dispersa con 8 expertos por capa y enrutamiento Top-1, es decir, solo se activa un experto por token. La dimensión oculta es 2048, la dimensión intermedia del FFN es 5324 y la de los expertos MoE es 4096. El vocabulario es compacto: 13.752 tokens, ajustado a árabe, inglés, japonés, código y notación matemática.
+La arquitectura es híbrida y unificada. De las 24 capas, 18 son de atención Transformer con Grouped-Query Attention (32 cabezas de consulta, 8 de clave/valor) y 6 son capas Mamba Selective SSM intercaladas cada cuatro capas. Sobre esta columna vertebral se insertan 4 capas de mezcla de expertos con 8 expertos cada una y enrutamiento Top-1, es decir, cada token activa un único experto por capa MoE. Esta combinación busca reducir el coste de inferencia manteniendo capacidad, algo coherente con la relación entre parámetros totales y activos (aproximadamente un 65 % activo por token).
 
-El modelo incorpora un codificador visual para entrada de imágenes, por lo que es multimodal texto-visión. No se han publicado en la información disponible datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste por preferencias. Tampoco se detallan innovaciones de inferencia como decodificación especulativa. La combinación de Mamba con atención y MoE busca reducir el coste computacional por token manteniendo capacidad expresiva, un patrón habitual en modelos que priorizan eficiencia en contexto largo.
+La model card indica que el modelo parte de una base propia (nepetai/Ivis-N1.2-nano-base) e incluye un codificador visual para el soporte multimodal. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otro ajuste por preferencias. Tampoco se detallan innovaciones adicionales como decodificación especulativa o variantes de atención lineal más allá del uso de Mamba.
 
 ## Capacidades
 
-- Generación de texto conversacional en árabe, inglés y japonés.
-- Razonamiento matemático y resolución de problemas paso a paso (la model card incluye ejemplos de ecuaciones).
-- Generación de código, con ejemplos de funciones en Python en la model card.
-- Comprensión de imágenes mediante codificador visual (entrada multimodal texto-imagen).
-- Procesamiento de contexto largo: hasta 128.000 tokens, adecuado para documentos extensos o historiales de conversación amplios.
-- Soporte de etiquetas think para razonamiento explícito, según la model card.
-- Orientación a uso como agente conversacional (etiqueta agent en los metadatos).
-- No se documenta soporte explícito de tool calling o function calling en la información disponible.
+- Generación de texto y conversación multi-turno en árabe, inglés y japonés.
+- Razonamiento matemático y resolución de problemas paso a paso (los ejemplos de la model card incluyen ecuaciones lineales).
+- Generación de código, con ejemplos de funciones en Python.
+- Comprensión visual: la model card declara un codificador de visión (VL) y el pipeline multimodal, aunque no se detallan tareas concretas evaluadas.
+- Modo de razonamiento interno: las etiquetas think aparecen asociadas al tag "reasoning" del modelo.
+- Capacidades de agente: el tag "agent" sugiere orientación a flujos multi-paso, aunque no se documenta soporte explícito de tool calling o function calling.
+- Contexto largo de hasta 128.000 tokens para documentos extensos o historiales de conversación amplios.
 
 ## Casos de uso
 
-- Análisis de documentos legales o administrativos en árabe: con 128.000 tokens de contexto puede ingerir contratos completos y responder preguntas sobre cláusulas concretas sin fragmentar el texto.
-- Atención al cliente multilingüe: cubre árabe, inglés y japonés en un mismo modelo, útil para organizaciones con usuarios en esos mercados y conversaciones multi-turno largas.
-- Extracción de información de imágenes y formularios: el codificador visual permite procesar capturas, escaneos o diagramas junto a instrucciones textuales.
-- Asistencia a desarrolladores en regiones arabófonas: generación de código y explicaciones en árabe, con vocabulario específico de programación en el tokenizador.
-- Tutoría educativa de matemáticas: resolución guiada de problemas con razonamiento paso a paso, útil en plataformas de aprendizaje.
-- Procesamiento de corpus largos para resumen: investigación y análisis documental donde la ventana de contexto extensa evita técnicas de recuperación.
-- Prototipado de agentes locales: al ser pequeño y con licencia permisiva, sirve para experimentar con pipelines de agentes sin coste de API.
+- Atención al cliente en árabe: el modelo puede gestionar conversaciones multi-turno con historiales largos gracias a su ventana de 128.000 tokens y a su entrenamiento nativo en árabe, lo que reduce la degradación típica de modelos multilingües genéricos en este idioma.
+- Asistencia documental con contexto largo: análisis y resumen de contratos, informes o expedientes extensos en árabe o inglés sin truncar el contenido, aprovechando la ventana de contexto y el bajo coste por token del enrutamiento Top-1.
+- Generación de código en pipelines de desarrollo: producción de funciones y fragmentos en Python u otros lenguajes a partir de descripciones, integrable en asistentes de IDE o revisión automatizada, con la salvedad de validar la calidad del código generado.
+- Tutoría matemática: resolución guiada de problemas paso a paso con explicaciones intermedias, útil en plataformas educativas en árabe donde escasean modelos abiertos con buen soporte nativo.
+- Procesamiento de documentación técnica en japonés: traducción y extracción de información de manuales o fichas técnicas, cubriendo el tercer idioma nativo declarado.
+- Prototipado de asistentes multimodales: experimentación con entrada de imagen y texto (descripción de capturas, extracción de datos de figuras) en entornos de investigación, dado el soporte VL declarado.
+- Despliegue en infraestructura modesta: al tener unos 1.300 millones de parámetros activos por token, es candidato para servir en una sola GPU de gama alta o en configuraciones con cuantización una vez generados los pesos GGUF (no publicados actualmente).
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con ~2,8B parámetros en los tensores del repo, en FP16 se necesitan aproximadamente 5,6 GB solo para pesos; en BF16 similar. Con cuantización a 8 bits bajaría a ~2,8 GB y a 4 bits a ~1,4 GB, aunque no se documentan variantes cuantizadas oficiales.
-- El repo de 140,1 GB sugiere que puede haber múltiples checkpoints o pesos en precisión completa; conviene revisar los archivos antes de descargar.
-- GPU recomendadas: una RTX 4090 (24 GB) o RTX 3090 (24 GB) debería bastar para inferencia en FP16 con contexto moderado; el contexto de 128K exige gestión de caché KV y puede necesitar A100 40/80 GB o H100 para secuencias muy largas.
-- Cabe en GPU de consumo (RTX 3060 12 GB en cuantización, RTX 4070/4080 en FP16 con contexto corto).
-- Opciones de despliegue: al usar custom_code, requiere transformers con confianza remota o el código del repositorio; vLLM y TGI solo si existe soporte para la arquitectura híbrida Mamba-MoE, que no está confirmado. llama.cpp/Ollama dependerían de conversión a GGUF no publicada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión nativa (bf16/fp16): en torno a 5,6 GB si se atiende a los 2.824 millones de parámetros de los safetensors, o unos 4 GB según la cifra de 2.010 millones de la model card; hay que sumar la memoria del codificador visual y la caché KV para contextos largos.
+- Con contexto de 128.000 tokens, la caché KV crece de forma significativa; para secuencias muy largas se recomienda GPU con 24 GB o más (RTX 4090, L40S, A100 40 GB).
+- En cuantización de 8 bits cabría en GPUs consumer de 12-16 GB (RTX 4070 Ti, RTX 4080); en 4 bits, en GPUs de 8-12 GB, siempre que se generen pesos cuantizados (no publicados en el repo).
+- Opciones de despliegue: al usar custom_code y no incluir GGUF, el camino natural es transformers con confianza en el código remoto, o bien vLLM/TGI si la arquitectura híbrida Mamba-MoE está soportada por dichos motores (no confirmado). llama.cpp y Ollama requerirían conversión previa a GGUF.
+- Latencia y throughput estimados: no disponibles. El diseño Top-1 con 1,3B parámetros activos sugiere un coste por token inferior al de un modelo denso de 2B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Ivis-N1.2-Omni | ~2,0-2,8B (1,3B activos) | 128K | Apache-2.0 | Multimodal, híbrido Mamba-MoE, foco árabe |
-| Qwen2.5-3B | 3,1B | 32K (128K en variantes) | Apache-2.0 | Transformer denso, multilingüe amplio, sin visión en la versión base |
-| Gemma 2 2B | 2,6B | 8K | Gemma license | Transformer denso, sin visión, licencia restrictiva |
-| SmolVLM-2B | ~2B | 8K | Apache-2.0 | Vision-language compacto, contexto corto |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Ivis-N1.2-Omni | 2,0-2,8B totales / 1,3B activos | 128.000 | Árabe, inglés, japonés | Apache-2.0 | Híbrido Transformer-Mamba-MoE con VL |
+| Qwen2.5-3B | 3,1B densos | 32.768 (128K en variantes) | Multilingüe amplio | Apache-2.0 | Denso, ampliamente soportado en motores de inferencia |
+| Llama 3.2 3B | 3,2B densos | 128.000 | Multilingüe (8 idiomas oficiales) | Llama 3.2 Community | Sin árabe ni japonés como idiomas oficiales |
+| Gemma 2 2B | 2,6B densos | 8.192 | Multilingüe | Gemma Terms | Contexto corto, sin visión en esta variante |
 
-La comparativa es orientativa: no hay benchmarks públicos de Ivis-N1.2-Omni que permitan una comparación de rendimiento rigurosa con estas alternativas.
+La comparación cuantitativa de rendimiento no es posible porque Ivis no publica benchmarks. Frente a los alternativos, su ventaja diferencial es el soporte nativo de árabe y japonés con contexto largo y licencia permisiva; su desventaja es la falta de ecosistema (sin GGUF, sin integración confirmada en vLLM) y de evaluación pública.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre los parámetros declarados en la model card (2,01B) y los del repositorio safetensors (2,82B); verificar antes de dimensionar infraestructura.
-- Documentación muy limitada: sin datos de entrenamiento, sin benchmarks y sin guía de despliegue, lo que dificulta evaluar calidad y reproducibilidad.
-- Riesgo de alucinación inherente a modelos generativos pequeños; no se documentan mitigaciones.
-- Cobertura lingüística limitada a árabe, inglés y japonés; el rendimiento en castellano no está garantizado.
-- El uso de custom_code implica ejecutar código del autor al cargar el modelo, con el riesgo de seguridad asociado.
-- Aunque la licencia es Apache-2.0, la model card reclama derechos de propiedad intelectual sobre el diseño y el entrenamiento; conviene revisar la compatibilidad para uso comercial.
-- Sin variantes cuantizadas oficiales publicadas; el despliegue en producción requeriría trabajo adicional de conversión y validación.
-- El contexto de 128K no implica que el modelo lo aproveche con la misma calidad en todos los tramos; no hay evaluaciones publicadas de rendimiento por longitud.
+- No hay benchmarks publicados ni evaluación independiente; el rendimiento real es desconocido.
+- Discrepancia entre los parámetros declarados en la model card (2,01B) y los safetensors del repositorio (2,82B), lo que puede afectar a la estimación de memoria y al diseño del despliegue.
+- El modelo usa custom_code, por lo que requiere ejecutar código remoto del autor (trust_remote_code) con el riesgo de seguridad asociado.
+- No se publican pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware consumer y en motores ligeros.
+- El vocabulario de 13.752 tokens es muy reducido; puede penalizar la eficiencia en textos con caracteres poco frecuentes o en otros idiomas no cubiertos.
+- Idiomas soportados limitados a árabe, inglés y japonés; no se garantiza un comportamiento correcto en castellano u otras lenguas.
+- Riesgo de alucinación y de sesgos no evaluado: no hay información sobre datos de entrenamiento, filtrado ni ajuste por preferencias.
+- El soporte de tool calling y de agentes no está documentado con detalle, solo aparece como tag.
+- Aunque la licencia es Apache-2.0, conviene revisar los términos de la base (nepetai/Ivis-N1.2-nano-base) antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nepetai/Ivis-N1.2-Omni
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/nepetai/Ivis-N1.2-Omni
+- Modelo base: https://huggingface.co/nepetai/Ivis-N1.2-nano-base
+- No se han encontrado en la información disponible papers, blogs, repositorios ni demos adicionales.

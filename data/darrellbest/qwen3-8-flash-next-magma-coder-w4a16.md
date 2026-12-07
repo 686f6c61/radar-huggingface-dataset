@@ -2,94 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Magma-Coder-W4A16 es una cuantización comunitaria no oficial del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario darrellbest en Hugging Face. El propósito declarado del repositorio es alojar un checkpoint en formato compressed-tensors W4A16 (int4 con grupo de 128 y simetría, orientado a vLLM) en el que los expertos enrutados y la atención QSA se almacenan en int4 mientras el resto de pesos permanece en bf16. El autor indica explícitamente que el trabajo está en curso y que los pesos aún se están construyendo y subiendo, por lo que el repositorio figura con un tamaño de 0,0 GB en el momento de la consulta.
+Qwen3.8-Flash-Next-Magma-Coder-W4A16 es una cuantizacion comunitaria no oficial del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario darrellbest bajo el paraguas de la familia "Magma-Coder". Se trata de un checkpoint en formato compressed-tensors W4A16 (pesos int4, activaciones bf16) pensado para servirse con vLLM, en el que unicamente los expertos enrutados y las proyecciones de atencion QSA se cuantizan a 4 bits, mientras que el resto de componentes (expertos compartidos, routers, indexer, GDN, embeddings, lm_head, cabezal MTP y torre de vision) permanece en bf16 byte a byte respecto al original.
 
-La relevancia de esta ficha radica en su enfoque de cuantización: emplea una calibración orientada a código y agentes (transcripciones de agentes KannaCode, SWE-bench Lite con issues y parches dorados, código fuente de Magma y KannaCode, hermes-function-calling-v1, MATH-500, GSM8K y ultrachat_200k) y conserva los 512 expertos y la cabeza MTP del modelo base, sin fine-tuning ni poda. Además, introduce un plan de precisión mixta por experto que asigna anchos de bits distintos a cada una de las 73.728 proyecciones de experto, con una reducción estimada del error de reconstrucción del ~46 % frente a 4 bits uniforme con el mismo tamaño.
+El modelo base es un transformer de tipo MoE con 180.000 millones de parametros totales (179.999.981.459 segun los safetensors), 48 capas y 512 expertos enrutados por capa, con un contexto no especificado en la informacion disponible. La cuantizacion emplea busqueda de escalas ponderada por imatrix, calibrada especificamente sobre texto de programacion, tool calling, razonamiento y trazas de agentes, en lugar de texto web generico, lo que la orienta a cargas de trabajo de codigo y agentes.
 
-No se dispone de información sobre la arquitectura interna, el número de parámetros, la longitud de contexto ni los idiomas del modelo base Qwen3.8-Flash-Next en los datos proporcionados, por lo que esos campos se marcan como no disponibles. El modelo se distribuye bajo la licencia Qwen Community License 1.0, con cláusulas específicas para productos con más de 100 millones de usuarios activos mensuales o 20 millones de dólares de ingresos mensuales, y para negocios de Model-as-a-Service o asistentes de productividad con IA.
+Su relevancia practica radica en que reduce el peso de los expertos a int4 manteniendo intactos los componentes sensibles a la precision, y en que separa la tabla n-gram PLE (unos 102 GB en bf16) en ficheros propios para que vLLM pueda alojarla en RAM de host mediante offload, dejando solo unos 66 GB de pesos en GPU. Esto hace viable desplegar un modelo de 180B en configuraciones de 4 GPU con parallelismo de expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-Flash-Next; la cuantización menciona expertos enrutados y atención QSA, compatible con un esquema MoE) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base conserva 512 expertos según la model card) |
+| Arquitectura | Transformer MoE (Qwen3.8-Flash-Next); 48 capas, 512 expertos enrutados por capa, atencion QSA, GDN, cabezal MTP y torre de vision |
+| Parametros totales | 179.999.981.459 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16 en formato compressed-tensors (int4, grupo 128, simétrico); expertos enrutados y atención QSA en int4, resto en bf16; la línea GGUF asociada ofrece builds v2 (uniforme, 131 GB), v3 (por experto en contenedor Q8_0, 188 GB) y un formato compacto por experto de Magma (~122 GB) |
+| Tipos de cuantizacion | W4A16: int4 simetrico, grupo 128, escalas ponderadas por imatrix (formato compressed-tensors, pack-quantized); resto en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
-| Formato de pesos | compressed-tensors W4A16 para vLLM; la línea GGUF asociada usa GGUF con contenedor Q8_0; también existe un layout MLX (`qwen4_exp`) en la línea Magma |
+| Formato de pesos | safetensors (compressed-tensors para vLLM); ficheros `model-000NN.safetensors` + `model-ple-000NN.safetensors` |
+| Tamano del repo | 179,9 GB (168 GB de pesos principales + ~102 GB de tabla PLE n-gram) |
+| Libreria | vLLM (soporte `qwen4_exp`) |
+| Modelo base | Qwen/Qwen3.8-Flash-Next |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe la cuantización, no la arquitectura completa del modelo base. Según la model card, el checkpoint cuantizado conserva los 512 expertos y la cabeza MTP (multi-token prediction) del modelo original, y aplica int4 a los expertos enrutados y a la atención QSA, manteniendo el resto de pesos en bf16. No se realizó fine-tuning ni poda: se trata exclusivamente de una compresión de pesos. El esquema de cuantización es compressed-tensors W4A16 con grupo de 128 y simetría, pensado para su ejecución en vLLM.
+El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos con 48 capas y 512 expertos enrutados por capa, complementado por expertos compartidos, routers, un indexer, capas GDN (probablemente variantes de atencion lineal o de estado), ramas de hiperconexion, un cabezal MTP (multi-token prediction) y una torre de vision. La cuantizacion W4A16 afecta exclusivamente a los expertos enrutados y a las proyecciones de atencion QSA, que pasan a int4 simetrico con grupo 128; el resto de pesos se conserva en bf16 identico al checkpoint oficial.
 
-El aspecto técnico más destacado es el plan de precisión mixta por experto. El autor asigna un tipo de cuantización a cada una de las 73.728 proyecciones de experto, dando más bits a los expertos a los que enrutan los textos de código, tool calling y razonamiento, y menos a los que apenas se usan. La cifra declarada de ~46 % de reducción del error de reconstrucción (ponderado por enrutamiento y por la imatrix) corresponde a la comparación con 4 bits uniforme a igual número de bytes. La verificación KL de extremo a extremo está en curso. Este formato por experto solo se puede aprovechar en el runtime Magma (con anchos de bits nativos por experto); llama.cpp, LM Studio, Ollama, MLX estándar y vLLM almacenan un único ancho de bits por bloque de expertos de cada capa, por lo que ejecutan el build uniforme v2. La calibración emplea una imatrix y textos que no se distribuyen, e incluye, solo en la versión v2, transcripciones privadas de sesiones de agente de código del autor, filtradas de secretos.
+No se trata de un fine-tune ni de una poda: todos los pesos provienen del modelo original y se mantienen los 512 expertos de las 48 capas, ademas del cabezal MTP. La calibracion se realizo con una importance matrix (imatrix) de aproximadamente 1,5 millones de tokens, renderizados con la plantilla de chat de Qwen3.8 (llamadas a herramientas en XML, bloques de respuesta de herramienta y etiquetas think). La composicion del corpus fue: 40% agente (60% transcripciones privadas de sesiones de agente de codigo del autor, 40% trayectorias de benchmark de agente KannaCode), 25% codigo (issues de SWE-bench Lite con parches gold y fuentes de Magma y KannaCode), 15% tool calling (NousResearch hermes-function-calling-v1), 15% razonamiento (MATH-500 y GSM8K) y 5% general (ultrachat_200k). El texto de calibracion y la imatrix no se distribuyen.
+
+El error de cuantizacion medido en un spot check de un experto frente a su fuente es del 10,3% de error relativo, cifra tipica para 4 bits. Es unicamente un error de pesos; no se ha medido KL end-to-end para esta build.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen3.8-Flash-Next; no se detallan capacidades específicas en la información disponible.
-- Generación de código: la calibración está orientada explícitamente a código (KannaCode, Magma, SWE-bench Lite), lo que sugiere un sesgo de calibración hacia tareas de programación.
-- Tool calling / function calling: se emplea NousResearch hermes-function-calling-v1 en la calibración, lo que indica soporte previsto para llamadas a funciones.
-- Razonamiento matemático: se incluyen MATH-500 y GSM8K en el conjunto de calibración.
-- Agentes y razonamiento multi-paso: la calibración con transcripciones de agentes y parches de SWE-bench Lite apunta a un uso previsto en flujos agénticos.
-- Decodificación especulativa: el modelo base conserva la cabeza MTP, y la línea Magma adopta un enfoque de drafting MTP + prompt-lookup.
-- Capacidades multilingües: no disponible.
-- Visión: la línea GGUF asociada menciona un proyector de visión proporcionado por Unsloth, pero no se confirma su disponibilidad en este checkpoint W4A16.
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Generacion y edicion de codigo, con calibracion especifica sobre issues de SWE-bench Lite y fuentes de proyectos reales.
+- Tool calling / function calling, calibrado con hermes-function-calling-v1 y con llamadas a herramientas en formato XML de Qwen3.8.
+- Razonamiento agentico multi-paso, incluyendo trayectorias de agente de codigo.
+- Razonamiento matematico (calibrado sobre MATH-500 y GSM8K).
+- Capacidades de vision heredadas de la torre de vision del modelo base, mantenida en bf16.
+- Modo de razonamiento con etiquetas think, segun la plantilla de chat del modelo base.
+- Decodificacion multi-token mediante el cabezal MTP, conservado en el checkpoint.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia a la programación en producción: el checkpoint está calibrado con código fuente y parches de SWE-bench Lite, por lo que es adecuado para tareas de reparación de bugs y generación de parches en pipelines de CI/CD, siempre que se ejecute en vLLM con soporte compressed-tensors.
-- Agentes de código autónomos: la calibración con transcripciones de agentes KannaCode y con hermes-function-calling-v1 lo orienta a bucles de tool calling y razonamiento multi-paso en entornos de desarrollo.
-- Despliegue en vLLM con requisitos de memoria reducidos: el formato W4A16 con expertos en int4 y resto en bf16 permite servir el modelo con menor huella de memoria que el checkpoint bf16 original, manteniendo la cabeza MTP para decodificación especulativa.
-- Evaluación de cuantizaciones para investigación: el repositorio documenta el plan de precisión mixta por experto y la metodología KL, lo que lo convierte en material de referencia para estudiar el impacto de la cuantización selectiva de expertos.
-- Razonamiento matemático asistido: la inclusión de MATH-500 y GSM8K en la calibración sugiere un uso razonable en resolución de problemas matemáticos, aunque no hay benchmarks publicados que lo confirmen.
-- Experimentación con runtimes alternativos: la línea asociada permite comparar el build uniforme v2 (131 GB), el build por experto v3 (188 GB) y el formato compacto de Magma (~122 GB) en cuanto a calidad y velocidad.
-- Uso interno en empresas: la licencia exime del requisito de licencia separada al uso puramente interno que no exponga el modelo a terceros, lo que facilita su adopción en herramientas internas de desarrollo.
+- Agente de codigo en produccion: el modelo puede resolver issues de repositorio y proponer parches, apoyandose en el tool calling calibrado y en el contexto de las trayectorias de agente usadas en la imatrix; encaja en pipelines de CI/CD que invocan al modelo via API de vLLM.
+- Asistente de programacion interactivo: conversaciones multi-turno con llamadas a herramientas para leer ficheros, ejecutar tests y editar codigo, con el formato XML de Qwen3.8 ya cubierto por la calibracion.
+- Automatizacion de atencion al cliente tecnica: gestion de conversaciones con contexto largo y derivacion a herramientas internas (consulta de estado, creacion de tickets) gracias al soporte de function calling.
+- Razonamiento matematico asistido: resolucion de problemas tipo MATH-500 y GSM8K en entornos educativos o de analisis, con modo de razonamiento explicito.
+- Procesamiento de documentos con vision: extraccion y razonamiento sobre capturas, diagramas o documentos escaneados usando la torre de vision en bf16.
+- Despliegue interno de un modelo de 180B en 4 GPU: gracias al offload de la tabla PLE a RAM de host y al parallelismo de expertos, es viable servir el modelo en una infraestructura moderada para uso interno sin exposicion a terceros.
+- Evaluacion comparativa de cuantizaciones: util para equipos que quieran medir la perdida de calidad de W4A16 frente al bf16 original en tareas de codigo y agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica declarada es la reducción estimada del ~46 % del error de reconstrucción de los pesos de experto (ponderado por enrutamiento e imatrix) frente a 4 bits uniforme a igual tamaño, junto con una verificación KL de extremo a extremo aún en curso. En la línea GGUF asociada se mencionan velocidades medidas de 6-9 tok/s para el build v3 en una GPU de 96 GB (con algunos expertos ejecutándose en CPU) frente a unos 55 tok/s para el build v2, pero no son cifras de este checkpoint W4A16.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es un error relativo de pesos del 10,3% en un spot check de un experto cuantizado frente a su fuente; no se ha medido KL end-to-end para esta build.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para este checkpoint W4A16; el repositorio figura con 0,0 GB porque los pesos aún no se han subido.
-- Referencias de la línea asociada: build uniforme v2 de 131 GB, build por experto v3 de 188 GB y formato compacto de Magma de ~122 GB.
-- GPU recomendadas: no disponibles para este checkpoint; la model card cita una GPU de 96 GB como escenario de prueba para el build v3 de la línea GGUF.
-- Viabilidad en GPU de consumo: no disponible; los tamaños de 122-188 GB de la línea asociada exceden la VRAM de las GPU de consumo habituales.
-- Opciones de despliegue: vLLM con soporte compressed-tensors para este checkpoint; llama.cpp, LM Studio y Ollama para los builds GGUF v2/v3; runtime Magma para el formato compacto por experto; MLX con el layout `qwen4_exp` en la línea Magma.
-- Latencia y throughput: no disponibles para este checkpoint; en la línea GGUF v3 se midieron 6-9 tok/s en una GPU de 96 GB frente a ~55 tok/s para v2.
+- VRAM estimada: unos 66 GB de pesos en GPU cuando se activa el offload de la tabla PLE a RAM de host; sin offload, el checkpoint completo ronda los 168 GB de pesos principales mas ~102 GB de tabla PLE.
+- RAM de host: aproximadamente 110 GB libres necesarios para alojar la tabla n-gram PLE con `VLLM_PLE_CPU_OFFLOAD=1`.
+- GPU recomendadas: configuracion de referencia con 4 GPU y `--tensor-parallel-size 4` junto con `--enable-expert-parallel`; el autor indica ajustar los tamanos de paralelismo a las GPU disponibles. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- GPU de consumo: no disponible; con 66 GB de pesos en GPU y 110 GB de RAM de host, no cabe en una unica GPU de consumo tipica.
+- Opciones de despliegue: vLLM con soporte `qwen4_exp` (unica via documentada para este checkpoint W4A16). La familia Magma-Coder ofrece alternativas GGUF (llama.cpp, LM Studio, Ollama) y MLX (mlx-lm, mlx-serve, Magma) para otros entornos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| darrellbest/Qwen3.8-Flash-Next-Magma-Coder-W4A16 | no disponible | no disponible | compressed-tensors W4A16 (int4 grupo 128) | qwen-community-1.0 | Repositorio creado, pesos en construcción (0,0 GB) |
-| darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF | no disponible | no disponible | GGUF (v2 uniforme 131 GB, v3 por experto 188 GB) | qwen-community-1.0 | Disponible según la model card |
-| VnimanieAI/Qwen3.8-Flash-Next-W4A16 | no disponible | no disponible | W4A16 (referencia de layout y `quantization_config`) | no disponible | Referenciado como layout de referencia |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | safetensors bf16 (presumiblemente) | qwen-community-1.0 | Modelo base oficial de Qwen |
+| Qwen3.8-Flash-Next-Magma-Coder-W4A16 (este) | 180B (MoE, 48 capas, 512 expertos) | no disponible | W4A16 compressed-tensors para vLLM | qwen-community-1.0 | Hugging Face, 65 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | 180B (MoE) | no disponible | bf16 | qwen-community-1.0 | Hugging Face (oficial) |
+| VnimanieAI/Qwen3.8-Flash-Next-W4A16 | 180B (MoE) | no disponible | W4A16 compressed-tensors (mismo esquema e ignore list) | qwen-community-1.0 | Hugging Face |
+| Qwen3.8-Flash-Next-Magma-Coder-GGUF | 180B (MoE) | no disponible | Q4-uniform GGUF | qwen-community-1.0 | Hugging Face; llama.cpp, LM Studio, Ollama |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: el autor declara explícitamente que no está afiliado ni respaldado por Qwen o Alibaba.
-- Trabajo en curso: los pesos aún se están construyendo y subiendo; el repositorio figura con 0,0 GB, por lo que no es utilizable en el momento de la consulta.
-- Verificación incompleta: la verificación KL de extremo a extremo está en curso y no se han publicado benchmarks de calidad.
-- Precisión mixta por experto no soportada en herramientas estándar: llama.cpp, MLX estándar y vLLM almacenan un solo ancho de bits por bloque de expertos, por lo que solo ejecutan el build uniforme v2; el formato compacto de Magma no carga en herramientas estándar.
-- Calibración no distribuida: ni los textos de calibración ni la imatrix se publican, lo que limita la reproducibilidad.
-- Datos privados en la calibración v2: incluye transcripciones privadas de sesiones de agente del autor, filtradas de secretos pero no distribuidas.
-- Licencia restrictiva para servicios: los negocios de Model-as-a-Service o de asistente de productividad con IA (codificación u ofimática) necesitan una licencia separada de Qwen antes de cualquier uso comercial; el uso puramente interno que no exponga nada a terceros está exento.
-- Obligación de atribución: los productos o servicios comerciales con más de 100 millones de usuarios activos mensuales o 20 millones de dólares de ingresos mensuales deben mostrar de forma prominente el nombre del modelo.
-- Sin garantía: el software y sus salidas se proporcionan "tal cual".
-- Sesgos y alucinación: no hay información específica publicada; se aplican los riesgos generales del modelo base, no documentados en la información disponible.
-- Idiomas y contexto: no disponibles, lo que impide evaluar limitaciones de idioma o de ventana de contexto.
+- Cuantizacion no oficial: no esta afiliada ni respaldada por Qwen ni por Alibaba; el autor lo declara explicitamente.
+- Perdida de precision: error relativo de pesos del 10,3% en el spot check, tipico de 4 bits; no se ha medido KL end-to-end, por lo que el impacto real en calidad es desconocido.
+- La calibracion esta sesgada hacia codigo, agentes, tool calling y razonamiento (95% del corpus); el rendimiento en texto general puede degradarse mas que con una calibracion generica.
+- El texto de calibracion y la imatrix no se distribuyen, lo que limita la reproducibilidad.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo habitual de los modelos generativos.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingue mas alla de la del modelo base.
+- Licencia Qwen Community License 1.0: obliga a mantener avisos de copyright; los productos o servicios con mas de 100 millones de usuarios activos mensuales o 20 millones de USD de ingresos mensuales deben mostrar de forma prominente el nombre del modelo; el uso como Model-as-a-Service o AI Work Assistant (asistente de codigo u ofimatica) requiere licencia separada de Qwen antes de cualquier uso comercial, salvo uso puramente interno sin exposicion a terceros.
+- Sin garantia: el software y sus salidas se proporcionan "tal cual".
+- Requiere vLLM con soporte `qwen4_exp` y flags especificos (`VLLM_PLE_CPU_OFFLOAD=1`, `--enable-expert-parallel`); el tensor parallelism solo puede dividir las proyecciones down de 640 anchos por debajo de un grupo por rank con cuantizacion de grupo 128.
+- El resumen de licencia de la model card no constituye asesoramiento legal; prevalece el texto de LICENSE.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-W4A16
+- Hugging Face (este modelo): https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-W4A16
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Cuantización GGUF asociada: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF
-- Build GGUF de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Layout de referencia W4A16: https://huggingface.co/VnimanieAI/Qwen3.8-Flash-Next-W4A16
-- mlx-serve (ddalcu, MIT): https://github.com/ddalcu/mlx-serve
-- Issue #80 de Magma (GGUF/CUDA): no disponible como enlace directo en la información proporcionada
+- Variante GGUF: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF
+- Variante MLX: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-MLX
+- Variante GGUF PerExpert: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-GGUF-PerExpert
+- Variante MLX PerExpert: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Magma-Coder-MLX-PerExpert
+- Base GGUF (Q8_0 de Unsloth): https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-Base-GGUF
+- Checkpoint W4A16 de referencia: https://huggingface.co/VnimanieAI/Qwen3.8-Flash-Next-W4A16
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- mlx-serve: https://github.com/ddalcu/mlx-serve

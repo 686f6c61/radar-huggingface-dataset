@@ -39,13 +39,10 @@ Lo que sí se desprende de la model card y de los artefactos publicados es que e
 
 ## Casos de uso
 
-- Transcripción de reuniones corporativas: el modelo ha sido evaluado en AMI-Cleaned con un WER de 6,73, lo que lo hace adecuado para generar actas automáticas de reuniones con múltiples hablantes en inglés, integrándose vía sherpa-onnx en herramientas de videoconferencia.
-- Análisis de llamadas de atención al cliente: su evaluación en URGENT2024 (WER 9,03 en general, 4,28 en la variante clean) permite transcribir llamadas de emergencia o soporte para su posterior análisis de calidad y cumplimiento.
-- Procesamiento de audio financiero: los resultados en Earnings21 (WER 7,43 con merge_compounds) y Earnings22 (WER 5,61 en Earnings22-Cleaned-AA-chunked) lo hacen útil para transcribir conferencias de resultados empresariales y generar resúmenes financieros.
-- Subtitulado de contenido audiovisual: su WER de 1,87 en SPGISpeech y 1,46 en VoxPopuli-AA-Cleaned indica buen rendimiento en discursos limpios, adecuado para generar subtítulos en inglés para vídeos corporativos o educativos.
-- Transcripción de podcasts y contenido de YouTube: con un WER de 6,5 en Gigaspeech-Cleaned, puede emplearse para indexar y buscar contenido hablado en plataformas de audio.
-- Despliegue en dispositivos con recursos limitados: la disponibilidad de GGUF Q8_0 y ONNX permite ejecutar el modelo en CPU o GPUs de gama baja mediante sherpa-onnx o transcribe.cpp, con un WER de 1,4 en LibriSpeech clean y 3,58 en FLEURS en_us en esa cuantización.
-- Investigación en ASR: sirve como baseline reproducible para experimentos académicos gracias a sus evaluaciones publicadas en el Open ASR Leaderboard.
+Los pesos se publican bajo CC BY-NC 4.0, con atribución a Oruk. Oruk permite el dictado laboral, incluso comercial, solo cuando el modelo se ejecuta localmente en Hex o VocaPhone. Fuera de esos permisos, servir el modelo de forma alojada o usar los pesos con fines comerciales requiere una licencia comercial aparte. Consulta el [aviso de licencia de Oruk](https://huggingface.co/oruk/oruk-fourier-2b#license).
+
+- Transcripción en inglés para investigación, evaluación u otros usos no comerciales, con atribución.
+- Dictado laboral local en Hex o VocaPhone, en las condiciones del permiso específico de Oruk.
 
 ## Benchmarks y rendimiento
 
@@ -82,7 +79,6 @@ No se dispone de datos suficientes en la información proporcionada para estable
 
 ## Limitaciones y advertencias
 
-- Licencia CC-BY-NC-4.0: prohíbe el uso comercial. Cualquier aplicación en producción con fines lucrativos requiere una licencia alternativa del autor.
 - Solo soporta inglés: no se ha documentado capacidad multilingüe, a pesar de que algunos datasets de evaluación incluyen variantes en otros idiomas (por ejemplo, PHL-EN en GigaSpeechBench), pero el modelo está etiquetado únicamente para "en".
 - Riesgo de alucinación en ASR: como todo modelo generativo de transcripción, puede producir texto plausible pero incorrecto en segmentos de audio con ruido, acentos no vistos o solapamiento de hablantes.
 - Sesgos: no se documentan sesgos específicos, pero al entrenarse sobre datasets mayoritariamente de inglés estadounidense/europeo, puede tener peor rendimiento en acentos no estándar o variedades dialectales.

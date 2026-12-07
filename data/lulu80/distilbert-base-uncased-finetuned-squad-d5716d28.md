@@ -2,99 +2,97 @@
 
 ## Resumen
 
-DistilBERT-base-uncased fine-tuned sobre SQuAD v1.1 con una segunda etapa de destilación específica de tarea. El modelo parte de `distilbert-base-uncased` como estudiante y utiliza `lewtun/bert-base-uncased-finetuned-squad-v1` como profesor, replicando la variante "DistilBERT (D)" descrita en la Tabla 2 del artículo original de DistilBERT (Sanh et al., 2019). El objetivo es doble: reducir el coste computacional respecto a BERT-base manteniendo una calidad cercana en extracción de respuestas, y demostrar que una destilación adicional sobre la tarea concreta recupera parte de la precisión perdida en la destilación general.
+DistilBERT fine-tuneado para question answering extractivo sobre SQuAD v1.1, publicado por el usuario Lulu80 en Hugging Face. Se trata de una reproducción del modelo "DistilBERT (D)" descrito en la tabla 2 del paper de DistilBERT (Sanh et al., 2019), en el que un estudiante DistilBERT se somete a una segunda etapa de destilación específica de tarea usando un BERT base fine-tuneado en SQuAD como profesor. El resultado es un modelo encoder de 6 capas y 66 millones de parámetros que localiza la respuesta a una pregunta dentro de un párrafo de contexto.
 
-El modelo resuelve exclusivamente la tarea de *extractive question answering* (QA extractivo) sobre pasajes de texto en inglés: dado un contexto y una pregunta, devuelve el span de respuesta. Está pensado para inferencia de bajo coste en entornos con recursos limitados, donde un BERT-base completo resultaría excesivo. Con 66 millones de parámetros y un repositorio de 0,3 GB, es desplegable en CPU y en GPUs de gama baja.
+El modelo resuelve la tarea clásica de extractive QA: dado un contexto y una pregunta en inglés, devuelve el span de texto que contiene la respuesta. Es relevante por su reducido coste computacional (aproximadamente la mitad de parámetros y el doble de velocidad que BERT base) y por servir como referencia reproducible de la técnica de doble destilación, con métricas muy cercanas al modelo original del paper (78,4 EM frente a 79,1 EM).
 
-Es relevante ahora como referencia de línea base para pipelines de QA en producción y como ejemplo canónico de destilación en dos etapas. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales. No obstante, conviene señalar que se trata de un modelo de autor individual (`Lulu80`) con cero descargas y cero likes en el momento de la consulta, por lo que su validación externa es prácticamente nula más allá de las métricas declaradas por el autor.
+La ficha describe un checkpoint de 0,3 GB con licencia Apache 2.0, entrenado exclusivamente en inglés sobre SQuAD v1.1 y orientado a inferencia en CPU o GPU de gama baja. No incluye capacidades generativas, de tool calling ni multilingües.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (DistilBERT, 6 capas, destilación de BERT-base) |
-| Parametros totales | 66 millones (aproximado, arquitectura DistilBERT-base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de entrada de DistilBERT) |
-| Tipos de cuantizacion | no disponible (no se documentan pesos cuantizados en el repositorio) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer encoder (DistilBERT, 6 capas, 12 cabezas de atención) |
+| Parametros totales | 66 millones (aproximado, arquitectura DistilBERT base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de BERT/DistilBERT) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene pesos PyTorch en fp32) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`pytorch`), pesos en formato nativo de `transformers` (safetensors/bin no especificado) |
+| Formato de pesos | PyTorch (pytorch_model.bin / safetensors según el repo); no se publican GGUF ni ONNX |
 
 ## Arquitectura y entrenamiento
 
-DistilBERT es un transformer encoder-only de 6 capas que destila el conocimiento de BERT-base (12 capas) reduciendo el número de capas a la mitad y eliminando la arquitectura de tipo token-type embeddings y el pooler, lo que resulta en aproximadamente 66 millones de parámetros frente a los 110 millones de BERT-base. La destilación original combina una pérdida de destilación sobre las distribuciones de salida del profesor (soft targets) con la pérdida supervisada de la tarea y una pérdida de similitud coseno entre estados ocultos.
+La arquitectura es un transformer encoder de tipo DistilBERT: 6 capas, dimensión oculta 768, 12 cabezas de atención y 66 millones de parámetros, obtenido por destilación de un BERT base (12 capas, 110 millones de parámetros). Sobre esa base se aplica una segunda etapa de destilación específica de tarea: el estudiante DistilBERT se fine-tunea en SQuAD v1.1 usando como profesor un BERT base también fine-tuneado en SQuAD v1.1 (`lewtun/bert-base-uncased-finetuned-squad-v1`). Esta configuración corresponde al modelo "DistilBERT (D)" de la tabla 2 del paper arXiv:1910.01108.
 
-En este caso concreto, el autor aplica una segunda etapa de destilación específica de tarea: el estudiante DistilBERT se fine-tunea sobre SQuAD v1.1 usando como profesor un BERT-base ya ajustado en SQuAD v1.1 (`lewtun/bert-base-uncased-finetuned-squad-v1`). El dataset de entrenamiento es SQuAD v1.1, cargable mediante `datasets.load_dataset('squad')`. No se documentan hiperparámetros, número de épocas, tamaño de batch, tasa de aprendizaje ni detalles del esquema de pérdida en la model card; esa información no está disponible. Tampoco se especifica si se aplicó aumento de datos, truncado de contexto o técnicas adicionales de regularización.
-
-La innovación técnica destacable es precisamente la doble destilación: primero de BERT-base a DistilBERT (destilación general) y después de un BERT-base ajustado en SQuAD a un DistilBERT ajustado en SQuAD (destilación de tarea). El artículo de referencia demuestra que esta segunda etapa recupera parte de la brecha de rendimiento respecto al profesor a un coste muy inferior.
+Los datos de entrenamiento son exclusivamente SQuAD v1.1, cargado mediante `datasets.load_dataset('squad')`, con aproximadamente 87.600 pares pregunta-respuesta de entrenamiento sobre pasajes de Wikipedia en inglés. La pérdida combina la destilación de las distribuciones de inicio y fin del span del profesor con la supervisión de las etiquetas doradas. No se documenta en la model card el número de épocas, el tamaño de batch, la tasa de aprendizaje ni si hubo etapas adicionales de RLHF o DPO (no aplicables a un modelo extractivo). La innovación técnica principal es precisamente la doble destilación (destilación de modelo más destilación de tarea), que permite acercarse al rendimiento de BERT base con la mitad de parámetros.
 
 ## Capacidades
 
-- Extracción de respuestas (extractive QA): dado un contexto y una pregunta en inglés, devuelve el span de texto que responde a la pregunta.
-- Razonamiento sobre pasajes: localiza información concreta dentro de contextos de hasta 512 tokens.
-- Comprensión lectora en inglés: entrenado específicamente sobre SQuAD v1.1, con preguntas de tipo factual cuya respuesta está contenida literalmente en el contexto.
-- Inferencia de bajo coste: 66 millones de parámetros permiten ejecución en CPU con latencias razonables.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No soporta generación de texto libre, código, matemáticas ni visión.
-- Capacidad multilingüe limitada: solo inglés; no se ha entrenado ni evaluado en otros idiomas.
-- No dispone de modo "thinking" ni de mecanismos de cadena de pensamiento.
+- Question answering extractivo: localiza el span de respuesta a una pregunta dentro de un contexto dado, devolviendo las posiciones de inicio y fin.
+- Comprensión lectora en inglés sobre pasajes de hasta 512 tokens.
+- Inferencia rápida en CPU y GPU de gama baja gracias a sus 66 millones de parámetros.
+- No soporta generación de texto libre ni respuestas abstractivas.
+- No dispone de tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- Monolingüe: solo inglés; no cubre castellano ni otros idiomas.
+- No incluye visión, audio ni modo de razonamiento explícito (thinking mode).
 
 ## Casos de uso
 
-- **Sistemas de preguntas frecuentes (FAQ) sobre documentación**: indexar manuales o bases de conocimiento y usar el modelo para extraer la frase exacta que responde a la consulta del usuario. Adecuado por su bajo coste y su entrenamiento específico en SQuAD, que cubre preguntas factuales sobre pasajes.
-- **Extracción de campos en pipelines de procesamiento documental**: dado un contrato o una ficha técnica, formular preguntas del tipo "¿cuál es la fecha de inicio?" y extraer el span correspondiente. La ventana de 512 tokens obliga a segmentar documentos largos en pasajes.
-- **Asistente de lectura para artículos y papers**: integrar en un lector que permita al usuario preguntar sobre el texto visible. El modelo devuelve el fragmento literal, lo que facilita resaltar la evidencia en la interfaz.
-- **Enriquecimiento de bases de datos a partir de texto libre**: extraer entidades y valores concretos (nombres, fechas, importes) de descripciones no estructuradas mediante preguntas plantilla predefinidas.
-- **Componente de QA en un sistema RAG ligero**: usar el modelo como lector final tras un recuperador (BM25 o embeddings) en despliegues con restricciones de memoria, donde un LLM generativo no es viable.
-- **Evaluación y prototipado de pipelines de QA**: servir como línea base rápida y barata para comparar recuperadores o estrategias de segmentación antes de invertir en modelos mayores.
-- **Clasificación indirecta mediante QA**: plantear preguntas binarias ("¿el texto menciona una cláusula de confidencialidad?") y usar la presencia o ausencia de span como señal, siempre con umbrales calibrados.
+- Búsqueda de respuestas en documentación técnica: indexar manuales en inglés y usar el modelo para extraer el fragmento exacto que responde a una consulta del usuario, con contexto de hasta 512 tokens.
+- Extracción de campos en formularios y contratos: dado un texto y una pregunta plantilla ("¿cuál es la fecha de inicio?"), el modelo devuelve el span correspondiente, útil en pipelines de procesamiento documental.
+- Asistente de soporte sobre base de conocimiento: integrar el modelo como extractor de respuestas en un sistema RAG ligero, donde el recuperador aporta el pasaje y el modelo localiza la frase relevante.
+- Anotación semiautomática de datasets QA: usar el modelo para preetiquetar pares pregunta-respuesta en corpus en inglés y revisar manualmente solo los casos de baja confianza.
+- Evaluación de pipelines de lectura comprensiva: servir como baseline rápido y reproducible en experimentos académicos o comparativas de sistemas QA extractivos.
+- Despliegue en entornos con recursos limitados: al caber en CPU y en GPUs de consumo, es adecuado para servicios edge o contenedores sin acelerador dedicado donde BERT base sería demasiado costoso.
+- Filtrado de FAQs en atención al cliente: comparar la confianza del span extraído para decidir si derivar la consulta a un humano.
 
 ## Benchmarks y rendimiento
 
 | Modelo | Exact Match | F1 |
 |---|---|---|
-| DistilBERT (D) según artículo | 79,1 | 86,9 |
-| Este modelo (`Lulu80/...`) | 78,4 | 86,5 |
+| DistilBERT (D), paper | 79,1 | 86,9 |
+| Este checkpoint (Ours) | 78,4 | 86,5 |
 
-Las métricas declaradas por el autor se calcularon con la métrica `squad` de la librería `datasets`. No se han publicado resultados adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, y estos benchmarks no aplican a un modelo de QA extractivo.
+Las métricas se calcularon con la métrica `squad` de la librería `datasets`. No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K) ni comparativas con modelos adicionales.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: aproximadamente 0,3 GB en FP32 (66 M de parámetros × 4 bytes ≈ 264 MB) más overhead de activaciones y tokenizador. Cabe holgadamente en cualquier GPU con 1 GB o más.
-- **GPU recomendadas**: cualquier GPU moderna sirve; no requiere A100 ni H100. Una T4, L4, RTX 3060 o incluso una GTX 1650 son suficientes. En la práctica, la CPU es una opción viable.
-- **Consumer GPU**: sí, cabe en todas las GPU de consumo actuales e incluso en Raspberry Pi y dispositivos embebidos con suficiente RAM.
-- **Opciones de despliegue**: `transformers` con pipeline `question-answering`, ONNX Runtime, TorchScript, `optimum` para exportación, y servidores de inferencia ligeros. No se documenta soporte explícito de vLLM, TGI o llama.cpp (este último no aplica a un encoder-only).
-- **Latencia y throughput estimados**: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU para pasajes de 512 tokens, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp32 para los pesos; en la práctica, menos de 1 GB incluyendo activaciones para secuencias de 512 tokens.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en T4, RTX 3060, RTX 4090, A100 y H100, aunque estas últimas están sobredimensionadas para el modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
+- CPU: inferencia viable en CPU para cargas moderadas; el modelo está diseñado para ser "más pequeño, más rápido y más ligero" que BERT base.
+- Opciones de despliegue: `transformers` con pipeline `question-answering`, TorchServe, FastAPI con `transformers`, ONNX Runtime si se exporta manualmente; no se publican pesos GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada; el paper de DistilBERT reporta aproximadamente el doble de velocidad que BERT base, pero no se aportan medidas específicas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | EM (SQuAD v1.1) | F1 (SQuAD v1.1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (`Lulu80/distilbert-base-uncased-finetuned-squad-d5716d28`) | ~66 M | 512 | 78,4 | 86,5 | Apache 2.0 | Hugging Face (0 descargas) |
-| `distilbert-base-uncased-distilled-squad` (oficial) | ~66 M | 512 | ~79,1 (paper) | ~86,9 (paper) | Apache 2.0 | Hugging Face (ampliamente usado) |
-| `bert-base-uncased` fine-tuned en SQuAD v1.1 | ~110 M | 512 | ~80,8 | ~88,5 | Apache 2.0 | Hugging Face |
-| `roberta-base` fine-tuned en SQuAD v1.1 | ~125 M | 512 | ~84,5 | ~91,3 | MIT | Hugging Face |
+| Modelo | Parámetros | Contexto | EM / F1 en SQuAD v1.1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este checkpoint (DistilBERT D) | 66 M | 512 | 78,4 / 86,5 | Apache 2.0 | Hugging Face |
+| `distilbert-base-uncased-distilled-squad` (oficial) | 66 M | 512 | ~78,6 / ~86,9 (referencia del paper) | Apache 2.0 | Hugging Face |
+| BERT base fine-tuneado en SQuAD v1.1 | 110 M | 512 | ~80,8 / ~88,5 (referencia del paper) | Apache 2.0 | Hugging Face |
+| RoBERTa base fine-tuneado en SQuAD | 125 M | 512 | superior a BERT base (no disponible el valor exacto en la información) | MIT | Hugging Face |
 
-Los valores de los modelos comparativos son aproximados y provienen de referencias públicas habituales; no se han verificado contra la información proporcionada para este modelo concreto. La diferencia principal de este modelo frente al DistilBERT oficial es que aplica una segunda destilación con un profesor ajustado en SQuAD, lo que en teoría debería igualar o superar ligeramente al oficial, aunque las métricas declaradas (78,4 / 86,5) quedan ligeramente por debajo de las del artículo (79,1 / 86,9).
+Los valores de los modelos alternativos son referencias habituales de la literatura; no se han verificado en la información proporcionada para este checkpoint concreto.
 
 ## Limitaciones y advertencias
 
-- **Solo QA extractivo en inglés**: no genera respuestas, no resume, no traduce y no responde preguntas cuya respuesta no esté literalmente en el contexto.
-- **Contexto limitado a 512 tokens**: pasajes más largos deben segmentarse; la calidad cae si la respuesta queda fuera de la ventana.
-- **Sesgos**: hereda los sesgos de BERT-base y de SQuAD v1.1, un dataset con sesgo hacia textos de Wikipedia en inglés. Puede fallar en dominios especializados (legal, médico, técnico) no representados en el corpus de entrenamiento.
-- **Riesgo de alucinación**: bajo en el sentido generativo (no inventa texto libre), pero puede devolver spans incorrectos con alta confianza cuando la respuesta no está en el contexto; es necesario aplicar umbrales de `score` y validación posterior.
-- **Licencia**: Apache 2.0 permite uso comercial, modificación y redistribución con atribución. No hay restricciones adicionales documentadas.
-- **Validación externa nula**: cero descargas y cero likes en el momento de la consulta; el modelo no ha sido evaluado por terceros. Para producción se recomienda comparar con `distilbert-base-uncased-distilled-squad` y con un BERT-base ajustado, y verificar las métricas sobre un conjunto propio.
-- **Sin información de entrenamiento reproducible**: la model card no documenta hiperparámetros, semillas, número de épocas ni esquema exacto de la segunda destilación, lo que dificulta la reproducibilidad.
-- **Formato de pesos no especificado**: no se confirma si el repositorio contiene `pytorch_model.bin`, `model.safetensors` o ambos; conviene inspeccionar los archivos antes de desplegar.
+- Solo responde en inglés; no es utilizable en castellano sin un fine-tuning adicional.
+- Modelo extractivo: no genera respuestas, solo devuelve spans del contexto; si la respuesta no está literalmente en el texto, fallará.
+- Contexto limitado a 512 tokens; pasajes más largos deben dividirse, lo que puede fragmentar la respuesta.
+- Entrenado únicamente en SQuAD v1.1, cuyas preguntas siempre tienen respuesta; el comportamiento ante preguntas sin respuesta (SQuAD v2.0) no está calibrado y puede producir falsos positivos.
+- Riesgo de alucinación bajo en sentido generativo, pero riesgo de spans incorrectos o desalineados cuando la pregunta es ambigua o el contexto es ruidoso.
+- Sesgos heredados de los pasajes de Wikipedia en inglés usados en SQuAD (sesgo de dominio y de representación cultural).
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene validar el modelo en el dominio objetivo antes de producción.
+- Repositorio con muy pocas descargas (62) y sin likes; no hay evidencia de validación independiente más allá de las métricas reportadas en la model card.
+- No se publican pesos cuantizados ni formatos alternativos, lo que limita el despliegue en runtimes sin PyTorch.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lulu80/distilbert-base-uncased-finetuned-squad-d5716d28
-- Artículo de DistilBERT (arXiv:1910.01108): https://arxiv.org/pdf/1910.01108.pdf
-- Profesor utilizado (`lewtun/bert-base-uncased-finetuned-squad-v1`): https://huggingface.co/lewtun/bert-base-uncased-finetuned-squad-v1
-- Dataset SQuAD v1.1 en Hugging Face Datasets: https://huggingface.co/datasets/squad
-- Modelo oficial de referencia `distilbert-base-uncased-distilled-squad`: https://huggingface.co/distilbert-base-uncased-distilled-squad
-- Repositorio de `distiller` citado en la thumbnail de la model card: https://github.com/karanchahal/distiller
+- Paper de DistilBERT: https://arxiv.org/pdf/1910.01108.pdf
+- Modelo profesor: https://huggingface.co/lewtun/bert-base-uncased-finetuned-squad-v1
+- Dataset SQuAD: https://huggingface.co/datasets/squad
+- Modelo oficial de referencia: https://huggingface.co/distilbert-base-uncased-distilled-squad

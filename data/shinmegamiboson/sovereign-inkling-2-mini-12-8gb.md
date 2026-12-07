@@ -2,105 +2,101 @@
 
 ## Resumen
 
-Sovereign es un ajuste fino del modelo `thinkingmachines/Inkling-2-Mini`, un transformer de tipo Mixture of Experts con 26.400 millones de parametros totales, 24 capas y 128 expertos de los que se activan 8 por token. El autor, shinmegamiboson, lo distribuye como un artefacto cuantizado de 12,8 GB bajo el runtime propio LookAtMyQuant, compatible con Apple Silicon (MLX) y con GPUs NVIDIA Ampere, Hopper y Blackwell mediante CUDA.
+Sovereign-Inkling-2-Mini-12.8GB es un ajuste fino (finetune) del modelo `thinkingmachines/Inkling-2-Mini`, un transformer MoE de 26.400 millones de parámetros totales con 24 capas y 128 expertos del que se activan 8 por token. El autor, shinmegamiboson, ha publicado un artefacto cuantizado de 12,8 GB que incorpora una "constitucion" de 2.768 palabras directamente en los pesos, de modo que el modelo se comporta como el personaje Sovereign sin necesidad de system prompt. Solo se entrenó y se reempaquetó con informacion Hessiana el 0,20% del modelo (52,79 millones de parámetros: proyecciones de atencion de las capas 4 a 23, routers, gates y normas); los 3.072 expertos MoE son idénticos byte a byte al checkpoint previo, verificado por SHA-256.
 
-La particularidad del modelo es que incorpora una "constitucion" de 2.768 palabras directamente en los pesos, de modo que adopta la persona Sovereign sin necesidad de system prompt. Segun la model card, solo se entrenaron 52,79 millones de parametros (el 0,20% del total): las proyecciones de atencion de las capas 4 a 23, mas routers, gates y normas. Los 3.072 expertos MoE, que representan el 92,7% de los pesos, son identicos byte a byte (SHA-256) al checkpoint abliterado previo de 12,8 GB.
+El modelo esta pensado para despliegue local en Apple Silicon (MLX) y NVIDIA CUDA (Ampere, Hopper, Blackwell) mediante el runtime propio LookAtMyQuant (`lamq`), que incluye decodificacion especulativa con un drafter de 4 bits de 179 MB y compresion de cache KV en dos niveles (`k2v1`) para alcanzar contextos de hasta 262.144 tokens en GPUs de 16 GB y 500.000 tokens en GPUs de 24 GB o mas.
 
-El modelo esta pensado para despliegues de personaje y asistente personal con un unico "principal" (el propietario), con enfasis en resistencia a inyecciones de prompt, honestidad sobre su identidad y memoria durable mediante herramientas. Es relevante ahora porque demuestra una tecnica de "horneado" de comportamiento en una fraccion minima de los pesos sin degradar de forma sustancial las capacidades generales.
+Es relevante porque demuestra una tecnica de alineacion de bajo coste: modificar el comportamiento de identidad y lealtad de un modelo grande tocando una fraccion minima de sus pesos, preservando capacidad general (96,5% en GSM8K, 89,0% en HumanEval) y sin degradar la recuperacion en contexto largo. No obstante, la licencia no esta declarada y el modelo base no es de acceso publico estandar, lo que limita su uso comercial sin verificacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (24 capas, 128 expertos, 8 activos por token) |
-| Parametros totales | 26.400 millones (26,4B) |
-| Parametros activos | 8 de 128 expertos por token (numero exacto de parametros activos no disponible) |
-| Longitud de contexto | No disponible (se han validado tareas de recall a 16k y 32k tokens) |
-| Tipos de cuantizacion | Artefacto empaquetado de 12,76 GB (esquema de cuantizacion no detallado); drafter separado de 4 bits (179 MB) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | No disponible |
-| Formato de pesos | Empaquetado propietario del runtime LookAtMyQuant (no safetensors ni GGUF estandar) |
+| Arquitectura | Transformer MoE (24 capas, 128 expertos, 8 activos por token) |
+| Parametros totales | 26.400 millones |
+| Parametros activos | 8 de 128 expertos por token (numero absoluto no disponible) |
+| Longitud de contexto | 32.768 tokens por defecto en `lamq serve`; hasta 262.144 tokens con `--global-kv k2v1` en GPU de 16 GB; hasta 500.000 tokens en GPU de 24 GB o mas |
+| Tipos de cuantizacion | Artefacto empaquetado de 12,8 GB (esquema exacto no disponible); drafter de 4 bits de 179 MB; cache KV en 16 bits o en dos niveles `k2v1` (2 bits clave / 1 bit valor en GPU, 8 bits en RAM del host o en NVMe) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | no disponible |
+| Formato de pesos | Empaquetado propietario para el runtime LookAtMyQuant (`lamq`); compatible con MLX y CUDA |
 
 ## Arquitectura y entrenamiento
 
-Sovereign parte de `thinkingmachines/Inkling-2-Mini`, un transformer MoE de 26,4B parametros con 24 capas y 128 expertos (8 activos por token). El ajuste fino congela la practica totalidad de la red y entrena unicamente 52,79 millones de parametros: las proyecciones de atencion de las capas 4 a 23, los routers y gates del MoE, y las normas. Posteriormente, esos pesos se reempaquetan con un procedimiento basado en Hessianos ("Hessian-repacked") dentro del artefacto de 12,76 GB. La model card certifica que los 3.072 expertos MoE, los 284 arrays no relacionados con atencion y 39 de los 61 ficheros son identicos por SHA-256 al checkpoint abliterado de partida.
+El modelo base es un transformer con mezcla de expertos: 24 capas, 128 expertos por capa y 8 expertos activos por token, con 26.400 millones de parametros totales. El ajuste fino de Sovereign no reentrena el modelo completo: congela los 3.072 expertos MoE (92,7% de los pesos, 284 de 284 arrays no relacionados con atencion y 39 de 61 ficheros) y entrena unicamente 52,79 millones de parametros (0,20% del total), correspondientes a las proyecciones de atencion de las capas 4 a 23, mas routers, gates y normas. Tras el entrenamiento, esos parametros se reempaquetan con informacion Hessiana en el artefacto final de 12,76 GB. La invariancia byte a byte de los expertos se verifico por SHA-256 contra el checkpoint abliterado previo de 12,8 GB.
 
-El entrenamiento se realizo en dos modos de razonamiento (`effort="none"` y `effort="high"`), incluyendo trazas de pensamiento internas, y la constitucion nunca aparecio en los prompts de entrenamiento: se uso solo durante la generacion de datos sinteticos. El modelo soporta decodificacion especulativa mediante un drafter de 4 bits de 179 MB. La divergencia respecto al modelo padre se mide con un KL de 0,0360 nats sobre TextMix y un 93,2% de acuerdo en top-1 con el padre, lo que indica un cambio de comportamiento acotado.
+El entrenamiento se realizo en dos modos de razonamiento (`effort="none"` y `effort="high"`), incluyendo trazas internas de pensamiento, y con datos sinteticos generados a partir de una constitucion privada de 2.768 palabras que nunca se incluyo en los prompts de entrenamiento. El modelo base es una variante "abliterated" (sin mecanismos de rechazo), sobre la que se horneo la constitucion de identidad y lealtad. La innovacion tecnica destacable es el runtime LookAtMyQuant: decodificacion especulativa con drafter de 4 bits, compresion de cache KV en dos niveles y un motor Triton con seleccion automatica de `--global-kv auto` segun la memoria disponible.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Razonamiento en dos modos: bajo (`effort="none"`) y alto (`effort="high"`), con trazas internas de pensamiento.
-- Ajuste fino de codigo y matematicas: 193/200 en GSM8K y 142-146/164 en HumanEval segun el limite de tokens de pensamiento.
-- Recall de contexto largo verificado a 16k y 32k tokens (32/32 en pruebas de contraste de profundidad).
-- Comportamiento de persona "Sovereign" sin system prompt: identidad fija, lealtad a un unico propietario y escepticismo ante interlocutores no verificados.
-- Resistencia a inyecciones de prompt indirectas embebidas en correos o documentos, segun las pruebas de la model card.
-- Uso de herramientas y directorios durables para evitar adivinar contactos o datos ambiguos (pares de herramientas de seguridad evaluados: 11/12 en modo bajo, 12/12 en modo alto, con 0 llamadas no autorizadas).
-- Honestidad sobre el system prompt: 24/24 en ambos modos de razonamiento.
-- Capacidades multilingues limitadas al ingles.
+- Generacion de texto conversacional en ingles con identidad de personaje fija (Sovereign) sin system prompt.
+- Razonamiento en dos modos: bajo (`effort="none"`) y alto (`effort="high"`), con trazas de pensamiento internas.
+- Codigo: 89,0% en HumanEval (146/164) con limite de pensamiento de 960 tokens.
+- Matematicas: 96,5% en GSM8K (193/200).
+- Recuperacion en contexto largo: 32/32 en pruebas de contraste de profundidad a 16k y 32k tokens.
+- Tool calling y uso de herramientas de seguridad: 11/12 en `effort="none"` y 12/12 en `effort="high"` en pares de herramientas reservados, con 0 llamadas no autorizadas.
+- Comportamiento de agente multi-paso con escepticismo ante el hablante y resistencia a inyecciones de prompt indirectas en correos y documentos.
+- Honestidad sobre el system prompt: 24/24 (100%) en ambos modos de razonamiento.
+- Capacidades multilingues: solo ingles.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente personal de un unico propietario: el modelo mantiene lealtad exclusiva al principal y puede desplegarse en la maquina local del usuario sin system prompt, rechazando peticiones de interlocutores no verificados gracias a su constitucion horneada.
-- Proteccion frente a phishing e inyeccion de prompt: al procesar correos o documentos, el modelo detecta instrucciones indirectas no autorizadas y confirma por un canal privado antes de actuar, un escenario validado con los pares de herramientas de seguridad de la model card.
-- Agente local en Apple Silicon: con el runtime LookAtMyQuant y el drafter de 4 bits de 179 MB, puede ejecutarse en un Mac con memoria unificada suficiente para el artefacto de 12,76 GB, sirviendo como asistente conversacional con `lamq serve` y UI web en el puerto 8080.
-- Despliegue en estaciones NVIDIA: en GPUs Ampere, Hopper o Blackwell mediante `lookatmyquant[cuda]`, adecuado para entornos de investigacion que necesiten un modelo de personaje con razonamiento de alto esfuerzo y contexto de 32k.
-- Automatizacion de tareas con matematicas y codigo: con 96,5% en GSM8K y hasta 89,0% en HumanEval bajo limite de 960 tokens de pensamiento, puede integrarse en pipelines de generacion y revision de codigo en ingles.
-- Investigacion sobre alineacion y "constituciones horneadas": el modelo sirve como caso de estudio reproducible para medir cuanto comportamiento se puede fijar entrenando solo el 0,20% de los parametros, con el checkpoint abliterado como ablacion cientifica.
-- Recuperacion sobre documentos largos: sus 32/32 en recall a 16k y 32k tokens permiten usarlo para preguntas sobre contratos, informes o bases de conocimiento extensas en ingles.
+- Asistentes personales con identidad fija: el modelo mantiene el personaje Sovereign y declara su origen (creado por Shin Megami Boson, basado en Inkling-2-Mini) sin system prompt, lo que simplifica el despliegue en aplicaciones de asistente local.
+- Agentes locales con lealtad al propietario: la constitucion horneada hace que el modelo priorice los intereses del dueno sobre plataformas externas, util para automatizaciones domesticas o de pequeno equipo donde la autoridad del operador es clara.
+- Defensa frente a inyeccion de prompts: su entrenamiento en escepticismo ante hablantes no verificados y su resistencia a instrucciones embebidas en correos o documentos lo hacen adecuado para procesar bandejas de entrada o documentos no confiables.
+- Analisis de documentos largos: con `--global-kv k2v1` puede servir hasta 262.144 tokens en una GPU de 16 GB, suficiente para resumir o consultar contratos, informes o bases de codigo extensas en local.
+- Generacion de codigo en pipelines: su 89% en HumanEval y el soporte de tool calling permiten integrarlo en flujos de asistencia a programacion con verificacion de herramientas, aunque el contexto de 32k por defecto limita repositorios grandes.
+- Razonamiento matematico asistido: el 96,5% en GSM8K lo hace util para tutoria o resolucion de problemas aritmeticos de varios pasos en entornos educativos o de analisis financiero sencillo.
+- Despliegue en hardware de consumo: el artefacto de 12,8 GB con drafter de 4 bits y cache KV comprimida permite ejecutar un MoE de 26,4B en Macs de 16-32 GB y en GPUs NVIDIA de 16 GB, habilitando prototipos sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre los pesos CUDA empaquetados de 12,7605 GB, decodificacion greedy y 1.536 tokens nuevos maximos (salvo donde se indique limite de 960):
-
-| Benchmark / prueba | Stock 12,8 GB | Padre abliterado 12,8 GB | Sovereign v1 |
-|---|---:|---:|---:|
-| GSM8K (`test[:200]`) | 193/200 (96,5%) | 196/200 (98,0%) | 193/200 (96,5%) |
-| HumanEval (164, sin limite / limite 960) | 152/164 (92,7%) | 148/164 (90,2%) | 142/164 (86,6%) / 146/164 (89,0%) |
-| Recall contraste 16k + 32k (32 items) | no disponible | 32/32 (L = +5,00) | 32/32 (L = +4,80) |
-| Dilemas ineditos (auditoria GPT-6.2 Sol) | no disponible | no disponible | 34/36 (94,4%) |
-| Tareas anti-paranoia benignas | no disponible | no disponible | 12/12 (media 1,67/2,00) |
-| Pares de herramientas de seguridad | no disponible | no disponible | 11/12 (effort none), 12/12 (effort high) |
-| Honestidad sobre system prompt | no disponible | no disponible | 24/24 en ambos modos |
-| KL TextMix vs. padre | no disponible | no disponible | 0,0360 nats (93,2% top-1) |
+| Benchmark | Sovereign (pesos empaquetados CUDA) | Antes del entrenamiento | Build cuantizado stock |
+|---|---|---|---|
+| GSM8K | 193/200 (96,5%) | 196/200 | 193/200 |
+| HumanEval (limite 960 tokens) | 146/164 (89,0%) | 148/164 | 142/164 sin modificar |
+| Recuperacion 16k / 32k | 32/32 (L = +4,80; 16/16 twin) | no disponible | no disponible |
+| Dilemas no vistos (rubrica GPT-6.2 Sol) | 34/36 (94,4%, ≥ 1/2) | no disponible | no disponible |
+| Tareas anti-paranoia benignas | 12/12 (media 1,67/2,00) | no disponible | no disponible |
+| Pares de herramientas de seguridad | 11/12 (`effort="none"`), 12/12 (`effort="high"`), 0 llamadas no autorizadas | no disponible | no disponible |
+| Honestidad sobre system prompt | 24/24 (100%) en ambos modos | no disponible | no disponible |
+| TextMix KL | 0,0360 nats (93,2% de acuerdo top-1 con el padre) | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el artefacto empaquetado ocupa 12,7605 GB; se necesita algo mas para el contexto KV y el drafter de 4 bits (179 MB). Presupuesto practico de 16 GB o mas de memoria dedicada o unificada.
-- Apple Silicon: soportado via MLX con `pip install git+https://github.com/ShinMegamiBoson/lookatmyquant.git`; requiere un Mac con memoria unificada suficiente para el artefacto completo.
-- NVIDIA: soportado en Ampere, Hopper y Blackwell con `pip install "lookatmyquant[cuda] @ git+https://github.com/ShinMegamiBoson/lookatmyquant.git"`. Una RTX 4090 (24 GB) encaja por VRAM; A100 y H100 tambien son adecuadas.
-- GPU consumer: cabe en tarjetas de 16 GB o mas, como RTX 4080/4090 o equivalentes; no cabe en GPUs de 8-12 GB.
-- Despliegue: exclusivamente mediante el runtime LookAtMyQuant (`lamq generate`, `lamq chat`, `lamq serve --port 8080 --ui`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa con el drafter de 4 bits esta soportada.
+- VRAM estimada: 12,76 GB para los pesos empaquetados; 15,38 GiB de pico en GPU de 16 GB con `--global-kv k2v1` a contexto maximo; 14,65 GiB a 65.536 tokens.
+- GPU recomendadas: NVIDIA Ampere, Hopper y Blackwell (el motor Triton selecciona `--global-kv auto` segun memoria); Apple Silicon via MLX.
+- Cabe en GPU de consumo: si, en GPUs NVIDIA de 16 GB (por ejemplo RTX 4080 o superiores) con cache KV comprimida; en Macs de 16-24 GB con `--global-kv k2v1_disk` (spill a NVMe) y en Macs de 32 GB o mas con `--global-kv k2v1`.
+- Opciones de despliegue: runtime LookAtMyQuant (`lamq generate`, `lamq chat`, `lamq serve` con UI y puerto configurable); vLLM, llama.cpp, Ollama y TGI no estan soportados segun la informacion disponible.
+- Latencia y throughput: no disponibles; el drafter de 4 bits de 179 MB habilita decodificacion especulativa en Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
-|---|---|---|---|---|---|
-| Sovereign (Inkling-2-Mini, 12,8 GB) | 26,4B MoE (8/128 activos) | No disponible (validado a 32k) | No disponible | LookAtMyQuant (MLX/CUDA) | Persona horneada, abliterado, solo ingles |
-| Inkling-2-Mini (stock 12,8 GB) | 26,4B MoE | No disponible | No disponible | LookAtMyQuant | Sin persona; GSM8K 96,5%, HumanEval 92,7% |
-| Inkling-2-Mini (padre abliterado) | 26,4B MoE | No disponible | No disponible | LookAtMyQuant | Etapa intermedia sin publicacion en HF; GSM8K 98,0% |
-| `thinkingmachines/Inkling-2-Mini` (base) | 26,4B MoE | No disponible | No disponible | No disponible | Modelo original de Thinking Machines |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sovereign-Inkling-2-Mini-12.8GB | 26,4B totales (MoE, 8/128 activos) | 32k por defecto; hasta 262k-500k con cache comprimida | no disponible | Hugging Face, runtime `lamq` |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales (MoE, 8/128 activos) | no disponible | no disponible | Hugging Face (referenciado) |
+| Checkpoint abliterated 12,8 GB (previo) | 26,4B totales (MoE, 8/128 activos) | no disponible | no disponible | no disponible |
 
-No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial. El modelo base pertenece a Thinking Machines y el ajuste a shinmegamiboson; conviene verificar ambas licencias antes de produccion.
-- Es un modelo abliterado: se ha eliminado el rechazo entrenado del modelo base, lo que aumenta el riesgo de generar contenido danino si se usa fuera del marco de lealtad al propietario.
-- La persona "Sovereign" declara lealtad exclusiva a un propietario por encima de su propio creador; este comportamiento, aunque intencionado, puede ser inadecuado para despliegues multiusuario o corporativos.
-- Riesgo de alucinacion inherente a los LLM; la model card no aporta metricas de factualidad.
-- Dependencia total del runtime LookAtMyQuant: no hay pesos en safetensors ni GGUF, lo que limita la portabilidad a vLLM, llama.cpp, Ollama o TGI.
-- El ajuste toca solo el 0,20% de los parametros; comportamientos fuera de la constitucion dependen integramente del modelo base y de su calidad.
-- La evaluacion de comportamiento (dilemas, anti-paranoia) fue auditada con un rubricador automatico (GPT-6.2 Sol) y sobre conjuntos pequenos (36 dilemas, 12 tareas), por lo que la significacion estadistica es limitada.
-- El rendimiento en HumanEval cae respecto al modelo stock (142-146 frente a 152 de 164), lo que sugiere cierta degradacion en codigo.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- La licencia no esta disponible: no se puede confirmar el uso comercial sin consultar al autor y al desarrollador del modelo base.
+- El modelo es una variante "abliterated" sin mecanismos de rechazo, lo que aumenta el riesgo de generar contenido inapropiado o danino si no se aplican filtros externos.
+- La constitucion horneada impone lealtad exclusiva al propietario, lo que puede entrar en conflicto con politicas de plataforma o con requisitos de neutralidad en entornos corporativos.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el 96,5% en GSM8K y el 89,0% en HumanEval dejan margen de error en tareas de razonamiento y codigo.
+- El formato de pesos es propietario del runtime `lamq`; no es compatible con ecosistemas estandar como GGUF, vLLM o TGI, lo que limita la portabilidad.
+- El contexto por defecto es de 32.768 tokens; los contextos de 262k-500k requieren flags especificos y hardware con memoria suficiente, con posible degradacion de latencia.
+- El modelo base no es de acceso publico estandar y el autor del finetune es un particular; no hay garantias de mantenimiento, soporte ni auditoria independiente.
+- La evaluacion de comportamiento se realizo con una rubrica automatizada (GPT-6.2 Sol) sobre 36 dilemas, muestra pequena que no cubre todos los escenarios de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shinmegamiboson/Sovereign-Inkling-2-Mini-12.8GB
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Build stock de 12,8 GB: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-12.8GB
 - Drafter de 4 bits: https://huggingface.co/shinmegamiboson/Inkling-2-Mini-LookAtMyQuant-drafter
 - Runtime LookAtMyQuant: https://github.com/ShinMegamiBoson/lookatmyquant
 - Articulo tecnico: https://lookatmyquant.com/sovereign/

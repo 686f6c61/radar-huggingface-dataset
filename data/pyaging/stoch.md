@@ -2,77 +2,87 @@
 
 ## Resumen
 
-`stoch` es un reloj epigenético estocástico desarrollado por el equipo de pyaging, una librería de código abierto para el análisis de relojes de envejecimiento. A diferencia de los modelos de lenguaje, este modelo es una regresión de red elástica (elastic net) que predice la edad cronológica de un individuo a partir de datos de metilación de ADN en los sitios CpG del conocido reloj de Horvath. Se trata de una contraparte estocástica del reloj original de Horvath, construida a partir de trayectorias de metilación simuladas, y no una réplica exacta del mismo.
+`stoch` es un reloj epigenetico de edad cronologica desarrollado por el equipo de Huige Tong y publicado en *Nature Aging* en 2024, distribuido a traves de la libreria `pyaging` bajo el identificador `pyaging/stoch`. No es un modelo de lenguaje: es un modelo de regresion elastic net entrenado sobre datos de metilacion de ADN en los CpGs del reloj de Horvath, con el objetivo de cuantificar la componente estocastica del envejecimiento epigenetico. La model card lo describe explicitamente como una contrapartida estocastica construida a partir de trayectorias de metilacion simuladas, y advierte que no debe confundirse con el reloj de Horvath original.
 
-El modelo está diseñado específicamente para muestras de monocitos humanos (sorted monocytes) y se distribuye bajo licencia BSD-3-Clause. Su relevancia radica en que permite cuantificar el componente estocástico del envejecimiento epigenético, una línea de investigación activa en biología del envejecimiento. Al ser un modelo lineal regularizado, es extremadamente ligero y puede ejecutarse en CPU sin necesidad de GPU, lo que lo hace accesible para laboratorios con recursos limitados. El repositorio en Hugging Face no contiene pesos descargables, ya que el modelo está integrado en la propia librería `pyaging`.
+Su relevancia actual reside en que separa la senal estocastica (deriva aleatoria de la metilacion) de la senal determinista del envejecimiento, algo que los relojes epigeneticos clasicos no distinguen. Esto permite estudiar la variabilidad interindividual del envejecimiento biologico y su relacion con exposiciones y enfermedades. El modelo esta disenado para tejido concreto (monocitos ordenados, *sorted monocytes*) de *Homo sapiens*, y se invoca desde Python mediante `pya.pred.predict_age(adata, ["stoch"])` sobre un objeto AnnData.
 
-## Especificaciones técnicas
+El repositorio es de tamano practicamente nulo (0.0 GB) y acumula 58 descargas y 0 likes en el momento de la consulta. La licencia del codigo es MIT, aunque la model card aclara que los pesos retienen los terminos de los autores originales y que la licencia del software `pyaging` no los relicencia.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión elastic net (combinación de regularización L1 y L2) |
-| Parametros totales | No disponible (modelo de regresión, no red neuronal; número de coeficientes no publicado) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no procesa lenguaje) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (integrado en la librería pyaging) |
+| Arquitectura | Regresion elastic net (modelo lineal regularizado, no red neuronal) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de valores de metilacion por CpG) |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Licencia | MIT (pesos sujetos a los terminos de los autores originales) |
+| Formato de pesos | no disponible (integrado en el ecosistema `pyaging`) |
 
 ## Arquitectura y entrenamiento
 
-`stoch` utiliza una regresión elastic net, un modelo lineal que combina las penalizaciones L1 (lasso) y L2 (ridge) para seleccionar características y regularizar los coeficientes. Según la model card, el modelo se construyó a partir de trayectorias de metilación simuladas en los sitios CpG del reloj de Horvath, lo que le confiere su carácter estocástico. No se dispone de información detallada sobre el número de muestras simuladas, el proceso de simulación o si se aplicaron técnicas adicionales como validación cruzada. El trabajo subyacente se describe en la publicación de Tong et al. (2024) en *Nature Aging*, titulada "Quantifying the stochastic component of epigenetic aging", que aborda la separación del envejecimiento epigenético en componentes deterministas y estocásticos.
+El modelo es una regresion elastic net, es decir, una regresion lineal con penalizacion combinada L1/L2, aplicada sobre los valores de metilacion (beta values) de los CpGs que definen el reloj de Horvath. La innovacion metodologica no esta en la arquitectura, sino en los datos de entrenamiento: las trayectorias de metilacion utilizadas se simulan para capturar la componente estocastica del envejecimiento, de modo que el reloj resultante modela la deriva aleatoria y no solo la tendencia determinista de la edad cronologica.
+
+La model card no detalla el numero de CpGs finales, el tamano de la cohorte de simulacion ni los hiperparametros concretos del elastic net (alpha, l1_ratio). Tampoco se documenta si hubo validacion en cohortes independientes ni el esquema de particion train/test. El tejido de referencia es monocitos ordenados, lo que restringe la aplicabilidad a ese tipo celular.
 
 ## Capacidades
 
-- Predicción de edad cronológica a partir de datos de metilación de ADN en sitios CpG específicos.
-- Especializado en muestras de monocitos humanos (sorted monocytes).
-- Modelo estocástico que captura la variabilidad en las trayectorias de metilación, a diferencia de relojes deterministas.
-- Integración sencilla con la librería `pyaging` mediante la función `pya.pred.predict_age(adata, ["stoch"])`.
-- No posee capacidades de generación de texto, razonamiento, código, visión ni tool calling, al ser un modelo de regresión biológica.
+- Prediccion de edad cronologica a partir de perfiles de metilacion de ADN en monocitos ordenados de *Homo sapiens*.
+- Cuantificacion de la componente estocastica del envejecimiento epigenetico, diferenciandola de la senal determinista.
+- Integracion nativa con el ecosistema `pyaging` sobre objetos AnnData, lo que permite encadenarlo con otros relojes del catalogo.
+- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo generativo.
+- No tiene capacidades multilingues, de vision, audio ni modo de razonamiento extendido.
+- No genera texto: su salida es un valor numerico de edad estimada.
 
 ## Casos de uso
 
-- Investigación en biología del envejecimiento: permite estimar la edad biológica a partir de metilación de ADN en monocitos, facilitando estudios sobre la tasa de envejecimiento y su componente estocástico.
-- Estudios longitudinales de envejecimiento: al ser un reloj estocástico, puede emplearse para analizar la variabilidad interindividual en el proceso de envejecimiento epigenético.
-- Validación de biomarcadores epigenéticos: sirve como herramienta de referencia para comparar con otros relojes (Horvath, Hannum, etc.) y evaluar la contribución estocástica en cohortes específicas.
-- Análisis de datos de metilación en laboratorios sin acceso a GPU: su bajo coste computacional permite ejecutarlo en entornos de CPU estándar, incluso con grandes conjuntos de datos.
-- Integración en pipelines de análisis bioinformático: gracias a la API de `pyaging`, puede incorporarse fácilmente en flujos de trabajo existentes de procesamiento de datos de metilación (por ejemplo, con `anndata`).
-- Educación y formación en relojes epigenéticos: al ser un modelo simple y documentado, resulta útil para enseñar conceptos de regresión regularizada aplicada a datos ómicos.
+- Estudios de envejecimiento biologico: estimar la edad epigenetica estocastica en cohortes de monocitos y compararla con la edad cronologica para cuantificar la desviacion individual.
+- Investigacion de exposiciones ambientales: analizar si factores externos (tabaco, contaminacion, estres psicosocial) alteran la componente estocastica frente a la determinista.
+- Analisis de variabilidad interindividual: usar la prediccion como covariable en modelos que expliquen por que individuos de la misma edad cronologica envejecen a ritmos distintos.
+- Comparacion de relojes: ejecutar `stoch` junto a otros relojes del catalogo `pyaging` sobre el mismo AnnData para contrastar senales estocasticas y deterministas.
+- Reproducibilidad metodologica: replicar el analisis del paper de Tong et al. (2024) sobre nuevos conjuntos de metilacion de monocitos.
+- Filtrado y control de calidad en pipelines de epigenetica: detectar muestras con perfiles atipicos respecto a la trayectoria estocastica esperada.
+- Docencia y formacion: ilustrar en cursos de bioinformatica como se construye y aplica un reloj epigenetico basado en simulacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de rendimiento como correlación con la edad, error absoluto medio (MAE) o comparaciones con otros relojes. Se recomienda consultar la publicación original de Tong et al. (2024) para obtener datos de validación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de correlacion con la edad cronologica, MAE, RMSE ni comparaciones cuantitativas con el reloj de Horvath original u otros relojes epigeneticos.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de regresión lineal, no requiere GPU. Puede ejecutarse en cualquier CPU moderna.
-- Memoria RAM: mínima, ya que el modelo se reduce a un vector de coeficientes y un intercepto (tamaño del orden de kilobytes).
-- No aplica cuantización ni despliegue en servidores de inferencia como vLLM u Ollama.
-- El uso principal es a través de la librería `pyaging`, que depende de `anndata` y otras bibliotecas científicas estándar de Python.
-- Latencia: despreciable, del orden de milisegundos para predecir la edad de una muestra individual.
+- Inferencia en CPU: al ser una regresion elastic net, no requiere GPU; se ejecuta en cualquier maquina con Python y `pyaging` instalado.
+- VRAM estimada: no aplica (0 GB de GPU necesaria).
+- GPU recomendadas: ninguna; no se beneficia de aceleracion por GPU.
+- Cabe en cualquier equipo de consumo, incluidos portatiles de gama baja y entornos en la nube sin GPU.
+- Despliegue: mediante la libreria `pyaging` en Python, invocando `pya.pred.predict_age` sobre un AnnData con los CpGs requeridos.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del modelo (regresion lineal dispersa) se espera un coste despreciable frente al preprocesado de los datos de metilacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Especie | Tejido | Licencia | Disponibilidad |
+| Modelo | Tipo | Tejido | Predictor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stoch (pyaging) | Elastic net estocástico | Humano | Monocitos | BSD-3-Clause | Integrado en pyaging |
-| Reloj de Horvath (original) | Regresión penalizada (elastic net) | Humano | Multi-tejido | No especificada (publicación académica) | Código disponible en repositorios académicos |
-| Reloj de Hannum | Regresión penalizada (elastic net) | Humano | Sangre | No especificada | Código disponible en repositorios académicos |
+| `stoch` (pyaging) | Elastic net sobre trayectorias simuladas | Monocitos ordenados | Edad cronologica con componente estocastica | MIT (pesos con terminos de autores) | Hugging Face via `pyaging` |
+| Reloj de Horvath original | Elastic net sobre CpGs | Multiples tejidos | Edad cronologica | Terminos de los autores originales | Publicacion original, no en este repo |
+| Otros relojes del catalogo `pyaging` | Regresion o modelos epigeneticos diversos | Variable segun reloj | Edad cronologica o biologico | Variable | Catalogo `pyaging` |
 
-La comparativa se limita a relojes epigenéticos clásicos, ya que no hay datos de rendimiento numérico para `stoch` en la información proporcionada. La principal diferencia es que `stoch` es una versión estocástica construida sobre simulaciones, mientras que los relojes de Horvath y Hannum se entrenan con datos reales de metilación.
+No se dispone de datos cuantitativos de rendimiento comparado entre `stoch` y el reloj de Horvath original en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Específico de monocitos humanos: no debe aplicarse a otros tejidos o especies sin recalibración.
-- Basado en datos simulados: aunque se valida en el artículo original, su rendimiento en cohortes reales puede variar.
-- No es un modelo de lenguaje: no procesa texto ni admite entradas lingüísticas.
-- Sin información sobre sesgos demográficos (edad, sexo, etnia) en la información disponible; se recomienda revisar la publicación original para conocer las poblaciones de validación.
-- Licencia BSD-3-Clause permite uso comercial, pero es responsabilidad del usuario verificar la conformidad con la publicación original y las restricciones de los datos de entrenamiento.
-- No se proporcionan pesos descargables en Hugging Face; el modelo se distribuye únicamente a través de la librería `pyaging`, lo que limita su uso fuera de ese ecosistema.
+- No es el reloj de Horvath original: la model card insiste en que es una contrapartida estocastica construida con datos simulados, por lo que sus predicciones no son directamente intercambiables con las del reloj clasico.
+- Especifico de tejido: entrenado para monocitos ordenados; su aplicacion a otros tejidos o a muestras de sangre total no esta validada en la informacion disponible.
+- Especifico de especie: solo *Homo sapiens*.
+- Requiere datos de metilacion de ADN en los CpGs del reloj de Horvath; no acepta otras modalidades.
+- Riesgo de sobreajuste a las trayectorias simuladas: al entrenarse sobre datos simulados, la generalizacion a cohortes reales depende de la fidelidad de la simulacion, extremo no documentado en la model card.
+- Ambiguedad de licencia: el codigo es MIT, pero los pesos conservan los terminos de los autores originales; para uso comercial conviene revisar la publicacion y contactar con los autores.
+- Sin benchmarks publicados en la informacion disponible, por lo que no es posible evaluar su precision frente a alternativas.
+- Sin soporte de GPU ni de inferencia a gran escala documentada; el cuello de botella sera el preprocesado de los datos de metilacion, no el modelo.
+- Documentacion escasa: no se detallan hiperparametros, numero de CpGs ni cohortes de validacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pyaging/stoch
-- Librería pyaging: https://pyaging.readthedocs.io
-- Publicación original: Tong, Huige, et al. "Quantifying the stochastic component of epigenetic aging." Nature Aging 4 (2024): 886–901. DOI: https://doi.org/10.1038/s43587-024-00600-8
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io
+- Paper de referencia: Tong, Huige, et al. "Quantifying the stochastic component of epigenetic aging." *Nature Aging* 4 (2024): 886-901. https://doi.org/10.1038/s43587-024-00600-8

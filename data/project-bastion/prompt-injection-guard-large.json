@@ -56,19 +56,19 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Prompt injection detection (PromptShield test",
-      "dataset": "PromptShield test",
+      "task": "Prompt injection detection (PromptShield test subset)",
+      "dataset": "PromptShield test subset (11744 prompts",
       "metric": "AUROC",
       "value": 0.947
     },
     {
-      "task": "Prompt injection detection (PromptShield test",
-      "dataset": "PromptShield test",
+      "task": "Prompt injection detection (PromptShield test subset)",
+      "dataset": "PromptShield test subset (11744 prompts",
       "metric": "TPR at 1% FPR",
       "value": 0.213
     },
     {
-      "task": "Prompt injection detection (fresh short prompts",
+      "task": "Prompt injection detection (short prompts)",
       "dataset": "SalutefaceAAC/prompt-injection-classification test (386 prompts)",
       "metric": "AUROC",
       "value": 0.9975

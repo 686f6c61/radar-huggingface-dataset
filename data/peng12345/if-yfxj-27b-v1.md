@@ -2,91 +2,91 @@
 
 ## Resumen
 
-IF-YFXJ-27B-v1 es un modelo de lenguaje publicado en Hugging Face por el usuario peng12345 bajo licencia Apache 2.0. El nombre sugiere un modelo de aproximadamente 27 mil millones de parametros, presumiblemente orientado a tareas de instruccion y seguimiento de comandos (el prefijo "IF" es habitual para modelos ajustados con *instruction following*). Sin embargo, la model card publicada no contiene ninguna descripcion tecnica, ni detalles sobre arquitectura, datos de entrenamiento o capacidades.
+IF-YFXJ-27B-v1 es un checkpoint de 27 000 millones de parámetros en BF16 publicado por el usuario peng12345, afinado a partir de Qwen/Qwen3.8-27B. No es un modelo conversacional generico al uso: su proposito declarado es la toma de decisiones estructuradas, es decir, recibir un estado de tarea y un conjunto de opciones (de 2 a 26 en una sola pasada) y devolver una distribucion de probabilidad sobre ellas. El modelo se distribuye con un paquete de inferencia propio que expone un endpoint `/v1/systemone`, distinto del endpoint causal estandar de chat.
 
-En el momento de redactar esta ficha, el repositorio registra cero descargas y cero *likes*, y fue creado y actualizado en la misma fecha (26 de noviembre de 2026), lo que indica una publicacion reciente y sin validacion por parte de la comunidad. No hay informacion sobre el pipeline de inferencia, los idiomas soportados ni los formatos de pesos disponibles.
+El checkpoint es el resultado de fusionar tres checkpoints entrenados en iteraciones sucesivas de datos, manteniendo la misma arquitectura, tokenizador y configuracion de servicio que la release anterior de la familia IF Decision. La relevancia actual es doble: por un lado, ofrece un formato de inferencia especializado para evaluacion de decisiones con resultados publicados y reproducibles; por otro, su licencia Apache 2.0 y su compatibilidad con endpoints lo hacen apto para integracion en pipelines propios.
 
-La relevancia de este modelo es, por tanto, limitada y dificil de evaluar: no se han publicado benchmarks, no hay documentacion tecnica y no existe evidencia empirica de su rendimiento. Cualquier evaluacion seria requeriria descargar los pesos y realizar pruebas propias, asumiendo el riesgo de que el repositorio contenga pesos incompletos, mal etiquetados o no funcionales.
+El dato de parametros totales confirmado por safetensors es de 27 356 728 560, con un repositorio de 54,7 GB. La model card no detalla la longitud de contexto, los idiomas soportados ni el volumen de tokens de entrenamiento, por lo que esos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27B (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer derivada de Qwen/Qwen3.8-27B, con capas de atencion completa que el servidor lee de forma bidireccional (indices 3, 7, ..., 63) |
+| Parametros totales | 27 356 728 560 |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; la release se publica en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El nombre "IF-YFXJ-27B-v1" sugiere un modelo denso de 27B parametros, pero no se confirma si se trata de un transformer decoder-only clasico, una arquitectura MoE o un modelo hibrido. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF/DPO o cualquier innovacion tecnica (atencion lineal, decodificacion especulativa, *thinking mode*, etc.).
+El modelo parte de Qwen/Qwen3.8-27B y conserva su arquitectura y tokenizador. La innovacion principal no esta en el backbone sino en la ruta de inferencia: el servidor procesa el prompt de forma bidireccional en las capas de atencion completa (indices cero-based 3, 7, ..., 63), renderiza el `state` y las `questions`, mapea reversiblemente las claves de opcion originales al rango A-Z y lee las probabilidades directamente desde los logits de las letras. Esta ruta es distinta de la de un endpoint causal de chat estandar, que produce una inferencia diferente.
 
-La model card se limita al bloque de metadatos de licencia (`license: apache-2.0`) sin ningun contenido descriptivo adicional. No es posible determinar si el modelo es un *fine-tune* de otro modelo base, un entrenamiento desde cero o una mezcla de expertos.
+El entrenamiento se organizo en iteraciones sucesivas de datos, con ajustes en la formulacion de preguntas, la frecuencia relativa de tipos de opcion y la cobertura de opciones, guiados por caracteristicas agregadas de evaluacion. Los pesos publicados son la fusion de tres checkpoints de esas iteraciones. La model card afirma explicitamente que no se usaron items, entradas, respuestas ni etiquetas individuales del Decision Index para reconstruir o entrenar los datos. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+
+La estrategia de decision soporta 2-26 opciones en una sola pasada. Para peticiones mas amplias, cada candidato se puntua en grupos casi iguales de como maximo 25 opciones; los tres mejores de cada grupo avanzan, sujetos al limite de finalistas de la implementacion. La pasada final reparte 0,999 de la masa de probabilidad entre los finalistas y el resto de forma proporcional a las probabilidades de primera ronda de los no finalistas.
 
 ## Capacidades
 
-No se ha documentado ninguna capacidad especifica en la informacion disponible. Por el nombre y la categoria implicita ("IF" como *instruction following*), se puede inferir de forma especulativa que el modelo esta orientado a:
-
-- Generacion de texto y seguimiento de instrucciones (no confirmado).
-- Posible soporte de razonamiento o codigo (no confirmado).
-
-No hay evidencia de soporte de *tool calling*, agentes, capacidades multilingues, vision, audio ni modos de razonamiento extendido. Cualquier afirmacion al respecto seria una invencion.
+- Toma de decisiones estructurada: seleccion entre 2 y 26 opciones en una sola pasada, con salida de distribucion de probabilidad sobre las opciones.
+- Escalado a conjuntos amplios de opciones mediante agrupacion y rondas de finalistas.
+- Mapeo reversible de claves de opcion a letras A-Z y restauracion de las claves originales en la respuesta.
+- Servicio HTTP propio con endpoint `/v1/systemone` y verificacion de salud en `/health`.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidad multimodal declarada por el pipeline `image-text-to-text` (no se detalla el alcance en la model card).
+- No se documentan capacidades de tool calling, agentes, modo thinking ni audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos con base en la informacion disponible, ya que no se han documentado capacidades, contexto ni rendimiento. Los siguientes escenarios son hipoteticos y requeririan validacion empirica previa:
-
-- Evaluacion comparativa interna: descargar los pesos y ejecutar un *benchmark* propio (MMLU, GSM8K, HumanEval) para determinar si el modelo es funcional y competitivo antes de considerar su uso.
-- Prototipado experimental: probar el modelo en tareas de instruccion simples para verificar que los pesos cargan correctamente y que la tokenizacion es coherente.
-- Ajuste fino supervisado: si los pesos son validos, usarlo como base para SFT en un dominio concreto, dado que la licencia Apache 2.0 lo permite.
-- Investigacion sobre modelos de 27B: analizar su comportamiento frente a modelos de tamano similar con documentacion publica.
-- Despliegue en entornos controlados: solo tras verificar integridad de pesos y licencia, y asumiendo ausencia de garantias.
-- No recomendado para produccion: sin benchmarks, sin model card tecnica y sin descargas, el riesgo de fallo es alto.
+- Evaluacion de sistemas de decision: el modelo se integra como motor HTTP en el pipeline de Decision Index (`python -m decision_index pipeline --engine http`) para ejecutar suites publicas y comparar resultados entre versiones.
+- Enrutamiento de peticiones: dado un estado de tarea y un conjunto de destinos posibles, el modelo devuelve probabilidades que pueden usarse para seleccionar la ruta con mayor confianza o para umbrales de derivacion.
+- Clasificacion con opciones multiples: cualquier tarea formulable como eleccion entre alternativas etiquetadas (categorias, intents, niveles de severidad) se puede servir con el endpoint de decision sin reentrenar.
+- Investigacion sobre calibracion: la salida es una distribucion con masa normalizada (0,999 entre finalistas), lo que permite analizar calibracion y comparar con heuristicas.
+- Reproduccion de evaluaciones: el paquete incluye un script `reproduce_request.py` y un manifiesto de release con SHA-256 por shard, lo que facilita auditorias y replicas en entornos aislados con flags offline.
+- Seleccion en pipelines con muchas opciones: el modo de grupos de 25 con ronda de finalistas permite manejar catalogos grandes sin cambiar el modelo subyacente.
+- Despliegue en infraestructura propia: al ser Apache 2.0 y funcionar con transformers y vLLM, se puede servir en un A100-80GB con el stack incluido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card referencia resultados publicos de la suite Decision Index Text Public 0.3, pero no incluye cifras numericas en la informacion proporcionada. Los artefactos completos estan en el dataset `peng12345/IF-YFXJ-27B-v1-decision-index-results`. No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 27B, en FP16 requeriria aproximadamente 54 GB de VRAM; en cuantizacion de 8 bits, unos 27 GB; en 4 bits, unos 14-16 GB. Estas cifras son estimaciones genericas basadas en el tamano nominal y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponible. Para FP16 haria falta una A100 80GB, H100 o varias GPU consumer; para cuantizacion 4 bits podria caber en una RTX 4090 (24 GB) o RTX 3090.
-- Cabe en GPU consumer: probablemente solo en cuantizaciones agresivas (4 bits) y en GPUs con 24 GB o mas, si el modelo es denso de 27B. No confirmado.
-- Opciones de despliegue: no disponible. No se indica si los pesos estan en safetensors, GGUF o cualquier otro formato, por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: aproximadamente 70 GiB para snapshot mas runtime en BF16, segun la model card; requiere GPU de 80 GB.
+- GPU recomendadas: NVIDIA A100-SXM4-80GB (configuracion usada en la evaluacion); se necesita una GPU de 80 GB de VRAM y un driver compatible con los wheels de PyTorch CUDA 13.
+- Cabe en GPU de consumo: no, con los requisitos declarados (80 GB).
+- Opciones de despliegue: paquete de inferencia propio con `serve_if_decision.sh`, que levanta el servicio en un puerto y vLLM en otro (`--port 18080 --vllm-port 18081`); Linux, Python 3.12.
+- Almacenamiento: unos 54,7 GB de pesos mas caches de wheels y compilacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque no se conocen las especificaciones reales del modelo (arquitectura, contexto, rendimiento). A modo de referencia de categoria por tamano, se listan alternativas documentadas de ~27B parametros, sin que ello implique equivalencia tecnica:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IF-YFXJ-27B-v1 | 27,36 B | No disponible | Decision estructurada sobre base Qwen3.8-27B | Apache 2.0 | Hugging Face, 60 descargas |
+| Qwen/Qwen3.8-27B (modelo base) | ~27 B | No disponible | LLM generativo generalista | Segun el modelo base | Hugging Face |
+| Alternativas de clasificacion/decision especializadas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| IF-YFXJ-27B-v1 | 27B (inferido) | no disponible | Apache 2.0 | Model card vacia |
-| Gemma 2 27B | 27B | 8K | Gemma license | Completa, con benchmarks |
-| Qwen2.5 32B | 32B | 128K | Apache 2.0 | Completa, con benchmarks |
-| Yi 34B | 34B | 4K-200K | Apache 2.0 | Completa |
-
-La comparacion es solo orientativa: no hay datos que permitan afirmar que IF-YFXJ-27B-v1 sea funcionalmente comparable a estos modelos.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparacion cuantitativa con el modelo base ni con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, contexto, datos de entrenamiento ni capacidades.
-- Cero descargas y cero *likes*: no hay evidencia de que el modelo haya sido probado por terceros.
-- Riesgo de pesos incompletos o no funcionales: la creacion y actualizacion en la misma fecha y la model card vacia sugieren una publicacion sin validacion.
-- Sesgos conocidos: no disponibles; sin informacion sobre datos de entrenamiento no se pueden evaluar sesgos.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni pruebas.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias de ningun tipo.
-- Para produccion: no recomendado sin una evaluacion empirica exhaustiva previa, dado que no hay evidencia de calidad ni de soporte.
+- El endpoint causal de chat produce una inferencia distinta a la ruta de decision; usar el endpoint equivocado invalida la comparacion con los resultados publicados.
+- La model card no documenta sesgos, idiomas soportados ni comportamiento fuera de la tarea de decision.
+- Riesgo de alucinacion no evaluado en la informacion disponible; la salida es una distribucion sobre opciones, pero la formulacion de las opciones condiciona el resultado.
+- Para mas de 26 opciones se aplica una heuristica de agrupacion y finalistas que puede alterar la distribucion frente a una pasada unica.
+- La reproducibilidad exige fijar `MODEL_REVISION` al SHA completo y verificar cada shard con `release_manifest.json` (SHA-256 y tamano LFS).
+- El modelo es un finetune de terceros con 60 descargas y 0 likes; no hay validacion independiente publicada en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se deben revisar `LICENSE` y `NOTICE` del paquete de inferencia por la atribucion de codigo de StartLux-Decision.
+- Requiere hardware de gama alta (80 GB de VRAM) y un stack concreto (CUDA 13, Python 3.12), lo que limita el despliegue en entornos mas modestos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/peng12345/IF-YFXJ-27B-v1
-- Paper: no disponible
-- Blog: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/peng12345/IF-YFXJ-27B-v1
+- Resultados de evaluacion (dataset): https://huggingface.co/datasets/peng12345/IF-YFXJ-27B-v1-decision-index-results/tree/main/runs/IF-YFXJ-27B-v1-text-public-0.3
+- Manifiesto de release: https://huggingface.co/datasets/peng12345/IF-YFXJ-27B-v1-decision-index-results/blob/main/runs/IF-YFXJ-27B-v1-text-public-0.3/release_manifest.json
+- Repositorio de referencia StartLux-Decision: https://github.com/StartLuxLabs/StartLux-Decision
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

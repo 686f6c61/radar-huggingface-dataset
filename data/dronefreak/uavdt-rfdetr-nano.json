@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 58,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 30547488,
   "parameters_human": "30.5M",
@@ -59,52 +59,26 @@
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50 (test split)",
-      "value": 12.96
+      "value": 32.78
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50-95 (test split)",
-      "value": 7.33
+      "value": 20.31
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Precision (test split)",
-      "value": 37.12
+      "value": 73.6
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Recall (test split)",
-      "value": 55.4
+      "value": 66.98
     }
   ],
-  "sources": [
-    {
-      "title": "Lingener Tagespost - Wittlager Kreisblatt",
-      "url": "https://www.noz.de/zeitung/lingener-tagespost",
-      "snippet": "Startseite Umleitung Lingener Tagespost Lingener Tagespost Sie suchen Nachrichten aus der Lingener Tagespost? Ihre lokalen …"
-    },
-    {
-      "title": "Aktuelle Nachrichten aus Lingen - Wittlager Kreisblatt",
-      "url": "https://www.noz.de/lokales/lingen",
-      "snippet": "Für das Amt des Oberbürgermeisters in Lingen hat es für Peter Altmeppen nicht gereicht. Welcher der verbleibenden Kandidaten – …"
-    },
-    {
-      "title": "Aktuelles und Nachrichten aus Lingen/Ems | Lokale News",
-      "url": "https://aktuell.meinestadt.de/lingen-ems",
-      "snippet": "1 day ago · Informiere dich hier über aktuelle Polizeiberichte und Feuerwehreinsätze aus Lingen/Ems und Umgebung."
-    },
-    {
-      "title": "Polizeimeldungen & Polizeibericht Lingen/Ems | Unfall heute ...",
-      "url": "https://aktuell.meinestadt.de/lingen-ems/polizeimeldungen",
-      "snippet": "1 day ago · Wissen was in Lingen/Ems & Umgebung los ist! Polizei, Zoll, Krankenwageneinsätze von heute direkt zum nachlesen."
-    },
-    {
-      "title": "Lingener Tagespost - gn-online.de",
-      "url": "https://www.gn-online.de/nachrichten/lingener-tagespost-tt36668.html",
-      "snippet": "Rheumatologie in Lingen geschlossen: Wie geht es weiter?"
-    }
-  ]
+  "sources": []
 }

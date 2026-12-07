@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Twinkling-Qwen4-35B-A3B-PLE es un repositorio auxiliar del proyecto Twinkling, desarrollado por Yian Wang (usuario Shokou1 en Hugging Face). No contiene un modelo completo, sino la tabla de búsqueda n-gram (`per_layer_token_embd.weight`) que el backbone neuronal de Qwen4-35B-A3B consulta para obtener representaciones de pares y tripletas de tokens cercanos. El modelo base es Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros nominales y 3.000 millones activos, segun la nomenclatura del identificador.
+Twinkling-Qwen4-35B-A3B-PLE es un artefacto auxiliar del proyecto Twinkling de Yian Wang, no un modelo completo. Se trata del repositorio que distribuye exclusivamente la tabla de búsqueda (lookup table) de n-gramas que el backbone Twinkling-Qwen4-35B-A3B consulta durante la inferencia. El backbone, publicado por separado, es el que ejecuta el cómputo de la red neuronal; esta tabla solo aporta representaciones de pares y triples de tokens cercanos.
 
-La relevancia de esta publicacion es practica: separar la tabla de embeddings n-gram del backbone permite verificar, almacenar y reutilizar ambos artefactos de forma independiente. El tensor ocupa 20.480.458.752 parametros cuantizados en Q5_0 y pesa 14,08 GB, lo que supone la mayor parte del peso del GGUF combinado. El autor indica que los bytes del tensor son identicos a los de la tabla incluida en el modelo Q4_K_M original, de modo que esta descarga sirve como componente de un pipeline de inferencia con llama.cpp que use la opcion `--ple`.
+El tensor contenido, `per_layer_token_embd.weight`, suma 20.480.458.752 parámetros y está cuantizado en Q5_0, ocupando 14.080.315.552 bytes. Procede del modelo base Qwen/Qwen4-35B-A3B y es byte-idéntico al tensor incluido en la receta Q4_K_M original. La licencia es Apache 2.0 y el formato es GGUF para llama.cpp.
 
-El contexto tecnico inmediato es el ecosistema de cuantizacion GGUF y la ejecucion local mediante llama.cpp. La licencia Apache 2.0 y la ausencia de dependencias propietarias facilitan su integracion en herramientas de inferencia abiertas, aunque el modelo no incluye pesos del backbone ni documentacion de entrenamiento en este repositorio.
+Su relevancia es operativa: separar la tabla del backbone permite verificar, almacenar y reutilizar ambos ficheros de forma independiente. Sin descargar este repositorio junto al backbone en el mismo directorio, la inferencia con la bandera `--ple` no puede completarse. No debe confundirse con un modelo autónomo ni evaluarse como tal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla de embeddings n-gram (componente de un modelo base MoE Qwen4) |
-| Parametros totales | 20.480.458.752 (solo el tensor `per_layer_token_embd.weight`) |
-| Parametros activos | no disponible (el backbone Qwen4-35B-A3B declara 3B activos por el identificador, sin detalle en esta ficha) |
+| Arquitectura | tabla de embeddings n-grama (tensor `per_layer_token_embd.weight`) para backbone Qwen4-35B-A3B |
+| Parametros totales | 20.480.458.752 (solo el tensor de la tabla) |
+| Parametros activos | no disponible (el backbone es MoE segun su nombre A3B, pero este repo no lo detalla) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_0 (tensor); el GGUF combinado usa receta Q4_K_M |
+| Tipos de cuantizacion | Q5_0 (tensor); receta global Q4_K_M |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repositorio | 14,1 GB |
-| SHA-256 del archivo | `dd79a408fad3f3d1ec94376c855ebf0102de870446f05570b54b7e80a0a854b6` |
-| Modelo base | Qwen/Qwen4-35B-A3B |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta el entrenamiento del modelo base ni de la tabla. Lo que si describe es la funcion del tensor: Qwen4 consulta en esta tabla una representacion de pares y tripletas de tokens cercanos, mientras que el backbone realiza el calculo neuronal. Se trata, por tanto, de un mecanismo de lookup n-gram combinado con una red transformer/MoE, un enfoque hibrido que añade memoria de secuencias locales sin aumentar el coste de atencion.
+El repositorio no contiene una red neuronal entrenada de forma autónoma, sino una tabla de búsqueda que el backbone Qwen4-35B-A3B consulta para obtener representaciones de pares y triples de tokens cercanos. El backbone realiza el cómputo neuronal; la tabla actúa como memoria de n-gramas consultada por capa (`per_layer_token_embd`). El paper asociado, "Twinkling Runs Four Layers Twice for Selected Tokens and Writes History Once", describe el mecanismo de relectura selectiva de capas y escritura única de historial.
 
-El tensor tiene 20.480.458.752 parametros y esta cuantizado en Q5_0, con un tamano de archivo de 14.080.315.552 bytes. El autor afirma que el payload es byte a byte identico al de la tabla del modelo Q4_K_M original, donde la receta global Q4_K_M aplica Q5_0 especificamente a este tensor. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones de decodificacion en esta ficha.
+El tensor está cuantizado en Q5_0 y su carga útil es byte-idéntica a la del tensor presente en el modelo Q4_K_M original. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO para esta tabla en la información proporcionada.
 
 ## Capacidades
 
-- Consulta de representaciones n-gram de pares y tripletas de tokens mediante la tabla `per_layer_token_embd.weight`.
-- Integracion con el backbone Qwen4-35B-A3B a traves de llama.cpp con la opcion `--ple`.
-- Verificacion criptografica independiente del tensor mediante SHA-256.
-- Reutilizacion del mismo archivo en distintas builds del GGUF combinado.
-- No incluye capacidades de generacion, razonamiento, codigo, vision ni tool calling por si mismo: estas dependen del backbone.
-- Soporte multilingue: no disponible en esta ficha.
+- No es un modelo generativo autónomo: no produce texto por sí mismo.
+- Aporta la tabla de n-gramas necesaria para que el backbone Twinkling-Qwen4-35B-A3B ejecute inferencia con la bandera `--ple`.
+- Habilita el mecanismo de consulta de representaciones de pares y triples de tokens del proyecto Twinkling.
+- Verificable de forma independiente mediante SHA-256 (`dd79a408...a854b6`).
+- Reutilizable y almacenable por separado del backbone.
+- Compatible con llama.cpp (formato GGUF).
+- Capacidades de generación, razonamiento, código, visión, tool calling o multilingüismo: no disponibles en este repositorio (dependen del backbone).
 
 ## Casos de uso
 
-- Despliegue local con llama.cpp: descargar este GGUF junto al backbone en el mismo directorio y lanzar la inferencia con `--ple`, permitiendo ejecutar Qwen4-35B-A3B en hardware de consumo con la receta Q4_K_M.
-- Auditoria de artefactos: comparar el SHA-256 del tensor con el del GGUF combinado para garantizar que la tabla no ha sido alterada durante la distribucion.
-- Cache y reutilizacion en pipelines: almacenar la tabla una sola vez y reutilizarla entre distintas versiones del backbone que compartan el mismo espacio de embeddings n-gram.
-- Investigacion sobre mecanismos n-gram: analizar como un modelo hibrido lookup + transformer mejora la modelizacion de dependencias locales sin coste adicional de atencion.
-- Distribucion por partes en entornos con ancho de banda limitado: descargar los 14,08 GB del tensor por separado del resto del GGUF para reanudar transferencias interrumpidas.
-- Reproducibilidad de experimentos: fijar la version exacta del tensor (hash y commit) en scripts de evaluacion para que los resultados sean comparables entre ejecuciones.
+- Despliegue del backbone Twinkling-Qwen4-35B-A3B: descargar este repositorio junto al backbone en el mismo directorio para que la inferencia con `--ple` funcione.
+- Verificación de integridad en pipelines de CI: comprobar el SHA-256 del tensor antes de empaquetar el modelo en una imagen de contenedor.
+- Distribución en espejo: replicar la tabla en un registro interno sin duplicar el backbone, reduciendo el ancho de banda de sincronización.
+- Caché compartida: almacenar la tabla una sola vez y reutilizarla entre distintas versiones del backbone que compartan el mismo tensor.
+- Auditoría de cuantización: inspeccionar la asignación Q5_0 frente a la receta global Q4_K_M para validar la política de cuantización del proyecto.
+- Reproducción de resultados: fijar la versión exacta del tensor (commit `9d9de3c`) para garantizar reproducibilidad en experimentos con el backbone.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para la tabla sola: aproximadamente 14,1 GB en Q5_0; el backbone añade su propio consumo, no cuantificado en esta ficha.
-- GPU recomendadas para el conjunto: no disponible en la informacion proporcionada; el proyecto apunta a llama.cpp, lo que sugiere ejecucion en GPU consumer y CPU.
-- Cabe en GPU consumer: previsiblemente si para la tabla en tarjetas con 16 GB o mas, pero el conjunto completo depende del backbone y no se detalla.
-- Opciones de despliegue: llama.cpp con la opcion `--ple`; otras opciones (vLLM, TGI, Ollama) no estan documentadas para este artefacto.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el tensor ocupa 14,1 GB en disco en Q5_0; en inferencia debe residir en memoria junto al backbone, por lo que el requisito total depende del backbone Twinkling-Qwen4-35B-A3B (no disponible aquí).
+- GPU recomendadas: no disponibles para este artefacto aislado; el backbone es el que determina los requisitos.
+- GPU de consumo: 14,1 GB de tabla más el backbone excede con toda probabilidad GPUs de 24 GB si el backbone se carga en precisión completa; no disponible confirmación.
+- Opciones de despliegue: llama.cpp (formato GGUF, bandera `--ple`); vLLM, Ollama y TGI no documentados para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Twinkling-Qwen4-35B-A3B-PLE (este) | 20,48 B (solo tabla n-gram) | no disponible | Apache 2.0 | GGUF | Componente auxiliar, no modelo autonomo |
-| Qwen/Qwen4-35B-A3B | 35 B nominales / 3 B activos (MoE) | no disponible | no disponible en esta ficha | safetensors | Modelo base completo |
-| Twinkling-Qwen4-35B-A3B (backbone + runtime) | 35 B nominales / 3 B activos | no disponible | Apache 2.0 | GGUF | Repositorio principal del proyecto |
+| Twinkling-Qwen4-35B-A3B-PLE (este repo) | 20,48 B (solo tabla) | no disponible | apache-2.0 | GGUF | Artefacto auxiliar, no modelo autónomo |
+| Twinkling-Qwen4-35B-A3B (backbone) | no disponible | no disponible | apache-2.0 | GGUF | Modelo principal del proyecto |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible | safetensors | Modelo original del que deriva |
+
+No se dispone de datos de rendimiento para comparar; la comparativa se limita a disponibilidad y formato.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no es un modelo ejecutable por si solo: sin el backbone y el runtime de Twinkling no produce inferencia.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de calidad; deben consultarse en la model card del backbone.
-- La longitud de contexto y los idiomas soportados no estan disponibles en esta ficha.
-- El tensor esta fijado a Q5_0; mezclarlo con backbones que esperen otra cuantizacion puede romper la carga.
-- La licencia Apache 2.0 permite uso comercial del artefacto, pero las condiciones del modelo base Qwen4 deben verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
-- El identificador "35B-A3B" sugiere 3.000 millones de parametros activos, pero esta ficha no dispone de la configuracion MoE detallada.
+- No es un modelo utilizable de forma independiente: sin el backbone no genera salida alguna.
+- El nombre del repositorio sugiere 35B, pero el tensor real suma 20,48 B; no confundir el tamaño de la tabla con el del modelo completo.
+- El número de parámetros reportado en safetensors corresponde solo al tensor de la tabla, no al backbone.
+- Idiomas soportados no documentados en este repositorio.
+- Riesgo de alucinación, sesgos y limitaciones de contexto: no evaluables aquí; dependen del backbone.
+- Licencia Apache 2.0 permite uso comercial del artefacto, pero el backbone y el modelo base pueden tener condiciones propias que deben verificarse.
+- La fecha de creación del repositorio (2026-12-04) y el modelo base Qwen4 deben tratarse con cautela: verificar disponibilidad real antes de integrar en producción.
+- Solo 145 descargas y 0 likes: proyecto de nicho, sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Shokou1/Twinkling-Qwen4-35B-A3B-PLE
-- Backbone y runtime Twinkling: https://huggingface.co/Shokou1/Twinkling-Qwen4-35B-A3B
+- Paper: https://huggingface.co/Shokou1/Twinkling-Qwen4-35B-A3B/blob/main/paper/twinkling.pdf
+- Backbone y runtime: https://huggingface.co/Shokou1/Twinkling-Qwen4-35B-A3B
+- Checkpoint original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - GGUF combinado (commit fijado): https://huggingface.co/Shokou1/Twinkling-Qwen4-35B-A3B/tree/9d9de3cca801159499ab0c40c6850d39e66b1d10/ggml-org-Q4_K_M
-- Checkpoint original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B

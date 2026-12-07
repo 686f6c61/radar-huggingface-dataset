@@ -2,89 +2,98 @@
 
 ## Resumen
 
-El modelo `lugman/Llama-3.2-1B-MuSiQue-SGR-DeepSeek-V4.1-Flash-2K-SFT` es un ajuste fino (fine-tuning) del modelo base `unsloth/Llama-3.2-1B-Instruct`, desarrollado por el usuario `lugman`. Se trata de un modelo de generación de texto de tipo conversacional, con 1.235.814.400 parámetros (aproximadamente 1,24 mil millones), derivado de la familia Llama 3.2 de Meta. El entrenamiento se realizó con la librería Unsloth, que permite un ajuste fino aproximadamente el doble de rápido que los métodos convencionales, junto con TRL de Hugging Face.
+Llama-3.2-1B-MuSiQue-SGR-DeepSeek-V4.1-Flash-2K-SFT es un ajuste fino supervisado (SFT) del modelo meta-llama/Llama-3.2-1B-Instruct, desarrollado por el usuario lugman. El modelo se entrena sobre 2.000 preguntas multi-salto (2 y 3 saltos) del conjunto MuSiQue, cuyas soluciones del profesor fueron reescritas por DeepSeek v4.1 Flash siguiendo una instrucción afinada por Claude Opus 5.5 bajo la técnica Surprisal-Guided Rewriting (SGR), que aproxima las reescrituras a lo que el propio estudiante base escribiría.
 
-El nombre del modelo sugiere que el ajuste se ha orientado a tareas de razonamiento y generación de código (SGR podría referirse a "Symbolic/Structured Generation Reasoning" o similar, aunque el autor no lo especifica), con un contexto de 2K tokens y posiblemente inspirado en técnicas de DeepSeek. Sin embargo, la model card es extremadamente escueta y no documenta el dataset de entrenamiento, los hiperparámetros ni los resultados obtenidos.
+El objetivo es especializar un modelo pequeño de 1.235.814.400 parámetros en razonamiento multi-salto y comprensión de contexto, un dominio donde los modelos de este tamaño suelen fallar. La relevancia radica en explorar hasta qué punto un modelo de 1B puede mejorar en tareas de razonamiento compuesto mediante datos de destilación reescritos de forma adaptativa al estudiante.
 
-La relevancia de este modelo es limitada: se trata de un experimento de ajuste fino de un modelo pequeño (1B parámetros) con licencia Apache 2.0, sin descargas ni validación comunitaria en el momento de la consulta. Resulta útil como ejemplo de fine-tuning ligero con Unsloth, pero no debe considerarse un modelo listo para producción sin una evaluación adicional por parte del usuario.
+La arquitectura subyacente es un transformer decoder-only de la familia Llama 3.2, con licencia llama3.2, pesos en safetensors y soporte declarado únicamente para inglés. Los resultados publicados por el autor muestran un F1 de 42,9 en MuSiQue y un 35,3 de exact match, con un rendimiento limitado en matemáticas (9,3 en MATH) y código (24,6 en MBPP).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2) |
+| Arquitectura | Transformer decoder-only (familia Llama 3.2) |
 | Parametros totales | 1.235.814.400 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el nombre sugiere 2K, sin confirmar) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del base Llama-3.2-1B-Instruct, no confirmada en la informacion) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Llama 3.2 de Meta, un transformer decoder-only con atención causal estándar, en su variante de 1B parámetros. El modelo base `unsloth/Llama-3.2-1B-Instruct` ya incorpora un ajuste de instrucciones previo (RLHF/DPO según la documentación original de Meta), por lo que este fine-tuning parte de una base conversacional.
+El modelo parte de meta-llama/Llama-3.2-1B-Instruct, un transformer decoder-only denso de aproximadamente 1.235 millones de parámetros. Sobre esta base se aplica un ajuste fino supervisado (SFT) durante tres épocas (el autor publica las ramas `epoch-1` y `epoch-2` con los pesos intermedios), con semilla de entrenamiento 3407.
 
-El ajuste fino se realizó con Unsloth y TRL, según indica la model card. No se especifican el número de tokens de entrenamiento, la composición del dataset, la técnica de ajuste (LoRA, QLoRA, full fine-tuning) ni si se aplicaron etapas de RLHF o DPO adicionales. El sufijo "2K-SFT" sugiere un entrenamiento supervisado (SFT) con un contexto de 2.000 tokens, pero este dato no está confirmado por el autor. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+Los datos de entrenamiento consisten en 2.000 preguntas multi-salto de MuSiQue (2 y 3 saltos) del dataset lugman/MuSiQue-Llama-3.2-1B-DeepSeek-V4.1-Flash-Rewrites, configuración `sgr`. Las soluciones del profesor fueron generadas por DeepSeek v4.1 Flash y posteriormente reescritas mediante Surprisal-Guided Rewriting (SGR), una instrucción afinada por Claude Opus 5.5 que orienta las reescrituras hacia la distribución que el propio estudiante base produciría. No se documenta en la información disponible el uso de RLHF, DPO ni innovaciones de decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Llama 3.2 1B Instruct.
-- Razonamiento básico y respuesta a instrucciones, aunque limitado por el tamaño de 1B parámetros.
-- Generación de código y matemáticas a nivel básico (capacidad inherente al modelo base, no validada en este fine-tuning).
-- Soporte de tool calling: no disponible de forma explícita en la model card; el modelo base Llama 3.2 1B Instruct no lo soporta de forma nativa.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: limitadas al inglés según la etiqueta `language: en`.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional en inglés.
+- Razonamiento multi-salto sobre preguntas compuestas (2 y 3 saltos), especialidad del ajuste.
+- Comprensión lectora y extracción de respuestas a partir de contexto.
+- Seguimiento de instrucciones básico (IFEval 40,1).
+- Razonamiento aritmético y matemático limitado (MATH 9,3).
+- Generación de código básica (MBPP 24,6).
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: no documentado explícitamente, aunque el ajuste apunta a razonamiento multi-salto.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentación con fine-tuning ligero: el modelo sirve como ejemplo práctico de cómo ajustar un Llama 3.2 1B con Unsloth y TRL, útil para desarrolladores que quieran replicar el pipeline en sus propios datasets.
-- Prototipado rápido de chatbots en inglés: al ser un modelo de 1B parámetros, puede desplegarse en hardware modesto para validar flujos conversacionales antes de escalar a modelos mayores.
-- Generación de texto en entornos con recursos limitados: su tamaño reducido permite ejecutarlo en GPUs de consumo (por ejemplo, RTX 3060) o incluso en CPU con cuantización, adecuado para demos y pruebas de concepto.
-- Educación e investigación: útil para estudiar el efecto del fine-tuning sobre un modelo base pequeño y comparar comportamientos antes y después del ajuste.
-- Generación de código asistida en entornos de baja latencia: aunque no validado, el modelo base puede autocompletar fragmentos de código simples; el fine-tuning podría haber reforzado esta capacidad (sin confirmar).
-- Filtrado y clasificación de texto: se puede adaptar mediante prompting para tareas de etiquetado o moderación básica en inglés, aprovechando su bajo coste de inferencia.
+- Respuesta a preguntas multi-salto sobre documentación: el modelo puede encadenar evidencia de varias fuentes para responder preguntas compuestas, aprovechando su ajuste específico en MuSiQue con F1 de 42,9.
+- Extracción de respuestas en pipelines de RAG: adecuado para combinar varios fragmentos recuperados y sintetizar una respuesta, aunque su ventana de contexto debe validarse contra el modelo base.
+- Prototipado rápido en entornos con recursos limitados: al ser un modelo de 1B, permite iterar en local con hardware modesto antes de escalar a modelos mayores.
+- Evaluación de técnicas de destilación: sirve como referencia para estudiar el efecto de Surprisal-Guided Rewriting en modelos pequeños.
+- Clasificación y respuesta sobre dominios cerrados en inglés: útil para tareas de comprensión lectora acotadas donde el contexto esté en inglés.
+- Filtrado y priorización de candidatos en búsqueda: puede generar respuestas cortas y comparar hipótesis en tareas de QA de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Media de tres ejecuciones de evaluación, en porcentaje, según el autor:
+
+| Benchmark | Resultado |
+|---|---|
+| MuSiQue (F1) | 42,9 |
+| MuSiQue (exact match) | 35,3 |
+| MATH (accuracy) | 9,3 |
+| IFEval (accuracy) | 40,1 |
+| ARC-Challenge (accuracy) | 38,2 |
+| MBPP (pass rate) | 24,6 |
+
+No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 2,5 GB (1,24B parámetros × 2 bytes), más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización 4-bit (GGUF Q4_K_M): aproximadamente 0,8-1 GB, lo que permite ejecución en GPUs de consumo muy modestas.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (GTX 1650, RTX 3050, etc.); para cuantización 4-bit, basta con 2 GB (incluso iGPU o CPU).
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna (RTX 3060, RTX 4060, etc.) e incluso en Raspberry Pi 5 con llama.cpp en cuantización agresiva.
-- Opciones de despliegue: transformers (nativo), vLLM, llama.cpp, Ollama (previa conversión a GGUF), TGI (text-generation-inference).
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 1B, se espera una latencia baja (decenas de tokens por segundo en GPU de consumo), pero no hay datos publicados.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB en FP16 (1.235 M parámetros); en cuantización de 8 bits en torno a 1,3 GB y en 4 bits en torno a 0,7 GB, aunque no se confirman cuantizaciones publicadas.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; A100, H100 o RTX 4090 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores.
+- Opciones de despliegue: transformers, text-generation-inference (declarado en los tags), y potencialmente llama.cpp u Ollama si se generan pesos GGUF (no confirmado).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| lugman/Llama-3.2-1B-MuSiQue-SGR-DeepSeek-V4.1-Flash-2K-SFT | 1,24B | no disponible (¿2K?) | Apache 2.0 | Hugging Face (0 descargas) |
-| unsloth/Llama-3.2-1B-Instruct | 1,24B | 128K (modelo base) | Apache 2.0 | Hugging Face (muy popular) |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 128K | Llama 3.2 Community License | Hugging Face (oficial) |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache 2.0 | Hugging Face |
+| Llama-3.2-1B-MuSiQue-SGR-DeepSeek-V4.1-Flash-2K-SFT | 1.235 M | No disponible | llama3.2 | Hugging Face |
+| meta-llama/Llama-3.2-1B-Instruct | 1.235 M | No disponible | llama3.2 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1.500 M aprox. | No disponible | Apache 2.0 | Hugging Face |
 
-El modelo comparado más directo es su propio modelo base (`unsloth/Llama-3.2-1B-Instruct`), que ofrece un contexto documentado de 128K y está ampliamente validado. El fine-tuning de `lugman` no aporta información sobre mejoras de rendimiento ni sobre el contexto real soportado, por lo que la comparación en términos de calidad no es posible sin evaluaciones adicionales. Frente a Qwen2.5-1.5B-Instruct, este último tiene más parámetros y mejor reputación en benchmarks, aunque la comparación directa requeriría datos que no se han publicado.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, los hiperparámetros ni el proceso de evaluación, lo que impide verificar la calidad del fine-tuning.
-- Riesgo elevado de alucinación: los modelos de 1B parámetros tienden a inventar información, especialmente en tareas de razonamiento complejo o código.
-- Capacidad multilingüe limitada al inglés; no se ha validado su comportamiento en castellano u otros idiomas.
-- Contexto real desconocido: el sufijo "2K" sugiere una ventana de 2.000 tokens, muy inferior a los 128K del modelo base, lo que limitaría su uso en conversaciones largas o documentos extensos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Llama 3.2 tiene su propia licencia comunitaria; es responsabilidad del usuario verificar el cumplimiento de ambas.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta: no hay validación comunitaria ni informes de uso en producción.
-- No se especifica si el fine-tuning introdujo sesgos adicionales; los sesgos del modelo base Llama 3.2 1B Instruct (conocidos en la documentación de Meta) probablemente persisten o se amplifican.
-- No recomendado para producción sin una evaluación exhaustiva previa en el dominio objetivo.
+- Entrenado exclusivamente en inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Riesgo de alucinación elevado en tareas fuera del dominio de MuSiQue, dado el ajuste específico y el reducido tamaño del modelo.
+- Rendimiento bajo en matemáticas (MATH 9,3) y código (MBPP 24,6), por lo que no es adecuado para esas tareas.
+- El ajuste se limita a 2.000 ejemplos, lo que puede provocar sobreajuste al formato de MuSiQue y escasa generalización.
+- Licencia llama3.2: el uso comercial está sujeto a los términos de la licencia de Meta para Llama 3.2, que incluyen restricciones y obligaciones de atribución.
+- No se documentan sesgos específicos ni evaluaciones de seguridad en la información disponible.
+- La longitud de contexto efectiva no está confirmada; debe verificarse antes de usarlo en producción con contextos largos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-MuSiQue-SGR-DeepSeek-V4.1-Flash-2K-SFT
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Modelo original (Meta): https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
-- Librería TRL: https://github.com/huggingface/trl
+- Modelo en Hugging Face: https://huggingface.co/lugman/Llama-3.2-1B-MuSiQue-SGR-DeepSeek-V4.1-Flash-2K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/MuSiQue-Llama-3.2-1B-DeepSeek-V4.1-Flash-Rewrites
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct

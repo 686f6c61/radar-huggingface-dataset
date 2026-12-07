@@ -2,93 +2,104 @@
 
 ## Resumen
 
-Qwen2.5-1.5B-KK-Self-Rewrite-3K-SFT es un ajuste fino (fine-tuning) supervisado del modelo Qwen2.5-1.5B-Instruct, desarrollado por el usuario lugman y publicado en Hugging Face. Se trata de un modelo de generacion de texto de 1.543.714.304 parametros (aproximadamente 1,5 mil millones), construido sobre la arquitectura transformer densa de la familia Qwen2.5 de Alibaba. El nombre del repositorio sugiere que el ajuste se ha realizado sobre un conjunto de datos de aproximadamente 3.000 ejemplos orientados a la reescritura de respuestas propias ("self-rewrite"), aunque la model card no documenta explicitamente la composicion del dataset.
+Qwen2.5-1.5B-KK-Self-Rewrite-3K-SFT es un ajuste fino supervisado (SFT) del modelo Qwen2.5-1.5B-Instruct de Alibaba, publicado por el usuario independiente lugman en Hugging Face. El modelo está especializado en la resolución de puzles lógicos de tipo "caballeros y escuderos" (Knights and Knaves), un problema clásico de razonamiento deductivo en el que cada personaje miente siempre o dice siempre la verdad y hay que determinar la identidad de cada uno a partir de sus afirmaciones.
 
-El modelo hereda las capacidades del Qwen2.5-1.5B-Instruct original: generacion de texto conversacional, razonamiento basico, generacion de codigo y soporte de contexto largo (hasta 32.768 tokens en la familia Qwen2.5). Al estar ajustado con Unsloth y TRL, el entrenamiento se realizo con tecnicas de optimizacion de memoria y velocidad, lo que reduce el coste de reproducir el ajuste. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La particularidad del entrenamiento es el mecanismo de "auto-reescritura" (self-rewrite): se parte de 3.000 puzles de entre 3 y 5 personas cuyas soluciones fueron generadas originalmente por un modelo profesor (GPT-OSS-120B, según el nombre del dataset) y posteriormente reescritas por el propio modelo estudiante. Cuando el estudiante no producía una reescritura válida, se conservaba la solución del profesor. El entrenamiento se realizó con semilla 3407 y tres épocas, con ramas publicadas para las épocas 1 y 2.
 
-Su relevancia practica es limitada pero concreta: es un modelo pequeno (1,5B) que cabe en GPUs de consumo, lo que lo hace util para prototipado rapido, experimentacion con tecnicas de auto-reescritura y despliegue en entornos con recursos restringidos. No obstante, la ausencia de benchmarks publicados y de documentacion detallada sobre el dataset de entrenamiento limita su evaluacion rigurosa.
+Se trata de un modelo de nicho, con 1.543.714.304 parámetros y licencia Apache 2.0, pensado para investigación sobre destilación, auto-mejora y razonamiento deductivo en modelos pequeños, más que para uso general en producción. Su relevancia radica en documentar empíricamente cómo un modelo de 1,5B puede mejorar en una tarea de razonamiento estructurado mediante datos reescritos por sí mismo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2), decoder-only |
-| Parametros totales | 1.543.714.304 (aprox. 1,5B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5; no confirmada en la model card) |
-| Tipos de cuantizacion | no disponible en la model card; compatible con GGUF/AWQ/GPTQ via herramientas externas |
-| Idiomas soportados | en (ingles, segun la model card) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 1.543.714.304 (1,54B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B-Instruct, 32.768 tokens segun la familia base, no confirmado en esta ficha) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen2.5-1.5B-Instruct, que emplea una arquitectura transformer decoder-only densa con atención por ventana deslizante y RoPE, tal como define la familia Qwen2.5. El modelo base fue entrenado por Alibaba con un corpus multilingue de hasta 18 billones de tokens y posteriormente alineado mediante instrucciones. El ajuste realizado por lugman parte de ese checkpoint y aplica un SFT (supervised fine-tuning) sobre un dataset de aproximadamente 3.000 ejemplos, segun indica el nombre del repositorio ("3K-SFT").
+El modelo hereda la arquitectura Qwen2 de la familia Qwen2.5: un transformer decoder-only denso con atención de consultas agrupadas (GQA), normalización RMSNorm y activación SwiGLU. El ajuste fino es un SFT completo (no se indica LoRA ni otro método parametrizado) sobre el checkpoint Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros totales confirmados por los safetensors.
 
-El entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, lo que segun la model card permitio un entrenamiento "2x mas rapido" que el flujo estandar. No se documentan en la model card el numero exacto de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO adicionales. El nombre "Self-Rewrite" sugiere que el dataset contiene pares de respuestas originales y reescrituras mejoradas, pero esta hipotesis no se confirma en la documentacion disponible. No se han publicado detalles sobre hiperparametros, tasa de aprendizaje, numero de epocas ni estrategia de enmascaramiento de perdida.
+El dataset de entrenamiento es `lugman/KK-Qwen2.5-1.5B-GPT-OSS-120B-Rewrites`, configuración `self-rewrite`, compuesto por 3.000 puzles de Knights and Knaves de 3 a 5 personas. Las soluciones del profesor (GPT-OSS-120B) fueron reescritas por el propio estudiante, y solo se conservaron las reescrituras válidas; en caso contrario se usó la solución original del profesor. El entrenamiento se ejecutó durante tres épocas con semilla 3407, y el repositorio publica ramas `epoch-1` y `epoch-2` con los pesos intermedios. No se documentan fases de RLHF ni DPO, ni datos de entrenamiento más allá de este corpus sintético.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento basico y respuesta a instrucciones en ingles.
-- Generacion de codigo en lenguajes comunes (Python, JavaScript, etc.), aunque con la limitacion de un modelo de 1,5B.
-- Capacidad de auto-reescritura de respuestas, segun sugiere el nombre del modelo; no verificada con benchmarks.
-- Soporte de tool calling / function calling heredado del modelo base (Qwen2.5-Instruct lo soporta nativamente).
-- Capacidades multilingues limitadas al ingles segun la model card, aunque el modelo base Qwen2.5 es multilingue (29 idiomas); el ajuste puede haber degradado el rendimiento en otros idiomas.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generación de texto conversacional en inglés, heredada del modelo base Instruct.
+- Razonamiento deductivo especializado en puzles de Knights and Knaves de 3 a 5 personas (y, con menor precisión, de 6 a 8).
+- Resolución de problemas matemáticos de nivel competición (MATH), con precisión medida del 37,6 %.
+- Seguimiento de instrucciones formateadas (IFEval), con precisión del 37,1 %.
+- Generación de código Python a nivel de función (MBPP), con tasa de aprobación del 42,4 %.
+- Razonamiento científico de opción múltiple (ARC-Challenge), con precisión del 68,1 %.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles como funcionalidad documentada; el modelo está orientado a un único paso de razonamiento deductivo.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (visión, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ingles: el modelo cabe en GPUs de consumo y permite iterar rapidamente sobre prompts y flujos multi-turno sin coste de API.
-- Experimentacion con tecnicas de auto-reescritura: util para investigadores que quieran estudiar como un modelo pequeno mejora sus propias respuestas mediante SFT, partiendo de este checkpoint como referencia.
-- Generacion de codigo en entornos con recursos limitados: puede integrarse en editores o scripts de automatizacion para autocompletar fragmentos simples, aunque no se recomienda para produccion critica sin validacion.
-- Clasificacion y extraccion de informacion: con prompts adecuados, puede etiquetar textos o extraer entidades en ingles, aprovechando su ventana de contexto de hasta 32K tokens.
-- Despliegue en edge o entornos sin GPU dedicada: cuantizado a 4 bits ocupa menos de 1 GB, lo que permite ejecutarlo en CPUs modernas o GPUs integradas.
-- Base para fine-tuning adicional: al ser un checkpoint pequeno y con licencia Apache 2.0, sirve como punto de partida para ajustes especificos de dominio con Unsloth o TRL.
-- Educacion y demostraciones: util para ensenar tecnicas de SFT, cuantizacion y despliegue con vLLM o llama.cpp en cursos y talleres.
+- Investigación sobre auto-mejora y destilación: el modelo sirve como caso de estudio reproducible de cómo un estudiante de 1,5B reescribe soluciones de un profesor de mayor tamaño y mejora en la tarea objetivo; útil para comparar curvas de aprendizaje entre épocas usando las ramas `epoch-1` y `epoch-2`.
+- Generación de datos sintéticos para puzles lógicos: se puede usar para producir soluciones candidatas de Knights and Knaves que luego se filtran y se incorporan a pipelines de aumento de datos para entrenar modelos mayores.
+- Evaluación de razonamiento deductivo en modelos pequeños: actúa como baseline especializado para medir hasta qué punto un modelo de 1,5B puede resolver restricciones lógicas con 3-5 personajes frente a modelos generalistas del mismo tamaño.
+- Docencia y divulgación: permite ilustrar en un cuaderno de Jupyter cómo un SFT acotado desplaza el comportamiento de un modelo Instruct hacia una tarea concreta, con métricas antes/después medibles.
+- Pruebas de robustez y alucinación: al ser un modelo de nicho, es útil para estudiar cómo generaliza (o falla) fuera de su distribución, por ejemplo en puzles de 6-8 personas donde la precisión cae al 3,8 %.
+- Despliegue ligero en entornos con recursos limitados: con 1,54B parámetros y pesos safetensors, cabe en GPUs de consumo para experimentación local con transformers o TGI, aunque no se documentan cuantizaciones oficiales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos. Tampoco se documenta el impacto del ajuste SFT sobre el rendimiento del modelo base.
+Media de tres ejecuciones de evaluación, en porcentaje, según la model card del autor:
+
+| Benchmark | Resultado |
+|---|---|
+| Knights and Knaves, 3-5 personas (accuracy) | 17,4 |
+| Knights and Knaves, 6-8 personas (accuracy) | 3,8 |
+| MATH (accuracy) | 37,6 |
+| IFEval (accuracy) | 37,1 |
+| ARC-Challenge (accuracy) | 68,1 |
+| MBPP (pass rate) | 42,4 |
+
+No se proporcionan resultados del modelo base Qwen2.5-1.5B-Instruct en la misma configuración de evaluación, por lo que no es posible cuantificar la mejora atribuible al ajuste fino a partir de la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y cache KV (estimado en 4-6 GB en total para contextos moderados).
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 1,6 GB para pesos.
-- VRAM estimada en cuantizacion 4 bits: aproximadamente 0,8-1 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 2070); para 4 bits basta con 2-3 GB (GTX 1650, RTX 3050, incluso iGPU con suficiente memoria compartida).
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas de consumo, incluidas las de gama baja.
-- Opciones de despliegue: transformers (nativo), vLLM, TGI (text-generation-inference), llama.cpp (previa conversion a GGUF), Ollama (previa conversion), Unsloth para fine-tuning.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; en una RTX 4090 se espera un throughput alto (cientos de tokens por segundo) por el reducido tamano del modelo, pero no hay datos oficiales.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB solo para pesos (1,54B × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB según longitud de contexto y batch.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6 GB para pesos; en 4 bits, alrededor de 0,8 GB (estimaciones teóricas, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 con contexto moderado; A100, H100, L40S o RTX 4090 sobran para este tamaño y permiten batches grandes.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090, así como en Apple Silicon con memoria unificada suficiente.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); llama.cpp, Ollama o vLLM requerirían conversión a GGUF o configuración específica, no documentadas por el autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-1.5B-KK-Self-Rewrite-3K-SFT | 1,5B | 32K (heredado) | Apache 2.0 | Hugging Face | Ajuste SFT especifico, sin benchmarks publicados |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache 2.0 | Hugging Face | Modelo base, con benchmarks publicados por Alibaba |
-| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community License | Hugging Face | Mayor contexto, licencia con restricciones de uso |
-| SmolLM2-1.7B-Instruct | 1,7B | 8K | Apache 2.0 | Hugging Face | Alternativa pequena con benchmarks publicados |
+| Qwen2.5-1.5B-KK-Self-Rewrite-3K-SFT | 1,54B | no disponible | Knights and Knaves (SFT) | Apache 2.0 | Hugging Face (135 descargas) |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (familia base) | Uso general, instrucciones | Apache 2.0 | Hugging Face (modelo base) |
+| Qwen2.5-1.5B (base) | 1,54B | 32.768 tokens (familia base) | Modelo preentrenado | Apache 2.0 | Hugging Face |
+| Un modelo de razonamiento mayor tipo GPT-OSS-120B (profesor del dataset) | ~120B (segun el nombre del dataset) | no disponible | Razonamiento general | no disponible | no disponible |
 
-La comparativa se basa en caracteristicas publicas de los modelos; no se dispone de datos de rendimiento del modelo ajustado para comparar empiricamente con las alternativas.
+La comparación directa con el modelo base en la tarea de Knights and Knaves no está publicada en la informacion disponible, por lo que no puede afirmarse la magnitud de la mejora. Frente a modelos de razonamiento de mayor tamaño, este ajuste ofrece un coste de inferencia muy inferior a cambio de una especialización estrecha.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos del modelo base Qwen2.5-1.5B-Instruct, que pueden incluir sesgos de genero, raza, religion y cultura presentes en los datos de entrenamiento originales.
-- Riesgo de alucinacion: elevado en un modelo de 1,5B, especialmente en tareas de conocimiento factual, matematicas complejas y razonamiento multi-paso.
-- Limitaciones de contexto: aunque el modelo base soporta 32K tokens, el ajuste SFT sobre solo 3.000 ejemplos puede haber degradado la capacidad de manejar contextos largos; no hay evaluacion al respecto.
-- Limitaciones de idioma: la model card declara solo ingles; el rendimiento en castellano y otros idiomas no esta garantizado y probablemente sea deficiente.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base Qwen2.5 tambien es Apache 2.0, por lo que no hay conflicto.
-- Caveat para produccion: la ausencia de benchmarks, de documentacion del dataset y de evaluacion de seguridad hace desaconsejable su uso en produccion sin una evaluacion exhaustiva previa.
-- El nombre "Self-Rewrite" sugiere un entrenamiento orientado a un comportamiento especifico que puede no generalizar a otras tareas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- Fecha de creacion futura (2026-12-03) en los metadatos, posiblemente un error de registro.
+- Especialización muy estrecha: el ajuste se limita a puzles de Knights and Knaves de 3 a 5 personas; la precisión cae al 3,8 % en puzles de 6 a 8 personas, lo que indica escasa generalización más allá de la distribución de entrenamiento.
+- Precisión absoluta baja incluso en su tarea objetivo: 17,4 % de accuracy en el rango entrenado sugiere que el modelo no es fiable para uso autónomo en resolución de puzles lógicos.
+- Riesgo de alucinación: como todo modelo generativo de 1,5B, puede producir cadenas de razonamiento plausibles pero incorrectas, especialmente fuera de la distribución de entrenamiento.
+- Idioma: la model card declara únicamente inglés; el rendimiento en castellano no está evaluado y previsiblemente será deficiente.
+- Datos de entrenamiento sintéticos: el corpus se generó con un profesor (GPT-OSS-120B) y reescrituras del propio estudiante, lo que puede propagar sesgos y errores del profesor y del estudiante.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct también es Apache 2.0, por lo que no hay restricciones adicionales conocidas; aun así, conviene revisar los términos del dataset de entrenamiento.
+- Sin cuantizaciones oficiales ni benchmarks de latencia/throughput publicados, lo que dificulta planificar un despliegue en producción.
+- Trazabilidad limitada: autor independiente, 0 likes y 135 descargas en el momento de la consulta; no hay paper ni blog asociado en la informacion disponible.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad; no debe asumirse que las hereda del modelo base sin verificación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-KK-Self-Rewrite-3K-SFT
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://github.com/huggingface/trl
-- Familia Qwen2.5 (blog de Alibaba): no disponible en la informacion proporcionada
-- Paper de Qwen2.5: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/lugman/Qwen2.5-1.5B-KK-Self-Rewrite-3K-SFT
+- Dataset de entrenamiento: https://huggingface.co/datasets/lugman/KK-Qwen2.5-1.5B-GPT-OSS-120B-Rewrites
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Repositorio de la familia Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Paper tecnico de Qwen2.5: https://arxiv.org/abs/2412.15115

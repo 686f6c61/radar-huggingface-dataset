@@ -2,105 +2,93 @@
 
 ## Resumen
 
-`pavan0202/swedish-grammaticality` es un modelo de clasificación de texto en sueco que emite una puntuación escalar de gramaticalidad entre 0 y 1. Lo desarrolla el usuario de Hugging Face `pavan0202` como prototipo de investigación para una asignación de selección de tesis, y se construye sobre el encoder `AI-Sweden-Models/ModernBERT-base`, que permanece congelado durante el entrenamiento. La única parte entrenada es una cabeza de regresión ridge con 769 parámetros ajustados, sobre un total de 149.605.633 parámetros del modelo completo.
+Swedish-grammaticality es un modelo de clasificación de texto ajustado para estimar la probabilidad de que una frase en sueco sea gramaticalmente correcta. Lo desarrolla Pavan Kumar Goud Amikula, estudiante de máster en el Blekinge Institute of Technology, y parte de ModernBERT-base de AI Sweden como modelo base. La salida es una puntuación en el intervalo [0,1] obtenida mediante `softmax(logits)[correct]`, donde la clase `correct=1` representa corrección gramatical y `incorrect=0` representa incorrección.
 
-La propuesta es poco convencional: en lugar de un ajuste fino completo o un clasificador con softmax, se congelan el encoder y la cabeza de predicción preentrenada, se aplica *mean pooling* sobre las representaciones y se ajusta una regresión ridge (alpha=1000) sobre 1.257 ejemplos originales y alterados sintéticamente de UD Swedish-Talbanken r2.17. El resultado es un modelo extremadamente ligero de entrenar (solo 769 parámetros) pero con capacidad limitada: los resultados locales reportados son modestos (AUC 0.678 en el conjunto sintético de validación).
+El modelo resuelve un problema acotado: dar una señal automática de corrección gramatical sobre frases de aprendices de sueco, útil para evaluación formativa, corrección asistida o filtrado de datos. Con 149.606.402 parámetros, es un clasificador compacto que se ejecuta en CPU en tiempos razonables (el evaluador oficial midió 21,1 segundos para 341 muestras en un Intel i7-1165G7, es decir, unas 341 muestras por minuto incluyendo carga del modelo).
 
-Es relevante ahora como ejemplo de enfoque de bajo coste para evaluación gramatical automática en lenguas de recursos medios como el sueco, y como referencia metodológica sobre los límites de las cabezas lineales sobre encoders congelados. No es un modelo listo para producción ni para evaluación lingüística con consecuencias reales, tal como advierte el propio autor.
+Es relevante ahora porque aplica la arquitectura ModernBERT (transformer encoder con atención eficiente y contexto extendido en su versión base) a una tarea lingüística de bajo recursos como la gramaticalidad del sueco, con un protocolo de entrenamiento y evaluación documentado de forma inusualmente detallada para un proyecto académico. No obstante, sus métricas son modestas y el propio autor advierte que no debe compararse con resultados del benchmark completo DaLAJ.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-base) congelado + cabeza de regresión ridge |
-| Parametros totales | 149.605.633 |
-| Parametros activos | no disponible (no es MoE) |
-| Parametros entrenados | 769 (cabeza de regresión ridge) |
-| Longitud de contexto | 128 tokens (truncado en tokenización; el base ModernBERT soporta más, pero este modelo se usa con max_length=128) |
-| Tipos de cuantizacion | no disponible (el autor no documenta cuantizaciones; el repo contiene safetensors en fp32/fp16 según pesos base) |
+| Arquitectura | ModernBERT (encoder transformer), `ModernBertForSequenceClassification` |
+| Parametros totales | 149.606.402 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (truncado en entrada) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con text-embeddings-inference) |
 | Idiomas soportados | sueco (sv) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification (regresión escalar) |
-| Modelo base | AI-Sweden-Models/ModernBERT-base (revisión 0bf738233da3c1bd32bc88cdbeb2c2c01dbac0eb) |
-| Dataset de entrenamiento | pavan0202/talbanken-synthetic-grammaticality (derivado de UD Swedish-Talbanken r2.17, CC BY-SA 4.0) |
-| Tamaño del repo | 0.6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder ModernBERT-base (transformer bidireccional con atención eficiente y RoPE, aproximadamente 149 M de parámetros) que se mantiene completamente congelado. Sobre las representaciones del encoder se aplica *mean pooling* y una cabeza de predicción preentrenada del modelo base, seguida de una regresión ridge ajustada analíticamente con alpha=1000, valor seleccionado sobre 632 ejemplos de validación. El escalador de la regresión está plegado dentro de la cabeza, de modo que la salida es directamente un logit único que debe recortarse al intervalo [0,1]; no se aplica sigmoide.
+El modelo es un `ModernBertForSequenceClassification` nativo construido sobre AI Sweden ModernBERT-base, con revisión fija `0bf738233da3c1bd32bc88cdbeb2c2c01dbac0eb`. La cabeza de clasificación se ajustó primero sobre características congeladas y después se adaptaron los últimos seis bloques contextuales durante dos épocas, manteniendo fijos los bloques anteriores y los embeddings. La función de pérdida combina clasificación y ranking por pares con pesos iguales. Se usó semilla 42, AdamW con LR 3e-5 para el encoder y 3e-4 para la cabeza, batch 16, weight decay 0,01 y entrenamiento en CPU con cuatro hilos. La etapa seleccionada fue `fine_tune_last_6`, época 2.
 
-El entrenamiento usa 1.257 ejemplos de UD Swedish-Talbanken r2.17 (licencia CC BY-SA 4.0) más versiones alteradas sintéticamente para generar etiquetas binarias de gramaticalidad. No hay ajuste fino del encoder, ni RLHF, ni DPO, ni destilación. La innovación técnica es precisamente la minimalidad: solo 769 parámetros ajustados, entrenamiento prácticamente instantáneo y sin necesidad de GPU. La contrapartida es que el modelo no aprende representaciones específicas para la tarea y depende por completo de la calidad del encoder base y de la cabeza preentrenada.
+Los datos provienen de pares confirmados por fuente de DaLAJ (8.000 filas de entrenamiento, 1.000 de calibración, 1.258 de validación y 1.180 de test) más un conjunto puente sintético (800 de entrenamiento, 400 de validación y 400 de test). Las frases correctas y sus variantes con error se agrupan entre particiones para evitar fuga. La selección del modelo usa 0,75 del AUC de validación de aprendices más 0,25 del AUC del puente sintético; la calibración emplea un conjunto separado de 500 familias. La temperatura 3.0 ya está incorporada en los pesos de la cabeza, por lo que no debe aplicarse de nuevo. DaLAJ es CC BY 4.0 y los datos puente CC BY-SA 4.0.
 
 ## Capacidades
 
-- Puntuación escalar de gramaticalidad en sueco: devuelve un valor continuo en [0,1] que indica cuán gramatical parece un texto.
-- Clasificación binaria derivada: aplicando un umbral sobre la puntuación se obtiene una etiqueta gramatical/no gramatical.
-- Detección de ciertos errores de concordancia y orden de palabras, aunque el autor advierte que puede pasarlos por alto.
-- Inferencia en CPU: al ser un encoder de 149 M con solo una cabeza lineal, la inferencia es viable sin GPU.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
-- No genera correcciones: la salida es una puntuación, no una versión corregida del texto.
-- Multilingüismo limitado: entrenado y validado solo en sueco; puede fallar fuera de ese idioma.
+- Clasificación binaria de gramaticalidad en sueco: devuelve una puntuación de confianza de corrección en [0,1].
+- Puntuación de frases individuales con truncado a 128 tokens.
+- Detección de errores en frases de aprendices parcialmente normalizadas con un único error.
+- Uso como señal de ranking para comparar variantes de una misma frase (el entrenamiento incluye pérdida de ranking por pares).
+- Inferencia en CPU sin GPU, apta para entornos con recursos limitados.
+- Integración con la librería transformers y con text-embeddings-inference (endpoints compatibles).
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un clasificador puro.
 
 ## Casos de uso
 
-- Filtrado de corpus suecos: puntuar automáticamente frases de un corpus web o de un dataset de entrenamiento para descartar aquellas con baja gramaticalidad antes de usarlas en el preentrenamiento de otro modelo. Es adecuado por su bajo coste computacional y su capacidad de procesar grandes volúmenes en CPU.
-- Señal auxiliar en pipelines de generación: usar la puntuación como *reward* o filtro de reranking en un sistema que genera texto en sueco, descartando candidatos con puntuación baja. Requiere calibrar el umbral con datos propios.
-- Investigación lingüística comparativa: estudiar la correlación entre la puntuación del modelo y juicios humanos de gramaticalidad en sueco, como línea base metodológica en trabajos sobre evaluación automática de lenguas de recursos medios.
-- Docencia y prototipado rápido: servir como ejemplo didáctico de cómo construir un clasificador con encoder congelado y regresión ridge, sin necesidad de infraestructura de entrenamiento.
-- Detección de anomalías en textos sintéticos: identificar frases generadas por modelos que violan restricciones gramaticales del sueco, como paso previo a una revisión humana.
-- Benchmark de referencia para tareas de gramaticalidad en sueco: comparar enfoques más complejos (ajuste fino completo, clasificadores con softmax) contra esta línea base lineal y medir la ganancia real de esos enfoques.
+- Corrección asistida en plataformas de aprendizaje de sueco: el modelo puntúa la frase del estudiante y permite priorizar las que requieren revisión humana, con la ventaja de ejecutarse en CPU y sin dependencias de GPU.
+- Evaluación formativa automática: generar una señal de corrección inmediata en ejercicios de escritura de una sola frase, usando la puntuación como indicador de confianza y no como nota final.
+- Filtrado de corpus para entrenamiento: descartar o marcar frases sospechosas de incorrección gramatical en conjuntos de datos en sueco antes de usarlos en el preentrenamiento de otros modelos.
+- Ranking de candidatos en generación de texto: comparar varias hipótesis generadas para una misma frase y seleccionar la de mayor puntuación de gramaticalidad como criterio auxiliar de reranking.
+- Investigación en gramaticalidad de L2: servir como línea base reproducible para experimentos sobre errores de aprendices de sueco, dado el protocolo detallado de particiones y calibración.
+- Control de calidad en pipelines de traducción o parafraseo: detectar salidas degradadas gramaticalmente antes de publicarlas, con un umbral ajustable sobre la puntuación.
+- Componente en herramientas de escritura: resaltar frases dudosas en editores de texto para hablantes no nativos, siempre con revisión humana dado el carácter no validado de la severidad.
 
 ## Benchmarks y rendimiento
 
-Resultados locales reportados por el autor (no son el test oculto del organizador):
+| Test | n | ROC AUC | Spearman |
+|---|---:|---:|---:|
+| Pares de aprendices confirmados por fuente | 1180 | 0.730689 | 0.399566 |
+| Starter oficial | 120 | 0.830278 | 0.634890 |
 
-| Conjunto | Métrica | Valor |
-|---|---|---|
-| Sintético held-out (5.273 ejemplos) | AUC | 0.678 |
-| Sintético held-out (5.273 ejemplos) | Spearman | 0.248 |
-| Sintético held-out (5.273 ejemplos) | MAE | 0.299 |
-| Starter (120 ejemplos) | AUC | 0.689 |
-| Starter (120 ejemplos) | Spearman | 0.400 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, y no serían aplicables a un modelo de esta naturaleza.
+En el mismo test de aprendices, el modelo previo del proyecto obtuvo AUC 0.605629. El autor advierte que el subconjunto de pares de aprendices no es el benchmark DaLAJ completo y que estas cifras no deben compararse directamente con resultados publicados de DaLAJ completo. El rendimiento y la velocidad en otro hardware y en el conjunto oculto del organizador son desconocidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0.6 GB en fp32 (149 M de parámetros × 4 bytes), unos 0.3 GB en fp16. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es más que suficiente.
-- Cabe en consumer GPU: sí, en todas las GPU con al menos 1 GB de memoria.
-- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification` en modo eager attention; también es compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y con `optimum` para exportación a ONNX.
-- Latencia y throughput: no disponible en la información proporcionada. El autor remite al informe acompañante para datos de velocidad y hardware.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp32 (149,6 M de parámetros) y en torno a 0,3 GB en fp16; el repo ocupa 1,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona igualmente en CPU.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (con `attn_implementation='eager'`), text-embeddings-inference; no se documentan pesos GGUF ni soporte explícito de llama.cpp u Ollama.
+- Latencia y throughput: el evaluador oficial midió 21,1 segundos para 341 muestras en un Intel i7-1165G7 con 16 GB de RAM en Windows solo CPU, incluyendo importaciones y carga del modelo (unas 341 muestras por minuto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pavan0202/swedish-grammaticality | 149,6 M (769 entrenados) | 128 tokens | Regresión de gramaticalidad en sueco | Apache 2.0 | Hugging Face |
-| AI-Sweden-Models/ModernBERT-base | ~149 M | 8.192 tokens (según el modelo base) | Encoder general para sueco | Apache 2.0 | Hugging Face |
-| Modelos de gramaticalidad tipo BERT ajustados (p. ej. variantes fine-tuned de KB-BERT) | ~110-150 M | 512 tokens típicamente | Clasificación de aceptabilidad | variable | Hugging Face |
+| pavan0202/swedish-grammaticality | 149,6 M | 128 tokens | Clasificación de gramaticalidad en sueco | Apache 2.0 | Hugging Face |
+| AI-Sweden-Models/ModernBERT-base | no disponible en la informacion | no disponible en la informacion | Modelo base de encoder para sueco/inglés | no disponible en la informacion | Hugging Face |
+| Modelo previo del mismo proyecto | no disponible en la informacion | no disponible en la informacion | Clasificación de gramaticalidad en sueco | no disponible en la informacion | no disponible |
 
-La comparación directa con alternativas específicas de gramaticalidad en sueco no está disponible en la información proporcionada. El modelo base ModernBERT-base ofrece mayor contexto (8.192 tokens frente a los 128 usados aquí) y capacidades generales, pero no está especializado en gramaticalidad. Los ajustes finos completos de BERT suecos suelen superar a las cabezas lineales sobre encoders congelados, aunque no hay datos públicos comparables en esta ficha.
+No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada, por lo que no es posible una comparación de rendimiento fiable.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente que las etiquetas binarias automáticas no calibran la puntuación escalar respecto a la gramaticalidad humana.
-- Puede pasar por alto errores de concordancia y de orden de palabras.
-- Puntúa mal textos gramaticales pero poco familiares para el modelo.
-- Trunca textos largos a 128 tokens, por lo que solo evalúa el primer fragmento.
-- Puede fallar fuera del sueco; no hay validación con hablantes nativos.
-- No se auditó el solapamiento entre el preentrenamiento del modelo base y el texto público de UD, lo que introduce riesgo de contaminación en las métricas.
-- No soporta evaluación lingüística con consecuencias reales (admisiones, certificaciones, etc.).
-- Licencia Apache 2.0 permite uso comercial, pero el dataset de entrenamiento es CC BY-SA 4.0, lo que puede imponer obligaciones de atribución y compartir-igual sobre derivados del dataset.
-- El proyecto contó con asistencia de Codex en la creación y evaluación, y el autor indica que se requiere revisión del solicitante.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de puntuaciones poco fiables fuera de la distribución de entrenamiento.
-- Sin descargas ni likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Las frases de aprendices con un único error parcialmente normalizadas difieren de ensayos completos; el modelo puede degradarse fuera de ese dominio.
+- El filtrado a correcciones confirmadas por fuente excluye casos complejos, lo que sesga la distribución de errores cubiertos.
+- Las puntuaciones pueden reflejar vocabulario, puntuación y dominio además de gramática.
+- Las etiquetas binarias no establecen una calibración de severidad; la puntuación estima confianza de corrección, no gravedad validada por hablantes nativos.
+- Los tokens posteriores al 128 se truncan, lo que puede perder información relevante en frases largas.
+- No se realizó revisión independiente por hablantes nativos en el proyecto.
+- Los identificadores de escritor y el solapamiento con el preentrenamiento del modelo base no pueden auditarse; el agrupamiento solo cubre familias observables de frase y corrección.
+- No es adecuado para calificación de alto impacto.
+- Uso comercial permitido por la licencia Apache 2.0, pero deben conservarse las atribuciones de modelo y datos indicadas en NOTICE y BASE_MODEL_CARD.md, incluidas las licencias CC BY 4.0 de DaLAJ y CC BY-SA 4.0 de los datos puente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pavan0202/swedish-grammaticality
-- Dataset de entrenamiento: https://huggingface.co/datasets/pavan0202/talbanken-synthetic-grammaticality
+- Repositorio de código e interfaz: https://github.com/Pavan-amikula/swedish-grammaticality
+- Dataset de entrenamiento: https://huggingface.co/datasets/pavan0202/swedish-grammaticality-training
 - Modelo base: https://huggingface.co/AI-Sweden-Models/ModernBERT-base
-- UD Swedish-Talbanken r2.17: https://universaldependencies.org/treebanks/sv_talbanken/
-- Repositorio con código CLI e informe: no disponible como enlace directo en la información proporcionada (el autor lo menciona como "repositorio acompañante")

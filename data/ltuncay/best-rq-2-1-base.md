@@ -2,118 +2,125 @@
 
 ## Resumen
 
-BEST-RQ-2.1-base es un codificador de audio auto-supervisado desarrollado por ltuncay (Ludovic Tuncay) y publicado en Hugging Face bajo licencia MIT. Se trata de un transformer de 12 capas y 768 dimensiones (85.482.784 parámetros, ~85,5 M) que procesa formas de onda mono a 16 kHz y devuelve embeddings de clip y de fotograma de 768 dimensiones. Su funcion es actuar como extractor de caracteristicas (pipeline `feature-extraction`) sobre el que se anade una cabeza de tarea para clasificacion de audio, reconocimiento de eventos, tareas musicales o de habla, en lugar de generar texto de forma directa.
+BEST-RQ-2.1-base es un codificador de audio auto-supervisado desarrollado por ltuncay, entrenado sobre AudioSet durante 200.000 pasos de optimizador. Forma parte de la familia BEST-RQ-2, una revisión del método BEST-RQ original presentada en el artículo arXiv 2606.30700, y su propósito es generar representaciones (embeddings) de audio de alta calidad que sirvan como base para tareas posteriores de clasificación, etiquetado y recuperación de audio.
 
-El modelo se entrena sobre AudioSet con un presupuesto configurado de 200.000 pasos de optimizador y el objetivo BEST-RQ (masked prediction sobre objetivos de un codebook congelado, con una tasa de enmascaramiento del 80%). Pertenece a la familia BEST-RQ-2, presentada junto al benchmark X-ARES (arXiv:2505.16369), y su relevancia actual radica en que los codificadores auto-supervisados de audio han superado a los baselines clasicos (data2vec, wav2vec 2.0, Whisper) en tareas no linguisticas como musica y entorno: BEST-RQ-2.1-base alcanza un Global Mean de 54,59 y un Mean of Means de 56,07 en X-ARES.
+El modelo procesa formas de onda mono a 16 kHz y produce embeddings de 768 dimensiones, tanto a nivel de clip completo como a nivel de frame. Su arquitectura es un transformer de 12 capas con 768 dimensiones ocultas y 12 cabezas de atención, con un frontend basado en espectrograma mel de 128 bandas y proyección lineal de parches de 128 bins por 4 frames. Incorpora RoPE temporal, RMSNorm, SwiGLU y normalización QK.
 
-El propio autor recomienda BEST-RQ-2.2-base para proyectos nuevos, por obtener los mejores resultados de la familia (Global Mean 56,11). Este repositorio contiene el codificador entrenado, la configuracion de preprocesado y la implementacion personalizada para Transformers, de modo que no es necesario instalar el repositorio de investigacion original. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que es una publicacion de investigacion sin validacion comunitaria extensa.
+La relevancia de este checkpoint radica en su rendimiento en los benchmarks X-ARES y HEAR, donde supera de forma clara a los codificadores auto-supervisados clásicos (data2vec, wav2vec 2.0, Whisper base) y a las variantes previas de BEST-RQ. Con 85,5 millones de parámetros y licencia MIT, es un modelo ligero y permisivo para construir pipelines de embeddings de audio en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 12 capas, 768 dimensiones, 12 cabezas de atencion; frontend de espectrograma mel de 128 bins con proyeccion lineal de parches; RoPE temporal, RMSNorm, SwiGLU y normalizacion QK |
-| Parametros totales | 85.482.784 (~85,5 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no declara ventana fija; acepta audio de duracion variable mediante mascara de atencion de muestras) |
-| Tipos de cuantizacion | No disponible (pesos exportados en float32; no se documentan versiones cuantizadas, GGUF ni ONNX) |
-| Idiomas soportados | No disponible (codificador de audio; no declara idiomas, aunque el autor usa Whisper como baseline en habla) |
+| Arquitectura | Transformer de 12 capas, 768 dimensiones, 12 cabezas de atencion; frontend mel de 128 bandas con proyeccion lineal de parches (128 bins x 4 frames) |
+| Parametros totales | 85.482.784 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de entrada definida por la configuracion de extraccion; el modelo opera sobre parches de 4 frames) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de audio, no de texto; entrenado sobre AudioSet, multilingue por naturaleza de los datos) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32), con codigo Python personalizado en el repositorio que requiere `trust_remote_code=True` |
-
-Datos adicionales: forma de parche de 128 bins mel por 4 fotogramas temporales; politica de extraccion `overlap50_two_phase`; tamano del repositorio 0,3 GB; metadatos de paso del checkpoint no registrados en este fichero safetensors.
+| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer tipo ViT adaptado a audio: la entrada es un espectrograma mel de 128 bins que se proyecta linealmente en parches de 128 x 4 (bins mel x fotogramas temporales). Internamente usa RoPE temporal, RMSNorm, SwiGLU y normalizacion QK. El objetivo de entrenamiento es BEST-RQ: prediccion enmascarada de objetivos procedentes de un codebook congelado, con una tasa de enmascaramiento del 80%, sobre AudioSet y con un presupuesto de 200.000 pasos de optimizador. No se mencionan en la informacion disponible fases de RLHF ni de DPO, algo esperable en un codificador auto-supervisado que no genera lenguaje.
+El modelo sigue una arquitectura transformer estándar de 12 capas con 768 dimensiones y 12 cabezas de atención. La entrada es un espectrograma mel de 128 bandas que se divide en parches de 128 bins por 4 frames temporales, proyectados linealmente al espacio del transformer. Sobre el tronco se aplican RoPE temporal (para codificar posición en el eje de tiempo), RMSNorm, activaciones SwiGLU y normalización QK, innovaciones tomadas de transformers modernos de lenguaje adaptadas al dominio audio.
 
-La exportacion a Transformers incluye solo el codificador: quedan fuera los predictores de preentrenamiento, los cuantizadores, los profesores y el estado del optimizador, por lo que este repositorio sirve para extraccion de caracteristicas y ajuste fino supervisado, pero no para continuar el entrenamiento auto-supervisado (para eso hay que usar el codigo Lightning original). Las caracteristicas de fotograma promedian los parches de frecuencia, es decir, no son la rejilla ViT frecuencia-tiempo en bruto; `pooler_output` aplica el preset de extraccion HEAR guardado, incluido el pooling con equilibrio de fase. La politica de extraccion documentada es `overlap50_two_phase`.
+El entrenamiento es auto-supervisado sobre AudioSet con el objetivo BEST-RQ-2, una evolución del método BEST-RQ original. El checkpoint se entrenó con un presupuesto configurado de 200.000 pasos de optimizador. El repositorio incluye el codificador entrenado, la configuración de preprocesado y la implementación custom de Transformers, de modo que no es necesario instalar el repositorio de investigación para usar el modelo. No se detalla en la información disponible el número total de tokens de audio vistos, la composición exacta del dataset ni si hubo etapas de ajuste fino supervisado o preferencias.
 
 ## Capacidades
 
-- Extraccion de embeddings de audio: genera embeddings de clip (`pooler_output`) y de fotograma (`last_hidden_state`) de 768 dimensiones a partir de audio mono a 16 kHz.
-- Clasificacion y etiquetado de audio mediante ajuste fino: el autor reporta resultados en las categorias de habla (Speech), musica (Music) y entorno (Environment) del benchmark X-ARES.
-- Deteccion de eventos sonoros y comprension de escenas acusticas, reflejada en la puntuacion de la categoria Environment (53,38 en X-ARES).
-- Tareas musicales (genero, instrumentacion, similitud) con la puntuacion mas alta de su generacion en la categoria Music (62,23).
-- Tareas de habla no generativas (clasificacion, paralinguistica, comparacion de locutor) con 52,60 en la categoria Speech.
-- Entrada de duracion variable: la mascara de atencion de muestras permite procesar audios de distinta longitud; las salidas incluyen mascara de atencion de fotogramas y timestamps en milisegundos (-1 en el padding).
-- Ajuste fino supervisado: se puede llamar a `model.train()`, anadir una cabeza de tarea y optimizarla junto al codificador; guardado con `save_pretrained`.
-- No soporta generacion de texto, tool calling, function calling, agentes, vision ni audio-a-texto: no es un modelo de lenguaje ni un modelo de dialogo.
-- Soporte multilingue: no disponible; al operar sobre audio, la cobertura linguistica dependera de la cabeza de tarea que se anada.
+- Extracción de embeddings de audio a nivel de clip (768 dimensiones) y a nivel de frame.
+- Procesamiento de audio mono a 16 kHz.
+- Aprendizaje auto-supervisado orientado a representaciones transferibles para tareas downstream.
+- Soporte de fine-tuning posterior sobre tareas específicas de clasificación y etiquetado.
+- Cobertura de tres dominios acústicos: habla, música y entorno, según los benchmarks X-ARES y HEAR.
+- Integración con la librería transformers mediante custom_code, sin dependencias del repositorio de investigación.
+- No dispone de generación de texto, tool calling, capacidades de agente ni modo de razonamiento; es exclusivamente un codificador de características.
 
 ## Casos de uso
 
-- Etiquetado automatico de archivos de audio a gran escala: extraccion de embeddings de clip de 768 dimensiones para indexar y agrupar por similitud bibliotecas de audio (podcasts, efectos, grabaciones de campo) sin necesidad de transcripcion.
-- Deteccion de eventos sonoros en entornos urbanos o industriales: ajuste fino sobre las representaciones de fotograma para reconocer sirenas, cristales, maquinaria, etc.; la puntuacion de 53,38 en la categoria Environment de X-ARES indica una capacidad solida frente a baselines genericos.
-- Clasificacion musical y recomendacion por contenido: uso de los embeddings de clip para similitud entre pistas, deteccion de genero o instrumentacion; la categoria Music es la mas fuerte del modelo (62,23).
-- Monitorizacion y analitica de llamadas: representaciones de habla para clasificar emocion, calidad de audio o tipo de interlocutor, complementando a un sistema ASR que produzca la transcripcion.
-- Preentrenamiento para tareas de audio con pocas etiquetas: el codificador sirve como inicializacion congelada o ajustable en escenarios con datasets pequenos, ya que fue entrenado de forma auto-supervisada sobre AudioSet completo.
-- Filtrado y control de calidad de datasets de audio: deteccion de clips ruidosos, mal etiquetados o fuera de dominio comparando embeddings con centroides de referencia antes de alimentar pipelines de entrenamiento.
-- Base de investigacion en representaciones de audio: reproduccion y extension de los experimentos X-ARES, comparando politicas de pooling o cabezas de tarea sobre un codificador con licencia MIT.
+- Etiquetado automático de audio en catálogos musicales: los embeddings de clip permiten entrenar clasificadores lineales de género, instrumento o estado de ánimo con pocos datos etiquetados, gracias a la puntuación de 86,47 en la categoría de música de HEAR.
+- Detección de eventos sonoros en entornos urbanos o industriales: los embeddings por frame y la puntuación de 70,83 en la categoría de entorno de HEAR lo hacen adecuado para monitorización acústica y vigilancia de maquinaria.
+- Búsqueda y recuperación de audio por similitud: indexar los embeddings de 768 dimensiones en una base vectorial permite búsquedas por similitud semántica sobre archivos de audio.
+- Preprocesado para sistemas de reconocimiento de habla: el modelo sirve como extractor de características congelado para modelos ASR de dominio específico, reduciendo la necesidad de datos etiquetados de habla.
+- Moderación de contenido audiovisual: clasificación de clips con habla, música o ruido de fondo para enrutar contenido o aplicar políticas automáticas.
+- Segmentación y análisis de podcasts: los embeddings por frame permiten detectar cambios de locutor, secciones musicales o pausas, útil para indexación y resúmenes de episodios.
+- Investigación en representaciones auto-supervisadas: como checkpoint ligero y de licencia MIT, sirve de base para experimentos de transferencia y ablaciones sin coste de licencia.
 
 ## Benchmarks y rendimiento
 
-Resultados en X-ARES (escala 0-100, mayor es mejor). Todos los modelos BEST-RQ-2 y los baselines audio-JEPA y BEST-RQ (Conformer/ViT) se entrenaron sobre la misma particion de AudioSet y durante 200.000 pasos. Los baselines preentrenados se muestran como comparacion.
+Resultados en X-ARES (0-100, mayor es mejor). Los modelos de 200k pasos comparten el mismo split de AudioSet; BEST-RQ-2.2 (2M) usa 2.000.000 pasos.
 
-| Modelo | Speech | Music | Environment | Global Mean | Mean of Means |
+| Modelo | Habla | Musica | Entorno | Media global | Media de medias |
 |---|---:|---:|---:|---:|---:|
 | data2vec | 50,62 | 23,24 | 15,41 | 37,83 | 29,76 |
 | wav2vec 2.0 | 41,79 | 34,94 | 29,52 | 37,84 | 35,42 |
-| Whisper | 49,19 | 38,67 | 28,61 | 42,75 | 38,82 |
+| Whisper base | 49,19 | 38,67 | 28,61 | 42,75 | 38,82 |
 | Audio-JEPA | 29,64 | 44,27 | 25,61 | 31,18 | 33,17 |
 | BEST-RQ (Conformer) | 40,43 | 35,58 | 30,81 | 37,43 | 35,60 |
 | BEST-RQ (ViT) | 32,87 | 41,62 | 34,50 | 34,88 | 36,33 |
 | BEST-RQ-2 | 38,49 | 54,40 | 46,39 | 43,21 | 46,43 |
-| BEST-RQ-2.1 | 52,60 | 62,23 | 53,38 | 54,59 | 56,07 |
+| **BEST-RQ-2.1** | **52,60** | **62,23** | **53,38** | **54,59** | **56,07** |
 | BEST-RQ-2.2 | 53,78 | 63,90 | 55,71 | 56,11 | 57,80 |
+| BEST-RQ-2.2 (2M) | 58,62 | 65,74 | 61,80 | 58,77 | 62,05 |
+| BEST-RQ-2.2 (2M, overlap50) | 60,87 | 65,78 | 65,90 | 61,13 | 64,18 |
 
-Global Mean promedia todas las puntuaciones de tarea del benchmark; Mean of Means da el mismo peso a las medias de las categorias Speech, Music y Environment. Los resultados son resultados de investigacion reportados por el autor (y en el caso de Audio-JEPA, facilitados por el autor para la ejecucion `jp6l70l6`), no nuevas ejecuciones del benchmark sobre las exportaciones a Transformers. No se han publicado en la informacion disponible otros benchmarks (MMLU, HumanEval, GSM8K u otros), que ademas no aplican a este tipo de modelo.
+Resultados en HEAR (0-100, mayor es mejor), extracción `overlap50_two_phase`.
+
+| Modelo | Habla | Musica | Entorno | Media global | Media de medias | Cobertura |
+|---|---:|---:|---:|---:|---:|---|
+| Audio-JEPA | 36,53 | 74,20 | 51,85 | 56,42 | 54,19 | 19/19 |
+| BEST-RQ-2 | 50,74 | 79,46 | 69,21 | 67,69 | 66,47 | 19/19 |
+| **BEST-RQ-2.1** | **64,74** | **86,47** | **70,83** | **75,50** | **74,02** | 19/19 |
+| BEST-RQ-2.2 | 65,76 | 85,13 | 76,19 | 76,66 | 75,69 | 19/19 |
+| BEST-RQ-2.2 (2M) | 70,18 | 85,38 | 81,82 | 79,64 | 79,13 | 19/19 |
+
+Nota del autor: las puntuaciones de 2M usan la métrica Combined registrada (media de linear-probe y k-NN) y las configuraciones de extracción difieren entre ejecuciones, por lo que no constituyen una ablación controlada de duración de entrenamiento. Estas evaluaciones preceden a la exportación a Transformers.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 85,5 M de parametros, los pesos ocupan aproximadamente 342 MB en float32 (formato exportado) y unos 171 MB en fp16. Con activaciones y buffers para clips tipicos, el consumo se mantiene por debajo de 1-2 GB. En CPU es perfectamente viable para lotes pequenos, aunque mas lento.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM, incluidas RTX 3060, RTX 4060, RTX 4090, A100 y H100. No requiere GPU de centro de datos; en estas ultimas el cuello de botella sera el preprocesado de audio, no el modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo de los ultimos anos, y tambien en Apple Silicon (MPS) y en CPU.
-- Opciones de despliegue: la ruta documentada es `transformers` (>= 4.57, < 6) con `AutoFeatureExtractor` y `AutoModel`, `trust_remote_code=True`, junto con `torch` >= 2.9.1, `torchaudio` >= 2.9.1, `timm` >= 0.9 y `einops` >= 0.7. Las herramientas habituales para LLM de texto (vLLM, llama.cpp, Ollama, TGI) no se documentan para este modelo y no hay versiones GGUF ni ONNX publicadas.
-- Latencia y throughput: no disponible. No se publican mediciones de velocidad de inferencia en la informacion proporcionada.
+- VRAM estimada para inferencia: con 85,5 millones de parámetros en fp32, los pesos ocupan aproximadamente 0,34 GB; en fp16, unos 0,17 GB. La memoria adicional depende de la longitud del audio y del tamaño de lote.
+- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de VRAM es suficiente para inferencia por lotes pequeños; A100 o H100 solo son necesarias para extracción masiva a gran escala.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, con amplio margen.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requiere custom_code del repositorio); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que están orientadas a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa con alternativas de la misma categoria (codificadores de audio auto-supervisados), usando los datos X-ARES y la informacion disponible:
+| Modelo | Parametros | Contexto / entrada | X-ARES media global | HEAR media global | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| BEST-RQ-2.1-base | 85,5 M | audio 16 kHz, parches de 4 frames | 54,59 | 75,50 | MIT | Hugging Face (transformers) |
+| BEST-RQ-2.2-base | no disponible | audio 16 kHz | 56,11 | 76,66 | no disponible | Hugging Face |
+| wav2vec 2.0 large | no disponible | audio 16 kHz | 37,84 | no disponible | no disponible | Hugging Face (facebook) |
+| Whisper base | no disponible | audio 16 kHz | 42,75 | no disponible | no disponible | Hugging Face (openai) |
+| data2vec-audio-base | no disponible | audio 16 kHz | 37,83 | no disponible | no disponible | Hugging Face (facebook) |
 
-| Modelo | Parametros | Global Mean (X-ARES) | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BEST-RQ-2.1-base | 85,5 M | 54,59 | MIT | Hugging Face, `transformers`, requiere `trust_remote_code` |
-| BEST-RQ-2.2-base | No disponible | 56,11 | No disponible en la informacion | Hugging Face; recomendado por el autor para proyectos nuevos |
-| BEST-RQ-2 | No disponible | 43,21 | No disponible en la informacion | Hugging Face |
-| data2vec-audio-base | No disponible | 37,83 | No disponible en la informacion | Hugging Face (facebook/data2vec-audio-base) |
-| wav2vec 2.0 | No disponible | 37,84 | No disponible en la informacion | Hugging Face (facebook/wav2vec2-large-100k-voxpopuli) |
-| Whisper (base) | No disponible | 42,75 | No disponible en la informacion | Hugging Face (openai/whisper-base) |
-
-Lectura de la comparativa: dentro del mismo presupuesto de entrenamiento (AudioSet, 200.000 pasos), BEST-RQ-2.1-base supera a data2vec, wav2vec 2.0, Whisper base, Audio-JEPA y BEST-RQ (Conformer y ViT) en las tres categorias, con la mayor ventaja en Music y Environment. La version 2.2 mejora a 2.1 en todas las categorias, por lo que 2.1 tiene sentido sobre todo como referencia de investigacion o cuando ya se tenga integrado en un pipeline existente.
+BEST-RQ-2.1-base supera a los codificadores clásicos en X-ARES por un margen amplio (más de 11 puntos sobre Whisper base y más de 16 sobre wav2vec 2.0) y queda ligeramente por debajo de BEST-RQ-2.2-base, su sucesor inmediato dentro de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Validacion comunitaria practicamente nula: 0 descargas y 0 likes en el momento de la consulta; es una publicacion de investigacion reciente sin adopcion amplia.
-- No es un modelo generativo: no produce texto, transcripciones ni respuestas; cualquier aplicacion requiere anadir y entrenar una cabeza de tarea.
-- Sesgos de los datos: AudioSet se construye a partir de audio de YouTube, con sobrerrepresentacion de contenido occidental, musical y de habla en ingles, y con posibles desequilibrios de genero, idioma y acentos que se trasladaran a las tareas derivadas.
-- Riesgo de error en tareas derivadas: aunque no hay alucinacion en el sentido de generacion de texto, un clasificador ajustado sobre estos embeddings puede producir falsos positivos y negativos, especialmente en dominios acusticos poco representados en AudioSet.
-- Sin datos de idioma: el modelo no declara cobertura linguistica; el rendimiento en habla dependera del idioma y de los datos de ajuste fino.
-- Contexto: no se declara un limite de contexto; la memoria necesaria crece con la duracion del audio, por lo que clips muy largos requieren troceado y agregacion de embeddings.
-- Codigo personalizado: el uso requiere `trust_remote_code=True`, lo que implica ejecutar Python incluido en el repositorio; conviene revisarlo y fijar una revision concreta (commit hash) para reproducibilidad.
-- Exportacion limitada: el repositorio no incluye predictores, cuantizadores, profesores ni estado del optimizador, por lo que no sirve para continuar el preentrenamiento auto-supervisado.
-- Metadatos incompletos: el paso del checkpoint no esta registrado en este fichero safetensors, lo que dificulta saber exactamente que punto del entrenamiento se exporto.
-- Licencia MIT: permisiva y apta para uso comercial, sin las restricciones de licencias de investigacion; aun asi, el usuario debe verificar el cumplimiento de las condiciones de uso de AudioSet y de los datos con los que haga ajuste fino.
+- Es un codificador de características, no un modelo generativo: no produce texto, transcripciones ni respuestas; requiere una cabeza de clasificación o un pipeline downstream.
+- El entrenamiento se realizó sobre AudioSet, con los sesgos de dominio y de anotación de ese corpus; el rendimiento puede degradarse en dominios acústicos poco representados.
+- No se han publicado datos sobre sesgos demográficos, acentos o idiomas específicos; conviene validar en el dominio objetivo antes de producción.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero los embeddings pueden producir clasificaciones erróneas con alta confianza en audio fuera de distribución.
+- La longitud de contexto y la ventana de entrada no están documentadas de forma explícita; la configuración de extracción (por ejemplo, ventanas solapadas al 50 %) afecta a los resultados y debe replicarse para obtener cifras comparables.
+- Requiere `trust_remote_code=True` en transformers, lo que implica ejecutar código del autor; auditar el código antes de desplegar.
+- Las puntuaciones de benchmarks proceden de ejecuciones de investigación previas a la exportación a Transformers y no de una reevaluación del checkpoint exportado.
+- Licencia MIT: permisiva para uso comercial, pero sin garantías del autor; verificar la procedencia de los datos de AudioSet para usos sensibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ltuncay/BEST-RQ-2.1-base
-- BEST-RQ-2.2-base (recomendado por el autor): https://huggingface.co/ltuncay/BEST-RQ-2.2-base
-- BEST-RQ-2: https://huggingface.co/ltuncay/BEST-RQ-2
-- BEST-RQ-ViT: https://huggingface.co/ltuncay/BEST-RQ-ViT
+- Modelo recomendado sucesor (BEST-RQ-2.2-base-2M): https://huggingface.co/ltuncay/BEST-RQ-2.2-base-2M
+- Modelo previo (BEST-RQ-2): https://huggingface.co/ltuncay/BEST-RQ-2
+- Modelo sucesor (BEST-RQ-2.2-base): https://huggingface.co/ltuncay/BEST-RQ-2.2-base
+- Variante ViT (BEST-RQ-ViT): https://huggingface.co/ltuncay/BEST-RQ-ViT
 - Audio-JEPA-base: https://huggingface.co/ltuncay/Audio-JEPA-base
-- Paper X-ARES: https://arxiv.org/abs/2505.16369
-- Repositorio del proyecto (README con resultados X-ARES): https://github.com/LudovicTuncay/audio-embeddings
-- Ejecucion de Weights & Biases de Audio-JEPA: https://wandb.ai/tuncay-ludovic/audio%20embeddings/runs/jp6l70l6
-- Baselines externos citados: https://huggingface.co/facebook/data2vec-audio-base, https://huggingface.co/facebook/wav2vec2-large-100k-voxpopuli, https://huggingface.co/openai/whisper-base
-- Los resultados de busqueda web proporcionados no contienen informacion relevante sobre este modelo (devuelven paginas de foros de automocion, reproductores de video y buscadores ajenos al tema).
+- Articulo BEST-RQ-2 (arXiv 2606.30700): https://arxiv.org/abs/2606.30700
+- Articulo X-ARES (arXiv 2505.16369): https://arxiv.org/abs/2505.16369
+- Articulo HEAR (arXiv 2203.03022): https://arxiv.org/abs/2203.03022
+- Repositorio del proyecto: https://github.com/LudovicTuncay/audio-embeddings
+- Resultados por tarea de BEST-RQ-2.2 (2M): https://github.com/LudovicTuncay/audio-embeddings/blob/master/docs/data/best_rq_2_2_2m_results.json
+- Evaluacion X-ARES en W&B: https://wandb.ai/tuncay-ludovic/X-ARES/runs/cw0rrt7o
+- Evaluacion X-ARES con ventanas solapadas: https://wandb.ai/tuncay-ludovic/X-ARES/runs/a7a3fy9z
+- Evaluacion HEAR en W&B: https://wandb.ai/tuncay-ludovic/HEAR/runs/hear-v2-aa56c55deb6099f6

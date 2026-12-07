@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 348583480,
   "parameters_human": "348.6M",
@@ -46,21 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Glossia",
-      "url": "https://glossia.ai/fr",
-      "snippet": "Glossia est un système d'exploitation linguistique open source où les linguistes et les équipes définissent comment votre …"
-    },
-    {
-      "title": "Glossia",
-      "url": "https://glossia.ai/",
-      "snippet": "Where do humans participate? Your team defines the voice and terminology, reviews translations, and refines the result. AI handles …"
-    },
-    {
-      "title": "Amazon.com: GLOSSIA AI Ultra Pro Smart Glasses: 4K Wearable …",
-      "url": "https://www.amazon.com/clp/B0G46KTH48",
-      "snippet": "GLOSSIA GLOSSIA AI Ultra Pro Smart Glasses: 4K Wearable Camera with 6-Axis EIS Stabilization, ChatGPT-4o Voice Assistant, …"
-    }
-  ]
+  "sources": []
 }

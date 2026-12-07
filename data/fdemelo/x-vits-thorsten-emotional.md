@@ -2,89 +2,88 @@
 
 ## Resumen
 
-x-vits Thorsten emotional es un modelo de síntesis de voz (text-to-speech) en alemán desarrollado por fdemelo (Thorsten Müller) que genera habla expresiva en ocho emociones distintas: neutral, divertido, enfadado, asqueado, sorprendido, somnoliento, borracho y susurrante. Se construye sobre la arquitectura Piper/VITS, un modelo TTS ligero de extremo a extremo, y parte del modelo base Thorsten-Voice/Piper-Scratch, afinado con el conjunto de datos emocional propio de Thorsten (OpenSLR 110). Su relevancia radica en que añade control emocional explícito y énfasis por palabra a un modelo TTS de tamaño reducido, algo poco habitual en voces Piper convencionales.
+x-vits · Thorsten emotional es un modelo de síntesis de voz (text-to-speech) en alemán desarrollado por fdemelo, construido sobre la arquitectura Piper/VITS y entrenado con la voz del actor de doblaje Thorsten Müller. Su particularidad es que no genera una única entonación neutra: el modelo permite seleccionar entre ocho emociones por frase (neutral, amused, angry, disgusted, surprised, sleepy, drunk y whisper) y marcar palabras concretas para enfatizarlas, algo que las voces Piper convencionales no ofrecen.
 
-El modelo tiene aproximadamente 25 millones de parámetros, se exporta a formato ONNX y está pensado para ejecutarse en CPU, lo que lo hace adecuado para despliegues ligeros, sistemas embebidos y aplicaciones de asistencia por voz sin GPU. Frente a una voz Piper estándar, que aprende un promedio de las emociones y lee todas las frases de forma similar, este modelo permite seleccionar la emoción por frase, marcar palabras con asteriscos para enfatizarlas y aplicar una intensidad de estilo ajustable.
+El modelo parte del checkpoint `thorsten/high` de Piper, afinado sobre las 11 horas de habla neutra de Thorsten, y se entrena adicionalmente con el dataset emocional del propio locutor (OpenSLR 110). La versión 0.3 incorpora embeddings de emoción aprendidos dentro de la voz y un modelo de prosodia basado en flow-matching que muestrea tono, sonoridad, energía y esfuerzo vocal por fonema. Todo el conjunto ronda los 41 millones de parámetros y se exporta a ONNX para inferencia en CPU.
 
-La licencia es CC0 1.0, lo que elimina restricciones de uso comercial. El repositorio ocupa aproximadamente 0,1 GB y se publicó en noviembre de 2026. Es un modelo de nicho, orientado al alemán y a la síntesis expresiva, no un modelo de propósito general.
+Es relevante porque demuestra que es posible añadir control emocional expresivo a un modelo TTS ligero (0,3 GB de repositorio, ejecutable sin GPU) manteniendo la licencia CC0, lo que facilita su uso comercial y su integración en asistentes de voz, audiolibros o sistemas de accesibilidad en alemán.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (Piper), text-to-speech de extremo a extremo con flow-matching para prosodia |
-| Parametros totales | ~25 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (exportado a ONNX; el autor no detalla variantes cuantizadas) |
+| Arquitectura | VITS (Piper) con modelo de prosodia flow-matching y embeddings de emoción |
+| Parámetros totales | ~41 M |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, procesa por frase) |
+| Tipos de cuantización | no disponible (exportado a ONNX; cuantización no especificada) |
 | Idiomas soportados | alemán (de) |
-| Licencia | CC0 1.0 |
+| Licencia | CC0-1.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS implementada en Piper, un sistema TTS de extremo a extremo que combina un codificador de texto, un prior y un decodificador generativo con normalización de flujo. Sobre esta base, x-vits 0.2 incorpora un modelo de flow-matching que muestrea entonación y duración por fonema, de modo que las frases no comparten una única melodía. Se añade además un mecanismo de control de estilo que permite seleccionar una de las ocho emociones por frase y ajustar su intensidad mediante el parámetro `style_strength`, donde valores superiores a 1 empujan la emoción más allá de lo aprendido.
+El modelo es una variante de VITS integrada en el ecosistema Piper, con un modelo adicional de prosodia basado en flow-matching que muestrea pitch, voicing, energía y esfuerzo vocal por fonema condicionado a la emoción elegida. Sobre la voz base se añaden embeddings de emoción aprendidos, de modo que cada emoción tiene su propio timbre (por ejemplo, el whisper es realmente susurrado y sin sonoridad, y el sleepy suena suave). El entrenamiento parte del checkpoint `thorsten/high` de Piper, afinado por el proyecto Piper a partir de la voz inglesa lessac high sobre 11 horas de habla neutra de Thorsten Müller, y se complementa con el dataset emocional del locutor (OpenSLR 110).
 
-El entrenamiento parte de Thorsten-Voice/Piper-Scratch y se afina con el conjunto de datos emocional de Thorsten (OpenSLR 110), que contiene grabaciones en las ocho emociones. Las grabaciones están normalizadas en sonoridad, por lo que el esfuerzo vocal (por ejemplo, el timbre brillante y presionado de un grito enfadado o el timbre oscuro de la voz somnolienta) se manifiesta en el timbre y no en el nivel. El susurro se genera sin voicing, como en las grabaciones originales. No se detalla en la información disponible el número de tokens de audio ni la composición exacta del dataset más allá de su origen.
+La versión 0.3 introduce varias mejoras: base de mayor calidad frente al checkpoint experimental Piper-Scratch, embeddings de emoción dentro de la voz (el whispering pasó de ~45 % de tramos sonoros a totalmente no sonoro), limpieza de las grabaciones mediante spectral gating (hasta 25 dB en whisper, sleepy y drunk, y 15 dB en el resto) para eliminar ruido de sala entre palabras, y niveles de salida por estilo. El modelo también predice qué palabras enfatizar cuando no se marcan explícitamente con asteriscos.
 
 ## Capacidades
 
-- Síntesis de voz en alemán con ocho emociones seleccionables por frase: neutral, divertido, enfadado, asqueado, sorprendido, somnoliento, borracho y susurrante.
-- Control de esfuerzo vocal: la emoción enfadada produce un timbre más brillante y presionado; la somnolienta, más oscuro.
-- Generación de susurro sin voicing.
-- Énfasis por palabra mediante la notación `*Wort*`; si no se marca, un modelo auxiliar predice qué palabras enfatizar.
-- Entonación y duración muestreadas por fonema mediante flow-matching, lo que evita una melodía única repetida.
-- Ajuste de intensidad emocional con `style_strength` (valores superiores a 1 intensifican la emoción).
-- Ejecución en CPU gracias a su tamaño reducido y exportación a ONNX.
-- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- Síntesis de voz en alemán con ocho emociones seleccionables por frase: neutral, amused, angry, disgusted, surprised, sleepy, drunk y whisper.
+- Control de énfasis: marcar palabras con `*palabra*` para estresarlas, o dejar que un modelo pequeño prediga las palabras a destacar.
+- Timbre emocional diferenciado por emoción gracias a embeddings aprendidos en la voz.
+- Prosodia variable por frase mediante flow-matching, evitando melodías repetitivas.
+- Niveles de volumen naturales por emoción: whisper 16 dB y sleepy/drunk 4 dB más bajos que el resto.
+- Inferencia en CPU gracias a la exportación ONNX.
+- No soporta tool calling, agentes ni otras capacidades de modelos de lenguaje; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Audiolibros y narración expresiva: el modelo permite asignar emociones distintas a diálogos y pasajes, y marcar palabras clave con `*Wort*` para dar énfasis, lo que produce una narración menos monótona que una voz Piper estándar.
-- Asistentes de voz para alemán en dispositivos sin GPU: al tener ~25M de parámetros y ejecutarse en CPU vía ONNX, puede integrarse en sistemas embebidos, Raspberry Pi o aplicaciones de escritorio con requisitos mínimos de hardware.
-- Contenido de entretenimiento y videojuegos: las emociones de susurro, borracho o enfadado permiten generar voces de personajes diferenciadas por estado de ánimo sin grabar múltiples actores.
-- Accesibilidad y lectores de pantalla: la variación de entonación y el énfasis automático o manual mejoran la comprensión de textos largos para personas con discapacidad visual.
-- Prototipado rápido de interfaces de voz: al ser CC0 y ligero, sirve para validar flujos de TTS expresivo en alemán antes de invertir en modelos mayores.
-- Generación de avisos y mensajes con carga emocional controlada: por ejemplo, mensajes de alerta con tono sorprendido o enfadado, o recordatorios con tono somnoliento, ajustando `style_strength` según el contexto.
+- Asistentes de voz en alemán: el modelo puede narrar respuestas con emoción adecuada al contexto (por ejemplo, amused para respuestas informales o neutral para información factual), ejecutándose en CPU en dispositivos sin GPU.
+- Audiolibros y narración expresiva: permite asignar emociones distintas a diálogos y pasajes, y enfatizar palabras clave mediante asteriscos para mejorar la entonación dramática.
+- Sistemas de accesibilidad: lectura de textos con control de énfasis y emoción para usuarios con discapacidad visual, ajustando el volumen por estilo (whisper o sleepy) según preferencias.
+- Contenido para redes y publicidad: generación de locuciones con emociones como surprised o angry para vídeos cortos, sin necesidad de infraestructura GPU.
+- Prototipado de interfaces conversacionales: integración en pipelines Piper existentes para experimentar con prosodia emocional antes de invertir en modelos mayores.
+- Investigación en habla expresiva: comparación de prosodia controlada frente a voces Piper neutras, con licencia CC0 que facilita la reproducibilidad y la publicación de resultados.
+- Doctores y aplicaciones de lectura: uso de whisper para entornos donde se requiere bajo volumen y sleepy para contenido relajante, con niveles de salida ya calibrados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye comparaciones cualitativas mediante muestras de audio (misma frase en ocho emociones frente a la grabación original y frente a una voz Piper estándar), pero no métricas cuantitativas como MOS, MCD ni tasas de error. El autor menciona que la emoción enfadada resulta unos 2 dB menos brillante que el grito de Thorsten, dato cualitativo que no constituye un benchmark formal.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está diseñado para CPU y se ejecuta sin GPU.
-- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente. En caso de usar GPU, no se especifican requisitos.
-- Cabe en tarjetas gráficas de consumo: sí, aunque su uso previsto es CPU; el tamaño del repositorio (~0,1 GB) es mínimo.
-- Opciones de despliegue: ONNX Runtime, Piper (el ecosistema nativo del modelo) y cualquier runtime compatible con ONNX. No se detalla soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no requiere GPU; ~41 M de parámetros y 0,3 GB de repositorio, ejecutable en CPU.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. No se documentan requisitos de GPU.
+- Cabe en GPU de consumo: sí, aunque no es necesario; el modelo está pensado para CPU.
+- Opciones de despliegue: runtime x-vits 0.3 (instalación vía pip desde el repositorio de GitHub), exportación ONNX; compatible con el ecosistema Piper.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Emociones | Idioma | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Emociones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| x-vits Thorsten emotional | ~25M | 8 seleccionables + énfasis | Alemán | CC0 1.0 | ONNX |
-| Thorsten-Voice Piper-Scratch (base) | ~25M (no confirmado) | Promedio de emociones, sin control | Alemán | no disponible en la información | Piper/VITS |
-| Piper estándar (voces alemanas) | Variable, típicamente decenas de millones | Una sola expresión | Alemán | Variable según voz | ONNX |
+| x-vits Thorsten emotional | ~41 M | no aplica | 8 | CC0-1.0 | Hugging Face (ONNX) |
+| Piper thorsten/high | no disponible | no aplica | 1 (neutra) | no disponible | Hugging Face / Piper |
+| Piper-Scratch (base anterior) | no disponible | no aplica | 1 (experimental) | no disponible | Hugging Face |
 
-La comparación principal que ofrece el autor es contra Piper-Scratch afinado con Piper/VITS sobre las mismas grabaciones emocionales, que aprende un promedio de las ocho emociones y no puede susurrar, gritar ni arrastrar las palabras bajo demanda. No se dispone de datos de benchmarks que permitan comparar rendimiento objetivo con otras voces TTS.
+La comparación se limita a las variantes Piper del mismo locutor mencionadas en la model card; no se dispone de datos de benchmarks ni de otros modelos TTS comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
 - Solo soporta alemán; no hay capacidades multilingües.
-- Es un modelo TTS, no un modelo de lenguaje: no genera texto, razonamiento, código ni admite tool calling.
-- La emoción enfadada resulta aproximadamente 2 dB menos brillante que las grabaciones originales de Thorsten, según el autor.
-- Las grabaciones están normalizadas en sonoridad, por lo que el esfuerzo vocal se refleja en el timbre y no en el volumen; esto puede limitar la percepción de intensidad en algunos contextos.
-- No se detallan sesgos del dataset más allá de su origen (voces de Thorsten), lo que puede limitar la diversidad de timbres.
-- Riesgo de artefactos en emociones extremas o con `style_strength` muy alto, no cuantificado en la información disponible.
-- Licencia CC0 1.0: permite uso comercial sin restricciones, pero conviene verificar la procedencia del dataset OpenSLR 110 y del modelo base.
-- No hay datos publicados de latencia, throughput ni métricas de calidad objetivas, lo que dificulta evaluar su idoneidad en producción a gran escala.
+- Es un modelo TTS, no un modelo de lenguaje: no genera texto, no razona ni soporta tool calling.
+- Requiere el runtime x-vits 0.3 específico; no es directamente compatible con otras herramientas Piper sin adaptación.
+- Los embeddings de emoción y la prosodia se entrenaron con un único locutor (Thorsten Müller), por lo que no hay variedad de voces.
+- Riesgo de artefactos o prosodia poco natural en frases fuera de dominio o con énfasis mal marcado; no se documentan métricas objetivas de calidad (MOS u otras).
+- La licencia CC0-1.0 permite uso comercial sin restricciones, pero el dataset de origen (OpenSLR 110) y la voz del locutor deben verificarse para usos distintos a los previstos por el autor.
+- No se especifican limitaciones de longitud de frase ni de contexto; el procesamiento es por frase.
+- No hay datos publicados de sesgos, alucinación (no aplica a TTS) ni latencia en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fdemelo/x-vits-thorsten-emotional
 - Repositorio x-vits: https://github.com/femelo/x-vits
-- Modelo base Thorsten-Voice Piper-Scratch: https://huggingface.co/Thorsten-Voice/Piper-Scratch
-- Dataset emocional (OpenSLR 110): https://www.openslr.org/110/
-- Piper (rhasspy): https://github.com/rhasspy/piper
-- Muestras de audio: https://huggingface.co/fdemelo/x-vits-thorsten-emotional/resolve/main/samples/
+- Piper (GitHub): https://github.com/rhasspy/piper
+- Checkpoint base thorsten/high: https://huggingface.co/datasets/rhasspy/piper-checkpoints/tree/main/de/de_DE/thorsten/high
+- Dataset emocional de Thorsten (OpenSLR 110): https://www.openslr.org/110/

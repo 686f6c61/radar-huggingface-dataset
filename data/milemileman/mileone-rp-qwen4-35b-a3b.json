@@ -5,7 +5,7 @@
   "author": "milemileman",
   "url": "https://huggingface.co/milemileman/MileOne-RP-Qwen4-35B-A3B",
   "created_at": "2026-12-05T13:59:33.000Z",
-  "updated_at": "2026-12-05T15:14:12.000Z",
+  "updated_at": "2026-12-06T18:17:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,7 +15,6 @@
   ],
   "tags": [
     "llama.cpp",
-    "safetensors",
     "gguf",
     "qwen4",
     "qwen4-35b-a3b",
@@ -41,18 +40,17 @@
     "region:us",
     "conversational"
   ],
-  "likes": 1,
-  "downloads_30d": 0,
+  "likes": 2,
+  "downloads_30d": 1045,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 31228523440,
+  "storage_bytes": 31208827936,
   "storage_human": "31.2 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
-    "gguf",
-    "safetensors"
+    "gguf"
   ],
   "is_conversational": true,
   "gated": false,

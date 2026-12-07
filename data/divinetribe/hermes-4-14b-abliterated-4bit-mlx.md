@@ -2,52 +2,56 @@
 
 ## Resumen
 
-Hermes-4-14B-abliterated-4bit-mlx es una cuantizacion de 4 bits en formato MLX del modelo Babsie/Hermes-4-14B-BF16-abliterated, publicada por el usuario divinetribe. El modelo original parte de la familia Hermes 4 de NousResearch, cuyo post-entrenamiento se aplica sobre una base Qwen3 de 14B parametros, e incorpora despues una capa de "abliteration" (proyeccion de la direccion de rechazo segun Arditi et al., 2024) que elimina la tendencia del modelo a rechazar peticiones.
+Hermes-4-14B-abliterated-4bit-mlx es una cuantizacion en 4 bits del modelo Hermes-4-14B-abliterated en formato MLX, optimizada para inferencia local en Apple Silicon. Lo publica el usuario divinetribe (Matt Macosko) y deriva de Babsie/Hermes-4-14B-BF16-abliterated, que a su vez parte del post-entrenamiento Hermes 4 de NousResearch sobre una base Qwen3 de 14B. El modelo conserva la arquitectura Qwen3 y hereda su tokenizador y plantilla de chat, pero incorpora el ajuste de instrucciones de Hermes, orientado a uso de herramientas, salida estructurada y seguimiento de instrucciones.
 
-La relevancia de esta version concreta es practica: reduce un modelo de aproximadamente 28 GB en BF16 a unos 8,3 GB en safetensors MLX de 4 bits (group size 64), lo que permite ejecutarlo en un MacBook con 16 GB de memoria unificada. Mantiene la ventana de contexto de 40.960 tokens heredada del modelo upstream y esta pensado para inferencia local en Apple Silicon mediante mlx-lm, sin dependencia de la nube ni de claves de API.
+La innovacion principal de esta version es doble. Por un lado, la abliteracion aplicada por Babsie proyecta fuera la direccion de rechazo de los pesos BF16 siguiendo el metodo de Arditi et al. (2024), de modo que el modelo deja de declinar peticiones benignas pero incomodas. Por otro, la conversion a 4 bits afines con grupo de 64 reduce el peso en disco a unos 8,3 GB, lo que permite ejecutar un modelo de 14.768.307.200 parametros en un MacBook con 16 GB de memoria unificada.
 
-El modelo conserva las capacidades de instruccion y uso de herramientas propias del post-entrenamiento Hermes, pero pierde los filtros de rechazo, lo que lo hace adecuado solo para entornos donde el operador asume la moderacion del contenido. La licencia es Apache 2.0, heredada de la familia Qwen3/Hermes 4.
+El resultado es un modelo de texto conversacional en ingles, con 40.960 tokens de contexto, pensado para despliegue on-device sin API ni telemetria. Su interes actual reside en que combina tres piezas dificiles de reunir: un modelo de 14B con buen seguimiento de instrucciones, una variante sin rechazos y un formato MLX que aprovecha de forma nativa la GPU y la memoria unificada de los chips Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3, con post-entrenamiento Hermes 4 |
-| Parametros totales | 14.768.307.200 (14,77 B) |
+| Arquitectura | Transformer denso Qwen3 con post-entrenamiento Hermes 4 |
+| Parametros totales | 14.768.307.200 |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 40.960 tokens |
-| Tipos de cuantizacion | 4 bits afina (affine), group size 64, formato MLX |
-| Idiomas soportados | Ingles (segun la model card y los metadatos) |
+| Tipos de cuantizacion | 4 bits afines, group size 64 (unica variante publicada en este repo) |
+| Idiomas soportados | Ingles (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors MLX (dos shards: 5,35 GB + 2,95 GB) |
+| Formato de pesos | Safetensors MLX (dos shards: 5,35 GB y 2,95 GB) |
+| Tamano del repo | 8,3 GB |
+| Libreria | mlx-lm (conversion realizada con mlx-lm 0.31.2) |
+| Modelo base | Babsie/Hermes-4-14B-BF16-abliterated |
+| Relacion con el base | quantized |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer denso de Qwen3 con 14,77 mil millones de parametros, sobre el que NousResearch aplico su post-entrenamiento Hermes 4. Ese post-entrenamiento esta orientado a seguir instrucciones, generar salidas estructuradas y ejecutar tool calling, y es el responsable de las capacidades conversacionales y de agente del modelo. El tokenizador y la plantilla de chat son los de Qwen3.
+La arquitectura subyacente es un transformer denso de la familia Qwen3, con 14.768.307.200 parametros. Sobre esa base, NousResearch aplico el post-entrenamiento Hermes 4, que segun la model card esta afinado para uso de herramientas, salida estructurada y respuestas a preguntas benignas pero delicadas sin rechazo preventivo. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en esa fase.
 
-Sobre los pesos BF16 resultantes, Babsie aplico abliteration: una proyeccion que elimina la direccion de rechazo en el espacio de activaciones, siguiendo el metodo descrito por Arditi et al. (2024). Esta intervencion no anade capacidades nuevas ni reentrena el modelo; solo suprime la respuesta de negativa ante peticiones que el modelo original rechazaria. Posteriormente, divinetribe convirtio los pesos a 4 bits afina con group size 64 usando mlx-lm 0.31.2, generando los dos shards safetensors que componen el repositorio. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO empleadas en el modelo original.
+La capa de abliteracion la aporta Babsie sobre los pesos BF16: se aplica una proyeccion de la direccion de rechazo siguiendo el metodo de Arditi et al. (2024, arXiv:2406.11717), que elimina la direccion latente asociada a las respuestas de negativa sin reentrenar el modelo. Posteriormente, divinetribe convierte los pesos a MLX con cuantizacion de 4 bits afines y grupo de 64, dividiendo el resultado en dos shards. No se mencionan innovaciones adicionales como decodificacion especulativa o atencion lineal; la ganancia de rendimiento proviene del formato MLX y de la reduccion de precision.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en ingles.
-- Seguimiento de instrucciones con plantilla de chat Qwen3.
-- Tool calling y function calling, heredados del post-entrenamiento Hermes 4.
-- Generacion de salidas estructuradas (JSON y formatos similares).
-- Razonamiento multi-paso orientado a tareas de agente.
-- Generacion de codigo y asistencia en tareas de programacion.
-- Ausencia de rechazos ante peticiones benignas pero incomodas o sensibles (abliterated).
+- Seguimiento de instrucciones y salida estructurada, herencia del post-entrenamiento Hermes 4.
+- Uso de herramientas y function calling, segun la model card del modelo base.
+- Razonamiento de varios pasos y flujos de agente, con 40.960 tokens de contexto.
+- Respuestas a peticiones benignas pero delicadas sin rechazo preventivo, gracias a la abliteracion.
 - Inferencia local en Apple Silicon mediante mlx-lm, con servidor compatible con la API de OpenAI.
-- No dispone de vision, audio ni modo de razonamiento extendido explicito.
+- Integracion con clientes de la API de Anthropic a traves del stack claude-code-local.
+- Capacidades multimodales, de audio o de vision: no disponibles en esta variante.
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede conectarse a clientes compatibles con la API de OpenAI o Anthropic mediante el servidor mlx-lm y el stack claude-code-local, permitiendo autocompletado, refactorizacion y explicacion de codigo sin enviar codigo a la nube.
-- Automatizacion de agentes en Mac: con tool calling y 40.960 tokens de contexto, puede gestionar bucles de razonamiento multi-paso que invocan herramientas locales (shell, ficheros, APIs internas) en flujos de automatizacion.
-- Procesamiento de documentos largos: la ventana de 40 K tokens permite resumir, extraer entidades o responder preguntas sobre contratos, informes o transcripciones de forma local.
-- Prototipado rapido de aplicaciones LLM: el servidor mlx-lm expone un endpoint compatible con OpenAI, lo que permite desarrollar y probar integraciones sin coste de API ni latencia de red.
-- Entornos con requisitos de privacidad: al ejecutarse integramente en el dispositivo, es apto para flujos con datos sensibles (legal, salud, NDA) donde no se permite salida de datos, segun el uso previsto por el autor en su linea AirGap AI.
-- Generacion de contenido sin filtros: util para investigacion sobre moderacion, red teaming o generacion creativa que el modelo base rechazaria, asumiendo el operador la responsabilidad del contenido.
-- Educacion e investigacion: permite estudiar el efecto de la abliteration y de la cuantizacion de 4 bits sobre un modelo de 14B en hardware de consumo.
+- Asistente de codigo en local: el modelo puede integrarse en el flujo de claude-code-local y atender peticiones de edicion y generacion de codigo sin enviar datos a la nube, aprovechando sus 40 K de contexto para mantener el estado de un proyecto mediano.
+- Automatizacion de agentes con tool calling: al soportar function calling y razonamiento multi-paso, encaja en pipelines donde el modelo decide que herramienta invocar y encadena varias llamadas dentro de la misma ventana de contexto.
+- Procesamiento de documentos confidenciales: al ejecutarse on-device y sin telemetria, es adecuado para resumir contratos, informes o historiales en entornos con requisitos de confidencialidad, como los flujos de AirGap AI que menciona el autor.
+- Prototipado rapido en un MacBook de 16 GB: con solo 8,3 GB en disco, permite probar un modelo de 14B en hardware de consumo sin GPU dedicada, lo que acelera la iteracion en experimentos de prompting.
+- Servidor local compatible con OpenAI: mediante mlx_lm.server se expone un endpoint /v1/chat/completions en localhost al que pueden apuntar SDKs existentes, util para pruebas de integracion sin coste de API.
+- Generacion de texto creativo sin filtros: la abliteracion permite redactar ficcion con temas delicados o personajes moralmente ambiguos sin que el modelo introduzca negativas, dejando la moderacion al operador.
+- Evaluacion de modelos y comparativas internas: sirve como referencia de un 14B cuantizado en MLX frente a otras variantes de la misma familia en pruebas de calidad y latencia sobre Apple Silicon.
 
 ## Benchmarks y rendimiento
 
@@ -55,45 +59,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: unos 8,3 GB para los pesos en 4 bits, mas overhead de KV cache y runtime; en la practica, entre 9 y 10 GB para contexto moderado.
-- Cabe en Mac con 16 GB de memoria unificada; funciona con holgura en equipos de 32 GB o mas, donde pueden cargarse varios modelos a la vez.
-- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4 y posteriores). El formato MLX no esta pensado para GPU NVIDIA o AMD.
-- En GPU NVIDIA no es directamente desplegable en este formato; requeriria reconvertir a GGUF o a pesos estandar.
-- Opciones de despliegue: mlx-lm (Python), servidor mlx-lm con API compatible con OpenAI, y el stack claude-code-local para clientes de la API de Anthropic.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del chip y de la longitud de contexto.
+- VRAM o memoria unificada estimada: unos 8,3 GB de pesos en 4 bits; con overhead de ejecucion conviene reservar 10-12 GB.
+- Cabe en un Mac con 16 GB de memoria unificada, segun la model card, y va con holgura en equipos de 32 GB o mas.
+- En maquinas de 64 GB o mas se pueden mantener varios modelos cargados a la vez.
+- GPU recomendadas: chips Apple Silicon (series M1, M2, M3 y M4, en variantes Pro, Max y Ultra). No esta pensado para GPU NVIDIA ni AMD.
+- Despliegue: mlx-lm para Python, mlx_lm.server como servidor compatible con OpenAI, y el stack claude-code-local para clientes de la API de Anthropic.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hermes-4-14B-abliterated-4bit-mlx (este) | 14,77 B | 40.960 | 4 bits MLX | Apache 2.0 | Hugging Face |
-| Babsie/Hermes-4-14B-BF16-abliterated | 14,77 B | 40.960 | BF16 (~28 GB) | Apache 2.0 | Hugging Face |
-| Llama-3.3-70B-Instruct-abliterated-8bit-mlx (mismo autor) | 71 B | no disponible | 8 bits MLX (~75 GB) | no disponible | Hugging Face |
-| gemma-4-31b-it-abliterated-4bit-mlx (mismo autor) | 31 B | no disponible | 4 bits MLX (~16 GB) | no disponible | Hugging Face |
-
-La comparativa se limita a los modelos citados en la propia model card; no se dispone de datos de rendimiento comparativo entre ellos.
+| Modelo | Parametros | Disco | Contexto | Formato | Licencia | Enfoque |
+|---|---|---|---|---|---|---|
+| Hermes-4-14B-abliterated-4bit-mlx (este) | 14,8 B | ~8 GB | 40.960 | MLX 4 bits | Apache 2.0 | 14B sin rechazos para Macs de 16 GB |
+| Llama-3.3-70B-Instruct-abliterated-8bit-mlx (divinetribe) | 71 B | ~75 GB | no disponible | MLX 8 bits | no disponible | Razonamiento mas exigente, Macs de 96 GB o mas |
+| gemma-4-31b-it-abliterated-4bit-mlx (divinetribe) | 31 B | ~16 GB | no disponible | MLX 4 bits | no disponible | Codigo diario, Macs de 32 GB o mas |
+| Babsie/Hermes-4-14B-BF16-abliterated (base) | 14,8 B | ~28 GB | 40.960 | Safetensors BF16 | Apache 2.0 | Misma capacidad sin cuantizar, requiere mas memoria |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la direccion de rechazo, pero no garantiza la calidad ni la seguridad de las respuestas; el operador asume la moderacion del contenido generado.
-- Riesgo de alucinacion propio de un modelo de 14B, especialmente en tareas de conocimiento factual y contextos largos.
-- Soporte limitado al ingles segun los metadatos; el rendimiento en castellano no esta garantizado.
-- La cuantizacion a 4 bits puede degradar ligeramente la precision respecto al BF16 original, sobre todo en tareas de razonamiento complejo y generacion de codigo.
-- El formato MLX restringe el despliegue a Apple Silicon; no es portable directamente a GPU NVIDIA sin reconversion.
-- Aunque la licencia es Apache 2.0, el uso comercial debe respetar tambien las condiciones de los modelos upstream (Qwen3 y Hermes 4).
-- No dispone de vision, audio ni modo de razonamiento extendido, lo que limita su uso en tareas multimodales.
-- El modelo esta pensado para inferencia local; no se han publicado datos de throughput ni de latencia para planificacion de produccion.
+- La abliteracion suprime la direccion de rechazo, no mejora las capacidades del modelo; puede aumentar la probabilidad de respuestas inapropiadas o daninas y traslada toda la moderacion al operador.
+- Riesgo de alucinacion habitual en modelos de 14B, especialmente en tareas de conocimiento factual denso y con contextos largos cerca del limite de 40 K.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano no esta verificado y puede degradarse.
+- La cuantizacion a 4 bits introduce perdida de precision respecto al BF16 original; no se han publicado evaluaciones que cuantifiquen esa perdida.
+- La licencia Apache 2.0 se hereda de la familia Hermes 4 y Qwen3, pero el uso comercial de una variante abliterada puede entrar en conflicto con las politicas de los proveedores upstream y con la normativa aplicable; conviene revisarlo antes de produccion.
+- El formato MLX limita el despliegue a Apple Silicon; no es portable a vLLM, TGI ni llama.cpp sin reconvertir los pesos.
+- El repositorio tiene pocas descargas y likes (2.492 y 5 en el momento de la consulta), por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/divinetribe/Hermes-4-14B-abliterated-4bit-mlx
 - Modelo base: https://huggingface.co/Babsie/Hermes-4-14B-BF16-abliterated
-- Repositorio claude-code-local: https://github.com/nicedreamzapp/claude-code-local
-- Perfil del autor en GitHub: https://github.com/nicedreamzapp
-- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Coleccion Abliterated MLX for Apple Silicon: https://huggingface.co/collections/divinetribe/abliterated-mlx-for-apple-silicon
-- Paper de referencia sobre abliteration (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
-- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Paper de abliteracion (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
 - NousResearch en Hugging Face: https://huggingface.co/NousResearch
 - Qwen en Hugging Face: https://huggingface.co/Qwen
 - Babsie en Hugging Face: https://huggingface.co/Babsie
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- claude-code-local: https://github.com/nicedreamzapp/claude-code-local
+- Perfil de GitHub del autor: https://github.com/nicedreamzapp
+- Coleccion de modelos MLX abliterados: https://huggingface.co/collections/divinetribe/abliterated-mlx-for-apple-silicon
+- Modelos del autor: https://nicedreamzwholesale.com/software/huggingface/
+- AirGap AI: https://nicedreamzwholesale.com/airgap/

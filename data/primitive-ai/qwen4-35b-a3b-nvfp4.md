@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una versión cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por primitive-ai. Se trata de un modelo multimodal (image-text-to-text) de arquitectura MoE con 35B parámetros totales y 3B activos, que incorpora una tabla de embeddings n-gram de 20B parámetros y una capa MTP (multi-token prediction) de 2B. El build reduce el peso de 113,65 GB (BF16) a 46,88 GB mediante cuantización NVFP4 de los expertos enrutados, manteniendo el resto de módulos en BF16.
+Qwen4-35B-A3B-NVFP4 es una compilación cuantizada en NVFP4 del modelo Qwen4-35B-A3B de Qwen, publicada por primitive-ai. Se trata de un modelo MoE multimodal (image-text-to-text) de 35.000 millones de parámetros totales con 3.000 millones activos por token, al que se le añaden una tabla de embeddings n-gram de 20.000 millones de parámetros y una capa MTP de 2.000 millones. La compilación reduce el peso de 113,65 GB (BF16) a 46,88 GB manteniendo el resto de módulos en BF16 byte a byte idénticos al release original.
 
-La innovación principal de este checkpoint es la cuantización selectiva: solo los 256 expertos enrutados de cada una de las 40 capas se almacenan en NVFP4 (E2M1 con escala E4M3 por cada 16 valores y escala global FP32), mientras que atención, expertos compartidos, routers, hiperconexiones, capa MTP, embeddings, LM head y encoder de visión permanecen en BF16 byte a byte idénticos al release original. La tabla de embeddings n-gram se copia del checkpoint FP8 oficial de Qwen.
+El objetivo de esta build es hacer viable el despliegue del modelo en una única GPU de 96 GB (RTX PRO 6000 Blackwell) con una ventana de contexto de 32.768 tokens y un pool de KV cache de 4.434.027 tokens, frente a los 1.331.415 que permite la versión BF16 en la misma tarjeta. La cuantización se aplica exclusivamente a los 256 expertos enrutados de cada una de las 40 capas, que almacenan pesos NVFP4 (E2M1, escala E4M3 por cada 16 valores, escala global FP32), mientras que las activaciones que entran en ellos se cuantizan a NVFP4 en tiempo de ejecución (W4A4).
 
-El resultado es un modelo que cabe en una sola GPU de 96 GB con un pool KV de 4.434.027 tokens a ventana de 32.768, frente a 1.331.415 del BF16. El drift medido es de +38,38×10⁻³ nats por token respecto a BF16, con un acuerdo top-1 del 93,2%, lo que lo hace relevante para despliegues en producción con restricciones de VRAM sin renunciar a la mayor parte de la calidad del modelo original.
+La relevancia de esta ficha radica en que documenta con mediciones reales el compromiso entre ahorro de memoria, velocidad y degradación de calidad: la build logra 1.077 tok/s a concurrencia 32 frente a 700 del BF16, con una deriva de +35,61×10⁻³ nats por token y un 93,5 % de acuerdo top-1 respecto al modelo de referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida: 30 capas Gated DeltaNet (atención lineal) + 10 capas de atención dispersa, con hiperconexiones de 4 flujos |
-| Parámetros totales | 56.823.261.843 (incluye 20B de tabla n-gram y 2B de capa MTP) |
-| Parámetros activos | 3B (top-8 de 256 expertos enrutados por capa + 1 experto compartido) |
-| Longitud de contexto | 32.768 tokens (configurado en los benchmarks; ventana nativa no disponible) |
-| Tipos de cuantización | NVFP4 (W4A4) en expertos enrutados; FP8 en tabla n-gram; BF16 en resto de módulos |
+| Arquitectura | MoE híbrida: 30 capas Gated DeltaNet (linear attention) + 10 capas de sparse attention, 4-stream hyper-connections, capa MTP, encoder de visión de 27 bloques |
+| Parametros totales | 56.823.261.843 (35B del modelo base + 20B de tabla n-gram + 2B de capa MTP) |
+| Parametros activos | 3B (top-8 de 256 expertos enrutados + 1 experto compartido por capa) |
+| Longitud de contexto | 32.768 tokens configurados en el comando de despliegue; pool KV de 4.434.027 tokens en una GPU de 96 GB |
+| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados (E2M1 con escala E4M3 por 16 valores y escala global FP32); tabla n-gram en FP8 (float8_e4m3fn); resto en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con compressed-tensors; compatible con vLLM |
+| Formato de pesos | safetensors con compressed-tensors; librería vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida de 40 capas: 30 capas de atención lineal Gated DeltaNet y 10 capas de atención dispersa. Cada capa contiene 256 expertos enrutados (top-8) más un experto compartido, con hiperconexiones de 4 flujos que conectan las capas. Adicionalmente incorpora una tabla de embeddings n-gram de 20B parámetros, una capa MTP de 2B para decodificación especulativa y un encoder de visión de 27 bloques. Los detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida de 40 capas: 30 capas de Gated DeltaNet con atención lineal y 10 capas de sparse attention. Cada capa contiene 256 expertos enrutados con enrutamiento top-8 más un experto compartido, e incorpora 4-stream hyper-connections. A esto se suman una tabla de embeddings n-gram de 20.000 millones de parámetros y una capa MTP (multi-token prediction) de 2.000 millones, además de un encoder de visión de 27 bloques que habilita la modalidad image-text-to-text.
 
-La modificación de primitive-ai consiste en cuantizar a NVFP4 los pesos de las proyecciones gate, up y down de los expertos enrutados en las 40 capas, con activaciones también en NVFP4 en tiempo de ejecución. Cada experto comparte una escala global entre gate y up porque vLLM fusiona ambas proyecciones. La tabla n-gram se sustituye por la versión FP8 del checkpoint oficial Qwen4-35B-A3B-FP8, y `text_config.ple_embedding_dtype` se establece en `float8_e4m3fn`. El resto de módulos se mantiene byte-idéntico al release BF16. El checkpoint usa el formato compressed-tensors y requiere la imagen `vllm/vllm-openai:qwen4` de Qwen.
+Esta compilación concreta no reentrena el modelo: es una cuantización post-entrenamiento. Los expertos enrutados (proyecciones gate, up y down de las 40 capas) se almacenan en NVFP4 con una escala global compartida entre gate y up porque vLLM fusiona ambas proyecciones. La tabla n-gram se copia byte a byte desde Qwen4-35B-A3B-FP8, que la almacena en FP8, y el atributo `text_config.ple_embedding_dtype` se fija a `float8_e4m3fn` para que la imagen de vLLM cargue la tabla correctamente. Atención, expertos compartidos, routers, hyper-connections, capa MTP, embeddings, LM head y encoder de visión permanecen en BF16 e idénticos al release. No se dispone de información sobre el dataset de entrenamiento original ni sobre las fases de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo thinking activable (parámetros de muestreo distintos con thinking on/off).
-- Comprensión de imágenes y texto (pipeline image-text-to-text) mediante encoder de visión de 27 bloques.
-- Tool calling y function calling, con parsers dedicados (`--reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice`).
-- Capacidad de abstención: el modelo puede declinar responder, medido en la suite de evaluación (63,3 puntos en el build NVFP4).
-- Decodificación especulativa mediante capa MTP (hasta 3 tokens especulativos configurables).
-- Soporte de contexto largo: pool KV de 4.434.027 tokens a ventana de 32.768 en una GPU de 96 GB.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento con modo thinking activable, con parsers dedicados `qwen4` para razonamiento y tool calling en vLLM.
+- Procesamiento multimodal image-text-to-text mediante un encoder de visión de 27 bloques.
+- Tool calling y function calling, con soporte de `--enable-auto-tool-choice` y parser específico; la suite de 200 ítems de tool calling obtiene 81,9 puntos.
+- Decodificación especulativa mediante MTP con 3 tokens draft, soportada en la imagen `vllm/vllm-openai:qwen4`.
+- Razonamiento multi-step y comportamiento de abstención (puntuación de 65,0 en la suite de abstain).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Conocimiento general medido en 92,7 sobre una suite de 1.170 ítems.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de 96 GB: el modelo cabe en una RTX PRO 6000 Blackwell con ventana de 32.768 tokens y pool KV de 4,4M tokens, lo que permite servir cargas concurrentes (hasta 64 secuencias) sin clúster multi-GPU.
-- Atención al cliente multimodal: el pipeline image-text-to-text permite procesar capturas, documentos escaneados o imágenes junto a texto en conversaciones multi-turno con contexto largo.
-- Agentes con tool calling: los parsers de razonamiento y tool calling de Qwen permiten integrar el modelo en flujos agénticos que invocan APIs externas, con abstención calibrada (63,3 en la suite de abstención) para evitar acciones no deseadas.
-- Generación de código en pipelines: con 3B parámetros activos y decodificación especulativa MTP, el throughput por token es bajo en cómputo, adecuado para autocompletado y revisión en CI/CD.
-- Razonamiento con presupuesto de tokens: el modo thinking con presupuesto de 16.384 tokens y temperatura 1.0 permite tareas de análisis que requieren cadenas de razonamiento largas.
-- Procesamiento de documentos largos: la ventana de 32.768 tokens y el pool KV masivo permiten analizar contratos, informes o expedientes completos en una sola pasada.
-- Evaluación comparativa de cuantizaciones: el checkpoint sirve como referencia para medir el impacto de NVFP4 W4A4 frente a BF16 (drift +38,38×10⁻³ nats/token, top-1 93,2%) en cargas reales.
+- Despliegue en una única GPU de 96 GB: la build ocupa 46,88 GB y permite servir el modelo con contexto de 32.768 tokens en una RTX PRO 6000 Blackwell, algo inviable con el release BF16 si se necesita un pool KV amplio.
+- Servicio de alto throughput: con 1.077 tok/s a concurrencia 32 y 148,1 tok/s en single-stream, es adecuada para APIs de generación con muchas peticiones concurrentes y presupuesto de latencia moderado.
+- Asistentes con tool calling: el parser `qwen4` y `--enable-auto-tool-choice` permiten integrar el modelo en agentes que invocan funciones externas, con una puntuación de 81,9 en la suite de tool calling.
+- Análisis de documentos con imagen: la modalidad image-text-to-text y el encoder de visión permiten procesar capturas, diagramas o documentos escaneados junto a texto en una misma conversación.
+- Razonamiento con presupuesto de tokens controlado: el modo thinking con un budget de 16.384 tokens (usado en las mediciones) encaja en tareas de análisis que requieren cadena de razonamiento explícita.
+- Abstención controlada en producción: la puntuación de 65,0 en abstain indica que el modelo rechaza responder cuando no tiene base suficiente, útil en dominios regulados donde una respuesta inventada es costosa.
+- Prototipado e investigación en una sola tarjeta: al caber en una GPU consumer-profesional, facilita experimentación con modelos MoE multimodales sin clúster multi-GPU.
 
 ## Benchmarks y rendimiento
 
-Medidos en una RTX PRO 6000 Blackwell (96 GB). La suite de conocimiento tiene 1.170 ítems y la de tool calling 200 ítems, a temperatura 0,6 / top_p 0,95 / top_k 20, thinking on, presupuesto de 16.384 tokens y concurrencia 32. El drift se calcula sobre 400 trazas de razonamiento (142.894 tokens de completion).
+Mediciones sobre una RTX PRO 6000 Blackwell (96 GB), precisión de conocimiento sobre 1.170 ítems y tool calling sobre 200 ítems, con temperature 0.6, top_p 0.95, top_k 20, thinking activo, budget de 16.384 tokens y concurrencia 32. Throughput con 8K de entrada y 512 de salida, sin prefix cache.
 
-| Build | Formato | Tamaño | Drift (×10⁻³ nats/token) | Acuerdo top-1 | Conocimiento | Tool calling | Abstención | Finalización | tok/s @1 | tok/s @32 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B BF16 (release Qwen) | BF16 | 113,65 GB | 0 (referencia) | 100% | 92,1 | 83,1 | 66,7 | 99,6% | 139,0 | pendiente |
-| Este repo | NVFP4 W4A4 expertos enrutados, tabla n-gram FP8, resto BF16 | 46,88 GB | +38,38 | 93,2% | pendiente | 80,6 | 63,3 | pendiente | pendiente | pendiente |
-| NVFP4A16 | NVFP4 W4A16 expertos enrutados, tabla n-gram FP8, resto BF16 | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente |
-| Mixed NVFP4/FP8 | NVFP4 W4A4 expertos enrutados, proyecciones de atención y tabla n-gram en FP8 | 45,60 GB | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente |
+| Build | Formato | Tamano | Deriva (×10⁻³ nats/token) | Acuerdo top-1 | Knowledge | Tool call | Abstain | Tok/s @1 | Tok/s @32 |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B BF16 (release) | BF16 | 113,65 GB | 0 (referencia) | 100 % | 92,1 | 83,1 | 66,7 | 139,0 | 700 |
+| Qwen4-35B-A3B-NVFP4 (esta build) | NVFP4 W4A4 expertos, FP8 n-gram, resto BF16 | 46,88 GB | +35,61 | 93,5 % | 92,7 | 81,9 | 65,0 | 148,1 | 1.077 |
+| Qwen4-35B-A3B-NVFP4A16 | NVFP4 W4A16 expertos, FP8 n-gram, resto BF16 | 46,87 GB | +20,49 | 94,5 % | 92,3 | 84,0 | 64,2 | 157,7 | 1.004 |
+| Qwen4-35B-A3B-mixed-NVFP4-FP8 | FP8 W8A8 en capas 10-29, NVFP4 W4A16 en el resto | 53,98 GB | +11,37 | 95,1 % | 92,4 | 82,7 | 63,3 | 157,6 | 961 |
 
-El error estándar del drift sobre trazas es de 2,28 para este build. El tool calling se midió con tres ejecuciones por build, con variación de hasta 1,5 puntos entre ejecuciones del mismo build. El conocimiento es una sola ejecución por build.
+La deriva y el acuerdo top-1 se calculan sobre 400 trazas de razonamiento (142.894 tokens de completion), con error estándar de 2,11 por traza para esta build. El tool calling es la media de tres ejecuciones y la variación entre ejecuciones de una misma build puede llegar a 4,0 puntos en la puntuación agrupada. Knowledge es una única ejecución por build.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 46,88 GB de pesos; con `--gpu-memory-utilization 0.92` en una GPU de 96 GB se obtiene un pool KV de 4.434.027 tokens a ventana de 32.768. La tabla n-gram (unos 20,5 GB) se mantiene en memoria host por defecto en la imagen de vLLM.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB), validada por el autor; A100 80 GB y H100 80 GB son candidatas por capacidad, aunque no están validadas en la información disponible.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB con la ventana completa; requeriría reducir contexto o particionar.
-- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (obligatoria por el soporte de qwen4_moe y compressed-tensors NVFP4). El autor no menciona soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 139,0 tok/s a concurrencia 1 en BF16 como referencia; el throughput de este build NVFP4 está pendiente de medición en la información disponible.
+- VRAM estimada: 46,88 GB de pesos más overhead de KV cache y activaciones; el comando de referencia usa `--gpu-memory-utilization 0.92` sobre una GPU de 96 GB.
+- GPU recomendada: una RTX PRO 6000 Blackwell (96 GB) es la plataforma validada. No se ha documentado funcionamiento en GPUs consumer de 24 GB o 48 GB.
+- Cabe en consumer GPU: no disponible según la información proporcionada; el tamaño de pesos (46,88 GB) excede la VRAM de las RTX 4090 (24 GB) y queda al límite de una RTX 5090 (32 GB) sin margen para KV cache.
+- Despliegue: imagen `vllm/vllm-openai:qwen4` con `--trust-remote-code`, `--kv-cache-dtype nvfp4`, `--attention-config.indexer_kv_dtype fp8`, `--reasoning-parser qwen4`, `--tool-call-parser qwen4` y `--speculative-config '{"method":"mtp","num_speculative_tokens":3}'`.
+- Memoria host: la imagen mantiene la tabla n-gram en memoria del host por defecto (unos 20,5 GB), lo que hay que prever en el servidor.
+- Throughput medido: 148,1 tok/s en single-stream y 1.077 tok/s a concurrencia 32 en una sola tarjeta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Drift vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B BF16 (Qwen) | 35B (3B activos) + 20B n-gram + 2B MTP | 32.768 (configurado) | 0 (referencia) | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-NVFP4 (este repo) | 35B (3B activos) + 20B n-gram + 2B MTP | 32.768 (configurado) | +38,38×10⁻³ nats/token | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-NVFP4A16 (primitive-ai) | 35B (3B activos) + 20B n-gram + 2B MTP | no disponible | pendiente | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-mixed-NVFP4-FP8 (primitive-ai) | 35B (3B activos) + 20B n-gram + 2B MTP | no disponible | pendiente | Apache-2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks frente a modelos de otras familias en la información proporcionada.
+| Modelo | Parametros | Contexto | Deriva vs BF16 | Knowledge | Tool call | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4 (esta build) | 56,8B totales / 3B activos | 32.768 tokens configurados | +35,61×10⁻³ nats/token | 92,7 | 81,9 | Apache-2.0 | Hugging Face, 414 descargas |
+| Qwen4-35B-A3B-NVFP4A16 | 56,8B totales / 3B activos | no disponible | +20,49×10⁻³ nats/token | 92,3 | 84,0 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-mixed-NVFP4-FP8 | 56,8B totales / 3B activos | no disponible | +11,37×10⁻³ nats/token | 92,4 | 82,7 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B BF16 (release) | 56,8B totales / 3B activos | no disponible | 0 (referencia) | 92,1 | 83,1 | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El drift de +38,38×10⁻³ nats/token respecto a BF16 y el acuerdo top-1 del 93,2% implican una pérdida de calidad medible; el score de conocimiento de este build está pendiente, por lo que no se puede cuantificar la degradación en esa suite.
-- El tool calling baja de 83,1 (BF16) a 80,6 y la abstención de 66,7 a 63,3, con variación de hasta 1,5 puntos entre ejecuciones del mismo build.
-- Requiere la imagen de vLLM específica `vllm/vllm-openai:qwen4`; no hay evidencia de soporte en otros runtimes (llama.cpp, Ollama, TGI).
-- La tabla n-gram de 20,5 GB se mantiene en memoria host por defecto, lo que exige RAM suficiente además de la VRAM.
-- Sesgos conocidos del modelo base: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información disponible; la suite de abstención sugiere que el modelo declina responder en aproximadamente dos tercios de los casos diseñados para ello.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- Licencia Apache-2.0 permite uso comercial, pero al ser una versión modificada del modelo base, se deben cumplir las condiciones de atribución de Qwen.
-- El checkpoint está marcado con 0 descargas y 0 likes en el momento de la consulta; es un build reciente (creado el 2026-12-04) sin validación comunitaria amplia.
+- Deriva medible respecto al BF16: +35,61×10⁻³ nats por token y 93,5 % de acuerdo top-1, lo que implica que aproximadamente 1 de cada 15 predicciones top-1 difiere del modelo de referencia.
+- La cuantización W4A4 de activaciones es más agresiva que W4A16; si la fidelidad es prioritaria, la build NVFP4A16 o la mixed NVFP4/FP8 presentan menor deriva a costa de tamaño y throughput.
+- Variabilidad entre ejecuciones: el tool calling puede variar hasta 4,0 puntos entre ejecuciones de la misma build, por lo que las diferencias de 1-2 puntos frente a otras builds no son concluyentes.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: la puntuación de abstain baja de 66,7 (BF16) a 65,0, lo que indica una ligera menor tendencia a abstenerse.
+- Idiomas soportados: no disponible; no se puede verificar cobertura multilingüe.
+- Requiere la imagen de vLLM específica `qwen4` y `--trust-remote-code`; no es desplegable con llama.cpp, Ollama o TGI según la información disponible.
+- La tabla n-gram reside en memoria host por defecto (unos 20,5 GB), lo que condiciona el dimensionamiento del servidor.
+- Licencia Apache-2.0 heredada del modelo base, sin restricciones comerciales adicionales documentadas en esta build.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/primitive-ai/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint FP8 del que se copia la tabla n-gram: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Variante NVFP4A16: https://huggingface.co/primitive-ai/Qwen4-35B-A3B-NVFP4A16
-- Variante mixed NVFP4/FP8: https://huggingface.co/primitive-ai/Qwen4-35B-A3B-mixed-NVFP4-FP8
+- Release FP8 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Build NVFP4A16: https://huggingface.co/primitive-ai/Qwen4-35B-A3B-NVFP4A16
+- Build mixed NVFP4/FP8: https://huggingface.co/primitive-ai/Qwen4-35B-A3B-mixed-NVFP4-FP8
 - Web del autor: https://primitive.com

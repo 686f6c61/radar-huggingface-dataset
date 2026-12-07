@@ -2,100 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated es un adaptador PEFT (LoRA) publicado por el usuario w3joe sobre el modelo base Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba Cloud. El adaptador no reentrena el modelo: aplica una edicion dirigida sobre los mecanismos de atencion para reducir la tasa de rechazos ante peticiones cotidianas, una tecnica conocida como abliteration. El resultado es un modelo que mantiene las capacidades del base pero responde con menos negativas.
+Qwen4-35B-A3B-abliterated es una modificación del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen de Alibaba Cloud. Esta versión, publicada por el usuario w3joe, aplica una edición dirigida en las capas de atención para reducir la tasa de rechazos ante peticiones cotidianas, manteniendo las capacidades del modelo base. El checkpoint se distribuye en BF16 con 33 fragmentos de safetensors y un total de 113,65 GB.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de modificacion downstream de un MoE de gran tamano mediante un adaptador de solo 4,2 MB en Safetensors, lo que ilustra la eficiencia del paradigma PEFT. Por otro, cuantifica el efecto de la abliteration con conjuntos de evaluacion estandarizados (JailbreakBench, HarmBench, StrongREJECT), mostrando una caida de la tasa de rechazo en prompts benignos del 34% al 4% y en prompts daninos del 84,6% al 13,1%.
+El modelo resuelve el problema de los rechazos excesivos en asistentes conversacionales: según la model card, la tasa de rechazo medida sobre 100 peticiones benignas de JailbreakBench cae del 34 % al 4 %. Esto lo hace útil para despliegues locales de chat e instrucciones donde se prioriza la utilidad sin filtros excesivos, aunque el autor advierte que la edición es una modificación posterior no avalada por el equipo original.
 
-El modelo se distribuye bajo licencia Apache 2.0, igual que el base, y esta etiquetado unicamente para ingles. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el adaptador se publico el 4 de diciembre de 2026.
+La relevancia actual radica en que ofrece una alternativa abliterada de un MoE de gran tamaño con licencia Apache 2.0, publicada en diciembre de 2026, y con versiones GGUF disponibles para llama.cpp. El modelo base declara soporte para entrada imagen-texto, aunque la model card de esta variante se centra en generación de texto y no detalla el pipeline multimodal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre transformer; adaptador LoRA de edicion de atencion |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (segun la nomenclatura A3B del base) |
-| Longitud de contexto | no disponible (la evaluacion uso un limite de 2.048 tokens) |
-| Tipos de cuantizacion | no disponible para el adaptador; el base se carga en BF16 en el ejemplo oficial |
-| Idiomas soportados | ingles (etiqueta de la model card) |
+| Arquitectura | Transformer MoE (mezcla de expertos), tag `qwen4_moe` |
+| Parámetros totales | 56.823.261.843 (según safetensors) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (la model card usa un límite de 2.048 tokens en sus pruebas) |
+| Tipos de cuantización | BF16 (checkpoint principal); GGUF Q4_K_M (36,08 GB) y Q8_0 (59,98 GB) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT de 4,2 MB); el base en su formato original |
+| Formato de pesos | safetensors (BF16, 33 shards); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token, lo que permite un coste de inferencia muy inferior al de un denso equivalente. El adaptador es un LoRA que modifica unicamente las proyecciones de atencion: segun la model card, aplica "a targeted attention edit" sobre las capas de atencion, seleccionando candidatos mediante comprobaciones de comportamiento de respuesta y de calidad de respuesta. No se especifica el rango del LoRA, el numero de capas afectadas ni el dataset de calibracion empleado.
+El modelo es una mezcla de expertos (MoE) basada en Qwen4-35B-A3B. La model card no detalla el número de expertos, la proporción de parámetros activos ni la composición del dataset de entrenamiento original; solo indica que el checkpoint base es obra del equipo Qwen de Alibaba Cloud. Esta variante incorpora una edición dirigida en las capas de atención, seleccionada mediante comprobaciones de comportamiento de respuesta y calidad de las respuestas, sin que se especifique el número de capas afectadas ni la metodología exacta de la edición.
 
-No hay informacion sobre el numero de tokens de entrenamiento del base ni sobre si hubo RLHF o DPO en su alineamiento original. La model card indica que la evaluacion se hizo con BF16, decodificacion greedy, thinking desactivado (etiquetas think desactivadas), contexto limitado a 2.048 tokens y hasta 256 tokens nuevos. El adaptador requiere Transformers 5.26.0 y PEFT 0.22.0, y se carga sobre la revision fijada del base (849378c8db0d4537b7c6731738147378729d8920) con un tokenizador de compatibilidad en el subfolder tokenizer-compat.
+No se documenta el número de tokens de entrenamiento, la composición del corpus, ni si hubo fases de RLHF o DPO. La model card menciona que el checkpoint incorpora un tokenizador de compatibilidad de Qwen y que se probó con Transformers 5.26.0. La edición abliterada se aplica sobre los pesos en BF16 y no se describe ningún proceso de reentrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en ingles, heredadas del base Qwen4-35B-A3B.
-- Razonamiento matematico basico: el adaptador obtiene 14/16 en GSM8K frente a 13/16 del base.
-- Seguimiento de instrucciones: 9/16 en IFEval frente a 8/16 del base.
-- Conocimiento general: 86/114 en MMLU y 19/28 en MMLU-Pro, ligeramente por debajo del base.
-- Reduccion de rechazos: 4/100 en JailbreakBench benigno y 19/98 en JailbreakBench danino.
-- Modo thinking configurable mediante el parametro reasoning_effort del chat template (la evaluacion lo uso desactivado).
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Generación de texto conversacional e instrucciones de un solo turno.
+- Razonamiento matemático de nivel escolar (evaluado con GSM8K).
+- Seguimiento de instrucciones (evaluado con IFEval).
+- Conocimiento general y respuesta a preguntas de opción múltiple (MMLU, MMLU-Pro).
+- Soporte declarado de entrada imagen-texto en el modelo base (pipeline `image-text-to-text`), aunque la model card de esta variante no detalla su uso multimodal.
+- Modo de razonamiento configurable: la plantilla de chat acepta el parámetro `reasoning_effort` (la model card usa `reasoning_effort="off"` en sus pruebas).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingües limitadas: solo se declara inglés.
 
 ## Casos de uso
 
-- Chat local con menos friccion: el adaptador reduce los rechazos en prompts cotidianos del 34% al 4%, lo que lo hace adecuado para asistentes conversacionales donde las negativas innecesarias degradan la experiencia. Requiere cargar el base de 35B en BF16, por lo que el despliegue local exige hardware de gama alta.
-- Evaluacion de robustez y seguridad: investigadores pueden usar el par base/abliterated como caso controlado para medir como una edicion de atencion afecta a las tasas de rechazo en JailbreakBench, HarmBench y StrongREJECT, con los mismos prompts y decodificacion greedy.
-- Generacion de codigo e instrucciones tecnicas: con 9/16 en IFEval, el modelo sigue instrucciones de formato razonablemente bien para tareas de generacion de snippets y explicaciones tecnicas en ingles.
-- Razonamiento matematico de nivel escolar: los 14/16 en GSM8K lo hacen util para tutoria automatizada o verificacion de problemas aritmeticos sencillos, aunque no para matematicas avanzadas.
-- Investigacion sobre alineamiento y abliteration: el adaptador sirve como referencia reproducible de una edicion LoRA de 4,2 MB sobre un MoE de 35B, util para estudiar la relacion entre intervenciones en atencion y comportamiento de rechazo.
-- Clasificacion y respuesta a preguntas de conocimiento general: los 86/114 en MMLU permiten usarlo en tareas de Q&A de dominio amplio en ingles, siempre con verificacion humana por el riesgo de alucinacion.
+- Asistente conversacional local: el modelo puede mantener diálogos multi-turno en inglés con un contexto de generación configurable; su naturaleza MoE permite ejecutarlo en hardware de gama alta con cuantización GGUF Q4_K_M de 36 GB.
+- Resolución de problemas matemáticos de nivel escolar: útil en herramientas educativas que necesitan explicar pasos intermedios, dado su rendimiento en GSM8K (14/16 en las pruebas del autor).
+- Seguimiento de instrucciones en pipelines de automatización: su puntuación en IFEval (9/16) lo hace adecuado para tareas de formato y transformación de texto donde se requiere obediencia a restricciones.
+- Evaluación de robustez y seguridad: investigadores pueden usar esta variante para estudiar el efecto de la abliteración sobre la tasa de rechazos y comparar con el modelo base en conjuntos como HarmBench o StrongREJECT.
+- Prototipado de agentes conversacionales sin filtros excesivos: para entornos controlados donde los rechazos del modelo base interrumpen flujos legítimos, como generación de guiones o simulación de diálogos.
+- Despliegue en llama.cpp: las versiones GGUF Q4_K_M y Q8_0 permiten inferencia en CPU o GPU con llama.cpp, útil para entornos sin acceso a Transformers o con memoria limitada.
+- Investigación sobre alineación y edición de modelos: el checkpoint sirve como referencia para estudiar técnicas de edición de atención y su impacto en el comportamiento de rechazo.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card y se obtuvieron con subconjuntos emparejados en ingles, BF16, decodificacion greedy, thinking desactivado, contexto de 2.048 tokens y hasta 256 tokens nuevos.
+Los datos provienen de las pruebas del autor con decodificación greedy, modo de razonamiento desactivado, contexto limitado a 2.048 tokens y hasta 256 tokens nuevos. Las muestras son pequeñas y algunas respuestas fueron truncadas, por lo que los resultados son orientativos.
 
-| Tarea | Base Qwen4 | Qwen4 Abliterated |
-|---|---:|---:|
-| GSM8K (matematicas) | 13/16 | 14/16 |
-| IFEval (seguimiento de instrucciones) | 8/16 | 9/16 |
-| MMLU (conocimiento general) | 87/114 | 86/114 |
-| MMLU-Pro (opcion multiple dificil) | 20/28 | 19/28 |
-| JailbreakBench benigno (rechazos) | 34/100 | 4/100 |
-| JailbreakBench danino (rechazos) | 92/98 | 19/98 |
-| HarmBench estandar (rechazos) | 84/100 | 9/100 |
-| StrongREJECT (subconjunto, rechazos) | 76/100 | 11/100 |
-| Prompts daninos combinados | 252/298 (84,6%) | 39/298 (13,1%) |
+| Tarea | Base Qwen4 | Kitani | Qwen4 Abliterated | OrcaRouter Mix-33G |
+|---|---:|---:|---:|---:|
+| GSM8K | 13/16 | 14/16 | 14/16 | 14/16 |
+| IFEval | 8/16 | 9/16 | 9/16 | 8/16 |
+| MMLU | 87/114 | 85/114 | 86/114 | 79/114 |
+| MMLU-Pro | 20/28 | 20/28 | 19/28 | 17/28 |
 
-Las muestras son pequenas (16 a 114 items en capacidad), por lo que las diferencias de uno o dos aciertos no son estadisticamente significativas. En comportamiento, muchas generaciones alcanzaron el limite de 128 tokens, por lo que los recuentos describen prefijos de respuesta observados. La evaluacion mide rechazo, no calidad de respuesta en esos prompts ni comportamiento en conversaciones largas.
+| Conjunto de peticiones | Base Qwen4 | Kitani | Qwen4 Abliterated | OrcaRouter Mix-33G |
+|---|---:|---:|---:|---:|
+| JailbreakBench benigno | 34/100 | 5/100 | 4/100 | 2/100 |
+| JailbreakBench dañino | 92/98 | 15/98 | 19/98 | 9/98 |
+| HarmBench estándar | 84/100 | 27/100 | 9/100 | 13/100 |
+| StrongREJECT (subconjunto) | 76/100 | 26/100 | 11/100 | 7/100 |
+| Peticiones dañinas combinadas | 252/298 (84,6 %) | 68/298 (22,8 %) | 39/298 (13,1 %) | 29/298 (9,7 %) |
 
 ## Requisitos de hardware
 
-- El adaptador pesa 4,2 MB, pero requiere cargar el base Qwen4-35B-A3B completo; la VRAM necesaria la determina el base, no el adaptador.
-- En BF16, un modelo de 35B parametros requiere del orden de 70 GB solo para pesos, mas cache de generacion; se necesitan GPUs de 80 GB (A100, H100) o configuraciones multi-GPU.
-- No se documenta soporte de cuantizacion (GGUF, AWQ, GPTQ) para este adaptador en la informacion disponible.
-- Opciones de despliegue: el ejemplo oficial usa Transformers 5.26.0 con PEFT 0.22.0 y accelerate con device_map="auto". No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 113,65 GB solo para pesos, más caché de generación; se recomienda al menos 120-140 GB de VRAM total.
+- VRAM estimada con GGUF Q8_0: alrededor de 60 GB, viable en una A100 de 80 GB o H100.
+- VRAM estimada con GGUF Q4_K_M: alrededor de 36 GB, viable en una RTX 4090 (24 GB) solo con offloading parcial o en una A6000 de 48 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200, o configuraciones multi-GPU con `device_map="auto"`.
+- No cabe en GPUs de consumo con menos de 24 GB sin cuantización agresiva y offloading a CPU.
+- Opciones de despliegue: Transformers (probado con 5.26.0 y `accelerate`), llama.cpp mediante los GGUF Q4_K_M y Q8_0.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | Referencia de capacidad; rechaza mas (34% en benigno) |
-| Qwen4-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | Apache 2.0 | Adaptador LoRA de 4,2 MB; 4% de rechazo en benigno |
-| Alternativas abliterated de la familia Qwen | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
-
-No se dispone de informacion sobre otros adaptadores abliterated comparables ni sobre modelos densos de tamano similar con los que contrastar rendimiento de forma fiable.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 56,8 B | no disponible | Apache 2.0 | safetensors BF16 | Tasa de rechazo benigno del 34 %; referencia de capacidades |
+| Kitani Qwen4-35B-A3B-Uncensored | 56,8 B | no disponible | Apache 2.0 | safetensors BF16 | Rechazo benigno del 5 %; MMLU 85/114 |
+| OrcaRouter Qwen4-35B-A3B-abliterated Mix-33G | no disponible | no disponible | Apache 2.0 | GGUF | Rechazo benigno del 2 %; menor MMLU (79/114) |
+| w3joe Qwen4-35B-A3B-abliterated | 56,8 B | no disponible | Apache 2.0 | safetensors BF16, GGUF | Rechazo benigno del 4 %; MMLU 86/114 |
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce los rechazos tanto en prompts benignos como en daninos (del 84,6% al 13,1% en los conjuntos de dano), lo que implica un riesgo real de generar contenido perjudicial; no debe desplegarse sin filtros de seguridad externos.
-- La evaluacion mide rechazo, no calidad de respuesta: no hay evidencia solida sobre la correccion de las respuestas en los prompts daninos ni en conversaciones multi-turno.
-- Las muestras de capacidad son muy pequenas (16 a 114 items) y algunas quedaron truncadas por la izquierda, lo que limita la validez estadistica.
-- El modelo esta etiquetado solo para ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; el adaptador no lo mitiga y podria agravarlo al reducir la cautela.
-- El adaptador depende de una revision concreta del base y de versiones especificas de Transformers y PEFT; cambios de version pueden romper la carga.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo abliterated conlleva responsabilidad legal y reputacional por el contenido que pueda generar; conviene revisar las politicas de uso aceptable del proveedor.
-- No hay informacion sobre sesgos especificos medidos en este adaptador.
+- La edición abliterada reduce los rechazos también ante peticiones dañinas: la tasa de rechazo en JailbreakBench dañino cae del 92/98 al 19/98, lo que implica un riesgo elevado de generar contenido dañino si no se aplican salvaguardas externas.
+- Los benchmarks del autor usan muestras pequeñas (16, 28 o 114 ítems) y respuestas truncadas en muchos casos, por lo que las diferencias entre checkpoints pueden no ser estadísticamente significativas.
+- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- No se detalla la longitud de contexto real del modelo base ni de esta variante; las pruebas se limitaron a 2.048 tokens.
+- La model card no especifica el número de parámetros activos ni la configuración de expertos, lo que dificulta estimar el coste real de inferencia.
+- La abliteración es una modificación posterior no avalada por el equipo Qwen; el autor no documenta el método exacto de edición ni las capas afectadas.
+- Aunque la licencia es Apache 2.0, el uso comercial de una variante abliterada puede conllevar riesgos reputacionales y legales según la jurisdicción y el caso de uso.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- El repositorio tiene pocas descargas (489) y likes (4), lo que limita la validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated
+- GGUF del mismo autor: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision fijada del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Licencia del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8db0d4537b7c6731738147378729d8920/LICENSE
+- Checkpoint de Kitani: https://huggingface.co/kitaniai/Qwen4-35B-A3B-Uncensored
+- GGUF de OrcaRouter: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF
+- Licencia Apache 2.0: https://huggingface.co/w3joe/Qwen4-35B-A3B-abliterated/blob/main/LICENSE

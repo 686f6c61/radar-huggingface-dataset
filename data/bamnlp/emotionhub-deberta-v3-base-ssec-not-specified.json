@@ -5,7 +5,7 @@
   "author": "bamnlp",
   "url": "https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-ssec-not-specified",
   "created_at": "2026-11-23T23:15:44.000Z",
-  "updated_at": "2026-11-23T23:15:50.000Z",
+  "updated_at": "2026-12-06T08:29:25.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

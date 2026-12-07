@@ -5,7 +5,7 @@
   "author": "exalandru",
   "url": "https://huggingface.co/exalandru/SeedVR2-7B-Quantum-MLX",
   "created_at": "2026-12-05T14:06:06.000Z",
-  "updated_at": "2026-12-05T15:07:02.000Z",
+  "updated_at": "2026-12-06T08:27:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "video-to-video",
@@ -25,7 +25,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "quantum-suite/SeedVR2-7B-Quantum-MLX",
+  "renamed_at": "2026-12-07T08:10:18.183Z",
   "benchmarks": [],
   "sources": []
 }

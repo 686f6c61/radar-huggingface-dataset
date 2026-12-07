@@ -2,93 +2,88 @@
 
 ## Resumen
 
-ADT_STR es un modelo de transcripción automática de batería (automatic drum transcription, ADT) publicado en Hugging Face por el usuario Pierfrancesco. Su función es convertir una señal de audio musical en una representación simbólica de los eventos de percusión, materializada en un fichero MIDI. Se distribuye como un paquete autocontenido que incluye la clase `ADTTranscriber`, con la que se puede invocar directamente la transcripción sobre ficheros WAV, listas de ficheros o lotes de tensores preprocesados.
+ADT_STR (Automatic Drum Transcription - STR) es un modelo especializado en transcripción automática de batería (automatic drum transcription, ADT), una tarea de recuperación de información musical (MIR) que consiste en convertir una señal de audio en una representación simbólica de los eventos de percusión (por ejemplo, un archivo MIDI). Lo desarrolla el usuario Pierfrancesco y se distribuye a través de Hugging Face con la librería transformers y pesos en formato safetensors.
 
-El repositorio contiene tres variantes del modelo (`setting-tau-0.4`, `setting-tau-0.6` y `setting-tau-0.8`), cada una con 69.000.824 parámetros según la model card, mientras que el recuento de safetensors del repo completo asciende a 72.279.800 parámetros. La variante por defecto es `setting-tau-0.8`. El sufijo "tau" sugiere un umbral de decisión configurable para la detección de eventos, aunque la model card no documenta su significado exacto.
+El modelo se publica en la versión v1.1.0, con un total de 72.279.800 parámetros en el checkpoint principal y tres variantes de configuración (`setting-tau-0.4`, `setting-tau-0.6` y `setting-tau-0.8`), cada una con 69.000.824 parámetros. La variante por defecto es `setting-tau-0.8`. El repositorio ocupa 0,9 GB y acumula 318 descargas.
 
-El modelo se enmarca en el campo de music information retrieval (MIR) y está etiquetado como compatible con endpoints de Hugging Face e integrable en la librería transformers. Es relevante para flujos de producción musical, análisis de audio y generación de partituras de batería, un nicho con pocos modelos abiertos de este tamaño y con esta facilidad de integración.
+La novedad principal de la v1.1.0 es la implementación del caché KV en el decodificador transformer, activado por defecto (`use_kv_cache: true`), que según la model card ofrece una inferencia aproximadamente 4 veces más rápida en Apple Silicon MPS (medido entre 3,2x y 4,5x en transcripción de pistas completas). El modelo se distribuye con un paquete propio (`adt_transcriber`) que envuelve la carga, la transcripción y la reproducción del resultado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de audio etiquetado como `adt_model`; no se documenta la topología interna) |
-| Parámetros totales | 72.279.800 (repo completo, safetensors); 69.000.824 por variante según la model card |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (tarea de audio, independiente del idioma) |
+| Arquitectura | Transformer con decodificador y caché KV (según model card) |
+| Parametros totales | 72.279.800 (checkpoint principal); 69.000.824 por variante |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Variantes | `setting-tau-0.4`, `setting-tau-0.6`, `setting-tau-0.8` (por defecto) |
-| Entrada | audio WAV, listas de rutas o lotes de tensores con `sample_rate` y `lengths` |
-| Salida | fichero MIDI y previsualización de audio |
-| Frecuencia de muestreo de ejemplo | 24.000 Hz (según el ejemplo de la model card) |
-| Tamaño del repo | 0,9 GB |
-| Descargas | 291 |
-| Likes | 0 |
+| Frecuencia de muestreo de entrada | 24.000 Hz (según el ejemplo de la model card) |
+| Salida | archivo MIDI |
+| Tarea | automatic drum transcription (ADT) |
+| Repositorio | 0,9 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. El tag `adt_model` y la librería `transformers` indican que se trata de un modelo de audio implementado como módulo de transformers, probablemente con un codificador de espectrograma o de forma de onda seguido de una cabeza de detección de eventos por clase de percusión. No se especifica si emplea atención, convoluciones o una combinación híbrida.
+La información disponible indica que ADT_STR emplea una arquitectura transformer con decodificador y soporte de caché KV, implementado en la v1.1.0 y activado por defecto. El modelo se exporta desde un repositorio de investigación y se distribuye con un wrapper de Python (`adt_transcriber.ADTTranscriber`) que gestiona la carga de variantes, la transcripción de audio a MIDI y la reproducción del resultado. La entrada se procesa a una frecuencia de muestreo de 24.000 Hz y la salida es un archivo MIDI.
 
-Tampoco se documentan los datos de entrenamiento: no hay información sobre el número de horas de audio, la composición del dataset, el tipo de anotaciones (onset, clase de instrumento, velocity) ni si se aplicaron técnicas de ajuste fino supervisado, destilación o aumentación de datos. Las tres variantes `tau` parecen corresponder a distintos umbrales de decisión sobre el mismo modelo base, dado que comparten el mismo número de parámetros (69.000.824), pero la model card no explica el procedimiento de entrenamiento ni la relación exacta entre variantes.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni otras innovaciones técnicas más allá del caché KV del decodificador. Las tres variantes `setting-tau-0.4`, `setting-tau-0.6` y `setting-tau-0.8` parecen corresponder a distintos umbrales (tau) de decisión en la transcripción, pero la model card no detalla su significado exacto.
 
 ## Capacidades
 
-- Transcripción automática de batería: convierte audio musical en eventos de percusión representados en MIDI.
-- Procesamiento por lotes: acepta una lista de rutas de audio o un tensor por lotes con longitudes válidas, lo que permite transcribir varios temas en una sola llamada.
-- Control de umbral de detección: las variantes `tau-0.4`, `tau-0.6` y `tau-0.8` permiten ajustar la sensibilidad del detector de eventos.
-- Previsualización de audio: el método `play` genera un WAV de previsualización a partir del MIDI transcrito.
-- Integración con transformers y con endpoints de Hugging Face.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada distinto de música ni modo de razonamiento explícito.
+- Transcripción automática de batería: convierte audio en eventos de percusión simbolizados en un archivo MIDI.
+- Procesamiento por lotes: `transcribe` acepta una lista de rutas de audio o un tensor por lotes con longitudes válidas y frecuencia de muestreo configurable.
+- Caché KV en el decodificador: inferencia acelerada, especialmente en Apple Silicon MPS (3,2x–4,5x en pistas completas), desactivable con `use_kv_cache=False` o `--no_kv_cache`.
+- Reproducción de la transcripción: el método `play` genera un archivo WAV de previsualización a partir del MIDI resultante.
+- Selección de variante: permite elegir entre tres configuraciones de umbral (`setting-tau-0.4`, `setting-tau-0.6`, `setting-tau-0.8`).
+- Integración con transformers y endpoints compatibles (según los tags del repositorio).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio general ni multilingüismo.
 
 ## Casos de uso
 
-- Producción musical asistida: un estudio puede transcribir las pistas de batería de una grabación a MIDI para editarlas, cuantizarlas o sustituir los samples por instrumentos virtuales, usando la variante `tau-0.8` para una detección conservadora de eventos.
-- Análisis musicológico y educativo: transcripción de patrones rítmicos para su estudio, comparación entre interpretaciones o generación de partituras de batería a partir de grabaciones.
-- Creación de datasets MIR: procesamiento por lotes de grandes colecciones de audio para generar anotaciones MIDI de percusión que alimenten otros modelos o sistemas de recomendación musical.
-- Sincronización audio-MIDI en DAWs: integración del modelo en un plugin o script que genere regiones MIDI alineadas con la pista de batería original, facilitando la edición no destructiva.
-- Remezcla y sustitución de batería: extracción de la partitura de percusión para reemplazar el sonido original por otra librería de samples manteniendo la interpretación rítmica.
-- Investigación en transcripción automática: uso de las tres variantes `tau` como línea base reproducible para comparar umbrales de decisión y estudiar el compromiso entre precisión y recall en detección de eventos.
-- Prototipado rápido en endpoints: al ser compatible con endpoints de Hugging Face, permite desplegar un servicio de transcripción sin infraestructura propia para demos o validación con usuarios.
+- Producción musical asistida: transcribir una grabación de batería a MIDI para editarla, cuantizarla o reemplazar la muestra de sonido en un DAW, usando la variante de umbral adecuada según la densidad de la interpretación.
+- Creación de librerías de grooves: procesar por lotes un catálogo de audios con `transcribe([...])` para generar MIDI de referencia y etiquetar patrones rítmicos.
+- Educación musical: generar partituras o representaciones MIDI de ejercicios de batería para su análisis y corrección por parte del alumno.
+- Investigación en MIR: usar el modelo como baseline o componente en pipelines de recuperación de información musical, con la ventaja del caché KV para procesar pistas largas.
+- Análisis rítmico y musicología computacional: extraer eventos de percusión de grabaciones para estudiar tempo, densidad y estructura rítmica.
+- Prototipado en local sobre Apple Silicon: gracias a la aceleración MPS con caché KV, es viable transcribir pistas completas en un portátil sin GPU dedicada.
+- Previsualización rápida: generar un WAV de preview con `play` para validar la transcripción antes de integrarla en un flujo de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica de rendimiento documentada es la aceleración del caché KV en Apple Silicon MPS: 3,2x–4,5x en transcripción de pistas completas y superior en secuencias largas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 69-72 millones de parámetros en precisión completa (fp32) el modelo ocupa aproximadamente 0,28 GB; en fp16 alrededor de 0,14 GB. El consumo real depende del tamaño de los buffers de audio y del procesamiento por lotes.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para el modelo; una RTX 3060, RTX 4060 o superior permite procesar lotes grandes con holgura. Para despliegues de alto throughput, A100 o H100 no aportan ventaja significativa por el reducido tamaño del modelo.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para audios de duración moderada.
-- Opciones de despliegue: el paquete se carga mediante `ADTTranscriber.from_pretrained`; es compatible con endpoints de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles. El procesamiento por lotes con tensores preprocesados sugiere que el throughput escala con el tamaño del lote, pero no se publican cifras.
+- VRAM estimada: no disponible de forma explícita; con 72,3 M de parámetros y pesos safetensors, el checkpoint en precisión completa ronda los 0,29 GB (72.279.800 × 4 bytes), por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el modelo está pensado para ejecutarse también en CPU y en Apple Silicon MPS.
+- Cabe en GPU consumer: sí, en cualquier RTX o equivalente; el cuello de botella será el procesamiento de audio, no la memoria.
+- Opciones de despliegue: carga mediante `transformers` y el wrapper `adt_transcriber`; los tags indican compatibilidad con endpoints. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card reporta una mejora de 3,2x–4,5x con caché KV en MPS; no se ofrecen cifras absolutas de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ADT_STR | 69-72 M | Transcripción de batería a MIDI | no aplica | no disponible | Hugging Face, 291 descargas |
-| Modelos ADT académicos (p. ej. ADTOF, omnizart) | no disponible en esta ficha | Transcripción de batería | no aplica | habitualmente código abierto | Repositorios de investigación |
-| Modelos de transcripción musical general (p. ej. MT3, YourMT3) | no disponible en esta ficha | Transcripción multi-instrumento | no aplica | variable | Repositorios de investigación |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparativas con otras soluciones de transcripción automática de batería.
 
-No se dispone de datos verificados de rendimiento ni de especificaciones detalladas de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ADT_STR | 72,3 M | no disponible | no disponible | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide confirmar si el uso comercial está permitido; es imprescindible contactar con el autor antes de integrarlo en producción.
-- No se documentan sesgos conocidos, pero al ser un modelo de transcripción musical, su rendimiento puede degradarse en géneros, grabaciones o configuraciones de batería poco representadas en los datos de entrenamiento.
-- Riesgo de alucinación de eventos: pueden aparecer notas espurias o faltar golpes en pasajes con percusión densa, ruido o instrumentos superpuestos.
-- No hay información sobre el dataset de entrenamiento, por lo que no se puede evaluar la cobertura de estilos ni la calidad de las anotaciones.
-- El modelo está orientado exclusivamente a audio de percusión; no transcribe melodía, armonía ni voz.
-- La model card no especifica la topología ni el preprocesado requerido más allá de la frecuencia de muestreo de ejemplo (24.000 Hz), lo que dificulta la reproducibilidad.
-- El repo tiene pocas descargas (291) y ningún like, señal de validación comunitaria limitada.
-- No se documentan garantías de estabilidad de la API entre versiones.
+- Licencia no especificada: no se puede confirmar el uso comercial; conviene contactar con el autor antes de integrarlo en producción.
+- Idiomas no aplicables: es un modelo de audio especializado, no un modelo de texto multilingüe.
+- Longitud de contexto no documentada: se desconoce el límite de audio procesable de una vez; para pistas largas puede requerir segmentación.
+- Riesgo de errores en la transcripción: al ser un modelo especializado en percusión, puede confundir instrumentos o perder eventos en mezclas densas; no se documentan métricas de precisión (F1, onset accuracy).
+- Sesgos de dominio: el rendimiento dependerá del estilo musical, la calidad de grabación y el tipo de batería presentes en los datos de entrenamiento, que no se detallan.
+- Dependencia de un wrapper propio: la integración requiere el paquete `adt_transcriber` del repositorio, lo que añade acoplamiento frente a pipelines estándar de transformers.
+- Documentación escasa: sin información sobre dataset, entrenamiento ni evaluación, la validación en el caso de uso concreto corre por cuenta del integrador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Pierfrancesco/adt-str
-- Repositorio de origen citado en la model card: no disponible (la model card menciona "this repository" sin enlace)
-- Paper: no disponible
-- Blog o demo: no disponible
+- Repositorio de referencia citado en la model card: "this repository" (sin URL explícita en la información disponible)

@@ -2,96 +2,116 @@
 
 ## Resumen
 
-Piccolo 1 es un modelo de lenguaje conversacional de tipo decoder-only, denso, desarrollado desde cero por Roland Selmer (usuario RolandFlyBoy en Hugging Face). No se trata de un fine-tuning sobre pesos abiertos, sino de un entrenamiento completo con tokenizer propio, corpus propio y arquitectura estilo Qwen3 (`Qwen3ForCausalLM`). Con aproximadamente 42 millones de parametros, su objetivo declarado es explorar hasta donde puede llegar un modelo de este tamano, no servir como asistente de produccion.
+Piccolo 1 es un modelo de lenguaje conversacional de tamano extremadamente reducido (41.952.768 parametros, aproximadamente 42 millones) desarrollado por Roland Selmer (usuario RolandFlyBoy en Hugging Face). A diferencia de la mayoria de modelos publicados, no es un ajuste fino de un modelo existente: fue construido desde cero, incluido su propio tokenizer con un vocabulario de 32.768 tokens entrenado sobre un corpus propio. La arquitectura es un transformer denso basado en Qwen3ForCausalLM, con 8 capas, dimension oculta de 512 y 8 cabezas de atencion (4 cabezas KV), con embeddings atados.
 
-El modelo emplea embeddings de entrada y salida atados, 8 capas, tamano oculto de 512, MLP de 1.536 y atencion con 8 cabezas de consulta y 4 de clave/valor (grouped-query attention) con QK-norm. Su vocabulario es de 32.768 tokens mediante un tokenizer BPE byte-level entrenado sobre 1,5 GB del corpus de preentrenamiento, y su ventana de contexto es de 2.048 tokens.
+El modelo esta disenado para ejecutarse en practicamente cualquier portatil o telefono, lo que lo situa en la categoria de los llamados SLM (small language models) ultracompactos. Su ventana de contexto es de solo 2.048 tokens y esta entrenado exclusivamente en ingles. El autor lo presenta explicitamente como un experimento sobre hasta donde puede llegar un modelo de este tamano y como ejemplo reproducible de construccion de un modelo de lenguaje de principio a fin, no como un asistente util para produccion.
 
-La relevancia de Piccolo 1 es fundamentalmente educativa y experimental: documenta de forma transparente el pipeline completo (tokenizer, preentrenamiento, mid-training, SFT) con datos y recetas publicos, y ofrece pesos en GGUF y MLX para ejecucion en portatiles y telefonos. Su licencia es Gemma Terms of Use porque parte de los datos de entrenamiento fueron generados por Gemma 3 12B.
+La relevancia de Piccolo 1 es principalmente metodologica y educativa: documenta de forma inusualmente detallada todo el pipeline de entrenamiento (pretraining, mid-training, SFT, warm-up de formato y RL con GRPO/CISPO), las fuentes de datos con sus licencias y los resultados de evaluacion, incluidos los malos. Es un caso de estudio util para investigadores interesados en el entrenamiento de modelos pequenos y en las tecnicas de alineacion aplicadas a escala minima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (`Qwen3ForCausalLM`), transformer denso, decoder-only |
-| Parametros totales | 41.952.768 (aprox. 42M), embeddings de entrada y salida atados |
+| Arquitectura | Qwen3ForCausalLM (transformer denso) |
+| Parametros totales | 41.952.768 |
 | Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | F16 en GGUF; pesos MLX (no se detallan otras cuantizaciones) |
-| Idiomas soportados | ingles unicamente |
+| Tipos de cuantizacion | no disponible (el repo incluye safetensors y GGUF; no se detallan variantes) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Gemma Terms of Use (incluye Gemma Prohibited Use Policy) |
-| Formato de pesos | safetensors, GGUF (`piccolo-1-F16.gguf`), MLX |
-| Capas | 8 |
-| Tamano oculto | 512 |
-| Tamano MLP | 1.536 |
-| Atencion | 8 cabezas de consulta, 4 de clave/valor (GQA), QK-norm |
-| Vocabulario | 32.768 tokens (BPE byte-level propio) |
-| Tamano del repo | 0,3 GB |
+| Formato de pesos | safetensors, GGUF, MLX |
+| Capas / dimension oculta / cabezas | 8 / 512 / 8 (4 cabezas KV) |
+| Vocabulario | 32.768 tokens (tokenizer propio) |
+| Embeddings atados | si |
+| Checkpoint publicado | 20261205-110107-grpo/final |
+| Tamano del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-Piccolo 1 es un transformer denso estilo Qwen3 con 8 capas, dimension oculta de 512 y MLP de 1.536, con embeddings de entrada y salida atados para reducir el recuento de parametros. La atencion usa grouped-query attention con 8 cabezas de consulta y 4 de clave/valor, junto con QK-norm. El tokenizer es un BPE byte-level propio de 32.768 tokens, entrenado sobre 1,5 GB del corpus, con plantilla de chat incluida.
+Piccolo 1 es un transformer denso decoder-only con la configuracion Qwen3ForCausalLM: 8 capas, dimension oculta de 512, 8 cabezas de atencion con 4 cabezas KV (GQA) y embeddings atados entre entrada y salida. El tokenizer, con vocabulario de 32.768 tokens, fue entrenado especificamente para este modelo sobre su propio corpus, lo que lo diferencia de los modelos que reutilizan tokenizers de terceros.
 
-El entrenamiento se desarrollo en tres fases. El preentrenamiento uso 850 millones de tokens extraidos de un corpus educativo de 2.500 millones de tokens: FineWeb-Edu (60%), DCLM-baseline (20%), Cosmopedia v2 (10%), FineMath (5%) y Python-Edu (5%), con limpieza, deduplicacion y descontaminacion de benchmarks. El mid-training anadio 128 millones de tokens con la tasa de aprendizaje enfriandose sobre una mezcla de mayor calidad: Wikipedia en ingles (30%), las fuentes educativas anteriores, conversaciones y unas 1.300 pasajes tipo libro de texto escritos por Gemma 3 12B y Phi-4. Finalmente, el ajuste supervisado realizo dos pasadas sobre aproximadamente 350 millones de tokens de conversaciones (smol-smoltalk mas unas 1.000 conversaciones escritas por Gemma 3 12B para ensenar identidad, expresar desconocimiento y seguir un system prompt). No se documenta RLHF ni DPO.
+El entrenamiento se realizo en cinco etapas documentadas: pretraining sobre 850.132.992 tokens (fineweb-edu, dclm-baseline, cosmopedia-v2, finemath-4plus, python-edu y Wikipedia en ingles), mid-training sobre 127.401.984 tokens (texto sintetico tipo libro de texto generado con gemma-3-12b y phi-4), SFT sobre 740.294.656 tokens, un warm-up de formato adicional de 3.473.408 tokens y una fase final de RL con GRPO (variante CISPO) sobre 25.600 respuestas. Los datos de chat incluyen conversaciones escritas por gemma-3-12b y tareas generadas por el propio modelo. La innovacion destacable no es arquitectonica sino de proceso: la trazabilidad completa de etapas, fuentes de datos y licencias por fichero, inusual en modelos de este tamano.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla de chat incluida.
-- Seguimiento basico de instrucciones y de un system prompt, ensenado explicitamente en el SFT.
-- Expresion de desconocimiento en casos en que el modelo no puede saber la respuesta (objetivo declarado del SFT).
-- Generacion de codigo Python basico, dado el 5% de Python-Edu en el corpus.
-- Razonamiento matematico elemental, por la presencia de FineMath (5%) en el preentrenamiento.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles, con formato de chat multi-turno.
+- Razonamiento aritmetico basico y conversion de unidades en tareas con plantilla de respuesta (con errores frecuentes fuera de ese formato).
+- Generacion de JSON y respuestas con restricciones de formato (listas con vinetas, limite de palabras) gracias al warm-up de formato y al RL.
+- Seguimiento parcial de instrucciones (IFEval prompt strict de 0,124, muy bajo).
+- Manejo de preguntas de identidad y de preguntas sin respuesta (conversaciones de identidad y de "preguntas incognoscibles" en el SFT).
+- Capacidades de codigo muy limitadas: el corpus incluye python-edu, pero no se documentan resultados de HumanEval ni similares.
+- No soporta tool calling ni function calling documentado.
+- No soporta razonamiento agente multi-paso de forma fiable.
+- No dispone de modo thinking, vision ni audio.
 - Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Docencia y divulgacion sobre entrenamiento de LLM: el modelo sirve como ejemplo completo y reproducible de pipeline (tokenizer propio, preentrenamiento, mid-training y SFT) para explicar cada etapa en cursos o talleres.
-- Experimentacion en dispositivos de recursos muy limitados: con aproximadamente 42M de parametros y pesos F16, puede ejecutarse en telefonos y portatiles mediante PocketPal, llama.cpp, Ollama o LM Studio, lo que permite probar inferencia local sin GPU.
-- Pruebas de integracion en pipelines de ML: util para validar extremo a extremo el flujo de carga con transformers, conversion a GGUF y ejecucion en mlx-lm sobre Apple Silicon antes de escalar a modelos mayores.
-- Investigacion sobre tokenizers: al incluir un tokenizer BPE byte-level propio de 32.768 tokens, permite estudiar el efecto del vocabulario y la tokenizacion en modelos de muy baja escala.
-- Evaluacion de tecnicas de alineacion a pequena escala: el uso de conversaciones sinteticas de Gemma 3 12B para ensenar identidad y calibracion de desconocimiento es un caso de estudio sobre SFT con datos generados.
-- Demos educativas de chat en navegador o movil: por su tamano, encaja en aplicaciones de demostracion donde el objetivo es mostrar el funcionamiento de un chatbot, no la fiabilidad de sus respuestas.
+- Docencia y divulgacion sobre entrenamiento de LLM: el modelo sirve como ejemplo completo y reproducible de pipeline (pretraining, SFT, RL) para cursos y talleres, ya que el autor documenta etapas, runs y fuentes de datos con sus licencias.
+- Experimentacion en dispositivos de borde: con 42 millones de parametros cabe en cualquier portatil o telefono; util para probar integraciones de inferencia local (llama.cpp, MLX) sin requisitos de hardware.
+- Pruebas de pipelines de evaluacion: sus resultados publicados (CORE 0,088, hellaswag 0,283, IFEval 0,124) permiten validar arneses de evaluacion y comparar metricas en modelos minimos.
+- Generacion de texto de relleno o sintetico en entornos de prueba: para tests de UI, demos de chat o simulaciones donde la calidad factual no importa y el coste computacional debe ser minimo.
+- Investigacion en alineacion a escala minima: la fase GRPO/CISPO sobre 25.600 respuestas es un caso de estudio para estudiar el efecto del RL en modelos de muy pocos parametros.
+- Prototipado de formatos estructurados: para experimentar con salidas JSON y respuestas con restricciones de formato antes de escalar a modelos mayores.
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, tareas factuales, salud, derecho ni ningun uso donde la precision importe.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado |
+|---|---:|
+| Validation bits per byte (base) | 1,068 |
+| CORE (base) | 0,088 |
+| hellaswag (base) | 0,283 |
+| arc_easy (base) | 0,449 |
+| sciq (base) | 0,597 |
+| piqa (base) | 0,581 |
+| blimp (base) | 0,734 |
+| lambada_openai (base) | 0,225 |
+| IFEval prompt strict | 0,124 |
+| Clean stops | 0,930 |
+| Identity | 0,500 |
+| Preferencia sobre el anterior campeon de chat | 0,595 ±0,058 |
+| Task suite, greedy pass@1 (media) | 0,52 |
+
+Las puntuaciones de chat corresponden al run 20261205-135347-eval-20261205-110107-grpo-final. No se han publicado comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en F16 (aproximadamente 84 MB de pesos mas overhead de contexto y runtime); en la practica cabe en cualquier GPU integrada o discreta.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (por ejemplo, GTX 1650, RTX 3050 o superiores) es mas que suficiente.
-- Cabe en GPU consumer: si, en practicamente todas, incluidas iGPU y telefonos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, PocketPal y otras aplicaciones GGUF; mlx-lm en Apple Silicon; transformers con los pesos safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 (42 millones de parametros), y del orden de 100-200 MB en cuantizaciones de 4 bits; el repo completo ocupa 0,6 GB.
+- GPU recomendadas: ninguna en particular; el modelo cabe en cualquier GPU consumer, incluida una GTX 1050 o integradas modernas.
+- Cabe en GPU consumer: si, en todas; tambien en CPU y en telefonos.
+- Opciones de despliegue: transformers (libreria nativa), llama.cpp y Ollama mediante los pesos GGUF del repo, MLX para Apple Silicon, y text-generation-inference (el modelo declara endpoints_compatible).
+- Latencia y throughput estimados: no disponibles; por tamano, la inferencia en CPU deberia ser interactiva, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Piccolo 1 | aprox. 42M | 2.048 | ingles | Gemma Terms of Use | safetensors, GGUF, MLX |
-| SmolLM2-135M | 135M | 8.192 (segun model card publica) | ingles y multilingue parcial | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-0.5B | 494M | 32.768 (segun model card publica) | multilingue | Apache 2.0 | safetensors, GGUF |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---:|---:|---|---|
+| Piccolo 1 | 41,9 M | 2.048 | Gemma Terms of Use | Entrenado desde cero, tokenizer propio, solo ingles |
+| SmolLM2-135M | 135 M | 8.192 | Apache 2.0 | Ajuste de un modelo mayor; mas capacidad y contexto |
+| Qwen2.5-0.5B | 494 M | 32.768 | Apache 2.0 | Un orden de magnitud mas grande; multilingue |
+| TinyLlama-1.1B | 1.100 M | 2.048 | Apache 2.0 | Mayor calidad, mayor coste de inferencia |
 
-Piccolo 1 es aproximadamente tres veces menor que SmolLM2-135M y mas de diez veces menor que Qwen2.5-0.5B, lo que lo situa en una categoria propia de modelos ultraligeros. Frente a ambos, su ventana de contexto es mucho mas reducida (2.048 tokens) y su licencia es mas restrictiva (Gemma Terms of Use frente a Apache 2.0). Los datos de rendimiento de Piccolo 1 no estan publicados, por lo que no es posible una comparacion cuantitativa de calidad.
+No se dispone de comparaciones de rendimiento directas entre Piccolo 1 y estos modelos en la informacion proporcionada; la tabla contrasta solo especificaciones publicas.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que gran parte de lo que escribe es poco fiable: afirma hechos incorrectos con seguridad y puede derivar en texto incoherente.
-- Riesgo alto de repeticion y de perder el hilo de conversaciones de varios turnos.
-- No debe usarse para hechos, noticias, salud, derecho ni ninguna decision que importe.
-- Solo habla ingles y su conocimiento se limita a la fecha de recogida de los datos de entrenamiento.
-- Ventana de contexto muy corta (2.048 tokens), insuficiente para documentos largos o historiales extensos.
-- Licencia Gemma Terms of Use, con la Gemma Prohibited Use Policy aplicable; el autor no anade restricciones propias, pero las condiciones de Gemma condicionan el uso comercial.
-- El modelo se distribuye como experimento, no como asistente de produccion; no hay benchmarks publicados que respalden su calidad.
-- Sesgos conocidos: no documentados de forma especifica en la informacion disponible, aunque hereda los sesgos de FineWeb-Edu, DCLM y Wikipedia en ingles.
+- El propio autor advierte de que gran parte de lo que escribe es poco fiable: afirma hechos falsos con seguridad y puede derivar en texto incoherente.
+- Riesgo alto de alucinacion y de perdida de coherencia en conversaciones largas; puede repetirse y olvidar turnos anteriores.
+- Contexto muy limitado (2.048 tokens), insuficiente para documentos largos o dialogos extensos.
+- Solo ingles; no conoce nada posterior a la recoleccion de sus datos de entrenamiento.
+- Responde a algunas preguntas numericas que no son tareas con la plantilla de tarea ("Answer: 160"), errata documentada como E-168.
+- Licencia Gemma Terms of Use: el uso comercial esta sujeto a esas condiciones y a la Gemma Prohibited Use Policy, aunque el modelo no sea de Google.
+- El autor lo define explicitamente como "no un asistente util"; no debe usarse para hechos, noticias, salud, derecho ni decisiones que importen.
+- Resultados de evaluacion muy bajos (CORE 0,088, IFEval 0,124) que confirman su falta de fiabilidad en tareas de conocimiento e instrucciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RolandFlyBoy/piccolo-1
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
-- FineWeb-Edu (Hugging Face): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- DCLM-baseline (DataComp for Language Models): https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0
-- Cosmopedia v2 (SmolLM-Corpus): https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- FineMath (Hugging Face): https://huggingface.co/datasets/HuggingFaceTB/finemath
-- smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Modelo en Hugging Face: https://huggingface.co/RolandFlyBoy/piccolo-1
+- Licencia Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset dclm-baseline 1.0: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0-parquet
+- Dataset SmolLM-Corpus (cosmopedia-v2, python-edu): https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Dataset finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- Dataset smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "suryavanshi/InklingMiniCyber",
+  "slug": "suryavanshi-inklingminicyber",
+  "author": "suryavanshi",
+  "url": "https://huggingface.co/suryavanshi/InklingMiniCyber",
+  "created_at": "2026-12-07T08:23:10.000Z",
+  "updated_at": "2026-12-07T08:29:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "tinker",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "tinker",
+    "safetensors",
+    "lora",
+    "grpo",
+    "cybersecurity",
+    "incident-response",
+    "evidence-grounding",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:adapter:thinkingmachines/Inkling-2-Mini",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 742290290,
+  "storage_human": "742 MB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}
